@@ -1,10 +1,19 @@
 #!/bin/sh
+set -eu
+launch() {
+	client=$HOME/.local/bin/codex
+	if [ ! -x "$client" ]; then
+		printf '%s: %s: not found\n' "$0" "$client" >&2
+		exit 127
+	fi
+	exec "$client" "$@"
+}
 "$HOME/.local/bin/harness-enabled" codex || exit $?
 # Keep local sessions off the daemon; an explicit remote target stays remote.
 for arg do
 	case $arg in
 	--) break ;;
-	--no-daemon|--remote|--remote=*) exec "$HOME/.local/bin/codex" "$@" ;;
+	--no-daemon|--remote|--remote=*) launch "$@" ;;
 	esac
 done
-exec "$HOME/.local/bin/codex" --no-daemon "$@"
+launch --no-daemon "$@"

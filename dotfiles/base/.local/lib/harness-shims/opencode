@@ -1,8 +1,16 @@
 #!/bin/sh
 set -eu
+launch() {
+	client=$HOME/.local/bin/opencode
+	if [ ! -x "$client" ]; then
+		printf '%s: %s: not found\n' "$0" "$client" >&2
+		exit 127
+	fi
+	exec "$client" "$@"
+}
 case "$#:${1-}:${2-}:${3-}" in
     2:auth:export:|3:auth:export:opencode)
         "$HOME/.local/bin/harness-enabled" opencode --auth-export || exit $? ;;
     *) "$HOME/.local/bin/harness-enabled" opencode || exit $? ;;
 esac
-exec "$HOME/.local/bin/opencode" "$@"
+launch "$@"

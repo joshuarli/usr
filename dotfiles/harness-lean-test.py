@@ -16,6 +16,7 @@ SHIMS = ROOT / "dotfiles/base/.local/lib/harness-shims"
 NAMES = ("codex", "claude", "cmd", "copilot", "pi", "opencode", "devin", "agy", "fx", "muse", "dsh")
 HARNESS_IDS = ("claude", "codex", "command-code", "pi", "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "muse", "deepseek")
 POLICY_ENV = ("CLAUDE_CODE_ENABLE_CFC", "CMD_DISABLE_NOTICES", "COMMANDCODE_SKIP_UPDATES", "DO_NOT_TRACK")
+HAS_SYSTEM_BASH = Path("/bin/bash").is_file()
 FAKE = """import json, os, sys
 from pathlib import Path
 record = {"argv": sys.argv[1:], "pid": os.getpid(), "stdin": sys.stdin.read(),
@@ -170,6 +171,17 @@ class HarnessLeanTests(unittest.TestCase):
             with self.subTest(name=name):
                 (self.bin / name).unlink()
                 result = subprocess.run([name, "--help"], env=self.env, capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 127)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(str(self.bin / name), result.stderr)
+
+    @unittest.skipUnless(HAS_SYSTEM_BASH, "system bash is unavailable on this host")
+    def test_missing_upstream_fails_under_bash_as_well_as_dash(self):
+        for name in NAMES:
+            with self.subTest(name=name):
+                (self.bin / name).unlink()
+                result = subprocess.run(["/bin/bash", str(self.shims / name), "--help"], env=self.env,
+                                        capture_output=True, text=True, timeout=5)
                 self.assertEqual(result.returncode, 127)
                 self.assertEqual(result.stdout, "")
                 self.assertIn(str(self.bin / name), result.stderr)

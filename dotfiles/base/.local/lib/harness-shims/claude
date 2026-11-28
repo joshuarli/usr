@@ -1,6 +1,15 @@
 #!/bin/sh
+set -eu
+launch() {
+	client=$HOME/.local/bin/claude
+	if [ ! -x "$client" ]; then
+		printf '%s: %s: not found\n' "$0" "$client" >&2
+		exit 127
+	fi
+	exec "$client" "$@"
+}
 "$HOME/.local/bin/harness-enabled" claude || exit $?
 # Use agent-browser by default; an explicit --chrome remains available.
 export CLAUDE_CODE_ENABLE_CFC=0
 export CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1
-exec "$HOME/.local/bin/claude" "$@"
+launch "$@"

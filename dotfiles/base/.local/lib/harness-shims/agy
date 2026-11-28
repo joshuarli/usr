@@ -1,4 +1,12 @@
 #!/bin/sh
 set -eu
+launch() {
+	client=$HOME/.local/bin/agy
+	if [ ! -x "$client" ]; then
+		printf '%s: %s: not found\n' "$0" "$client" >&2
+		exit 127
+	fi
+	exec "$client" "$@"
+}
 "$HOME/.local/bin/harness-enabled" agy || exit $?
-exec "$HOME/.local/bin/agy" "$@"
+launch "$@"
