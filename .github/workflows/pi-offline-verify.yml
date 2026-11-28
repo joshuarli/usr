@@ -8,6 +8,7 @@ on:
       - "dotfiles/pi-test.py"
       - "dotfiles/doctor-test.sh"
       - "dotfiles/base/.pi/**"
+      - "dotfiles/base/.local/lib/harness-shims/**"
       - ".github/workflows/pi-offline-verify.yml"
   workflow_dispatch:
 concurrency:
