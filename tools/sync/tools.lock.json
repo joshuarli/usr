@@ -1,6 +1,29 @@
 {
   "schema": 1,
   "tools": {
+    "ast-grep": {
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "ast-grep-aarch64-apple-darwin.tar.xz",
+          "sha256": "52a171a8df49bfb9c4dd11e382b76428242a7e18f2aae67084926ce51bdde6cd",
+          "size": 5495484
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "ast-grep-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "7281d4bf4ea3ef106bbe6c3a8dfd3224ee5afb925dd3944306ef5ce7ad7a3b44",
+          "size": 4967408
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "ast-grep-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "ec3a987d0df0b8dded39ab4771eb0ec53f7cf5529fa1a29672f79f5621221844",
+          "size": 5434772
+        }
+      },
+      "product": "ast-grep",
+      "repository": "laputa-systems/ast-grep",
+      "tag": "release-ece6c9546dd52b2644d217c66bf107c08b83b87f",
+      "version": ""
+    },
     "cpython": {
       "assets": {
         "aarch64-apple-darwin": {

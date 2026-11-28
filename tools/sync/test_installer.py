@@ -86,7 +86,8 @@ class FakeBuildlib:
     """buildlib.tools double: serves lock entries and pinned archives from the routes table."""
 
     LAYOUTS = {
-        "fd": ("", False), "rg": ("", False), "jaq": ("", False), "gluon": ("", False),
+        "fd": ("", False), "rg": ("", False), "jaq": ("", False),
+        "ast-grep": ("", False), "gluon": ("", False),
         "git": ("bin", False), "cpython": ("bin", True), "mold": ("bin", True),
     }
 
@@ -748,6 +749,20 @@ sys.exit(1)
             (self.home / f".local/state/dl/{name}").unlink(missing_ok=True)
         with self.assertRaises(SkipInstall):
             inst.install_uv()
+
+    def test_ast_grep_installs_from_owned_fork_release(self):
+        triple = "x86_64-unknown-linux-musl"
+        tag = "release-ece6c9546dd52b2644d217c66bf107c08b83b87f"
+        payload = make_tar({"ast-grep": b"binary"})
+        inst = self.buildlib_make([("ast-grep", "laputa-systems/ast-grep", tag, "ast-grep", "",
+                                    payload, f"ast-grep-{triple}.tar.xz")])
+        inst.install("ast-grep")
+        sha = hashlib.sha256(payload).hexdigest()
+        target = inst.buildlib_cache / "ast-grep" / sha / "ast-grep"
+        self.assertEqual(os.readlink(self.dest_path("ast-grep")), str(target))
+        self.assertEqual(target.read_bytes(), b"binary")
+        self.assertEqual(self.state("ast-grep"), sha)
+        self.assertEqual(inst._buildlib_module.calls, [("ast-grep", triple)])
 
     def _cpython_entries(self, payload, version="3.15.1", name=None, triple="x86_64-unknown-linux-musl"):
         name = name or f"cpython-{version}-{triple}.tar.xz"
@@ -1618,12 +1633,15 @@ esac
         self.assertIn("lz", darwin)
         self.assertNotIn("img", default_tools("darwin", "x86_64", ""))
         self.assertNotIn("lz", default_tools("darwin", "x86_64", ""))
+        self.assertNotIn("ast-grep", default_tools("darwin", "x86_64", ""))
         self.assertIn("ghostty-custom", darwin)
         self.assertIn("jaq", darwin)
+        self.assertIn("ast-grep", darwin)
         self.assertIn("vault", darwin)
         self.assertEqual(darwin.count("vault"), 1)
         linux_arm = default_tools("linux", "aarch64", "")
         self.assertIn("jaq", linux_arm)
+        self.assertIn("ast-grep", linux_arm)
         self.assertIn("vault", linux_arm)
         self.assertIn("vault", default_tools("linux", "x86_64", ""))
         self.assertIn("lz", linux_arm)

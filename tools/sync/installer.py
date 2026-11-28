@@ -3373,6 +3373,7 @@ class Installer:
             self.skip(tool, "disabled in harnesses.json")
         handlers = {
             "fd": lambda: self.install_fd_or_rg("fd"), "rg": lambda: self.install_fd_or_rg("rg"),
+            "ast-grep": lambda: self.install_buildlib_command("ast-grep", "ast-grep", "ast-grep"),
             "fx": self.install_fx, "dsh": self.install_dsh,
             "cmd": self.install_cmd, "pnpm": self.install_pnpm, "cf": self.install_cf,
             "agent-browser": self.install_agent_browser, "pi": self.install_pi,
@@ -3437,7 +3438,7 @@ class Installer:
             self.own_file(sibling)
 
     def record_managed_installs(self) -> None:
-        for prog in ("fd", "rg", "jaq", "fastermod", "tm", "ish", "img", "stuff", "e", "fz",
+        for prog in ("fd", "rg", "jaq", "ast-grep", "fastermod", "tm", "ish", "img", "stuff", "e", "fz",
                      "srv", "mactop", "view", "vault", "gh", "bylaws", "mold", "cf", "player", "soulseek-rs",
                      "zzz", "uv", "uvx", "rage", "shellcheck", "less", "devin", "cargo-mutants", "cargo-llvm-cov"):
             self.record_managed_binary(prog)
@@ -3567,7 +3568,8 @@ class Installer:
                 if launcher.is_symlink() and os.readlink(launcher) == str(current / programs / command):
                     self.own_file(launcher)
         for state_name, tool in (("fd", "fd"), ("rg", "rg"), ("jaq", "jaq"),
-                                 ("mold", "mold"), ("python3", "cpython")):
+                                 ("ast-grep", "ast-grep"), ("mold", "mold"),
+                                 ("python3", "cpython")):
             record = self._state_text(state_name)
             if not record:
                 continue
@@ -3620,7 +3622,7 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
                   harness_switches: dict[str, bool] | None = None) -> list[str]:
     tools = ["fd", "rg"]
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
-        tools.append("jaq")
+        tools += ["jaq", "ast-grep"]
     tools += "codex claude devin opencode pi fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split()
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
         tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz"]
