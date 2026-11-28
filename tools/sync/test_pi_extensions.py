@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import main
+from harnesses import HARNESS_IDS
 from pi_extensions import missing, pins
 
 
@@ -22,6 +23,9 @@ class PiExtensionsTests(unittest.TestCase):
         self.settings = root / "dotfiles/base/.pi/agent/settings.json"
         self.settings.parent.mkdir(parents=True)
         self.settings.write_text(json.dumps({"packages": []}))
+        (root / "harnesses.json").write_text(
+            json.dumps({name: True for name in HARNESS_IDS})
+        )
 
     def test_no_package_downloads_or_update_command(self):
         self.assertEqual(pins(self.settings), [])
