@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+from concurrent.futures import Future
 import hashlib
 import json
 import os
@@ -56,6 +57,8 @@ CARGO_MUTANTS_PLATFORMS = (
     ("linux", "x86_64"), ("linux", "aarch64"),
 )
 _UV_INSTALL_LOCK = threading.Lock()
+_BUILDLIB_WHEEL_LOCK = threading.Lock()
+_buildlib_wheel_futures: dict[str, Future[None]] = {}
 NODEJS_VERSION = "26.13.1"
 MIRROR_BASE = "https://mirror.17166969.xyz/current"
 # tar.xz SHA-256 pins from the static artifact mirror's SHA256SUMS (bump them
@@ -682,6 +685,40 @@ class Installer:
         return value if isinstance(value, str) else ""
 
     def fetch_buildlib_wheel(self, wheel: Path) -> None:
+        key = str(wheel)
+        while True:
+            with _BUILDLIB_WHEEL_LOCK:
+                pending = _buildlib_wheel_futures.get(key)
+                if pending is None:
+                    pending = Future()
+                    _buildlib_wheel_futures[key] = pending
+                    owner = True
+                else:
+                    owner = False
+            if not owner:
+                try:
+                    pending.result()
+                except Exception:
+                    continue
+                self.own_file(wheel)
+                return
+            try:
+                self._fetch_buildlib_wheel(wheel)
+            except Exception as exc:
+                with _BUILDLIB_WHEEL_LOCK:
+                    del _buildlib_wheel_futures[key]
+                pending.set_exception(exc)
+                raise
+            with _BUILDLIB_WHEEL_LOCK:
+                del _buildlib_wheel_futures[key]
+            pending.set_result(None)
+            self.own_file(wheel)
+            return
+
+    def _fetch_buildlib_wheel(self, wheel: Path) -> None:
+        if Path(wheel).exists():
+            self.own_file(wheel)
+            return
         self.own_missing_dirs(self.buildlib_home)
         self.buildlib_home.mkdir(parents=True, exist_ok=True)
         staged = self.stage_file(self.buildlib_home, ".buildlib-wheel.")

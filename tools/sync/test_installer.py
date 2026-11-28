@@ -10,6 +10,7 @@ import sys
 import subprocess
 import tarfile
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 from urllib.error import URLError
@@ -763,6 +764,75 @@ sys.exit(1)
         self.assertEqual(target.read_bytes(), b"binary")
         self.assertEqual(self.state("ast-grep"), sha)
         self.assertEqual(inst._buildlib_module.calls, [("ast-grep", triple)])
+
+    def test_concurrent_buildlib_wheel_fetches_download_once(self):
+        calls = []
+        gate = threading.Barrier(8)
+
+        def fake_download(inst, url, target):
+            calls.append(url)
+            Path(target).write_bytes(b"wheel")
+            return True
+
+        with patch.object(installer, "BUILDLIB_WHEEL_SIZE", 5), \
+             patch.object(installer, "BUILDLIB_WHEEL_SHA256", hashlib.sha256(b"wheel").hexdigest()), \
+             patch.object(Installer, "download", fake_download):
+            results = []
+
+            def run():
+                try:
+                    inst = self.make()
+                    gate.wait(timeout=10)
+                    inst.fetch_buildlib_wheel(inst.buildlib_wheel)
+                    results.append(None)
+                except BaseException as exc:
+                    results.append(exc)
+
+            threads = [threading.Thread(target=run) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+        self.assertEqual(results, [None] * 8)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.make().buildlib_wheel.read_bytes(), b"wheel")
+
+    def test_failed_buildlib_wheel_fetch_does_not_fail_waiters(self):
+        calls = []
+        gate = threading.Barrier(8)
+
+        def flaky_download(inst, url, target):
+            calls.append(url)
+            if len(calls) == 1:
+                return False
+            Path(target).write_bytes(b"wheel")
+            return True
+
+        with patch.object(installer, "BUILDLIB_WHEEL_SIZE", 5), \
+             patch.object(installer, "BUILDLIB_WHEEL_SHA256", hashlib.sha256(b"wheel").hexdigest()), \
+             patch.object(Installer, "download", flaky_download):
+            results = []
+
+            def run():
+                try:
+                    inst = self.make()
+                    gate.wait(timeout=10)
+                    inst.fetch_buildlib_wheel(inst.buildlib_wheel)
+                    results.append(None)
+                except BaseException as exc:
+                    results.append(exc)
+
+            threads = [threading.Thread(target=run) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+        self.assertEqual(sum(result is None for result in results), 7)
+        self.assertEqual(sum(isinstance(result, installer.InstallError) for result in results), 1)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(self.make().buildlib_wheel.read_bytes(), b"wheel")
 
     def _cpython_entries(self, payload, version="3.15.1", name=None, triple="x86_64-unknown-linux-musl"):
         name = name or f"cpython-{version}-{triple}.tar.xz"
