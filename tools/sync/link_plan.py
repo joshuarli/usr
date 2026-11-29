@@ -125,6 +125,13 @@ def _old_managed_link(path: Path, sources: tuple[Path, ...], target: Path) -> bo
     )
 
 
+def _mirror_of_retyped_source(spec: LinkSpec, path: Path, sources: tuple[Path, ...], target: Path) -> bool:
+    if spec.source.is_symlink() or not spec.source.exists():
+        return False
+    pointed = Path(os.path.normpath(os.path.join(path.parent, os.readlink(path))))
+    return _inside(pointed, target) and any(_source_exists(source / pointed.relative_to(target)) for source in sources)
+
+
 def _already_correct(spec: LinkSpec, path: Path, text: str,
                      planned_symlink_dirs: set[Path]) -> bool:
     if not path.is_symlink():
@@ -182,8 +189,9 @@ def plan_links(discovery: Discovery, owned_file: Path) -> LinkPlan:
             actions.append(LinkAction("link", path, before, text))
         elif before.kind == "symlink" and _already_correct(spec, path, text, projected_dirs):
             correct += 1
-        elif before.kind == "symlink" and path in owned_links and _old_managed_link(
-            path, discovery.sources, discovery.target
+        elif before.kind == "symlink" and path in owned_links and (
+            _old_managed_link(path, discovery.sources, discovery.target)
+            or _mirror_of_retyped_source(spec, path, discovery.sources, discovery.target)
         ):
             actions.append(LinkAction("replace", path, before, text))
         elif before.kind == "symlink" and (spec.relative.as_posix(), before.text) in LEGACY_UNRECORDED_LINKS:

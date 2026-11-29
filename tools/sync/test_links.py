@@ -296,6 +296,31 @@ class LinkTests(unittest.TestCase):
         self.assertFalse(dest.is_symlink())
         self.assertTrue((self.home / ".codex/AGENTS.md").is_symlink())
 
+    def test_67_mirrored_layer_symlink_replaced_by_a_file_retargets_the_owned_link(self):
+        self.source(".codex/AGENTS.md")
+        adapter = self.root / "dotfiles/base/.config/tool/AGENTS.md"
+        adapter.parent.mkdir(parents=True)
+        adapter.symlink_to("../../.codex/AGENTS.md")
+        self.track()
+        self.sync()
+        dest = self.home / ".config/tool/AGENTS.md"
+        self.assertEqual(os.readlink(dest), "../../.codex/AGENTS.md")
+        adapter.unlink()
+        adapter.write_text("projection")
+        self.track()
+        p = self.plan()
+        self.assertFalse(p.conflicts)
+        self.assertEqual([("replace", dest)], [(a.kind, a.path) for a in p.actions])
+        apply(p, self.owned)
+        self.assertEqual("projection", dest.read_text())
+        self.assertTrue(dest.samefile(adapter))
+        hand = self.home / ".config/other/AGENTS.md"
+        hand.parent.mkdir(parents=True)
+        hand.symlink_to("../../.codex/AGENTS.md")
+        self.source(".config/other/AGENTS.md", "projection")
+        self.track()
+        self.assertIn(f"{hand} already exists and is not the declared link", self.plan().conflicts)
+
     def test_49_mirrored_link_kept_when_target_no_longer_provided(self):
         adapter = self.root / "dotfiles/base/.tool/rules.md"
         adapter.parent.mkdir(parents=True)
