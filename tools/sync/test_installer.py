@@ -1160,6 +1160,15 @@ sys.exit(1)
             self.make(routes).install_pnpm()
         self.assertFalse(self.dest_path("pnpm").exists())
 
+    def test_pnpm_verified_install_uses_supplied_release_metadata(self):
+        routes, asset, tag, digest = self.pnpm_routes()
+        metadata = routes.pop("https://api.github.com/repos/pnpm/pnpm/releases/latest")
+        inst = self.make(routes)
+        inst.env["USR_PNPM_RELEASE_METADATA"] = metadata.decode()
+        inst.install_pnpm()
+        self.assertEqual(inst.fetched, [f"https://github.com/pnpm/pnpm/releases/download/{tag}/{asset}"])
+        self.assertEqual(self.state("pnpm"), f"{tag}:{digest}")
+
     def test_pnpm_native_refuses_bad_digest_foreign_paths_and_unsupported_platform(self):
         routes, _, _, _ = self.pnpm_routes()
         api = "https://api.github.com/repos/pnpm/pnpm/releases/latest"

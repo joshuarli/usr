@@ -108,6 +108,8 @@ The private `tools/sync/installer.py` remains a **leaf adapter** for platform-sp
 
 Examples: `sh sync tools cmd` resolves Node.js first; `sh sync tools python3` installs the newest verified python-build release directly; `sh sync bridge` selects Node.js, Pi, and bridge registration, without installing Command Code or OpenCode. Set `SYNC_JOBS` to bound concurrency (default: the number of CPUs). A stale `nodejs/current` symlink whose target resolves inside its install directory but is relative or points at an unmanaged release is warned about and replaced with a managed install; a `current` link pointing outside still fails. A previous managed Node release remains selected until its replacement validates. Failed downloads or validation preserve node/npm/npx and allow retry.
 
+The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitHub Actions step. `USR_PNPM_RELEASE_METADATA` supplies the release tag and asset digests to sync so it can verify the standalone archive without an unauthenticated API lookup. The GitHub token lives in the metadata step.
+
 ### Safe uninstall provenance
 
 The leaf installer declares changed objects before sync fingerprints them. `sync uninstall` preflights recorded files and directories against those fingerprints before removing registrations. Unknown legacy path-only records and modified recorded objects cause refusal. Reinstalling or upgrading through sync can establish fresh provenance.
