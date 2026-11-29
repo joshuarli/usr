@@ -158,7 +158,7 @@ boot -drive "file=$work/$iso,if=virtio,media=cdrom,readonly=on"
 login
 must 'mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share'
 start=$(size)
-send "APKREPOSOPTS='$edge/main $edge/community' DISKOPTS='-m sys -k stable /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers; echo SETUP=\$?:"
+send "ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' APKREPOSOPTS='$edge/main $edge/community' DISKOPTS='-m sys -k stable /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers; echo SETUP=\$?:"
 answered=0
 key_answered=
 until since "$start" | grep -aq 'SETUP=[0-9]*:'; do

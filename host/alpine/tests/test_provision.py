@@ -246,5 +246,24 @@ class GithubKeyMatch(unittest.TestCase):
         self.assertFalse(provision.public_key_matches(key, self.pub("empty.pub", "")))
 
 
+class ReflinkHome(unittest.TestCase):
+    def setUp(self) -> None:
+        self.home = scratch()
+        self.addCleanup(shutil.rmtree, self.home)
+
+    def test_home_without_shared_extents_is_refused(self) -> None:
+        unsupported = OSError(95, os.strerror(95))
+        with mock.patch.object(provision.fcntl, "ioctl", side_effect=unsupported) as ioctl, \
+                self.assertRaisesRegex(provision.Refusal, "ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1'"):
+            provision.ensure_reflink(self.home)
+        self.assertEqual(ioctl.call_args.args[1], provision.FICLONE)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_reflink_home_passes_and_leaves_nothing(self) -> None:
+        with mock.patch.object(provision.fcntl, "ioctl", return_value=0):
+            provision.ensure_reflink(self.home)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+
 if __name__ == "__main__":
     unittest.main()
