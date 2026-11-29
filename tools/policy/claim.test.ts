@@ -10,10 +10,13 @@ import { STALE_BOUND_MS, evaluate, gateGenerate, ownerIdentity, parseRecord, pid
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const SOURCES = [
+  "harnesses.json",
   "tools/policy/generate.ts",
   "tools/policy/claim.ts",
+  "tools/policy/harness-context.ts",
   "tools/policy/package.json",
   "tools/pi-subagent-bridge/src/policy.ts",
+  "tools/pi-subagent-bridge/src/harnesses.ts",
   "tools/pi-subagent-bridge/src/tier-policy.ts",
   "tools/pi-subagent-bridge/package.json",
 ]
