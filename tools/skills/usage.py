@@ -31,6 +31,7 @@ REPO = Path(__file__).resolve().parents[2]
 SKILL_ROOTS = (REPO / "dotfiles/base/.agents/skills", REPO / ".agents/skills")
 SKILL_READ = re.compile(r"skills/([a-z0-9-]+)/SKILL\.md")
 SLASH = re.compile(r"<command-name>/([a-z0-9:-]+)</command-name>")
+MENTION = re.compile(r"(?:^|\s)@([a-z0-9-]+)(?![\w./-])")
 DOLLAR = re.compile(r"(?:^|\s)\$([a-z0-9-]+)\b")
 AUTHORITY = re.compile(r"(?i)\b(?:don'?t|do not|never) stop\b|\bkeep going until\b|\buntil (?:the )?(?:campaign|it|everything) is (?:done|complete)|\bi'?m going to sleep\b|\byou have (?:full )?(?:autonomy|decision power)\b|\bbe unattended\b")
 NUDGE = re.compile(r"(?i)^\s*(?:continue|keep going|go(?: on| ahead)?|proceed|yes|yep|do it|carry on|all approved,? proceed|please (?:continue|don'?t stop)(?: lol)?|don'?t stop)\b[\s.!]*$")
@@ -159,6 +160,7 @@ def turn(session: Session, role: str, text: str) -> None:
     if role == "user":
         session.invoked |= set(DOLLAR.findall(text))
         session.invoked |= set(re.findall(r"(?:^|\s)/([a-z0-9:-]+)\b", text))
+        session.invoked |= set(MENTION.findall(text))
     session.turns.append((role, text))
 
 

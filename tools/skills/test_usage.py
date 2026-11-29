@@ -150,10 +150,12 @@ class UsageTest(unittest.TestCase):
     def test_pi(self) -> None:
         for name, cwd, skill in (("main", "/repo", "review"), ("child", "/repo/.work/wt/a", "do")):
             jsonl(self.home / ".pi/agent/sessions/project" / (name + ".jsonl"), {"type": "session", "cwd": cwd},
-                  {"type": "message", "message": {"role": "user", "content": [{"type": "text", "text": "don't stop until it is done $sleep"}]}},
+                  {"type": "message", "message": {"role": "user", "content": [{"type": "text", "text": "don't stop until it is done $sleep @cleanup but not @do/x.md or @todo.md"}]}},
                   {"type": "message", "message": {"role": "assistant", "content": [{"type": "toolCall", "name": "read", "arguments": {"path": "skills/" + skill + "/SKILL.md"}}, {"type": "toolCall", "name": "bash", "arguments": {"command": "fastermod --apply a b"}}, {"type": "text", "text": "Proceed?"}]}},
                   {"type": "message", "message": {"role": "user", "content": [{"type": "text", "text": "continue"}]}})
         self.assert_harness("pi")
+        rows = {row["skill"]: row for row in self.run_tool("loads")["skills"]}
+        self.assertEqual((rows["cleanup"]["pi"], rows["todo"]["pi"]), (1, 0))
 
     def test_antigravity(self) -> None:
         brain = self.home / ".gemini/antigravity-cli/brain"
