@@ -8,7 +8,7 @@ metadata:
 
 # Declarative, Lexopt-Only Rust CLI
 
-Read the `design-cli` standard (`~/.agents/standards/design-cli.md`) first and follow it: it owns surface preservation, the single schema, help, examples, bare invocation, version, the owned-tool footer, errors, and naming. This skill adds the Rust structure and the lexopt boundary. Apply only when migrating an existing Rust CLI to this architecture; otherwise report the evidence and change nothing. No business-logic changes, unrelated refactors, or unrelated dependencies.
+Read the `design-cli` standard (`~/.agents/standards/design-cli.md`) first and follow it: it owns surface preservation, the single schema, help, examples, bare invocation, version, the owned-tool footer, errors, and naming. When an agent must drive the CLI, also load the `agent-first-cli` skill, which sits above `design-cli` and owns capability parity, agent exit-code actions, and the shipped guide. This skill adds the Rust structure and the lexopt boundary. Apply only when migrating an existing Rust CLI to this architecture; otherwise report the evidence and change nothing. No business-logic changes, unrelated refactors, or unrelated dependencies.
 
 ## Inspect first
 

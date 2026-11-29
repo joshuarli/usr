@@ -19,7 +19,7 @@ Read the repository's CLI standards and existing schema first. This skill change
 
 - stdout carries data only; stderr carries progress and warnings; the exit code carries the verdict. A global `--json` makes stdout newline-delimited objects with a stable schema. Text output is for people, never a parser's input.
 - Give each exit code a documented meaning *and* an agent action. "Nothing found" is not failure and must say whether to widen the query; "session lost" must say that earlier observations are void; "transfer failed" must say to pick another candidate. Do not collapse distinct verdicts into exit 1.
-- One declaration drives parsing, help, errors, examples, completions, and tests. Help is the contract: every command, nested command, option, positional, default, and environment input, with a runnable example for each. A hand-maintained doc will drift from the program.
+- The `design-cli` standard (`~/.agents/standards/design-cli.md`) owns the single schema, complete help, examples, and usage errors. Follow it, and generate shell completions from that same schema.
 
 ## Make selection cheap and lossless
 
