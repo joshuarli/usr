@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 154
+Next: 155
 
 ### USR-83 · P2 · running sessions on two hosts cannot reach each other over intercom
 
@@ -386,6 +386,15 @@ Next: 154
 - **Problem:** On an Alpine x86-64 host, main fails test_cli_list_and_single_tool_claims and test_python3_fallback_installs_uv_when_it_is_missing, errors in test_opencode_archive_shim_and_current and test_opencode_upgrades_legacy_install_without_redownload, and test_integration fails test_fleet_doctor_matches_real_probe_exit_codes because its fake repository lacks host/setup-linux. New sync changes cannot show a green suite.
 - **Recommendation:** Root-cause each failure on the Alpine host and repair the fixtures or code; keep the assertions.
 - **Fix with:** root-cause
+- **Effort:** M
+
+### USR-154 · P3 · Owned commands lack a standard terminal version response
+
+- **Area:** Owned-tool CLI
+- **Where:** `tools/decide/src/decide.py`; `tools/decide/tests/test_decide.py`; `tools/mdtool/src/mdtool.py`; `tools/mdtool/tests/mdtool-test.sh`; `tools/pinact/src/pinact/pinning.py`; `tools/pinact/test_pinact.py`; `tools/todo/src/todo.py`; `tools/todo/tests/test_todo.py`; `tools/usage/src/usage`; `tools/usage/tests/test_usage.py`; `26ff3aeb4af1`; https://github.com/joshuarli/usr/blob/d90ae42ca55055ff4a665b861168ac77ee87feb9/dotfiles/base/.agents/standards/design-cli.md#owned-tools
+- **Problem:** The provenance-verified macOS installation exited 2 for `decide --version`, `mdtool --version`, `pinact --version`, `todo --version`, `usage --version` with stdout on a pseudoterminal. Confirm the supported version entry points and any existing short-flag meanings before making changes. Terminal version output is a support discovery path.
+- **Recommendation:** Recheck the current built commands. Share the primary-help footer with the terminal version path. Add a PTY assertion for one exact footer and a redirected-output regression assertion. Preserve machine version and protocol output, existing version selectors, and other meanings of -v.
+- **Fix with:** none
 - **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
