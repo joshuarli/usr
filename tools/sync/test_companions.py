@@ -254,13 +254,43 @@ class CompanionFixture(unittest.TestCase):
         self.assertTrue(os.access(shim, os.X_OK))
         claude = json.loads((Path(self.env["HOME"]) / ".claude.json").read_text())
         entry = claude["mcpServers"]["claude-intercom"]
-        self.assertEqual(entry["command"], str(Path(self.env["HOME"]) / ".local/share/nodejs/current/bin/node"))
-        self.assertEqual(entry["args"], [str(root / "agent-intercom-claude/dist/claude-server.mjs")])
+        self.assertEqual(entry, {"command": str(shim), "args": []})
         opencode_dir = Path(self.env["XDG_CONFIG_HOME"]) / "opencode"
         self.assertFalse((opencode_dir / "opencode.jsonc").exists())
         self.assertFalse((opencode_dir / "opencode.json").exists())
         self.assertFalse((opencode_dir / "tui.json").exists())
         self.assertEqual(self.call("check"), 0)
+
+    def test_legacy_claude_registration_and_shim_are_migrated(self):
+        self.assertEqual(self.call("install"), 0)
+        destination = self.root("agent-intercom-claude")
+        target = destination / "dist/claude-server.mjs"
+        shim = self.home / ".local/bin/claude-intercom-mcp"
+        shim.write_text(companions.shim_body(target))
+        config = self.home / ".claude.json"
+        data = json.loads(config.read_text())
+        data["mcpServers"]["claude-intercom"] = {"command": "node", "args": [str(target)]}
+        config.write_text(json.dumps(data))
+        with self.assertRaises(ValueError):
+            self.call("check")
+        self.assertEqual(self.call("install"), 0)
+        self.assertEqual(json.loads(config.read_text())["mcpServers"]["claude-intercom"],
+                         {"command": str(shim), "args": []})
+        self.assertEqual(shim.read_text(), companions.claude_shim_body(target, self.home, companions.managed_file("node", self.env)))
+        self.assertEqual(self.call("check"), 0)
+
+    def test_claude_shim_reconciles_python_and_node_changes_and_removes_without_node(self):
+        self.assertEqual(self.call("install"), 0)
+        target = self.root("agent-intercom-claude") / "dist/claude-server.mjs"
+        shim = self.home / ".local/bin/claude-intercom-mcp"
+        shim.write_text(companions.claude_shim_body(target, self.home, "/old/node"))
+        with self.assertRaises(ValueError):
+            self.call("check")
+        self.assertEqual(self.call("install"), 0)
+        self.assertEqual(self.call("check"), 0)
+        with patch.object(companions, "managed_binary", return_value=None):
+            self.assertEqual(self.call("remove"), 0)
+        self.assertFalse(shim.exists())
 
     def test_second_install_is_a_no_op(self):
         self.assertEqual(self.call("install"), 0)

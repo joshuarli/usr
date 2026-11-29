@@ -83,6 +83,33 @@ client settings. It does not export them into your shell, persist them in global
 harness configuration, or enable a listener on the coordinator machine. A Mac
 with inbound tailnet access disabled can make an outbound connection to the hub.
 
+## Attach an existing Claude Code session
+
+After installing the companions, a running Claude Code session can connect on its
+next MCP reconnect without restarting Claude:
+
+```sh
+intercom-tailnet attach --endpoint tcp://100.100.100.11:47831 \
+  --credential "$HOME/.config/agent-intercom/mac-main.json"
+```
+
+In that Claude session, run `/mcp`, select `claude-intercom`, and Reconnect.
+When run from a shell started by that session, add `--reload` to stop its
+claude-intercom server before reconnecting. It selects the nearest ancestor
+client's server and does not stop servers belonging to other sessions.
+
+The shared profile at `${XDG_CONFIG_HOME:-$HOME/.config}/agent-intercom/attach.json`
+is private (mode `0600`) and stores only the endpoint and credential path. The
+credential itself must remain private and writable, as described above. The
+profile applies to Claude Intercom servers launched without an inherited
+`AGENT_INTERCOM_REMOTE_ENDPOINT`; an explicitly inherited endpoint takes
+precedence. Because the profile is shared, do not reconnect multiple concurrent
+sessions with the same credential. Use `intercom-tailnet status` to inspect the
+configured profile and `intercom-tailnet detach` to remove it, then reconnect
+the MCP server to return to local behavior when no endpoint is inherited.
+These commands change configuration only; status does not establish that the
+hub is reachable or authenticated.
+
 For an explicitly configured SSH Unix-socket forward, use
 `--endpoint unix:///absolute/forwarded.sock`. Forward the hub's **remote gateway**
 socket, not its privileged local broker/admin socket. The remote credential is

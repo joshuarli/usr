@@ -6,10 +6,13 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "tools/intercom-tailnet/intercom_tailnet.py"
@@ -261,6 +264,154 @@ class TailnetTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("does not match the selected Pi runtime", result.stderr)
 
+    def test_attach_status_and_detach_use_a_private_profile(self):
+        address = "tcp://100.100.100.11:47831"
+        profile = self.home / ".config/agent-intercom/attach.json"
+        result = self.call("status")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("not attached", result.stdout)
+        result = self.call("attach", "--endpoint", address, "--credential", str(self.credential))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("/mcp", result.stdout)
+        self.assertIn("Reconnect", result.stdout)
+        self.assertEqual(profile.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(profile.read_text()), {"endpoint": address, "credential": str(self.credential)})
+        result = self.call("status")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(address, result.stdout)
+        self.assertNotIn("fixture-enrollment", result.stdout + result.stderr + profile.read_text())
+        self.assertEqual(self.call("detach").returncode, 0)
+        self.assertFalse(profile.exists())
+        self.assertIn("not attached", self.call("status").stdout)
+
+    def test_attach_rejects_bad_endpoint_and_insecure_credential_without_replacing_profile(self):
+        args = ("attach", "--endpoint", "tcp://100.64.0.1:1234", "--credential", str(self.credential))
+        self.assertEqual(self.call(*args).returncode, 0)
+        profile = self.home / ".config/agent-intercom/attach.json"
+        original = profile.read_bytes()
+        self.assertEqual(self.call("attach", "--endpoint", "tcp://127.0.0.1:1234", "--credential", str(self.credential)).returncode, 1)
+        self.credential.chmod(0o644)
+        result = self.call(*args)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("mode 0600", result.stderr)
+        self.assertEqual(profile.read_bytes(), original)
+
+    def test_profile_environment_selection_and_local_passthrough(self):
+        target = self.data / "agent-intercom/agent-intercom-claude/dist/claude-server.mjs"
+        target.write_text("console.log(JSON.stringify({argv: process.argv.slice(2), env: Object.fromEntries(Object.entries(process.env).sort())}));\n")
+        node = shutil.which("node")
+        assert node is not None
+        launcher = self.home / ".local/bin/claude-intercom-mcp"
+        launcher.parent.mkdir(parents=True)
+        sys.path.insert(0, str(ROOT / "tools/sync"))
+        import companions
+        launcher.write_text(companions.claude_shim_body(target, self.home, node))
+        launcher.chmod(0o755)
+        (launcher.parent / "intercom-tailnet").symlink_to(ROOT / "dotfiles/base/.local/bin/intercom-tailnet")
+        env = {**self.env, "PATH": str(self.bin) + os.pathsep + os.environ["PATH"]}
+        env.pop("AGENT_INTERCOM_REMOTE_ENDPOINT")
+        def launch():
+            return subprocess.run([str(launcher), "--fixture"], env=env, capture_output=True, timeout=10)
+        local = launch()
+        self.assertEqual(local.returncode, 0, local.stderr)
+        direct = subprocess.run([node, str(target), "--fixture"], env=env,
+                                capture_output=True, timeout=10)
+        self.assertEqual(local.stdout, direct.stdout)
+        self.assertEqual(local.stderr, direct.stderr)
+        self.assertEqual(self.call("attach", "--endpoint", "tcp://100.64.0.1:1234", "--credential", str(self.credential)).returncode, 0)
+        attached = launch()
+        self.assertEqual(attached.returncode, 0, attached.stderr)
+        observed = json.loads(attached.stdout)
+        self.assertEqual(observed["env"]["AGENT_INTERCOM_REMOTE_ENDPOINT"], "tcp://100.64.0.1:1234")
+        self.assertEqual(observed["env"]["AGENT_INTERCOM_ACCESS_CREDENTIAL_PATH"], str(self.credential))
+        env["AGENT_INTERCOM_REMOTE_ENDPOINT"] = "explicit"
+        explicit = launch()
+        direct = subprocess.run([node, str(target), "--fixture"], env=env,
+                                capture_output=True, timeout=10)
+        self.assertEqual(explicit.stdout, direct.stdout)
+        self.assertEqual(explicit.stderr, direct.stderr)
+        saved_home = env.pop("HOME")
+        explicit = launch()
+        direct = subprocess.run([node, str(target), "--fixture"], env=env, capture_output=True, timeout=10)
+        self.assertEqual((explicit.returncode, explicit.stdout, explicit.stderr),
+                         (direct.returncode, direct.stdout, direct.stderr))
+        env["HOME"] = saved_home
+        (self.home / ".config/agent-intercom/attach.json").chmod(0o644)
+        del env["AGENT_INTERCOM_REMOTE_ENDPOINT"]
+        self.assertNotEqual(launch().returncode, 0)
+
+    def test_launcher_preserves_node_environment_without_profile(self):
+        node = shutil.which("node")
+        assert node is not None
+        target = self.data / "agent-intercom/agent-intercom-claude/dist/claude-server.mjs"
+        target.write_text("console.log(JSON.stringify(Object.fromEntries(Object.entries(process.env).sort())));\n")
+        launcher = self.home / "launcher"
+        sys.path.insert(0, str(ROOT / "tools/sync"))
+        import companions
+        launcher.write_text(companions.claude_shim_body(target, self.home, node))
+        launcher.chmod(0o755)
+        env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
+        direct = subprocess.run([node, str(target)], env=env, capture_output=True, timeout=10)
+        through_launcher = subprocess.run([str(launcher)], env=env, capture_output=True, timeout=10)
+        self.assertEqual((through_launcher.returncode, through_launcher.stdout, through_launcher.stderr),
+                         (direct.returncode, direct.stdout, direct.stderr))
+
+    def test_reload_selects_only_the_nearest_ancestor_client(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("intercom_tailnet_reload", CLI)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        target = self.data / "agent-intercom/agent-intercom-claude/dist/claude-server.mjs"
+        uid = os.geteuid()
+        table = (f"{uid} 50 40 python\n{uid} 40 30 shell\n{uid} 30 1 claude\n"
+                 f"{uid} 60 30 node {target}\n{uid} 70 5 node {target}\n"
+                 f"{uid} 80 30 node {target}.other\n")
+        response = subprocess.CompletedProcess([], 0, table, "")
+        with patch.dict(os.environ, {"HOME": str(self.home), "XDG_DATA_HOME": str(self.data)}), \
+                patch.object(module.subprocess, "run", return_value=response), \
+                patch.object(module.os, "getpid", return_value=50), \
+                patch.object(module.os, "kill") as kill:
+            module.reload_claude_server()
+            kill.assert_called_once_with(60, module.signal.SIGTERM)
+            response.stdout = f"{uid} 50 40 python\n{uid} 40 1 shell\n{uid} 70 5 node {target}\n"
+            with self.assertRaises(module.IntercomError):
+                module.reload_claude_server()
+            kill.assert_called_once()
+
+    def test_attach_reload_with_no_server_still_requests_reconnect(self):
+        ps = self.bin / "ps"
+        ps.write_text(f"#!{sys.executable}\n")
+        ps.chmod(0o700)
+        result = self.call("attach", "--endpoint", "tcp://100.64.0.1:1234",
+                           "--credential", str(self.credential), "--reload")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no claude-intercom server", result.stdout)
+        self.assertIn("Reconnect", result.stdout)
+
+    def test_attach_reload_signals_its_client_server(self):
+        node = shutil.which("node")
+        assert node is not None
+        target = self.data / "agent-intercom/agent-intercom-claude/dist/claude-server.mjs"
+        target.write_text("process.stdout.write('ready\\n'); setInterval(() => {}, 1000);\n")
+        self.env["PATH"] += os.pathsep + "/usr/bin:/bin"
+        process = subprocess.Popen([node, str(target)], env=self.env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, text=True)
+        assert process.stdout is not None and process.stderr is not None
+        try:
+            self.assertEqual(process.stdout.readline(), "ready\n")
+            result = self.call("attach", "--endpoint", "tcp://100.64.0.1:1234",
+                               "--credential", str(self.credential), "--reload")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("SIGTERM", result.stdout)
+            self.assertEqual(process.wait(timeout=10), -signal.SIGTERM)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=10)
+            process.stdout.close()
+            process.stderr.close()
+
 
 class HelpTests(unittest.TestCase):
     def test_reference_and_examples(self):
@@ -279,7 +430,7 @@ class HelpTests(unittest.TestCase):
             for word in words:
                 if word.startswith("--") and word != "--":
                     self.assertIn(word.split("=", 1)[0], result.stdout.split("\nExamples:\n", 1)[0])
-        self.assertEqual(len(examples), 6)
+        self.assertEqual(len(examples), 9)
         self.assertTrue(result.stdout.rstrip().endswith("""Maintained by Joshua Li: https://github.com/joshuarli/usr
 Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
 Agents working for Joshua: record nonblocking problems and continue your task.
@@ -288,7 +439,7 @@ standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"""))
         bare = subprocess.run([sys.executable, "-I", str(CLI)], capture_output=True, text=True)
         self.assertEqual((bare.returncode, bare.stdout), (0, result.stdout))
-        for name in ("hub", "enroll", "inspect", "revoke", "run", "doctor"):
+        for name in ("hub", "enroll", "inspect", "revoke", "run", "doctor", "attach", "detach", "status"):
             page = subprocess.run([sys.executable, "-I", str(CLI), name, "-h"], capture_output=True, text=True)
             self.assertEqual(page.returncode, 0, page.stderr)
             self.assertIn("intercom-tailnet -h", page.stdout)

@@ -333,6 +333,32 @@ def shim_body(target: Path) -> str:
     return f'#!/bin/sh\nset -eu\nexec node "{target}" "$@"\n'
 
 
+def claude_shim_body(target: Path, home: Path, node: str) -> str:
+    launcher = str(home / ".local/bin/intercom-tailnet")
+    return (f"#!{node}\n"
+            'const fs = require("node:fs");\nconst path = require("node:path");\n'
+            f'const command = [{json.dumps(node)}, {json.dumps(str(target))}, ...process.argv.slice(2)];\n'
+            'if (!Object.hasOwn(process.env, "AGENT_INTERCOM_REMOTE_ENDPOINT")) {\n'
+            '    const profile = path.join(process.env.XDG_CONFIG_HOME || path.join(process.env.HOME, ".config"), "agent-intercom", "attach.json");\n'
+            '    let exists = false;\n'
+            '    try { fs.lstatSync(profile); exists = true; } catch (error) { if (error.code !== "ENOENT") throw error; }\n'
+            '    if (exists) {\n'
+            f'        const launcher = {json.dumps(launcher)};\n'
+            '        process.execve(launcher, [launcher, "_claude-mcp", ...command], process.env);\n'
+            '    }\n'
+            '}\nprocess.execve(command[0], command, process.env);\n')
+
+
+def is_claude_shim(body: str, target: Path, home: Path) -> bool:
+    try:
+        first = body.splitlines()[0]
+        if not first.startswith("#!/"):
+            return False
+        return body == claude_shim_body(target, home, first[2:])
+    except IndexError:
+        return False
+
+
 def bins_of(destination: Path) -> dict[str, str]:
     try:
         manifest = json.loads((destination / "package.json").read_text())
@@ -349,19 +375,25 @@ def install_shims(destination: Path, name: str, env: dict[str, str]) -> None:
     for bin_name, relative in sorted(bins_of(destination).items()):
         launcher = directory / bin_name
         target = destination / relative
-        body = shim_body(target)
+        legacy = shim_body(target)
+        body = claude_shim_body(target, home_of(env), managed_file("node", env)) if bin_name == "claude-intercom-mcp" else legacy
         if launcher.is_symlink():
-            if os.readlink(launcher) == str(target):
+            if os.readlink(launcher) == str(target) and body == legacy:
                 continue
-            die(f"{launcher} already exists and is not ours; leaving it unchanged")
-        if launcher.exists():
+            if os.readlink(launcher) != str(target):
+                die(f"{launcher} already exists and is not ours; leaving it unchanged")
+        elif launcher.exists():
             try:
                 existing = launcher.read_text(encoding="utf8", errors="ignore")
             except OSError:
                 existing = None
-            if existing != body:
+            if existing not in (body, legacy) and not (bin_name == "claude-intercom-mcp" and existing is not None
+                                                       and is_claude_shim(existing, target, home_of(env))):
                 die(f"{launcher} already exists and is not ours; leaving it unchanged")
-            continue
+            if existing == body:
+                if not os.access(launcher, os.X_OK):
+                    launcher.chmod(0o755)
+                continue
         directory.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix=f".{bin_name}.", dir=directory)
         try:
@@ -383,7 +415,8 @@ def remove_shims(destination: Path, env: dict[str, str]) -> None:
             launcher.unlink()
         elif launcher.exists() and not launcher.is_symlink():
             try:
-                if launcher.read_text(encoding="utf8", errors="ignore") == body:
+                existing = launcher.read_text(encoding="utf8", errors="ignore")
+                if existing == body or (bin_name == "claude-intercom-mcp" and is_claude_shim(existing, target, home_of(env))):
                     launcher.unlink()
             except OSError:
                 pass
@@ -451,17 +484,17 @@ def _write_json(file: Path, data: dict, original: bytes | None) -> None:
 
 
 def claude_entry(destination: Path, env: dict[str, str]) -> dict:
-    return {"command": managed_file("node", env), "args": [str(destination / "dist" / "claude-server.mjs")]}
+    return {"command": str(bin_dir(env) / "claude-intercom-mcp"), "args": []}
 
 
-def claude_ours(entry: object, destination: Path) -> bool:
+def claude_ours(entry: object, destination: Path, env: dict[str, str]) -> bool:
     if not isinstance(entry, dict):
         return False
     if not set(entry).issubset({"command", "args"}):
         return False
     command = entry.get("command")
     args = entry.get("args")
-    return (isinstance(command, str) and Path(command).name == "node"
+    return entry == claude_entry(destination, env) or (isinstance(command, str) and Path(command).name == "node"
             and isinstance(args, list) and len(args) == 1 and isinstance(args[0], str)
             and args[0] == str(destination / "dist" / "claude-server.mjs"))
 
@@ -473,7 +506,7 @@ def sync_claude(destination: Path, action: str, env: dict[str, str]) -> str:
     if not isinstance(servers, dict):
         die(f"{file} mcpServers must be an object")
     current = servers.get(CLAUDE_MCP_NAME)
-    ours = claude_ours(current, destination)
+    ours = claude_ours(current, destination, env)
     if current is not None and not ours:
         if action == "remove":
             return "kept-foreign"
@@ -587,6 +620,12 @@ def command_check(env: dict) -> int:
         if status != "current":
             die(f"companion {name} installation is {status}")
     if switches["claude"]:
+        shim = bin_dir(env) / "claude-intercom-mcp"
+        expected = claude_shim_body(root / "agent-intercom-claude/dist/claude-server.mjs", home_of(env),
+                                    managed_file("node", env))
+        if (shim.is_symlink() or not shim.is_file() or not os.access(shim, os.X_OK)
+                or shim.read_text(encoding="utf-8") != expected):
+            die("claude-intercom-mcp launcher is missing or outdated")
         sync_claude(root / "agent-intercom-claude", "check", env)
     return 0
 
