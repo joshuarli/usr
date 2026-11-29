@@ -312,6 +312,16 @@ class GateTests(unittest.TestCase):
         self.assertEqual("", subprocess.run(("git", "status", "--porcelain"), cwd=worktree, capture_output=True, text=True).stdout)
         self.assertEqual("", subprocess.run(("git", "status", "--porcelain"), cwd=self.repo.root, capture_output=True, text=True).stdout)
 
+    def test_gate_from_a_linked_worktree_places_its_worktree_under_the_primary_checkout(self):
+        lane = self.repo.root / ".work/wt/lane"
+        subprocess.run(("git", "worktree", "add", "--quiet", "-b", "lane", str(lane)), cwd=self.repo.root, check=True)
+        (lane / "app.py").write_text("import signal\nsignal.signal(signal.SIGINT, h)\n")
+        subprocess.run(("git", "commit", "--quiet", "-am", "lane"), cwd=lane, check=True)
+        result = run("gate", "--base", self.base, "--json", cwd=lane, directory=self.standards)
+        self.assertEqual(0, result.returncode, result.stderr)
+        head = subprocess.run(("git", "rev-parse", "HEAD"), cwd=lane, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(self.repo.root.resolve() / ".work/wt" / f"standards-gate-{head[:12]}", Path(json.loads(result.stdout)["worktree"]).resolve())
+
     def test_text_output_is_the_brief_path_and_retire_command(self):
         self.repo.write("build.sh", "#!/bin/sh\n")
         self.repo.commit()

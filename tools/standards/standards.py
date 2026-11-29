@@ -543,10 +543,11 @@ def run_gate(root: Path, standards: Sequence[Standard], base: str) -> Gate:
     unreviewed = tuple(dict.fromkeys(r.file for s in dirty for r in s.reasons))
     if not selected:
         return Gate((), unreviewed, None, None)
-    worktree = root / GATE_WORKTREES / f"standards-gate-{head[:12]}"
+    primary = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parent
+    worktree = primary / GATE_WORKTREES / f"standards-gate-{head[:12]}"
     if worktree.exists() or worktree.is_symlink():
         raise Failure(f"{worktree}: already exists; retire it or review that gate first")
-    ensure_work_ignored(root)
+    ensure_work_ignored(primary)
     git(root, "worktree", "add", "--quiet", "--detach", str(worktree), head)
     try:
         brief = worktree / GATE_BRIEF
