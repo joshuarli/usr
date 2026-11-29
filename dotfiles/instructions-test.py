@@ -210,7 +210,7 @@ class InstructionTests(unittest.TestCase):
             context = entry.read_bytes() + lean.read_bytes()
             self.assertLess(len(context), len(NORMAL.read_bytes()) // 2)
             self.assertNotIn(NORMAL.read_bytes(), context)
-            self.assertNotIn(b"Use `do` for work with meaningful uncertainty", context)
+            self.assertNotIn(b"Read `orchestrate` when you are about to assign work", context)
         bootstrap = BOOTSTRAP.read_text()
         self.assertIn("~/.agents/instructions/AGENTS.md", bootstrap)
         self.assertNotIn("@", bootstrap)
