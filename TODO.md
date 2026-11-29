@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 155
+Next: 156
 
 ### USR-83 · P2 · running sessions on two hosts cannot reach each other over intercom
 
@@ -115,6 +115,15 @@ Next: 155
 - **Where:** tools/pi-subagent-bridge/src (worker_status, worker_steer); pi-subagents supervisor ask RPC
 - **Problem:** A Devin worker (session usrw_4dc92e04…, 2026-11-25) raised a `need_decision` supervisor ask. `worker_status` kept reporting state running with attention null and no pending-ask field, and `worker_steer` failed with 'blocked on a pending supervisor ask… Reply explicitly: subagent_supervisor(...)', a Pi-internal tool that bridge parents (Claude Code, Codex) cannot call. The parent can only find the question by grepping the Pi session JSONL under .work/worker-bridge/pi-sessions/ and must cancel the worker to proceed.
 - **Recommendation:** Report pending asks in worker_status (attention needs_attention, the ask id, reason and body) and add a parent-only `worker_reply` MCP tool and CLI command that forwards to the supervisor reply RPC, with a test that a blocked fixture run resumes after the reply.
+- **Fix with:** none
+- **Effort:** M
+
+### USR-155 · P2 · aarch64 VM journey cannot log in on tty1 because QEMU sendkey input never arrives
+
+- **Area:** Alpine VM test
+- **Where:** host/alpine/tests/vm.sh (type_tty1, graphical session stage)
+- **Problem:** On an Apple Silicon host (hvf, -M virt, virtio-gpu-pci, qemu-xhci, usb-kbd), sh host/alpine/tests/vm.sh at 26ff3aeb passes install, rerun and home verify desktop (65 up to date) but fails the graphical session: tty1 shows login:, type_tty1 josh sends monitor sendkey events, and 90 s later tty1 still runs /sbin/getty with no /bin/login, so the Password: prompt never appears and dwl and ghostty-custom never start. Keyboard events from the QEMU monitor do not reach the aarch64 console. The x86_64 path (KVM, PS/2) has not been rerun since GHO-1 in joshuarli/ghostty was fixed.
+- **Recommendation:** Reproduce by booting the aarch64 VM, then sending monitor sendkey a and reading /dev/vcs1. Find why usb-kbd events are not delivered to tty1 (for example a missing usbhid or xhci module in the stable initramfs or kernel, or the console being on another device), make type_tty1 work on aarch64, and fail fast with the tty1 contents when the echoed username does not appear. Then rerun VM_ARCH=x86_64 sh host/alpine/tests/vm.sh on a KVM host to complete GHO-1's x86_64 acceptance.
 - **Fix with:** none
 - **Effort:** M
 
