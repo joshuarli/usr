@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 156
+Next: 157
 
 ### USR-83 · P2 · running sessions on two hosts cannot reach each other over intercom
 
@@ -125,6 +125,15 @@ Next: 156
 - **Problem:** On an Apple Silicon host (hvf, -M virt, virtio-gpu-pci, qemu-xhci, usb-kbd), sh host/alpine/tests/vm.sh at 26ff3aeb passes install, rerun and home verify desktop (65 up to date) but fails the graphical session: tty1 shows login:, type_tty1 josh sends monitor sendkey events, and 90 s later tty1 still runs /sbin/getty with no /bin/login, so the Password: prompt never appears and dwl and ghostty-custom never start. Keyboard events from the QEMU monitor do not reach the aarch64 console. The x86_64 path (KVM, PS/2) has not been rerun since GHO-1 in joshuarli/ghostty was fixed.
 - **Recommendation:** Reproduce by booting the aarch64 VM, then sending monitor sendkey a and reading /dev/vcs1. Find why usb-kbd events are not delivered to tty1 (for example a missing usbhid or xhci module in the stable initramfs or kernel, or the console being on another device), make type_tty1 work on aarch64, and fail fast with the tty1 contents when the echoed username does not appear. Then rerun VM_ARCH=x86_64 sh host/alpine/tests/vm.sh on a KVM host to complete GHO-1's x86_64 acceptance.
 - **Fix with:** none
+- **Effort:** M
+
+### USR-156 · P2 · intercom and companion files fail the existing ty check
+
+- **Area:** Types · Intercom and sync
+- **Where:** tools/intercom-tailnet/intercom_tailnet.py, tools/intercom-tailnet/test_intercom_tailnet.py, tools/sync/companions.py, tools/sync/test_companions.py
+- **Problem:** At base revision 1eddc847e729b7dfd51dcef570cae2191c0776e2, uvx ty check reports 48 diagnostics across these four files, so the changed-file check fails for otherwise valid changes.
+- **Recommendation:** Repair the pre-existing type contracts and validation in these files without suppressing diagnostics, then run their behavior tests and the changed-file checks.
+- **Fix with:** typing-audit
 - **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
