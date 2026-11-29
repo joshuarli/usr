@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { HARNESS_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
-import { main, renderOutputs, replaceBlocks, writeOutputs, TEMPLATE_PATHS, type Policy } from "./generate.ts"
+import { main, renderOutputs, replaceBlocks, writeOutputs, LANE_GUARD, TEMPLATE_PATHS, type Policy } from "./generate.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const JSON_PATH = "tools/policy/policy.generated.json"
@@ -472,4 +472,14 @@ test("disabled Pi providers leave no missing-profile settings and preserve autho
       assert.deepEqual(JSON.parse(readFileSync(source, "utf8")), authored)
     }
   } finally { f.close() }
+})
+
+test("native writer agents refuse unregistered lanes and scouts carry no lane guard", () => {
+  const agents = renderOutputs(ROOT).filter(output => /\/agents\/usr-[a-z0-9-]+(\.agent)?\.md$/.test(output.path) && !output.path.includes(".pi/"))
+  assert.ok(agents.length >= 16)
+  for (const agent of agents) {
+    const scout = agent.path.includes("usr-scout")
+    assert.equal(agent.content.includes(LANE_GUARD), !scout, agent.path)
+    assert.equal(agent.content.includes("policy:begin lane-guard"), !scout, agent.path)
+  }
 })

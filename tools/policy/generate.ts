@@ -164,6 +164,8 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
   return parts.join(" ")
 }
 
+export const LANE_GUARD = "Before your first edit, confirm the brief names your assigned worktree and the lane ID that `pi-subagent-bridge scope-check --register` returned for it. If either is missing, change nothing and reply `missing lane registration` and `ACCEPTANCE: not met`."
+
 const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
 export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
@@ -398,6 +400,11 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   function project(path: string, source: string, blocks: Blocks): void {
     emit(path, replaceBlocks(read(source), blocks), read(path))
   }
+  function nativeAgent(path: string, fields: readonly string[], tier: string): void {
+    const previous = read(path)
+    const frontmatter = replaceBlocks(previous, { "native-agent": fields.join("\n") }, true)
+    emit(path, tier === "scout" ? frontmatter : replaceBlocks(frontmatter, { "lane-guard": LANE_GUARD }), previous)
+  }
   function json(path: string, project: (data: JsonObject) => void, source = path): void {
     const previous = read(path)
     const value = object(JSON.parse(source === path ? previous : read(source)) as Json, source)
@@ -471,20 +478,20 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   })
   document("docs/pi.md", { "routing-summary": summary(policy) })
   document("docs/agent-setup.md", { "routing-summary": summary(policy) })
-  for (const pin of Object.values(policy.antigravityDirect.tiers)) {
+  for (const [tier, pin] of Object.entries(policy.antigravityDirect.tiers)) {
     const fields = [`model: ${pin.selector}`, "subagent: true", "mainAgent: false"]
-    document(`dotfiles/base/.gemini/config/agents/${pin.name}.md`, { "native-agent": fields.join("\n") }, "yaml")
+    nativeAgent(`dotfiles/base/.gemini/config/agents/${pin.name}.md`, fields, tier)
   }
-  for (const pin of Object.values(policy.copilotNative)) {
+  for (const [tier, pin] of Object.entries(policy.copilotNative)) {
     const fields = [`model: ${pin.model}`, `reasoning-effort: ${pin.effort}`, "model-policy: required"]
-    document(`dotfiles/base/.copilot/agents/${pin.name}.agent.md`, { "native-agent": fields.join("\n") }, "yaml")
+    nativeAgent(`dotfiles/base/.copilot/agents/${pin.name}.agent.md`, fields, tier)
   }
-  for (const pin of Object.values(policy.commandNative)) {
+  for (const [tier, pin] of Object.entries(policy.commandNative)) {
     const fields = [`model: ${pin.model}`, ...("effort" in pin && pin.effort ? [`reasoningEffort: ${pin.effort}`] : [])]
-    document(`dotfiles/base/.commandcode/agents/${pin.name}.md`, { "native-agent": fields.join("\n") }, "yaml")
+    nativeAgent(`dotfiles/base/.commandcode/agents/${pin.name}.md`, fields, tier)
   }
-  for (const pin of Object.values(policy.devinNative)) {
-    document(`dotfiles/base/.config/devin/agents/${pin.name}.md`, { "native-agent": `model: ${pin.model}` }, "yaml")
+  for (const [tier, pin] of Object.entries(policy.devinNative)) {
+    nativeAgent(`dotfiles/base/.config/devin/agents/${pin.name}.md`, [`model: ${pin.model}`], tier)
   }
   const activeProfiles = nativeProfiles.filter(profile => piProviderEnabled(profile.pin.providerID, policy.harnesses))
   const activeNames = new Set(activeProfiles.map(profile => profile.name))
