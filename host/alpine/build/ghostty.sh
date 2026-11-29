@@ -113,8 +113,9 @@ printf '%s\n' "$tag" > "$tagfile.tmp"
 install -o root -g root -m 0644 "$tagfile.tmp" "$tagfile"
 rm -f "$tagfile.tmp"
 
-# ghostty exposes its generated terminfo only through +ssh, so point that at
-# a local shim instead of a remote host.
+# ghostty exposes its generated terminfo only through +ssh, which compiles it
+# into ~/.terminfo on the remote host, so point that at a local shim and a
+# scratch home, then install the entries system-wide.
 ssh_shim=$tmp/ssh
 cat >"$ssh_shim" <<'EOF'
 #!/bin/sh
@@ -123,13 +124,16 @@ if [ "$1" = -G ]; then
 	exit 0
 fi
 for arg do last=$arg; done
-TERMINFO=/usr/share/terminfo exec /bin/sh -c "$last"
+exec /bin/sh -c "$last"
 EOF
 chmod 0755 "$ssh_shim"
-"$target" +ssh --terminfo=true --cache=false --ssh="$ssh_shim" localhost true </dev/null >/dev/null 2>&1 || {
+mkdir "$tmp/home"
+HOME=$tmp/home "$target" +ssh --terminfo=true --cache=false --ssh="$ssh_shim" localhost true </dev/null >/dev/null 2>&1 &&
+	[ -f "$tmp/home/.terminfo/x/xterm-ghostty" ] || {
 	echo "home: ghostty terminfo install failed" >&2
 	exit 1
 }
+cp -R "$tmp/home/.terminfo/." /usr/share/terminfo/
 
 ldd "$target" 2>&1 | grep -q "not found" && {
 	echo "home: $target has unresolved libraries" >&2
