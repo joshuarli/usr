@@ -14,8 +14,16 @@ class Harness(Enum):
 
 
 class Profile(Enum):
-    NORMAL = ".codex/AGENTS.md"
-    LEAN = ".agents/instructions/lean.md"
+    NORMAL = "normal"
+    LEAN = "lean"
+
+
+CONTRACTS = {
+    (Harness.CLAUDE, Profile.NORMAL): ".agents/instructions/normal.claude.md",
+    (Harness.CLAUDE, Profile.LEAN): ".agents/instructions/lean.claude.md",
+    (Harness.CODEX, Profile.NORMAL): ".codex/AGENTS.md",
+    (Harness.CODEX, Profile.LEAN): ".agents/instructions/lean.md",
+}
 
 
 NATIVE_DELEGATION = (
@@ -38,8 +46,8 @@ def select_profile(harness: Harness, payload: dict[str, object]) -> Profile | No
     return Profile.NORMAL
 
 
-def read_contract(profile: Profile) -> str:
-    source = Path(__file__).resolve().parents[2] / profile.value
+def read_contract(harness: Harness, profile: Profile) -> str:
+    source = Path(__file__).resolve().parents[2] / CONTRACTS[harness, profile]
     with source.open("rb") as stream:
         raw = stream.read(CONTRACT_LIMIT + 1)
     if len(raw) > CONTRACT_LIMIT:
@@ -73,7 +81,7 @@ def main() -> int:
     if profile is None:
         return 0
     try:
-        contract = read_contract(profile)
+        contract = read_contract(harness, profile)
     except (OSError, ValueError):
         print("agent-instructions: cannot read selected contract", file=sys.stderr)
         return 1

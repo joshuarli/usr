@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,6 +18,10 @@ BASE = ROOT / "dotfiles/base"
 HOOK = BASE / ".local/bin/agent-instructions.py"
 NORMAL = BASE / ".codex/AGENTS.md"
 LEAN = BASE / ".agents/instructions/lean.md"
+CONTRACTS = {
+    "claude": {"lean": BASE / ".agents/instructions/lean.claude.md", "normal": BASE / ".agents/instructions/normal.claude.md"},
+    "codex": {"lean": LEAN, "normal": NORMAL},
+}
 BOOTSTRAP = BASE / ".agents/instructions/bootstrap.md"
 WORK = ROOT / ".work/tmp"
 EVENTS = {"claude": ("SessionStart",), "codex": ("SessionStart", "SubagentStart")}
@@ -32,6 +37,10 @@ def run_hook(harness: str, payload: object, script: Path = HOOK,
         [sys.executable, "-I", "-S", str(script), harness],
         input=json.dumps(payload), text=True, capture_output=True, check=False, timeout=10, env=env,
     )
+
+
+def blocks_removed(text: str) -> str:
+    return re.sub(r"(<!-- policy:begin ([a-z-]+) -->).*?(<!-- policy:end \2 -->)", r"\1\3", text, flags=re.S)
 
 
 def setUpModule() -> None:
@@ -50,7 +59,7 @@ class InstructionTests(unittest.TestCase):
         for harness, model in MODELS.items():
             for event in EVENTS[harness]:
                 with self.subTest(harness=harness, event=event):
-                    self.assert_contract(run_hook(harness, {"hook_event_name": event, "model": model}), event, LEAN)
+                    self.assert_contract(run_hook(harness, {"hook_event_name": event, "model": model}), event, CONTRACTS[harness]["lean"])
 
     def test_all_other_or_missing_model_ids_select_the_complete_normal_contract(self):
         models = (None, "", "opus", "sol", "gpt-6.1-terra", "gpt-6-luna", "muse-9.9",
@@ -60,8 +69,8 @@ class InstructionTests(unittest.TestCase):
             for event in EVENTS[harness]:
                 for model in (*models, *[value for value in MODELS.values() if value != target]):
                     with self.subTest(harness=harness, event=event, model=model):
-                        self.assert_contract(run_hook(harness, {"hook_event_name": event, "model": model}), event, NORMAL)
-                self.assert_contract(run_hook(harness, {"hook_event_name": event}), event, NORMAL)
+                        self.assert_contract(run_hook(harness, {"hook_event_name": event, "model": model}), event, CONTRACTS[harness]["normal"])
+                self.assert_contract(run_hook(harness, {"hook_event_name": event}), event, CONTRACTS[harness]["normal"])
 
     def test_native_delegation_switch_appends_one_notice_and_other_values_change_nothing(self):
         for harness, model in MODELS.items():
@@ -71,17 +80,18 @@ class InstructionTests(unittest.TestCase):
                 native = run_hook(harness, payload, delegation="native")
                 self.assertEqual((native.returncode, native.stderr), (0, ""))
                 context = json.loads(native.stdout)["hookSpecificOutput"]["additionalContext"]
-                self.assertTrue(context.startswith(LEAN.read_text()))
-                self.assertIn("`USR_DELEGATION=native`", context[len(LEAN.read_text()):])
+                lean = CONTRACTS[harness]["lean"].read_text()
+                self.assertTrue(context.startswith(lean))
+                self.assertIn("`USR_DELEGATION=native`", context[len(lean):])
                 for other in ("", "bridge", "NATIVE"):
-                    self.assert_contract(run_hook(harness, payload, delegation=other), event, LEAN)
+                    self.assert_contract(run_hook(harness, payload, delegation=other), event, CONTRACTS[harness]["lean"])
 
     def test_context_rebuilds_reload_the_selected_contract_without_session_state(self):
         for harness, model in MODELS.items():
             for source in ("startup", "resume", "clear", "compact", "fork"):
                 self.assert_contract(run_hook(harness, {
                     "hook_event_name": "SessionStart", "model": model, "source": source,
-                }), "SessionStart", LEAN)
+                }), "SessionStart", CONTRACTS[harness]["lean"])
 
     def test_prompt_and_model_switch_events_do_not_repeat_or_retire_instructions(self):
         for harness, model in MODELS.items():
@@ -102,7 +112,7 @@ class InstructionTests(unittest.TestCase):
                    "cwd": "/does/not/exist", "transcript_path": "/does/not/exist",
                    "contract_path": str(NORMAL), "prompt": "PRIVATE_PAYLOAD"}
         result = run_hook("claude", payload)
-        self.assert_contract(result, "SessionStart", LEAN)
+        self.assert_contract(result, "SessionStart", CONTRACTS["claude"]["lean"])
         self.assertNotIn("PRIVATE_PAYLOAD", result.stdout + result.stderr)
 
     def test_invalid_input_is_bounded_and_does_not_echo_private_payloads(self):
@@ -123,7 +133,7 @@ class InstructionTests(unittest.TestCase):
             script = base / ".local/bin/agent-instructions.py"
             script.parent.mkdir(parents=True)
             shutil.copy2(HOOK, script)
-            for harness, model, relative in (("claude", MODELS["claude"], ".agents/instructions/lean.md"),
+            for harness, model, relative in (("claude", MODELS["claude"], ".agents/instructions/lean.claude.md"),
                                             ("codex", "gpt-6.1-terra", ".codex/AGENTS.md")):
                 path = base / relative
                 path.parent.mkdir(parents=True)
@@ -140,7 +150,7 @@ class InstructionTests(unittest.TestCase):
             installed = home / ".local/bin" / HOOK.name
             installed.parent.mkdir(parents=True)
             installed.symlink_to(HOOK)
-            hostile = home / ".agents/instructions/lean.md"
+            hostile = home / ".agents/instructions/lean.claude.md"
             hostile.parent.mkdir(parents=True)
             hostile.write_text("UNTRUSTED_HOME_CONTRACT")
             result = subprocess.run(
@@ -149,7 +159,7 @@ class InstructionTests(unittest.TestCase):
                 cwd=home, env=os.environ | {"HOME": str(home)}, text=True, capture_output=True,
                 check=False, timeout=10,
             )
-            self.assert_contract(result, "SessionStart", LEAN)
+            self.assert_contract(result, "SessionStart", CONTRACTS["claude"]["lean"])
 
     def test_actual_registered_commands_deliver_one_complete_contract(self):
         configs = {"claude": json.loads((BASE / ".claude/settings.json").read_text()),
@@ -178,7 +188,7 @@ class InstructionTests(unittest.TestCase):
                             if harness == "codex":
                                 self.assertEqual(handler["additionalContextLimit"], 0)
                             configured_model = config["model"] if harness == "codex" else MODELS[harness]
-                            for model, contract in ((configured_model, LEAN), ("unknown", NORMAL)):
+                            for model, contract in ((configured_model, CONTRACTS[harness]["lean"]), ("unknown", CONTRACTS[harness]["normal"])):
                                 result = subprocess.run(
                                     ["sh", "-c", command],
                                     input=json.dumps({"hook_event_name": event, "model": model}),
@@ -192,11 +202,12 @@ class InstructionTests(unittest.TestCase):
     def test_lean_entry_points_exclude_the_normal_contract_and_stay_under_half_its_size(self):
         claude = BASE / ".claude/CLAUDE.md"
         codex = next(path for path in (BASE / ".codex/AGENTS.override.md", NORMAL) if path.read_text().strip())
-        for entry in (claude, codex):
+        for harness, entry in (("claude", claude), ("codex", codex)):
+            lean = CONTRACTS[harness]["lean"]
             self.assertTrue(entry.is_symlink())
             self.assertFalse(entry.readlink().is_absolute())
             self.assertEqual(entry.resolve(strict=True), BOOTSTRAP.resolve(strict=True))
-            context = entry.read_bytes() + LEAN.read_bytes()
+            context = entry.read_bytes() + lean.read_bytes()
             self.assertLess(len(context), len(NORMAL.read_bytes()) // 2)
             self.assertNotIn(NORMAL.read_bytes(), context)
             self.assertNotIn(b"Use `do` for work with meaningful uncertainty", context)
@@ -210,14 +221,36 @@ class InstructionTests(unittest.TestCase):
         self.assertIn("~/.agents/instructions/owned-tools.md", NORMAL.read_text())
         self.assertIn("~/.agents/instructions/fastermod.md", NORMAL.read_text())
 
-    def test_other_harnesses_keep_the_original_normal_contract(self):
-        for relative in (".commandcode/AGENTS.md", ".config/muse/AGENTS.md", ".config/opencode/AGENTS.md",
-                         ".dsh/AGENTS.md", ".fx/AGENTS.md",
-                         ".pi/agent/AGENTS.md"):
-            self.assertEqual((BASE / relative).resolve(strict=True), NORMAL.resolve(strict=True))
-        # The policy generator owns Antigravity's regular-file projection.
-        self.assertEqual((BASE / ".gemini/config/AGENTS.md").read_bytes(), NORMAL.read_bytes())
-
+    def test_each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rules(self):
+        adapters = {"command-code": ".commandcode/AGENTS.md", "muse": ".config/muse/AGENTS.md",
+                    "opencode": ".config/opencode/AGENTS.md", "devin": ".config/devin/AGENTS.md",
+                    "deepseek": ".dsh/AGENTS.md", "fx": ".fx/AGENTS.md", "pi": ".pi/agent/AGENTS.md",
+                    "antigravity": ".gemini/config/AGENTS.md", "copilot": ".copilot/copilot-instructions.md",
+                    "claude": ".agents/instructions/normal.claude.md", "codex": ".codex/AGENTS.md"}
+        rules = {"opencode": "A top-level OpenCode session", "devin": "A top-level Devin session",
+                 "command-code": "A top-level Command Code session", "antigravity": "A top-level Antigravity CLI session",
+                 "copilot": "A top-level Copilot CLI session", "claude": "Claude Code expert work"}
+        switches = json.loads((ROOT / "harnesses.json").read_text())
+        source = blocks_removed(NORMAL.read_text())
+        for harness, relative in adapters.items():
+            with self.subTest(harness=harness):
+                path = BASE / relative
+                self.assertFalse(path.is_symlink())
+                self.assertEqual(blocks_removed(path.read_text()), source)
+                text = path.read_text()
+                for owner, rule in rules.items():
+                    if owner == harness and not switches[harness]:
+                        self.assertNotIn(rule, text)
+                        self.assertIn("is disabled in harnesses.json; do not delegate", text)
+                    else:
+                        (self.assertIn if owner == harness else self.assertNotIn)(rule, text)
+                (self.assertIn if harness == "antigravity" else self.assertNotIn)("Antigravity main:", text)
+        for harness in MODELS:
+            with self.subTest(harness=harness, profile="lean"):
+                lean = CONTRACTS[harness]["lean"].read_text()
+                self.assertEqual(blocks_removed(lean), blocks_removed(LEAN.read_text()))
+                (self.assertIn if harness == "claude" else self.assertNotIn)("Claude Code expert work", lean)
+                self.assertNotIn("A top-level OpenCode session", lean)
 
 if __name__ == "__main__":
     unittest.main()

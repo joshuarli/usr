@@ -137,26 +137,53 @@ function nativeFallback(policy: Policy): string {
     "Preserve partial work before relaunch. Register native lanes with `scope-check --register` and record their final check with `scope-check --lane`. No hook gates native subagents. Return to the bridge when capacity recovers, unless `USR_DELEGATION=native` is set."
 }
 
-function delegation(policy: Policy, lean: boolean): string {
-  const parents = nativeParents(policy)
-  const bridge = bridgeEnabled(policy)
+const NATIVE_RULES: Readonly<Record<typeof NATIVE_PARENTS[number], string>> = {
+  opencode: "A top-level OpenCode session delegates only through OpenCode native subagents; free top-level models require free tier models.",
+  devin: "A top-level Devin session delegates only through Devin native subagents.",
+  "command-code": "A top-level Command Code session delegates only through native pinned `usr-*` subagents (HY4-medium worker is opt-in).",
+  antigravity: "A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Gemini 3.8 is retired and Carbon is never a fallback; a manual Carbon session requires the owner's explicit request.",
+  copilot: "A top-level Copilot CLI session is a native-only pilot: use the named `usr-*` agents after live model/effort attestation; block otherwise, never use Auto or the bridge.",
+}
+
+function isNativeParent(parent: HarnessId): parent is typeof NATIVE_PARENTS[number] {
+  return NATIVE_PARENTS.some(id => id === parent)
+}
+
+function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
   const parts = ["- Before delegation, read `orchestrate`."]
-  if (bridge) parts.push(`All scout/mechanic/worker/expert coding subagents use \`pi-subagent-bridge\` by default${parents.length ? "; top-level " + conjunction(parents) + " parents use their native lanes" : ""}.`)
-  else {
-    const native = [...parents, ...(enabled(policy, "claude") ? [HARNESS_LABELS.claude] : [])]
-    parts.push(native.length ? `Use only the enabled native lanes for ${conjunction(native)}; bridge delegation is blocked.` : "Delegation is blocked: no harness lane is enabled.")
-  }
-  if (!lean && bridge) parts.push(expertSummary(policy).trim())
-  if (enabled(policy, "opencode")) parts.push("A top-level OpenCode session delegates only through OpenCode native subagents; free top-level models require free tier models.")
-  if (enabled(policy, "devin")) parts.push("A top-level Devin session delegates only through Devin native subagents.")
-  if (enabled(policy, "command-code")) parts.push("A top-level Command Code session delegates only through native pinned `usr-*` subagents (HY4-medium worker is opt-in).")
-  if (enabled(policy, "antigravity")) parts.push("A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Gemini 3.8 is retired and Carbon is never a fallback; a manual Carbon session requires the owner's explicit request.")
-  if (enabled(policy, "copilot")) parts.push("A top-level Copilot CLI session is a native-only pilot: use the named `usr-*` agents after live model/effort attestation; block otherwise, never use Auto or the bridge.")
-  if (enabled(policy, "claude")) parts.push(`Claude Code expert work uses native \`opus\` at \`xhigh\`. Only ${policy.nativeFallback.tiers.join("/")} may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets \`USR_DELEGATION=native\`, with the same scope, worktree and independent parent review.`)
+  const claude = parent === "claude" && enabled(policy, "claude")
+  if (isNativeParent(parent))
+    parts.push(enabled(policy, parent) ? NATIVE_RULES[parent] : `${HARNESS_LABELS[parent]} is disabled in harnesses.json; do not delegate.`)
+  else if (bridgeEnabled(policy)) {
+    parts.push("All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default.")
+    if (claude) parts.push(`Claude Code expert work uses native \`opus\` at \`xhigh\`. Only ${policy.nativeFallback.tiers.join("/")} may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets \`USR_DELEGATION=native\`, with the same scope, worktree and independent parent review.`)
+    else if (!lean) parts.push(expertSummary(policy).trim())
+  } else parts.push(claude ? "Bridge delegation is blocked; use only the Claude Code native lanes." : "Delegation is blocked: no harness lane is enabled.")
   parts.push(`No ${code("god")} tier exists. Never route to ${policy.bannedModels.map(code).join(" or ")}.`)
   parts.push(lean ? "With verified, safely shareable evidence and meaningful tier uncertainty, consult `decide`; unavailable advice does not block." : "The parent scopes, verifies, reviews and integrates.")
   return parts.join(" ")
 }
+
+const NORMAL_SOURCE = "dotfiles/base/.codex/AGENTS.md"
+const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
+export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
+  codex: NORMAL_SOURCE,
+  claude: "dotfiles/base/.agents/instructions/normal.claude.md",
+  "command-code": "dotfiles/base/.commandcode/AGENTS.md",
+  pi: "dotfiles/base/.pi/agent/AGENTS.md",
+  opencode: "dotfiles/base/.config/opencode/AGENTS.md",
+  "opencode-go": null,
+  devin: "dotfiles/base/.config/devin/AGENTS.md",
+  antigravity: "dotfiles/base/.gemini/config/AGENTS.md",
+  copilot: "dotfiles/base/.copilot/copilot-instructions.md",
+  fx: "dotfiles/base/.fx/AGENTS.md",
+  muse: "dotfiles/base/.config/muse/AGENTS.md",
+  deepseek: "dotfiles/base/.dsh/AGENTS.md",
+}
+export const LEAN_CONTRACTS = {
+  codex: LEAN_SOURCE,
+  claude: "dotfiles/base/.agents/instructions/lean.claude.md",
+} as const satisfies Partial<Record<HarnessId, string>>
 
 function routingIntro(policy: Policy): string {
   const parents = nativeParents(policy)
@@ -368,6 +395,9 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
     const previous = read(path)
     emit(path, replaceBlocks(previous, blocks, format === "yaml"), previous)
   }
+  function project(path: string, source: string, blocks: Blocks): void {
+    emit(path, replaceBlocks(read(source), blocks), read(path))
+  }
   function json(path: string, project: (data: JsonObject) => void, source = path): void {
     const previous = read(path)
     const value = object(JSON.parse(source === path ? previous : read(source)) as Json, source)
@@ -423,8 +453,13 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
     "devin-review": devinReview(policy),
     "nesting": nesting(policy),
   })
-  document("dotfiles/base/.codex/AGENTS.md", { delegation: delegation(policy, false), "direct-models": direct ? "- " + direct : "" })
-  document("dotfiles/base/.agents/instructions/lean.md", { delegation: delegation(policy, true) })
+  for (const [parent, path] of Object.entries(NORMAL_CONTRACTS) as [HarnessId, string | null][]) {
+    if (path === null) continue
+    const blocks = { delegation: delegation(policy, false, parent), "direct-models": parent === "antigravity" && direct ? "- " + direct : "" }
+    project(path, NORMAL_SOURCE, blocks)
+  }
+  for (const [parent, path] of Object.entries(LEAN_CONTRACTS) as [HarnessId, string][])
+    project(path, LEAN_SOURCE, { delegation: delegation(policy, true, parent) })
   document("tools/pi-subagent-bridge/README.md", {
     "routing-summary": summary(policy) + "\n\n" + table,
     "pi-nesting": piProviderEnabled("opencode-go", policy.harnesses) ? ["| Pi parent | Allowed nested child |", "| --- | --- |", ...Object.keys(policy.nativePi.goModels).map(policyTier).map(tier =>

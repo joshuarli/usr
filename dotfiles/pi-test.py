@@ -256,7 +256,8 @@ class PiTests(unittest.TestCase):
                          "No custom OpenCode Zen catalog is permitted for delegated workers")
         self.assertNotIn("god", sub["agentOverrides"])
         self.assertFalse((PROFILE / "agents/god.md").exists())
-        self.assertEqual(os.readlink(PROFILE / "AGENTS.md"), "../../.codex/AGENTS.md")
+        self.assertFalse((PROFILE / "AGENTS.md").is_symlink())
+        self.assertIn("`pi-subagent-bridge` by default", (PROFILE / "AGENTS.md").read_text())
         self.assertIn("pi-subagent-bridge", (ROOT / "dotfiles/base/.agents/skills/orchestrate/SKILL.md").read_text())
         self.assertIn("opencode auth export", (ROOT / "docs/pi.md").read_text())
 

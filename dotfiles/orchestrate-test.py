@@ -10,6 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 POLICY = json.loads((ROOT / "tools/policy/policy.generated.json").read_text())
 TIERS = POLICY["tiers"]
 HARNESSES = POLICY["harnesses"]
+NATIVE_CONTRACTS = {"opencode": "dotfiles/base/.config/opencode/AGENTS.md", "devin": "dotfiles/base/.config/devin/AGENTS.md",
+                    "command-code": "dotfiles/base/.commandcode/AGENTS.md", "antigravity": "dotfiles/base/.gemini/config/AGENTS.md",
+                    "copilot": "dotfiles/base/.copilot/copilot-instructions.md"}
 NATIVE_LABELS = {"opencode": "OpenCode", "devin": "Devin", "command-code": "Command Code", "antigravity": "Antigravity", "copilot": "Copilot CLI"}
 
 
@@ -252,8 +255,8 @@ class OrchestrateTests(unittest.TestCase):
         self.assert_summary_identifiers(readme_summary.split("\n\n", 1)[0])
 
     def test_direct_antigravity_models_require_an_availability_check(self):
-        contract_blocks = html_blocks("dotfiles/base/.codex/AGENTS.md")
-        direct = contract_blocks["direct-models"]
+        self.assertEqual(html_blocks("dotfiles/base/.codex/AGENTS.md")["direct-models"].strip(), "")
+        direct = html_blocks("dotfiles/base/.gemini/config/AGENTS.md")["direct-models"]
         if not HARNESSES["antigravity"]:
             self.assertEqual(direct.strip(), "")
             self.assertEqual(self.block("antigravity"), "")
@@ -325,13 +328,12 @@ class OrchestrateTests(unittest.TestCase):
         self.assertIn("`USR_DELEGATION=native`", block)
         self.assertIn("pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE", self.text)
         self.assertIn("pi-subagent-bridge scope-check --lane ID", self.text)
-        for path, block_name in (
-            ("dotfiles/base/.codex/AGENTS.md", "delegation"),
-            ("dotfiles/base/.agents/instructions/lean.md", "delegation"),
-        ):
-            generated = html_blocks(path)[block_name]
+        for path in ("dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/lean.claude.md"):
+            generated = html_blocks(path)["delegation"]
             self.assertIn("`USR_DELEGATION=native`", generated)
             self.assertRegex(generated, r"quota|exhaust")
+        for path in ("dotfiles/base/.codex/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
+            self.assertNotIn("`USR_DELEGATION=native`", html_blocks(path)["delegation"])
         settings = json.loads(read("dotfiles/base/.claude/settings.json"))
         self.assertNotIn("PreToolUse", settings.get("hooks", {}))
         self.assertFalse((ROOT / "dotfiles/base/.local/bin/agent-tier-gate").exists())
@@ -362,8 +364,9 @@ class OrchestrateTests(unittest.TestCase):
         denied = {(rule["action"], rule["effect"]) for rule in scout_rules}
         self.assertIn(("shell", "deny"), denied)
         self.assertIn(("edit", "deny"), denied)
+        self.assertIn("OpenCode", html_blocks("dotfiles/base/.config/opencode/AGENTS.md")["delegation"])
         for path in ("dotfiles/base/.codex/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
-            self.assertIn("OpenCode", html_blocks(path)["delegation"])
+            self.assertNotIn("OpenCode", html_blocks(path)["delegation"])
 
     def test_devin_native_agents_pin_swe21_variants(self):
         block = self.block("devin")
@@ -493,11 +496,13 @@ class OrchestrateTests(unittest.TestCase):
             self.assertIn("`god`", generated)
             for family in POLICY["bannedModels"]:
                 self.assertIn("`" + family + "`", generated)
-            for harness, label in NATIVE_LABELS.items():
-                if HARNESSES[harness]:
-                    self.assertIn(label, generated)
-                else:
-                    self.assertNotIn(label, generated)
+            for label in NATIVE_LABELS.values():
+                self.assertNotIn(label, generated)
+        for harness, label in NATIVE_LABELS.items():
+            generated = html_blocks(NATIVE_CONTRACTS[harness])["delegation"]
+            self.assertIn(label, generated)
+            self.assertIn("disabled in harnesses.json" if not HARNESSES[harness] else "native", generated)
+            self.assertNotIn("`pi-subagent-bridge` by default", generated)
         generated = html_blocks("dotfiles/base/.codex/AGENTS.md")["delegation"]
         if expert:
             self.assertIn("`" + policy_route(expert[0])[1] + "`", generated)

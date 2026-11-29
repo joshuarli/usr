@@ -151,12 +151,12 @@ class SkillCampaignTests(unittest.TestCase):
             base / ".config" / "opencode" / "AGENTS.md",
             base / ".pi" / "agent" / "AGENTS.md",
         )
-        for adapter in adapters:
-            step = "adapter %s resolves to the canonical contract" % (adapter,)
-            self.assertTrue(adapter.is_symlink(), step)
-            self.assertFalse(adapter.readlink().is_absolute(), step)
-            self.assertEqual(canonical.resolve(), adapter.resolve(), step)
-        self.assertEqual(canonical.read_bytes(), (base / ".gemini/config/AGENTS.md").read_bytes())
+        def shared(path):
+            return re.sub(r"(<!-- policy:begin ([a-z-]+) -->).*?(<!-- policy:end \2 -->)", r"\1\3", path.read_text(), flags=re.S)
+        for adapter in (*adapters, base / ".gemini/config/AGENTS.md"):
+            step = "adapter %s projects the canonical contract" % (adapter,)
+            self.assertFalse(adapter.is_symlink(), step)
+            self.assertEqual(shared(canonical), shared(adapter), step)
         bootstrap = base / ".agents" / "instructions" / "bootstrap.md"
         for adapter in (base / ".claude" / "CLAUDE.md", base / ".codex" / "AGENTS.override.md"):
             self.assertTrue(adapter.is_symlink())

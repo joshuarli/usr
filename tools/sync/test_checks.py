@@ -43,6 +43,8 @@ class PlannerTests(unittest.TestCase):
         pins = {
             "dotfiles/base/.agents/instructions/lean.md": {"decide", "orchestrate", "policy-generated", "instructions"},
             "dotfiles/base/.codex/AGENTS.md": {"decide", "orchestrate", "policy-generated", "instructions"},
+            "dotfiles/base/.agents/instructions/lean.claude.md": {"decide", "orchestrate", "policy-generated", "instructions"},
+            "dotfiles/base/.agents/instructions/normal.claude.md": {"decide", "orchestrate", "policy-generated", "instructions"},
             "dotfiles/base/.agents/instructions/bootstrap.md": {"decide", "skills-campaign", "instructions"},
             "dotfiles/base/.agents/skills/do/SKILL.md": {"decide", "skills"},
             "dotfiles/base/.agents/skills/orchestrate/SKILL.md": {"decide", "orchestrate", "policy-generated", "pi-profile"},
@@ -74,7 +76,7 @@ class PlannerTests(unittest.TestCase):
             "dotfiles/base/.gemini/config/AGENTS.md",
             "dotfiles/base/.pi/agent/AGENTS.md",
         ):
-            pins[path] = {"decide", "skills-campaign"}
+            pins[path] = {"decide", "skills-campaign", "policy-generated", "orchestrate", "instructions"}
         for path, expected in pins.items():
             with self.subTest(path=path):
                 selected = set(ids(checks.plan([Change(path)], LINUX, no_shebang)))
