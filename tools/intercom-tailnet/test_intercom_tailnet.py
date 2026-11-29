@@ -355,6 +355,11 @@ class TailnetTests(unittest.TestCase):
         through_launcher = subprocess.run([str(launcher)], env=env, capture_output=True, timeout=10)
         self.assertEqual((through_launcher.returncode, through_launcher.stdout, through_launcher.stderr),
                          (direct.returncode, direct.stdout, direct.stderr))
+        del env["HOME"]
+        direct = subprocess.run([node, str(target)], env=env, capture_output=True, timeout=10)
+        through_launcher = subprocess.run([str(launcher)], env=env, capture_output=True, timeout=10)
+        self.assertEqual((through_launcher.returncode, through_launcher.stdout, through_launcher.stderr),
+                         (direct.returncode, direct.stdout, direct.stderr))
 
     def test_reload_selects_only_the_nearest_ancestor_client(self):
         import importlib.util

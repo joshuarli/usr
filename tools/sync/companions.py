@@ -339,7 +339,7 @@ def claude_shim_body(target: Path, home: Path, node: str) -> str:
             'const fs = require("node:fs");\nconst path = require("node:path");\n'
             f'const command = [{json.dumps(node)}, {json.dumps(str(target))}, ...process.argv.slice(2)];\n'
             'if (!Object.hasOwn(process.env, "AGENT_INTERCOM_REMOTE_ENDPOINT")) {\n'
-            '    const profile = path.join(process.env.XDG_CONFIG_HOME || path.join(process.env.HOME, ".config"), "agent-intercom", "attach.json");\n'
+            '    const profile = path.join(process.env.XDG_CONFIG_HOME || (process.env.HOME || "") + "/.config", "agent-intercom", "attach.json");\n'
             '    let exists = false;\n'
             '    try { fs.lstatSync(profile); exists = true; } catch (error) { if (error.code !== "ENOENT") throw error; }\n'
             '    if (exists) {\n'
