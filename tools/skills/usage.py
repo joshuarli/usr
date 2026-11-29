@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure skill use, tool use, and approval stalls from local Claude and Codex sessions.
+"""Measure skill use, tool use, and approval stalls from local harness sessions.
 
 usage.py loads [--days N] [--json]          per-skill sessions that loaded or invoked each skill
 usage.py stalls [--days N] [--json]         approval nudges and stops after run-until-done authority
@@ -17,10 +17,12 @@ import argparse
 import json
 import os
 import re
+import sqlite3
 import sys
 import time
 from collections import Counter
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from typing import Any
 from pathlib import Path
@@ -134,18 +136,101 @@ def codex_sessions(home: Path, cutoff: float, include_children: bool = False) ->
         if not child or include_children: yield session
 
 
+def child_cwd(cwd: str) -> bool:
+    return "/.work/wt/" in cwd or "/.work/tmp/qualify-" in cwd
+
+
+def tool_call(session: Session, name: str, arguments: object) -> None:
+    if not isinstance(arguments, dict): return
+    if name.lower() in ("read", "read_file", "bash", "shell", "exec", "execute", "run_command"):
+        for key in ("path", "file_path", "Path", "command", "cmd", "CommandLine"):
+            value = arguments.get(key)
+            if isinstance(value, str): session.loads |= set(SKILL_READ.findall(value))
+    if name.lower() == "skill":
+        skill = arguments.get("id") or arguments.get("skill") or arguments.get("name")
+        if isinstance(skill, str): session.loads.add(skill)
+    for key in ("command", "cmd") if name.lower() in ("bash", "shell", "exec", "execute", "run_command") else ():
+        command = arguments.get(key)
+        if isinstance(command, str): session.commands.append(command)
+
+
+def turn(session: Session, role: str, text: str) -> None:
+    if role not in ("user", "assistant") or not text.strip(): return
+    if role == "user":
+        session.invoked |= set(DOLLAR.findall(text))
+        session.invoked |= set(re.findall(r"(?:^|\s)/([a-z0-9:-]+)\b", text))
+    session.turns.append((role, text))
+
+
+def readonly_db(path: Path) -> sqlite3.Connection:
+    return sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)
+
+
+def opencode_sessions(home: Path, cutoff: float, include_children: bool = False) -> Iterator[Session]:
+    path = home / ".local/share/opencode/opencode.db"
+    if not path.is_file(): return
+    with closing(readonly_db(path)) as db:
+        for sid, cwd, parent in db.execute("select id,directory,parent_id from session_v2 where time_updated >= ?", (int(cutoff * 1000),)):
+            if not include_children and (parent or child_cwd(cwd)): continue
+            session = Session("opencode", path.parent / sid)
+            for mid, role, raw in db.execute("select id,type,data from session_message where session_id=? order by seq", (sid,)):
+                data = json.loads(raw)
+                if role == "user": turn(session, role, data.get("text", ""))
+                if role != "assistant": continue
+                parts = [json.loads(row[0]) for row in db.execute("select data from session_part where message_id=? order by ordinal", (mid,))]
+                parts.extend(data.get("content", []))
+                for part in parts:
+                    if part.get("type") == "text": turn(session, "assistant", part.get("text", ""))
+                    if part.get("type") == "tool": tool_call(session, part.get("name", ""), part.get("state", {}).get("input"))
+            yield session
+
+
+def devin_sessions(home: Path, cutoff: float, include_children: bool = False) -> Iterator[Session]:
+    path = home / ".local/share/devin/cli/sessions.db"
+    if not path.is_file(): return
+    with closing(readonly_db(path)) as db:
+        for sid, cwd, head in db.execute("select id,working_directory,main_chain_id from sessions where last_activity_at >= ?", (int(cutoff),)):
+            if not include_children and child_cwd(cwd): continue
+            session = Session("devin", path.parent / sid)
+            query = "select chat_message from message_nodes where session_id=? order by node_id" if include_children else "with recursive chain(node_id,parent_node_id,chat_message) as (select node_id,parent_node_id,chat_message from message_nodes where session_id=? and node_id=? union all select n.node_id,n.parent_node_id,n.chat_message from message_nodes n join chain c on n.node_id=c.parent_node_id where n.session_id=?) select chat_message from chain order by node_id"
+            params = (sid,) if include_children else (sid, head, sid)
+            for (raw,) in db.execute(query, params):
+                message = json.loads(raw)
+                role = message.get("role")
+                if role in ("user", "assistant"): turn(session, role, text_of(message.get("content")))
+                if role == "assistant":
+                    for call in message.get("tool_calls") or []: tool_call(session, call.get("name", ""), call.get("arguments"))
+            yield session
+
+
+def pi_sessions(home: Path, cutoff: float, include_children: bool = False) -> Iterator[Session]:
+    for path in recent((home / ".pi/agent/sessions").glob("*/*.jsonl"), cutoff):
+        session = Session("pi", path); child = False
+        for record in records(path):
+            if record.get("type") == "session": child = child_cwd(record.get("cwd", "")) or bool(record.get("parentSession"))
+            message = record.get("message") or {}
+            role = message.get("role")
+            content = message.get("content")
+            if role in ("user", "assistant"): turn(session, role, text_of(content))
+            if role == "assistant" and isinstance(content, list):
+                for part in content:
+                    if part.get("type") == "toolCall": tool_call(session, part.get("name", ""), part.get("arguments"))
+        if not child or include_children: yield session
+
+
 def sessions(home: Path, days: float, include_children: bool = False) -> list[Session]:
     cutoff = time.time() - days * 86400
-    return [*claude_sessions(home, cutoff), *codex_sessions(home, cutoff, include_children)]
+    return [*claude_sessions(home, cutoff), *codex_sessions(home, cutoff, include_children), *opencode_sessions(home, cutoff, include_children), *devin_sessions(home, cutoff, include_children), *pi_sessions(home, cutoff, include_children)]
 
 
 def loads_report(all_sessions: list[Session], modes: dict[str, str]) -> dict[str, Any]:
-    counts = {h: Counter() for h in ("claude", "codex")}
+    harnesses = sorted({"claude", "codex"} | {s.harness for s in all_sessions})
+    counts = {h: Counter() for h in harnesses}
     totals = Counter(s.harness for s in all_sessions)
     for s in all_sessions:
         for skill in (s.loads | s.invoked) & modes.keys(): counts[s.harness][skill] += 1
-    rows: list[dict[str, Any]] = [{"skill": k, "mode": m, "claude": counts["claude"][k], "codex": counts["codex"][k]} for k, m in modes.items()]
-    rows.sort(key=lambda r: (r["mode"], -(r["claude"] + r["codex"]), r["skill"]))
+    rows: list[dict[str, Any]] = [{"skill": k, "mode": m, **{h: counts[h][k] for h in harnesses}} for k, m in modes.items()]
+    rows.sort(key=lambda r: (r["mode"], -sum(r[h] for h in harnesses), r["skill"]))
     return {"sessions": dict(totals), "skills": rows}
 
 
@@ -178,7 +263,7 @@ def tools_report(all_sessions: list[Session], names: list[str]) -> dict[str, Any
                 per[session.harness] += len(segments)
                 seen.add(session.path)
                 flags.update(flags_of(segments))
-        rows.append({"tool": name, "claude": per["claude"], "codex": per["codex"],
+        rows.append({"tool": name, **{h: per[h] for h in sorted({"claude", "codex"} | set(totals))},
                      "calls": sum(per.values()), "sessions": len(seen), "flags": dict(flags.most_common())})
     rows.sort(key=lambda row: -row["calls"])
     return {"sessions": dict(totals), "tools": rows}
@@ -229,14 +314,17 @@ def main(argv: list[str]) -> int:
     if args.json: print(json.dumps(report, indent=2)); return 0
     print("sessions:", " ".join(f"{h}={n}" for h, n in sorted(report["sessions"].items())))
     if args.command == "loads":
-        for r in report["skills"]: print(f"{r['mode']:8} {r['claude']:4} {r['codex']:4}  {r['skill']}")
+        harnesses = sorted({"claude", "codex"} | set(report["sessions"]))
+        print(f"{'mode':8} " + " ".join(f"{h:>12}" for h in harnesses) + "  skill")
+        for r in report["skills"]: print(f"{r['mode']:8} " + " ".join(f"{r[h]:12}" for h in harnesses) + f"  {r['skill']}")
     elif args.command == "stalls":
         print(f"with an approval nudge: {report['sessions_with_nudge']}; granted run-until-done: {report['authority_granted']}; stopped again after it: {report['restopped_after_authority']}")
     else:
-        print(f"{'tool':14} {'claude':>6} {'codex':>6} {'calls':>6} {'sessions':>8}  flags")
+        harnesses = sorted({"claude", "codex"} | set(report["sessions"]))
+        print(f"{'tool':14} " + " ".join(f"{h:>12}" for h in harnesses) + f" {'calls':>6} {'sessions':>8}  flags")
         for r in report["tools"]:
             flags = " ".join(f"{k}={v}" for k, v in r["flags"].items())
-            print(f"{r['tool']:14} {r['claude']:6} {r['codex']:6} {r['calls']:6} {r['sessions']:8}  {flags}")
+            print(f"{r['tool']:14} " + " ".join(f"{r[h]:12}" for h in harnesses) + f" {r['calls']:6} {r['sessions']:8}  {flags}")
     return 0
 
 

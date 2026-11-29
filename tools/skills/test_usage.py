@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,55 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(rows["fastermod"]["sessions"], 3)
         self.assertEqual(rows["fastermod"]["flags"], {"-S": 2, "--apply": 3, "--literal": 1})
         self.assertEqual(self.run_tool("loads")["sessions"], {"claude": 2, "codex": 1})
+
+    def assert_harness(self, harness: str) -> None:
+        loads = self.run_tool("loads")
+        self.assertEqual(loads["sessions"][harness], 1)
+        rows = {row["skill"]: row for row in loads["skills"]}
+        self.assertEqual(rows["review"][harness], 1)
+        self.assertEqual(rows["sleep"][harness], 1)
+        self.assertEqual(rows["do"][harness], 0)
+        report = self.run_tool("stalls")
+        self.assertEqual(sum(stop["harness"] == harness for stop in report["stops"]), 1)
+        result = subprocess.run([sys.executable, "-I", str(TOOL), "tools", "fastermod", "--json"], env={**os.environ, "HOME": str(self.home)}, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout)["tools"][0][harness], 2)
+
+    def test_opencode(self) -> None:
+        path = self.home / ".local/share/opencode/opencode.db"
+        path.parent.mkdir(parents=True)
+        with sqlite3.connect(path) as db:
+            db.executescript("create table session_v2(id text, directory text, parent_id text, time_updated integer); create table session_message(id text, session_id text, type text, seq integer, data text); create table session_part(message_id text, ordinal integer, type text, data text);")
+            for sid, cwd, parent in (("main", "/repo", None), ("child", "/repo/.work/wt/a", "main")):
+                db.execute("insert into session_v2 values(?,?,?,?)", (sid, cwd, parent, 9999999999999))
+                items = [("user", {"text": "don't stop until it is done $sleep"}), ("assistant", {"content": []}), ("assistant", {"content": []}), ("user", {"text": "continue"})]
+                for i, (kind, data) in enumerate(items):
+                    mid = sid + str(i)
+                    db.execute("insert into session_message values(?,?,?,?,?)", (mid, sid, kind, i, json.dumps(data)))
+                    if i == 1:
+                        for j, part in enumerate([{"type": "tool", "name": "read", "state": {"input": {"path": "skills/" + ("review" if sid == "main" else "do") + "/SKILL.md"}}}, {"type": "tool", "name": "shell", "state": {"input": {"command": "fastermod --apply a b"}}}]):
+                            db.execute("insert into session_part values(?,?,?,?)", (mid, j, part["type"], json.dumps(part)))
+                    if i == 2:
+                        db.execute("insert into session_part values(?,?,?,?)", (mid, 0, "text", json.dumps({"type": "text", "text": "Proceed?"})))
+        self.assert_harness("opencode")
+
+    def test_devin(self) -> None:
+        path = self.home / ".local/share/devin/cli/sessions.db"
+        path.parent.mkdir(parents=True)
+        with sqlite3.connect(path) as db:
+            db.executescript("create table sessions(id text, working_directory text, last_activity_at integer, main_chain_id integer); create table message_nodes(session_id text, node_id integer, parent_node_id integer, chat_message text);")
+            for sid, cwd in (("main", "/repo"), ("child", "/repo/.work/wt/a")):
+                db.execute("insert into sessions values(?,?,?,?)", (sid, cwd, 9999999999, 3))
+                messages = [{"role": "user", "content": "don't stop until it is done $sleep"}, {"role": "assistant", "content": "", "tool_calls": [{"name": "read", "arguments": {"path": "skills/" + ("review" if sid == "main" else "do") + "/SKILL.md"}}, {"name": "exec", "arguments": {"command": "fastermod --apply a b"}}]}, {"role": "assistant", "content": "Proceed?"}, {"role": "user", "content": "continue"}]
+                db.executemany("insert into message_nodes values(?,?,?,?)", [(sid, i, i - 1 if i else None, json.dumps(m)) for i, m in enumerate(messages)])
+        self.assert_harness("devin")
+
+    def test_pi(self) -> None:
+        for name, cwd, skill in (("main", "/repo", "review"), ("child", "/repo/.work/wt/a", "do")):
+            jsonl(self.home / ".pi/agent/sessions/project" / (name + ".jsonl"), {"type": "session", "cwd": cwd},
+                  {"type": "message", "message": {"role": "user", "content": [{"type": "text", "text": "don't stop until it is done $sleep"}]}},
+                  {"type": "message", "message": {"role": "assistant", "content": [{"type": "toolCall", "name": "read", "arguments": {"path": "skills/" + skill + "/SKILL.md"}}, {"type": "toolCall", "name": "bash", "arguments": {"command": "fastermod --apply a b"}}, {"type": "text", "text": "Proceed?"}]}},
+                  {"type": "message", "message": {"role": "user", "content": [{"type": "text", "text": "continue"}]}})
+        self.assert_harness("pi")
 
 
 if __name__ == "__main__":
