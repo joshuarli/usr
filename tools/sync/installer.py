@@ -897,7 +897,7 @@ class Installer:
         owners = {
             **{name: "laputa-systems" for name in
                ("e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "rage", "stuff")},
-            **{name: "joshuarli" for name in ("ish", "mactop", "view", "gh", "syncthing", "soulseek-rs")},
+            **{name: "joshuarli" for name in ("ish", "mactop", "view", "gh", "syncthing", "slsk")},
             "bylaws": "joshuarli",
             "shuck": "joshuarli",
         }
@@ -911,7 +911,7 @@ class Installer:
         if not tag:
             self.unchecked(prog, "no release found")
             return
-        if self.os_name == "linux" and prog in ("ish", "rage", "soulseek-rs", "shuck"):
+        if self.os_name == "linux" and prog in ("ish", "rage", "slsk", "shuck"):
             artifact_target = f"{self.arch}-unknown-linux-musl-static"
         elif self.os_name == "linux" and prog in (
                 "e", "fz", "fastermod", "tm", "srv", "diff-pretty",
@@ -927,7 +927,7 @@ class Installer:
             return
         candidates = [asset_base]
         if self.os_name == "linux" and artifact_target.endswith("musl") \
-                and prog not in ("ish", "soulseek-rs", "shuck"):
+                and prog not in ("ish", "slsk", "shuck"):
             candidates.append(asset_base + "-static")
         asset = ""
         url = ""
@@ -3486,7 +3486,7 @@ class Installer:
 
     def record_managed_installs(self) -> None:
         for prog in ("fd", "rg", "jaq", "ast-grep", "fastermod", "tm", "ish", "img", "stuff", "e", "fz",
-                     "srv", "mactop", "view", "vault", "gh", "bylaws", "mold", "cf", "player", "soulseek-rs",
+                     "srv", "mactop", "view", "vault", "gh", "bylaws", "mold", "cf", "player", "slsk",
                      "zzz", "uv", "uvx", "rage", "shellcheck", "less", "devin", "cargo-mutants", "cargo-llvm-cov"):
             self.record_managed_binary(prog)
         if self.installed("rage") and (self.dest / "rage-keygen").is_symlink():
