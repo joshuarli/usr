@@ -1,6 +1,6 @@
 +++
 name = "portability"
-summary = "Shared scripts and code run unchanged on macOS and Linux (glibc and Alpine's BusyBox and musl): POSIX tools and options plus a short verified list, no BSD-only or GNU-only commands or flags, and no single-platform paths or APIs outside platform-specific locations."
+summary = "Shared scripts and code run unchanged on every host that runs them, macOS, Alpine's BusyBox and musl, and glibc runners: POSIX tools and options plus a short verified list, no BSD-only or GNU-only commands or flags, and no single-platform paths or APIs outside platform-specific locations."
 
 [[trigger]]
 paths = ["*.sh", "*.bash", "Makefile", "GNUmakefile", "*.mk", "!darwin/", "!macos/", "!linux/", "!alpine/", "!*_darwin.*", "!*_macos.*", "!*_linux.*", "!*-macos", "!*-linux"]
@@ -34,9 +34,9 @@ skip = [
 
 # Portability
 
-Shared code runs on every host in the fleet: macOS (BSD userland), glibc Linux (GNU coreutils), and Alpine (BusyBox and musl). Write to their lowest common denominator. A command or flag that exists on only one of them is a bug in shared code, even when it works on the machine you tested on; some differences do not fail but silently do the wrong thing, such as `sed 's/\s/_/'`, which matches nothing on macOS.
+Shared code runs on every host that runs it: macOS (BSD userland), Alpine (BusyBox and musl), and glibc hosts such as hosted Ubuntu runners (GNU coreutils). The `platform` standard owns which platforms are supported; a glibc host only runs scripts and static musl binaries. Write to their lowest common denominator. A command or flag that exists on only one of them is a bug in shared code, even when it works on the machine you tested on; some differences do not fail but silently do the wrong thing, such as `sed 's/\s/_/'`, which matches nothing on macOS.
 
-Platform-specific code is allowed where its location says so: a directory named `darwin`, `macos`, `linux`, or `alpine`; a file named `*_linux.*`, `*_darwin.*`, `*_macos.*`, `*-linux`, or `*-macos`; and Dockerfiles, container-only scripts, and CI steps pinned to one runner OS. Rust, Zig, Go, and Swift platform code behind `cfg`, `builtin.os`, or build tags follows the `os-boundaries` standard, which owns how supported targets and per-OS mechanisms are declared; the supported set here is macOS and Linux, both glibc and musl.
+Platform-specific code is allowed where its location says so: a directory named `darwin`, `macos`, `linux`, or `alpine`; a file named `*_linux.*`, `*_darwin.*`, `*_macos.*`, `*-linux`, or `*-macos`; and Dockerfiles, container-only scripts, and CI steps pinned to one runner OS. Rust, Zig, Go, and Swift platform code behind `cfg`, `builtin.os`, or build tags follows the `os-boundaries` standard, which owns how supported targets and per-OS mechanisms are declared; the supported set is the one `platform` names.
 
 ## Code
 
