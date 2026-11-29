@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 153
+Next: 154
 
 ### USR-83 · P2 · running sessions on two hosts cannot reach each other over intercom
 
@@ -378,6 +378,15 @@ Next: 153
 - **Recommendation:** Install ast-grep from the pinned owned release in sync (through buildlib.tools once OT11 lands, or the installer's existing bare-archive path until then), with its version pinned to stuff's fleet/policy/command-baseline.toml `ast_grep_version`.
 - **Fix with:** none
 - **Effort:** S
+
+### USR-153 · P3 · Sync installer and integration suites fail on Alpine main
+
+- **Area:** Tests
+- **Where:** tools/sync/test_installer.py; tools/sync/test_integration.py
+- **Problem:** On an Alpine x86-64 host, main fails test_cli_list_and_single_tool_claims and test_python3_fallback_installs_uv_when_it_is_missing, errors in test_opencode_archive_shim_and_current and test_opencode_upgrades_legacy_install_without_redownload, and test_integration fails test_fleet_doctor_matches_real_probe_exit_codes because its fake repository lacks host/setup-linux. New sync changes cannot show a green suite.
+- **Recommendation:** Root-cause each failure on the Alpine host and repair the fixtures or code; keep the assertions.
+- **Fix with:** root-cause
+- **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
