@@ -64,7 +64,15 @@ jobs:
             fi
           done < <("$brew" bundle list --file=host/macos/Brewfile --cask)
 
+      - name: Resolve pnpm release metadata
+        id: pnpm
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: return await (await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pnpm-release.mts`)).pnpmRelease({ github });
+
       - name: Run sync with a fresh home
+        env:
+          USR_PNPM_RELEASE_METADATA: ${{ steps.pnpm.outputs.result }}
         run: |
           printf '/.work/\n' >> .git/info/exclude
           mkdir -p .work/tmp .work/ci-home

@@ -1488,11 +1488,13 @@ class Installer:
         if (self.os_name, self.arch) not in assets:
             self.skip("pnpm", f"no standalone pnpm binary for {self.os_name}/{self.arch}")
         asset = assets[(self.os_name, self.arch)]
-        try:
-            metadata, _ = self.fetch("https://api.github.com/repos/pnpm/pnpm/releases/latest")
-        except (OSError, ValueError) as error:
-            self.unchecked("pnpm", f"cannot fetch pnpm release metadata: {error}")
-            return
+        metadata: str | bytes | None = self.env.get("USR_PNPM_RELEASE_METADATA")
+        if metadata is None:
+            try:
+                metadata, _ = self.fetch("https://api.github.com/repos/pnpm/pnpm/releases/latest")
+            except (OSError, ValueError) as error:
+                self.unchecked("pnpm", f"cannot fetch pnpm release metadata: {error}")
+                return
         try:
             release = json.loads(metadata)
             tag = release["tag_name"]
