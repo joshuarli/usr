@@ -144,7 +144,9 @@ The server base grants the configured user passwordless root access through
 `doas` and installs Docker Engine and its CLI. It enables and starts the
 `docker` OpenRC service and adds the user to the `docker` group. Both the doas
 rule and Docker group grant full root access to the host. Log out and back in
-to use Docker without `doas` or `sudo`.
+to use Docker without `doas` or `sudo`. A root-owned shim at
+`/usr/local/bin/sudo` runs commands through `doas`, so habituated `sudo ...`
+commands work even though the `sudo` package is not installed.
 
 Provisioning creates an unencrypted Ed25519 GitHub key at `~/.ssh/github` when
 that path is unused. It prints the public key for you to add to GitHub and never

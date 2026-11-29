@@ -31,6 +31,7 @@ import tuning  # noqa: E402
 USR_URL = "https://github.com/joshuarli/usr"
 USR_ORIGINS = {USR_URL, USR_URL + ".git", "git@github.com:joshuarli/usr", "git@github.com:joshuarli/usr.git"}
 DOAS_POLICY = Path("/etc/doas.d/30-home-nopass.conf")
+SUDO_SHIM = Path("/usr/local/bin/sudo")
 INSTALL_MODE = Path("/etc/home/install-mode")
 CLOCKSOURCE = Path("/sys/devices/system/clocksource/clocksource0/current_clocksource")
 MODULES = ("tun", "tcp_bbr")
@@ -290,6 +291,18 @@ def doas_task(ctx: Context) -> Task:
         return result
 
     return Task("doas", (), probe, policy.apply, verify)
+
+
+def sudo_task(ctx: Context) -> Task:
+    shim = Managed(SUDO_SHIM, 0o755, source=HERE / "config/sudo")
+
+    def verify() -> Probe:
+        result = shim.probe()
+        if result.current and not user_ok(ctx.user, f"'{SUDO_SHIM}' -n /bin/true"):
+            return Probe(False, f"{SUDO_SHIM} cannot run a command through doas")
+        return result
+
+    return Task("sudo-shim", ("doas",), shim.probe, shim.apply, verify)
 
 
 def public_key_matches(private: Path, public: Path) -> bool:
@@ -845,6 +858,7 @@ def graph(ctx: Context) -> Graph:
         apk_task("packages", packages(ctx), ("apk-index",)),
         rustup_task(ctx),
         doas_task(ctx),
+        sudo_task(ctx),
         github_key_task(ctx),
         docker_task(ctx),
         clang_task(),
@@ -935,7 +949,7 @@ def checks(ctx: Context) -> list[tuple[str, Callable[[], bool]]]:
     found += [
         ("no getty autologin", lambda: not re.search(r"--autologin|\s-a\s", read(Path("/etc/inittab")) or "")),
         ("no other passwordless doas rules", lambda: no_extra_nopass(user)),
-        ("sudo not installed", lambda: not ok(["apk", "info", "-e", "sudo"])),
+        ("sudo package not installed", lambda: not ok(["apk", "info", "-e", "sudo"])),
     ]
     tools = set(as_user(user, sync_cmd(ctx, "list", profile=True), check=False).stdout.split())
     if "ffmpeg" in tools:

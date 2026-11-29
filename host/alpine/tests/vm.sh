@@ -198,6 +198,8 @@ must 'test -c /dev/net/tun'
 must 'grep -q "provisioned server for josh" /root/server.log'
 must '! apk info -e seatd && ! apk info -e wlroots0.20 && ! command -v dwl && ! command -v ghostty-custom'
 must 'test ! -e /usr/local/bin/home-session && test ! -e /etc/init.d/home-runtime && cmp /home/josh/usr/host/alpine/config/profile.sh /etc/profile.d/home-session.sh'
+must 'cmp /home/josh/usr/host/alpine/config/sudo /usr/local/bin/sudo'
+must "su -s /bin/sh josh -c '/usr/local/bin/sudo -n /bin/true'"
 must 'cp /etc/apk/world /root/world.server'
 must '! find /home/josh/usr -user root | grep .'
 must "find /etc/sysctl.d/90-home.conf /etc/modules /etc/default/grub /boot /etc/profile.d/home-session.sh /etc/doas.d /etc/clang*/ -type f 2>/dev/null | sort | xargs sha256sum > /root/server.sums"
@@ -245,7 +247,7 @@ must "grep -q 'home-session.sh exists and was not installed by home' /root/confl
 must "grep -qx 'echo unmanaged' /etc/profile.d/home-session.sh && cmp /etc/apk/world /root/world.server"
 must 'rm /etc/profile.d/home-session.sh'
 
-managed='/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg'
+managed='/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg'
 must 'INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }' 2400
 must 'USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh' 120
 must "stat -c '%n %Y %a' $managed > /root/mtimes && cp /etc/apk/world /root/world.first"

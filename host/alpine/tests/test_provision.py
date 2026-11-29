@@ -40,7 +40,7 @@ class GraphShape(unittest.TestCase):
 
     def test_server_graph_has_no_desktop_tasks(self) -> None:
         names = self.names("server")
-        for task in ("packages", "sysctl", "boot-config", "cpu-policy", "kernel-modules", "tools", "tailscale"):
+        for task in ("packages", "sysctl", "boot-config", "cpu-policy", "kernel-modules", "tools", "tailscale", "sudo-shim"):
             self.assertIn(task, names)
         for task in ("desktop-packages", "dwl", "ghostty", "seat", "bridge"):
             self.assertNotIn(task, names)
@@ -53,6 +53,7 @@ class GraphShape(unittest.TestCase):
         self.before(order, "apk-index", "packages")
         self.before(order, "packages", "clang-config")
         self.before(order, "packages", "boot-config")
+        self.before(order, "doas", "sudo-shim")
         self.before(order, "kernel-modules", "sysctl")
         self.before(order, "install-mode", "dotfiles")
         self.before(order, "dotfiles", "tools")
@@ -149,6 +150,28 @@ class ManagedFiles(unittest.TestCase):
         target = self.dir / "link"
         target.symlink_to(self.dir / "elsewhere")
         self.assertTrue(provision.Managed(target, 0o644, rendered=b"x\n").probe().conflict)
+
+
+class SudoShim(unittest.TestCase):
+    def test_forwards_arguments_to_doas(self) -> None:
+        shim = provision.HERE / "config" / "sudo"
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "doas"
+            args = Path(tmp) / "args"
+            fake.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{args}'\n")
+            fake.chmod(0o755)
+            env = {**os.environ, "PATH": tmp + os.pathsep + os.environ.get("PATH", "")}
+            subprocess.run(["/bin/sh", str(shim), "-n", "apk", "add", "curl"], env=env, check=True)
+            self.assertEqual(args.read_text().splitlines(), ["-n", "apk", "add", "curl"])
+
+    def test_verify_checks_doas_not_only_the_file(self) -> None:
+        task = next(t for t in provision.graph(context("server")).order() if t.name == "sudo-shim")
+        with mock.patch.object(provision.Managed, "probe", return_value=Probe(True)), \
+                mock.patch.object(provision, "user_ok", return_value=False):
+            self.assertFalse(task.verify().current)
+        with mock.patch.object(provision.Managed, "probe", return_value=Probe(True)), \
+                mock.patch.object(provision, "user_ok", return_value=True):
+            self.assertTrue(task.verify().current)
 
 
 class ToolLaunchers(unittest.TestCase):
