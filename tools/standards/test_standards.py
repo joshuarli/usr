@@ -155,6 +155,18 @@ class SelectTests(unittest.TestCase):
         self.repo.write("pkg/Makefile", "all:\n\ttrue\n")
         self.assertEqual({"github-actions", "shell"}, set(self.select()))
 
+    def test_symlink_replaced_by_a_file_keeps_its_added_lines(self):
+        self.repo.write("target.md", "x\n")
+        (self.repo.root / "build.sh").symlink_to("target.md")
+        self.repo.write("other.py", "x\n")
+        self.repo.commit()
+        (self.repo.root / "build.sh").unlink()
+        self.repo.write("build.sh", "#!/bin/sh\n")
+        self.repo.write("other.py", "x\nimport argparse\n")
+        self.assertEqual({"cli-interrupt", "shell"}, set(self.select()))
+        self.repo.commit()
+        self.assertEqual({"cli-interrupt", "shell"}, set(self.select("--base", "HEAD~1")))
+
     def test_deleted_files_select_nothing(self):
         self.repo.write("build.sh", "#!/bin/sh\n")
         self.repo.commit()

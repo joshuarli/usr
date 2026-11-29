@@ -357,7 +357,13 @@ def whole(path: str, text: str | None) -> Changed:
     return Changed(path, first_line(text), tuple(text.split("\n")) if text else ())
 
 
-def added_lines(diff: str, names: Sequence[str]) -> list[tuple[str, ...]]:
+def changed_names(status: str) -> tuple[list[str], list[int]]:
+    fields = nul_list(status)
+    names = fields[1::2]
+    return names, [2 if kind == "T" else 1 for kind in fields[0::2]]
+
+
+def added_lines(diff: str, names: Sequence[str], patches: Sequence[int]) -> list[tuple[str, ...]]:
     sections: list[list[str]] = []
     in_hunk = False
     for line in diff.split("\n"):
@@ -368,9 +374,13 @@ def added_lines(diff: str, names: Sequence[str]) -> list[tuple[str, ...]]:
             in_hunk = True
         elif in_hunk and line.startswith("+"):
             sections[-1].append(line[1:])
-    if len(sections) != len(names):
-        raise Failure(f"git diff listed {len(names)} files but printed {len(sections)} patches")
-    return [tuple(section) for section in sections]
+    if len(sections) != sum(patches):
+        raise Failure(f"git diff listed {len(names)} files ({sum(patches)} patches) but printed {len(sections)} patches")
+    grouped: list[tuple[str, ...]] = []
+    for count in patches:
+        grouped.append(tuple(line for section in sections[:count] for line in section))
+        del sections[:count]
+    return grouped
 
 
 def nul_list(text: str) -> list[str]:
@@ -383,8 +393,8 @@ def repo_root() -> Path:
 
 def from_diff(root: Path, base: str) -> list[Changed]:
     options = ("--no-renames", "--diff-filter=d", "--no-ext-diff", "--no-textconv", base, "--")
-    names = nul_list(git(root, "diff", "--name-only", "-z", *options))
-    added = added_lines(git(root, "diff", "-U0", "--no-color", *options), names)
+    names, patches = changed_names(git(root, "diff", "--name-status", "-z", *options))
+    added = added_lines(git(root, "diff", "-U0", "--no-color", *options), names, patches)
     changed = [Changed(name, first_line(read_text(root / name)), lines) for name, lines in zip(names, added)]
     changed.extend(whole(name, read_text(root / name)) for name in nul_list(git(root, "ls-files", "-z", "--others", "--exclude-standard")))
     return changed
@@ -399,8 +409,8 @@ def committed_text(root: Path, rev: str, path: str) -> str | None:
 
 def from_commits(root: Path, start: str, head: str) -> list[Changed]:
     options = ("--no-renames", "--diff-filter=d", "--no-ext-diff", "--no-textconv", start, head, "--")
-    names = nul_list(git(root, "diff", "--name-only", "-z", *options))
-    added = added_lines(git(root, "diff", "-U0", "--no-color", *options), names)
+    names, patches = changed_names(git(root, "diff", "--name-status", "-z", *options))
+    added = added_lines(git(root, "diff", "-U0", "--no-color", *options), names, patches)
     return [Changed(name, first_line(committed_text(root, head, name)), lines) for name, lines in zip(names, added)]
 
 
