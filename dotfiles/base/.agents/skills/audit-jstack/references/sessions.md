@@ -32,7 +32,7 @@ Count with `python3 -I ~/usr/tools/skills/usage.py loads --days 14` (`--json` fo
 
 ## Delegation and qualification tooling
 
-Judge `pi-subagent-bridge`, `agentctl`, and harness MCP registrations from what sessions did, not from how the tools read.
+Judge `pi-subagent-bridge` and harness MCP registrations from what sessions did, not from how the tools read.
 
 1. Per harness, pull calls and results mentioning `pi-subagent-bridge`, `worker_*`, the MCP bridge, or qualification. Count admissions, successes, `attempts > 1`, `fallback_reason`, `acceptance_blocked`, refused cancels or resumes, quota (429) answers, and stale MCP module errors; note repeats of one error across runs. Check filed friction for tickets it already produced.
 2. Back each candidate friction with the log or job file that shows it. Confirm jobs share the host before reading retry storms as flakiness.
