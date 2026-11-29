@@ -1,6 +1,6 @@
 +++
 name = "platform"
-summary = "Fleet software supports exactly Linux 7+ on amd64 (x86-64-v3) and arm64 (Armv8-A with crypto) with musl, and macOS 27+ on arm64, on ext4, xfs, apfs and exfat; everything else is excluded and trimmed, not tolerated."
+summary = "Fleet software supports exactly Linux 7+ on amd64 (x86-64-v3 with ADX, AES-NI and PCLMULQDQ) and arm64 (Armv8-A with crypto) with musl, and macOS 27+ on arm64, on ext4, xfs, apfs and exfat; everything else is excluded and trimmed, not tolerated."
 
 [[trigger]]
 paths = ["*", "!*.md", "!*.txt", "!*.rst", "!*.svg", "!*.snap", "!*.lock", "!*.lock.json", "!fixtures/", "!tests/fixtures/"]
@@ -43,7 +43,7 @@ The fleet supports a closed set of platforms. Code for anything outside it is de
 | Linux | kernel 7.0 or newer, `x86_64` and `aarch64` | Targets `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` |
 | macOS | 27.0 or newer, Apple silicon only | Target `aarch64-apple-darwin`, deployment target 27.0, Xcode 27 SDK |
 | libc | musl on Linux, the system libc on macOS | Nothing links glibc. A glibc host, such as a hosted Ubuntu runner, is supported only for running static musl binaries |
-| CPU floor | x86-64-v3; Armv8-A with the crypto extension | Set by the fleet TLS stack (Graviola needs AVX2, BMI2, AES-NI and PCLMULQDQ, or AES, PMULL and SHA2). Newer instructions are selected at run time over this floor |
+| CPU floor | x86-64-v3 plus ADX, AES-NI and PCLMULQDQ (Intel Broadwell, AMD Zen 1 and newer); Armv8-A with the crypto extension | Set by the fleet TLS stack: Graviola requires exactly these. Newer instructions are selected at run time over this floor |
 | Word size and byte order | 64-bit, little-endian | Delete 32-bit and big-endian paths |
 | Page size | 4 KiB, 16 KiB and 64 KiB | Query the page size; never hardcode 4096 |
 | Filesystems | ext4, xfs, apfs, exfat | Also tmpfs, overlayfs, virtiofs and 9p, which hosts, containers and VMs put under every program |
@@ -54,7 +54,7 @@ The fleet supports a closed set of platforms. Code for anything outside it is de
 
 Compile-only targets are not hosts: `wasm32` builds for Cloudflare Workers and browsers, and LLVM's BPF and WebAssembly backends. Name each one where it is built. Nothing else is supported for running.
 
-BSD is incidental. Keep code that BSD shares with macOS through POSIX, but write no BSD-only code, run no BSD CI and publish no BSD artifacts. Every other platform is excluded, including Windows, WSL as a target, Intel macOS, x86_64 CPUs or emulators without AVX2 (Rosetta among them, so amd64 builds do not run under emulation on Apple silicon), Armv8 cores without the crypto extension, iOS, Android, 32-bit and big-endian CPUs, RISC-V, glibc-linked Linux builds, NTFS, FAT32, btrfs, ZFS, NFS and SMB.
+BSD is incidental. Keep code that BSD shares with macOS through POSIX, but write no BSD-only code, run no BSD CI and publish no BSD artifacts. Every other platform is excluded, including Windows, WSL as a target, Intel macOS, x86_64 CPUs or emulators below that floor (Haswell, and Rosetta, which lacks AVX2, so amd64 builds do not run under emulation on Apple silicon), Armv8 cores without the crypto extension, iOS, Android, 32-bit and big-endian CPUs, RISC-V, glibc-linked Linux builds, NTFS, FAT32, btrfs, ZFS, NFS and SMB.
 
 ## Code
 
@@ -79,7 +79,7 @@ BSD is incidental. Keep code that BSD shares with macOS through POSIX, but write
 
 ### CPU and memory
 
-- Build for the floor: `-march=x86-64-v3` and `-march=armv8-a+crypto`, and `apple-m1` on macOS. Faster paths for newer instructions are chosen at run time and tested against the floor path. Do not build above the floor without a run-time check.
+- Build for the floor: `-march=x86-64-v3 -madx -maes -mpclmul` (Rust: `-C target-cpu=x86-64-v3 -C target-feature=+adx,+aes,+pclmulqdq`) and `-march=armv8-a+crypto`, and `apple-m1` on macOS. Faster paths for newer instructions are chosen at run time and tested against the floor path. Do not build above the floor without a run-time check.
 - Use the OS page size (`sysconf(_SC_PAGESIZE)`, `rustix::param::page_size`, `std.heap.pageSize()`) for mappings, guards and alignment.
 
 **The test:** would this line build, run, or be downloaded on any platform outside the supported set? If so, it goes.
