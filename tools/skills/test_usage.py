@@ -155,6 +155,19 @@ class UsageTest(unittest.TestCase):
                   {"type": "message", "message": {"role": "user", "content": [{"type": "text", "text": "continue"}]}})
         self.assert_harness("pi")
 
+    def test_antigravity(self) -> None:
+        brain = self.home / ".gemini/antigravity-cli/brain"
+        for name, skill in (("main", "review"), ("child", "do")):
+            first = {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "don't stop until it is done $sleep"} if name == "main" else {"type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": "sender=main"}
+            jsonl(brain / name / ".system_generated/logs/transcript_full.jsonl", first,
+                  {"type": "PLANNER_RESPONSE", "source": "MODEL", "tool_calls": [{"name": "read_file", "args": {"Path": "skills/" + skill + "/SKILL.md"}}, {"name": "run_command", "args": {"CommandLine": "fastermod --apply a b"}}]},
+                  {"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "Proceed?"},
+                  {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "continue"})
+        registry = brain / "main/.system_generated/subagents/child.json"
+        registry.parent.mkdir(parents=True)
+        registry.write_text(json.dumps({"conversationId": "child"}))
+        self.assert_harness("antigravity")
+
 
 if __name__ == "__main__":
     unittest.main()

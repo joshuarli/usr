@@ -6,8 +6,8 @@ Read this for stage 2, and for the session sources stage 3 uses. A skill that re
 
 The audit reads these stores and never deletes from them; `cleanup-sessions AGE` prunes the same stores, so any sessions it removed are absent from the window.
 
-- `usage.py` reads Claude `~/.claude/projects/*/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, OpenCode `~/.local/share/opencode/opencode.db`, Devin `~/.local/share/devin/cli/sessions.db`, and Pi `~/.pi/agent/sessions/*/*.jsonl`.
-- Muse is not decoded: its store contains projection snapshots and binary `journal-*.bin` files. Command Code's observed JSONL contains only user messages, so assistant tool calls cannot be decoded from it. Antigravity's brain logs contain tool calls, but conversation databases contain binary metadata whose workspace and child-session fields are not decoded. FX has no session store observed under `~/.fx`.
+- `usage.py` reads Claude `~/.claude/projects/*/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, OpenCode `~/.local/share/opencode/opencode.db`, Devin `~/.local/share/devin/cli/sessions.db`, Pi `~/.pi/agent/sessions/*/*.jsonl`, and Antigravity `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl` (a conversation is a child when another conversation's `subagents/*.json` names it or its first step is not `USER_INPUT`).
+- Not read: Muse keeps transcripts as `sessions/YYYY/MM/DD/<id>/.session.jsonl`, but no sample survives `cleanup-sessions` to decode against; `session-index.db` and `.msp-view-*` hold only indexes and projections. Command Code `-p` runs (all of its bridge lanes) save only the user prompt. FX keeps no session store under `~/.fx`.
 - List candidates in a window with `fd -I -H --changed-within <window>`. Bridge state and qualification logs live under `.work/`, which is gitignored, so `-I` is required for those trees.
 - Bridge state: `<repo>/.work/worker-bridge/usrw_*.json` (`tier`, `attempts`, `execution.selection`, `cancel_requested`) with sibling `*.codex.ndjson` / `*.codex.stderr`. Live qualification writes `.work/tmp/bridge-live-run*.log`.
 - Filed friction: `rg -n 'USR-[0-9]+ ' TODO.md` and `git log --grep` in the owning repo.
@@ -16,7 +16,7 @@ Classify each session as parent or child: child cwds sit under `.work/wt/` or `.
 
 ## Skill usage
 
-Count with `python3 -I ~/usr/tools/skills/usage.py loads --days 14` (`--json` for rows) before writing any ad hoc scan. The report excludes child sessions. Claude counts native `Skill` calls; Codex, Devin and Pi count tool reads of `skills/<name>/SKILL.md`; OpenCode counts those reads and native `skill` calls. Skill listings in prompts do not count. Explicit invocations also count. Explicit-only skills are never listed, so their numbers measure use, not firing. A low rate is expected for a narrow skill; rate alone decides nothing.
+Count with `python3 -I ~/usr/tools/skills/usage.py loads --days 14` (`--json` for rows) before writing any ad hoc scan. The report excludes child sessions. Claude counts native `Skill` calls; Codex, Devin, Pi and Antigravity count tool reads of `skills/<name>/SKILL.md`; OpenCode counts those reads and native `skill` calls. Skill listings in prompts do not count. Explicit invocations also count. Explicit-only skills are never listed, so their numbers measure use, not firing. A low rate is expected for a narrow skill; rate alone decides nothing.
 
 1. **Frame.** Name the skills in question (default: the auto-triggered ones) and the window.
 2. **Count.** Read the tool's counts against the session totals; an auto skill is listed in every parent session. Under about 20 sessions is too little for a verdict.

@@ -142,14 +142,14 @@ def child_cwd(cwd: str) -> bool:
 
 def tool_call(session: Session, name: str, arguments: object) -> None:
     if not isinstance(arguments, dict): return
-    if name.lower() in ("read", "read_file", "bash", "shell", "exec", "execute", "run_command"):
-        for key in ("path", "file_path", "Path", "command", "cmd", "CommandLine"):
+    if name.lower() in ("read", "read_file", "view_file", "bash", "shell", "exec", "execute", "run_command"):
+        for key in ("path", "file_path", "Path", "AbsolutePath", "command", "cmd", "CommandLine"):
             value = arguments.get(key)
             if isinstance(value, str): session.loads |= set(SKILL_READ.findall(value))
     if name.lower() == "skill":
         skill = arguments.get("id") or arguments.get("skill") or arguments.get("name")
         if isinstance(skill, str): session.loads.add(skill)
-    for key in ("command", "cmd") if name.lower() in ("bash", "shell", "exec", "execute", "run_command") else ():
+    for key in ("command", "cmd", "CommandLine") if name.lower() in ("bash", "shell", "exec", "execute", "run_command") else ():
         command = arguments.get(key)
         if isinstance(command, str): session.commands.append(command)
 
@@ -218,9 +218,26 @@ def pi_sessions(home: Path, cutoff: float, include_children: bool = False) -> It
         if not child or include_children: yield session
 
 
+def antigravity_sessions(home: Path, cutoff: float, include_children: bool = False) -> Iterator[Session]:
+    brain = home / ".gemini/antigravity-cli/brain"
+    children = {record.get("conversationId") for path in brain.glob("*/.system_generated/subagents/*.json")
+                for record in [json.loads(path.read_text())]}
+    for path in recent(brain.glob("*/.system_generated/logs/transcript_full.jsonl"), cutoff):
+        session = Session("antigravity", path)
+        steps = list(records(path))
+        child = path.parents[2].name in children or bool(steps) and steps[0].get("type") != "USER_INPUT"
+        if child and not include_children: continue
+        for step in steps:
+            if step.get("type") == "USER_INPUT": turn(session, "user", step.get("content") or "")
+            elif step.get("source") == "MODEL" and step.get("type") == "PLANNER_RESPONSE":
+                turn(session, "assistant", step.get("content") or "")
+                for call in step.get("tool_calls") or []: tool_call(session, call.get("name", "").strip(), call.get("args"))
+        yield session
+
+
 def sessions(home: Path, days: float, include_children: bool = False) -> list[Session]:
     cutoff = time.time() - days * 86400
-    return [*claude_sessions(home, cutoff), *codex_sessions(home, cutoff, include_children), *opencode_sessions(home, cutoff, include_children), *devin_sessions(home, cutoff, include_children), *pi_sessions(home, cutoff, include_children)]
+    return [*claude_sessions(home, cutoff), *codex_sessions(home, cutoff, include_children), *opencode_sessions(home, cutoff, include_children), *devin_sessions(home, cutoff, include_children), *pi_sessions(home, cutoff, include_children), *antigravity_sessions(home, cutoff, include_children)]
 
 
 def loads_report(all_sessions: list[Session], modes: dict[str, str]) -> dict[str, Any]:
