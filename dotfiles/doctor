@@ -121,8 +121,8 @@ if enabled opencode && [ -x "$target/.local/bin/opencode" ] && [ -f "$root/tools
         cat "$scratch/opencode-bridge"
     fi
 fi
-if [ -f "$root/dotfiles/base/.codex/AGENTS.md" ] && [ ! -r "$target/.codex/AGENTS.md" ]; then
-    problem 'canonical agent instructions are unavailable at ~/.codex/AGENTS.md'
+if [ -f "$root/dotfiles/base/.agents/instructions/AGENTS.md" ] && [ ! -r "$target/.agents/instructions/AGENTS.md" ]; then
+    problem 'canonical agent instructions are unavailable at ~/.agents/instructions/AGENTS.md'
 else
     ok 'canonical agent instructions are available or not declared'
 fi

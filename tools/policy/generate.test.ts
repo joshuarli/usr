@@ -371,7 +371,7 @@ test("every policy dimension reaches a rendered output or is rejected before gen
 })
 
 const CONTEXT_PATHS = [
-  "dotfiles/base/.codex/AGENTS.md",
+  "dotfiles/base/.agents/instructions/AGENTS.md",
   "dotfiles/base/.agents/instructions/lean.md",
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md",
   "dotfiles/base/.agents/skills/resume-session/SKILL.md",

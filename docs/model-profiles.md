@@ -7,10 +7,10 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 | Claude Code, exactly `claude-opus-5-5` | [Lean, Claude projection](../dotfiles/base/.agents/instructions/lean.claude.md) |
 | Codex, exactly `gpt-6.2-sol` | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
 | Claude Code, other or missing model IDs | [Normal, Claude projection](../dotfiles/base/.agents/instructions/normal.claude.md) |
-| Codex, other or missing model IDs | [Normal](../dotfiles/base/.codex/AGENTS.md) |
+| Codex, other or missing model IDs | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
 
-Edit only `lean.md` and the Codex `AGENTS.md`; the other files are projections of them. `make generate` copies each source and rewrites its `delegation` and `direct-models` blocks with only the reading harness's rules, so no session carries another harness's routing exceptions. `make check-generated` rejects a hand-edited projection.
+Edit only `lean.md` and `AGENTS.md` in `dotfiles/base/.agents/instructions/`; the other files are projections of them. `make generate` copies each source and rewrites its `delegation` and `direct-models` blocks with only the reading harness's rules, so no session carries another harness's routing exceptions. `make check-generated` rejects a hand-edited projection.
 
 The lean version keeps owner preferences and boundaries rather than general coaching. It no longer requires loading `do` merely because a task is substantive. Requested workflows and useful task-specific skills still apply; `orchestrate` still governs every delegation. Performance, structured-data and renaming procedures are read only when relevant. The shared skill catalog and its invocation metadata have not changed, so this reduces the user contract, not all context a harness may load.
 
@@ -30,7 +30,7 @@ The [GPT-6.2 migration guidance](https://developers.openai.com/api/docs/guides/l
 
 ## Loading
 
-[Claude's `CLAUDE.md`](../dotfiles/base/.claude/CLAUDE.md) and [Codex's `AGENTS.override.md`](../dotfiles/base/.codex/AGENTS.override.md) are relative symlinks to the same short [bootstrap](../dotfiles/base/.agents/instructions/bootstrap.md). Codex reads the override instead of the adjacent normal `AGENTS.md`; keeping the latter in place preserves other harness adapters, evaluation fixtures, and the private sandbox layout.
+[Claude's `CLAUDE.md`](../dotfiles/base/.claude/CLAUDE.md) and [Codex's `AGENTS.override.md`](../dotfiles/base/.codex/AGENTS.override.md) are relative symlinks to the same short [bootstrap](../dotfiles/base/.agents/instructions/bootstrap.md). Codex reads only the override; `~/.codex/` holds no normal contract.
 
 The stateless [selector](../dotfiles/base/.local/bin/agent-instructions.py) emits exactly one complete contract from `SessionStart`. Codex also uses `SubagentStart`, selecting from the child's own reported model, never the parent's model or a tier name. Claude child hooks do not guarantee that model field, so they are not registered. Each checked-in contract contains a generated routing block for its harness, but generation runs only during development. No renderer runs at session startup, and no per-prompt injection, model-switch reset notice, session database or launcher wrapper is needed.
 

@@ -40,8 +40,8 @@ def write(root: Path, name: str, content: str) -> None:
 
 def source_contract(version: str) -> str:
     if version == "candidate":
-        return (REPO / "dotfiles" / "base" / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
-    return git(REPO, "show", "HEAD:dotfiles/base/.codex/AGENTS.md")
+        return (REPO / "dotfiles" / "base" / ".agents" / "instructions" / "AGENTS.md").read_text(encoding="utf-8")
+    return git(REPO, "show", "HEAD:dotfiles/base/.agents/instructions/AGENTS.md")
 
 
 def copy_skills(destination: Path, version: str) -> None:

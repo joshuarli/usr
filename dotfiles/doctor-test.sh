@@ -8,7 +8,7 @@ fixture=$(mktemp -d "$repo/.work/tmp/doctor-test.XXXXXX")
 trap 'rm -rf "$fixture"' EXIT
 trap 'exit 130' HUP INT TERM
 
-mkdir -p "$fixture/dotfiles/base/.config" "$fixture/dotfiles/base/.codex" \
+mkdir -p "$fixture/dotfiles/base/.config" "$fixture/dotfiles/base/.agents/instructions" \
     "$fixture/dotfiles/base/.agents/skills/example" "$fixture/dotfiles/linux/.config" \
     "$fixture/dotfiles" "$fixture/home/.local/bin" "$fixture/tmp" "$fixture/mock" "$fixture/tools/sync"
 cp "$repo/sync" "$fixture/sync"
@@ -25,7 +25,7 @@ printf '#!/bin/sh\nexit 0\n' > "$fixture/home/.local/bin/testtool"
 printf '#!/bin/sh\nexit 0\n' > "$fixture/home/.local/bin/uv"
 chmod +x "$fixture/home/.local/bin/uv" "$fixture/home/.local/bin/testtool"
 printf 'configured\n' > "$fixture/dotfiles/base/.config/example.conf"
-printf 'instructions\n' > "$fixture/dotfiles/base/.codex/AGENTS.md"
+printf 'instructions\n' > "$fixture/dotfiles/base/.agents/instructions/AGENTS.md"
 printf 'skills\n' > "$fixture/dotfiles/base/.agents/skills/example/SKILL.md"
 printf 'linux\n' > "$fixture/dotfiles/linux/.config/linux.conf"
 printf '#!/usr/bin/env python3\nimport sys\n' > "$fixture/tools/sync/claude-worker.py"
@@ -65,7 +65,7 @@ grep -q 'missing: testtool' "$fixture/missing-tool"
 
 printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/testtool"
 chmod +x "$HOME/.local/bin/testtool"
-rm "$HOME/.codex/AGENTS.md"
+rm "$HOME/.agents/instructions/AGENTS.md"
 if sh "$fixture/sync" doctor > "$fixture/missing-agent"; then
     echo 'doctor failed to detect missing agent instructions' >&2; exit 1
 fi

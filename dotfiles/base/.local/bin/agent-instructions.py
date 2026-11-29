@@ -21,7 +21,7 @@ class Profile(Enum):
 CONTRACTS = {
     (Harness.CLAUDE, Profile.NORMAL): ".agents/instructions/normal.claude.md",
     (Harness.CLAUDE, Profile.LEAN): ".agents/instructions/lean.claude.md",
-    (Harness.CODEX, Profile.NORMAL): ".codex/AGENTS.md",
+    (Harness.CODEX, Profile.NORMAL): ".agents/instructions/AGENTS.md",
     (Harness.CODEX, Profile.LEAN): ".agents/instructions/lean.md",
 }
 

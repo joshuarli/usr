@@ -201,7 +201,7 @@ class OrchestrateTests(unittest.TestCase):
             "dotfiles/base/.agents/skills/orchestrate/SKILL.md": {
                 "routing-intro", "native-parents", "go-boundary", "expert-guidance", "devin-review", "nesting",
             },
-            "dotfiles/base/.codex/AGENTS.md": {"delegation", "direct-models"},
+            "dotfiles/base/.agents/instructions/AGENTS.md": {"delegation", "direct-models"},
             "dotfiles/base/.agents/instructions/lean.md": {"delegation"},
             "tools/pi-subagent-bridge/README.md": {"routing-summary", "pi-nesting"},
             "docs/pi.md": {"routing-summary"},
@@ -255,7 +255,7 @@ class OrchestrateTests(unittest.TestCase):
         self.assert_summary_identifiers(readme_summary.split("\n\n", 1)[0])
 
     def test_direct_antigravity_models_require_an_availability_check(self):
-        self.assertEqual(html_blocks("dotfiles/base/.codex/AGENTS.md")["direct-models"].strip(), "")
+        self.assertEqual(html_blocks("dotfiles/base/.agents/instructions/AGENTS.md")["direct-models"].strip(), "")
         direct = html_blocks("dotfiles/base/.gemini/config/AGENTS.md")["direct-models"]
         if not HARNESSES["antigravity"]:
             self.assertEqual(direct.strip(), "")
@@ -332,7 +332,7 @@ class OrchestrateTests(unittest.TestCase):
             generated = html_blocks(path)["delegation"]
             self.assertIn("`USR_DELEGATION=native`", generated)
             self.assertRegex(generated, r"quota|exhaust")
-        for path in ("dotfiles/base/.codex/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
+        for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
             self.assertNotIn("`USR_DELEGATION=native`", html_blocks(path)["delegation"])
         settings = json.loads(read("dotfiles/base/.claude/settings.json"))
         self.assertNotIn("PreToolUse", settings.get("hooks", {}))
@@ -365,7 +365,7 @@ class OrchestrateTests(unittest.TestCase):
         self.assertIn(("shell", "deny"), denied)
         self.assertIn(("edit", "deny"), denied)
         self.assertIn("OpenCode", html_blocks("dotfiles/base/.config/opencode/AGENTS.md")["delegation"])
-        for path in ("dotfiles/base/.codex/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
+        for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
             self.assertNotIn("OpenCode", html_blocks(path)["delegation"])
 
     def test_devin_native_agents_pin_swe21_variants(self):
@@ -486,7 +486,7 @@ class OrchestrateTests(unittest.TestCase):
 
     def test_global_rule(self):
         expert = POLICY["rootRoutes"]["expert"]
-        for path in ("dotfiles/base/.codex/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
+        for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
             generated = html_blocks(path)["delegation"]
             if any(POLICY["rootRoutes"].values()):
                 self.assertIn("`pi-subagent-bridge`", generated)
@@ -503,7 +503,7 @@ class OrchestrateTests(unittest.TestCase):
             self.assertIn(label, generated)
             self.assertIn("disabled in harnesses.json" if not HARNESSES[harness] else "native", generated)
             self.assertNotIn("`pi-subagent-bridge` by default", generated)
-        generated = html_blocks("dotfiles/base/.codex/AGENTS.md")["delegation"]
+        generated = html_blocks("dotfiles/base/.agents/instructions/AGENTS.md")["delegation"]
         if expert:
             self.assertIn("`" + policy_route(expert[0])[1] + "`", generated)
             self.assertIn("`" + expert[0]["effort"] + "`", generated)

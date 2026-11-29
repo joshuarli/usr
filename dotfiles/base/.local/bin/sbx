@@ -124,7 +124,7 @@ def get_sources(home: Path, enabled: bool) -> Sources | None:
         return None
     skills = canonical_dir(str(base / ".agents" / "skills"))
     agent_instructions = canonical_dir(str(base / ".agents" / "instructions"))
-    instructions = (base / ".codex" / "AGENTS.md").resolve(strict=True)
+    instructions = (base / ".agents" / "instructions" / "AGENTS.md").resolve(strict=True)
     if not instructions.is_file():
         raise SandboxError(f"not a file: {instructions}")
     if not all(contained(path, base.resolve()) for path in (skills, agent_instructions, instructions)):
@@ -189,12 +189,13 @@ def alias_map() -> dict[str, str]:
     return {
         ".claude/skills": "../.agents/skills",
         ".gemini/antigravity-cli/skills": "../../.agents/skills",
-        ".claude/CLAUDE.md": "../.codex/AGENTS.md",
-        ".config/opencode/AGENTS.md": "../../.codex/AGENTS.md",
-        ".config/muse/AGENTS.md": "../../.codex/AGENTS.md",
-        ".gemini/config/AGENTS.md": "../../.codex/AGENTS.md",
-        ".commandcode/AGENTS.md": "../.codex/AGENTS.md",
-        ".dsh/AGENTS.md": "../.codex/AGENTS.md",
+        ".codex/AGENTS.md": "../.agents/instructions/AGENTS.md",
+        ".claude/CLAUDE.md": "../.agents/instructions/AGENTS.md",
+        ".config/opencode/AGENTS.md": "../../.agents/instructions/AGENTS.md",
+        ".config/muse/AGENTS.md": "../../.agents/instructions/AGENTS.md",
+        ".gemini/config/AGENTS.md": "../../.agents/instructions/AGENTS.md",
+        ".commandcode/AGENTS.md": "../.agents/instructions/AGENTS.md",
+        ".dsh/AGENTS.md": "../.agents/instructions/AGENTS.md",
     }
 
 
@@ -202,7 +203,6 @@ def skill_bindings(sources: Sources, home: Path) -> list[tuple[Path, Path]]:
     bindings = [
         (sources.skills, home / ".agents/skills"),
         (sources.agent_instructions, home / ".agents/instructions"),
-        (sources.instructions, home / ".codex/AGENTS.md"),
     ]
     if sources.claude_agents:
         bindings.append((sources.claude_agents, home / ".claude/agents"))

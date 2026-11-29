@@ -51,9 +51,6 @@ def install_enabled(tool: str, switches: Mapping[str, bool]) -> bool:
 
 
 def context_enabled(relative: PurePosixPath, switches: Mapping[str, bool]) -> bool:
-    # All normal-contract adapters point here, including non-Codex harnesses.
-    if relative == PurePosixPath(".codex/AGENTS.md"):
-        return True
     for prefix, harness in CONTEXT_HARNESSES.items():
         parent = PurePosixPath(prefix)
         if relative == parent or parent in relative.parents:

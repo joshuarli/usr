@@ -763,14 +763,14 @@ class LinkTests(unittest.TestCase):
         self.source(".pi/agent/agents/devin-worker.md")
         self.source(".pi/agent/agents/worker.md")
         self.source(".pi/agent/settings.json")
-        self.source(".codex/AGENTS.md")
+        self.source(".agents/instructions/AGENTS.md")
         self.source(".codex/config.toml")
         switches.update({"devin": False, "codex": False})
         config.write_text(json.dumps(switches))
         self.sync()
         self.assertFalse((self.home / ".pi/agent/agents/devin-worker.md").is_symlink())
         self.assertTrue((self.home / ".pi/agent/agents/worker.md").is_symlink())
-        self.assertTrue((self.home / ".codex/AGENTS.md").is_symlink())
+        self.assertTrue((self.home / ".agents/instructions/AGENTS.md").is_symlink())
         self.assertFalse((self.home / ".codex/config.toml").is_symlink())
         switches["opencode-go"] = False
         config.write_text(json.dumps(switches))
@@ -790,7 +790,7 @@ class LinkTests(unittest.TestCase):
             self.source(prefix + "/settings.json")
         self.marker(".claude/agents")
         self.source(".claude/agents/custom.md")
-        self.source(".codex/AGENTS.md")
+        self.source(".agents/instructions/AGENTS.md")
         self.sync()
         # Replacing a link invalidates ownership; disablement cannot remove it.
         replaced = self.home / ".commandcode/settings.json"
@@ -805,7 +805,7 @@ class LinkTests(unittest.TestCase):
         self.assertTrue(replaced.is_symlink())
         self.assertEqual(os.readlink(replaced), str(self.root / "foreign"))
         self.assertFalse((self.home / ".claude/agents").is_symlink())
-        self.assertTrue((self.home / ".codex/AGENTS.md").is_symlink())
+        self.assertTrue((self.home / ".agents/instructions/AGENTS.md").is_symlink())
 
     def test_66_declared_switchboard_must_validate_before_link_changes(self):
         reader = self.root / "tools/sync/harnesses.py"

@@ -16,7 +16,7 @@ Copilot CLI is an unqualified native-only pilot. See [Copilot setup and qualific
 
 Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs only below 16 GiB available system space. Codex/Claude hooks and the Pi run-entry extension stay silent on healthy disks. Other harnesses use the shared one-shot fallback in their working contract; there is no model polling loop.
 
-[`dotfiles/base/.codex/AGENTS.md`](../dotfiles/base/.codex/AGENTS.md) remains the normal shared contract. Each other harness reads a generated regular-file projection of it that carries only that harness's delegation rules (see [instruction profiles](model-profiles.md)). Claude's `CLAUDE.md` and Codex's higher-precedence `AGENTS.override.md` instead load a small bootstrap; startup hooks select the normal contract or the lean contract for Opus 5.5 in Claude and Sol 6.2 in Codex. The contracts are alternatives, not layers. See [instruction profiles](model-profiles.md) for activation, fallback, and fresh-session boundaries.
+[`dotfiles/base/.agents/instructions/AGENTS.md`](../dotfiles/base/.agents/instructions/AGENTS.md) remains the normal shared contract. Each other harness reads a generated regular-file projection of it that carries only that harness's delegation rules (see [instruction profiles](model-profiles.md)). Claude's `CLAUDE.md` and Codex's higher-precedence `AGENTS.override.md` instead load a small bootstrap; startup hooks select the normal contract or the lean contract for Opus 5.5 in Claude and Sol 6.2 in Codex. The contracts are alternatives, not layers. See [instruction profiles](model-profiles.md) for activation, fallback, and fresh-session boundaries.
 
 | Harness | Global instructions | Shared skills |
 | --- | --- | --- |

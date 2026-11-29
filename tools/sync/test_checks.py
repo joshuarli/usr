@@ -42,7 +42,7 @@ class PlannerTests(unittest.TestCase):
     def test_instruction_text_selects_every_test_that_pins_it(self):
         pins = {
             "dotfiles/base/.agents/instructions/lean.md": {"decide", "orchestrate", "policy-generated", "instructions"},
-            "dotfiles/base/.codex/AGENTS.md": {"decide", "orchestrate", "policy-generated", "instructions"},
+            "dotfiles/base/.agents/instructions/AGENTS.md": {"decide", "orchestrate", "policy-generated", "instructions"},
             "dotfiles/base/.agents/instructions/lean.claude.md": {"decide", "orchestrate", "policy-generated", "instructions"},
             "dotfiles/base/.agents/instructions/normal.claude.md": {"decide", "orchestrate", "policy-generated", "instructions"},
             "dotfiles/base/.agents/instructions/bootstrap.md": {"decide", "skills-campaign", "instructions"},

@@ -16,7 +16,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "dotfiles/base"
 HOOK = BASE / ".local/bin/agent-instructions.py"
-NORMAL = BASE / ".codex/AGENTS.md"
+NORMAL = BASE / ".agents/instructions/AGENTS.md"
 LEAN = BASE / ".agents/instructions/lean.md"
 CONTRACTS = {
     "claude": {"lean": BASE / ".agents/instructions/lean.claude.md", "normal": BASE / ".agents/instructions/normal.claude.md"},
@@ -134,9 +134,9 @@ class InstructionTests(unittest.TestCase):
             script.parent.mkdir(parents=True)
             shutil.copy2(HOOK, script)
             for harness, model, relative in (("claude", MODELS["claude"], ".agents/instructions/lean.claude.md"),
-                                            ("codex", "gpt-6.1-terra", ".codex/AGENTS.md")):
+                                            ("codex", "gpt-6.1-terra", ".agents/instructions/AGENTS.md")):
                 path = base / relative
-                path.parent.mkdir(parents=True)
+                path.parent.mkdir(parents=True, exist_ok=True)
                 for data in (None, b"", b" " * 32769, b"\xff"):
                     if data is not None:
                         path.write_bytes(data)
@@ -212,7 +212,7 @@ class InstructionTests(unittest.TestCase):
             self.assertNotIn(NORMAL.read_bytes(), context)
             self.assertNotIn(b"Use `do` for work with meaningful uncertainty", context)
         bootstrap = BOOTSTRAP.read_text()
-        self.assertIn("~/.codex/AGENTS.md", bootstrap)
+        self.assertIn("~/.agents/instructions/AGENTS.md", bootstrap)
         self.assertNotIn("@", bootstrap)
         for name in ("performance", "structured-data", "owned-tools", "fastermod"):
             path = BASE / f".agents/instructions/{name}.md"
@@ -226,7 +226,7 @@ class InstructionTests(unittest.TestCase):
                     "opencode": ".config/opencode/AGENTS.md", "devin": ".config/devin/AGENTS.md",
                     "deepseek": ".dsh/AGENTS.md", "fx": ".fx/AGENTS.md", "pi": ".pi/agent/AGENTS.md",
                     "antigravity": ".gemini/config/AGENTS.md", "copilot": ".copilot/copilot-instructions.md",
-                    "claude": ".agents/instructions/normal.claude.md", "codex": ".codex/AGENTS.md"}
+                    "claude": ".agents/instructions/normal.claude.md", "codex": ".agents/instructions/AGENTS.md"}
         rules = {"opencode": "A top-level OpenCode session", "devin": "A top-level Devin session",
                  "command-code": "A top-level Command Code session", "antigravity": "A top-level Antigravity CLI session",
                  "copilot": "A top-level Copilot CLI session", "claude": "Claude Code expert work"}

@@ -1189,7 +1189,7 @@ class DecideTests(unittest.TestCase):
 
 
     def test_all_coding_harnesses_share_one_routing_policy(self):
-        canonical = (ROOT / "dotfiles/base/.codex/AGENTS.md").resolve(strict=True)
+        canonical = (ROOT / "dotfiles/base/.agents/instructions/AGENTS.md").resolve(strict=True)
         aliases = (
             "dotfiles/base/.commandcode/AGENTS.md",
             "dotfiles/base/.copilot/copilot-instructions.md",

@@ -164,7 +164,7 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
   return parts.join(" ")
 }
 
-const NORMAL_SOURCE = "dotfiles/base/.codex/AGENTS.md"
+const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
 export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
   codex: NORMAL_SOURCE,

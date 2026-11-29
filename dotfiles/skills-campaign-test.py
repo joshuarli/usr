@@ -141,7 +141,7 @@ class SkillCampaignTests(unittest.TestCase):
 
     def test_global_instruction_adapters_resolve_to_their_selected_entry_points(self):
         base = ROOT / "dotfiles" / "base"
-        canonical = base / ".codex" / "AGENTS.md"
+        canonical = base / ".agents" / "instructions" / "AGENTS.md"
         adapters = (
             base / ".config" / "devin" / "AGENTS.md",
             base / ".config" / "muse" / "AGENTS.md",
@@ -642,11 +642,11 @@ class SkillCampaignTests(unittest.TestCase):
         baseline = Path(baseline_result.stdout.strip())
         candidate = Path(candidate_result.stdout.strip())
         try:
-            canonical = ROOT / "dotfiles" / "base" / ".codex" / "AGENTS.md"
+            canonical = ROOT / "dotfiles" / "base" / ".agents" / "instructions" / "AGENTS.md"
             suffix = "\n\n## Evaluation fixture\n"
             candidate_prefix = (candidate / "AGENTS.md").read_text(encoding="utf-8").split(suffix, 1)[0]
             self.assertEqual(canonical.read_text(encoding="utf-8").rstrip(), candidate_prefix)
-            committed_contract = run("git", "show", "HEAD:dotfiles/base/.codex/AGENTS.md")
+            committed_contract = run("git", "show", "HEAD:dotfiles/base/.agents/instructions/AGENTS.md")
             self.assertEqual(0, committed_contract.returncode, committed_contract.stderr)
             baseline_prefix = (baseline / "AGENTS.md").read_text(encoding="utf-8").split(suffix, 1)[0]
             self.assertEqual(committed_contract.stdout.rstrip(), baseline_prefix)
@@ -670,7 +670,7 @@ class SkillCampaignTests(unittest.TestCase):
             git_init(repo)
             subprocess.run(["git", "-C", str(repo), "config", "user.name", "Fixture Evaluator"], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "user.email", "fixture@example.invalid"], check=True)
-            contract = repo / "dotfiles" / "base" / ".codex" / "AGENTS.md"
+            contract = repo / "dotfiles" / "base" / ".agents" / "instructions" / "AGENTS.md"
             skills = repo / "dotfiles" / "base" / ".agents" / "skills"
             skill = skills / "do" / "SKILL.md"
             contract.parent.mkdir(parents=True)

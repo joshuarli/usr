@@ -50,9 +50,7 @@ class LocalFixture(unittest.TestCase):
         procedures = base / ".agents/instructions"
         procedures.mkdir(parents=True)
         (procedures / "owned-tools.md").write_text("procedure", encoding="utf-8")
-        codex = base / ".codex"
-        codex.mkdir(parents=True)
-        (codex / "AGENTS.md").write_text("instructions", encoding="utf-8")
+        (procedures / "AGENTS.md").write_text("instructions", encoding="utf-8")
         claude = base / ".claude/agents"
         claude.mkdir(parents=True)
         (claude / "worker.md").write_text("worker", encoding="utf-8")
@@ -125,14 +123,14 @@ class PolicyTests(LocalFixture):
         s = self.plan().sources
         self.assertEqual(s.skills, base / ".agents/skills")
         self.assertEqual(s.agent_instructions, base / ".agents/instructions")
-        self.assertEqual(s.instructions, base / ".codex/AGENTS.md")
+        self.assertEqual(s.instructions, base / ".agents/instructions/AGENTS.md")
         self.assertEqual(s.claude_agents, base / ".claude/agents")
         self.assertIsNone(self.plan("--no-skills").sources)
 
     def test_broken_or_external_skill_source_rejected(self):
         base = self.make_sources()
-        (base / ".codex/AGENTS.md").unlink()
-        (base / ".codex/AGENTS.md").symlink_to(self.ro / "secret")
+        (base / ".agents/instructions/AGENTS.md").unlink()
+        (base / ".agents/instructions/AGENTS.md").symlink_to(self.ro / "secret")
         (self.ro / "secret").write_text("nope", encoding="utf-8")
         with self.assertRaisesRegex(SBX.SandboxError, "outside usr"):
             self.plan()
@@ -281,7 +279,7 @@ class PolicyTests(LocalFixture):
             scratch = Path(name)
             SBX.prepare_private_home(self.plan(backend="Darwin"), scratch)
             home = scratch / "home"
-            contracts = [home / ".codex/AGENTS.md", home / ".agents/instructions/lean.md"]
+            contracts = [home / ".codex/AGENTS.md", home / ".agents/instructions/AGENTS.md", home / ".agents/instructions/lean.md"]
             references = {match for contract in contracts
                           for match in re.findall(r"~/(\.agents/instructions/[\w.-]+\.md)", contract.read_text())}
             self.assertIn(".agents/instructions/owned-tools.md", references)
