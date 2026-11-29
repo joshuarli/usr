@@ -246,6 +246,20 @@ class GithubKeyMatch(unittest.TestCase):
         self.assertFalse(provision.public_key_matches(key, self.pub("empty.pub", "")))
 
 
+class DesktopChecks(unittest.TestCase):
+    """The verifier checks an optional tool only when the installed profile includes it."""
+
+    def names(self, tools: str) -> set[str]:
+        listed = subprocess.CompletedProcess([], 0, stdout=tools, stderr="")
+        with mock.patch.object(provision, "as_user", return_value=listed):
+            return {name for name, _ in provision.checks(context("desktop", "aarch64"))}
+
+    def test_player_is_checked_only_when_listed(self) -> None:
+        self.assertNotIn("player reports version", self.names("ffmpeg ghostty"))
+        self.assertNotIn("player shared libraries resolve", self.names("ffmpeg ghostty"))
+        self.assertLessEqual({"player reports version", "player shared libraries resolve"}, self.names("ffmpeg player"))
+
+
 class ReflinkHome(unittest.TestCase):
     def setUp(self) -> None:
         self.home = scratch()

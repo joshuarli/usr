@@ -957,13 +957,16 @@ def checks(ctx: Context) -> list[tuple[str, Callable[[], bool]]]:
         ("ghostty build dependencies removed", lambda: not ok(["apk", "info", "-e", ".home-ghostty-build"])),
         ("amixer installed", lambda: command("amixer")),
         *((f"{name} installed", lambda name=name: command(name)) for name in ("bemenu-run", "grim", "slurp", "wl-copy")),
-        ("player shared libraries resolve", lambda: libraries_resolve(home / ".local/bin/player")),
-        ("player reports version", lambda: user_ok(user, f"'{home}/.local/bin/player' --version")),
         ("Vulkan ICD installed", lambda: any(Path("/usr/share/vulkan/icd.d").glob("*.json"))),
         ("linux-lts not installed", lambda: not ok(["apk", "info", "-e", "linux-lts"])),
         ("running linux-stable", lambda: os.uname().release.endswith("-stable")),
         (f"/run/user/{user.uid} private to {user.name}", lambda: private_dir(Path(f"/run/user/{user.uid}"), user.uid)),
     ]
+    if "player" in tools:
+        found += [
+            ("player shared libraries resolve", lambda: libraries_resolve(home / ".local/bin/player")),
+            ("player reports version", lambda: user_ok(user, f"'{home}/.local/bin/player' --version")),
+        ]
     if ctx.arch == "x86_64":
         current = Path("/usr/local/lib/helium/current")
         found += [
