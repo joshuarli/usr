@@ -163,7 +163,7 @@ def turn(session: Session, role: str, text: str) -> None:
 
 
 def readonly_db(path: Path) -> sqlite3.Connection:
-    return sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)
+    return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
 
 
 def opencode_sessions(home: Path, cutoff: float, include_children: bool = False) -> Iterator[Session]:
