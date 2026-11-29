@@ -1,18 +1,48 @@
 {
   "schema": 1,
-  "release_url": "https://github.com/joshuarli/pi-build/releases/download/release-headless-usr-d2f544fdd3ecc54c3809b02cd4f2fd998a2576d7/",
-  "builder_revision": "d2f544fdd3ecc54c3809b02cd4f2fd998a2576d7",
+  "release_url": "https://github.com/joshuarli/pi-build/releases/download/release-headless-usr-7fc99159a008fbc43b46f76d1d7196d53bf5affc/",
+  "builder_revision": "7fc99159a008fbc43b46f76d1d7196d53bf5affc",
   "profile": "headless-usr",
   "version": "1.5.0",
-  "provenance_sha256": "d6c8a4f68946e7dc2a16faea28caff762b353ffa7d967e46943d917c993f1572",
+  "provenance_sha256": "0dcc2df364420bf80f97bd180950b7b260309ca6697a4541109435609ef2d92f",
   "targets": {
-    "darwin-arm64": {"archive": "pi-headless-usr-1.5.0-aarch64-apple-darwin.tar.xz", "sha256": "9c23e8eac56f78246a2dac81e16be322236c2cfa86b3cb6e586dad839f3d3608", "bytes": 12812764},
-    "linux-x64": {"archive": "pi-headless-usr-1.5.0-x86_64-unknown-linux-musl.tar.xz", "sha256": "ce4755d0471fad692e44f36d89b9dc5960d6609f637ad7b0ca865ba0b2bbf4ff", "bytes": 12798804},
-    "linux-arm64": {"archive": "pi-headless-usr-1.5.0-aarch64-unknown-linux-musl.tar.xz", "sha256": "c05f20bea22a649fda55cf8ba5d71c6be8104dbb3d5147569c5cae037cd8dea3", "bytes": 12797876}
+    "darwin-arm64": {
+      "archive": "pi-headless-usr-1.5.0-aarch64-apple-darwin.tar.xz",
+      "sha256": "c04d0e08aa7451c3695a0451b27fd9191c966bacf041251fa021557547f8ea3c",
+      "bytes": 12808876
+    },
+    "linux-x64": {
+      "archive": "pi-headless-usr-1.5.0-x86_64-unknown-linux-musl.tar.xz",
+      "sha256": "bfa5a51ea28cc0ae2bf313d1d09dfaade18ebe4639f51e99f5e25acda6429b4e",
+      "bytes": 12795700
+    },
+    "linux-arm64": {
+      "archive": "pi-headless-usr-1.5.0-aarch64-unknown-linux-musl.tar.xz",
+      "sha256": "40465a3b5e210aa25870de5386870da83451a1bd9298aa46ad222d8cc41e9865",
+      "bytes": 12794856
+    }
   },
   "companions": {
-    "agent-intercom-claude": {"archive": "agent-intercom-claude-0.10.0.tgz", "version": "0.10.0", "sha256": "232ba02561765525e84ee9eb1d18d944af07155755ebfca9bf634b0977f04830", "bytes": 154885, "source_sha": "134baec78523d2a648a35506694455bb1c56104f"},
-    "agent-intercom-codex": {"archive": "agent-intercom-codex-0.10.0.tgz", "version": "0.10.0", "sha256": "ab32fe3bf82a0078add65c4216c5e836cda7f6e5ea71d4b65d1320c163ac5811", "bytes": 161690, "source_sha": "dd7182cb4fab2df0dfadaec65cf9d65b8713455a"},
-    "agent-intercom-opencode": {"archive": "agent-intercom-opencode-0.10.0.tgz", "version": "0.10.0", "sha256": "b822e203fca8197f4f7d854a9f88646a3b5e11382f832b6c1f37f2d975ac5006", "bytes": 10833036, "source_sha": "163df7659c051b8e2dc0eeca4bddd510822a286c"}
+    "agent-intercom-claude": {
+      "archive": "agent-intercom-claude-0.10.0.tgz",
+      "bytes": 148932,
+      "sha256": "16d70ae26e9cdbad05ebb77ebd42cbcf2a8e6ae23ba502b0e22231d4e8ea6372",
+      "source_sha": "134baec78523d2a648a35506694455bb1c56104f",
+      "version": "0.10.0"
+    },
+    "agent-intercom-codex": {
+      "archive": "agent-intercom-codex-0.10.0.tgz",
+      "bytes": 156554,
+      "sha256": "96cf56a14cdfcdb07692607d6c3523acfd97fc147682da86bec925f8542d96d6",
+      "source_sha": "dd7182cb4fab2df0dfadaec65cf9d65b8713455a",
+      "version": "0.10.0"
+    },
+    "agent-intercom-opencode": {
+      "archive": "agent-intercom-opencode-0.10.0.tgz",
+      "bytes": 10826952,
+      "sha256": "9af3529e1145de7b8da52f4ac438864bd2892750a0face4ed647cd25891d3052",
+      "source_sha": "163df7659c051b8e2dc0eeca4bddd510822a286c",
+      "version": "0.10.0"
+    }
   }
 }
