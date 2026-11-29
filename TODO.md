@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 157
+Next: 159
 
 ### USR-83 · P2 · running sessions on two hosts cannot reach each other over intercom
 
@@ -415,6 +415,24 @@ Next: 157
 - **Fix with:** none
 - **Effort:** M
 
+### USR-157 · P3 · sync links fails on Muse lock files written into the dotfiles tree
+
+- **Area:** sync · links
+- **Where:** dotfiles/base/.config/muse; sync links
+- **Problem:** Muse writes .settings.json.lock beside the resolved settings.json symlink target, so an untracked dotfiles/base/.config/muse/.settings.json.lock appears and sync links reports CONFLICT for ~/.config/muse/.settings.json.lock, which blocks every bridge goal (sh sync bridge failed on sentry 2026-11-29).
+- **Recommendation:** Ignore editor and app lock files (.*.lock) under dotfiles layers in links, or keep Muse settings out of a symlinked file; add a test.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-158 · P3 · intercom attach profile is host-wide, so other sessions can reuse one credential
+
+- **Area:** intercom
+- **Where:** tools/intercom-tailnet attach profile
+- **Problem:** The attach profile lives at one per-user path; any Claude session on the host that reconnects claude-intercom while it exists attaches with the same coordinator credential, which docs/intercom-tailnet.md forbids for concurrent sessions. The current workaround is attach, reconnect, then detach.
+- **Recommendation:** Key the profile to the calling session (e.g. the Claude process id or session id the launcher can see), or make attach consume the profile on first use.
+- **Fix with:** architect
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -558,3 +576,4 @@ Next: 157
 - **Recommendation:** Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.
 - **Fix with:** none
 - **Effort:** M
+
