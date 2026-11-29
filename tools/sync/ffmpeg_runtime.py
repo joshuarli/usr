@@ -17,6 +17,8 @@ import struct
 import tarfile
 
 LIBRARIES = ("libavcodec", "libavdevice", "libavfilter", "libavformat", "libavutil", "libswresample", "libswscale")
+# Linux runtimes from ffmpeg-build#88 on bundle libva; Player pins exact older runtimes that do not.
+LINUX_BUNDLED = ("libva", "libva-drm")
 PROGRAMS = ("ffmpeg", "ffprobe")
 MANIFEST = "share/ffmpeg-build/manifest.json"
 MAX_EXTRACTED_BYTES = 1 << 30
@@ -211,8 +213,12 @@ def verified_libraries(root: Path, os_name: str) -> dict[str, Path]:
     except ValueError as exc:
         raise RuntimeArchiveError(f"{MANIFEST} is not valid JSON") from exc
     libraries = manifest.get("libraries") if isinstance(manifest, dict) else None
-    if not isinstance(libraries, dict) or set(libraries) != set(LIBRARIES):
-        raise RuntimeArchiveError(f"{MANIFEST} libraries must be exactly {', '.join(LIBRARIES)}")
+    if not isinstance(libraries, dict):
+        raise RuntimeArchiveError(f"{MANIFEST} libraries must be an object")
+    bundled = LINUX_BUNDLED if os_name == "linux" and set(LINUX_BUNDLED) & set(libraries) else ()
+    if set(libraries) != {*LIBRARIES, *bundled}:
+        also = f", optionally with both {' and '.join(LINUX_BUNDLED)}" if os_name == "linux" else ""
+        raise RuntimeArchiveError(f"{MANIFEST} libraries must be exactly {', '.join(LIBRARIES)}{also}")
     key = identity_key(os_name)
     files: dict[str, Path] = {}
     for library in LIBRARIES:
@@ -242,6 +248,25 @@ def verified_libraries(root: Path, os_name: str) -> dict[str, Path]:
             if not link_path.is_symlink() or os.readlink(link_path) != Path(file).name \
                     or not link_path.resolve().samefile(path):
                 raise RuntimeArchiveError(f"{library}: {link} is not a symlink to {Path(file).name}")
+        files[library] = path
+    for library in bundled:
+        entry = libraries[library]
+        if not isinstance(entry, dict) or set(entry) != {"file", "links", key, "sha256"}:
+            raise RuntimeArchiveError(f"{library}: manifest entry must have file, links, {key}, and sha256")
+        file, identity, sha256 = entry["file"], entry[key], entry["sha256"]
+        match = re.fullmatch(rf"lib/({re.escape(library)}\.so\.\d+)", file) if isinstance(file, str) else None
+        if match is None or identity != match.group(1):
+            raise RuntimeArchiveError(f"{library}: {file!r} must be lib/<{key}> with {key} {identity!r}")
+        if entry["links"] != []:
+            raise RuntimeArchiveError(f"{library}: a bundled library has no links")
+        if not isinstance(sha256, str) or not SHA256.match(sha256):
+            raise RuntimeArchiveError(f"{library}: manifest sha256 is malformed")
+        path = _regular(root, file)
+        actual = library_identity(path, os_name)
+        if actual != identity:
+            raise RuntimeArchiveError(f"{library}: library reports {key} {actual!r}, expected {identity!r}")
+        if sha256_file(path) != sha256:
+            raise RuntimeArchiveError(f"{library}: sha256 does not match the manifest")
         files[library] = path
     return files
 

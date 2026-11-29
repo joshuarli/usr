@@ -65,6 +65,7 @@ class Spec:
         self.omit = set()
         self.extra = []
         self.versions = {name: f"{major}.1.102" for name, major in MAJORS.items()}
+        self.bundled = ()
         self.corrupt_after_manifest = set()
 
     def library_files(self, name):
@@ -88,6 +89,11 @@ class Spec:
                 continue
             entries.append((file, "file", data + (b"x" if name in self.corrupt_after_manifest else b"")))
             entries += [(link, "link", Path(file).name) for link in links]
+        for name in self.bundled:
+            data = elf_library(f"{name}.so.2")
+            libraries[name] = {"file": f"lib/{name}.so.2", "links": [], key: f"{name}.so.2",
+                               "sha256": hashlib.sha256(data).hexdigest()}
+            entries.append((f"lib/{name}.so.2", "file", data))
         manifest = {"libraries": libraries, "profile": "runtime", "target": self.triple,
                     "sources": {"ffmpeg": {"version": self.upstream}},
                     "producer": {"commit": self.tag.removeprefix("release-"), "repository": "laputa-systems/ffmpeg-build"},
@@ -300,6 +306,20 @@ class RuntimeInstallTests(RuntimeFixture):
         with self.assertRaisesRegex(SkipInstall, "checksum mismatch"):
             inst.install_ffmpeg()
         self.assert_untouched(old, names)
+
+    def test_linux_runtime_with_bundled_libva_installs(self):
+        spec = Spec("linux", R1)
+        spec.bundled = ("libva", "libva-drm")
+        self.installer([spec]).install_ffmpeg()
+        release = self.release(spec)
+        self.assertEqual(self.current(), release)
+        self.assertTrue((release / "lib/libva-drm.so.2").is_file())
+
+    def test_linux_runtime_must_bundle_both_va_libraries(self):
+        spec = Spec("linux", R1)
+        spec.bundled = ("libva",)
+        with self.assertRaisesRegex(SkipInstall, "libva and libva-drm"):
+            self.installer([spec]).install_ffmpeg()
 
     def test_missing_system_libva_is_reported(self):
         old = Spec("linux", R1)
