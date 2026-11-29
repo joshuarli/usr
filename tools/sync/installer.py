@@ -1489,16 +1489,24 @@ class Installer:
             self.skip("pnpm", f"no standalone pnpm binary for {self.os_name}/{self.arch}")
         asset = assets[(self.os_name, self.arch)]
         try:
-            release = json.loads(self.fetch_text("https://api.github.com/repos/pnpm/pnpm/releases/latest"))
-            tag = release["tag_name"]
-            entry = next(item for item in release["assets"] if item["name"] == asset)
-            algorithm, _, expected = (entry.get("digest") or "").partition(":")
-        except (ValueError, KeyError, TypeError, AttributeError, StopIteration):
-            self.unchecked("pnpm", f"no {asset} in the latest pnpm release")
+            metadata, _ = self.fetch("https://api.github.com/repos/pnpm/pnpm/releases/latest")
+        except (OSError, ValueError) as error:
+            self.unchecked("pnpm", f"cannot fetch pnpm release metadata: {error}")
             return
-        if (algorithm != "sha256" or not isinstance(tag, str)
-                or not re.fullmatch(r"[0-9a-f]{64}", expected)
-                or not re.fullmatch(r"v\d+\.\d+\.\d+", tag)):
+        try:
+            release = json.loads(metadata)
+            tag = release["tag_name"]
+            if not isinstance(tag, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+                raise ValueError("invalid stable release tag")
+            entry = next((item for item in release["assets"] if item["name"] == asset), {})
+            algorithm, _, expected = (entry.get("digest") or "").partition(":")
+        except (ValueError, KeyError, TypeError, AttributeError):
+            self.unchecked("pnpm", "invalid pnpm release metadata")
+            return
+        if not entry:
+            self.unchecked("pnpm", f"no {asset} in pnpm {tag}")
+            return
+        if algorithm != "sha256" or not re.fullmatch(r"[0-9a-f]{64}", expected):
             self.unchecked("pnpm", f"the latest pnpm release has no usable SHA-256 for {asset}")
             return
         version = tag[1:]

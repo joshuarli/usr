@@ -1151,6 +1151,15 @@ sys.exit(1)
         self.assertFalse(again.changed)
         self.assertEqual(again.fetched, ["https://api.github.com/repos/pnpm/pnpm/releases/latest"])
 
+    def test_pnpm_distinguishes_unavailable_release_metadata_from_missing_assets(self):
+        api = "https://api.github.com/repos/pnpm/pnpm/releases/latest"
+        with self.assertRaisesRegex(SkipInstall, "cannot fetch pnpm release metadata.*no route"):
+            self.make().install_pnpm()
+        routes = {api: b'{"tag_name":"v12.16.1","assets":[]}'}
+        with self.assertRaisesRegex(SkipInstall, "no pnpm-linux-x64-musl.tar.gz in pnpm v12.16.1"):
+            self.make(routes).install_pnpm()
+        self.assertFalse(self.dest_path("pnpm").exists())
+
     def test_pnpm_native_refuses_bad_digest_foreign_paths_and_unsupported_platform(self):
         routes, _, _, _ = self.pnpm_routes()
         api = "https://api.github.com/repos/pnpm/pnpm/releases/latest"
