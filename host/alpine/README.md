@@ -14,8 +14,15 @@ install edge with the `linux-stable` kernel directly:
 
 ```sh
 edge=https://dl-cdn.alpinelinux.org/alpine/edge
-APKREPOSOPTS="$edge/main $edge/community" DISKOPTS="-m sys -k stable" setup-alpine
+ROOTFS=xfs MKFS_OPTS_ROOT="-m reflink=1" \
+  APKREPOSOPTS="$edge/main $edge/community" DISKOPTS="-m sys -k stable" setup-alpine
 ```
+
+The root filesystem must be XFS with reflinks. Git worktrees share
+unchanged files with copy-on-write clones, and ext4 cannot share file
+extents. Provisioning probes the home directory's filesystem with `FICLONE`
+and refuses when sharing is unsupported. An existing ext4 install has to be
+reinstalled.
 
 Choose:
 

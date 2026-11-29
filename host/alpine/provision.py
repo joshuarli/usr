@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import pwd
@@ -1004,6 +1005,21 @@ def resolve_user(name: str) -> User:
     return User(name, entry.pw_uid, entry.pw_gid, home)
 
 
+FICLONE = 0x40049409
+
+
+def ensure_reflink(home: Path) -> None:
+    with tempfile.TemporaryDirectory(dir=home, prefix=".reflink-probe-") as probe:
+        source, clone = Path(probe) / "source", Path(probe) / "clone"
+        source.write_bytes(b"reflink probe\n")
+        with source.open("rb") as src, clone.open("wb") as dst:
+            try:
+                fcntl.ioctl(dst.fileno(), FICLONE, src.fileno())
+            except OSError as error:
+                raise Refusal(f"the filesystem holding {home} cannot share file extents ({os.strerror(error.errno)}); "
+                              "reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see README)") from None
+
+
 def preflight(mode: str, user_name: str) -> Context:
     if os.geteuid() != 0:
         raise Refusal("run as root, for example: doas sh usr/host/alpine/install.sh")
@@ -1027,6 +1043,7 @@ def preflight(mode: str, user_name: str) -> Context:
     if run([*git, "rev-parse", "--is-shallow-repository"], check=False).stdout.strip() != "false":
         raise Refusal("this checkout is shallow; home recognizes its installed files from full history: git fetch --unshallow")
     user = resolve_user(user_name)
+    ensure_reflink(user.home)
     shadow = {line.split(":")[0]: line.split(":")[1] for line in (read(Path("/etc/shadow")) or "").splitlines() if ":" in line}
     if not shadow.get(user.name, "").startswith("$"):
         raise Refusal(f"user {user.name} has no usable password; set one with: passwd {user.name}")
