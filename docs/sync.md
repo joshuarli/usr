@@ -73,6 +73,12 @@ The `host/macos/` directory is not part of the layer sync.
 
 `sh sync tools git` installs the Git commands pinned in `tools.lock.json` for `aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, or `aarch64-unknown-linux-musl` from `laputa-systems/git-build`. `${XDG_DATA_HOME:-$HOME/.local/share}/git/current` (set `GIT_HOME` to move it) selects the cached payload and the Git commands link through `current`, with the usual `share/git-core/templates` exclude file still provisioned.
 
+The Claude Code `worktree-create` hook uses the managed Git when installed.
+It enables verified CoW by default on APFS and reflink-enabled XFS and
+honors an explicit `worktree.cow` setting, including `false`. The hook uses
+Git from `PATH` when the managed installation is absent or the repository
+has a promisor remote that can require a network fetch.
+
 `sh sync tools zig` installs the newest `release-<sha>` of `laputa-systems/zig-build` for `aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, or `aarch64-unknown-linux-musl`. It verifies the release manifest and archive against `SHA256SUMS`, checks the bundled identity and compiler digest, and runs the staged compiler's version, help, and compile/run checks before selecting it. The complete tree lives at `${XDG_DATA_HOME:-$HOME/.local/share}/zig/releases/<tag>-<triple>/`; `zig/current` selects it and `~/.local/bin/zig` links through `current`, keeping the compiler and its library together. Release provenance is recorded under `${XDG_STATE_HOME:-$HOME/.local/state}/dl/zig`; verified cached releases can be selected again, and a failed validation preserves the previous selection. The installer refuses unmanaged launchers. `zig` is optional and does not join the default tool set; plan and doctor inspect it when its state record exists. Uninstall verifies the recorded installation fingerprints before removal.
 
 `sh sync tools ssh` and `sh sync tools oxish` install `ssh-<version>-<triple>.tar.xz` (the six OpenSSH commands at the archive root) and `oxish-<version>-<triple>.tar.xz` (`bin/oxish-server` and `bin/oxish-session`) from the newest `release-<sha>` prerelease of `laputa-systems/ssh-build`, with the shared build-repository release discovery, manifest and `SHA256SUMS` checks. The trees live under `${XDG_DATA_HOME:-$HOME/.local/share}/ssh/releases/<tag>-<triple>/` and `.../oxish/releases/<tag>-<triple>/` (set `SSH_HOME` or `OXISH_HOME` to move them).

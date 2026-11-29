@@ -73,5 +73,15 @@ if [ ! -f "$exclude" ] || [ "$(tail -n 1 "$exclude")" != '/.work/' ]; then
     printf '\n%s\n' '/.work/' >> "$exclude"
 fi
 
-git -C "$root" worktree add --no-track -b "worktree-$name" "$dir" "$base" >&2
+set -- worktree add --no-track -b "worktree-$name" "$dir" "$base"
+git_bin=git
+managed_git="${GIT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/git}/current/bin/git"
+if [ -x "$managed_git" ] &&
+    ! git -C "$root" config --get-regexp '^(extensions\.partialclone|remote\..*\.promisor)$' >/dev/null; then
+    git_bin="$managed_git"
+    if ! git -C "$root" config --get worktree.cow >/dev/null; then
+        set -- -c worktree.cow=true "$@"
+    fi
+fi
+"$git_bin" -C "$root" "$@" >&2
 printf '%s\n' "$dir"

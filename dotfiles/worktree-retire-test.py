@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -74,6 +75,34 @@ class WorktreeRetireTests(unittest.TestCase):
         self.assertEqual(self.git(path, "rev-parse", "HEAD"), self.git(campaign, "rev-parse", "HEAD"))
         self.assertTrue((path / "campaign-only").is_file())
         self.assertFalse((path / "main-only").exists())
+
+    def test_creation_prefers_managed_git_and_respects_cow_opt_out(self):
+        git_home = self.repo.parent / "managed git"
+        managed = git_home / "current/bin/git"
+        managed.parent.mkdir(parents=True)
+        managed.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$GIT_ARG_LOG"\nexec "$SYSTEM_GIT" "$@"\n')
+        managed.chmod(0o755)
+        log = self.repo.parent / "git-args"
+        env = {**self.env, "GIT_HOME": str(git_home), "GIT_ARG_LOG": str(log),
+               "SYSTEM_GIT": shutil.which("git")}
+        for name, uses_managed, expected_override in (
+            ("default", True, True), ("opt-out", True, False), ("promisor", False, False),
+        ):
+            if name == "opt-out":
+                self.git(self.repo, "config", "worktree.cow", "false")
+            elif name == "promisor":
+                self.git(self.repo, "config", "remote.origin.promisor", "true")
+            log.write_text("")
+            dest = self.repo / ".work/wt" / name
+            self.assertFalse(dest.exists())
+            result = subprocess.run([str(CREATE)], env=env, capture_output=True, text=True,
+                                    input=json.dumps({"name": name, "cwd": str(self.repo)}))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(Path(result.stdout.strip()), dest)
+            args = log.read_text().splitlines()
+            self.assertEqual(str(dest) in args, uses_managed)
+            self.assertEqual("worktree.cow=true" in args, expected_override)
+            self.assertEqual((dest / "tracked").read_text(), "base\n")
 
     def test_creation_establishes_exclude_after_missing_newline_and_negation(self):
         exclude = self.repo / ".git/info/exclude"
