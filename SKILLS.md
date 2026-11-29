@@ -15,6 +15,7 @@ You rarely need to name a skill. `do` loads on its own for work with real uncert
 | `do` | Auto | Run a substantial task end to end, keeping scope and authority fixed and checking the outcome with evidence. `/do <task>` forces it. |
 | `orchestrate` | Auto | Split work across subagents to cut cost, isolate context, or parallelize. `do` calls it when delegation pays. |
 | `architect` | Auto | Compare structurally different designs before a consequential, uncertain change. Skipped for routine edits. |
+| `agent-first-cli` | Auto | Design or change a CLI an agent must drive: audit capability parity, keep a machine-readable contract with observable durable state, make selection lossless, and ship agent instructions with the tool. |
 
 ## Steer the agent
 
