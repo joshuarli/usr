@@ -220,10 +220,16 @@ def pi_sessions(home: Path, cutoff: float, include_children: bool = False) -> It
         if not child or include_children: yield session
 
 
+def registry_child(path: Path) -> str | None:
+    try: record = json.loads(path.read_text())
+    except (OSError, ValueError): return None
+    child = record.get("conversationId") if isinstance(record, dict) else None
+    return child if isinstance(child, str) else None
+
+
 def antigravity_sessions(home: Path, cutoff: float, include_children: bool = False) -> Iterator[Session]:
     brain = home / ".gemini/antigravity-cli/brain"
-    children = {record.get("conversationId") for path in brain.glob("*/.system_generated/subagents/*.json")
-                for record in [json.loads(path.read_text())]}
+    children = {registry_child(path) for path in brain.glob("*/.system_generated/subagents/*.json")}
     for path in recent(brain.glob("*/.system_generated/logs/transcript_full.jsonl"), cutoff):
         session = Session("antigravity", path)
         steps = list(records(path))

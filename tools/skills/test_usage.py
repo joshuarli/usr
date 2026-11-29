@@ -168,6 +168,8 @@ class UsageTest(unittest.TestCase):
         registry = brain / "main/.system_generated/subagents/child.json"
         registry.parent.mkdir(parents=True)
         registry.write_text(json.dumps({"conversationId": "child"}))
+        (registry.parent / "broken.json").write_text("{not json")
+        (registry.parent / "list.json").write_text("[]")
         self.assert_harness("antigravity")
 
 
