@@ -93,6 +93,18 @@ class CleanupSessionsTests(unittest.TestCase):
             self.assertEqual([("m2",)], conn.execute("SELECT id FROM session_message").fetchall())
         conn.close()
 
+    def test_muse_projections_age_out_with_their_sessions(self):
+        views = self.home / ".local/share/muse/sessions/.msp-view-g12"
+        touch(views / "s1/journal-00000000.bin", OLD)
+        old = age(views / "s1", OLD)
+        touch(views / "s2/journal-00000000.bin", NEW)
+
+        result = self.run_script("--json")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertFalse(old.exists())
+        self.assertTrue((views / "s2/journal-00000000.bin").exists())
+
     def test_a_session_directory_with_a_recent_file_is_kept(self):
         session = self.home / ".local/share/muse/sessions/2026/11/01/s1"
         touch(session / "old.jsonl", OLD)

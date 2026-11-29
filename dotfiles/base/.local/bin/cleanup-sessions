@@ -41,6 +41,7 @@ TREES = (
     Tree("codex", ".codex/archived_sessions", "*.jsonl"),
     Tree("pi", ".pi/agent/sessions", "*/*.jsonl"),
     Tree("muse", ".local/share/muse/sessions", "*/*/*/*/"),
+    Tree("muse", ".local/share/muse/sessions", ".msp-view-*/*/"),
     Tree("command-code", ".commandcode/projects", "*/*"),
     Tree("command-code", ".commandcode/file-history", "*/"),
     Tree("antigravity", ".gemini/antigravity-cli/conversations", "*.db"),
