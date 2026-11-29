@@ -321,6 +321,21 @@ class LinkTests(unittest.TestCase):
         self.track()
         self.assertIn(f"{hand} already exists and is not the declared link", self.plan().conflicts)
 
+    def test_68_unproven_old_contract_adapter_link_is_replaced_only_with_its_exact_text(self):
+        self.source(".codex/AGENTS.md")
+        self.source(".config/opencode/AGENTS.md", "projection")
+        self.source(".fx/AGENTS.md", "projection")
+        self.track()
+        old = self.home / ".config/opencode/AGENTS.md"
+        old.parent.mkdir(parents=True)
+        old.symlink_to("../../.codex/AGENTS.md")
+        other = self.home / ".fx/AGENTS.md"
+        other.parent.mkdir(parents=True)
+        other.symlink_to("../.codex/AGENTS.md.bak")
+        p = self.plan()
+        self.assertIn(("replace", old), [(a.kind, a.path) for a in p.actions])
+        self.assertEqual([f"{other} already exists and is not the declared link"], list(p.conflicts))
+
     def test_49_mirrored_link_kept_when_target_no_longer_provided(self):
         adapter = self.root / "dotfiles/base/.tool/rules.md"
         adapter.parent.mkdir(parents=True)

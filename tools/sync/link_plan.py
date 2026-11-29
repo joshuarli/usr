@@ -15,6 +15,15 @@ from link_recovery import pending_paths
 LEGACY_UNRECORDED_LINKS: tuple[tuple[str, str], ...] = (
     (".claude/AGENTS.md", "../.codex/AGENTS.md"),
     (".claude/CLAUDE.md", "../.codex/AGENTS.md"),
+    (".commandcode/AGENTS.md", "../.codex/AGENTS.md"),
+    (".copilot/copilot-instructions.md", "../.codex/AGENTS.md"),
+    (".config/devin/AGENTS.md", "../../.codex/AGENTS.md"),
+    (".config/muse/AGENTS.md", "../../.codex/AGENTS.md"),
+    (".config/opencode/AGENTS.md", "../../.codex/AGENTS.md"),
+    (".dsh/AGENTS.md", "../.codex/AGENTS.md"),
+    (".fx/AGENTS.md", "../.codex/AGENTS.md"),
+    (".gemini/config/AGENTS.md", "../../.codex/AGENTS.md"),
+    (".pi/agent/AGENTS.md", "../../.codex/AGENTS.md"),
 )
 
 
