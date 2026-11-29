@@ -118,6 +118,19 @@ class Installer:
         self.assertEqual((self.root / "home/installed").read_text().splitlines(),
                          ["nodejs", "cmd", "nodejs", "cmd"])
 
+    def test_zig_plan_and_doctor_report_managed_optional_tool(self):
+        home = self.root / "home"
+        state = home / ".local/state/dl/zig"
+        state.parent.mkdir(parents=True)
+        state.write_text("{}\n")
+        self._script("dotfiles/doctor", "#!/bin/sh\nexit 0\n")
+        for command in ("plan", "doctor"):
+            result = self.run_sync(command, "--json", "--show-all", success=(command == "plan"))
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+            zig = next(item for item in report["tasks"] if item["name"] == "tool:zig")
+            self.assertEqual(zig["state"], "apply")
+            self.assertIn("zig", zig["detail"])
+
     def test_links_plan_and_apply_without_sym_shell(self):
         source = self.root / "dotfiles/base/.config/app.conf"
         source.parent.mkdir(parents=True, exist_ok=True)

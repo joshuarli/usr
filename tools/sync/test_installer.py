@@ -886,6 +886,152 @@ sys.exit(1)
             inst.install_python3()
         self.assertFalse(self.dest_path("python3").exists())
 
+    def _zig_payload(self, sha, *, fail="", identity_changes=None, triple="x86_64-unknown-linux-musl"):
+        top = f"zig-0.17.1-{triple}"
+        script = ("#!/bin/sh\n"
+                  "case \"$1\" in\n"
+                  "version) printf '0.17.1\\n';;\n"
+                  "--help) printf 'Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\\n';;\n"
+                  f"run) {'exit 1' if fail else 'printf zig-smoke-ok'};;\n"
+                  "*) exit 1;;\n"
+                  "esac\n").encode()
+        identity = {"schema_version": 1, "upstream": {"version": "0.17.1", "revision": "b" * 40},
+                    "downstream": {"dirty": False, "revision": sha},
+                    "llvm": {"repository": "laputa-systems/llvm-prebuilt-musl",
+                             "source_revision": "c" * 40, "release_tag": None},
+                    "compiler_sha256": hashlib.sha256(script).hexdigest()}
+        if identity_changes:
+            for key, value in identity_changes.items():
+                identity[key] = value
+        body = json.dumps(identity).encode()
+        payload = make_tar({f"{top}/bin/zig": script, f"{top}/lib/std/std.zig": b"lib",
+                            f"{top}/share/zig-build/identity.json": body,
+                            f"{top}/LICENSE": b"license", f"{top}/share/licenses/LICENSE": b"license"}, "w:xz")
+        return payload, body
+
+    def _zig_routes(self, sha, *, fail="", listed=None, identity_changes=None, triple="x86_64-unknown-linux-musl"):
+        payload, identity = self._zig_payload(sha, fail=fail, identity_changes=identity_changes, triple=triple)
+        routes = self._build_routes("laputa-systems/zig-build", "zig", sha, payload,
+                                    version="0.17.1", listed=listed, triple=triple)
+        return routes, payload, identity
+
+    def test_zig_install_cache_upgrade_rollback_and_failures(self):
+        sha1, sha2, sha3 = "1" * 40, "2" * 40, "3" * 40
+        routes1, payload1, identity1 = self._zig_routes(sha1)
+        first = self.make(routes1)
+        first.install("zig")
+        root = self.home / ".local/share/zig"
+        current = root / "current"
+        launcher = self.dest_path("zig")
+        triple = "x86_64-unknown-linux-musl"
+        release1 = root / "releases" / f"release-{sha1}-{triple}"
+        self.assertEqual(os.readlink(current), str(release1))
+        self.assertEqual(os.readlink(launcher), str(current / "bin/zig"))
+        self.assertTrue((release1 / "lib/std/std.zig").is_file())
+        state = json.loads(self.state("zig"))
+        self.assertEqual(state, {"release_tag": f"release-{sha1}",
+            "asset": f"zig-0.17.1-{triple}.tar.xz", "sha256": hashlib.sha256(payload1).hexdigest(),
+            "identity_sha256": hashlib.sha256(identity1).hexdigest(), "upstream_revision": "b" * 40,
+            "downstream_revision": sha1, "llvm_source_revision": "c" * 40, "llvm_release_tag": None})
+        again = self.make(routes1)
+        again.install("zig")
+        self.assertFalse(again.changed)
+        self.assertNotIn(f"https://github.com/laputa-systems/zig-build/releases/download/release-{sha1}/zig-0.17.1-{triple}.tar.xz", again.fetched)
+        routes2, _, _ = self._zig_routes(sha2)
+        self.make(routes2).install("zig")
+        release2 = root / "releases" / f"release-{sha2}-{triple}"
+        self.assertEqual(os.readlink(current), str(release2))
+        rollback = self.make(routes1)
+        rollback.install("zig")
+        self.assertEqual(os.readlink(current), str(release1))
+        self.assertFalse(any(url.endswith(".tar.xz") for url in rollback.fetched))
+        bad, _, _ = self._zig_routes(sha3, listed="0" * 64)
+        with self.assertRaisesRegex(SkipInstall, "checksum mismatch"):
+            self.make(bad).install("zig")
+        self.assertEqual(os.readlink(current), str(release1))
+        smoke, _, _ = self._zig_routes(sha3, fail="run")
+        with self.assertRaisesRegex(SkipInstall, "smoke"):
+            self.make(smoke).install("zig")
+        self.assertEqual(os.readlink(current), str(release1))
+        self.assertEqual(json.loads(self.state("zig"))["release_tag"], f"release-{sha1}")
+
+    def test_zig_refuses_foreign_launcher_and_invalid_identity(self):
+        sha = "4" * 40
+        routes, _, _ = self._zig_routes(sha)
+        inst = self.make(routes)
+        launcher = self.dest_path("zig")
+        launcher.write_text("foreign")
+        with self.assertRaisesRegex(SkipInstall, "managed"):
+            inst.install("zig")
+        self.assertEqual(launcher.read_text(), "foreign")
+        launcher.unlink()
+        bads = [{"schema_version": 2}, {"upstream": {"version": "0.17.0"}},
+                {"downstream": {"dirty": True, "revision": sha}},
+                {"compiler_sha256": "0" * 64},
+                {"llvm": {"repository": "other", "source_revision": "c" * 40, "release_tag": None}}]
+        for change in bads:
+            with self.subTest(change=change):
+                bad, _, _ = self._zig_routes(sha, identity_changes=change)
+                with self.assertRaises(SkipInstall):
+                    self.make(bad).install("zig")
+                self.assertFalse(launcher.exists())
+
+    def test_zig_uninstall_checks_installed_tree_fingerprint(self):
+        import main
+        from uninstall import uninstall
+        sha = "5" * 40
+        routes, _, _ = self._zig_routes(sha)
+        ctx = main.Context(self.root, self.home, "linux", "desktop", {"HOME": str(self.home)})
+        with patch.object(main, "Installer", side_effect=lambda *a, **kw: self.make(routes)):
+            main.apply_tool(ctx, "zig")
+        release = self.home / ".local/share/zig/releases" / f"release-{sha}-x86_64-unknown-linux-musl"
+        library = release / "lib/std/std.zig"
+        library.write_text("tampered")
+        with patch.object(main, "command") as command:
+            command.return_value.returncode = 0
+            with self.assertRaisesRegex(RuntimeError, "unverified or modified"):
+                uninstall(ctx)
+            command.assert_not_called()
+            self.assertTrue(self.dest_path("zig").is_symlink())
+            library.write_bytes(b"lib")
+            uninstall(ctx)
+        self.assertFalse(release.exists())
+        self.assertFalse(self.dest_path("zig").is_symlink())
+
+    def test_zig_supported_arm_platforms_and_custom_data_home(self):
+        for os_name, triple in (("darwin", "aarch64-apple-darwin"),
+                                ("linux", "aarch64-unknown-linux-musl")):
+            with self.subTest(os_name=os_name), tempfile.TemporaryDirectory(dir=self.root) as home:
+                old_home = self.home
+                self.home = Path(home)
+                try:
+                    routes, _, _ = self._zig_routes("6" * 40, triple=triple)
+                    inst = self.make(routes, os_name=os_name, arch="aarch64")
+                    inst.data_home = self.home / "custom-data"
+                    inst.zig_home = inst.data_home / "zig"
+                    inst.install("zig")
+                    self.assertEqual(os.readlink(inst.zig_home / "current"),
+                                     str(inst.zig_home / "releases" / f"release-{'6' * 40}-{triple}"))
+                    self.assertTrue(self.dest_path("zig").is_file())
+                finally:
+                    self.home = old_home
+
+    def test_zig_cache_tampering_is_refused(self):
+        sha = "7" * 40
+        routes, _, _ = self._zig_routes(sha)
+        self.make(routes).install("zig")
+        current = self.home / ".local/share/zig/current"
+        (current / "lib/std/std.zig").write_text("altered")
+        with self.assertRaisesRegex(SkipInstall, "verified cached release"):
+            self.make(routes).install("zig")
+        self.assertEqual((current / "lib/std/std.zig").read_text(), "altered")
+
+    def test_zig_unsupported_platform_skips_without_network(self):
+        inst = self.make({}, os_name="darwin", arch="x86_64")
+        with self.assertRaisesRegex(SkipInstall, "darwin/x86_64"):
+            inst.install("zig")
+        self.assertEqual(inst.fetched, [])
+
     def test_nodebuild_install_current_and_checksum_mismatch(self):
         sha = "9" * 40
         payload = make_tar({"node/bin/node": b"#!/bin/sh\nexit 0\n"}, "w:xz")
@@ -1347,9 +1493,8 @@ sys.exit(1)
                 archive.addfile(info)
         return buffer.getvalue()
 
-    def _build_routes(self, repo, product, sha, payload, *, version, etag="e", manifest=None, listed=None, archive_fmt="tar.xz"):
+    def _build_routes(self, repo, product, sha, payload, *, version, etag="e", manifest=None, listed=None, archive_fmt="tar.xz", triple="x86_64-unknown-linux-musl"):
         import hashlib
-        triple = "x86_64-unknown-linux-musl"
         base = f"https://github.com/{repo}/releases/download/release-{sha}"
         archive = f"{product}-{version}-{triple}.{archive_fmt}"
         manifest_name = f"{product}-{version}-{triple}.manifest.json"

@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ffmpeg_runtime  # noqa: E402
 import pi_offline  # noqa: E402
 import pi_release  # noqa: E402
+from ownership import fingerprint, manifest_path, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
 
 HTTP_TIMEOUT = 30
@@ -195,6 +196,7 @@ class Installer:
         self._buildlib_module = None
         self.uv_python_root = self.data_home / "uv-python"
         self.node_build_root = self.data_home / "node-build"
+        self.zig_home = self.data_home / "zig"
         self.nodejs_root = self.data_home / "nodejs"
         self.pnpm_root = self.data_home / "pnpm-native"
         self.pnpm_npm_root = self.data_home / "pnpm-npm"
@@ -1241,7 +1243,11 @@ class Installer:
                               inner: str, links: list[tuple[str, str]],
                               *, release: tuple[str, str, dict[str, tuple[str, str]]],
                               run_staged: bool = False,
-                              manifest: Callable[[], None] | None = None) -> None:
+                              manifest: Callable[[], None] | None = None,
+                              release_suffix: bool = False, strip_top: str = "",
+                              validate_bundle: Callable[[Path], Any] | None = None,
+                              activate_bundle: Callable[[Path, Any, bool], None] | None = None,
+                              cached_bundle: Callable[[Path], bool] | None = None) -> None:
         if (self.os_name, self.arch) not in triples:
             self.skip(tool, f"no {tool} release for {self.os_name}/{self.arch}")
         triple = triples[(self.os_name, self.arch)]
@@ -1253,13 +1259,19 @@ class Installer:
         asset_name, expected = found
         asset_url = f"https://github.com/{repo}/releases/download/{tag}/" + asset_name.replace("+", "%2B")
         record = expected
-        if self.is_current(tool, record):
+        if activate_bundle is None and self.is_current(tool, record):
             self.current(f"{tool} is current ({tag})")
             return
         if manifest is not None:
             manifest()
-        release_dir = root / tag
+        release_dir = root / (f"{tag}-{triple}" if release_suffix else tag)
         if release_dir.exists() or release_dir.is_symlink():
+            if activate_bundle is not None:
+                if release_dir.is_symlink() or cached_bundle is None or not cached_bundle(release_dir):
+                    self.skip(tool, f"{release_dir} is not a verified cached release")
+                assert validate_bundle is not None
+                activate_bundle(release_dir, validate_bundle(release_dir), True)
+                return
             existing = release_dir / inner
             smoke = ([str(existing), "-c", PYTHON_SMOKE] if tool == "python3"
                      else [str(existing), "--version"])
@@ -1282,16 +1294,27 @@ class Installer:
             archive_path.unlink(missing_ok=True)
             self.skip(tool, "checksum mismatch")
         names = self.tar_names(archive_path)
-        if names is None or self.archive_paths_bad(names):
+        if names is None or self.archive_paths_bad(names) or (strip_top and any(
+                name.rstrip("/") != strip_top and not name.startswith(strip_top + "/") for name in names)):
             archive_path.unlink(missing_ok=True)
             self.skip(tool, "archive contains an invalid path")
         self.own_missing_dirs(root)
         root.mkdir(parents=True, exist_ok=True)
         staged_bundle = self.stage_dir(root, f".{tool}.")
-        if not self.extract_tar(archive_path, staged_bundle):
+        if not self.extract_tar(archive_path, staged_bundle, strip=int(bool(strip_top))):
             archive_path.unlink(missing_ok=True)
+            shutil.rmtree(staged_bundle, ignore_errors=True)
             self.skip(tool, "archive could not be extracted")
         archive_path.unlink(missing_ok=True)
+        if activate_bundle is not None:
+            try:
+                assert validate_bundle is not None
+                metadata = validate_bundle(staged_bundle)
+                os.replace(staged_bundle, release_dir)
+                activate_bundle(release_dir, metadata, False)
+            finally:
+                shutil.rmtree(staged_bundle, ignore_errors=True)
+            return
         inner_path = staged_bundle / inner
         if not inner_path.is_file() or not os.access(inner_path, os.X_OK):
             self.skip(tool, f"archive is missing {inner}")
@@ -1411,6 +1434,132 @@ class Installer:
             [("node-build", "node/bin/node")],
             release=(tag, NODE_BUILD_REPO, {triple: (asset, expected)}), run_staged=True,
             manifest=lambda: self.check_release_manifest("node-build", base, tag, "node", triple, version, asset, sums))
+
+    def install_zig(self) -> None:
+        triples = {("darwin", "aarch64"): "aarch64-apple-darwin",
+                   ("linux", "x86_64"): "x86_64-unknown-linux-musl",
+                   ("linux", "aarch64"): "aarch64-unknown-linux-musl"}
+        if (self.os_name, self.arch) not in triples:
+            self.skip("zig", f"no zig release for {self.os_name}/{self.arch}")
+        triple = triples[(self.os_name, self.arch)]
+        home = self.zig_home
+        releases = home / "releases"
+        current = home / "current"
+        launcher = self.dest / "zig"
+        state_path = self.state / "zig"
+        if state_path.is_symlink():
+            self.skip("zig", f"{state_path} is not a managed state file")
+        for path in (home, releases):
+            if path.is_symlink() or (path.exists() and not path.is_dir()):
+                self.skip("zig", f"{path} is not a managed directory")
+        if launcher.exists() or launcher.is_symlink():
+            if not launcher.is_symlink() or os.readlink(launcher) != str(current / "bin/zig") \
+                    or not (self.state / "zig").is_file():
+                self.skip("zig", f"{launcher} is not a managed launcher")
+        if current.exists() or current.is_symlink():
+            if not current.is_symlink() or not Path(os.readlink(current)).is_absolute() \
+                    or Path(os.readlink(current)).parent != releases or not (self.state / "zig").is_file():
+                self.skip("zig", f"{current} is not a managed release link")
+        found = self.build_release("laputa-systems/zig-build", "zig", triple)
+        if found is None:
+            self.unchecked("zig", "no release found")
+            return
+        tag, asset, version, base, sums = found
+        if not re.fullmatch(r"release-[0-9a-f]{40}", tag) or version != "0.17.1" \
+                or asset != f"zig-0.17.1-{triple}.tar.xz":
+            self.skip("zig", "invalid release tag or asset")
+        expected = self.sums_for(sums, asset)
+        receipt = releases / f".{tag}-{triple}.json"
+        release_dir = releases / f"{tag}-{triple}"
+        if (receipt.exists() or receipt.is_symlink()) and not release_dir.exists():
+            self.skip("zig", f"{receipt} already exists")
+
+        def validate(bundle: Path) -> dict[str, Any]:
+            binary = bundle / "bin/zig"
+            identity_path = bundle / "share/zig-build/identity.json"
+            try:
+                body = identity_path.read_bytes()
+                identity = json.loads(body)
+                upstream, downstream, llvm = identity["upstream"], identity["downstream"], identity["llvm"]
+                valid = (identity["schema_version"] == 1 and upstream["version"] == "0.17.1"
+                         and downstream["dirty"] is False
+                         and llvm["repository"] == "laputa-systems/llvm-prebuilt-musl"
+                         and binary.is_file() and not binary.is_symlink() and os.access(binary, os.X_OK)
+                         and identity["compiler_sha256"] == self.sha256_file(binary)
+                         and all(isinstance(value, str) and value for value in
+                                 (upstream["revision"], downstream["revision"], llvm["source_revision"]))
+                         and (llvm["release_tag"] is None or isinstance(llvm["release_tag"], str)))
+                metadata = {"release_tag": tag, "asset": asset, "sha256": expected,
+                            "identity_sha256": hashlib.sha256(body).hexdigest(),
+                            "upstream_revision": upstream["revision"], "downstream_revision": downstream["revision"],
+                            "llvm_source_revision": llvm["source_revision"], "llvm_release_tag": llvm["release_tag"]}
+            except (OSError, ValueError, TypeError, KeyError):
+                self.skip("zig", "invalid identity.json")
+            if not valid or not (bundle / "lib").is_dir():
+                self.skip("zig", "invalid identity.json or toolchain")
+            try:
+                version_result = self.run([str(binary), "version"], capture=True)
+                help_result = self.run([str(binary), "--help"], capture=True)
+                if version_result.returncode or version_result.stdout != "0.17.1\n" \
+                        or help_result.returncode or "Maintained by Joshua Li: https://github.com/laputa-systems/zig-build" not in help_result.stdout.splitlines():
+                    self.skip("zig", "staged version or help smoke failed")
+                with tempfile.TemporaryDirectory(prefix=".zig-smoke-", dir=bundle) as tmp:
+                    scratch = Path(tmp)
+                    source = scratch / "hello.zig"
+                    source.write_text('const std = @import("std"); pub fn main() void { std.debug.print("zig-smoke-ok", .{}); }\n')
+                    result = self.run([str(binary), "run", str(source), "--cache-dir", str(scratch / "cache"),
+                                       "--global-cache-dir", str(scratch / "global-cache")], capture=True)
+                    if result.returncode or "zig-smoke-ok" not in result.stdout + result.stderr:
+                        self.skip("zig", "staged compile/run smoke failed")
+            except OSError as exc:
+                self.skip("zig", f"staged smoke failed: {exc}")
+            return metadata
+
+        def cached(bundle: Path) -> bool:
+            try:
+                data = json.loads(receipt.read_text())
+                if receipt.is_symlink() or data["sha256"] != expected \
+                        or data["fingerprint"] != fingerprint(bundle, "D"):
+                    return False
+                owned = Path(self.env.get("DL_OWNED_FILE") or self.state_home / "sync/dl-owned")
+                if manifest_path(owned).exists():
+                    proofs = read_manifest(owned)
+                    for path, kind in ((bundle, "D"), (receipt, "F")):
+                        if proofs.get(str(path)) != {"kind": kind, "fingerprint": fingerprint(path, kind)}:
+                            return False
+                return True
+            except (OSError, ValueError, KeyError, TypeError):
+                return False
+
+        def activate(bundle: Path, metadata: dict[str, Any], reused: bool) -> None:
+            state = json.dumps(metadata, sort_keys=True)
+            if reused and self._state_text("zig") == state and current.is_symlink() \
+                    and os.readlink(current) == str(bundle) and launcher.is_symlink() \
+                    and os.readlink(launcher) == str(current / "bin/zig"):
+                self.current(f"zig is current ({tag})")
+                return
+            if not reused:
+                with receipt.open("x") as stream:
+                    json.dump({"sha256": expected, "fingerprint": fingerprint(bundle, "D")}, stream)
+                    stream.write("\n")
+            self.own_dir(bundle)
+            self.own_file(receipt)
+            if not launcher.is_symlink():
+                self.link_symlink(launcher, str(current / "bin/zig"))
+            else:
+                self.own_file(launcher)
+            if not self.switch_symlink(bundle, current):
+                self.skip("zig", f"could not switch {current}")
+            self.own_file(current)
+            self.write_state("zig", state)
+            self.changed = True
+            self.ok(f"Installed {launcher} ({tag})")
+
+        self._install_python_build(
+            "zig", releases, triples, "bin/zig", [], release=(tag, "laputa-systems/zig-build", {triple: (asset, expected)}),
+            manifest=lambda: self.check_release_manifest("zig", base, tag, "zig", triple, version, asset, sums),
+            release_suffix=True, strip_top=f"zig-0.17.1-{triple}", validate_bundle=validate,
+            activate_bundle=activate, cached_bundle=cached)
 
     def _npm_tool(self, tool: str, root: Path, package: str, bin_name: str, *,
                   extra: tuple[str, ...] = (), fetch_msg: str = "", no_release: str = "") -> None:
@@ -3431,7 +3580,7 @@ class Installer:
             "ghostty": self.install_ghostty_custom, "ghostty-custom": self.install_ghostty_custom,
             "play": self.install_player, "player": self.install_player,
             "jaq": self.install_jaq, "mold": self.install_mold, "nodejs": self.install_nodejs,
-            "python3": self.install_python3, "uv": self.install_uv, "node-build": self.install_nodebuild,
+            "python3": self.install_python3, "uv": self.install_uv, "node-build": self.install_nodebuild, "zig": self.install_zig,
             "cargo-mutants": lambda: self.install_sha_prerelease(
                 "cargo-mutants", CARGO_MUTANTS_REPO, "cargo-mutants", CARGO_MUTANTS_PLATFORMS),
             "cargo-llvm-cov": self.install_cargo_llvm_cov,

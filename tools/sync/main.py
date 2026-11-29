@@ -523,6 +523,10 @@ def main(argv: list[str]) -> int:
     emit = (lambda lines: render_json(command_name, host, lines)) if as_json else (lambda lines: render(command_name, host, lines, show_all))
     defaults = tool_list(ctx) if command_name in ("apply", "plan", "doctor") or (command_name == "tools" and not argv) else []
     chosen = argv if command_name == "tools" and argv else defaults
+    zig_state = Path(ctx.env.get("XDG_STATE_HOME") or ctx.home / ".local/state") / "dl/zig"
+    inspect_zig = command_name in {"plan", "doctor"} and (zig_state.exists() or zig_state.is_symlink())
+    if inspect_zig:
+        chosen = [*chosen, "zig"]
     if command_name == "tools" and argv:
         switches = read_switches(ctx.root)
         disabled = [name for name in chosen if not install_enabled(name, switches)]
@@ -536,7 +540,10 @@ def main(argv: list[str]) -> int:
     elif command_name == "tools":
         selected = full.select(["tool:" + name for name in chosen])
     elif command_name in {"apply", "plan", "doctor"}:
-        selected = full.select(default_goals(ctx))
+        goals = default_goals(ctx)
+        if inspect_zig:
+            goals.append("tool:zig")
+        selected = full.select(goals)
     else:
         raise AssertionError(command_name)
     if command_name in {"plan", "doctor"}:
