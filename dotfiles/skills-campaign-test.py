@@ -113,6 +113,7 @@ class SkillCampaignTests(unittest.TestCase):
             "docs-refresh",
             "double-take",
             "green",
+            "hillclimb-preflight",
             "self-contained-prompt",
             "ultrareview",
             "ultratriage",

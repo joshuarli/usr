@@ -81,6 +81,7 @@ A campaign is a long, multi-lane effort run from a design doc. Use them in this 
 | --- | --- | --- |
 | `campaign-plan <goal>` | Explicit | Plan a campaign from a goal into `docs/roadmap.md`: survey, baseline, workstreams, and a command that proves each deliverable. |
 | `campaign-preflight` | Explicit | Turn a draft campaign in `docs/roadmap.md` into a final plan an agent can run unattended. |
+| `hillclimb-preflight` | Explicit | Check that an open-ended campaign iterating toward a reference (a port, a rewrite, a parity target) can be run indefinitely by weaker agents. Fix its oracle, frozen targets, progress ratchet, stuck rule and owner checkpoints until it can. |
 | `burn-down-the-backlog` | Explicit | Work the starting `TODO.md` queue through `orchestrate`, honoring prerequisites and priority, one commit per closed ticket, with unattended execution. |
 | `deslop` | Explicit | Work one repository's `TODO-DESLOP.md` from the fleet deslop campaign: ground, diagnose, types, tests with coverage and mutation, dead code, findings, report. |
 | `accelerate` | Auto | Push a running campaign to feature completion: count what is done, measure where wall time went, cut work that moves no feature toward done, fix the dominant cause, and land the next slice. |
