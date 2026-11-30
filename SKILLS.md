@@ -73,6 +73,7 @@ Use `brainstorm` to find candidate work, `ultrareview` to find defects, `ultratr
 | `test-pyramid` | Explicit | Audit and improve a project's testing layers, smallest relevant correctness/performance/memory gates, host-aware measurements and concise reports. Also supports audit-only and campaign-planning requests. Full stays manual-only. |
 | `bench-pyramid` | Explicit | Audit a project's benchmarks and profiling for representative workloads, metric coverage and observability, then add one full-suite entrypoint with a preflight and tiered selective runs. Full stays manual-only. |
 | `refactor-benchmarks` | Auto | Restructure benchmarks around representative user workflows, realistic multi-tier fixtures, macro user journeys, and allocation tracking instead of synthetic micro-loops. |
+| `optimize-ci` | Auto | Cut CI wall time without dropping coverage: measure step and job durations, find serialized or cold work, parallelize or cache it, and verify in the real pipeline. |
 
 ## Campaigns
 
