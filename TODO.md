@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 164
+Next: 165
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -135,6 +135,15 @@ Next: 164
 - **Recommendation:** Owner decision: whether and when lisa's services move to a ctrs engine. Then add ctrs to the server tool profile, start its engine as an OpenRC service, migrate each compose project and its volumes with a rollback window, and move the launcher to the base layer.
 - **Fix with:** owner decision, then a migration lane
 - **Effort:** L
+
+### USR-164 · P2 · Bridge watch reports a Pi worker stalled while it runs a long tool call
+
+- **Area:** pi-subagent-bridge
+- **Where:** tools/pi-subagent-bridge watch idle detection; Pi SDK worker event stream
+- **Problem:** On 2026-11-30 two ctrs D29 Pi workers (deepseek-v4.1-flash via OpenCode Go) were reported 'stalled: no executor output for 45 min' while the second was demonstrably working: its process had a live child running a background cargo test script and polling with sleep 180. The executor emits no events during a tool call, so idle time measures tool duration, not liveness. The parent cancelled the first worker on that signal, its steer was never delivered, and a resume then left the session in blocked_admission, costing the lane its context.
+- **Recommendation:** Count a running tool call (a live child process of the worker, or an open tool-call event) as activity in watch and inspect, report the running command and its age instead of 'stalled', and only call a worker stalled when it has no live tool call and no output past the threshold.
+- **Fix with:** watch/inspect liveness
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
