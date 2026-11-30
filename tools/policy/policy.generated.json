@@ -304,6 +304,16 @@
       "scout": "haiku",
       "mechanic": "sonnet",
       "worker": "sonnet"
+    },
+    "codexModels": {
+      "scout": "gpt-6-luna",
+      "mechanic": "gpt-6-luna",
+      "worker": "gpt-6.1-terra"
+    },
+    "codexEfforts": {
+      "scout": "medium",
+      "mechanic": "high",
+      "worker": "high"
     }
   },
   "antigravityDirect": {

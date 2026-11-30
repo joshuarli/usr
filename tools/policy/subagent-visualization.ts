@@ -176,6 +176,12 @@ type GraphEdge = { from: string; to: string; label?: string; path?: string; labe
 
 function graphNodes(policy: Policy): GraphNode[] {
   const claude = policy.nativeFallback.claudeModels
+  const codex = policy.nativeFallback.codexModels
+  const fallback = policy.harnesses.claude
+    ? { kind: "native" as const, title: "Tier-matched native subagents", models: policy.nativeFallback.tiers.map(tier => claude[tier as "scout"]), detail: "Claude Code; same brief and scope" }
+    : policy.harnesses.codex
+      ? { kind: "native" as const, title: "Tier-matched native subagents", models: policy.nativeFallback.tiers.map(tier => codex[tier as "scout"]), detail: "Codex; same brief and scope" }
+      : { kind: "undefined" as const, title: "Blocked", detail: "No enabled native fallback" }
   return [
     { id: "start", x: 400, y: 12, w: 200, h: 42, item: { kind: "primary", title: "Parent wants a subagent" } },
     { id: "cwd", x: 690, y: 148, w: 220, h: 96, item: { kind: "primary", title: "Top-level native parent?", detail: labels(policy, NATIVE_PARENTS) || "No enabled native parents" } },
@@ -185,9 +191,7 @@ function graphNodes(policy: Policy): GraphNode[] {
     { id: "available", x: 770, y: 625, w: 180, h: 42, item: { kind: "primary", title: "First route available?" } },
     { id: "admitted", x: 480, y: 705, w: 240, h: 100, item: { kind: "native", title: "worker_start: one scoped assignment", detail: "clean worktree · bounded attempts · scope; parent verifies proof and diff" } },
     { id: "next", x: 770, y: 705, w: 180, h: 60, item: { kind: "fallback", title: "Next admitted route", detail: "only before edits" } },
-    { id: "fallback", x: 180, y: 705, w: 260, h: 80, item: policy.harnesses.claude
-      ? { kind: "native", title: "Tier-matched native subagents", models: policy.nativeFallback.tiers.map(tier => claude[tier as "scout"]), detail: "Claude Code; same brief and scope" }
-      : { kind: "undefined", title: "Blocked", detail: "No enabled native fallback" } },
+    { id: "fallback", x: 180, y: 705, w: 260, h: 80, item: fallback },
   ]
 }
 
@@ -281,7 +285,9 @@ function laneMap(policy: Policy): string {
   const rows = policy.tiers.map(tier => `<tr><th>${tier}</th>` + enabled.map(id => cell(tierCell(id, tier))).join("") + "</tr>")
   rows.push('<tr><th>quota exhaustion</th>' + enabled.map(id => cell(id === "claude"
     ? { kind: "native", title: "native subagents", models: policy.nativeFallback.tiers.map(tier => policy.nativeFallback.claudeModels[tier]), detail: "same scope" }
-    : { kind: "undefined", title: "blocked", detail: "no bridge fallback" })).join("") + "</tr>")
+    : id === "codex"
+      ? { kind: "native", title: "native subagents", models: policy.nativeFallback.tiers.map(tier => policy.nativeFallback.codexModels[tier]), detail: "same scope" }
+      : { kind: "undefined", title: "blocked", detail: "no bridge fallback" })).join("") + "</tr>")
   const headers = ["Assignment", ...enabled.map(id => id === "copilot" ? "Copilot (unqualified pilot)" : HARNESS_LABELS[id])]
   return '<section><h2>Lane map</h2><div class="table-scroll"><table><thead><tr>' +
     headers.map(header => `<th>${header}</th>`).join("") + '</tr></thead><tbody>' +

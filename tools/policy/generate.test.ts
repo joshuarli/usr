@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { HARNESS_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { main, renderOutputs, replaceBlocks, writeOutputs, LANE_GUARD, TEMPLATE_PATHS, type Policy } from "./generate.ts"
+import { HISTORICAL_SOURCES } from "./harness-context.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const JSON_PATH = "tools/policy/policy.generated.json"
@@ -153,7 +154,8 @@ test("retired roles cannot silently survive in native profiles or harness config
     Reflect.set(policy, "tiers", policy.tiers.filter(tier => tier !== "mechanic"))
     for (const record of [policy.rootRoutes, policy.nativePi.goModels, policy.nativePi.tools,
       policy.nativePi.delegation, policy.nativePi.devinModels, policy.nativePi.devinAgentNames,
-      policy.nativePi.devinDelegation, policy.opencode.models, policy.opencode.efforts, policy.nativeFallback.claudeModels])
+      policy.nativePi.devinDelegation, policy.opencode.models, policy.opencode.efforts, policy.nativeFallback.claudeModels,
+      policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts])
       Reflect.deleteProperty(record, "mechanic")
     for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation])
       for (const [tier, children] of Object.entries(record))
@@ -241,7 +243,7 @@ type MutablePolicy = {
   commandNative: Record<string, { name: string; model: string; effort?: string }>
   devinNative: Record<string, { name: string; model: string; effort: string }>
   copilotNative: Record<string, { name: string; model: string; effort: string }>
-  nativeFallback: { tiers: string[]; claudeModels: Record<string, string> }
+  nativeFallback: { tiers: string[]; claudeModels: Record<string, string>; codexModels: Record<string, string>; codexEfforts: Record<string, string> }
   antigravityDirect: { models: string[]; main: { model: string; effort: string }; god: { model: string; effort: string }; tiers: Record<string, { name: string; model: string; effort: string; selector: string }>; manualCarbon: string; retired: string[] }
   bannedModels: string[]
 }
@@ -306,10 +308,16 @@ const dimensions: Dimension[] = [
   { name: "opencode worker effort", mutate: p => { p.opencode.efforts.worker = otherEffort(p.opencode.efforts.worker) } },
   { name: "opencode expert effort", mutate: p => { p.opencode.efforts.expert = otherEffort(p.opencode.efforts.expert) } },
 
-  { name: "native fallback tiers", mutate: p => { p.nativeFallback.tiers = ["scout", "mechanic"] } },
+  { name: "native fallback order", mutate: p => { p.nativeFallback.tiers = ["worker", "scout", "mechanic"] } },
   { name: "native fallback scout Claude model", mutate: p => { p.nativeFallback.claudeModels.scout = "opus" } },
   { name: "native fallback mechanic Claude model", mutate: p => { p.nativeFallback.claudeModels.mechanic = "haiku" } },
   { name: "native fallback worker Claude model", mutate: p => { p.nativeFallback.claudeModels.worker = "opus" } },
+  { name: "native fallback scout Codex model", mutate: p => { p.nativeFallback.codexModels.scout = FIXTURE_MODEL } },
+  { name: "native fallback mechanic Codex model", mutate: p => { p.nativeFallback.codexModels.mechanic = FIXTURE_MODEL } },
+  { name: "native fallback worker Codex model", mutate: p => { p.nativeFallback.codexModels.worker = FIXTURE_MODEL } },
+  { name: "native fallback scout Codex effort", mutate: p => { p.nativeFallback.codexEfforts.scout = "low" } },
+  { name: "native fallback mechanic Codex effort", mutate: p => { p.nativeFallback.codexEfforts.mechanic = "low" } },
+  { name: "native fallback worker Codex effort", mutate: p => { p.nativeFallback.codexEfforts.worker = "low" } },
 
   { name: "antigravity direct first model", mutate: p => { p.antigravityDirect.models[0] = "fixture-direct-a" } },
   { name: "antigravity direct second model", mutate: p => { p.antigravityDirect.models[1] = "fixture-direct-b" } },
@@ -376,8 +384,8 @@ const CONTEXT_PATHS = [
   "dotfiles/base/.agents/instructions/lean.md",
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md",
   "dotfiles/base/.agents/skills/resume-session/SKILL.md",
-  "dotfiles/base/.agents/skills/resume-session/references/locate.md",
 ]
+const HISTORY_PATH = "dotfiles/base/.agents/skills/resume-session/references/locate.md"
 const HARNESS_TEXT = {
   claude: /Claude Code/,
   codex: /\bCodex\b/,
@@ -397,6 +405,10 @@ function context(outputs: ReturnType<typeof renderOutputs>): string {
   return outputs.filter(output => CONTEXT_PATHS.includes(output.path)).map(output => output.content).join("\n")
 }
 
+function history(outputs: ReturnType<typeof renderOutputs>): string {
+  return outputs.find(output => output.path === HISTORY_PATH)?.content ?? ""
+}
+
 test("each disabled harness disappears from shared instructions and restores without losing its source", () => {
   const f = fixture(ENABLED_POLICY)
   try {
@@ -413,6 +425,21 @@ test("each disabled harness disappears from shared instructions and restores wit
       writeOutputs(f.root, restored)
       assert.deepEqual(writeOutputs(f.root, renderOutputs(f.root, ENABLED_POLICY)), [])
     }
+  } finally { f.close() }
+})
+
+test("disabled harnesses stay documented as read-only recovery sources", () => {
+  const f = fixture(ENABLED_POLICY)
+  try {
+    const disabled = policyForHarnesses(Object.fromEntries(HARNESS_IDS.map(id => [id, false])) as HarnessSwitches)
+    const rendered = renderOutputs(f.root, disabled)
+    const reference = history(rendered)
+    for (const id of HISTORICAL_SOURCES) assert.match(reference, HARNESS_TEXT[id], `${id} history disappeared`)
+    const skill = rendered.find(output => output.path === "dotfiles/base/.agents/skills/resume-session/SKILL.md")!.content
+    assert.match(skill, /No harness is enabled for native reopening\./)
+    const enabled = history(renderOutputs(f.root, ENABLED_POLICY))
+    for (const id of HISTORICAL_SOURCES) assert.match(enabled, HARNESS_TEXT[id], `${id} history is enabled`)
+    assert.equal(reference, enabled, "read-only history does not depend on launch switches")
   } finally { f.close() }
 })
 

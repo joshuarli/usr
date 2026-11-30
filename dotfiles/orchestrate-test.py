@@ -148,11 +148,15 @@ class OrchestrateTests(unittest.TestCase):
         cls.skill_blocks = html_blocks("dotfiles/base/.agents/skills/orchestrate/SKILL.md")
 
     def block(self, name: str) -> str:
-        labels = {**NATIVE_LABELS, "native-fallback": "Claude Code"}
+        labels = {**NATIVE_LABELS, "native-fallback": ("Claude Code", "Codex")}
         if name in labels:
             body = self.skill_blocks["native-parents"]
-            match = re.search(r"(?ms)^\*\*" + re.escape(labels[name]) + r"[^\n]*.*?(?=^\*\*|\Z)", body)
-            return match.group(0).strip() if match else ""
+            found = []
+            for label in labels[name] if isinstance(labels[name], tuple) else (labels[name],):
+                match = re.search(r"(?ms)^\*\*" + re.escape(label) + r"[^\n]*.*?(?=^\*\*|\Z)", body)
+                if match:
+                    found.append(match.group(0).strip())
+            return "\n\n".join(found)
         self.assertIn(name, self.skill_blocks)
         return self.skill_blocks[name]
 
@@ -317,26 +321,47 @@ class OrchestrateTests(unittest.TestCase):
         if not HARNESSES["claude"]:
             self.assertEqual(block, "")
             return
-        mappings = re.findall(r"\b(scout|mechanic|worker|expert)\s*:\s*`([^`]+)`", block)
+        claude = block.split("**Codex native subagents:**")[0]
+        mappings = re.findall(r"\b(scout|mechanic|worker|expert)\s*:\s*`([^`]+)`", claude)
         fallback = POLICY["nativeFallback"]
         self.assertEqual(set(fallback["claudeModels"]), set(fallback["tiers"]))
         expected = Counter((tier, fallback["claudeModels"][tier]) for tier in fallback["tiers"])
         self.assertEqual(Counter(mappings), expected)
         self.assertNotIn("expert", fallback["tiers"])
         self.assertNotIn("expert", fallback["claudeModels"])
-        self.assertIn("expert", inline_code(block))
-        self.assertIn("`USR_DELEGATION=native`", block)
+        self.assertIn("expert", inline_code(claude))
+        self.assertIn("`USR_DELEGATION=native`", claude)
         self.assertIn("pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE", self.text)
         self.assertIn("pi-subagent-bridge scope-check --lane ID", self.text)
-        for path in ("dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/lean.claude.md"):
+        for path in ("dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/lean.claude.md",
+                     "dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
             generated = html_blocks(path)["delegation"]
-            self.assertIn("`USR_DELEGATION=native`", generated)
-            self.assertRegex(generated, r"quota|exhaust")
-        for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
-            self.assertNotIn("`USR_DELEGATION=native`", html_blocks(path)["delegation"])
+            self.assertIn("`USR_DELEGATION=native`", generated, path)
+            self.assertRegex(generated, r"quota|exhaust", path)
         settings = json.loads(read("dotfiles/base/.claude/settings.json"))
         self.assertNotIn("PreToolUse", settings.get("hooks", {}))
         self.assertFalse((ROOT / "dotfiles/base/.local/bin/agent-tier-gate").exists())
+
+    def test_native_subagents_cover_codex(self):
+        block = self.block("native-fallback")
+        if not HARNESSES["codex"]:
+            self.assertNotIn("**Codex native subagents:**", block)
+            return
+        self.assertIn("**Codex native subagents:**", block)
+        codex = block.split("**Codex native subagents:**", 1)[1]
+        mappings = re.findall(r"\b(scout|mechanic|worker)\s*:\s*`([^`]+)`\s*\(`([^`]+)`\)", codex)
+        fallback = POLICY["nativeFallback"]
+        self.assertEqual(set(fallback["codexModels"]), set(fallback["tiers"]))
+        self.assertEqual(set(fallback["codexEfforts"]), set(fallback["tiers"]))
+        expected = Counter((tier, fallback["codexModels"][tier], fallback["codexEfforts"][tier]) for tier in fallback["tiers"])
+        self.assertEqual(Counter(mappings), expected)
+        self.assertNotIn("expert", fallback["codexModels"])
+        self.assertIn("`USR_DELEGATION=native`", codex)
+        self.assertIn("unspecified-child defaults", codex)
+        self.assertIn("No hook gates native subagents", codex)
+        for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
+            self.assertIn("Codex native subagents", html_blocks(path)["delegation"])
+            self.assertIn("unspecified-child defaults", html_blocks(path)["delegation"])
 
     def test_opencode_exception(self):
         block = self.block("opencode")
@@ -347,17 +372,17 @@ class OrchestrateTests(unittest.TestCase):
         tables = markdown_tables(block)
         self.assertEqual(len(tables), 1)
         rows = tables[0]
-        self.assertEqual(set(rows[0]), {"Tier", "Effort"})
+        self.assertEqual(set(rows[0]), {"Tier", "Model", "Effort"})
+        self.assertEqual({row["Tier"].split()[0]: plain(row["Model"]) for row in rows}, policy["models"])
         self.assertEqual({row["Tier"].split()[0]: plain(row["Effort"]) for row in rows}, policy["efforts"])
-        self.assertEqual(inline_code(block).count(policy["model"]), 1)
-        self.assertIn("free", policy["model"])
+        self.assertIn("free", policy["models"]["scout"])
         for identifier in ("pi-subagent-bridge", "general", "explore", "shell", "edit"):
             self.assertIn("`" + identifier + "`", block)
         config = json.loads(read("dotfiles/base/.config/opencode/opencode.json"))
         agents = config["agents"]
         self.assertEqual(
             {tier: agents[tier]["model"] for tier in policy["efforts"]},
-            {tier: policy["model"] + "#" + policy["efforts"][tier] for tier in policy["efforts"]},
+            {tier: policy["models"][tier] + "#" + policy["efforts"][tier] for tier in policy["efforts"]},
         )
         self.assertNotIn("god", agents)
         scout_rules = agents["scout"]["permissions"]

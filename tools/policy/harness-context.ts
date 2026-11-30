@@ -27,6 +27,7 @@ const LOCATIONS: readonly Entry[] = [
   ["command-code", "| Command Code | `cmd`, `command`, `command-code` | `$COMMANDCODE_HOME/projects` (default `~/.commandcode/projects`). Session files are `.jsonl`, excluding `.checkpoints.jsonl`; the ID is the first record's `session.id`, falling back to the file stem. |"],
   ["antigravity", "| Antigravity CLI | `agy`, `antigravity` | `$ANTIGRAVITY_HOME/brain` (default `~/.gemini/antigravity-cli/brain`). A conversation's transcript is `transcript.jsonl` or `transcript_full.jsonl`; the ID is the conversation directory three levels above the file. |"],
   ["devin", "| Devin | `devin`, `devin-cli` | `$XDG_DATA_HOME/devin/cli/transcripts/<ID>.json` (default `~/.local/share/devin/cli/transcripts`), or under `DEVIN_SESSIONS_DIR` when set. The ID is the root `session_id` and the file stem. |"],
+  ["deepseek", "| DeepSeek Harness | `dsh`, `deepseek` | `$DSH_HOME/sessions` (default `~/.dsh/sessions`). The exact ID names the session; stored JSONL is commonly compressed, so decode it before reading. |"],
 ]
 
 const DETAILS: readonly Entry[] = [
@@ -39,19 +40,23 @@ function selected(entries: readonly Entry[], switches: HarnessSwitches): string[
   return entries.filter(([id]) => harnessEnabled(id, switches)).map(([, text]) => text)
 }
 
+/** Every source with a documented read-only transcript location. Launch switches never remove history. */
+export const HISTORICAL_SOURCES = [...new Set([...LOCATIONS, ...DETAILS].map(([id]) => id))]
+
 export function resumeCommands(switches: HarnessSwitches): string {
   const rows = selected(COMMANDS, switches)
   return rows.length ? ["| Agent | Host-shell command |", "| --- | --- |", ...rows].join("\n") :
     "No harness is enabled for native reopening."
 }
 
-export function resumeLocations(switches: HarnessSwitches): string {
-  const rows = selected(LOCATIONS, switches)
-  return rows.length ? ["| Agent | Names accepted | Transcript files and ID |", "| --- | --- | --- |", ...rows].join("\n") :
-    "No harness transcript locations are enabled."
+/**
+ * Read-only history stays available after a harness is switched off. A retired
+ * harness is still a supported recovery source; only launching it is disabled.
+ */
+export function resumeLocations(): string {
+  return ["| Agent | Names accepted | Transcript files and ID |", "| --- | --- | --- |", ...LOCATIONS.map(([, text]) => text)].join("\n")
 }
 
-export function resumeDetails(switches: HarnessSwitches): string {
-  const details = selected(DETAILS, switches)
-  return details.length ? "Read only the exact local session's files:\n\n" + details.join("\n") : ""
+export function resumeDetails(): string {
+  return "Read only the exact local session's files:\n\n" + DETAILS.map(([, text]) => text).join("\n")
 }

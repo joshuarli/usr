@@ -137,6 +137,17 @@ function nativeFallback(policy: Policy): string {
     "Preserve partial work before relaunch. Register native lanes with `scope-check --register` and record their final check with `scope-check --lane`. No hook gates native subagents. Return to the bridge when capacity recovers, unless `USR_DELEGATION=native` is set."
 }
 
+function codexNativeFallback(policy: Policy): string {
+  if (!enabled(policy, "codex")) return ""
+  const tiers = policy.nativeFallback.tiers.join("/")
+  const mappings = policy.nativeFallback.tiers.map(tier =>
+    `${tier}: ${code(policy.nativeFallback.codexModels[tier])} (${code(policy.nativeFallback.codexEfforts[tier])})`).join("; ")
+  return `**Codex native subagents:** When no approved bridge backend can run because it is unavailable or exhausted, or when the session sets \`USR_DELEGATION=native\`, ${tiers} use tier-matched native subagents with an explicit model and reasoning effort: ${mappings}. ` +
+    "Pass both on every spawn; never rely on the unspecified-child defaults in `.codex/config.toml`. " +
+    `The ${code("expert")} tier has no Codex native fallback; block it until the pinned bridge lane or a native expert lane is available. ` +
+    "Use the same brief, worktree, scope registration, acceptance proof and independent verification as the bridge. Preserve partial work before relaunch. No hook gates native subagents."
+}
+
 const NATIVE_RULES: Readonly<Record<typeof NATIVE_PARENTS[number], string>> = {
   opencode: "A top-level OpenCode session delegates only through OpenCode native subagents with fixed tier pins.",
   devin: "A top-level Devin session delegates only through Devin native subagents.",
@@ -157,6 +168,10 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
   else if (bridgeEnabled(policy)) {
     parts.push("All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default.")
     if (claude) parts.push(`Claude Code expert work uses native \`opus\` at \`xhigh\`. Only ${policy.nativeFallback.tiers.join("/")} may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets \`USR_DELEGATION=native\`, with the same scope, worktree and independent parent review.`)
+    else if (parent === "codex" && enabled(policy, "codex")) {
+      parts.push("Codex native subagents use the explicit per-tier model and reasoning-effort mappings in `orchestrate` after bridge exhaustion or when `USR_DELEGATION=native` is set; never rely on the unspecified-child defaults.")
+      if (!lean) parts.push(expertSummary(policy).trim())
+    }
     else if (!lean) parts.push(expertSummary(policy).trim())
   } else parts.push(claude ? "Bridge delegation is blocked; use only the Claude Code native lanes." : "Delegation is blocked: no harness lane is enabled.")
   parts.push(`No ${code("god")} tier exists. Never route to ${policy.bannedModels.map(code).join(" or ")}.`)
@@ -365,6 +380,11 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
     code(pin.effort)
   }
   for (const value of Object.values(policy.nativeFallback.claudeModels)) validateModel(value)
+  if (Object.keys(policy.nativeFallback.codexModels).length !== policy.nativeFallback.tiers.length ||
+      Object.keys(policy.nativeFallback.codexEfforts).length !== policy.nativeFallback.tiers.length)
+    throw new Error("Codex native fallback must map every fallback tier")
+  for (const value of Object.values(policy.nativeFallback.codexModels)) validateModel(value)
+  for (const value of Object.values(policy.nativeFallback.codexEfforts)) code(value)
   return nativeProfiles
 }
 
@@ -454,7 +474,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   const direct = directModels(policy)
   document("dotfiles/base/.agents/skills/orchestrate/SKILL.md", {
     "routing-intro": routingIntro(policy),
-    "native-parents": [...NATIVE_PARENTS.map(id => NATIVE_DESCRIPTIONS[id](policy)), nativeFallback(policy)].filter(Boolean).join("\n\n"),
+    "native-parents": [...NATIVE_PARENTS.map(id => NATIVE_DESCRIPTIONS[id](policy)), nativeFallback(policy), codexNativeFallback(policy)].filter(Boolean).join("\n\n"),
     "go-boundary": goBoundary(policy),
     "expert-guidance": expertGuidance(policy),
     "devin-review": devinReview(policy),
@@ -474,7 +494,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   })
   document("dotfiles/base/.agents/skills/resume-session/SKILL.md", { "resume-commands": resumeCommands(policy.harnesses) })
   document("dotfiles/base/.agents/skills/resume-session/references/locate.md", {
-    "resume-locations": resumeLocations(policy.harnesses), "resume-details": resumeDetails(policy.harnesses),
+    "resume-locations": resumeLocations(), "resume-details": resumeDetails(),
   })
   document("docs/pi.md", { "routing-summary": summary(policy) })
   document("docs/agent-setup.md", { "routing-summary": summary(policy) })

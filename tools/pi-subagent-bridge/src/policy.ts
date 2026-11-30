@@ -142,6 +142,16 @@ export const OPENCODE_NATIVE = {
 export const NATIVE_FALLBACK = {
   tiers: ["scout", "mechanic", "worker"],
   claudeModels: { scout: "haiku", mechanic: "sonnet", worker: "sonnet" },
+  codexModels: {
+    scout: CODEX_TIER_MODELS.scout.model,
+    mechanic: CODEX_TIER_MODELS.mechanic.model,
+    worker: CODEX_TIER_MODELS.worker.model,
+  },
+  codexEfforts: {
+    scout: CODEX_TIER_MODELS.scout.effort,
+    mechanic: CODEX_TIER_MODELS.mechanic.effort,
+    worker: CODEX_TIER_MODELS.worker.effort,
+  },
 } as const
 /** Family prefixes are prohibited, including all effort-suffixed variants. */
 export const BANNED_MODELS = [

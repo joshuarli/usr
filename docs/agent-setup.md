@@ -32,7 +32,7 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 | Copilot CLI (pilot) | `~/.copilot/copilot-instructions.md` | `~/.agents/skills/` |
 | Vercel fx (opt-in) | `~/.fx/AGENTS.md` | `~/.agents/skills/` |
 
-**Native-only hosts:** the Pi bridge stays the default. A host or session without bridge providers, such as a cloud agent environment, sets `USR_DELEGATION=native`; the Claude and Codex startup hook then tells the session to use the tier-matched native subagents in `orchestrate`, and the generated policy treats that switch like bridge exhaustion. Any other value, or none, keeps the bridge.
+**Native-only hosts:** the Pi bridge stays the default. A host or session without bridge providers, such as a cloud agent environment, sets `USR_DELEGATION=native`; the Claude and Codex startup hook then tells the session to use the tier-matched native subagents in `orchestrate`, and the generated policy treats that switch like bridge exhaustion. Both harnesses have explicit per-tier native model and effort mappings; Codex never relies on its unspecified-child default. Any other value, or none, keeps the bridge.
 
 **Routing coverage:** both instruction profiles and enabled harnesses share [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md). Its generated routes and native-parent rules define which tiers use the shared bridge or native subagents, including lower-tier quota and host-access exceptions. This is instruction policy, not an interception hook. `decide` is advisory only.
 
