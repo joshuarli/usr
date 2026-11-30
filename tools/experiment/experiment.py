@@ -352,7 +352,7 @@ def contract_for_revision(root: Path, revision: str, definition: dict[str, Any])
     manifest = []
     contents: dict[str, tuple[str, bytes]] = {}
     for relative in definition["contract"]["paths"]:
-        entries = parse_tree(git_raw(root, "ls-tree", "-r", "-z", "--full-tree", revision, "--", relative))
+        entries = parse_tree(git_raw(root, "--literal-pathspecs", "ls-tree", "-r", "-z", "--full-tree", revision, "--", relative))
         entries = [entry for entry in entries
                    if entry["path"] == relative or Path(entry["path"]).is_relative_to(Path(relative))]
         if not entries:
