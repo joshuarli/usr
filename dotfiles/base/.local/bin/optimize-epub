@@ -59,13 +59,29 @@ STAGE_ZIP="${STAGE_DIR}/out.zip"
 
 unzip -q "$1" -d "${DIR}/extracted"
 cd "${DIR}/extracted"
+if [ ! -f mimetype ]; then
+  mimetypes=$(find . -type f -name mimetype -print) || exit $?
+  root=$(sed -n '1p' <<EOF
+$mimetypes
+EOF
+)
+  [ -n "$root" ] || {
+    printf '%s\n' 'optimize-epub: no mimetype found' >&2
+    exit 1
+  }
+  cd "${root%/*}"
+fi
+chmod -R u+rwX .
+images=$(find . -type f \( -name '*.[jJ][pP][gG]' -o -name '*.[jJ][pP][eE][gG]' -o -name '*.[pP][nN][gG]' -o -name '*.[wW][eE][bB][pP]' -o -name '*.[aA][vV][iI][fF]' \) -print) || exit $?
 status=0
-img optimize . --recursive --in-place --jobs 1 --quality 85 --effort fast --strip-metadata --quiet || status=$?
-case "$status" in
-  0) ;;
-  5) printf '%s\n' 'optimize-epub: some images were not optimized' >&2 ;;
-  *) exit "$status" ;;
-esac
+if [ -n "$images" ]; then
+  img optimize . --recursive --in-place --jobs 1 --quality 85 --effort fast --strip-metadata --quiet || status=$?
+  case "$status" in
+    0) ;;
+    3|5) printf '%s\n' 'optimize-epub: some images were not optimized' >&2 ;;
+    *) exit "$status" ;;
+  esac
+fi
 # This is assuming Info-Zip's Zip 3.0 (July 5th 2008).
 # The mimetype file needs to be added first, and without compression.
 zip -q -X0   "${STAGE_ZIP}" mimetype
