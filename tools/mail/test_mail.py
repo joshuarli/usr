@@ -1,0 +1,243 @@
+import json
+import os
+import queue
+import signal
+import socket
+import stat
+import subprocess
+import tempfile
+import time
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MAIL = ROOT / 'dotfiles/base/.local/bin/agent-mail'
+
+
+class MailTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.home = self.root / 'home'
+        self.home.mkdir()
+        self.state = self.root / 'hub'
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            self.port = sock.getsockname()[1]
+        self.url = f'http://127.0.0.1:{self.port}'
+        self.env = {**os.environ, 'HOME': str(self.home), 'XDG_CONFIG_HOME': str(self.home / '.config'), 'XDG_STATE_HOME': str(self.home / '.local/state'), 'AGENT_MAIL_SESSION': 'sender'}
+        self.run_mail('enroll', '--state', str(self.state), '--host', 'host', '--url', self.url)
+        config = self.home / '.config/agent-mail'
+        config.mkdir(parents=True, mode=0o700)
+        (config / 'host.json').write_bytes((self.state / 'enrollments/host.json').read_bytes())
+        (config / 'host.json').chmod(0o600)
+        self.start_hub()
+        self.addCleanup(self.stop_hub)
+
+    def run_mail(self, *args, session='sender', check=True):
+        env = {**self.env, 'AGENT_MAIL_SESSION': session}
+        return subprocess.run([str(MAIL), *args], env=env, text=True, capture_output=True, check=check)
+
+    def result(self, *args, session='sender'):
+        return json.loads(self.run_mail(*args, '--json', session=session).stdout)
+
+    def start_hub(self):
+        self.hub = subprocess.Popen([str(MAIL), 'hub', '--listen', f'127.0.0.1:{self.port}', '--state', str(self.state)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        for _ in range(100):
+            try:
+                with socket.create_connection(('127.0.0.1', self.port), timeout=.1):
+                    return
+            except OSError as exc:
+                if self.hub.poll() is not None:
+                    assert self.hub.stderr is not None
+                    raise AssertionError(self.hub.stderr.read().decode()) from exc
+                time.sleep(.05)
+        raise AssertionError('hub did not start')
+
+    def stop_hub(self):
+        if self.hub.poll() is None:
+            self.hub.terminate()
+        self.hub.communicate(timeout=5)
+
+    def test_hub_interrupt_keeps_saved_mail(self):
+        self.result('send', 'host/recipient', 'saved')
+        self.hub.send_signal(signal.SIGINT)
+        _, stderr = self.hub.communicate(timeout=5)
+        self.assertEqual(self.hub.returncode, -signal.SIGINT)
+        self.assertIn(b'interrupted', stderr)
+        self.start_hub()
+        self.assertEqual(self.result('pending', session='recipient')[0]['text'], 'saved')
+
+    def test_store_forward_restart_and_ack(self):
+        self.result('send', 'host/recipient', 'offline')
+        self.stop_hub()
+        self.start_hub()
+        messages = self.result('pending', '--ack', session='recipient')
+        self.assertEqual([m['text'] for m in messages], ['offline'])
+        self.assertEqual(self.result('pending', '--ack', session='recipient'), [])
+        self.assertEqual(self.result('pending', session='sender'), [])
+
+    def test_ask_reply_cancel_stop_and_hooks(self):
+        ask = self.result('ask', 'host/recipient', 'question')
+        stop = json.loads(self.run_mail('hook', 'Stop', session='recipient').stdout)
+        self.assertIn('question', stop['reason'])
+        hook = json.loads(self.run_mail('hook', 'PostToolUse', session='recipient').stdout)
+        self.assertIn('question', hook['hookSpecificOutput']['additionalContext'])
+        self.assertEqual(self.run_mail('hook', 'UserPromptSubmit', session='recipient').stdout.strip(), '')
+        self.result('reply', ask['id'], 'answer', session='recipient')
+        self.assertEqual(self.run_mail('hook', 'Stop', session='recipient').stdout.strip(), '')
+        self.assertEqual(self.result('pending', session='sender')[0]['text'], 'answer')
+        ask2 = self.result('ask', 'host/recipient', 'cancel me')
+        self.result('cancel', ask2['id'])
+        self.assertEqual(self.run_mail('hook', 'Stop', session='recipient').stdout.strip(), '')
+        hook = json.loads(self.run_mail('hook', 'UserPromptSubmit', session='recipient').stdout)
+        self.assertIn('cancel me', hook['hookSpecificOutput']['additionalContext'])
+        self.assertEqual(self.run_mail('hook', 'PostToolUse', session='recipient').stdout.strip(), '')
+
+    def test_alias_and_recovery(self):
+        self.result('name', 'editor', session='recipient')
+        self.assertNotEqual(self.run_mail('name', 'editor', session='other', check=False).returncode, 0)
+        self.result('send', 'host/editor', 'alias message')
+        self.assertEqual(self.result('pending', '--ack', session='recipient')[0]['text'], 'alias message')
+        self.stop_hub()
+        message = {'id': 'recovered', 'from': 'host/sender', 'to': 'host/recipient', 'type': 'ask', 'text': 'recover me', 'time': 0}
+        ask = {'from': 'host/sender', 'to': 'host/recipient', 'text': 'recover me', 'status': 'open'}
+        path = self.state / 'transaction.json'
+        path.write_text(json.dumps({'id': 'recovered', 'ask': ask, 'message': message}))
+        path.chmod(0o600)
+        self.start_hub()
+        self.assertIn('recover me', self.run_mail('hook', 'Stop', session='recipient').stdout)
+        self.assertEqual([m['text'] for m in self.result('pending', '--ack', session='recipient')], ['recover me'])
+        self.result('reply', 'recovered', 'recovered reply', session='recipient')
+        self.assertEqual([m['text'] for m in self.result('pending', '--ack')], ['recovered reply'])
+
+    def test_auth_permissions_and_host_boundary(self):
+        cfg = json.loads((self.home / '.config/agent-mail/host.json').read_text())
+        for token in ('', 'wrong', cfg['token']):
+            request = urllib.request.Request(self.url + '/pending?identity=other%2Fsession', headers={'Authorization': 'Bearer ' + token})
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request)
+            self.assertEqual(caught.exception.code, 403 if token == cfg['token'] else 401)
+            caught.exception.close()
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(self.url + '/pending?identity=host%2Fsender')
+        self.assertEqual(caught.exception.code, 401)
+        caught.exception.close()
+        request = urllib.request.Request(self.url + '/command', data=json.dumps({'op': 'whoami', 'identity': 'other/session'}).encode(), headers={'Authorization': 'Bearer ' + cfg['token']})
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request)
+        self.assertEqual(caught.exception.code, 403)
+        caught.exception.close()
+        self.result('send', 'host/recipient', 'private')
+        for path in self.state.rglob('*'):
+            mode = stat.S_IMODE(path.stat().st_mode)
+            self.assertEqual(mode, 0o700 if path.is_dir() else 0o600, str(path))
+
+    def test_ancestor_sessions_route_separately(self):
+        executable = self.root / 'claude'
+        source = self.root / 'claude.c'
+        source.write_text('''#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+int main(void) {
+    char command[128];
+    while (fgets(command, sizeof(command), stdin)) {
+        command[strcspn(command, "\\n")] = 0;
+        pid_t pid = fork();
+        if (pid == 0) { execl(getenv("MAIL"), "agent-mail", command, "--json", (char *)0); _exit(127); }
+        if (pid < 0 || waitpid(pid, 0, 0) < 0) return 1;
+    }
+    return 0;
+}
+''')
+        subprocess.run(['cc', '-o', str(executable), str(source)], check=True, capture_output=True)
+        env = dict(self.env, MAIL=str(MAIL))
+        del env['AGENT_MAIL_SESSION']
+        sessions = [subprocess.Popen([str(executable)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, bufsize=1) for _ in range(2)]
+        try:
+            for process in sessions:
+                assert process.stdin is not None
+                process.stdin.write('whoami\n')
+                process.stdin.flush()
+            addresses = []
+            for process in sessions:
+                assert process.stdout is not None
+                addresses.append(json.loads(process.stdout.readline())['identity'])
+            self.assertNotEqual(*addresses)
+            self.result('send', addresses[0], 'first')
+            self.result('send', addresses[1], 'second')
+            for process in sessions:
+                assert process.stdin is not None
+                process.stdin.write('pending\n')
+                process.stdin.flush()
+            results = []
+            for process in sessions:
+                assert process.stdout is not None
+                results.append([item['text'] for item in json.loads(process.stdout.readline())])
+            self.assertEqual(results, [['first'], ['second']])
+        finally:
+            for process in sessions:
+                process.communicate(timeout=5)
+
+    def test_mcp(self):
+        proc = subprocess.Popen([str(MAIL), 'mcp'], env={**self.env, 'AGENT_MAIL_SESSION': 'recipient'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+        assert proc.stdin is not None
+        assert proc.stdout is not None
+        assert proc.stderr is not None
+        stdin = proc.stdin
+        stdout = proc.stdout
+        self.addCleanup(lambda: proc.poll() is None and proc.kill())
+        received = queue.Queue()
+        def read_output():
+            for line in stdout:
+                received.put(json.loads(line))
+        reader = threading.Thread(target=read_output)
+        reader.start()
+        notifications = []
+        def call(number, method, params=None):
+            stdin.write(json.dumps({'jsonrpc': '2.0', 'id': number, 'method': method, 'params': params or {}}) + '\n')
+            stdin.flush()
+            while True:
+                result = received.get(timeout=10)
+                if result.get('id') == number:
+                    return result['result']
+                notifications.append(result)
+        initialized = call(1, 'initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'test', 'version': '1'}})
+        self.assertIn('claude/channel', initialized['capabilities']['experimental'])
+        names = {item['name'] for item in call(2, 'tools/list')['tools']}
+        self.assertEqual(names, {'send', 'ask', 'reply', 'pending', 'whoami', 'list'})
+        self.assertIn('host/recipient', json.dumps(call(3, 'tools/call', {'name': 'whoami', 'arguments': {}})))
+        self.assertIn('host/recipient', json.dumps(call(4, 'tools/call', {'name': 'list', 'arguments': {}})))
+        def tool(number, tool_name, arguments):
+            result = call(number, 'tools/call', {'name': tool_name, 'arguments': arguments})
+            return json.loads(result['content'][0]['text'])
+        tool(5, 'send', {'to': 'host/sender', 'text': 'from mcp'})
+        question = tool(6, 'ask', {'to': 'host/sender', 'text': 'mcp question'})
+        self.result('reply', question['id'], 'mcp answer', session='sender')
+        incoming = self.result('ask', 'host/recipient', 'reply by mcp')
+        tool(7, 'reply', {'id': incoming['id'], 'text': 'mcp reply'})
+        pending = tool(8, 'pending', {})
+        self.assertEqual({m['text'] for m in pending}, {'mcp answer', 'reply by mcp'})
+        deadline = time.monotonic() + 8
+        while len(notifications) < 2 and time.monotonic() < deadline:
+            notifications.append(received.get(timeout=8))
+        self.assertEqual(len(notifications), 2)
+        self.assertEqual({n['method'] for n in notifications}, {'notifications/claude/channel'})
+        self.assertEqual({json.loads(n['params']['content'])['text'] for n in notifications}, {'mcp answer', 'reply by mcp'})
+        with self.assertRaises(queue.Empty):
+            received.get(timeout=3.5)
+        proc.stdin.close()
+        proc.wait(timeout=5)
+        reader.join(timeout=5)
+        proc.stdout.close()
+        proc.stderr.close()
+
+
+if __name__ == '__main__':
+    unittest.main()

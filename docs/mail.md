@@ -1,0 +1,96 @@
+# Agent mail reference
+
+`agent-mail` provides durable mailboxes for agent sessions. The hub uses a
+threaded HTTP JSON server. Senders can deliver while recipients are offline.
+A recipient can read pending mail and advance its delivered cursor with `--ack`.
+The hub retains its append-only message logs after acknowledgement.
+
+## Hub and enrollment
+
+Start the hub on a private network address and a persistent state directory:
+
+```sh
+agent-mail hub --listen 100.100.100.11:47831 --state /var/lib/agent-mail
+```
+
+Create a separate host token on the hub host:
+
+```sh
+agent-mail enroll --host mac --state /var/lib/agent-mail \
+  --url http://100.100.100.11:47831
+```
+
+The command prints the path to the private enrollment file under the state
+directory. Copy its contents privately to the recipient host at
+`${XDG_CONFIG_HOME:-$HOME/.config}/agent-mail/host.json` with mode `0600`.
+Keep the hub state directory private. Enrolling an existing host fails.
+The HTTP listener does not provide TLS. Use a trusted encrypted network such as
+the tailnet, or terminate verified TLS at a private proxy. Do not expose the
+listener or its bearer tokens to an untrusted network.
+
+## Identity and trust
+
+An identity has the form `HOST/SESSION`. The client finds its nearest ancestor
+named `claude`, `codex`, `pi`, or `opencode` and derives the session name from
+its command, PID, and process start time. Set `AGENT_MAIL_SESSION` to choose an
+explicit session name when no agent ancestor exists or to select another session.
+Names contain ASCII letters, digits, dots, underscores, or hyphens and start with
+an alphanumeric character. Session aliases are unique within a host:
+
+```sh
+agent-mail name editor
+agent-mail send mac/editor 'review requested'
+```
+
+The security boundary is the user account on an enrolled host. Every session
+under that account can read the same host credential and can select any identity
+on that host through `AGENT_MAIL_SESSION`. By default each session derives its
+own identity and reads its own mailbox. The hub refuses a host token that acts
+for an identity on a different host. An enrolled host can send to any identity.
+Do not share the credential with another user.
+
+## Commands
+
+All client commands below accept `--json`. The default output is indented JSON.
+
+```sh
+agent-mail whoami --json
+agent-mail list --json
+agent-mail send mac/editor 'hello' --json
+agent-mail ask mac/editor 'please review' --json
+agent-mail reply ASK_ID 'finished' --json
+agent-mail cancel ASK_ID --json
+agent-mail pending --json
+agent-mail pending --ack --json
+```
+
+`list` returns identities seen during the last 24 hours. `ask` returns an ID.
+The recipient uses that ID to reply; the sender can cancel an open ask. An ask
+remains open until its recipient replies or its sender cancels it. `pending`
+reads messages after the mailbox's delivered cursor. `--ack` advances that
+cursor through the messages selected by the request. The hub persists the
+cursor before it sends the response. If the connection fails after the hub
+commits the acknowledgement, retrying `pending` will not return those messages.
+
+## Claude hooks and MCP
+
+Run `agent-mail hook PostToolUse` and `agent-mail hook UserPromptSubmit` as
+Claude hooks. Each event emits previously unsurfaced messages in
+`hookSpecificOutput.additionalContext`. A `Stop` hook reports open asks as a
+blocking decision. Hook surfacing uses a separate per-session cursor under
+`${XDG_STATE_HOME:-$HOME/.local/state}/agent-mail/`, with private permissions.
+Acknowledging mailbox delivery does not advance this cursor.
+
+Run `agent-mail mcp` as a stdio MCP server. It implements JSON-RPC 2.0 and MCP
+protocol version `2025-06-18`. Its tools are `send`, `ask`, `reply`, `pending`,
+`whoami`, and `list`. It declares `claude/channel` and polls the hub every three
+seconds, emitting a channel notification for each message it fetches. The MCP
+poll cursor is local to the server process, so restarting the server can emit
+older messages again. Hook and MCP surfacing are independent.
+
+A successful send confirms the hub saved the message, not that a recipient read
+it. Acknowledgement is explicit and does not prove an agent acted on a message.
+Ask, reply, and cancel updates use a recoverable transaction across their
+mailbox and ask state. A request interrupted after the hub commits may have
+taken effect even if the client does not receive a response.
+The hub and client state contain message text and should stay private.
