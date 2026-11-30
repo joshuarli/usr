@@ -372,5 +372,210 @@
     "gpt-6.2-astra",
     "claude-fable",
     "fable"
+  ],
+  "capabilities": [
+    {
+      "id": "contract",
+      "label": "Contract",
+      "detail": "Loads a generated instruction projection at session start.",
+      "status": {
+        "claude": "verified",
+        "codex": "verified",
+        "command-code": "manual",
+        "pi": "manual",
+        "opencode": "manual",
+        "opencode-go": "unsupported",
+        "devin": "manual",
+        "antigravity": "manual",
+        "copilot": "manual",
+        "fx": "manual",
+        "muse": "manual",
+        "deepseek": "manual"
+      },
+      "evidence": {
+        "claude": "dotfiles/instructions-test.py",
+        "codex": "dotfiles/instructions-test.py"
+      }
+    },
+    {
+      "id": "bridge",
+      "label": "Bridge",
+      "detail": "Delegates through the shared MCP bridge instead of a native-only path.",
+      "status": {
+        "claude": "verified",
+        "codex": "verified",
+        "command-code": "unsupported",
+        "pi": "verified",
+        "opencode": "unsupported",
+        "opencode-go": "unsupported",
+        "devin": "unsupported",
+        "antigravity": "unsupported",
+        "copilot": "unsupported",
+        "fx": "unsupported",
+        "muse": "unsupported",
+        "deepseek": "unsupported"
+      },
+      "evidence": {
+        "claude": "tools/pi-subagent-bridge/test/server.test.ts",
+        "codex": "tools/pi-subagent-bridge/test/server.test.ts",
+        "pi": "tools/pi-subagent-bridge/test/server.test.ts"
+      }
+    },
+    {
+      "id": "native",
+      "label": "Native",
+      "detail": "Has a pinned native child path with model and effort mapping.",
+      "status": {
+        "claude": "manual",
+        "codex": "manual",
+        "command-code": "unverified",
+        "pi": "verified",
+        "opencode": "unverified",
+        "opencode-go": "unsupported",
+        "devin": "unverified",
+        "antigravity": "unverified",
+        "copilot": "unverified",
+        "fx": "unsupported",
+        "muse": "unsupported",
+        "deepseek": "unsupported"
+      },
+      "evidence": {
+        "pi": "tools/pi-subagent-bridge/test/native-delegation.test.ts"
+      }
+    },
+    {
+      "id": "lane",
+      "label": "Lane",
+      "detail": "Registers a durable lane and records its final acceptance check.",
+      "status": {
+        "claude": "manual",
+        "codex": "manual",
+        "command-code": "manual",
+        "pi": "manual",
+        "opencode": "manual",
+        "opencode-go": "unsupported",
+        "devin": "manual",
+        "antigravity": "manual",
+        "copilot": "manual",
+        "fx": "unsupported",
+        "muse": "unsupported",
+        "deepseek": "unsupported"
+      },
+      "evidence": {}
+    },
+    {
+      "id": "supervision",
+      "label": "Supervision",
+      "detail": "Reads shared status, a pending worker question and live tool activity.",
+      "status": {
+        "claude": "verified",
+        "codex": "verified",
+        "command-code": "unsupported",
+        "pi": "verified",
+        "opencode": "unsupported",
+        "opencode-go": "unsupported",
+        "devin": "unsupported",
+        "antigravity": "unsupported",
+        "copilot": "unsupported",
+        "fx": "unsupported",
+        "muse": "unsupported",
+        "deepseek": "unsupported"
+      },
+      "evidence": {
+        "claude": "tools/pi-subagent-bridge/test/pi-supervisor.test.ts",
+        "codex": "tools/pi-subagent-bridge/test/pi-supervisor.test.ts",
+        "pi": "tools/pi-subagent-bridge/test/pi-supervisor.test.ts"
+      }
+    },
+    {
+      "id": "control",
+      "label": "Control",
+      "detail": "Steers, interrupts or resumes a child through shared commands.",
+      "status": {
+        "claude": "verified",
+        "codex": "verified",
+        "command-code": "unsupported",
+        "pi": "verified",
+        "opencode": "unsupported",
+        "opencode-go": "unsupported",
+        "devin": "unsupported",
+        "antigravity": "unsupported",
+        "copilot": "unsupported",
+        "fx": "unsupported",
+        "muse": "unsupported",
+        "deepseek": "unsupported"
+      },
+      "evidence": {
+        "claude": "tools/pi-subagent-bridge/test/hybrid.test.ts",
+        "codex": "tools/pi-subagent-bridge/test/hybrid.test.ts",
+        "pi": "tools/pi-subagent-bridge/test/hybrid.test.ts"
+      }
+    },
+    {
+      "id": "handoff",
+      "label": "Handoff",
+      "detail": "Rebinds a persisted job after the owning client restarts.",
+      "status": {
+        "claude": "verified",
+        "codex": "verified",
+        "command-code": "unsupported",
+        "pi": "verified",
+        "opencode": "unsupported",
+        "opencode-go": "unsupported",
+        "devin": "unsupported",
+        "antigravity": "unsupported",
+        "copilot": "unsupported",
+        "fx": "unsupported",
+        "muse": "unsupported",
+        "deepseek": "unsupported"
+      },
+      "evidence": {
+        "claude": "tools/pi-subagent-bridge/test/owner.test.ts",
+        "codex": "tools/pi-subagent-bridge/test/owner.test.ts",
+        "pi": "tools/pi-subagent-bridge/test/owner.test.ts"
+      }
+    },
+    {
+      "id": "history",
+      "label": "History",
+      "detail": "Reads a retired transcript for cross-harness recovery.",
+      "status": {
+        "claude": "manual",
+        "codex": "manual",
+        "command-code": "manual",
+        "pi": "manual",
+        "opencode": "manual",
+        "opencode-go": "unsupported",
+        "devin": "manual",
+        "antigravity": "manual",
+        "copilot": "unverified",
+        "fx": "manual",
+        "muse": "manual",
+        "deepseek": "manual"
+      },
+      "evidence": {}
+    },
+    {
+      "id": "mail",
+      "label": "Mail",
+      "detail": "Receives mail at a turn boundary automatically, or has a documented polling step.",
+      "status": {
+        "claude": "verified",
+        "codex": "manual",
+        "command-code": "manual",
+        "pi": "manual",
+        "opencode": "manual",
+        "opencode-go": "unsupported",
+        "devin": "manual",
+        "antigravity": "manual",
+        "copilot": "manual",
+        "fx": "manual",
+        "muse": "manual",
+        "deepseek": "manual"
+      },
+      "evidence": {
+        "claude": "tools/mail/test_mail.py"
+      }
+    }
   ]
 }

@@ -136,15 +136,6 @@ Next: 170
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
-### USR-167 · P2 · Harness switches do not say which lifecycle capabilities were demonstrated
-
-- **Area:** harnesses · capability qualification
-- **Where:** harnesses.json; docs/agent-setup.md; tools/policy/generate.ts; tools/sync/doctor
-- **Problem:** An enabled switch means configuration and routing participation, not that pending-question reply, tool activity, owner handoff, mail wakeup or history recovery were exercised on that harness. The supported matrix is prose, so a new harness can inherit claims it never proved.
-- **Recommendation:** Add a typed capability inventory with verified, manual, unverified and unsupported statuses per harness and lifecycle operation. Render the docs and the relevant sync doctor rows from it. Mark verified only from a named conformance check, never from configuration presence.
-- **Fix with:** reference-parity
-- **Effort:** M
-
 ### USR-168 · P2 · Experiment runner has no noisy codec consumer
 
 - **Area:** Experiment runner · codec campaign

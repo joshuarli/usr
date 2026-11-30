@@ -41,6 +41,63 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. Claude Code expert assignments use native subagents pinned to `opus` at `xhigh`. Top-level OpenCode, Devin, Antigravity and Copilot CLI parents keep their native expert agents. There is no `god` tier. The model families `gemini-3.8` and `gemini-4-argon` and `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
+## Harness lifecycle capabilities
+
+An enabled switch means configuration and routing participation, not that every lifecycle operation was exercised on that harness. The inventory below records what was demonstrated, what is only documented, what is configured without evidence, and what has no path. It is generated from [`capabilities.ts`](../tools/policy/capabilities.ts); `sh sync doctor` reports enabled harnesses whose cells are still `unverified`. `verified` always names the automated check that exercises the operation, and never follows from a file being present.
+
+<!-- policy:begin capability-definitions -->
+<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+- **Contract:** Loads a generated instruction projection at session start.
+- **Bridge:** Delegates through the shared MCP bridge instead of a native-only path.
+- **Native:** Has a pinned native child path with model and effort mapping.
+- **Lane:** Registers a durable lane and records its final acceptance check.
+- **Supervision:** Reads shared status, a pending worker question and live tool activity.
+- **Control:** Steers, interrupts or resumes a child through shared commands.
+- **Handoff:** Rebinds a persisted job after the owning client restarts.
+- **History:** Reads a retired transcript for cross-harness recovery.
+- **Mail:** Receives mail at a turn boundary automatically, or has a documented polling step.
+<!-- policy:end capability-definitions -->
+
+<!-- policy:begin capability-matrix -->
+<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+| Harness | Switch | Contract | Bridge | Native | Lane | Supervision | Control | Handoff | History | Mail |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | on | verified | verified | manual | manual | verified | verified | verified | manual | verified |
+| Codex | on | verified | verified | manual | manual | verified | verified | verified | manual | manual |
+| Command Code | off | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
+| Pi | on | manual | verified | verified | manual | verified | verified | verified | manual | manual |
+| OpenCode | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
+| OpenCode Go | on | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
+| Devin | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
+| Antigravity | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
+| Copilot CLI | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | unverified | manual |
+| FX | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
+| Muse | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
+| DeepSeek Harness | off | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
+<!-- policy:end capability-matrix -->
+
+<!-- policy:begin capability-evidence -->
+<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+| Harness | Capability | Named check |
+| --- | --- | --- |
+| Claude Code | Contract | `dotfiles/instructions-test.py` |
+| Codex | Contract | `dotfiles/instructions-test.py` |
+| Claude Code | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |
+| Codex | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |
+| Pi | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |
+| Pi | Native | `tools/pi-subagent-bridge/test/native-delegation.test.ts` |
+| Claude Code | Supervision | `tools/pi-subagent-bridge/test/pi-supervisor.test.ts` |
+| Codex | Supervision | `tools/pi-subagent-bridge/test/pi-supervisor.test.ts` |
+| Pi | Supervision | `tools/pi-subagent-bridge/test/pi-supervisor.test.ts` |
+| Claude Code | Control | `tools/pi-subagent-bridge/test/hybrid.test.ts` |
+| Codex | Control | `tools/pi-subagent-bridge/test/hybrid.test.ts` |
+| Pi | Control | `tools/pi-subagent-bridge/test/hybrid.test.ts` |
+| Claude Code | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
+| Codex | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
+| Pi | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
+| Claude Code | Mail | `tools/mail/test_mail.py` |
+<!-- policy:end capability-evidence -->
+
 After updating `usr`, review `sh sync plan`, then use `sh sync` and `sh sync doctor` to apply and inspect home configuration.
 
 Install Node.js 26.13.1 and its distribution-bundled npm (without an npm registry query) with `sh sync tools nodejs` on macOS arm64 or Linux x86_64 and arm64. No-argument `sync tools` also installs Node.js on those platforms, preferring the sync-managed runtime over any `node` earlier on `PATH` when it exists. Harness installation follows the root [`harnesses.json`](../harnesses.json) switches. Command Code is disabled; set `"command-code": true` and run `make generate` to restore its context and routes. When enabled, `sh sync` (or `sh sync tools cmd`) installs it into `~/.local/share/command-code` (or `$XDG_DATA_HOME/command-code`); it requires Node.js 26.12.0+. Sync the tracked configuration with `sh sync`, then run `cmd login` yourself. The installer never touches Command's `~/.commandcode` credentials or sessions.

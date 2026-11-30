@@ -156,7 +156,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             "python3 -I dotfiles/base/.local/bin/pinact --check",
             "python3 -I dotfiles/pi-test.py",
             "node tools/policy/generate.ts --check",
-            "node --test tools/policy/generate.test.ts",
+            "node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts",
             "python3 -I dotfiles/orchestrate-test.py",
             'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py',
             "sh dotfiles/reset-agents-test.sh",

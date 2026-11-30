@@ -4,7 +4,8 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { POLICY, isBannedModel, type Route } from "../pi-subagent-bridge/src/policy.ts"
 import { isTier, PI_RUN_DEADLINE_MS, DEVIN_BRIDGE_DISABLED, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim.ts"
-import { harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
+import { HARNESS_IDS, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
+import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "./capabilities.ts"
 import { NATIVE_PARENTS, resumeCommands, resumeLocations, resumeDetails } from "./harness-context.ts"
 
 export type Policy = Omit<typeof POLICY, "rootRoutes" | "tiers"> & {
@@ -388,6 +389,28 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   return nativeProfiles
 }
 
+function validateCapabilities(policy: Policy): void {
+  const ids = new Set<string>()
+  for (const capability of policy.capabilities) {
+    if (ids.has(capability.id)) throw new Error(`Duplicate capability: ${capability.id}`)
+    ids.add(capability.id)
+    code(capability.label)
+    if (!capability.detail.trim()) throw new Error(`Missing capability detail: ${capability.id}`)
+    for (const id of HARNESS_IDS) {
+      if (!Object.hasOwn(capability.status, id)) throw new Error(`Capability ${capability.id} has no status for ${id}`)
+      if (!CAPABILITY_STATUSES.some(status => status === capability.status[id]))
+        throw new Error(`Capability ${capability.id} has an invalid status for ${id}`)
+      if (capability.status[id] === "verified") {
+        const check = capability.evidence[id]
+        if (!check) throw new Error(`Capability ${capability.id} is verified on ${id} without a named check`)
+      }
+    }
+    for (const id of Object.keys(capability.evidence)) {
+      if (!HARNESS_IDS.some(harness => harness === id)) throw new Error(`Capability ${capability.id} names an unknown harness: ${id}`)
+    }
+  }
+}
+
 function destination(root: string, path: string): string {
   const full = resolve(root, path)
   const parent = realpathSync(dirname(full))
@@ -403,6 +426,7 @@ function destination(root: string, path: string): string {
 
 export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   const nativeProfiles = validatePolicy(policy)
+  validateCapabilities(policy)
   const outputs: Output[] = []
   const inputs = new Map<string, string>()
   function read(path: string): string {
@@ -497,7 +521,12 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
     "resume-locations": resumeLocations(), "resume-details": resumeDetails(),
   })
   document("docs/pi.md", { "routing-summary": summary(policy) })
-  document("docs/agent-setup.md", { "routing-summary": summary(policy) })
+  document("docs/agent-setup.md", {
+    "routing-summary": summary(policy),
+    "capability-definitions": capabilityDefinitions(),
+    "capability-matrix": capabilityTable(policy.harnesses),
+    "capability-evidence": capabilityEvidenceTable(),
+  })
   for (const [tier, pin] of Object.entries(policy.antigravityDirect.tiers)) {
     const fields = [`model: ${pin.selector}`, "subagent: true", "mainAgent: false"]
     nativeAgent(`dotfiles/base/.gemini/config/agents/${pin.name}.md`, fields, tier)

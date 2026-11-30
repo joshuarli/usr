@@ -8,6 +8,7 @@ issues=0
 
 ok() { printf 'ok: %s\n' "$1"; }
 problem() { printf 'problem: %s\n' "$1"; issues=$((issues + 1)); }
+warn() { printf 'warn: %s\n' "$1"; }
 enabled() { python3 -I "$root/tools/sync/harnesses.py" "$1" >/dev/null 2>&1; }
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/usr-doctor.XXXXXX") || exit 1
@@ -119,6 +120,18 @@ if enabled opencode && [ -x "$target/.local/bin/opencode" ] && [ -f "$root/tools
     else
         problem 'OpenCode MCP bridge is registered'
         cat "$scratch/opencode-bridge"
+    fi
+fi
+if [ -f "$root/tools/policy/policy.generated.json" ] && [ -f "$root/tools/sync/capabilities.py" ]; then
+    if python3 -I "$root/tools/sync/capabilities.py" --doctor > "$scratch/capabilities" 2> "$scratch/capability-errors"; then
+        if [ -s "$scratch/capabilities" ]; then
+            while IFS= read -r line; do warn "$line"; done < "$scratch/capabilities"
+        else
+            ok 'enabled harness lifecycle capabilities are verified or documented'
+        fi
+    else
+        warn 'capability inventory could not be read'
+        cat "$scratch/capability-errors"
     fi
 fi
 if [ -f "$root/dotfiles/base/.agents/instructions/AGENTS.md" ] && [ ! -r "$target/.agents/instructions/AGENTS.md" ]; then
