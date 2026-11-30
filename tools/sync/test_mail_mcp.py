@@ -127,6 +127,32 @@ class Home(unittest.TestCase):
         self.assertEqual(self.servers(self.claude)["agent-mail"], CLAUDE_ENTRY)
         self.assertEqual(self.call("check"), 0)
 
+    def test_migration_removes_the_pi_brokers_runtime_state(self):
+        self.legacy_installation()
+        state = self.home / ".pi/agent/intercom"
+        for name in ("broker-access.json", "broker-admin.json"):
+            (state / name).write_text("{}")
+        message = "0" * 64 + ".json"
+        for name in ("inbox", "outbox"):
+            (state / name).mkdir()
+            (state / name / message).write_text("{}")
+        (state / "opencode-control").mkdir()
+        self.assertEqual(self.call("install"), 0)
+        self.assertFalse(state.exists())
+        self.assertEqual(self.call("check"), 0)
+
+    def test_pi_state_with_foreign_contents_is_kept(self):
+        self.legacy_installation()
+        state = self.home / ".pi/agent/intercom"
+        (state / "inbox").mkdir()
+        (state / "inbox/notes.txt").write_text("mine\n")
+        (state / "broker-access.json").mkdir()
+        self.assertEqual(self.call("install"), 0)
+        self.assertEqual((state / "inbox/notes.txt").read_text(), "mine\n")
+        self.assertTrue((state / "broker-access.json").is_dir())
+        with self.assertRaisesRegex(ValueError, "retired Pi Intercom configuration is still present"):
+            self.call("check")
+
     def test_unrecognized_files_survive_migration_and_uninstall(self):
         self.legacy_installation()
         root = self.home / ".local/share/agent-intercom"

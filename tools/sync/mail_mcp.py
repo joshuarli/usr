@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 import stat
 import sys
@@ -31,6 +32,9 @@ LEGACY_MARKERS = ("agent-intercom", "claude-intercom", "codex-intercom",
                   "claude-server.mjs", "codex-server.mjs")
 LEGACY_PI_KEYS = ("brokerCommand", "brokerArgs", "inboundTrigger", "confirmSend",
                   "usrBrokerProfile")
+LEGACY_PI_STATE_FILES = ("broker-access.json", "broker-admin.json")
+LEGACY_PI_STATE_DIRS = ("inbox", "outbox", "opencode-control")
+LEGACY_PI_SOCKETS = ("remote-gateway.sock",)
 OPENCODE_SCHEMA = "https://opencode.ai/config.json"
 
 
@@ -269,6 +273,26 @@ def remove_legacy_trees(env: dict[str, str]) -> None:
             pass
 
 
+def legacy_pi_state(path: Path) -> bool:
+    """Remove one piece of the Pi Intercom broker's runtime state, if it is exactly that."""
+    mode = path.lstat().st_mode
+    if path.name in LEGACY_PI_STATE_FILES and stat.S_ISREG(mode):
+        path.unlink()
+        return True
+    if path.name in LEGACY_PI_SOCKETS and stat.S_ISSOCK(mode):
+        path.unlink()
+        return True
+    if path.name in LEGACY_PI_STATE_DIRS and stat.S_ISDIR(mode):
+        entries = list(path.iterdir())
+        if all(stat.S_ISREG(entry.lstat().st_mode) and re.fullmatch(r"[0-9a-f]{64}\.json", entry.name)
+               for entry in entries):
+            for entry in entries:
+                entry.unlink()
+            path.rmdir()
+            return True
+    return False
+
+
 def remove_legacy_pi(env: dict[str, str]) -> None:
     directory = legacy_pi_dir(env)
     if directory.is_symlink():
@@ -287,7 +311,8 @@ def remove_legacy_pi(env: dict[str, str]) -> None:
             print(f"sync: keeping unrecognized Pi configuration {file}", file=sys.stderr)
     if directory.is_dir():
         for extra in sorted(directory.iterdir()):
-            print(f"sync: keeping unrecognized Pi configuration {extra}", file=sys.stderr)
+            if not legacy_pi_state(extra):
+                print(f"sync: keeping unrecognized Pi configuration {extra}", file=sys.stderr)
         try:
             directory.rmdir()
         except OSError:
