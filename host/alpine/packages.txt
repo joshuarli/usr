@@ -9,8 +9,6 @@ openssh-client
 tailscale
 tmux
 python3
-docker
-docker-openrc
 uv
 libgcc
 libstdc++

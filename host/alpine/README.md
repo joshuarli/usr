@@ -143,10 +143,9 @@ The server install:
   other tools later with `sh sync tools TOOL`, and makes interactive logins start ish.
 
 The server base grants the configured user passwordless root access through
-`doas` and installs Docker Engine and its CLI. It enables and starts the
-`docker` OpenRC service and adds the user to the `docker` group. Both the doas
-rule and Docker group grant full root access to the host. Log out and back in
-to use Docker without `doas` or `sudo`. A root-owned shim at
+`doas` and runs ctrs as the container engine (below), adding the user to the
+`ctrs` group. Both the doas rule and the ctrs group grant full root access to
+the host. Log out and back in to use `docker` without `doas` or `sudo`. A root-owned shim at
 `/usr/local/bin/sudo` runs commands through `doas`, so habituated `sudo ...`
 commands work even though the `sudo` package is not installed.
 

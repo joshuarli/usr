@@ -373,33 +373,6 @@ def github_key_task(ctx: Context) -> Task:
     return Task("github-key", (), probe, apply, probe)
 
 
-def docker_task(ctx: Context) -> Task:
-    def probe() -> Probe:
-        if not member(ctx.user, "docker"):
-            return Probe(False, f"{ctx.user.name} is not in docker")
-        return service_probe("docker", "default", True)
-
-    def apply() -> None:
-        if not ok(["getent", "group", "docker"]):
-            run(["addgroup", "-S", "docker"])
-        if not member(ctx.user, "docker"):
-            run(["addgroup", ctx.user.name, "docker"])
-            print(f"home: added {ctx.user.name} to docker (root-equivalent access); log out and back in to use Docker")
-        ensure_service("docker", "default", True)
-
-    def verify() -> Probe:
-        result = probe()
-        if not result.current:
-            return result
-        for _ in range(30):
-            if user_ok(ctx.user, 'docker info --format "{{.ServerVersion}}"'):
-                return result
-            time.sleep(1)
-        return Probe(False, f"the Docker CLI cannot reach the engine as {ctx.user.name} within 30 seconds")
-
-    return Task("docker", ("packages",), probe, apply, verify)
-
-
 # ---- ctrs engine --------------------------------------------------------------------------------
 
 
@@ -1011,7 +984,6 @@ def graph(ctx: Context) -> Graph:
         doas_task(ctx),
         sudo_task(ctx),
         github_key_task(ctx),
-        docker_task(ctx),
         ctrs_task(ctx),
         clang_task(),
         install_mode_task(ctx),
