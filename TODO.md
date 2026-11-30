@@ -127,13 +127,13 @@ Next: 165
 - **Fix with:** typing-audit
 - **Effort:** M
 
-### USR-161 · P2 · Decide when Linux hosts' docker becomes ctrs
+### USR-161 · P1 · Move lisa's services to ctrs and drop Docker Engine
 
 - **Area:** ctrs
-- **Where:** dotfiles/darwin/.local/bin/docker (the launcher is macOS-only); host/alpine/tools-server.txt (no ctrs); lisa's Docker Engine at /usr/bin/docker
-- **Problem:** The owner directed that ctrs become the Docker engine and client on macOS and Linux (CTRS-147). On macOS the darwin layer's docker launcher now runs ctrs client. Linux was left on Docker Engine because the only synced Linux host, lisa, runs production containers on it (stuff edge, DNS, store, identity and tunnel; discover and agentctl workerd; nanoshop), and the server profile installs no ctrs, so a base-layer launcher would have broken docker there with 'ctrs is not installed'.
-- **Recommendation:** Owner decision: whether and when lisa's services move to a ctrs engine. Then add ctrs to the server tool profile, start its engine as an OpenRC service, migrate each compose project and its volumes with a rollback window, and move the launcher to the base layer.
-- **Fix with:** owner decision, then a migration lane
+- **Where:** host/alpine/provision.py (docker and ctrs tasks); /usr/bin/docker (Docker Engine) beside /usr/local/libexec/ctrs/ctrs on lisa
+- **Problem:** The owner directed that ctrs become the Docker engine and client on macOS and Linux (CTRS-147). Provisioning now installs the pinned ctrs engine root-owned, runs it as the `ctrs` OpenRC service on /run/ctrs/docker.sock, and installs a root `/usr/local/bin/docker` that runs `ctrs client`, and the base layer's launcher covers both platforms, so `docker` on a provisioned Linux host is ctrs. What remains is the service move: lisa still runs production containers on Docker Engine (stuff edge, DNS, store, identity and tunnel; discover and agentctl workerd; nanoshop), so the provisioner keeps installing and enabling Docker Engine.
+- **Recommendation:** Move each compose project and its volumes from Docker Engine to the ctrs engine with a rollback window, then drop Docker Engine from packages.txt and delete the docker task, its `docker` group and Docker's service from the provisioner and the README.
+- **Fix with:** a migration lane
 - **Effort:** L
 
 ### USR-164 · P2 · Bridge watch reports a Pi worker stalled while it runs a long tool call

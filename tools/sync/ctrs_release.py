@@ -1,0 +1,112 @@
+"""The ctrs release pin and its digest rules: one copy for `sync` and for Alpine provisioning."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import zipfile
+from pathlib import Path
+from typing import TypedDict
+
+CTRS_REPO = "joshuarli/ctrs"
+CTRS_PIN = Path(__file__).with_name("ctrs.pin.json")
+CTRS_TARGETS = {
+    ("darwin", "aarch64"): "aarch64-apple-darwin",
+    ("linux", "x86_64"): "x86_64-unknown-linux-musl",
+    ("linux", "aarch64"): "aarch64-unknown-linux-musl",
+}
+
+
+class CtrsAsset(TypedDict):
+    archive: str
+    sha256: str
+
+
+class CtrsTarget(TypedDict, total=False):
+    binary: CtrsAsset
+    init: CtrsAsset
+
+
+class CtrsPin(TypedDict):
+    schema: int
+    repo: str
+    tag: str
+    release_url: str
+    targets: dict[str, CtrsTarget]
+    guest: CtrsAsset
+
+
+def asset_problem(value: object) -> str:
+    if not isinstance(value, dict) or set(value) != {"archive", "sha256"}:
+        return "each asset needs exactly an archive and a sha256"
+    archive = value.get("archive")
+    if not isinstance(archive, str) or not archive or "/" in archive or archive.startswith("."):
+        return f"asset name {archive!r} is not a plain release file name"
+    digest = value.get("sha256")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        return f"asset {archive} has no SHA256SUMS sha256"
+    return ""
+
+
+def ctrs_pin_problem(pin: object) -> str:
+    """Report why a ctrs release pin cannot be trusted, or "" when it is well formed."""
+    if not isinstance(pin, dict) or set(pin) != {"schema", "repo", "tag", "release_url", "targets", "guest"}:
+        return "the pin needs exactly schema, repo, tag, release_url, targets and guest"
+    if pin.get("schema") != 1:
+        return "unsupported schema"
+    if pin.get("repo") != CTRS_REPO:
+        return f"repo must be {CTRS_REPO}"
+    tag = pin.get("tag")
+    if not isinstance(tag, str) or re.fullmatch(r"release-[0-9a-f]{40}", tag) is None:
+        return "tag must be a release-<commit> prerelease"
+    url = pin.get("release_url")
+    if not isinstance(url, str) or re.match(r"https?://", url) is None or not url.endswith("/"):
+        return "release_url must be an http(s) URL ending in /"
+    targets = pin.get("targets")
+    if not isinstance(targets, dict) or not targets:
+        return "targets must be a non-empty object"
+    for triple, entry in targets.items():
+        if not isinstance(entry, dict) or "binary" not in entry or set(entry) - {"binary", "init"}:
+            return f"target {triple} needs a binary and at most an init asset"
+        for key, asset in entry.items():
+            problem = asset_problem(asset)
+            if problem:
+                return f"target {triple} {key}: {problem}"
+    problem = asset_problem(pin.get("guest"))
+    return "guest: " + problem if problem else ""
+
+
+def target_triple(os_name: str, arch: str) -> str | None:
+    return CTRS_TARGETS.get((os_name, arch))
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for part in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(part)
+    return digest.hexdigest()
+
+
+def sums_for(sums_text: str, asset: str) -> str:
+    for line in sums_text.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[1] == asset:
+            return fields[0]
+    return ""
+
+
+def sums_problem(sums_text: str, assets: list[CtrsAsset]) -> str:
+    """Report the first asset the release SHA256SUMS does not list with its pinned digest."""
+    for asset in assets:
+        if sums_for(sums_text, asset["archive"]) != asset["sha256"]:
+            return f"does not list {asset['archive']} with the pinned digest"
+    return ""
+
+
+def zip_member(path: Path, member: str) -> bytes | None:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return archive.read(member)
+    except (KeyError, zipfile.BadZipFile, OSError):
+        return None

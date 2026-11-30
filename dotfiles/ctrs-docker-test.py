@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`docker` is ctrs: the launcher's endpoint selection, help footer, and PATH order."""
+"""`docker` is ctrs on macOS and Linux: endpoint selection, help footer, and PATH order."""
 
 from __future__ import annotations
 
@@ -11,11 +11,14 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LAUNCHER = ROOT / "dotfiles/darwin/.local/bin/docker"
+LAUNCHER = ROOT / "dotfiles/base/.local/bin/docker"
 SH_CONFIG = ROOT / "dotfiles/base/.config/sh/config.sh"
 ISH_CONFIG = ROOT / "dotfiles/base/.config/ish/config.ish"
 ORBSTACK = "/Applications/OrbStack.app/Contents/MacOS/xbin"
-SOCKET = "unix://{home}/.local/share/ctrs/run/docker.sock"
+SOCKETS = {
+    "Darwin": "unix://{home}/.local/share/ctrs/run/docker.sock",
+    "Linux": "unix:///run/ctrs/docker.sock",
+}
 
 FOOTER = """
 docker here is ctrs, a custom Docker implementation, not Docker, Docker Desktop or OrbStack.
@@ -74,6 +77,12 @@ class DockerLauncherTests(unittest.TestCase):
         self.stub = self.mock / "ctrs"
         self.stub.write_text(STUB)
         self.stub.chmod(0o755)
+        self.ctrs = str(self.stub)
+        self.platforms = ("Darwin", "Linux")
+        for system in self.platforms:
+            uname = self.mock / f"uname-{system}"
+            uname.write_text(f"#!/bin/sh\nprintf '%s\\n' {system}\n")
+            uname.chmod(0o755)
         self.launcher = self.bin / "docker"
         self.launcher.symlink_to(LAUNCHER)
         self.argv = Path(self.tmp.name) / "argv"
@@ -81,10 +90,11 @@ class DockerLauncherTests(unittest.TestCase):
         self.context = Path(self.tmp.name) / "context"
         self.pid = Path(self.tmp.name) / "pid"
 
-    def env(self, path=None, **extra):
+    def env(self, platform="Darwin", path=None, ctrs=None, **extra):
         env = {
             "HOME": str(self.home),
             "PATH": path if path is not None else f"{self.mock}:/usr/bin:/bin",
+            "CTRS_BIN": self.ctrs if ctrs is None else ctrs,
             "CTRS_TEST_ARGV": str(self.argv),
             "CTRS_TEST_ENV": str(self.envfile),
             "CTRS_TEST_CONTEXT": str(self.context),
@@ -93,32 +103,41 @@ class DockerLauncherTests(unittest.TestCase):
         env.update(extra)
         return env
 
-    def run_docker(self, *args: str, **kwargs) -> tuple[int, str, str, int]:
+    def run_sh(self, *args: str, platform="Darwin", **kwargs) -> tuple[int, str, str, int]:
         """Run the launcher and return (status, stdout, stderr, the process id it kept)."""
         for path in (self.argv, self.envfile, self.context, self.pid):
             path.write_text("")
+        self.install_uname(platform)
         process = subprocess.Popen([str(self.launcher), *args], stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, text=True, env=self.env(**kwargs))
+                                   stderr=subprocess.PIPE, text=True, env=self.env(platform, **kwargs))
         stdout, stderr = process.communicate(timeout=30)
         return int(process.returncode), stdout, stderr, int(process.pid)
+
+    def install_uname(self, platform: str) -> None:
+        uname = self.mock / "uname"
+        uname.write_text(f"#!/bin/sh\nprintf '%s\\n' {platform}\n")
+        uname.chmod(0o755)
 
     def argv_lines(self) -> list[str]:
         return self.argv.read_text().splitlines()
 
-    def test_launcher_is_executable_in_the_darwin_layer(self):
+    def test_launcher_is_executable_in_the_base_layer(self):
         self.assertTrue(os.access(LAUNCHER, os.X_OK))
         self.assertEqual(self.launcher.resolve(), LAUNCHER)
+        self.assertFalse((ROOT / "dotfiles/darwin/.local/bin/docker").exists())
 
-    def test_default_endpoint_is_the_ctrs_engine_and_ctrs_client_execs(self):
-        for args in (["ps"], ["run", "--rm", "alpine", "echo", "hi"], []):
-            with self.subTest(args=args):
-                status, stdout, stderr, pid = self.run_docker(*args)
-                self.assertEqual((status, stderr), (0, ""))
-                self.assertEqual(self.argv_lines(), ["client", *args])
-                self.assertEqual(self.envfile.read_text().strip(), SOCKET.format(home=self.home))
-                self.assertEqual(self.context.read_text().strip(), "")
-                self.assertEqual(self.pid.read_text().strip(), str(pid))
-                self.assertEqual(stdout, "")
+    def test_default_endpoint_is_the_ctrs_engine_of_each_platform(self):
+        for platform in self.platforms:
+            for args in (["ps"], ["run", "--rm", "alpine", "echo", "hi"], []):
+                with self.subTest(platform=platform, args=args):
+                    status, stdout, stderr, pid = self.run_sh(*args, platform=platform)
+                    self.assertEqual((status, stderr), (0, ""))
+                    self.assertEqual(self.argv_lines(), ["client", *args])
+                    self.assertEqual(self.envfile.read_text().strip(),
+                                     SOCKETS[platform].format(home=self.home))
+                    self.assertEqual(self.context.read_text().strip(), "")
+                    self.assertEqual(self.pid.read_text().strip(), str(pid))
+                    self.assertEqual(stdout, "")
 
     def test_existing_endpoint_variables_and_flags_win(self):
         cases = {
@@ -133,37 +152,44 @@ class DockerLauncherTests(unittest.TestCase):
             "-c": ({}, ["-c", "default", "ps"], ""),
             "after --config": ({}, ["--config", "/tmp/cfg", "-H", "unix:///tmp/other.sock", "ps"], ""),
         }
-        for name, (extra, args, expected_host) in cases.items():
-            with self.subTest(case=name):
-                status, _, stderr, _ = self.run_docker(*args, **extra)
-                self.assertEqual((status, stderr), (0, ""))
-                self.assertEqual(self.argv_lines(), ["client", *args])
-                self.assertEqual(self.envfile.read_text().strip(), expected_host)
+        for platform in self.platforms:
+            for name, (extra, args, expected_host) in cases.items():
+                with self.subTest(platform=platform, case=name):
+                    status, _, stderr, _ = self.run_sh(*args, platform=platform, **extra)
+                    self.assertEqual((status, stderr), (0, ""))
+                    self.assertEqual(self.argv_lines(), ["client", *args])
+                    self.assertEqual(self.envfile.read_text().strip(), expected_host)
 
     def test_command_arguments_never_select_an_endpoint_or_help(self):
-        for args in (["run", "-h", "myhost", "alpine", "hostname"], ["run", "alpine", "echo", "-H", "--context=x"],
-                     ["--config", "-H", "ps"], ["exec", "c", "ls", "--help"]):
-            with self.subTest(args=args):
-                status, stdout, stderr, pid = self.run_docker(*args)
-                self.assertEqual((status, stdout, stderr), (0, "", ""))
-                self.assertEqual(self.argv_lines(), ["client", *args])
-                self.assertEqual(self.envfile.read_text().strip(), SOCKET.format(home=self.home))
-                self.assertEqual(self.pid.read_text().strip(), str(pid))
+        for platform in self.platforms:
+            for args in (["run", "-h", "myhost", "alpine", "hostname"], ["run", "alpine", "echo", "-H", "--context=x"],
+                         ["--config", "-H", "ps"], ["exec", "c", "ls", "--help"]):
+                with self.subTest(platform=platform, args=args):
+                    status, stdout, stderr, pid = self.run_sh(*args, platform=platform)
+                    self.assertEqual((status, stdout, stderr), (0, "", ""))
+                    self.assertEqual(self.argv_lines(), ["client", *args])
+                    self.assertEqual(self.envfile.read_text().strip(),
+                                     SOCKETS[platform].format(home=self.home))
+                    self.assertEqual(self.pid.read_text().strip(), str(pid))
 
     def test_help_ends_with_the_owned_tool_footer(self):
-        for flag in ("--help", "-h"):
-            with self.subTest(flag=flag):
-                status, stdout, stderr, _ = self.run_docker(flag)
-                self.assertEqual((status, stderr), (0, ""))
-                self.assertEqual(self.argv_lines(), ["client", flag])
-                self.assertEqual(stdout, "Usage:  docker [OPTIONS] COMMAND\n" + FOOTER)
-                self.assertEqual(stdout.count("docker here is ctrs"), 1)
+        for platform in self.platforms:
+            for flag in ("--help", "-h"):
+                with self.subTest(platform=platform, flag=flag):
+                    status, stdout, stderr, _ = self.run_sh(flag, platform=platform)
+                    self.assertEqual((status, stderr), (0, ""))
+                    self.assertEqual(self.argv_lines(), ["client", flag])
+                    self.assertEqual(stdout, "Usage:  docker [OPTIONS] COMMAND\n" + FOOTER)
+                    self.assertEqual(stdout.count("docker here is ctrs"), 1)
 
     def test_missing_ctrs_names_the_sync_command(self):
-        status, stdout, stderr, _ = self.run_docker("ps", path="/usr/bin:/bin")
-        self.assertEqual((status, stdout), (127, ""))
-        self.assertIn("ctrs is not installed", stderr)
-        self.assertIn("sh sync tools ctrs", stderr)
+        for platform in self.platforms:
+            with self.subTest(platform=platform):
+                absent = str(self.mock / "absent")
+                status, stdout, stderr, _ = self.run_sh("ps", platform=platform, ctrs=absent)
+                self.assertEqual((status, stdout), (127, ""))
+                self.assertIn("ctrs is not installed", stderr)
+                self.assertIn("sh sync tools ctrs", stderr)
 
     def test_sh_config_puts_local_bin_before_devenv_and_orbstack(self):
         result = subprocess.run(["sh", "-c", f'. "{SH_CONFIG}"; printf "%s" "$PATH"'],

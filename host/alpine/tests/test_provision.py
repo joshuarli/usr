@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
+import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import provision  # noqa: E402
+import ctrs_release  # noqa: E402
 import tuning  # noqa: E402
 from dag import Graph, Probe, Task  # noqa: E402
 
@@ -40,7 +46,8 @@ class GraphShape(unittest.TestCase):
 
     def test_server_graph_has_no_desktop_tasks(self) -> None:
         names = self.names("server")
-        for task in ("packages", "sysctl", "boot-config", "cpu-policy", "kernel-modules", "tools", "tailscale", "sudo-shim"):
+        for task in ("packages", "sysctl", "boot-config", "cpu-policy", "kernel-modules", "tools", "tailscale", "sudo-shim",
+                     "ctrs"):
             self.assertIn(task, names)
         for task in ("desktop-packages", "dwl", "ghostty", "seat", "bridge"):
             self.assertNotIn(task, names)
@@ -59,6 +66,7 @@ class GraphShape(unittest.TestCase):
         self.before(order, "dotfiles", "tools")
         self.before(order, "rustup", "tools")
         self.before(order, "tools", "login-hook")
+        self.before(order, "packages", "ctrs")
         self.before(order, "dwl", "seat")
         self.assertEqual(order[-1], "tailscale")
 
@@ -300,6 +308,207 @@ class ReflinkHome(unittest.TestCase):
         with mock.patch.object(provision.fcntl, "ioctl", return_value=0):
             provision.ensure_reflink(self.home)
         self.assertEqual(list(self.home.iterdir()), [])
+
+
+def zip_bytes(members: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, payload in members.items():
+            archive.writestr(name, payload)
+    return buffer.getvalue()
+
+
+class CtrsEngine(unittest.TestCase):
+    """The ctrs task installs the pinned engine, its OpenRC service, and the root docker launcher."""
+
+    TAG = "release-" + "2" * 40
+    TRIPLE = "x86_64-unknown-linux-musl"
+
+    def setUp(self) -> None:
+        self.dir = scratch()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.libexec = self.dir / "libexec/ctrs"
+        self.service = self.dir / "init.d/ctrs"
+        self.launcher = self.dir / "bin/docker"
+        self.pin = self.dir / "ctrs.pin.json"
+        self.requests: list[str] = []
+        self.info = subprocess.CompletedProcess([], 0, stdout=provision.CTRS_DATA_DIR + "\n", stderr="")
+        self.routes = self.release()
+        self.ctx = context("server", "x86_64")
+        for patcher in (
+            mock.patch.object(provision, "CTRS_DIR", self.libexec),
+            mock.patch.object(provision, "CTRS_SERVICE", self.service),
+            mock.patch.object(provision, "CTRS_LAUNCHER", self.launcher),
+            mock.patch.object(ctrs_release, "CTRS_PIN", self.pin),
+            mock.patch.object(provision, "fetch_bytes", self.fetch),
+            mock.patch.object(provision, "chown_root"),
+            mock.patch.object(provision, "root_owned", return_value=True),
+            mock.patch.object(provision, "run", self.fake_run),
+            mock.patch.object(provision, "ok", return_value=True),
+            mock.patch.object(provision, "member", return_value=True),
+            mock.patch.object(provision, "as_user", lambda *args, **kwargs: self.info),
+            mock.patch.object(provision.time, "sleep"),
+            mock.patch("sys.stdout"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def fetch(self, url: str) -> bytes:
+        self.requests.append(url)
+        if url not in self.routes:
+            raise provision.URLError(f"no route {url}")
+        return self.routes[url]
+
+    def fake_run(self, args: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
+        shown = "ctrs\n" if args[:2] == ["rc-update", "show"] else ""
+        return subprocess.CompletedProcess(args, 0, shown, "")
+
+    def digest(self, payload: bytes) -> str:
+        return hashlib.sha256(payload).hexdigest()
+
+    def release(self, *, tag: str | None = None, binary: bytes = b"engine\n", init: bytes = b"agent\n",
+                mismatch: str = "") -> dict[str, bytes]:
+        """A pinned fake release: served routes keyed by URL, with an optional digest mismatch."""
+        tag = tag or self.TAG
+        base = f"https://ctrs.test/releases/download/{tag}"
+        binary_archive, init_archive = f"ctrs-{self.TRIPLE}.zip", f"ctrs-init-{self.TRIPLE}.zip"
+        payloads = {binary_archive: zip_bytes({f"ctrs-{self.TRIPLE}": binary}),
+                    init_archive: zip_bytes({f"ctrs-init-{self.TRIPLE}": init})}
+        pin = {
+            "schema": 1,
+            "repo": "joshuarli/ctrs",
+            "tag": tag,
+            "release_url": base + "/",
+            "targets": {self.TRIPLE: {
+                "binary": {"archive": binary_archive, "sha256": self.digest(payloads[binary_archive])},
+                "init": {"archive": init_archive, "sha256": self.digest(payloads[init_archive])},
+            }},
+            "guest": {"archive": "ctrs-guest-aarch64.tar.gz", "sha256": "0" * 64},
+        }
+        if mismatch == "sums":
+            pin["targets"][self.TRIPLE]["init"]["sha256"] = "1" * 64
+        self.pin.write_text(json.dumps(pin))
+        sums = "".join(f"{self.digest(payload)}  {name}\n" for name, payload in payloads.items())
+        self.routes = {f"{base}/SHA256SUMS": sums.encode()}
+        self.routes.update({f"{base}/{name}": payload for name, payload in payloads.items()})
+        if mismatch == "archive":
+            self.routes[f"{base}/{init_archive}"] = zip_bytes({f"ctrs-init-{self.TRIPLE}": b"tampered\n"})
+        return self.routes
+
+    def task(self) -> Task:
+        return provision.ctrs_task(self.ctx)
+
+    def run_task(self) -> list[tuple[str, str]]:
+        packages = Task("packages", (), lambda: Probe(True, "installed"), lambda: None, lambda: Probe(True, "installed"))
+        results = Graph([provision.guarded(packages), provision.guarded(self.task())]).run(jobs=1)
+        return [(result.name, result.state) for result in results if result.name == "ctrs"]
+
+    def test_probe_reports_the_missing_engine(self) -> None:
+        self.assertEqual(provision.ctrs_binaries(provision.ctrs_release_for(self.ctx)),
+                         Probe(False, f"{self.libexec} is empty"))
+        self.assertEqual(self.task().probe(), Probe(False, f"{self.libexec} is empty"))
+
+    def test_apply_installs_the_pinned_engine_and_a_rerun_requests_nothing(self) -> None:
+        self.assertEqual(self.run_task(), [("ctrs", "applied")])
+        self.assertEqual((self.libexec / "ctrs").read_bytes(), b"engine\n")
+        self.assertEqual((self.libexec / "ctrs-init").read_bytes(), b"agent\n")
+        self.assertEqual(stat.S_IMODE((self.libexec / "ctrs").stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((self.libexec / "ctrs-init").stat().st_mode), 0o755)
+        self.assertEqual((self.libexec / "release").read_text(),
+                         provision.ctrs_release_for(self.ctx).record() + "\n")
+        self.assertEqual(self.service.read_bytes(), (provision.HERE / "services/ctrs").read_bytes())
+        self.assertEqual(self.launcher.read_bytes(), provision.CTRS_LAUNCHER_SOURCE.read_bytes())
+        self.assertTrue(self.requests[0].endswith("/SHA256SUMS"))
+        self.requests.clear()
+        self.assertEqual(self.run_task(), [("ctrs", "current")])
+        self.assertEqual(self.requests, [])
+
+    def test_tampered_archive_is_refused_and_keeps_the_installed_engine(self) -> None:
+        self.assertEqual(self.run_task(), [("ctrs", "applied")])
+        before = (self.libexec / "ctrs").read_bytes()
+        self.release(tag="release-" + "3" * 40, mismatch="archive")
+        with self.assertRaisesRegex(RuntimeError, "not the pinned"):
+            provision.install_ctrs(self.ctx)
+        self.assertEqual((self.libexec / "ctrs").read_bytes(), before)
+        self.assertEqual((self.libexec / "ctrs-init").read_bytes(), b"agent\n")
+
+    def test_sha256sums_mismatch_is_refused_before_any_download(self) -> None:
+        self.release(mismatch="sums")
+        with self.assertRaisesRegex(RuntimeError, "SHA256SUMS does not list ctrs-init-.* with the pinned digest"):
+            provision.install_ctrs(self.ctx)
+        self.assertEqual([url.rsplit("/", 1)[-1] for url in self.requests], ["SHA256SUMS"])
+        self.assertFalse(self.libexec.exists())
+
+    def test_pin_errors_and_unpinned_targets_are_failed_probes(self) -> None:
+        pin = json.loads(self.pin.read_text())
+        pin["tag"] = "0" * 40
+        self.pin.write_text(json.dumps(pin))
+        self.assertIn("tag must be a release-<commit> prerelease", self.task().probe().detail)
+        self.release()
+        self.assertIn("pins no ctrs engine and agent for riscv64",
+                      provision.ctrs_task(context("server", "riscv64")).probe().detail)
+
+    def test_verify_proves_docker_info_reaches_the_ctrs_engine(self) -> None:
+        self.assertEqual(self.run_task(), [("ctrs", "applied")])
+        self.info = subprocess.CompletedProcess([], 0, stdout="/var/lib/docker\n", stderr="")
+        failed = self.task().verify()
+        self.assertFalse(failed.current)
+        self.assertIn("does not reach the ctrs engine", failed.detail)
+        self.info = subprocess.CompletedProcess([], 0, stdout=provision.CTRS_DATA_DIR + "\n", stderr="")
+        passed = self.task().verify()
+        self.assertTrue(passed.current)
+        self.assertIn("docker info reached it as josh", passed.detail)
+
+    def test_interrupted_install_resumes_instead_of_conflicting(self) -> None:
+        self.assertEqual(self.run_task(), [("ctrs", "applied")])
+        (self.libexec / "ctrs-init").unlink()
+        result = self.task().probe()
+        self.assertFalse(result.conflict)
+        self.assertIn("ctrs-init is missing", result.detail)
+        self.assertEqual(self.run_task(), [("ctrs", "applied")])
+        self.assertEqual((self.libexec / "ctrs-init").read_bytes(), b"agent\n")
+
+    def test_foreign_files_are_a_conflict(self) -> None:
+        self.assertEqual(self.run_task(), [("ctrs", "applied")])
+        self.service.write_text("#!/sbin/openrc-run\necho foreign\n")
+        result = self.task().probe()
+        self.assertTrue(result.conflict)
+        self.assertIn("was not installed by home", result.detail)
+        self.service.write_bytes((provision.HERE / "services/ctrs").read_bytes())
+        (self.libexec / "release").unlink()
+        result = self.task().probe()
+        self.assertTrue(result.conflict)
+        self.assertIn(f"{self.libexec} was not installed by home", result.detail)
+
+    def test_root_launcher_runs_the_ctrs_client_with_the_linux_socket_and_footer(self) -> None:
+        mock_dir = self.dir / "mock"
+        mock_dir.mkdir()
+        (mock_dir / "uname").write_text("#!/bin/sh\nprintf '%s\\n' Linux\n")
+        (mock_dir / "uname").chmod(0o755)
+        argv, host = self.dir / "argv", self.dir / "host"
+        stub = mock_dir / "ctrs"
+        stub.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{argv}'\n"
+                        f"printf '%s\\n' \"${{DOCKER_HOST-}}\" > '{host}'\n")
+        stub.chmod(0o755)
+        env = {**os.environ, "HOME": str(self.dir), "PATH": f"{mock_dir}:/usr/bin:/bin",
+               "CTRS_BIN": str(stub), "DOCKER_HOST": "", "DOCKER_CONTEXT": ""}
+        launched = subprocess.run(["/bin/sh", str(provision.CTRS_LAUNCHER_SOURCE), "--help"],
+                                  env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(launched.returncode, 0)
+        self.assertEqual(argv.read_text().splitlines(), ["client", "--help"])
+        self.assertEqual(host.read_text().strip(), "unix:///run/ctrs/docker.sock")
+        self.assertTrue(launched.stdout.rstrip().endswith(
+            "Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"))
+        self.assertIn("docker here is ctrs", launched.stdout)
+
+    def test_the_service_records_its_upstream_revision(self) -> None:
+        service = (provision.HERE / "services/ctrs").read_text().splitlines()
+        self.assertEqual(service[0], "#!/sbin/openrc-run")
+        self.assertRegex(service[1], r"joshuarli/ctrs examples/openrc/ctrs at [0-9a-f]{40}")
+        body = "\n".join(service)
+        self.assertIn('command_args="daemon"', body)
+        self.assertIn('CTRS_SOCKET:=/run/ctrs/docker.sock', body)
+        self.assertIn('CTRS_SOCKET_GROUP:=ctrs', body)
 
 
 if __name__ == "__main__":

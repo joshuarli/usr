@@ -17,6 +17,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
+from urllib.error import URLError
+from urllib.request import Request, urlopen
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -25,6 +27,7 @@ sys.path.insert(0, str(USR / "tools" / "sync"))
 sys.path.insert(0, str(HERE))
 
 from dag import Graph, Probe, Result, Task  # noqa: E402
+import ctrs_release  # noqa: E402
 import report  # noqa: E402
 import tuning  # noqa: E402
 
@@ -33,6 +36,11 @@ USR_ORIGINS = {USR_URL, USR_URL + ".git", "git@github.com:joshuarli/usr", "git@g
 DOAS_POLICY = Path("/etc/doas.d/30-home-nopass.conf")
 SUDO_SHIM = Path("/usr/local/bin/sudo")
 INSTALL_MODE = Path("/etc/home/install-mode")
+CTRS_DIR = Path("/usr/local/libexec/ctrs")
+CTRS_SERVICE = Path("/etc/init.d/ctrs")
+CTRS_LAUNCHER = Path("/usr/local/bin/docker")
+CTRS_LAUNCHER_SOURCE = USR / "dotfiles/base/.local/bin/docker"
+CTRS_DATA_DIR = "/var/lib/ctrs"
 CLOCKSOURCE = Path("/sys/devices/system/clocksource/clocksource0/current_clocksource")
 MODULES = ("tun", "tcp_bbr")
 CONGESTION = Path("/proc/sys/net/ipv4/tcp_available_congestion_control")
@@ -86,13 +94,22 @@ def read(path: Path) -> str | None:
         return None
 
 
+def chown_root(path: Path) -> None:
+    os.chown(path, 0, 0)
+
+
+def root_owned(path: Path, mode: int) -> bool:
+    st = path.stat()
+    return (st.st_uid, st.st_gid, stat.S_IMODE(st.st_mode)) == (0, 0, mode)
+
+
 def write_atomic(path: Path, content: bytes, mode: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".home-")
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(content)
-        os.chown(tmp, 0, 0)
+        chown_root(Path(tmp))
         os.chmod(tmp, mode)
         os.replace(tmp, path)
     except BaseException:
@@ -189,8 +206,7 @@ class Managed:
             return Probe(False, f"{path} exists and is not a regular file; move it aside", conflict=True)
         actual = path.read_bytes()
         if actual == self.content():
-            st = path.stat()
-            if (st.st_uid, st.st_gid, stat.S_IMODE(st.st_mode)) != (0, 0, self.mode):
+            if not root_owned(path, self.mode):
                 return Probe(False, f"{path} needs root ownership and mode {self.mode:o}")
             return Probe(True, str(path))
         if self.source is not None and actual in committed_versions(self.source):
@@ -382,6 +398,141 @@ def docker_task(ctx: Context) -> Task:
         return Probe(False, f"the Docker CLI cannot reach the engine as {ctx.user.name} within 30 seconds")
 
     return Task("docker", ("packages",), probe, apply, verify)
+
+
+# ---- ctrs engine --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CtrsRelease:
+    tag: str
+    base: str
+    triple: str
+    assets: tuple[tuple[str, "ctrs_release.CtrsAsset"], ...]
+
+    def record(self) -> str:
+        return f"{self.tag}:{self.triple}:" + ",".join(
+            f"{asset['archive']}={asset['sha256']}" for _, asset in self.assets)
+
+
+def fetch_bytes(url: str) -> bytes:
+    request = Request(url, headers={"User-Agent": "usr-provision"})
+    with urlopen(request, timeout=30) as response:
+        return bytes(response.read())
+
+
+def ctrs_release_for(ctx: Context) -> CtrsRelease:
+    """The pinned release the host's musl target installs, validated by the pin rules sync uses."""
+    try:
+        pin = json.loads(ctrs_release.CTRS_PIN.read_text())
+    except (OSError, ValueError):
+        raise RuntimeError(f"cannot read the ctrs release pin {ctrs_release.CTRS_PIN}") from None
+    problem = ctrs_release.ctrs_pin_problem(pin)
+    if problem:
+        raise RuntimeError(f"{ctrs_release.CTRS_PIN}: {problem}")
+    triple = ctrs_release.target_triple("linux", ctx.arch)
+    entry = pin["targets"].get(triple or "") or {}
+    if triple is None or set(entry) != {"binary", "init"}:
+        raise RuntimeError(f"{pin['tag']} pins no ctrs engine and agent for {triple or ctx.arch}")
+    return CtrsRelease(pin["tag"], pin["release_url"].rstrip("/"), triple,
+                       (("ctrs", entry["binary"]), ("ctrs-init", entry["init"])))
+
+
+def ctrs_binaries(source: CtrsRelease) -> Probe:
+    record = CTRS_DIR / "release"
+    paths = [CTRS_DIR / name for name, _ in source.assets]
+    installed = [path for path in (*paths, record) if path.exists() or path.is_symlink()]
+    if not installed:
+        return Probe(False, f"{CTRS_DIR} is empty")
+    for path in installed:
+        if path.is_symlink() or not path.is_file():
+            return Probe(False, f"{path} exists and is not a regular file; move it aside", conflict=True)
+    if not record.is_file():
+        return Probe(False, f"{CTRS_DIR} was not installed by home; move it aside", conflict=True)
+    current = record.read_text().strip()
+    if current != source.record():
+        return Probe(False, f"{CTRS_DIR} holds {current.split(':')[0]}, not the pinned {source.tag}")
+    missing = [path for path in paths if not path.is_file()]
+    if missing:
+        return Probe(False, f"{missing[0]} is missing")
+    if not (root_owned(CTRS_DIR, 0o755) and root_owned(record, 0o644)
+            and all(root_owned(path, 0o755) for path in paths)):
+        return Probe(False, f"{CTRS_DIR} needs root ownership and modes 755 and 644")
+    return Probe(True, f"ctrs {source.tag} for {source.triple}")
+
+
+def install_ctrs(ctx: Context) -> None:
+    source = ctrs_release_for(ctx)
+    try:
+        sums = fetch_bytes(f"{source.base}/SHA256SUMS").decode("utf-8", "replace")
+    except (URLError, OSError, ValueError) as error:
+        raise RuntimeError(f"cannot download {source.base}/SHA256SUMS: {error}") from None
+    problem = ctrs_release.sums_problem(sums, [asset for _, asset in source.assets])
+    if problem:
+        raise RuntimeError(f"{source.tag}/SHA256SUMS {problem}")
+    payloads: dict[str, bytes] = {}
+    with tempfile.TemporaryDirectory(prefix="home-ctrs-") as scratch:
+        for name, asset in source.assets:
+            member = asset["archive"].removesuffix(".zip")
+            archive = Path(scratch) / asset["archive"]
+            try:
+                archive.write_bytes(fetch_bytes(f"{source.base}/{asset['archive']}"))
+            except (URLError, OSError, ValueError) as error:
+                raise RuntimeError(f"{asset['archive']} download failed: {error}") from None
+            found = ctrs_release.sha256_file(archive)
+            if found != asset["sha256"]:
+                raise RuntimeError(f"{asset['archive']} has digest {found}, not the pinned {asset['sha256']}")
+            payload = ctrs_release.zip_member(archive, member)
+            if payload is None:
+                raise RuntimeError(f"{asset['archive']} does not contain {member}")
+            payloads[name] = payload
+    CTRS_DIR.mkdir(parents=True, exist_ok=True)
+    chown_root(CTRS_DIR)
+    CTRS_DIR.chmod(0o755)
+    write_atomic(CTRS_DIR / "release", (source.record() + "\n").encode(), 0o644)
+    for name, payload in payloads.items():
+        write_atomic(CTRS_DIR / name, payload, 0o755)
+    print(f"home: installed ctrs {source.tag} in {CTRS_DIR}")
+
+
+def ctrs_task(ctx: Context) -> Task:
+    service = Managed(CTRS_SERVICE, 0o755, source=HERE / "services/ctrs")
+    launcher = Managed(CTRS_LAUNCHER, 0o755, source=CTRS_LAUNCHER_SOURCE)
+
+    def probe() -> Probe:
+        try:
+            engine = ctrs_binaries(ctrs_release_for(ctx))
+        except RuntimeError as exc:
+            return Probe(False, str(exc))
+        if not engine.current:
+            return engine
+        if not member(ctx.user, "ctrs"):
+            return Probe(False, f"{ctx.user.name} is not in ctrs")
+        return combine(service.probe, launcher.probe, lambda: service_probe("ctrs", "default", True))()
+
+    def apply() -> None:
+        install_ctrs(ctx)
+        if not ok(["getent", "group", "ctrs"]):
+            run(["addgroup", "-S", "ctrs"])
+        if not member(ctx.user, "ctrs"):
+            run(["addgroup", ctx.user.name, "ctrs"])
+            print(f"home: added {ctx.user.name} to ctrs; log out and back in to reach the engine as docker")
+        service.apply()
+        launcher.apply()
+        ensure_service("ctrs", "default", True)
+
+    def verify() -> Probe:
+        result = probe()
+        if not result.current:
+            return result
+        for _ in range(30):
+            info = as_user(ctx.user, f"'{CTRS_LAUNCHER}' info --format '{{{{.DockerRootDir}}}}'", check=False)
+            if info.returncode == 0 and info.stdout.strip() == CTRS_DATA_DIR:
+                return Probe(True, f"{result.detail}; docker info reached it as {ctx.user.name}")
+            time.sleep(1)
+        return Probe(False, f"docker info as {ctx.user.name} does not reach the ctrs engine within 30 seconds")
+
+    return Task("ctrs", ("packages",), probe, apply, verify)
 
 
 def clang_major() -> int | None:
@@ -861,6 +1012,7 @@ def graph(ctx: Context) -> Graph:
         sudo_task(ctx),
         github_key_task(ctx),
         docker_task(ctx),
+        ctrs_task(ctx),
         clang_task(),
         install_mode_task(ctx),
         dotfiles_task(ctx),

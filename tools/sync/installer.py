@@ -29,15 +29,17 @@ import sys
 import tarfile
 import tempfile
 import threading
-from typing import Any, Callable, NoReturn, TypedDict, cast
+from typing import Any, Callable, NoReturn, cast
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ctrs_release  # noqa: E402
 import ffmpeg_runtime  # noqa: E402
 import pi_offline  # noqa: E402
 import pi_release  # noqa: E402
+from ctrs_release import CTRS_PIN, CTRS_TARGETS, CtrsAsset, CtrsPin, ctrs_pin_problem  # noqa: E402
 from ownership import fingerprint, manifest_path, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
 
@@ -104,13 +106,6 @@ OXISH_COMMANDS = ["oxish-server", "oxish-session"]
 GLUON_COMMANDS = ["meson", "ninja", "gluon-build"]
 BCTL_COMMANDS = ["bctl"]
 BCTL_REPO = "joshuarli/bctl"
-CTRS_REPO = "joshuarli/ctrs"
-CTRS_PIN = Path(__file__).with_name("ctrs.pin.json")
-CTRS_TARGETS = {
-    ("darwin", "aarch64"): "aarch64-apple-darwin",
-    ("linux", "x86_64"): "x86_64-unknown-linux-musl",
-    ("linux", "aarch64"): "aarch64-unknown-linux-musl",
-}
 CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")
 FX_SETTINGS = Path(__file__).with_name("fx-settings.json")
 FFMPEG_COMMANDS = ["ffmpeg", "ffprobe"]
@@ -122,25 +117,6 @@ BUILDLIB_WHEEL_URL = "https://pypi.17166969.xyz/current/wheels/laputa_buildlib-0
 BUILDLIB_WHEEL_SHA256 = "fb42251cc9ba6c9dd74e1d1050e66bde2571de8307e27be40cb66f026ef92024"
 BUILDLIB_WHEEL_SIZE = 33576
 BUILDLIB_LOCK = Path(__file__).with_name("tools.lock.json")
-
-
-class CtrsAsset(TypedDict):
-    archive: str
-    sha256: str
-
-
-class CtrsTarget(TypedDict, total=False):
-    binary: CtrsAsset
-    init: CtrsAsset
-
-
-class CtrsPin(TypedDict):
-    schema: int
-    repo: str
-    tag: str
-    release_url: str
-    targets: dict[str, CtrsTarget]
-    guest: CtrsAsset
 
 
 class InstallError(Exception):
@@ -178,46 +154,6 @@ def version_at_least(have: str, need: str) -> bool:
     have_parts += [0] * (width - len(have_parts))
     need_parts += [0] * (width - len(need_parts))
     return have_parts >= need_parts
-
-
-def _ctrs_asset_problem(value: object) -> str:
-    if not isinstance(value, dict) or set(value) != {"archive", "sha256"}:
-        return "each asset needs exactly an archive and a sha256"
-    archive = value.get("archive")
-    if not isinstance(archive, str) or not archive or "/" in archive or archive.startswith("."):
-        return f"asset name {archive!r} is not a plain release file name"
-    digest = value.get("sha256")
-    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
-        return f"asset {archive} has no SHA256SUMS sha256"
-    return ""
-
-
-def ctrs_pin_problem(pin: object) -> str:
-    """Report why a ctrs release pin cannot be trusted, or "" when it is well formed."""
-    if not isinstance(pin, dict) or set(pin) != {"schema", "repo", "tag", "release_url", "targets", "guest"}:
-        return "the pin needs exactly schema, repo, tag, release_url, targets and guest"
-    if pin.get("schema") != 1:
-        return "unsupported schema"
-    if pin.get("repo") != CTRS_REPO:
-        return f"repo must be {CTRS_REPO}"
-    tag = pin.get("tag")
-    if not isinstance(tag, str) or re.fullmatch(r"release-[0-9a-f]{40}", tag) is None:
-        return "tag must be a release-<commit> prerelease"
-    url = pin.get("release_url")
-    if not isinstance(url, str) or re.match(r"https?://", url) is None or not url.endswith("/"):
-        return "release_url must be an http(s) URL ending in /"
-    targets = pin.get("targets")
-    if not isinstance(targets, dict) or not targets:
-        return "targets must be a non-empty object"
-    for triple, entry in targets.items():
-        if not isinstance(entry, dict) or "binary" not in entry or set(entry) - {"binary", "init"}:
-            return f"target {triple} needs a binary and at most an init asset"
-        for key, asset in entry.items():
-            problem = _ctrs_asset_problem(asset)
-            if problem:
-                return f"target {triple} {key}: {problem}"
-    problem = _ctrs_asset_problem(pin.get("guest"))
-    return "guest: " + problem if problem else ""
 
 
 def _agent_desktop_directory_problem(directory: Path) -> str | None:
@@ -574,18 +510,10 @@ class Installer:
 
     @staticmethod
     def sha256_file(path: Path) -> str:
-        digest = hashlib.sha256()
-        with Path(path).open("rb") as stream:
-            for part in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(part)
-        return digest.hexdigest()
+        return ctrs_release.sha256_file(path)
 
     def sums_for(self, sums_text: str, asset: str) -> str:
-        for line in sums_text.splitlines():
-            fields = line.split()
-            if len(fields) == 2 and fields[1] == asset:
-                return fields[0]
-        return ""
+        return ctrs_release.sums_for(sums_text, asset)
 
     @staticmethod
     def archive_paths_bad(names: list[str]) -> bool:
@@ -602,11 +530,7 @@ class Installer:
             return None
 
     def zip_member(self, path: Path, member: str) -> bytes | None:
-        try:
-            with zipfile.ZipFile(path) as archive:
-                return archive.read(member)
-        except (KeyError, zipfile.BadZipFile, OSError):
-            return None
+        return ctrs_release.zip_member(path, member)
 
     @staticmethod
     def archive_destination_safe(target: Path, name: str, link: str = "", *, hardlink: bool = False) -> bool:
@@ -3207,9 +3131,9 @@ class Installer:
         sums = self.fetch_text(f"{base}/SHA256SUMS")
         if not sums:
             self.skip("ctrs", f"cannot download {base}/SHA256SUMS")
-        for asset in assets:
-            if self.sums_for(sums, asset["archive"]) != asset["sha256"]:
-                self.skip("ctrs", f"{pin['tag']}/SHA256SUMS does not list {asset['archive']} with the pinned digest")
+        problem = ctrs_release.sums_problem(sums, assets)
+        if problem:
+            self.skip("ctrs", f"{pin['tag']}/SHA256SUMS {problem}")
         archives: dict[str, Path] = {}
         staging: Path | None = None
         try:

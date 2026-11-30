@@ -34,21 +34,39 @@ for arg in "$@"; do
         *) break ;;
     esac
 done
-if [ "$endpoint" -eq 0 ] && [ -z "${DOCKER_HOST:-}" ] && [ -z "${DOCKER_CONTEXT:-}" ] && [ -n "${HOME:-}" ]; then
-    DOCKER_HOST="unix://$HOME/.local/share/ctrs/run/docker.sock"
-    export DOCKER_HOST
+if [ "$endpoint" -eq 0 ] && [ -z "${DOCKER_HOST:-}" ] && [ -z "${DOCKER_CONTEXT:-}" ]; then
+    case $(uname -s) in
+        Linux)
+            DOCKER_HOST="unix:///run/ctrs/docker.sock"
+            export DOCKER_HOST
+            ;;
+        *)
+            if [ -n "${HOME:-}" ]; then
+                DOCKER_HOST="unix://$HOME/.local/share/ctrs/run/docker.sock"
+                export DOCKER_HOST
+            fi
+            ;;
+    esac
 fi
 
-if ! command -v ctrs >/dev/null 2>&1; then
-    printf '%s: ctrs is not installed; run "sh sync tools ctrs" from ~/usr\n' "$prog" >&2
+if [ -n "${CTRS_BIN:-}" ]; then
+    ctrs=$CTRS_BIN
+elif [ -x /usr/local/libexec/ctrs/ctrs ]; then
+    ctrs=/usr/local/libexec/ctrs/ctrs
+else
+    ctrs=$(command -v ctrs 2>/dev/null) || ctrs=
+fi
+
+if [ -z "$ctrs" ] || [ ! -x "$ctrs" ]; then
+    printf '%s: ctrs is not installed; run "sh sync tools ctrs" from ~/usr, or provision this host\n' "$prog" >&2
     exit 127
 fi
 
 if [ "$help" -eq 1 ]; then
-    ctrs client "$@"
+    "$ctrs" client "$@"
     status=$?
     footer
     exit "$status"
 fi
 
-exec ctrs client "$@"
+exec "$ctrs" client "$@"

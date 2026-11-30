@@ -4,8 +4,9 @@ cd "$(dirname "$0")/.."
 [ -s tools-server.txt ] || { echo 'static: tools-server.txt is missing or empty' >&2; exit 1; }
 scripts='install.sh verify.sh build/dwl.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh config/power-policy.start'
 services=services/home-runtime
+carried=services/ctrs
 
-for script in $scripts $services; do
+for script in $scripts $services $carried; do
 	sh -n "$script"
 	! command -v dash >/dev/null || dash -n "$script"
 done
@@ -13,8 +14,15 @@ sh tests/profile-test.sh
 python3 -I tests/test_tuning.py
 python3 -I tests/test_provision.py
 if command -v shellcheck >/dev/null; then
-	shellcheck -s sh -S warning $scripts
-	shellcheck -s sh -S warning -e SC2034 $services
+	for script in $scripts; do
+		shellcheck -s sh -S warning "$script"
+	done
+	for script in $services; do
+		shellcheck -s sh -S warning -e SC2034 "$script"
+	done
+	for script in $carried; do
+		shellcheck -s sh -S warning -e SC2034 -e SC3043 "$script"
+	done
 else
 	echo 'static: shellcheck not installed, skipped' >&2
 fi

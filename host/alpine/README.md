@@ -128,6 +128,8 @@ The server install:
 
 - installs the packages in `packages.txt` (and `packages-x86_64.txt` on x86_64),
   including `make`, `rustup`, `dash`, `shellcheck`, and `file`,
+- installs the pinned ctrs engine and client, its OpenRC service and the root
+  `docker` launcher as described below,
 - initializes rustup for the user from the `rustup` package, before any tool
   install, so `sh sync` can install kache,
 - makes `clang` and `clang++` link with lld, compiler-rt and LLVM libunwind by
@@ -147,6 +149,24 @@ rule and Docker group grant full root access to the host. Log out and back in
 to use Docker without `doas` or `sudo`. A root-owned shim at
 `/usr/local/bin/sudo` runs commands through `doas`, so habituated `sudo ...`
 commands work even though the `sudo` package is not installed.
+
+The same base installs ctrs, the Docker engine and client that replaces Docker
+Engine on Linux too. It reads the release pinned in
+`tools/sync/ctrs.pin.json` for the host's musl target, checks the release
+`SHA256SUMS` and each pinned digest, and installs `ctrs` and `ctrs-init` into
+`/usr/local/libexec/ctrs` (root-owned, mode 0755). It creates the `ctrs` group
+and adds the configured user, writes the OpenRC service `/etc/init.d/ctrs` from
+`services/ctrs` (a copy of joshuarli/ctrs `examples/openrc/ctrs` that records
+its upstream revision), enables it in `default`, and starts it, so the engine
+keeps its data in `/var/lib/ctrs/engine` and serves
+`/run/ctrs/docker.sock`. `/usr/local/bin/docker` is the repository's `docker`
+launcher installed root-owned: it runs `/usr/local/libexec/ctrs/ctrs client`
+against that socket unless `DOCKER_HOST`, `DOCKER_CONTEXT`, or an explicit
+`-H`/`--host`/`-c`/`--context` selects another engine, so OpenRC scripts and
+the user reach the ctrs engine with no environment set. Its verify step runs
+`docker info` as the user and requires the ctrs engine's data root. Docker
+Engine stays installed and enabled until its services move; ctrs is the
+`docker` on a provisioned host, not Docker Engine.
 
 Provisioning creates an unencrypted Ed25519 GitHub key at `~/.ssh/github` when
 that path is unused. It prints the public key for you to add to GitHub and never
@@ -321,10 +341,10 @@ the provisioner itself does not manage repositories or the kernel. The desktop
 layer installs `alsa-utils` and a `volume` helper for the media keys, but it
 does not choose cards or persist mixer state. The desktop layer refuses to run
 while `linux-lts` is installed, while a server install accepts it. Docker
-daemon configuration is not managed. Tailscale authentication, tailnet policy
-and ACLs, exit nodes, and subnet routes are not managed; the provisioner
-installs the package, loads `tun`, runs the service, and enables Tailscale SSH
-as described above.
+daemon configuration and `/etc/conf.d/ctrs` are not managed. Tailscale
+authentication, tailnet policy and ACLs, exit nodes, and subnet routes are not
+managed; the provisioner installs the package, loads `tun`, runs the service,
+and enables Tailscale SSH as described above.
 
 ## Hardware checklist (XPS 13 9343)
 
