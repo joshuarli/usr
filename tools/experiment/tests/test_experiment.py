@@ -1,4 +1,5 @@
 import fcntl
+import hashlib
 import importlib.util
 import json
 import os
@@ -58,7 +59,8 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(value["metric"]["kind"], "wall_time")
         self.assertEqual(value["metric"]["source"], "reported")
         self.assertEqual(value["cases"]["expected"], ["todo-list"])
-        self.assertEqual(value["contract"]["paths"], ["TODO.md", "tools/bench/bench.py"])
+        self.assertEqual(value["contract"]["paths"],
+                         ["TODO.md", "experiments/usr-todo-list.json", "tools/bench/bench.py"])
 
     def git(self, cwd, *args):
         return subprocess.run(["git", "-C", str(cwd), "-c", "user.name=Test", "-c", "user.email=test@example.com",
@@ -667,6 +669,88 @@ class ExperimentTests(unittest.TestCase):
         status = self.status(root)
         self.assertEqual([attempt["result"] for attempt in status["attempts"]], ["interrupted", "better"])
         self.assertIsNone(status["pending"])
+
+
+class ImgCodecTests(unittest.TestCase):
+    def test_definition_and_corpus_are_valid(self):
+        value = json.loads((REPO / "experiments/img-codec.json").read_text())
+        experiment.validate_definition(value)
+        value = experiment.normalize_definition(value)
+        self.assertEqual(value["metric"]["source"], "reported")
+        self.assertEqual(value["cases"]["expected"], ["astronaut", "coffee", "grass", "gravel"])
+        self.assertEqual(value["contract"]["paths"], [
+            "experiments/img-codec.json",
+            "experiments/img-codec/config.json",
+            "experiments/img-codec/corpus",
+            "experiments/img-codec/evaluate.py",
+            "experiments/img-codec/host.py",
+        ])
+        manifest = json.loads((REPO / "experiments/img-codec/corpus/manifest.json").read_text())
+        for entry in manifest["sources"]:
+            path = REPO / "experiments/img-codec/corpus" / entry["file"]
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), entry["sha256"])
+
+    def fake_img(self, skip=None, no_score=None):
+        bindir = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="img-codec-bin-")).resolve()
+        self.addCleanup(lambda: shutil.rmtree(bindir, ignore_errors=True))
+        script = bindir / "img"
+        body = """#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("img 0.14.0")
+    raise SystemExit(0)
+if args and args[0] == "compare":
+    name = Path(args[1]).stem
+    score = None if name == NO_SCORE else 95.0
+    print(json.dumps({"results": [{"score": score, "format": "webp"}]}))
+    raise SystemExit(0)
+if args and args[0] == "convert":
+    out = Path(args[args.index("--out-dir") + 1])
+    out.mkdir(parents=True, exist_ok=True)
+    for value in args[1:]:
+        if not value.endswith(".png"):
+            continue
+        source = Path(value)
+        if source.stem == SKIP:
+            raise SystemExit(1)
+        (out / (source.stem + ".converted.webp")).write_bytes(b"fake")
+    raise SystemExit(0)
+raise SystemExit(2)
+"""
+        script.write_text(body.replace("NO_SCORE", repr(no_score)).replace("SKIP", repr(skip)))
+        script.chmod(0o755)
+        return bindir
+
+    def evaluate(self, skip=None, no_score=None):
+        bindir = self.fake_img(skip, no_score)
+        environment = {**os.environ, "PATH": str(bindir) + ":" + os.environ["PATH"], "TMPDIR": str(SCRATCH)}
+        result = subprocess.run([sys.executable, "-I", str(REPO / "experiments/img-codec/evaluate.py")],
+                                cwd=REPO, capture_output=True, text=True, env=environment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_evaluator_reports_every_image(self):
+        report = self.evaluate()
+        self.assertEqual(report["cases"], ["astronaut", "coffee", "grass", "gravel"])
+        self.assertEqual(sorted(report["outputs"]["images"]), report["cases"])
+        self.assertEqual(report["outputs"]["missing"], [])
+        self.assertEqual(report["outputs"]["failures"], [])
+        self.assertEqual(report["metrics"]["total_bytes"], 16)
+        self.assertEqual(report["metrics"]["min_score"], 95.0)
+
+    def test_evaluator_reports_a_skipped_image(self):
+        report = self.evaluate(skip="grass")
+        self.assertNotIn("grass", report["cases"])
+        self.assertIn("grass", report["outputs"]["missing"])
+        self.assertNotEqual(report["outputs"]["pipeline_returncode"], 0)
+
+    def test_evaluator_omits_score_when_compare_fails(self):
+        report = self.evaluate(no_score="grass")
+        self.assertEqual(report["cases"], ["astronaut", "coffee", "gravel"])
+        self.assertEqual(report["outputs"]["failures"][0]["name"], "grass")
+        self.assertNotIn("min_score", report["metrics"])
 
 
 if __name__ == "__main__":

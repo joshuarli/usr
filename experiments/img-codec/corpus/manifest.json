@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "description": "Four unchanged photographic fixtures from scikit-image v0.25.2, copied from the img repository's development corpus.",
+  "sources": [
+    {
+      "file": "astronaut.png",
+      "width": 512,
+      "height": 512,
+      "sha256": "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5",
+      "license": "public-domain",
+      "author": "NASA",
+      "source": "https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/astronaut.png",
+      "evidence": "https://github.com/scikit-image/scikit-image/blob/v0.25.2/skimage/data/_fetchers.py#L387"
+    },
+    {
+      "file": "coffee.png",
+      "width": 600,
+      "height": 400,
+      "sha256": "cc02f8ca188b167c775a7101b5d767d1e71792cf762c33d6fa15a4599b5a8de7",
+      "license": "CC0-1.0",
+      "author": "Rachel Michetti, courtesy of Pikolo Espresso Bar",
+      "source": "https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/coffee.png",
+      "evidence": "https://github.com/scikit-image/scikit-image/blob/v0.25.2/skimage/data/_fetchers.py#L912"
+    },
+    {
+      "file": "grass.png",
+      "width": 512,
+      "height": 512,
+      "sha256": "b6b6022426b38936c43a4ac09635cd78af074e90f42ffa8227ac8b7452d39f89",
+      "license": "CC0-1.0",
+      "author": "linolafett; grayscale crop by scikit-image contributors",
+      "source": "https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/grass.png",
+      "evidence": "https://github.com/scikit-image/scikit-image/blob/v0.25.2/skimage/data/_fetchers.py#L470"
+    },
+    {
+      "file": "gravel.png",
+      "width": 512,
+      "height": 512,
+      "sha256": "c48615b451bf1e606fbd72c0aa9f8cc0f068ab7111ef7d93bb9b0f2586440c12",
+      "license": "CC0-1.0",
+      "author": "CC0Textures; grayscale crop by scikit-image contributors",
+      "source": "https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/gravel.png",
+      "evidence": "https://github.com/scikit-image/scikit-image/blob/v0.25.2/skimage/data/_fetchers.py#L518"
+    }
+  ]
+}

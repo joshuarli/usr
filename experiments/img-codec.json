@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "usr-img-codec",
+  "objective": "Batch the frozen four-photo corpus through img with bounded workers and reduce encode wall time at SSIMULACRA2 >= 95 within the 1.1 MB output budget.",
+  "metric": {"name": "pipeline_ms", "unit": "ms", "direction": "min", "kind": "wall_time", "source": "reported"},
+  "improvement": {"relative": 0.05},
+  "equivalence": {"relative": 0.02},
+  "samples": 7,
+  "evaluate": {
+    "command": ["python3", "-I", "experiments/img-codec/evaluate.py"],
+    "cwd": ".",
+    "timeout_seconds": 600,
+    "prepare": ["python3", "-I", "experiments/img-codec/host.py"]
+  },
+  "constraints": [
+    {"name": "min_score", "min": 95.0},
+    {"name": "total_bytes", "max": 1100000}
+  ],
+  "cases": {"expected": ["astronaut", "coffee", "grass", "gravel"]},
+  "contract": {
+    "paths": [
+      "experiments/img-codec.json",
+      "experiments/img-codec/config.json",
+      "experiments/img-codec/corpus",
+      "experiments/img-codec/evaluate.py",
+      "experiments/img-codec/host.py"
+    ]
+  }
+}

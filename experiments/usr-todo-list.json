@@ -13,5 +13,5 @@
   },
   "constraints": [{"name": "maxrss_mib", "max": 512}],
   "cases": {"expected": ["todo-list"]},
-  "contract": {"paths": ["TODO.md", "tools/bench/bench.py"]}
+  "contract": {"paths": ["TODO.md", "experiments/usr-todo-list.json", "tools/bench/bench.py"]}
 }

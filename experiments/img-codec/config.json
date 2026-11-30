@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "img_version": "0.14.0",
+  "format": "webp",
+  "score": 95,
+  "effort": "fast",
+  "max_jobs": 4,
+  "output_suffix": ".converted.webp",
+  "cases": ["astronaut", "coffee", "grass", "gravel"]
+}
