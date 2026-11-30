@@ -39,7 +39,7 @@ The definition is a committed project file:
   },
   "constraints": [{"name": "output_bytes", "max": 1048576}],
   "cases": {"expected": ["add", "list", "done"]},
-  "contract": {"paths": ["tools/todo/bench.py", "fixtures/todo.json"]}
+  "contract": {"paths": ["experiments/todo-cli.json", "tools/todo/bench.py", "fixtures/todo.json"]}
 }
 ```
 
@@ -95,11 +95,12 @@ sides therefore execute the same evaluation bytes against their own
 implementation. Protected paths must not include the implementation under test.
 
 A candidate that changes a protected path is `invalid` and does not advance the
-accepted ref. A deliberate evaluator or corpus change is made with
-`experiment baseline`, which moves the accepted ref to a committed revision and
-records the contract change. The next candidate is compared under that new
-contract. Hashing only the definition JSON is not enough, and hashing the whole
-tree would defeat the distinction.
+accepted ref. The definition file is also frozen: the working definition must
+match the accepted revision, and a candidate that changes it is rejected.
+Commit a changed definition and run `experiment baseline` to establish the new
+comparison segment; the next candidate is compared under that contract. Hashing
+only the definition JSON is not enough, and hashing the whole tree would defeat
+the distinction.
 
 External tools, the interpreter, environment variables and anything outside the
 repository are not hashed. Put every project-owned evaluation input in
@@ -112,7 +113,8 @@ repository are not hashed. Put every project-owned evaluation input in
    tree and `HEAD` are not modified. The attempt identity and pending operation
    are saved before the candidate ref or patch is published; refs are
    create-only.
-2. Verifies that the candidate does not change a frozen input.
+2. Verifies that the working definition matches the accepted revision and that
+   the candidate does not change a frozen input.
 3. Materializes the accepted revision and the candidate in separate temporary
    worktrees, then writes the accepted contract into both.
 4. Runs `prepare` once per side, then alternates accepted and candidate samples.

@@ -249,18 +249,19 @@ class ExperimentTests(unittest.TestCase):
         self.assertIn("constraint size is missing", report["error"])
         self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
 
-    def test_contract_change_is_recorded(self):
+    def test_uncommitted_definition_change_is_rejected(self):
         root = self.repository()
         self.init(root)
+        accepted = self.git(root, "rev-parse", "HEAD")
         (root / "impl.txt").write_text("80")
         changed = definition()
         changed["improvement"] = {"relative": 0.9}
         (root / "experiment.json").write_text(json.dumps(changed, indent=2) + "\n")
-        result, report = self.run_experiment(root, "modest improvement")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(report["result"], "inconclusive")
-        status = self.status(root)
-        self.assertEqual(len(status["contract_changes"]), 1)
+        result = self.command(root, "run", "--hypothesis", "modest improvement", "--json")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("definition differs from the accepted revision", result.stderr)
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+        self.assertEqual(self.status(root)["attempts"], [])
 
     def test_candidate_change_to_a_frozen_input_is_invalid(self):
         root = self.repository()
@@ -282,8 +283,11 @@ class ExperimentTests(unittest.TestCase):
         self.init(root)
         old = self.status(root)
         (root / "eval.py").write_text(EVAL + "# a deliberate evaluator change\n")
-        self.git(root, "add", "eval.py")
-        self.git(root, "commit", "-qm", "evaluator")
+        changed = definition()
+        changed["improvement"] = {"relative": 0.2}
+        (root / "experiment.json").write_text(json.dumps(changed, indent=2) + "\n")
+        self.git(root, "add", "eval.py", "experiment.json")
+        self.git(root, "commit", "-qm", "evaluator and policy")
         new_head = self.git(root, "rev-parse", "HEAD")
         result = self.command(root, "baseline", "--revision", "HEAD")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -312,11 +316,20 @@ class ExperimentTests(unittest.TestCase):
 
     def test_sigint_dies_by_signal_and_the_next_run_reconciles(self):
         root = self.repository()
-        slow = definition()
-        slow["samples"] = 1
-        slow["evaluate"]["command"] = ["python3", "-c", "import time; time.sleep(30)"]
-        slow["evaluate"]["timeout_seconds"] = 60
-        self.init(root, slow)
+        (root / "eval.py").write_text(
+            "import json, time\n"
+            "from pathlib import Path\n"
+            "if Path('slow.txt').exists():\n"
+            "    time.sleep(30)\n"
+            "print(json.dumps({'metrics': {'work': int(Path('impl.txt').read_text()) * 10, "
+            "'size': int(Path('size.txt').read_text())}, 'cases': ['a', 'b']}))\n")
+        self.git(root, "add", "eval.py")
+        self.git(root, "commit", "-qm", "slow toggle fixture")
+        value = definition()
+        value["samples"] = 1
+        value["evaluate"]["timeout_seconds"] = 60
+        self.init(root, value)
+        (root / "slow.txt").write_text("slow")
         (root / "impl.txt").write_text("50")
         environment = {**os.environ, "USR_EXPERIMENT_MEASURE_LOCK": str(SCRATCH / (root.name + ".measure.lock"))}
         process = subprocess.Popen([sys.executable, str(SCRIPT), "run", "--hypothesis", "slow attempt"],
@@ -337,8 +350,7 @@ class ExperimentTests(unittest.TestCase):
             stdout, stderr = process.communicate(timeout=10)
         self.assertEqual(process.returncode, -signal.SIGINT, stdout + stderr)
         self.assertIn("durable state is retained", stderr)
-        fixed = definition()
-        (root / "experiment.json").write_text(json.dumps(fixed, indent=2) + "\n")
+        (root / "slow.txt").unlink()
         result, report = self.run_experiment(root, "retry after interruption")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(report["result"], "better")
@@ -652,17 +664,23 @@ class ExperimentTests(unittest.TestCase):
 
     def test_interrupted_attempt_is_reconciled_before_the_next_run(self):
         root = self.repository()
+        (root / "eval.py").write_text(
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "if Path('fail.txt').exists():\n"
+            "    sys.exit(7)\n"
+            "print(json.dumps({'metrics': {'work': int(Path('impl.txt').read_text()) * 10, "
+            "'size': int(Path('size.txt').read_text())}, 'cases': ['a', 'b']}))\n")
+        self.git(root, "add", "eval.py")
+        self.git(root, "commit", "-qm", "failure toggle fixture")
         self.init(root)
-        broken = definition()
-        broken["evaluate"]["command"] = ["python3", "-c", "import sys; sys.exit(7)"]
-        (root / "experiment.json").write_text(json.dumps(broken, indent=2) + "\n")
+        (root / "fail.txt").write_text("fail")
         (root / "impl.txt").write_text("50")
         result, report = self.run_experiment(root, "first attempt fails")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(report["result"], "interrupted")
         self.assertEqual(len(self.status(root)["attempts"]), 1)
-        fixed = definition()
-        (root / "experiment.json").write_text(json.dumps(fixed, indent=2) + "\n")
+        (root / "fail.txt").unlink()
         result, report = self.run_experiment(root, "second attempt succeeds")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(report["result"], "better")

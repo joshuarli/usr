@@ -152,6 +152,24 @@ def stored_definition(root: Path, source: Path) -> str:
         return os.fspath(resolved)
 
 
+def definition_file(root: Path, source: Path) -> str | None:
+    try:
+        relative = source.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return None
+    return relative if contract_path(relative) else None
+
+
+def ensure_definition_matches(root: Path, revision: str, source: Path) -> None:
+    relative = definition_file(root, source)
+    if relative is None:
+        return
+    if git_optional(root, "rev-parse", "--verify", revision + ":" + relative) is None:
+        raise ExperimentError("experiment definition is not committed at the accepted revision; commit it and run experiment baseline --revision HEAD")
+    if git_raw(root, "show", revision + ":" + relative) != source.read_bytes():
+        raise ExperimentError("the experiment definition differs from the accepted revision; commit it and run experiment baseline --revision HEAD")
+
+
 def load_definition(path: Path) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text())
@@ -687,14 +705,15 @@ def run_owned(command: list[str], cwd: Path, env: dict[str, str], timeout: float
     except BaseException:
         stop_owned(process)
         raise
-    if process.returncode is None:
+    returncode = process.returncode
+    if returncode is None:
         stop_owned(process)
         raise Interrupted(label + " did not report an exit status", stdout, stderr)
     if group_exists(process.pid):
         _, _, leaked = stop_owned(process)
         raise Interrupted(label + " left background processes; terminated them", stdout, stderr, leaked=leaked,
                           pgid=process.pid if leaked else None) from None
-    return process.returncode, stdout, stderr
+    return int(returncode), stdout, stderr
 
 
 def execute_once(worktree: Path, definition: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
@@ -999,8 +1018,11 @@ def run(root: Path, definition: dict[str, Any], definition_source: Path, hypothe
     state_dir = experiment_state_dir(root, definition)
     state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     with lock(state_dir / "operation.lock"):
+        if state_path(state_dir).exists():
+            ensure_definition_matches(root, load_state(state_dir)["accepted"]["revision"], definition_source)
         state = initialize(root, definition, definition_source)
         reconcile(root, definition, state, state_dir)
+        ensure_definition_matches(root, state["accepted"]["revision"], definition_source)
         with lock(measurement_lock()):
             alive = [pgid for pgid in state.get("leaked_pgids", []) if group_exists(pgid)]
             require(not alive, "a previous evaluation process group is still running (pgid " +
@@ -1206,7 +1228,8 @@ def command_baseline(options: argparse.Namespace) -> int:
     contract = contract_for_revision(root, revision, definition)
     with lock(state_dir / "operation.lock"):
         state = load_state(state_dir)
-        require(not state.get("pending"), "a pending operation must be reconciled by experiment run first")
+        reconcile(root, definition, state, state_dir)
+        require(not state.get("pending"), "a pending operation must be reconciled before baselining")
         ref = state["accepted"]["ref"]
         current = git(root, "rev-parse", ref)
         if current != revision:
