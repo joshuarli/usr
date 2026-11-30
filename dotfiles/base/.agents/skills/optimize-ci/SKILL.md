@@ -50,7 +50,7 @@ These cut time and flakiness together; apply them in the repository's own test c
 
 ## Change the shape, keep the contract
 
-- **Parallelize before deleting coverage.** Bound to the runner's CPUs; pass the granted CPU set into containers on Linux (`--cpuset-cpus`).
+- **Parallelize before deleting coverage.** Bound to the runner's CPUs; pass the granted CPU set into containers on Linux (`--cpuset-cpus`). Expect sublinear speedup on CPU-bound passes: four passes on a four-vCPU runner bought about 2.3x, not 4x. Use the measured ratio to decide whether more runners (a matrix) are worth the extra minutes.
 - **Make shared setup concurrency-safe first.** A fetch helper that writes one `*.part` path races; prefetch once serially, then fan out. Same for shared caches, ports, and fixture paths.
 - **Choose in-job parallelism or a matrix by setup cost.** In-job keeps one build and one runner; a matrix buys wall time with repeated setup and more runner minutes. Prefer in-job when setup is expensive, a matrix when isolation and per-control visibility matter.
 - **Keep failure semantics.** A parallel wrapper must exit nonzero when any child fails; prove it with a stubbed failing child, not by inspection. Ensure a skipped or absent step cannot look green.
