@@ -127,15 +127,6 @@ Next: 162
 - **Fix with:** typing-audit
 - **Effort:** M
 
-### USR-160 · P2 · Remove the pi-build Intercom companions and the lisa hub service
-
-- **Area:** intercom
-- **Where:** pi-build agent-intercom companions (patches, overlays, locks, release assets); the lisa agent-intercom-hub OpenRC service; tools/pi/runtime.pin.json no longer lists companions
-- **Problem:** usr finished its half of the agent-mail migration: agent-mail mcp is registered for Claude, Codex, Pi and OpenCode, the Claude hooks call agent-mail hook, sync and uninstall retire the old Intercom launchers, installs and entries, and tools/intercom-tailnet and the companion installers are deleted. Two owner-side steps remain. The running agent-intercom-hub service on lisa still serves the retired transport, and pi-build still packs the three agent-intercom companion archives with every release, which usr ignores but which still cost build time and release size.
-- **Recommendation:** Stop and remove the lisa agent-intercom-hub service, then drop the companions from pi-build (patches, overlays, locks, release assets) under PIB-10, bump the usr pin once the archives are gone, and close the idle-delivery cross-host ticket as superseded by agent mail.
-- **Fix with:** delete
-- **Effort:** M
-
 ### USR-161 · P2 · Decide when Linux hosts' docker becomes ctrs
 
 - **Area:** ctrs
