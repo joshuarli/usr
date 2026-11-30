@@ -288,6 +288,13 @@ tailscale_ssh_enabled() {
     sudo tailscale debug prefs 2>/dev/null | grep -q '"RunSSH": true'
 }
 
+tailscale_connected() {
+    out=$(sudo tailscale status 2>/dev/null) || return 1
+    case $out in
+        *'Logged out'*|*'Tailscale is stopped'*|*'Unable to connect to the Tailscale coordination server'*) return 1 ;;
+    esac
+}
+
 step_tailscale() {
     find_brew || die "Homebrew is missing; run: setup-macos brew"
     [ -x "$(brew --prefix)/bin/tailscale" ] || die "tailscale is not installed; run: setup-macos packages"
@@ -307,6 +314,7 @@ step_tailscale() {
     if $dry; then
         printf '   would run: sudo brew services start tailscale\n'
         printf '   would run: sudo tailscale up --ssh\n'
+        printf '   would run: sudo tailscale up --ssh --force-reauth (if tailscaled is not connected)\n'
         return
     fi
 
@@ -322,6 +330,12 @@ step_tailscale() {
             [ "$tries" -lt 10 ] || die "tailscaled did not start; check: sudo brew services list"
             sleep 1
         done
+    fi
+
+    if ! tailscale_connected; then
+        info "Signing in to the tailnet; open the URL tailscale prints"
+        sudo tailscale up --ssh --force-reauth
+        tailscale_connected || die "tailscaled is not connected to the tailnet; check: sudo tailscale status"
     fi
 
     if tailscale_ssh_enabled; then
