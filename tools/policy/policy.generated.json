@@ -432,9 +432,9 @@
         "pi": "verified",
         "opencode": "manual",
         "opencode-go": "unsupported",
-        "devin": "unverified",
-        "antigravity": "unverified",
-        "copilot": "unverified",
+        "devin": "manual",
+        "antigravity": "manual",
+        "copilot": "manual",
         "fx": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported"
@@ -548,7 +548,7 @@
         "opencode-go": "unsupported",
         "devin": "verified",
         "antigravity": "verified",
-        "copilot": "unverified",
+        "copilot": "unsupported",
         "fx": "manual",
         "muse": "manual",
         "deepseek": "manual"

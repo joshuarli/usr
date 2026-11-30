@@ -68,9 +68,9 @@ An enabled switch means configuration and routing participation, not that every 
 | Pi | on | manual | verified | verified | manual | verified | verified | verified | verified | manual |
 | OpenCode | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | OpenCode Go | on | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
-| Devin | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | verified | manual |
-| Antigravity | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | verified | manual |
-| Copilot CLI | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | unverified | manual |
+| Devin | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
+| Antigravity | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
+| Copilot CLI | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | unsupported | manual |
 | FX | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | Muse | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | DeepSeek Harness | off | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
@@ -118,6 +118,24 @@ test. Run it after an OpenCode upgrade or a change to the native agent pins:
 The 2026-11-30 run used the configured free scout model, returned both fixture
 files, and recorded the expected parent and model. A pass is manual evidence;
 it does not upgrade the cell to `verified` without an automated check.
+
+### Other native delegation qualifications
+
+These paths are `manual`, not `verified`: follow the named procedure before
+relying on them, and record the observed child model and effort.
+
+- **Devin:** the 2026-11-30 live run used `swe-2-1-low` (free) and the native
+  `run_subagent` profile `usr-scout`. The main chain recorded SWE-2.1 Low, the
+  child read both fixture files, and no edits were made. Re-run the same
+  bounded prompt after a Devin upgrade or a change to the `usr-*` profiles.
+- **Antigravity:** the 2026-11-30 live attempt used `gemini-4-hydrogen-low` but
+  the account returned HTTP 429 individual quota exhausted. Follow the resolved
+  model and effort attestation in [`antigravity-native.md`](antigravity-native.md)
+  after quota returns; do not treat the configuration as evidence.
+- **Copilot CLI:** the binary is not installed on this host, so no live run was
+  possible. Follow the install, authentication, model attestation and bounded
+  native-dispatch steps in [`copilot-native.md`](copilot-native.md). Named-session
+  history recovery is `unsupported` until a reader exists.
 
 After updating `usr`, review `sh sync plan`, then use `sh sync` and `sh sync doctor` to apply and inspect home configuration.
 
