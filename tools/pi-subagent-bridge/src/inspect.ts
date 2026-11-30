@@ -2,10 +2,13 @@ import { fxChildren, fxResult } from "./fx.ts"
 import { activeWorktreeOwner, releaseWorktree } from "./worktree-lease.ts"
 import type { PiAdapter } from "./pi-adapter.ts"
 import { closeSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs"
+import { execFileSync } from "node:child_process"
 import { join } from "node:path"
+import { questionNotice, questionsForSession, type PendingQuestion } from "./pi-supervisor.ts"
 import { type ModelRef } from "./bridge.ts"
 import type { CommandResult, CommandRun } from "./command.ts"
-import { inspectionChanges, inspectionGit, laneHead, outside } from "./git.ts"
+import { inspectionChanges, inspectionGit, laneHead, outside, stateDir } from "./git.ts"
+import { ownerRecordStatus } from "./owner-record.ts"
 import type { PiSelection, RootPlan } from "./policy.ts"
 import { isRecord } from "./scope.ts"
 import {
@@ -25,7 +28,7 @@ type OrUnknown<T> = T | "unknown"
 
 type DetailedState = "running" | "queued" | "idle_or_queued" | "succeeded" | "incomplete" | "failed" | "turn_limit" | "cancelled" | "canceled" | "interrupted" | "unknown_or_interrupted" | "timed_out" | "blocked_partial_work" | "blocked_admission" | "blocked_transition" | "blocked_fallback" | "unknown"
 export type Attention = "active" | "finished" | "gone" | "needs_attention" | "unknown"
-function classifyState(state: string): Attention {
+export function attentionOf(state: string): Attention {
   const detailed = state as DetailedState
   switch (detailed) {
     case "running": case "queued": case "idle_or_queued": return "active"
@@ -35,6 +38,58 @@ function classifyState(state: string): Attention {
     case "unknown": return "unknown"
     default: { const exhaustive: never = detailed; void exhaustive; return "unknown" }
   }
+}
+
+export type ToolActivity = { pid: number; command: string; running_ms: number }
+
+type ProcessRow = { pid: number; ppid: number; running_ms: number; command: string }
+
+function elapsedMs(value: string): number | null {
+  const match = value.trim().match(/^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/)
+  if (!match) return null
+  const [, days, hours, minutes, seconds] = match
+  return (((Number(days ?? 0) * 24 + Number(hours ?? 0)) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000
+}
+
+function processRows(): ProcessRow[] | null {
+  try {
+    const output = execFileSync("ps", ["-eo", "pid=,ppid=,etime=,command="], {
+      encoding: "utf8", timeout: 1000, maxBuffer: 4_000_000,
+    })
+    const rows: ProcessRow[] = []
+    for (const line of output.split("\n")) {
+      const match = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)
+      if (!match) continue
+      const running = elapsedMs(match[3])
+      if (running === null) continue
+      rows.push({ pid: Number(match[1]), ppid: Number(match[2]), running_ms: running, command: match[4].trim() })
+    }
+    return rows
+  } catch { return null }
+}
+
+/** The oldest live descendant of a worker process. A live child is tool activity, not a stall. */
+export function processActivity(rootPid: number | null | undefined): ToolActivity | null {
+  if (!rootPid || !Number.isSafeInteger(rootPid) || rootPid <= 0) return null
+  const rows = processRows()
+  if (!rows) return null
+  const children = new Map<number, ProcessRow[]>()
+  for (const row of rows) {
+    const list = children.get(row.ppid)
+    if (list) list.push(row)
+    else children.set(row.ppid, [row])
+  }
+  let best: ProcessRow | null = null
+  const pending = [...(children.get(rootPid) ?? [])]
+  const seen = new Set<number>()
+  while (pending.length) {
+    const row = pending.pop()!
+    if (seen.has(row.pid)) continue
+    seen.add(row.pid)
+    if (!best || row.running_ms > best.running_ms) best = row
+    pending.push(...(children.get(row.pid) ?? []))
+  }
+  return best ? { pid: best.pid, command: best.command.slice(0, 160), running_ms: best.running_ms } : null
 }
 
 export type RunnerStatus = { state: string; result: CommandResult | null; stderr: string | null }
@@ -53,6 +108,8 @@ export type Observation = {
   pid: number | null
   last_activity_ms: number | null
   last_event: string
+  tool: ToolActivity | null
+  pending_questions: PendingQuestion[]
 }
 export type Claim = "met" | "not_met" | "missing"
 export type FallbackSource =
@@ -99,6 +156,8 @@ export type Snapshot = {
   pid: OrUnknown<number>
   last_activity: OrUnknown<string>
   last_event: OrUnknown<string>
+  tool: ToolActivity | null
+  pending_questions: PendingQuestion[]
   changed_paths: OrUnknown<string[]>
   out_of_scope_paths: OrUnknown<string[]>
   head_unchanged: OrUnknown<boolean>
@@ -118,6 +177,9 @@ export type Snapshot = {
   fallback_notice: OrUnknown<string | null>
   fallback_detail: OrUnknown<string | null>
   reason: string | null
+  owner_id: string | null
+  owner_generation: number | null
+  owner_active: OrUnknown<boolean>
 }
 
 export function quota(value: unknown): boolean {
@@ -214,7 +276,8 @@ function piRun(directory: string, piId: string): { pid: number | null; output?: 
   } catch { return null }
 }
 function withheld(state: string, error: string, sessionFile: string): Observation {
-  return { state, final_text: null, error, usage: null, pid: null, last_activity_ms: modifiedAt(sessionFile), last_event: "" }
+  return { state, final_text: null, error, usage: null, pid: null, last_activity_ms: modifiedAt(sessionFile), last_event: "",
+    tool: null, pending_questions: [] }
 }
 
 export async function observeExecution(s: Session, directory: string, deps: InspectionDeps): Promise<Observation> {
@@ -235,6 +298,8 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
       pid: run?.pid ?? null,
       last_activity_ms: lastActivity([run?.output, run?.errors], sessionFile),
       last_event: run?.errors ? readTail(run.errors, PI_LOG_TAIL_BYTES).trimEnd() : "",
+      tool: processActivity(run?.pid),
+      pending_questions: questionsForSession(directory, execution.session_id),
     }
   }
   const { run } = execution
@@ -246,7 +311,7 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
   return {
     state, final_text: response.result?.finalText ?? null, error, usage: response.result?.usage ?? null,
     pid: run.pid, last_activity_ms: lastActivity([run.output, run.errors], sessionFile),
-    last_event: lastToolEvent(run.output),
+    last_event: lastToolEvent(run.output), tool: processActivity(run.pid), pending_questions: [],
   }
 }
 
@@ -311,12 +376,12 @@ function routeOf(s: Session): Route {
 }
 
 function compose(s: Session, observation: Observation, blocked?: Known["blocked"], omitRunningWorktree = false): Inspection {
-  const worktree: Worktree = omitRunningWorktree && classifyState(observation.state) === "active" ? { kind: "omitted" } : readWorktree(s)
+  const worktree: Worktree = omitRunningWorktree && attentionOf(observation.state) === "active" ? { kind: "omitted" } : readWorktree(s)
   const clean = worktree.kind === "read" ? worktree.head === s.scope.base_revision && worktree.changed_paths.length === 0 : null
   const settled = blocked ?? settledState(s, observation, clean)
   const claim = acceptanceClaim(observation.final_text?.slice(-5000) ?? null)
   const stop = stopCondition(observation.final_text?.slice(-5000) ?? null, s.scope.stop_on)
-  const invalidStop = classifyState(settled.state) === "finished" && claim === "not_met" && !stop.stop_condition_valid
+  const invalidStop = attentionOf(settled.state) === "finished" && claim === "not_met" && !stop.stop_condition_valid
   return {
     observed_at: new Date().toISOString(), session: s, observation, state: invalidStop ? "incomplete" : settled.state,
     notice: invalidStop ? "stopped without a listed stop condition" : settled.notice ?? inheritedNotice(s, settled.state), route: routeOf(s), worktree,
@@ -336,6 +401,8 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 function inspectionReason(i: Inspection): string | null {
+  const question = questionNotice(i.observation.pending_questions)
+  if (question) return question
   if (i.worktree.kind === "unreadable") return i.worktree.reason
   if (i.notice === "stopped without a listed stop condition") return i.notice
   return i.observation.state === "unknown" ? describe(i.observation.error ?? "execution state is unknown") : null
@@ -345,14 +412,16 @@ export function toSnapshot(i: Inspection): Snapshot {
   const s = i.session, route = i.route, worktree = i.worktree
   const read = worktree.kind === "read" ? worktree : null
   const activity = i.observation.last_activity_ms
+  const ownerActive: OrUnknown<boolean> = s.owner ? ownerRecordStatus(stateDir(s.cwd), s.owner.owner_id).alive : "unknown"
   return {
     observed_at: i.observed_at, id: s.id, admitting_parent: s.admitting_parent ?? "unknown", title: s.title, tier: s.tier, worktree: s.cwd,
     base_revision: s.scope.base_revision, head: read?.head ?? "unknown", backend: backendOf(s),
     model: route.model, effort: route.effort,
-    execution_state: i.state, attention: classifyState(i.state), last_assistant_text: i.observation.final_text?.slice(-5000) ?? null,
+    execution_state: i.state, attention: i.observation.pending_questions.length ? "needs_attention" : attentionOf(i.state),
+    last_assistant_text: i.observation.final_text?.slice(-5000) ?? null,
     error: i.observation.error, usage: i.observation.usage,
     pid: i.observation.pid ?? "unknown", last_activity: activity === null ? "unknown" : new Date(activity).toISOString(),
-    last_event: i.observation.last_event,
+    last_event: i.observation.last_event, tool: i.observation.tool, pending_questions: i.observation.pending_questions,
     changed_paths: read?.changed_paths ?? "unknown", out_of_scope_paths: read?.out_of_scope_paths ?? "unknown",
     head_unchanged: read ? read.head === s.scope.base_revision : "unknown",
     head_on_lane: read ? laneHead(s, inspectionGit).head_on_lane : "unknown",
@@ -362,6 +431,7 @@ export function toSnapshot(i: Inspection): Snapshot {
     steers: s.steers ?? 0, steer_limit: STEER_LIMIT, pending_steer: s.pending_steer ?? null, last_steer: s.last_steer ?? null,
     fallback_reason: s.fallback_reason ?? null, fallback_notice: i.notice, fallback_detail: s.fallback_detail ?? null,
     reason: inspectionReason(i),
+    owner_id: s.owner?.owner_id ?? null, owner_generation: s.owner?.owner_generation ?? null, owner_active: ownerActive,
   }
 }
 
@@ -372,10 +442,11 @@ function unreadableSnapshot(id: string, raw: unknown, reason: string): Snapshot 
     observed_at: new Date().toISOString(), id, admitting_parent: "unknown", title: text(record.title), tier: "unknown", worktree: text(record.cwd),
     base_revision: "unknown", head: "unknown", backend: text(record.backend), model: "unknown", effort: "unknown",
     execution_state: "unknown", attention: "unknown", last_assistant_text: "unknown", error: reason, usage: "unknown", pid: "unknown",
-    last_activity: "unknown", last_event: "unknown", changed_paths: "unknown", out_of_scope_paths: "unknown",
+    last_activity: "unknown", last_event: "unknown", tool: null, pending_questions: [], changed_paths: "unknown", out_of_scope_paths: "unknown",
     head_unchanged: "unknown", head_on_lane: "unknown", commits_since_base: "unknown", acceptance_claim: "unknown", stopped_on: "unknown", stop_condition_valid: "unknown", continuations: "unknown",
     continuation_limit: TURN_LIMIT_CONTINUATIONS, attempt_extensions: "unknown", steers: "unknown", steer_limit: STEER_LIMIT, pending_steer: null, last_steer: null,
     fallback_reason: "unknown", fallback_notice: "unknown", fallback_detail: "unknown", reason,
+    owner_id: null, owner_generation: null, owner_active: "unknown",
   }
 }
 

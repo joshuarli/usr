@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createRequire } from "node:module"
 import { REQUEST, REPLY, COMPLETE, record, string, role, steerNative, unwrap, runDetails, terminal, deadlineExpiredError, dispatchParams, type Job, type Reply, type Result, type Rpc, artifactResult, executeJob, type Admission } from "./native-delegation.ts"
+import { writeAdmission } from "./pi-supervisor.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import { DEVIN_PROVIDER, devinExtensionPath, devinPreflight } from "./devin-provider.ts"
@@ -182,6 +183,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     const reply = await rpc(job.priorRunId ? "resume" : "spawn", params)
     const { runId: id, asyncDir } = runDetails(reply)
     started({ runId: id, asyncDir, sessionFile })
+    writeAdmission(job.resultPath, id, asyncDir)
     const controlPath = job.controlPath, receiptPath = job.receiptPath
     let steerTimer: NodeJS.Timeout | undefined
     const stopSteering = () => {

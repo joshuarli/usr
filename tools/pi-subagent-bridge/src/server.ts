@@ -16,8 +16,10 @@ const MAX_LINE = 100_000
 const tools = COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, description: COMMANDS[name].description, inputSchema: toolSchema(name) }))
 const execFileAsync = promisify(execFile)
 const cliPath = fileURLToPath(new URL("./cli.ts", import.meta.url))
-async function fresh(args: string[]): Promise<unknown> {
-  const { stdout } = await execFileAsync(process.execPath, ["--experimental-strip-types", cliPath, ...args], { maxBuffer: 2_000_000 })
+async function fresh(args: string[], env?: NodeJS.ProcessEnv): Promise<unknown> {
+  const { stdout } = await execFileAsync(process.execPath, ["--experimental-strip-types", cliPath, ...args], {
+    maxBuffer: 2_000_000, ...(env ? { env: { ...process.env, ...env } } : {}),
+  })
   return JSON.parse(stdout)
 }
 
@@ -30,8 +32,14 @@ export async function connect(): Promise<Bridge> {
     if (!paths.includes(path)) paths.push(path)
   }
   process.env.PATH = paths.join(":")
-  const [{ optionalPiAdapter }, { makeHybridBridge }] = await Promise.all([import("./optional-pi.ts"), import("./hybrid.ts")])
-  return makeHybridBridge(optionalPiAdapter())
+  const [{ optionalPiAdapter }, { makeHybridBridge, hybridOwnerOps }] = await Promise.all([import("./optional-pi.ts"), import("./hybrid.ts")])
+  const bridge = makeHybridBridge(optionalPiAdapter())
+  const ownerId = process.env.USR_BRIDGE_OWNER_ID?.trim()
+  const generation = Number(process.env.USR_BRIDGE_OWNER_GENERATION)
+  if (ownerId && Number.isSafeInteger(generation) && generation > 0) {
+    hybridOwnerOps(bridge)?.setOwnerResolver(() => ({ owner_id: ownerId, owner_generation: generation }))
+  }
+  return bridge
 }
 
 export function dispatch(worker: Bridge, command: Command): Promise<unknown> {
@@ -41,6 +49,8 @@ export function dispatch(worker: Bridge, command: Command): Promise<unknown> {
     case "status": return worker.status(command.cwd, command.session_id)
     case "resume": return worker.resume(command.cwd, command.session_id, command.feedback, command.extension)
     case "steer": return worker.steer(command.cwd, command.session_id, command.note)
+    case "reply": return worker.answer(command.cwd, command.session_id, command.question_id, command.message)
+    case "handoff": return worker.handoff(command.cwd, command.session_id)
     case "cancel": return worker.cancel(command.cwd, command.session_id)
   }
 }
@@ -54,7 +64,10 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
   const verifySource = load === connect
   const sourceAtStart: SourceSnapshot | undefined = verifySource ? snapshotSource() : undefined
   const manageOwner = load === connect || (options?.ownerRepos !== undefined && options.ownerRepos.length > 0)
-  let ownerManagerPromise: Promise<{ ensureRepo(dir: string): Promise<unknown>; close(): Promise<void> }> | undefined
+  let ownerManagerPromise: Promise<{
+    ensureRepo(dir: string): Promise<{ identity(): { owner_id: string; owner_generation: number } }>
+    close(): Promise<void>
+  }> | undefined
   let cached: Promise<Bridge> | undefined
   let closing = false
   const pending = new Set<Promise<void>>()
@@ -115,11 +128,16 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
         if (changed.length) throw new Error("pi-subagent-bridge source changed under this running MCP server (" + changed.join(", ") + "); restart the harness's MCP registration or use the pi-subagent-bridge CLI, then retry.")
         if (eagerOwner) await eagerOwner
         const freshCwd = isRecord(params.arguments) ? params.arguments.cwd : undefined
+        let ownerEnv: NodeJS.ProcessEnv | undefined
         if (ownerManagerPromise && typeof freshCwd === "string" && freshCwd.trim()) {
           const manager = await ownerManagerPromise
-          await Promise.resolve().then(() => manager.ensureRepo(freshCwd)).catch(() => undefined)
+          const identity = await Promise.resolve().then(() => manager.ensureRepo(freshCwd))
+            .then(endpoint => endpoint.identity()).catch(() => null)
+          if (identity) ownerEnv = {
+            USR_BRIDGE_OWNER_ID: identity.owner_id, USR_BRIDGE_OWNER_GENERATION: String(identity.owner_generation),
+          }
         }
-        const result = await fresh(["--bridge-dispatch", JSON.stringify(params)])
+        const result = await fresh(["--bridge-dispatch", JSON.stringify(params)], ownerEnv)
         write({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(result) }] } })
         return
       }

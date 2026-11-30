@@ -15,7 +15,7 @@ import { diagnoseGoModel } from "./optional-pi.ts"
 import { devinPreflight } from "./devin-provider.ts"
 import { changes, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
 import {
-  fallbackNotice, fallbackSource, inspectSession, observeExecution, quota, runnerStatus, settledState,
+  attentionOf, fallbackNotice, fallbackSource, inspectSession, observeExecution, quota, runnerStatus, settledState,
   type Inspection, type InspectionDeps, type Known,
 } from "./inspect.ts"
 import { ExhaustionStore, type ExhaustedRoute, type RouteRef } from "./exhaustion.ts"
@@ -31,6 +31,8 @@ import { ROOT_PLANS, type CliExecutor, type CliPin, type PiSelection, type RootP
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
 import { workerEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
+import { questionNotice, questionsForSession, replyToQuestion } from "./pi-supervisor.ts"
+import { ownerRecordStatus } from "./owner-record.ts"
 export type RoutedTier = BridgeTier
 export type { Scope } from "./scope.ts"
 const TERMINATION_WAIT_MS = 2000
@@ -472,7 +474,14 @@ export function makeHybridBridge(api: PiAdapter, command = {
       children_active: s.execution.kind === "process" && s.execution.executor === "fx" ? fxChildren(s.execution.run).active : [],
       changed_paths, out_of_scope_paths, head_unchanged, head_on_lane, commits_since_base,
       acceptance_claim: i.acceptance_claim, stopped_on: i.stopped_on, stop_condition_valid: i.stop_condition_valid,
-      reason: i.notice === "stopped without a listed stop condition" ? i.notice : null,
+      attention: i.observation.pending_questions.length ? "needs_attention" : attentionOf(state),
+      pending_questions: i.observation.pending_questions,
+      tool: i.observation.tool,
+      pid: i.observation.pid,
+      last_activity: i.observation.last_activity_ms === null ? null : new Date(i.observation.last_activity_ms).toISOString(),
+      last_event: i.observation.last_event,
+      reason: questionNotice(i.observation.pending_questions) ??
+        (i.notice === "stopped without a listed stop condition" ? i.notice : null),
       acceptance_blocked: !head_on_lane || out_of_scope_paths.length > 0 || i.acceptance_claim !== "met",
       continuations: s.continuations ?? 0, continuation_limit: TURN_LIMIT_CONTINUATIONS,
       attempt_extensions: (s.attempt_extensions ?? []).reduce((sum, entry) => sum + entry.added, 0),
@@ -480,6 +489,9 @@ export function makeHybridBridge(api: PiAdapter, command = {
       fallback_reason: s.fallback_reason ?? null,
       fallback_notice: i.notice,
       fallback_detail: s.fallback_detail ?? null,
+      owner_id: s.owner?.owner_id ?? null,
+      owner_generation: s.owner?.owner_generation ?? null,
+      owner_active: s.owner ? ownerRecordStatus(stateDir(s.cwd), s.owner.owner_id).alive : null,
       note: "Proof must be checked independently. Review the diff once before integration.",
     }
   }
@@ -694,6 +706,36 @@ export function makeHybridBridge(api: PiAdapter, command = {
     async steer(cwd: unknown, id: unknown, note: unknown) {
       return runSteer(cwd, id, note)
     },
+    async answer(cwd: unknown, id: unknown, questionId: unknown, message: unknown) {
+      return withSessionLock(cwd, id, async (s) => {
+        assertTargetEnabled(targetOf(s))
+        if (s.execution.kind !== "pi") throw new Error("Pending questions apply only to Pi execution")
+        const directory = stateDir(s.cwd), sessionId = s.execution.session_id
+        const question = questionsForSession(directory, sessionId).find(candidate => candidate.id === questionId)
+        if (!question) throw new Error("No pending question for this session: " + String(questionId))
+        const receipt = replyToQuestion(directory, sessionId, question.id, required(message, "message", 65536))
+        return { session_id: s.id, backend: "pi", status: "answered", ...receipt }
+      })
+    },
+    async handoff(cwd: unknown, id: unknown) {
+      return withSessionLock(cwd, id, async (s) => {
+        const directory = stateDir(s.cwd)
+        const owner = await ownerResolver?.(directory)
+        if (!owner) throw new Error("No current owner identity is available; run worker_handoff through the owning MCP server")
+        if (s.owner?.owner_id === owner.owner_id && s.owner.owner_generation === owner.owner_generation)
+          return { session_id: s.id, changed: false, owner, previous_owner: s.owner }
+        if (s.owner) {
+          const previous = ownerRecordStatus(directory, s.owner.owner_id)
+          if (previous.alive)
+            throw new Error("The recorded owner process is still running; stop it before handing off job " + s.id)
+        }
+        const previous = s.owner ?? null
+        s.owner = owner
+        save(s)
+        return { session_id: s.id, changed: true, owner, previous_owner: previous,
+          verification: previous ? "recorded owner process is gone" : "session had no owner" }
+      })
+    },
   }
   async function runResume(cwd: unknown, id: unknown, feedback: unknown, admitEffect?: OwnerEffectAdmit, extension?: { extend_attempts: number; extension_reason: string }) {
     return withSessionLock(cwd, id, async (s) => {
@@ -806,6 +848,9 @@ export function makeHybridBridge(api: PiAdapter, command = {
         throw new Error("Cannot steer changed HEAD or out-of-scope work: " + describeDrift(s))
       if (s.execution.kind === "pi") {
         const sessionId = s.execution.session_id
+        const questions = questionsForSession(stateDir(s.cwd), sessionId)
+        if (questions.length) throw new Error("Pi worker is blocked on " + questionNotice(questions) +
+          "; answer it with worker_reply " + s.cwd + " " + s.id + " " + questions[0].id + " REPLY_FILE")
         const worker = api(s.execution.selection)
         const observed = await beforeDeadline(worker.status(s.cwd, sessionId))
         const observedState = typeof observed.state === "string" ? observed.state : "unknown"

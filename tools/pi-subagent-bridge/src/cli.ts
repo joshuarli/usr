@@ -45,11 +45,15 @@ const fieldHelp: Record<string, string> = {
   TIER: "Routing tier: scout, mechanic, worker or expert. Expert admits only to the pinned Devin SWE-2.1 max lane and never falls back (required).", SCOPE_JSON_FILE: "Path to scope JSON file (required).",
   BRIEF_FILE: "Path to task brief text file (required).", SESSION_ID: "Worker session ID (required).",
   FEEDBACK_FILE: "Path to feedback text file (required).", NOTE_FILE: "Path to steering note text file (required).",
+  QUESTION_ID: "Pending question ID from worker_status.pending_questions (required).", REPLY_FILE: "Path to the explicit reply text file (required).",
 }
 const commandExamples: Record<string, string> = {
   "model-check": "model-check /work/project scout", start: "start /work/project task worker scope.json brief.txt",
   status: "status /work/project usrw_12345678-1234-1234-1234-123456789abc", resume: "resume /work/project usrw_12345678-1234-1234-1234-123456789abc feedback.txt",
-  steer: "steer /work/project usrw_12345678-1234-1234-1234-123456789abc note.txt", cancel: "cancel /work/project usrw_12345678-1234-1234-1234-123456789abc",
+  steer: "steer /work/project usrw_12345678-1234-1234-1234-123456789abc note.txt",
+  reply: "reply /work/project usrw_12345678-1234-1234-1234-123456789abc 12345678-1234-1234-1234-123456789abc reply.txt",
+  handoff: "handoff /work/project usrw_12345678-1234-1234-1234-123456789abc",
+  cancel: "cancel /work/project usrw_12345678-1234-1234-1234-123456789abc",
 }
 async function printHelp(selected?: string): Promise<void> {
   const { COMMAND_NAMES, COMMANDS, usage } = await import("./commands.ts")
@@ -58,7 +62,7 @@ async function printHelp(selected?: string): Promise<void> {
     const command = COMMANDS[name], plain = usage(name).replace("usage: pi-subagent-bridge ", "")
     const line = command.cli + "|" + command.tool + plain.slice(command.cli.length)
     entries[command.cli] = { usage: line, description: command.description,
-      details: command.fields.map(field => ({ cwd: "CWD", title: "TITLE", tier: "TIER", scope: "SCOPE_JSON_FILE", brief: "BRIEF_FILE", session_id: "SESSION_ID", feedback: "FEEDBACK_FILE", note: "NOTE_FILE" })[field]).map(label => label + "  " + fieldHelp[label]).concat(name === "resume" ? ["--extend-attempts N --reason TEXT  Add one or two reviewed attempts, with a reason."] : []), example: commandExamples[command.cli] }
+      details: command.fields.map(field => ({ cwd: "CWD", title: "TITLE", tier: "TIER", scope: "SCOPE_JSON_FILE", brief: "BRIEF_FILE", session_id: "SESSION_ID", feedback: "FEEDBACK_FILE", note: "NOTE_FILE", question_id: "QUESTION_ID", message: "REPLY_FILE" })[field]).map(label => label + "  " + fieldHelp[label]).concat(name === "resume" ? ["--extend-attempts N --reason TEXT  Add one or two reviewed attempts, with a reason."] : []), example: commandExamples[command.cli] }
   }
   const keys = selected ? Object.keys(entries).filter(key => key === selected || key.startsWith(selected + " ")) : Object.keys(entries)
   const blocks = keys.map(key => {
@@ -193,7 +197,7 @@ async function main(args: string[]): Promise<void> {
   if (op === "owner") return (await import("./owner-client.ts")).runOwnerCli(rest)
   const { COMMAND_NAMES, COMMANDS, cliArguments, decodeCommand } = await import("./commands.ts")
   const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].cli === op || COMMANDS[candidate].tool === op)
-  if (!name) throw new Error("usage: pi-subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|scope-check|inspect|watch|campaign|owner}")
+  if (!name) throw new Error("usage: pi-subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|reply|handoff|scope-check|inspect|watch|campaign|owner}")
   const command = decodeCommand(name, cliArguments(name, rest, path => readFileSync(path, "utf8")))
   const { connect, dispatch } = await import("./server.ts")
   const result = await dispatch(await connect(), command)

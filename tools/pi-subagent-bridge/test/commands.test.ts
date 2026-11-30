@@ -6,7 +6,7 @@ import { BRIDGE_TIERS } from "../src/tier-policy.ts"
 
 const scope = { base_revision: "a".repeat(40), writable_paths: ["src/"], acceptance_proof: "Run a check", attempt_limit: 1, stop_on: "Scope change" }
 const session_id = "usrw_01234567-89ab-cdef-0123-456789abcdef"
-const files: Record<string, string> = { "scope.json": JSON.stringify(scope), "brief.txt": "Do the work", "feedback.txt": "Fix it", "note.txt": "Look here" }
+const files: Record<string, string> = { "scope.json": JSON.stringify(scope), "brief.txt": "Do the work", "feedback.txt": "Fix it", "note.txt": "Look here", "reply.txt": "answer" }
 const read = (path: string) => {
   const text = files[path]
   if (text === undefined) throw new Error("no such file: " + path)
@@ -20,6 +20,9 @@ test("every command decodes once into its typed shape", () => {
   assert.deepEqual(decodeCommand("status", { cwd: "/w", session_id }), { name: "status", cwd: "/w", session_id })
   assert.deepEqual(decodeCommand("resume", { cwd: "/w", session_id, feedback: "f" }), { name: "resume", cwd: "/w", session_id, feedback: "f" })
   assert.deepEqual(decodeCommand("steer", { cwd: "/w", session_id, note: "n" }), { name: "steer", cwd: "/w", session_id, note: "n" })
+  assert.deepEqual(decodeCommand("reply", { cwd: "/w", session_id, question_id: "q", message: "answer" }),
+    { name: "reply", cwd: "/w", session_id, question_id: "q", message: "answer" })
+  assert.deepEqual(decodeCommand("handoff", { cwd: "/w", session_id }), { name: "handoff", cwd: "/w", session_id })
   assert.deepEqual(decodeCommand("cancel", { cwd: "/w", session_id }), { name: "cancel", cwd: "/w", session_id })
 })
 
@@ -53,7 +56,7 @@ test("malformed arguments are refused before any value reaches the bridge", () =
 
 test("MCP input schemas are derived from the shared field list", () => {
   assert.deepEqual(COMMAND_NAMES.map(name => COMMANDS[name].tool),
-    ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_cancel"])
+    ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"])
   const start = toolSchema("start")
   assert.deepEqual(Object.keys(start.properties), ["cwd", "title", "tier", "scope", "brief"])
   assert.deepEqual(start.required, ["cwd", "title", "tier", "scope", "brief"])
@@ -63,7 +66,7 @@ test("MCP input schemas are derived from the shared field list", () => {
   assert.match(COMMANDS.start.description, /scout: pi then codex; mechanic: pi then codex; worker: pi then codex; expert: pi, no fallback\)/)
   assert.deepEqual(toolSchema("steer").required, ["cwd", "session_id", "note"])
   for (const name of COMMAND_NAMES) {
-    const sample = { cwd: "/w", title: "t", tier: "scout", scope: { ...scope, writable_paths: [] }, brief: "b", session_id, feedback: "f", note: "n" }
+    const sample = { cwd: "/w", title: "t", tier: "scout", scope: { ...scope, writable_paths: [] }, brief: "b", session_id, feedback: "f", note: "n", question_id: "q", message: "answer" }
     const args = Object.fromEntries(toolSchema(name).required.map(field => [field, sample[field]]))
     assert.equal(decodeCommand(name, args).name, name)
   }
@@ -74,6 +77,9 @@ test("CLI arguments become the same named arguments, reading file-valued ones", 
     decodeCommand("start", { cwd: "/w", title: "t", tier: "worker", scope, brief: "Do the work" }))
   assert.deepEqual(cliArguments("resume", ["/w", session_id, "feedback.txt"], read), { cwd: "/w", session_id, feedback: "Fix it" })
   assert.deepEqual(cliArguments("steer", ["/w", session_id, "note.txt"], read), { cwd: "/w", session_id, note: "Look here" })
+  assert.deepEqual(cliArguments("reply", ["/w", session_id, "q", "reply.txt"], read),
+    { cwd: "/w", session_id, question_id: "q", message: "answer" })
+  assert.deepEqual(cliArguments("handoff", ["/w", session_id], read), { cwd: "/w", session_id })
   assert.deepEqual(cliArguments("status", ["/w", session_id], read), { cwd: "/w", session_id })
   assert.equal(usage("start"), "usage: pi-subagent-bridge start CWD TITLE TIER SCOPE_JSON_FILE BRIEF_FILE")
   assert.equal(usage("model_check"), "usage: pi-subagent-bridge model-check CWD TIER")
@@ -96,8 +102,8 @@ test("attempt extensions require a bounded count and a reason", () => {
 })
 
 test("string field bounds agree between schema and decoder", () => {
-  const sample = { cwd: "/w", title: "t", tier: "worker", scope, brief: "b", session_id, feedback: "f", note: "n" }
-  for (const [name, field, max] of [["start", "cwd", 32000], ["model_check", "tier", 8], ["start", "title", 100], ["start", "brief", 32000], ["status", "session_id", 64], ["resume", "feedback", 32000], ["steer", "note", 32000]] as const) {
+  const sample = { cwd: "/w", title: "t", tier: "worker", scope, brief: "b", session_id, feedback: "f", note: "n", question_id: "q", message: "answer" }
+  for (const [name, field, max] of [["start", "cwd", 32000], ["model_check", "tier", 8], ["start", "title", 100], ["start", "brief", 32000], ["status", "session_id", 64], ["resume", "feedback", 32000], ["steer", "note", 32000], ["reply", "question_id", 128], ["reply", "message", 65536]] as const) {
     const args = Object.fromEntries(toolSchema(name).required.map(key => [key, sample[key]]))
     const schema = toolSchema(name).properties[field] as { minLength?: number; maxLength?: number }
     assert.throws(() => decodeCommand(name, { ...args, [field]: "" }), field)

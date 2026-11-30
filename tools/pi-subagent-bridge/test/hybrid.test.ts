@@ -18,6 +18,7 @@ import { ROOT_PLANS, type CliPin, type RootPlan } from "../src/policy.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 import type { OpenCodePort } from "../src/bridge.ts"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
+import { supervisorTempRoot, writeAdmission } from "../src/pi-supervisor.ts"
 import { commandResult, processStartTime, type CommandRun } from "../src/command.ts"
 
 const git = (cwd: string, ...args: string[]) =>
@@ -941,6 +942,79 @@ test("worker_steer on the Pi backend forwards the note through the native steer 
     const status = await bridge.status(f.cwd, task.session_id)
     assert.equal(status.steers, 1)
     assert.equal(status.steer_limit, STEER_LIMIT)
+  } finally { f.close() }
+})
+
+test("status exposes a Pi supervisor question and the shared reply operation unblocks it", async () => {
+  const f = fixture(), previousRoot = process.env.PI_SUBAGENTS_TEMP_ROOT
+  try {
+    const m = fake(f.cwd)
+    m.noCommand()
+    m.setPiState("running")
+    process.env.PI_SUBAGENTS_TEMP_ROOT = join(f.root, "pi-temp")
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    assert.equal(task.backend, "pi")
+    const directory = readStateDir(f.cwd)
+    const output = join(directory, "question.result.json")
+    writeFileSync(join(directory, "ses_fixture.pi.json"), JSON.stringify({ run: { pid: 2 ** 22 + 17, output, errors: output + ".stderr" } }))
+    writeAdmission(output, "run_question", null)
+    const questionId = "5f0d3b3e-5f9a-4d8d-8a3e-1f4a8b5c9d01"
+    const channel = join(supervisorTempRoot(), "supervisor-channels", "run_question-worker-0")
+    mkdirSync(join(channel, "requests"), { recursive: true })
+    mkdirSync(join(channel, "replies"), { recursive: true })
+    writeFileSync(join(channel, "requests", questionId + ".json"), JSON.stringify({
+      type: "subagent.supervisor.request", id: questionId, createdAt: Date.now(), expiresAt: Date.now() + 60_000,
+      reason: "need_decision", message: "Choose the migration order.", expectsReply: true,
+    }))
+
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(status.attention, "needs_attention")
+    assert.deepEqual(status.pending_questions.map(question => [question.id, question.reason, question.body]),
+      [[questionId, "need_decision", "Choose the migration order."]])
+    assert.match(status.reason ?? "", /Worker question/)
+    await assert.rejects(bridge.steer(f.cwd, task.session_id, "keep going"), /worker_reply/)
+    const answered = await bridge.answer(f.cwd, task.session_id, questionId, "Apply after the schema change.")
+    assert.equal(answered.status, "answered")
+    const after = await bridge.status(f.cwd, task.session_id)
+    assert.deepEqual(after.pending_questions, [])
+    assert.equal(after.attention, "active")
+  } finally {
+    if (previousRoot === undefined) delete process.env.PI_SUBAGENTS_TEMP_ROOT
+    else process.env.PI_SUBAGENTS_TEMP_ROOT = previousRoot
+    f.close()
+  }
+})
+
+test("worker_handoff rebinds a job only after its recorded owner process is gone", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.noCommand()
+    m.setPiState("running")
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const ops = hybridOwnerOps(bridge)
+    assert.ok(ops)
+    const first = { owner_id: "11111111-1111-4111-8111-111111111111", owner_generation: 1 }
+    const second = { owner_id: "22222222-2222-4222-8222-222222222222", owner_generation: 2 }
+    ops.setOwnerResolver(() => first)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    const directory = readStateDir(f.cwd), ownerDir = join(directory, "owner")
+    mkdirSync(ownerDir, { recursive: true })
+    const record = join(ownerDir, first.owner_id + ".json")
+    writeFileSync(record, JSON.stringify({ owner_id: first.owner_id, owner_generation: 1, pid: process.pid }))
+    ops.setOwnerResolver(() => second)
+    await assert.rejects(bridge.handoff(f.cwd, task.session_id), /still running/)
+    rmSync(record)
+    const handed = await bridge.handoff(f.cwd, task.session_id)
+    assert.equal(handed.changed, true)
+    assert.deepEqual(handed.owner, second)
+    assert.deepEqual(handed.previous_owner, first)
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(status.owner_id, second.owner_id)
+    assert.equal(status.owner_generation, 2)
+    const again = await bridge.handoff(f.cwd, task.session_id)
+    assert.equal(again.changed, false)
   } finally { f.close() }
 })
 

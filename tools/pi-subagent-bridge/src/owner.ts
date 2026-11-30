@@ -4,6 +4,7 @@ import {
 } from "node:fs"
 import { createServer, type Server, type Socket } from "node:net"
 import { basename, dirname, join, resolve } from "node:path"
+import { processStartTime } from "./command.ts"
 import { git, readStateDir, stateDir } from "./git.ts"
 import { OwnerPrecheckError, hybridOwnerOps, type HybridOwnerOps } from "./hybrid.ts"
 import { inspectSession, toSnapshot, type Inspection, type InspectionDeps } from "./inspect.ts"
@@ -26,6 +27,7 @@ export type OwnerDiscovery = {
   readonly owner_id: string
   readonly owner_generation: number
   readonly pid: number
+  readonly proc_start: string | null
   readonly socket: string
   readonly capabilities: readonly OwnerCapability[]
 }
@@ -175,9 +177,8 @@ export function deriveRunId(session: Session, stateDirectory: string): string {
   return "run_" + createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 32)
 }
 
-export function ownerDirectoryFor(stateDirectory: string): string {
-  return join(stateDirectory, "owner")
-}
+import { ownerDirectoryFor } from "./owner-record.ts"
+export { ownerDirectoryFor }
 
 function ensurePrivateDir(dir: string): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -508,6 +509,7 @@ export class RepoOwnerEndpoint {
       owner_id: this.ownerId,
       owner_generation: this.ownerGeneration,
       pid: process.pid,
+      proc_start: processStartTime(process.pid),
       socket: this.socketPath,
       capabilities: [...OWNER_CAPABILITIES],
     }

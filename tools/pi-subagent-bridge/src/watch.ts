@@ -40,7 +40,7 @@ export async function watchSession(
   if (!isSessionId(id)) return refuse("not a worker session ID")
   let directory: string
   try { directory = readStateDir(path) } catch { return refuse("not a Git repository: " + path) }
-  let previousActivity: string | undefined, delay = pollMs
+  let previousActivity: string | undefined, delay = pollMs, lastToolNotice = ""
   for (;;) {
     const snapshot = await inspectStored(directory, id, deps, { omitRunningWorktree: true, settleLease: true })
     const state = snapshot.execution_state
@@ -59,9 +59,18 @@ export async function watchSession(
     const activity = activityMs(snapshot)
     if (activity !== null) {
       const quietSeconds = Math.max(0, Math.floor((clock.now() - activity) / 1000))
+      const tool = snapshot.tool
       if (quietSeconds >= options.idleMinutes * 60) {
-        stdout("stalled: no executor output for " + Math.floor(quietSeconds / 60) + " min; last event: " + snapshot.last_event + "\n")
-        return EXIT_STALLED
+        if (tool) {
+          const key = tool.pid + ":" + tool.command
+          if (key !== lastToolNotice) {
+            lastToolNotice = key
+            stdout("tool running for " + Math.floor(tool.running_ms / 60_000) + " min (pid " + tool.pid + "): " + tool.command + "\n")
+          }
+        } else {
+          stdout("stalled: no executor output for " + Math.floor(quietSeconds / 60) + " min; last event: " + snapshot.last_event + "\n")
+          return EXIT_STALLED
+        }
       }
     }
     const activityKey = snapshot.last_activity + "\n" + snapshot.last_event

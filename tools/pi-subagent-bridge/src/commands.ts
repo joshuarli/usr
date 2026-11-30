@@ -8,11 +8,13 @@ export type Command =
   | { readonly name: "status"; readonly cwd: string; readonly session_id: string }
   | { readonly name: "resume"; readonly cwd: string; readonly session_id: string; readonly feedback: string; readonly extension?: { extend_attempts: number; extension_reason: string } }
   | { readonly name: "steer"; readonly cwd: string; readonly session_id: string; readonly note: string }
+  | { readonly name: "reply"; readonly cwd: string; readonly session_id: string; readonly question_id: string; readonly message: string }
+  | { readonly name: "handoff"; readonly cwd: string; readonly session_id: string }
   | { readonly name: "cancel"; readonly cwd: string; readonly session_id: string }
 export type CommandName = Command["name"]
-export const COMMAND_NAMES = ["model_check", "start", "status", "resume", "steer", "cancel"] as const satisfies readonly CommandName[]
+export const COMMAND_NAMES = ["model_check", "start", "status", "resume", "steer", "reply", "handoff", "cancel"] as const satisfies readonly CommandName[]
 
-type Field = "cwd" | "title" | "tier" | "scope" | "brief" | "session_id" | "feedback" | "note"
+type Field = "cwd" | "title" | "tier" | "scope" | "brief" | "session_id" | "feedback" | "note" | "question_id" | "message"
 function textField(label: string, name: string, maxLength: number, description?: string, file?: "text") {
   const minLength = 1
   return { label, file, schema: { type: "string", minLength, maxLength, ...(description ? { description } : {}) },
@@ -28,6 +30,8 @@ const FIELDS = {
   session_id: textField("SESSION_ID", "session_id", 64, "usrw_ session ID returned by worker_start; never guess another session."),
   feedback: textField("FEEDBACK_FILE", "feedback", 32000, undefined, "text"),
   note: textField("NOTE_FILE", "note", 32000, undefined, "text"),
+  question_id: textField("QUESTION_ID", "question_id", 128, "Pending question ID from worker_status.pending_questions; never guess."),
+  message: textField("REPLY_FILE", "message", 65536, "Explicit answer to the worker's pending question", "text"),
 } satisfies Record<Field, { readonly schema: object; readonly label: string; readonly file?: "text" | "json"; readonly decode?: (value: unknown) => unknown }>
 
 const routingSummary = BRIDGE_TIERS.map(name => {
@@ -48,7 +52,7 @@ export const COMMANDS: Record<CommandName, {
   },
   status: {
     tool: "worker_status", cli: "status", fields: ["cwd", "session_id"],
-    description: "Observe actual backend/model, claimed proof, changed/out-of-scope paths, and HEAD. Reports continuations used against the continuation cap and steers used against the steer cap. A run that ends without a final `ACCEPTANCE: met` line reports state incomplete and acceptance_blocked. A process run whose recorded process is gone without a terminal receipt or whose PID identity changed is interrupted. A run that reaches its wall-clock deadline reports state timed_out with the partial output, distinct from a provider failure. run_deadline_ms and run_step_limit show the effective budgets (null when unbounded or unrecorded). A timed-out or cancelled supervised run whose termination the supervisor verified can be resumed in the same native session with worker_resume. When fallback_reason is set, fallback_notice identifies the switch. The original provider message is kept in fallback_detail for diagnosis; error is null once the fallback has safely taken over.",
+    description: "Observe actual backend/model, claimed proof, changed/out-of-scope paths, and HEAD. Reports continuations used against the continuation cap and steers used against the steer cap. A run that ends without a final `ACCEPTANCE: met` line reports state incomplete and acceptance_blocked. A process run whose recorded process is gone without a terminal receipt or whose PID identity changed is interrupted. A run that reaches its wall-clock deadline reports state timed_out with the partial output, distinct from a provider failure. run_deadline_ms and run_step_limit show the effective budgets (null when unbounded or unrecorded). A timed-out or cancelled supervised run whose termination the supervisor verified can be resumed in the same native session with worker_resume. When fallback_reason is set, fallback_notice identifies the switch. The original provider message is kept in fallback_detail for diagnosis; error is null once the fallback has safely taken over. `pending_questions` lists blocking worker questions with their IDs, and `tool` reports a live descendant command with its age; a live tool call is activity, not a stall.",
   },
   resume: {
     tool: "worker_resume", cli: "resume", fields: ["cwd", "session_id", "feedback"],
@@ -56,7 +60,15 @@ export const COMMANDS: Record<CommandName, {
   },
   steer: {
     tool: "worker_steer", cli: "steer", fields: ["cwd", "session_id", "note"],
-    description: "Parent ONLY: redirect a RUNNING worker in the same scope and write boundaries. RPC workers receive the note directly. Process workers are interrupted, termination is proven, and the same session resumes with the note; attempts are unchanged and a separate steer cap applies. A finished session is refused; use worker_resume.",
+    description: "Parent ONLY: redirect a RUNNING worker in the same scope and write boundaries. RPC workers receive the note directly. Process workers are interrupted, termination is proven, and the same session resumes with the note; attempts are unchanged and a separate steer cap applies. A finished session is refused; use worker_resume. A worker blocked on a pending question must be answered with worker_reply instead.",
+  },
+  reply: {
+    tool: "worker_reply", cli: "reply", fields: ["cwd", "session_id", "question_id", "message"],
+    description: "Parent ONLY: answer one pending worker question reported by worker_status.pending_questions. Writes the explicit reply to the worker's native supervisor channel and leaves the run in the same scope; it does not count as a steer.",
+  },
+  handoff: {
+    tool: "worker_handoff", cli: "handoff", fields: ["cwd", "session_id"],
+    description: "Parent ONLY: rebind a persisted job to the current owner generation after the original MCP client restarted or the harness changed. Refuses while the recorded owner process still runs. Job ID, worktree lease, process identity and command receipts are unchanged.",
   },
   cancel: {
     tool: "worker_cancel", cli: "cancel", fields: ["cwd", "session_id"],
@@ -114,6 +126,10 @@ export function decodeCommand(name: CommandName, args: unknown): Command {
     }
     case "steer":
       return { name, cwd: dir, session_id: FIELDS.session_id.decode(args.session_id), note: FIELDS.note.decode(args.note) }
+    case "reply":
+      return { name, cwd: dir, session_id: FIELDS.session_id.decode(args.session_id),
+        question_id: FIELDS.question_id.decode(args.question_id), message: FIELDS.message.decode(args.message) }
+    case "handoff": return { name, cwd: dir, session_id: FIELDS.session_id.decode(args.session_id) }
     case "cancel": return { name, cwd: dir, session_id: FIELDS.session_id.decode(args.session_id) }
   }
 }
