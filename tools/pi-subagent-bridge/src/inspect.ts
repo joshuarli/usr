@@ -313,7 +313,7 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
   if (s.cancel_requested && (state === "failed" || state === "interrupted")) { state = "cancelled"; error = null }
   return {
     state, final_text: response.result?.finalText ?? null, error,
-    usage: usageRecord(response.result?.usage ?? null, run.started_at ?? null, new Date().toISOString()),
+    usage: usageRecord(response.result?.usage ?? null, run.started_at, new Date().toISOString()),
     pid: run.pid, last_activity_ms: lastActivity([run.output, run.errors], sessionFile),
     last_event: lastToolEvent(run.output), tool: processActivity(run.pid), pending_questions: [],
   }
