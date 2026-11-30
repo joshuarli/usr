@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 165
+Next: 170
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -100,15 +100,6 @@ Next: 165
 - **Fix with:** lifecycle-concurrency
 - **Effort:** S
 
-### USR-148 · P2 · Bridge cannot surface or answer a Pi worker's supervisor ask
-
-- **Area:** pi-subagent-bridge · pi
-- **Where:** tools/pi-subagent-bridge/src (worker_status, worker_steer); pi-subagents supervisor ask RPC
-- **Problem:** A Devin worker (session usrw_4dc92e04…, 2026-11-25) raised a `need_decision` supervisor ask. `worker_status` kept reporting state running with attention null and no pending-ask field, and `worker_steer` failed with 'blocked on a pending supervisor ask… Reply explicitly: subagent_supervisor(...)', a Pi-internal tool that bridge parents (Claude Code, Codex) cannot call. The parent can only find the question by grepping the Pi session JSONL under .work/worker-bridge/pi-sessions/ and must cancel the worker to proceed.
-- **Recommendation:** Report pending asks in worker_status (attention needs_attention, the ask id, reason and body) and add a parent-only `worker_reply` MCP tool and CLI command that forwards to the supervisor reply RPC, with a test that a blocked fixture run resumes after the reply.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-155 · P2 · aarch64 VM journey cannot log in on tty1 because QEMU sendkey input never arrives
 
 - **Area:** Alpine VM test
@@ -127,14 +118,50 @@ Next: 165
 - **Fix with:** typing-audit
 - **Effort:** M
 
-### USR-164 · P2 · Bridge watch reports a Pi worker stalled while it runs a long tool call
+### USR-165 · P2 · resume-session leaves vendor transcript parsing and lineage to each model
 
-- **Area:** pi-subagent-bridge
-- **Where:** tools/pi-subagent-bridge watch idle detection; Pi SDK worker event stream
-- **Problem:** On 2026-11-30 two ctrs D29 Pi workers (deepseek-v4.1-flash via OpenCode Go) were reported 'stalled: no executor output for 45 min' while the second was demonstrably working: its process had a live child running a background cargo test script and polling with sleep 180. The executor emits no events during a tool call, so idle time measures tool duration, not liveness. The parent cancelled the first worker on that signal, its steer was never delivered, and a resume then left the session in blocked_admission, costing the lane its context.
-- **Recommendation:** Count a running tool call (a live child process of the worker, or an open tool-call event) as activity in watch and inspect, report the running command and its age instead of 'stalled', and only call a worker stalled when it has no live tool call and no output past the threshold.
-- **Fix with:** watch/inspect liveness
-- **Effort:** S
+- **Area:** resume-session · session extraction
+- **Where:** dotfiles/base/.agents/skills/resume-session/references/locate.md; tools/skills/usage.py:81
+- **Problem:** The recovery reference asks the model to interpret Claude, Codex, OpenCode, Devin, Pi and Antigravity JSONL, SQLite and compressed formats. Parsing, exact-ID verification, committed-history boundaries, lineage and malformed-data handling therefore vary per recovery session. The usage.py readers are lossy analytics donors, not a stable extraction contract.
+- **Recommendation:** Add a read-only session-inspect/export CLI backed by tested readers that return source identity, exact ID, workspace, ordered events, lineage, committed extent and explicit unknowns. Build the existing Markdown handoff from that normalized record and keep native transcript paths as evidence. Start with the harnesses used for active recovery and reuse usage.py format knowledge without inheriting its analytics loss.
+- **Fix with:** reference-parity
+- **Effort:** L
+
+### USR-166 · P2 · Bridge usage is backend-shaped and cannot be compared across routes
+
+- **Area:** pi-subagent-bridge · accounting
+- **Where:** tools/pi-subagent-bridge/src/inspect.ts:48; src/command.ts:13; src/native-delegation.ts:18
+- **Problem:** worker_status exposes usage as unknown for process runners while Pi constructs its own token and cost object. Reported and estimated cost are not distinguished, and token categories differ by backend, so per-attempt accounting and cross-route comparison are unreliable.
+- **Recommendation:** Define one typed usage record containing wall duration, optional token categories, reported versus estimated cost and provenance. Preserve the native evidence beside the normalized fields, keep missing values unknown, and expose the record in worker_status and experiment attempt records.
+- **Fix with:** single-source-of-truth
+- **Effort:** M
+
+### USR-167 · P2 · Harness switches do not say which lifecycle capabilities were demonstrated
+
+- **Area:** harnesses · capability qualification
+- **Where:** harnesses.json; docs/agent-setup.md; tools/policy/generate.ts; tools/sync/doctor
+- **Problem:** An enabled switch means configuration and routing participation, not that pending-question reply, tool activity, owner handoff, mail wakeup or history recovery were exercised on that harness. The supported matrix is prose, so a new harness can inherit claims it never proved.
+- **Recommendation:** Add a typed capability inventory with verified, manual, unverified and unsupported statuses per harness and lifecycle operation. Render the docs and the relevant sync doctor rows from it. Mark verified only from a named conformance check, never from configuration presence.
+- **Fix with:** reference-parity
+- **Effort:** M
+
+### USR-168 · P2 · Experiment runner has no noisy codec consumer
+
+- **Area:** Experiment runner · codec campaign
+- **Where:** tools/experiment/; experiments/usr-todo-list.json; tools/bench/bench.py
+- **Problem:** The runner is proven on the usr todo fixture only. It has no img workload with a frozen corpus, quality evaluator, output-size bound and encoding-time metric, so the alternating measurement, constraint and retained-candidate design has not met a noisy real optimization problem.
+- **Recommendation:** Add one img experiment definition with a pinned reference codec configuration, per-image results, a declared quality and size constraint, an explicit sampling budget and a quiet-host requirement. Use it for the next encoding or compression campaign and record whether the accepted experiment reference advances.
+- **Fix with:** refactor-benchmarks
+- **Effort:** M
+
+### USR-169 · P2 · Only Claude consumes mail channel notifications
+
+- **Area:** agent-mail · harness delivery
+- **Where:** tools/mail/mail.py:515; docs/mail.md; dotfiles/base/.codex/config.toml; dotfiles/base/.pi/agent/mcp.json
+- **Problem:** Registering the same MCP server gives every configured harness callable mail tools, but only Claude processes claude/channel notifications. Other harnesses have a documented pending poll and no automatic turn-boundary invocation, so a message can sit unread until the agent chooses to poll.
+- **Recommendation:** Add a shared mail check operation with JSON and meaningful exit status, wire it to each harness's supported turn or stop hook where one exists, and otherwise state the explicit polling step in that harness contract. Add a conformance check proving the wakeup path, and keep AGENT_MAIL_SESSION explicit at harness boundaries that rename their process.
+- **Fix with:** single-source-of-truth
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -224,15 +251,6 @@ Next: 165
 - **Problem:** The session lock directory records no holder. On EEXIST any caller that sees a pending_steer with a dead caller_pid deletes the lock and enters, while the live process reconciling that steer may still hold it, and runResume and runCancel never clear pending_steer; two processes can then run fallback or launch concurrently, and the first holder's finally deletes the second's lock. Conversely, a crash while holding the lock without a pending steer wedges status, resume and cancel with transition in progress, and no recovery is documented. Proven by code trace, not executed.
 - **Recommendation:** Write the holder pid and process start time into the lock and take it over only when that holder is proven dead. Acceptance: a test with a live holder and a dead pending-steer caller refuses the second caller, and a dead-holder lock is recovered.
 - **Fix with:** lifecycle-concurrency
-- **Effort:** M
-
-### USR-108 · P3 · Admissions through a running MCP server lose their owner after any source edit
-
-- **Area:** pi-subagent-bridge · owner protocol
-- **Where:** tools/pi-subagent-bridge/src/server.ts:110, 120, 132; src/cli.ts:124; src/hybrid.ts:480, 502; src/source-manifest.ts; README.md:197
-- **Problem:** When bridge sources change by mtime, the server dispatches to a fresh cli.ts --bridge-dispatch process that connects without an OwnerManager, so ownerResolver is undefined and new worker_start sessions are unowned; agentctl cannot observe or control them. The server runs straight from the checkout, so any edit, checkout or rebase triggers this. ensureRepo errors are swallowed at server.ts:120 and 132, and a stale generation.lock has the same silent effect. test/server.test.ts:42 checks only schemas. Proven by code trace.
-- **Recommendation:** Pass the server's owner identity to the fresh dispatch, or refuse start in fresh-dispatch mode with the restart message; report owner endpoint failure in the admission result. Acceptance: a server test edits hybrid.ts, calls worker_start, and the record's owner equals the server identity.
-- **Fix with:** api-surface-and-module-boundaries
 - **Effort:** M
 
 ### USR-109 · P3 · Pi runs record no process identity and only their starter can cancel them
