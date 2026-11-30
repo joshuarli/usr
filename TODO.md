@@ -118,15 +118,6 @@ Next: 170
 - **Fix with:** typing-audit
 - **Effort:** M
 
-### USR-168 · P2 · Experiment runner has no noisy codec consumer
-
-- **Area:** Experiment runner · codec campaign
-- **Where:** tools/experiment/; experiments/usr-todo-list.json; tools/bench/bench.py
-- **Problem:** The runner is proven on the usr todo fixture only. It has no img workload with a frozen corpus, quality evaluator, output-size bound and encoding-time metric, so the alternating measurement, constraint and retained-candidate design has not met a noisy real optimization problem.
-- **Recommendation:** Add one img experiment definition with a pinned reference codec configuration, per-image results, a declared quality and size constraint, an explicit sampling budget and a quiet-host requirement. Use it for the next encoding or compression campaign and record whether the accepted experiment reference advances.
-- **Fix with:** refactor-benchmarks
-- **Effort:** M
-
 ### USR-169 · P2 · Only Claude consumes mail channel notifications
 
 - **Area:** agent-mail · harness delivery
