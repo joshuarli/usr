@@ -5,7 +5,7 @@ import {
   PI_MODEL_ALLOWLIST, TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
 } from "./tier-policy.ts"
 import { HARNESS_SWITCHES, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
-import { CAPABILITIES } from "../../policy/capabilities.ts"
+import { CAPABILITIES } from "./capabilities.ts"
 
 export type { Effort } from "./tier-policy.ts"
 export type Executor = "codex" | "command-code" | "pi" | "fx"

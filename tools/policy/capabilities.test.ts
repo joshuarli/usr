@@ -4,7 +4,7 @@ import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { HARNESS_IDS, HARNESS_LABELS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
-import { CAPABILITIES, CAPABILITY_STATUSES, capabilityEvidenceTable, capabilityGaps, capabilityTable } from "./capabilities.ts"
+import { CAPABILITIES, CAPABILITY_STATUSES, capabilityEvidenceTable, capabilityGaps, capabilityTable } from "../pi-subagent-bridge/src/capabilities.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const ALL_ENABLED = Object.fromEntries(HARNESS_IDS.map(id => [id, true])) as HarnessSwitches

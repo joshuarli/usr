@@ -1,4 +1,4 @@
-import { HARNESS_IDS, HARNESS_LABELS, type HarnessId, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
+import { HARNESS_IDS, HARNESS_LABELS, type HarnessId, type HarnessSwitches } from "./harnesses.ts"
 
 export const CAPABILITY_STATUSES = ["verified", "manual", "unverified", "unsupported"] as const
 export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number]
