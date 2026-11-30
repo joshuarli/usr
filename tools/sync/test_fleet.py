@@ -281,6 +281,15 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(healthy(tally, unhealthy_for("plan")))
         self.assertTrue(healthy({"conflict": 0, "apply": 0, "check": 0, "current": 3}, UNHEALTHY))
 
+    def test_warning_rows_are_visible_but_doctor_stays_healthy(self):
+        lines = [TaskLine("desktop:permissions", "warn", "accessibility not granted — run agent-desktop permissions --guide")]
+        self.assertTrue(healthy(counts(lines, PLAN_STATES), unhealthy_for("doctor")))
+        out = io.StringIO()
+        render("doctor", "h", lines, False, out)
+        text = out.getvalue()
+        self.assertIn("desktop:permissions", text)
+        self.assertIn("1 warning", text)
+
     def test_applied_tasks_are_hidden_by_default(self):
         out = io.StringIO()
         render("apply", "h", [TaskLine("tool:uv", "applied", "installed"),

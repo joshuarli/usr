@@ -8,7 +8,7 @@ Run `sh sync plan` to preview the dependency graph, link repairs, and local inst
 
 `sh sync doctor` inspects task postconditions and retains the platform-specific environment diagnostics without changing managed files or host settings. It reuses `sync plan` to report missing, conflicting, or obsolete layer links, checks ownership records and default `sync tools` launchers (`sh sync list`), verifies shared agent entry points, and checks Homebrew bundle state on macOS or the installed Unbound configuration on Alpine. It may create temporary scratch files, which it removes. It performs no installation, package upgrade or sudo operation; on machines where `agy` is installed it makes one read-only `agy models` request to determine Antigravity login state, and every other login probe is local; a nonzero exit means at least one problem was detected. Use `sh sync plan` to see exact link repairs before applying anything.
 
-`sh sync plan`, `doctor`, `links`, `tools` and `apply` print one row per task that needs attention (`apply`, `conflict`, `failed`, `blocked`, plus `tolerated` and `login` when they occur), with link changes indented under `links`, and end with a one-line summary such as `✓ 7 applied · 39 up to date` or `✗ 1 conflict · 2 to apply · 39 up to date`. Successful `applied`, `current` and `check` tasks are left out by default; add `--show-all` to list every task, or `--json` for one machine-readable object (`schema: 1`, `command`, `host`, `tasks[]` with `name`/`state`/`detail`, `counts`). The installer prints no per-tool install lines by default; set `SYNC_VERBOSE=1` to show them. Color is used only on a terminal and honours `NO_COLOR`.
+`sh sync plan`, `doctor`, `links`, `tools` and `apply` print one row per task that needs attention (`apply`, `conflict`, `failed`, `blocked`, plus `tolerated`, `login` and `warn` when they occur), with link changes indented under `links`, and end with a one-line summary such as `✓ 7 applied · 39 up to date` or `✗ 1 conflict · 2 to apply · 39 up to date`. Successful `applied`, `current` and `check` tasks are left out by default; add `--show-all` to list every task, or `--json` for one machine-readable object (`schema: 1`, `command`, `host`, `tasks[]` with `name`/`state`/`detail`, `counts`). The installer prints no per-tool install lines by default; set `SYNC_VERBOSE=1` to show them. Color is used only on a terminal and honours `NO_COLOR`.
 
 `plan`, `doctor` and `apply` also probe every sync-installable harness that is present under `~/.local/bin` — `codex`, `claude`, `devin`, `opencode`, `pi`, `cmd`, plus the optional `muse`, `agy` and `fx` — and print one `auth:<harness>` row per harness that is not signed in, for example `auth:devin  not signed in — devin auth login`. The probes run in parallel, are read-only, never print account data or credential material, skip absent binaries, and never change the exit status. Detection is local where the harness provides a local status signal (credential files for Devin, Command Code, Pi and Muse, `codex login status`, `claude auth status`, `opencode auth list`, `fx status --json`); `agy` uses its own read-only `agy models` check because Antigravity exposes no offline probe. DeepSeek Harness is disabled, so its launcher is not probed. Pi is only consumed through `pi-subagent-bridge`, and the `pi-auth` task keeps its credential seeded from the OpenCode login on hosts that have applied sync (the key resolves at runtime), so Pi stays quiet there; `sh sync plan` flags it otherwise. Signed-in harnesses stay quiet. `counts` in `--json` gains a `login` key, and `sync hosts` shows the rows without treating hosts as unhealthy.
 
@@ -121,9 +121,11 @@ Homebrew package, MCP registration, or background service to configure.
 After installing, run `agent-desktop status`. If Accessibility is missing,
 run `agent-desktop permissions --guide`, grant the launching terminal or
 agent app access in System Settings, then run `agent-desktop permissions`
-again to confirm. Screenshots also require Screen Recording. Installation
-does not prompt for permissions or perform GUI actions; those checks need
-a logged-in macOS desktop. See the
+again to confirm. Screenshots also require Screen Recording. The installer
+prints a reminder after an install, and `sh sync doctor` lists a non-fatal
+`desktop:permissions` warning while either grant is outstanding.
+Installation does not prompt for permissions or perform GUI actions; those
+checks need a logged-in macOS desktop. See the
 [upstream macOS guide](https://agent-browser.dev/desktop/platforms/macos).
 
 ## Cross-harness Pi SDK subagent bridge

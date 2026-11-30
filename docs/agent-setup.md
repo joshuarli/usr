@@ -70,7 +70,9 @@ Electron web content through CDP.
 or update it alone, run `sh sync tools agent-desktop`, then `agent-desktop status`.
 If Accessibility is missing, run `agent-desktop permissions --guide` and
 grant the launching app access in System Settings; screenshots also need
-Screen Recording. The installer does not grant permissions or interact with
+Screen Recording. The installer reminds you after an install, and
+`sh sync doctor` lists a non-fatal `desktop:permissions` warning until both
+grants exist. The installer does not grant permissions or interact with
 the desktop. See [sync details](sync.md#agent-desktop) for bundle ownership
 and platform support.
 

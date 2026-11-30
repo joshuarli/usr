@@ -70,6 +70,32 @@ class MainTests(unittest.TestCase):
         helper.hardlink_to(binary)
         self.assertFalse(main.installed(self.ctx, "agent-desktop").current)
 
+    def test_desktop_permissions_warns_only_while_a_grant_is_missing(self):
+        launcher = self.ctx.home / ".local/bin/agent-desktop"
+        launcher.parent.mkdir(parents=True)
+
+        def respond(grants: dict[str, dict[str, str]]) -> None:
+            payload = json.dumps({"ok": True, "data": grants})
+            launcher.write_text(f"#!/bin/sh\nprintf '%s\\n' '{payload}'\n")
+            launcher.chmod(0o755)
+
+        respond({"accessibility": {"state": "denied"}, "screen_recording": {"state": "granted"}})
+        lines = main.desktop_warnings(self.ctx)
+        self.assertEqual([(line.name, line.state) for line in lines], [("desktop:permissions", "warn")])
+        self.assertIn("accessibility not granted", lines[0].detail)
+        self.assertIn("agent-desktop permissions --guide", lines[0].detail)
+
+        respond({"accessibility": {"state": "granted"}, "screen_recording": {"state": "denied"}})
+        self.assertIn("screen recording not granted", main.desktop_warnings(self.ctx)[0].detail)
+
+        respond({"accessibility": {"state": "granted"}, "screen_recording": {"state": "granted"}})
+        self.assertEqual(main.desktop_warnings(self.ctx), [])
+
+        launcher.write_text("#!/bin/sh\nexit 1\n")
+        self.assertIn("cannot read permissions", main.desktop_warnings(self.ctx)[0].detail)
+
+        self.assertEqual(main.desktop_warnings(main.Context(self.ctx.root, self.ctx.home, "linux", "desktop", self.ctx.env)), [])
+
     def test_dsh_requires_pnpm_and_node(self):
         dag = main.graph(self.ctx, ["dsh"], setup=False).select(["tool:dsh"])
         self.assertEqual([t.name for t in dag.order()], ["tool:nodejs", "tool:pnpm", "tool:dsh"])

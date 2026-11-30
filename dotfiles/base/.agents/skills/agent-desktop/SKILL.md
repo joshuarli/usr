@@ -25,7 +25,9 @@ Accessibility is missing, `agent-desktop permissions --guide` opens the
 System Settings guide; the user grants access to the launching terminal
 or agent app (and the binary if macOS lists it separately). Screen
 Recording is needed for screenshots. Read permissions again after the
-grant; do not treat a started guide as permission granted.
+grant; do not treat a started guide as permission granted. If a grant is
+still denied, tell the user what is missing and stop before attempting
+actions that need it.
 
 ## Load the installed workflow
 

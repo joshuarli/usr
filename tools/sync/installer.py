@@ -2062,6 +2062,8 @@ class Installer:
         self.record_agent_desktop_install()
         self.changed = True
         self.ok(f"Installed agent-desktop {tag} with macOS helper")
+        self.warn("Warning: grant Accessibility and Screen Recording to the launching app in System Settings: "
+                  "run agent-desktop permissions --guide")
 
     def prepare_agent_desktop_directory(self, directory: Path) -> None:
         for path in reversed((directory, *directory.parents)):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -133,6 +134,24 @@ def installed(ctx: Context, tool: str) -> Probe:
         if absent:
             return Probe(False, "missing " + ", ".join(absent))
     return Probe(not missing, "installed" if not missing else "missing " + ", ".join(missing))
+
+
+def desktop_warnings(ctx: Context) -> list[TaskLine]:
+    binary = ctx.home / ".local/bin/agent-desktop"
+    if ctx.platform != "darwin" or not os.access(binary, os.X_OK):
+        return []
+    try:
+        probe = subprocess.run([str(binary), "permissions"], env={**ctx.env, "HOME": str(ctx.home)},
+                               text=True, capture_output=True, timeout=10, check=False)
+        grants = json.loads(probe.stdout)["data"]
+        missing = [name.replace("_", " ") for name in ("accessibility", "screen_recording")
+                   if grants[name]["state"] != "granted"]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return [TaskLine("desktop:permissions", "warn", "cannot read permissions; run agent-desktop permissions")]
+    if not missing:
+        return []
+    return [TaskLine("desktop:permissions", "warn",
+                     f"{', '.join(missing)} not granted — run agent-desktop permissions --guide")]
 
 
 def ctrs_absent_parts(ctx: Context) -> list[str]:
@@ -574,6 +593,8 @@ def main(argv: list[str]) -> int:
             if command_name == "plan" and probe.conflict:
                 failures += 1
         lines.extend(resolve_auth())
+        if command_name == "doctor":
+            lines.extend(desktop_warnings(ctx))
         emit(lines)
         if command_name == "doctor":
             legacy = command(ctx, "sh", str(ctx.root / "dotfiles/doctor"), capture=as_json)

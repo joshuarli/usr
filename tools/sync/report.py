@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from typing import Iterable, TextIO
 
 # Plan/doctor states come from probes; apply states from dag.Result.
-PLAN_STATES = ("conflict", "apply", "check", "current", "login")
+PLAN_STATES = ("conflict", "apply", "check", "current", "login", "warn")
 APPLY_STATES = ("failed", "blocked", "applied", "current", "tolerated", "login")
 UNHEALTHY = ("conflict", "failed", "blocked")
 DOCTOR_UNHEALTHY = ("conflict", "apply", "failed", "blocked")
@@ -17,9 +17,9 @@ QUIET = frozenset({"current", "check"})
 HIDDEN = QUIET | {"applied"}
 LABELS = {"current": "current", "check": "checked", "apply": "to apply", "conflict": "conflict",
           "applied": "applied", "failed": "failed", "blocked": "blocked", "tolerated": "tolerated",
-          "login": "signed out"}
+          "login": "signed out", "warn": "warning"}
 COLORS = {"conflict": "31", "failed": "31", "blocked": "33", "tolerated": "2", "apply": "33",
-          "applied": "32", "current": "2", "check": "2", "login": "33"}
+          "applied": "32", "current": "2", "check": "2", "login": "33", "warn": "33"}
 DETAIL_PREFIXES = ("LINK:", "CONFLICT:", "PRUNE:")
 
 
