@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "id": "usr-todo-list",
-  "objective": "Reduce todo list wall time on the 200-ticket fixture without growing peak memory.",
-  "metric": {"name": "wall_ms", "unit": "ms", "direction": "min", "kind": "wall_time"},
+  "objective": "Reduce todo list wall time on the 200-ticket fixture while staying within a 512 MiB peak-memory budget.",
+  "metric": {"name": "wall_ms", "unit": "ms", "direction": "min", "kind": "wall_time", "source": "reported"},
   "improvement": {"relative": 0.05},
   "equivalence": {"relative": 0.02},
   "samples": 5,
@@ -13,5 +13,5 @@
   },
   "constraints": [{"name": "maxrss_mib", "max": 512}],
   "cases": {"expected": ["todo-list"]},
-  "state_dir": ".experiment"
+  "contract": {"paths": ["TODO.md", "tools/bench/bench.py"]}
 }

@@ -61,7 +61,66 @@ only when an entry failed. A clean worktree left by an interrupted run is
 resumed, and leftover temporary entries are removed on the next attempt.
 
 This implements the allowlist boundary and interruption behavior. The
-measurements and the add-only adapter comparison below remain open.
+measurements below qualify it.
+
+## Measured results
+
+Qualified 2026-11-30. `defuddle-rs` at `c5ab6736` built an 816-file,
+238 MB `target/`; `bctl` at `b118527b` supplied a 5,895-file, 289 MB tracked
+checkout. APFS ran three interleaved rounds on the Mac. Linux ran in an
+Ubuntu 24.04, kernel 6.8 VM over loop-mounted 8 GiB Btrfs and XFS images, with
+the ext4 root as the fallback lane. Physical deltas are `df` changes after
+`sync`; summed `du` would count shared extents more than once.
+
+| Cache seeding lane | Create | Seed | Physical delta |
+| --- | --- | --- | --- |
+| APFS native Git | 0.13–0.18 s | — | 4.3 MB |
+| APFS `worktree-prepare` | 0.13–0.18 s | 0.69–0.83 s | 4.3 + 0.3–0.5 MB |
+| APFS full copy | 0.14–0.16 s | 0.42–0.44 s | 4.3 + 229.9–230.2 MB |
+| Btrfs, 285 MB/4,160-file cache | 3 ms | 388 ms | 4 MB |
+| XFS, same cache | 2 ms | 389 ms | 2 MB |
+| ext4, same cache, default | 3 ms | 304 ms | 0 MB, 4,160 skipped |
+| ext4, same cache, `--copy-fallback always` | 3 ms | 539 ms | 272 MB |
+
+A first build without a compiler cache took 7.76 s cold and 3.47 s in an
+APFS worktree seeded from a built `target/`; touching a crate then rebuilding
+took 1.19 s in both. On Btrfs the same comparison was 4.31 s cold and 2.13 s
+seeded, with 0.71 s and 0.76 s incremental rebuilds. Cargo fingerprints embed
+the workspace path, so some crates rebuild after seeding; the gain is
+partial, not a guaranteed checkout-speed improvement. A warm compiler cache
+such as `kache` makes the cold build faster and narrows the margin further.
+
+Eight concurrent seeds on APFS completed in 4.59 s while a `git status` probe
+stayed at p95 32.4 ms against 24.7 ms idle (max 37.7 ms). On Btrfs eight seeds
+completed in 2.87 s at p95 2.2 ms against 1.2 ms idle (max 3.3 ms). Per-file
+cloning did not freeze interactive work.
+
+The add-only adapter (`josharian/git-cow-worktree` at `0f6852c`) cloned the
+tracked tree correctly but did not create the checkout faster:
+
+| Tracked checkout lane | Native Git | Adapter |
+| --- | --- | --- |
+| APFS, 5,895 files / 289 MB | 0.92–1.28 s, 295 MB | 0.95–0.98 s, 7.4 MB |
+| Btrfs | 934 ms, 273 MB | 1,064 ms, 10 MB |
+| XFS | 843 ms, 274 MB | 1,046 ms, 4 MB |
+| ext4 | 874 ms, 275 MB | 279 ms, 275 MB (normal checkout) |
+
+Its index and HEAD were correct for the same and a different requested HEAD,
+a dirty source did not leak, and a killed creation was recoverable with
+`git worktree remove --force`. Eight concurrent APFS adds took 1.82 s with a
+p95 probe of 54.8 ms against 29.0 ms idle (max 100.6 ms). It still handles only
+tracked files, so it does not address the ignored build caches that dominate
+duplication, and it adds a second checkout/index implementation.
+
+`worktree-prepare-test.py` passes all 23 tests on APFS, Btrfs, XFS, ext4 and
+Alpine musl on overlayfs. On ext4 the default run exits 0 after skipping every
+cache path without writing bytes; only the explicit fallback copied 272 MB.
+
+**Decision:** keep the implemented allowlist seeding as the CoW backend. It is
+a disk optimization with a positive but path-dependent first-build effect, and
+it stays opt-in per repository. Do not adopt `git-cow-worktree`, a retained
+template, a daemon, a mount, or a host filesystem migration. Ext4 hosts skip
+seeding unless the policy or caller explicitly accepts a full copy.
 
 For a dedicated Linux workspace pool, [Btrfs subvolume snapshots](https://btrfs.readthedocs.io/en/latest/btrfs-subvolume.html) offer tree-level snapshots, but require an intentional subvolume layout and separate Git metadata setup. Nested subvolumes are not recursively snapshotted. [OverlayFS](https://docs.kernel.org/filesystems/overlayfs.html) adds mount/upper/lower/work lifetime and filesystem identity considerations. Do not make that the default ext4 workaround while lifecycle reliability is being repaired. Switching to Jujutsu is unnecessary solely for CoW; [jjCoW](https://github.com/Cyberistic/jjCoW) labels itself experimental.
 

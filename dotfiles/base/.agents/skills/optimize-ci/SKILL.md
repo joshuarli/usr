@@ -73,7 +73,7 @@ These cut time and flakiness together; apply them in the repository's own test c
   - **Files written inside a container.** Files the container writes as another user, or with mode `0600`, make the post-job `tar` fail with "Permission denied", and nothing is saved. Hand the cache directories back with `sudo chown -R "$(id -u):$(id -g)"` after the container exits.
   - **The 10 GB repository quota.** Buildx `cache-to: type=gha,mode=max` stores every intermediate layer and can fill the quota, after which least-recently-used eviction removes the compile cache. Use `mode=min` when the image build is cheap. Check usage with `gh api repos/OWNER/REPO/actions/cache/usage`.
 - **kache daemons are per user.** kache refuses to control a daemon owned by another OS user, so in a multi-user container each user stops its own daemon.
-- **Cache scopes.** Docker/buildx `cache-from` only reads. Add `cache-to: type=gha,mode=max,scope=<key>` with the same scope to populate it.
+- **Cache scopes.** Docker/buildx `cache-from` only reads. Add `cache-to: type=gha,scope=<key>` with the same scope to populate it, using `mode=max` only when intermediate layers are expensive and the quota allows it.
 - **Concurrency.** Groups cancel superseded runs; check the key does not serialize unrelated jobs.
 - **Which workflow runs.** A `pull_request` run uses the workflow from the PR branch (same-repo), so the new shape is exercised there; `push` on the default branch uses the merged version.
 - **Disabled-on-PR suites.** A job turned off on PRs (`vars.X != 'off'`) but required at release time moves its failure to the release. Budget it deliberately; never call a release green on PR-only evidence.

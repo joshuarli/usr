@@ -354,6 +354,20 @@ class WorktreePrepareTests(unittest.TestCase):
         self.assertFalse((destination / "cache/fifo").exists())
         self.assertIn("failed 0", result.stderr)
 
+    def test_repeated_skip_reasons_are_aggregated(self):
+        self.policy("cache/\n")
+        for index in range(5):
+            self.write(f"cache/file-{index}", "source\n")
+        destination = self.worktree("aggregate")
+        (destination / "cache").mkdir()
+        for index in range(5):
+            (destination / f"cache/file-{index}").write_text("destination\n")
+        result = self.prepare(destination)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr.count("skipped cache/file-"), 3)
+        self.assertIn("skipped 5 entries: destination exists", result.stderr)
+        self.assertIn("skipped 5, failed 0", result.stderr)
+
     def test_nested_repository_directory_is_copied_without_git_metadata(self):
         self.write(".gitignore", ".work/\ncache/\nvendor/\n")
         self.policy("vendor/\n")

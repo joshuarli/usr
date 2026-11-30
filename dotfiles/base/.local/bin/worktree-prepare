@@ -36,6 +36,7 @@ INCLUDE_FILE = ".worktreeinclude"
 COPY_DIRECTIVE = "# worktree-copy-fallback:"
 TEMP_PREFIX = ".worktree-prepare-"
 SPECIAL_FILE = "not a regular file, directory or symlink"
+SKIP_EXAMPLES = 3
 GIT = ["git", "-c", "core.quotepath=false"]
 CLONE_NOFOLLOW = 0x0001
 RENAME_EXCL = 0x0004
@@ -82,11 +83,15 @@ class Report:
         self.copied_files = 0
         self.copied_bytes = 0
         self.skipped = 0
+        self.skipped_by_reason: dict[str, int] = {}
         self.failed = 0
 
     def skip(self, entry: str, reason: str) -> None:
         self.skipped += 1
-        print(f"worktree-prepare: skipped {entry}: {reason}", file=self.stream)
+        seen = self.skipped_by_reason.get(reason, 0)
+        self.skipped_by_reason[reason] = seen + 1
+        if seen < SKIP_EXAMPLES:
+            print(f"worktree-prepare: skipped {entry}: {reason}", file=self.stream)
 
     def fail(self, entry: str, reason: str) -> None:
         self.failed += 1
@@ -107,6 +112,9 @@ class Report:
             f"skipped {self.skipped}, failed {self.failed}",
             file=self.stream,
         )
+        for reason, count in self.skipped_by_reason.items():
+            if count > SKIP_EXAMPLES:
+                print(f"worktree-prepare: skipped {count} entries: {reason}", file=self.stream)
 
 
 class Counts:

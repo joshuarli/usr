@@ -12,6 +12,7 @@ import os
 import random
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -30,11 +31,14 @@ Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/inst
 EXAMPLES = """Examples:
   experiment init experiments/workload.json
   experiment run --definition experiments/workload.json --hypothesis "remove a second parse"
+  experiment baseline --definition experiments/workload.json --revision HEAD
   experiment status --definition experiments/workload.json --json
   experiment context --definition experiments/workload.json
   experiment report --definition experiments/workload.json"""
 ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 BOOTSTRAP = 1000
+TIME_UNITS = {"ns": 1_000_000.0, "us": 1_000.0, "µs": 1_000.0, "ms": 1.0, "s": 0.001}
+STOP_GRACE_SECONDS = 5.0
 
 
 class ExperimentError(Exception):
@@ -42,10 +46,13 @@ class ExperimentError(Exception):
 
 
 class Interrupted(Exception):
-    def __init__(self, message: str, stdout: str = "", stderr: str = "") -> None:
+    def __init__(self, message: str, stdout: str = "", stderr: str = "", leaked: bool = False,
+                 pgid: int | None = None) -> None:
         super().__init__(message)
         self.stdout = stdout
         self.stderr = stderr
+        self.leaked = leaked
+        self.pgid = pgid
 
 
 class Invalid(Exception):
@@ -69,13 +76,14 @@ def digest(value: Any) -> str:
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
-def write_private(path: Path, text: str) -> None:
+def write_private(path: Path, data: str | bytes) -> None:
+    payload = data.encode() if isinstance(data, str) else data
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = path.with_name("." + path.name + "." + secrets.token_hex(8))
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
-        with os.fdopen(descriptor, "w") as stream:
-            stream.write(text)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
@@ -101,11 +109,31 @@ def git(root: Path, *args: str, input: bytes | None = None, env: dict[str, str] 
     return os.fsdecode(result.stdout).strip()
 
 
+def git_raw(root: Path, *args: str, env: dict[str, str] | None = None) -> bytes:
+    merged = {**os.environ, **(env or {})}
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, env=merged)
+    if result.returncode != 0:
+        raise ExperimentError(os.fsdecode(result.stderr).strip() or "git " + " ".join(args) + " failed")
+    return result.stdout
+
+
+def git_optional(root: Path, *args: str) -> str | None:
+    merged = {**os.environ}
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, env=merged)
+    if result.returncode != 0:
+        return None
+    return os.fsdecode(result.stdout).strip()
+
+
 def repo_root(cwd: Path) -> Path:
     try:
         return Path(git(cwd, "rev-parse", "--show-toplevel")).resolve(strict=True)
     except (OSError, ExperimentError) as error:
         raise ExperimentError(f"not a Git repository: {cwd}: {error}") from error
+
+
+def git_common_dir(root: Path) -> Path:
+    return Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")).resolve(strict=True)
 
 
 def resolved_head(root: Path) -> str:
@@ -116,13 +144,21 @@ def definition_path(value: str | None) -> Path:
     return Path(value or "experiment.json").resolve()
 
 
+def stored_definition(root: Path, source: Path) -> str:
+    resolved = source.resolve()
+    try:
+        return resolved.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return os.fspath(resolved)
+
+
 def load_definition(path: Path) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text())
     except (OSError, ValueError) as error:
         raise ExperimentError(f"cannot read experiment definition {path}: {error}") from error
     validate_definition(value)
-    return value
+    return normalize_definition(value)
 
 
 def require(condition: bool, message: str) -> None:
@@ -134,17 +170,29 @@ def finite(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def contract_path(value: str) -> bool:
+    path = Path(value)
+    parts = path.parts
+    return (bool(value) and not path.is_absolute() and ".." not in parts and ".git" not in parts
+            and parts[0] != ".work")
+
+
 def validate_definition(value: Any) -> None:
     require(isinstance(value, dict), "experiment definition must be an object")
     require(value.get("schema") == SCHEMA, f"experiment schema must be {SCHEMA}")
     require(isinstance(value.get("id"), str) and ID.fullmatch(value["id"]) is not None, "invalid experiment id")
     require(isinstance(value.get("objective"), str) and value["objective"].strip(), "objective is required")
+    require("state_dir" not in value, "state_dir is no longer used; state lives in the Git common directory")
     metric = value.get("metric")
     require(isinstance(metric, dict), "metric is required")
     require(isinstance(metric.get("name"), str) and metric["name"].strip(), "metric.name is required")
     require(metric.get("direction") in ("min", "max"), "metric.direction must be min or max")
     require(isinstance(metric.get("unit"), str) and metric["unit"].strip(), "metric.unit is required")
     require(metric.get("kind", "exact") in ("wall_time", "exact"), "metric.kind must be wall_time or exact")
+    require(metric.get("source") in ("reported", "runner"), "metric.source must be reported or runner")
+    if metric["source"] == "runner":
+        require(metric.get("kind", "exact") == "wall_time", "a runner metric must have kind wall_time")
+        require(metric.get("unit") in TIME_UNITS, "a runner metric unit must be one of " + ", ".join(TIME_UNITS))
     samples = value.get("samples", 5)
     require(isinstance(samples, int) and not isinstance(samples, bool) and 1 <= samples <= 100, "samples must be 1..100")
     if metric.get("kind", "exact") == "wall_time":
@@ -165,7 +213,9 @@ def validate_definition(value: Any) -> None:
     command = evaluate.get("command")
     require(isinstance(command, list) and command and all(isinstance(part, str) and part for part in command),
             "evaluate.command must be a non-empty string array")
-    require(isinstance(evaluate.get("cwd", "."), str), "evaluate.cwd must be a string")
+    cwd = evaluate.get("cwd", ".")
+    require(isinstance(cwd, str) and cwd and not Path(cwd).is_absolute() and ".." not in Path(cwd).parts,
+            "evaluate.cwd must be a relative path inside the worktree")
     timeout = evaluate.get("timeout_seconds", 600)
     require(finite(timeout) and 1 <= timeout <= 86_400, "evaluate.timeout_seconds must be 1..86400")
     prepare = evaluate.get("prepare")
@@ -191,37 +241,57 @@ def validate_definition(value: Any) -> None:
     expected = cases.get("expected")
     require(expected is None or (isinstance(expected, list) and all(isinstance(item, str) for item in expected)),
             "cases.expected must be a string array")
-    state_dir = value.get("state_dir", ".experiment")
-    require(isinstance(state_dir, str) and state_dir and not Path(state_dir).is_absolute(), "state_dir must be relative")
-    parts = Path(state_dir).parts
-    require(".." not in parts, "state_dir cannot escape the repository")
-    require(parts[0] != ".work", "state_dir must be durable, not under .work")
+    contract = value.get("contract")
+    require(isinstance(contract, dict), "contract is required")
+    paths = contract.get("paths")
+    require(isinstance(paths, list) and paths and all(isinstance(item, str) and contract_path(item) for item in paths),
+            "contract.paths must be a non-empty array of relative paths inside the repository, outside .git and .work")
+    require(len(set(paths)) == len(paths), "contract.paths must not repeat a path")
+    ordered = sorted(paths)
+    for index, item in enumerate(ordered):
+        for other in ordered[index + 1:]:
+            if Path(other).is_relative_to(Path(item)):
+                raise ExperimentError("contract.paths must not nest: " + item + " contains " + other)
+
+
+def normalize_definition(value: dict[str, Any]) -> dict[str, Any]:
+    metric = value["metric"]
+    metric.setdefault("kind", "exact")
+    value.setdefault("samples", 5)
+    value.setdefault("improvement", {})
+    value["improvement"].setdefault("relative", 0)
+    value["improvement"].setdefault("absolute", 0)
+    value.setdefault("equivalence", {})
+    value["equivalence"].setdefault("relative", 0)
+    value["equivalence"].setdefault("absolute", 0)
+    evaluate = value["evaluate"]
+    evaluate.setdefault("cwd", ".")
+    evaluate.setdefault("timeout_seconds", 600)
+    evaluate.setdefault("env", {})
+    evaluate.setdefault("prepare", None)
+    value.setdefault("constraints", [])
+    value.setdefault("cases", {})
+    value["contract"]["paths"] = sorted(value["contract"]["paths"])
+    return value
 
 
 def experiment_state_dir(root: Path, definition: dict[str, Any]) -> Path:
-    return (root / str(definition.get("state_dir", ".experiment")) / str(definition["id"])).resolve()
-
-
-def contract_digest(definition: dict[str, Any]) -> str:
-    value = {key: item for key, item in definition.items() if key != "state_dir"}
-    return digest(value)
-
-
-def ensure_state_ignored(root: Path, definition: dict[str, Any]) -> None:
-    relative = Path(str(definition.get("state_dir", ".experiment")))
-    exclude = Path(git(root, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    current = exclude.read_text() if exclude.is_file() else ""
-    entry = "/" + relative.as_posix().rstrip("/") + "/"
-    if entry not in current.splitlines():
-        with exclude.open("a") as stream:
-            if current and not current.endswith("\n"):
-                stream.write("\n")
-            stream.write(entry + "\n")
+    return git_common_dir(root) / "usr-experiment" / str(definition["id"])
 
 
 def state_path(state_dir: Path) -> Path:
     return state_dir / "state.json"
+
+
+def next_attempt(root: Path, experiment: str) -> int:
+    prefix = "refs/experiments/" + experiment + "/"
+    output = git(root, "for-each-ref", "--format=%(refname)", prefix)
+    attempts = []
+    for ref in output.splitlines():
+        suffix = ref[len(prefix):] if ref.startswith(prefix) else ""
+        if suffix.isdigit():
+            attempts.append(int(suffix))
+    return max(attempts, default=0) + 1
 
 
 def lock(path: Path, wait: bool = False):
@@ -249,32 +319,127 @@ def measurement_lock() -> Path:
     return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "usr-experiment/measure.lock"
 
 
+def parse_tree(output: bytes) -> list[dict[str, str]]:
+    entries = []
+    for record in output.split(b"\0"):
+        if not record:
+            continue
+        metadata, name = record.split(b"\t", 1)
+        mode, kind, object_id = metadata.decode().split(" ", 2)
+        entries.append({"mode": mode, "type": kind, "object": object_id, "path": os.fsdecode(name)})
+    return entries
+
+
+def contract_for_revision(root: Path, revision: str, definition: dict[str, Any]) -> dict[str, Any]:
+    manifest = []
+    contents: dict[str, tuple[str, bytes]] = {}
+    for relative in definition["contract"]["paths"]:
+        entries = parse_tree(git_raw(root, "ls-tree", "-r", "-z", "--full-tree", revision, "--", relative))
+        entries = [entry for entry in entries
+                   if entry["path"] == relative or Path(entry["path"]).is_relative_to(Path(relative))]
+        if not entries:
+            raise ExperimentError("contract path " + relative + " is missing at revision " + revision)
+        for entry in entries:
+            if entry["type"] == "blob":
+                content = git_raw(root, "cat-file", "blob", entry["object"])
+            elif entry["type"] == "commit":
+                content = ("commit:" + entry["object"]).encode()
+            else:
+                raise ExperimentError("unsupported contract entry " + entry["path"] + " at " + revision)
+            manifest.append({"path": entry["path"], "mode": entry["mode"],
+                             "sha256": hashlib.sha256(content).hexdigest()})
+            contents[entry["path"]] = (entry["mode"], content)
+    manifest.sort(key=lambda item: item["path"])
+    value = {"definition": definition, "inputs": manifest}
+    return {"revision": revision, "digest": digest(value), "manifest": manifest, "contents": contents}
+
+
+def changed_contract_paths(accepted: list[dict[str, Any]], candidate: list[dict[str, Any]]) -> list[str]:
+    left = {entry["path"]: (entry["mode"], entry["sha256"]) for entry in accepted}
+    right = {entry["path"]: (entry["mode"], entry["sha256"]) for entry in candidate}
+    return sorted(path for path in set(left) | set(right) if left.get(path) != right.get(path))
+
+
+def safe_target(worktree: Path, relative: str) -> Path:
+    parts = Path(relative).parts
+    current = worktree
+    for part in parts[:-1]:
+        current = current / part
+        if current.is_symlink():
+            raise ExperimentError("contract path ancestor is a symlink: " + relative)
+        if current.exists() and not current.is_dir():
+            raise ExperimentError("contract path ancestor is not a directory: " + relative)
+    return worktree / relative
+
+
+def remove_path(target: Path) -> None:
+    if target.is_symlink() or target.is_file():
+        target.unlink()
+    elif target.is_dir():
+        shutil.rmtree(target)
+
+
+def materialize_contract(worktree: Path, definition: dict[str, Any], contract: dict[str, Any]) -> None:
+    for relative in definition["contract"]["paths"]:
+        remove_path(safe_target(worktree, relative))
+    for entry in contract["manifest"]:
+        target = safe_target(worktree, entry["path"])
+        mode, content = contract["contents"][entry["path"]]
+        if mode == "160000":
+            raise ExperimentError("contract path cannot be a submodule: " + entry["path"])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            os.symlink(os.fsdecode(content), target)
+        else:
+            with target.open("wb") as stream:
+                stream.write(content)
+            os.chmod(target, 0o755 if mode == "100755" else 0o644)
+
+
 def initialize(root: Path, definition: dict[str, Any], source: Path) -> dict[str, Any]:
-    ensure_state_ignored(root, definition)
     state_dir = experiment_state_dir(root, definition)
     state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(state_dir, 0o700)
     path = state_path(state_dir)
-    if path.exists():
-        state = json.loads(path.read_text())
-        require(state.get("experiment") == definition["id"], "state directory belongs to another experiment")
-        return state
-    head = resolved_head(root)
     accepted_ref = "refs/experiments/" + definition["id"] + "/accepted"
-    git(root, "update-ref", accepted_ref, head)
+    head = resolved_head(root)
+    ref_value = git_optional(root, "rev-parse", "--verify", accepted_ref)
+    if path.exists():
+        state = load_state(state_dir)
+        require(state.get("experiment") == definition["id"], "state directory belongs to another experiment")
+        accepted = state["accepted"]
+        if ref_value is None:
+            require(git_optional(root, "cat-file", "-e", accepted["revision"] + "^{commit}") is not None,
+                    "accepted revision " + accepted["revision"] + " is missing")
+            git(root, "update-ref", "--stdin", input=f"create {accepted_ref} {accepted['revision']}\n".encode())
+            ref_value = accepted["revision"]
+        require(ref_value == accepted["revision"],
+                "experiment state and accepted ref disagree; inspect " + str(state_dir) + " before continuing")
+        contract_for_revision(root, ref_value, definition)
+        return state
+    if ref_value is None:
+        contract_for_revision(root, head, definition)
+        git(root, "update-ref", "--stdin", input=f"create {accepted_ref} {head}\n".encode())
+        accepted_revision = head
+    else:
+        contract_for_revision(root, ref_value, definition)
+        accepted_revision = ref_value
+    contract = contract_for_revision(root, accepted_revision, definition)
     state = {
         "schema": SCHEMA,
         "experiment": definition["id"],
         "objective": definition["objective"],
-        "definition": os.fspath(source),
-        "contract_digest": contract_digest(definition),
-        "accepted": {"revision": head, "ref": accepted_ref},
+        "definition": stored_definition(root, source),
+        "contract_digest": contract["digest"],
+        "accepted": {"revision": accepted_revision, "ref": accepted_ref},
         "created_at": now(),
         "updated_at": now(),
-        "next_attempt": 1,
+        "next_attempt": next_attempt(root, definition["id"]),
         "attempts": [],
         "contract_changes": [],
         "pending": None,
+        "worktrees": [],
+        "leaked_pgids": [],
     }
     write_json(path, state)
     return state
@@ -289,6 +454,8 @@ def load_state(state_dir: Path) -> dict[str, Any]:
     except (OSError, ValueError) as error:
         raise ExperimentError(f"cannot read {path}: {error}") from error
     require(isinstance(value, dict) and value.get("schema") == SCHEMA, "unsupported experiment state")
+    value.setdefault("worktrees", [])
+    value.setdefault("leaked_pgids", [])
     return value
 
 
@@ -297,30 +464,50 @@ def save_state(state_dir: Path, state: dict[str, Any]) -> None:
     write_json(state_path(state_dir), state)
 
 
-def registered_worktrees(root: Path) -> list[Path]:
-    output = git(root, "worktree", "list", "--porcelain")
-    return [Path(line[len("worktree "):]) for line in output.splitlines() if line.startswith("worktree ")]
+def ensure_runtime_dir(state_dir: Path) -> Path:
+    runtime = state_dir / "wt"
+    if runtime.is_symlink():
+        raise ExperimentError("refusing to use a symlinked experiment worktree root " + str(runtime))
+    runtime.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if runtime.is_symlink() or not runtime.is_dir():
+        raise ExperimentError("experiment worktree root is not a directory: " + str(runtime))
+    return runtime
 
 
-def cleanup_worktrees(root: Path, state_dir: Path) -> None:
-    directory = state_dir / "wt"
-    boundary = directory.resolve()
-    entries = list(directory.iterdir()) if directory.is_dir() else []
-    for entry in entries:
-        if entry.is_symlink() or not entry.resolve(strict=False).is_relative_to(boundary):
-            raise ExperimentError("refusing to remove an experiment worktree outside " + str(directory))
-    registered = [path for path in registered_worktrees(root) if path.parent.resolve(strict=False) == boundary]
-    for entry in [*entries, *registered]:
-        if entry.is_symlink() or not entry.resolve(strict=False).is_relative_to(boundary):
-            raise ExperimentError("refusing to remove an experiment worktree outside " + str(directory))
+def cleanup_worktrees(root: Path, state: dict[str, Any], state_dir: Path) -> None:
+    runtime = state_dir / "wt"
+    if runtime.is_symlink():
+        raise ExperimentError("refusing to clean a symlinked experiment worktree root " + str(runtime))
+    if runtime.exists() and not runtime.is_dir():
+        raise ExperimentError("experiment worktree root is not a directory: " + str(runtime))
+    recorded = list(state.get("worktrees", []))
+    if recorded and not runtime.is_dir():
+        raise ExperimentError("experiment worktrees are recorded but their root is missing: " + str(runtime))
+    boundary = runtime.resolve(strict=True) if runtime.exists() else None
+    for value in recorded:
+        path = Path(value)
+        if path.parent != runtime:
+            raise ExperimentError("refusing to remove an unowned experiment worktree " + str(path))
+        if path.is_symlink():
+            raise ExperimentError("refusing to remove a symlinked experiment worktree " + str(path))
+        if path.exists():
+            if boundary is None or not path.resolve(strict=True).is_relative_to(boundary):
+                raise ExperimentError("refusing to remove an experiment worktree outside " + str(runtime))
         with contextlib.suppress(ExperimentError):
-            git(root, "worktree", "unlock", str(entry))
+            git(root, "worktree", "unlock", str(path))
         with contextlib.suppress(ExperimentError):
-            git(root, "worktree", "remove", "--force", str(entry))
+            git(root, "worktree", "remove", "--force", str(path))
         with contextlib.suppress(OSError):
-            if entry.exists():
-                shutil.rmtree(entry)
+            if path.exists():
+                shutil.rmtree(path)
+    state["worktrees"] = []
     git(root, "worktree", "prune")
+    save_state(state_dir, state)
+
+
+def register_worktree(state: dict[str, Any], state_dir: Path, path: Path) -> None:
+    state.setdefault("worktrees", []).append(os.fspath(path))
+    save_state(state_dir, state)
 
 
 def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: str, attempt: int, hypothesis: str) -> dict[str, Any]:
@@ -337,14 +524,19 @@ def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: s
             index.unlink()
     accepted_tree = git(root, "rev-parse", accepted + "^{tree}")
     require(tree != accepted_tree, "candidate is identical to the accepted revision")
+    parent_tree = git_optional(root, "rev-parse", "--verify", accepted + "^^{tree}")
+    if parent_tree is not None:
+        require(tree != parent_tree,
+                "candidate restores the revision before the accepted experiment; check out the accepted revision before running")
     message = f"experiment {attempt}: {hypothesis.strip()[:200]}"
     commit = git(root, "-c", "user.name=usr-experiment", "-c", "user.email=experiment@usr.invalid",
                 "commit-tree", tree, "-p", accepted, "-m", message)
     ref = "refs/experiments/" + experiment + "/" + str(attempt)
-    git(root, "update-ref", ref, commit)
+    git(root, "update-ref", "--stdin", input=f"create {ref} {commit}\n".encode())
     patch = state_dir / "candidates" / f"{attempt:04d}.patch"
     patch.parent.mkdir(parents=True, exist_ok=True)
-    write_private(patch, git(root, "diff", "--binary", accepted, commit) + "\n")
+    require(not patch.exists(), "candidate patch already exists: " + str(patch))
+    write_private(patch, git_raw(root, "diff", "--binary", accepted, commit))
     return {"commit": commit, "ref": ref, "patch": os.fspath(patch), "head": head, "tree": tree}
 
 
@@ -410,11 +602,15 @@ def measurement(report: dict[str, Any], definition: dict[str, Any], wall_ms: flo
         if not isinstance(name, str) or not finite(value):
             raise Invalid("metric " + str(name) + " is not a finite number")
         clean[name] = float(value)
-    primary = definition["metric"]["name"]
-    source = "reported"
-    if primary not in clean:
-        clean[primary] = wall_ms
-        source = "runner-wall"
+    metric = definition["metric"]
+    primary = metric["name"]
+    if metric["source"] == "runner":
+        clean[primary] = wall_ms * TIME_UNITS[metric["unit"]]
+        source = "runner"
+    else:
+        if primary not in clean:
+            raise Invalid("evaluation output is missing the required primary metric " + primary)
+        source = "reported"
     cases = report.get("cases")
     cases_contract = definition.get("cases", {})
     if not isinstance(cases_contract, dict):
@@ -431,64 +627,132 @@ def measurement(report: dict[str, Any], definition: dict[str, Any], wall_ms: flo
             "wall_ms": wall_ms, "metric_source": source, "usage": normalized_usage(report.get("usage"))}
 
 
+def group_exists(pgid: int) -> bool:
+    if pgid <= 0:
+        return False
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def stop_owned(process: subprocess.Popen[str]) -> tuple[str, str, bool]:
+    pgid = process.pid
+    leaked = False
+    if process.poll() is None and group_exists(pgid):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(pgid, signal.SIGTERM)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        process.wait(timeout=STOP_GRACE_SECONDS)
+    if group_exists(pgid):
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            leaked = True
+        deadline = time.monotonic() + STOP_GRACE_SECONDS
+        while group_exists(pgid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        if group_exists(pgid):
+            leaked = True
+    try:
+        stdout, stderr = process.communicate(timeout=STOP_GRACE_SECONDS)
+    except subprocess.TimeoutExpired:
+        if process.stdout is not None:
+            process.stdout.close()
+        if process.stderr is not None:
+            process.stderr.close()
+        with contextlib.suppress(OSError):
+            process.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(timeout=STOP_GRACE_SECONDS)
+        stdout, stderr = "", ""
+        leaked = True
+    return stdout, stderr, leaked
+
+
+def run_owned(command: list[str], cwd: Path, env: dict[str, str], timeout: float, label: str) -> tuple[int, str, str]:
+    process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, start_new_session=True)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        stdout, stderr, leaked = stop_owned(process)
+        raise Interrupted(label + " timed out", stdout, stderr, leaked=leaked,
+                          pgid=process.pid if leaked else None) from None
+    except BaseException:
+        stop_owned(process)
+        raise
+    if process.returncode is None:
+        stop_owned(process)
+        raise Interrupted(label + " did not report an exit status", stdout, stderr)
+    if group_exists(process.pid):
+        _, _, leaked = stop_owned(process)
+        raise Interrupted(label + " left background processes; terminated them", stdout, stderr, leaked=leaked,
+                          pgid=process.pid if leaked else None) from None
+    return process.returncode, stdout, stderr
+
+
 def execute_once(worktree: Path, definition: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     evaluate = definition["evaluate"]
     command = evaluate["command"]
-    cwd = worktree / evaluate.get("cwd", ".")
-    timeout = evaluate.get("timeout_seconds", 600)
+    cwd = worktree / evaluate["cwd"]
+    timeout = evaluate["timeout_seconds"]
     started = time.monotonic_ns()
     try:
-        result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
-    except subprocess.TimeoutExpired as error:
-        raise Interrupted("evaluation timed out", os.fsdecode(error.stdout or ""), os.fsdecode(error.stderr or "")) from error
+        returncode, stdout, stderr = run_owned(command, cwd, env, timeout, "evaluation")
     except OSError as error:
-        raise Interrupted("evaluation could not start: " + str(error)) from error
+        raise Interrupted("evaluation could not start in " + str(cwd) + ": " + str(error)) from error
     wall_ms = (time.monotonic_ns() - started) / 1_000_000
-    if result.returncode != 0:
-        raise Interrupted("evaluation exited " + str(result.returncode), result.stdout, result.stderr)
-    return measurement(parse_report(result.stdout), definition, wall_ms) | {"stdout": result.stdout, "stderr": result.stderr}
+    if returncode != 0:
+        raise Interrupted("evaluation exited " + str(returncode), stdout, stderr)
+    return measurement(parse_report(stdout), definition, wall_ms) | {"stdout": stdout, "stderr": stderr}
 
 
 def prepare(worktree: Path, definition: dict[str, Any], env: dict[str, str], run_dir: Path, side: str) -> None:
     command = definition["evaluate"].get("prepare")
     if not command:
         return
-    cwd = worktree / definition["evaluate"].get("cwd", ".")
+    cwd = worktree / definition["evaluate"]["cwd"]
     try:
-        result = subprocess.run(command, cwd=cwd, capture_output=True, text=True,
-                                timeout=definition["evaluate"].get("timeout_seconds", 600), env=env)
-    except subprocess.TimeoutExpired as error:
-        raise Interrupted(side + " preparation timed out", os.fsdecode(error.stdout or ""), os.fsdecode(error.stderr or "")) from error
+        returncode, stdout, stderr = run_owned(command, cwd, env, definition["evaluate"]["timeout_seconds"],
+                                               side + " preparation")
+    except Interrupted as error:
+        write_private(run_dir / f"{side}-prepare.stdout", error.stdout)
+        write_private(run_dir / f"{side}-prepare.stderr", error.stderr)
+        raise
     except OSError as error:
         raise Interrupted(side + " preparation could not start: " + str(error)) from error
-    write_private(run_dir / f"{side}-prepare.stdout", result.stdout)
-    write_private(run_dir / f"{side}-prepare.stderr", result.stderr)
-    if result.returncode != 0:
-        raise Interrupted(side + " preparation exited " + str(result.returncode), result.stdout, result.stderr)
+    write_private(run_dir / f"{side}-prepare.stdout", stdout)
+    write_private(run_dir / f"{side}-prepare.stderr", stderr)
+    if returncode != 0:
+        raise Interrupted(side + " preparation exited " + str(returncode), stdout, stderr)
 
 
 def check_constraints(values: list[dict[str, Any]], definition: dict[str, Any], side: str) -> list[dict[str, Any]]:
     violations = []
     for constraint in definition.get("constraints", []):
-        if not isinstance(constraint, dict):
-            raise ExperimentError("constraint must be an object")
         name = str(constraint["name"])
-        samples = [sample["metrics"][name] for sample in values if name in sample["metrics"]]
-        if len(samples) != len(values):
-            violations.append({"name": name, "side": side, "reason": "missing metric"})
-            continue
+        samples = [sample["metrics"].get(name) for sample in values]
+        if any(sample is None for sample in samples):
+            raise Invalid("constraint " + name + " is missing from " + side + " samples")
+        numeric = [float(sample) for sample in samples if sample is not None]
         if "max" in constraint:
             limit = float(constraint["max"])
-            if max(samples) > limit:
-                violations.append({"name": name, "side": side, "reason": "max", "limit": limit, "observed": max(samples)})
+            if max(numeric) > limit:
+                violations.append({"name": name, "side": side, "reason": "max", "limit": limit, "observed": max(numeric)})
         if "min" in constraint:
             limit = float(constraint["min"])
-            if min(samples) < limit:
-                violations.append({"name": name, "side": side, "reason": "min", "limit": limit, "observed": min(samples)})
+            if min(numeric) < limit:
+                violations.append({"name": name, "side": side, "reason": "min", "limit": limit, "observed": min(numeric)})
         if "equals" in constraint:
             limit = float(constraint["equals"])
-            if any(sample != limit for sample in samples):
-                violations.append({"name": name, "side": side, "reason": "equals", "limit": limit, "observed": samples})
+            if any(sample != limit for sample in numeric):
+                violations.append({"name": name, "side": side, "reason": "equals", "limit": limit, "observed": numeric})
     return violations
 
 
@@ -538,13 +802,13 @@ def decide(definition: dict[str, Any], accepted: list[dict[str, Any]], candidate
         result = "better"
     elif improvement <= -threshold and improvement_high < 0:
         result = "worse"
-    elif equivalent_within > 0 and abs(improvement) <= equivalent_within:
+    elif equivalent_within > 0 and improvement_low >= -equivalent_within and improvement_high <= equivalent_within:
         result = "equivalent"
     else:
         result = "inconclusive"
     detail = {
-        "name": name, "unit": metric["unit"], "direction": metric["direction"], "kind": metric.get("kind", "exact"),
-        "accepted_median": left_median, "candidate_median": right_median,
+        "name": name, "unit": metric["unit"], "direction": metric["direction"], "kind": metric["kind"],
+        "source": metric["source"], "accepted_median": left_median, "candidate_median": right_median,
         "change": delta, "relative_change": delta / abs(left_median) if left_median else None,
         "improvement": improvement, "threshold": threshold,
         "improvement_interval": [improvement_low, improvement_high],
@@ -553,21 +817,41 @@ def decide(definition: dict[str, Any], accepted: list[dict[str, Any]], candidate
     return result, detail, [], None
 
 
-def execute(definition: dict[str, Any], root: Path, state_dir: Path, accepted: dict[str, Any],
-            run_dir: Path, samples: int) -> tuple[str, dict[str, Any], list[dict[str, Any]], str | None, dict[str, Any]]:
-    candidate_worktree = state_dir / "wt" / "candidate"
-    accepted_worktree = state_dir / "wt" / "accepted"
-    cleanup_worktrees(root, state_dir)
-    candidate_worktree.parent.mkdir(parents=True, exist_ok=True)
-    git(root, "worktree", "add", "--detach", str(accepted_worktree), accepted["revision"])
-    git(root, "worktree", "add", "--detach", str(candidate_worktree), accepted["candidate"])
-    environment = {**os.environ, **{key: os.fspath(value) for key, value in definition["evaluate"].get("env", {}).items()}}
+def execute(definition: dict[str, Any], root: Path, state_dir: Path, state: dict[str, Any], accepted: dict[str, Any],
+            contract: dict[str, Any], run_dir: Path, samples: int
+            ) -> tuple[str, dict[str, Any], list[dict[str, Any]], str | None, dict[str, Any]]:
+    empty = {"accepted": [], "candidate": []}
     try:
+        candidate_contract = contract_for_revision(root, accepted["candidate"], definition)
+    except ExperimentError as error:
+        return "invalid", {}, [], "candidate changes frozen evaluation inputs: " + str(error), empty
+    changed = changed_contract_paths(contract["manifest"], candidate_contract["manifest"])
+    if changed:
+        return "invalid", {}, [], "candidate changes frozen evaluation inputs: " + ", ".join(changed), empty
+    runtime = ensure_runtime_dir(state_dir)
+    accepted_worktree = runtime / (run_dir.name + "-accepted")
+    candidate_worktree = runtime / (run_dir.name + "-candidate")
+    leaked_pgids: list[int] = []
+    try:
+        for path, revision in ((accepted_worktree, accepted["revision"]), (candidate_worktree, accepted["candidate"])):
+            register_worktree(state, state_dir, path)
+            git(root, "worktree", "add", "--detach", str(path), revision)
+        try:
+            materialize_contract(accepted_worktree, definition, contract)
+            materialize_contract(candidate_worktree, definition, contract)
+        except ExperimentError as error:
+            return "invalid", {}, [], "cannot materialize the frozen contract: " + str(error), empty
+        environment = {**os.environ, **{key: os.fspath(value) for key, value in definition["evaluate"].get("env", {}).items()}}
         try:
             prepare(accepted_worktree, definition, environment, run_dir, "accepted")
             prepare(candidate_worktree, definition, environment, run_dir, "candidate")
         except Interrupted as error:
-            return "interrupted", {}, [], str(error), {"accepted": [], "candidate": []}
+            message = str(error)
+            if error.leaked:
+                if error.pgid:
+                    leaked_pgids.append(error.pgid)
+                message += "; the owned process group could not be confirmed stopped"
+            return "interrupted", {}, [], message, empty
         accepted_samples: list[dict[str, Any]] = []
         candidate_samples: list[dict[str, Any]] = []
         for index in range(samples):
@@ -578,32 +862,43 @@ def execute(definition: dict[str, Any], root: Path, state_dir: Path, accepted: d
                 try:
                     sample = execute_once(worktree, definition, environment)
                 except Interrupted as error:
+                    message = str(error)
+                    if error.leaked:
+                        if error.pgid:
+                            leaked_pgids.append(error.pgid)
+                        message += "; the owned process group could not be confirmed stopped"
                     write_private(run_dir / f"{side}-{index}.stdout", error.stdout)
                     write_private(run_dir / f"{side}-{index}.stderr", error.stderr)
-                    return "interrupted", {}, [], str(error), {"accepted": accepted_samples, "candidate": candidate_samples}
+                    return "interrupted", {}, [], message, {"accepted": accepted_samples, "candidate": candidate_samples}
                 except Invalid as error:
                     return "invalid", {}, [], str(error), {"accepted": accepted_samples, "candidate": candidate_samples}
                 write_private(run_dir / f"{side}-{index}.stdout", sample["stdout"])
                 write_private(run_dir / f"{side}-{index}.stderr", sample["stderr"])
                 collected.append(sample)
-        result, detail, violations, error = decide(definition, accepted_samples, candidate_samples,
-                                                   run_dir.name)
+        try:
+            result, detail, violations, error = decide(definition, accepted_samples, candidate_samples, run_dir.name)
+        except Invalid as error:
+            return "invalid", {}, [], str(error), {"accepted": accepted_samples, "candidate": candidate_samples}
         return result, detail, violations, error, {"accepted": accepted_samples, "candidate": candidate_samples}
     finally:
-        cleanup_worktrees(root, state_dir)
+        if leaked_pgids:
+            state["leaked_pgids"] = sorted(set(leaked_pgids))
+            save_state(state_dir, state)
+        else:
+            cleanup_worktrees(root, state, state_dir)
 
 
 def usage_samples(samples: dict[str, Any]) -> dict[str, list[Any]]:
     return {side: [sample.get("usage") for sample in values] for side, values in samples.items()}
 
 
-def result_record(definition: dict[str, Any], state: dict[str, Any], run_id: str, attempt: int,
-                  hypothesis: str, accepted_before: str, snapshot: dict[str, Any], result: str,
+def result_record(definition: dict[str, Any], state: dict[str, Any], contract_digest: str, run_id: str, attempt: int,
+                  hypothesis: str, accepted_before: str, snapshot: dict[str, Any] | None, result: str,
                   metric: dict[str, Any], violations: list[dict[str, Any]], error: str | None,
                   samples: dict[str, Any], run_dir: Path) -> dict[str, Any]:
     return {
         "schema": SCHEMA, "experiment": definition["id"], "run": run_id, "attempt": attempt,
-        "hypothesis": hypothesis, "contract_digest": contract_digest(definition),
+        "hypothesis": hypothesis, "contract_digest": contract_digest,
         "result": result, "accepted_before": accepted_before, "accepted_after": accepted_before,
         "candidate": snapshot, "metric": metric, "constraint_violations": violations,
         "error": error,
@@ -625,16 +920,49 @@ def advance_accepted(root: Path, state: dict[str, Any], expected: str, candidate
     state["accepted"]["revision"] = candidate
 
 
-def record_attempt(state: dict[str, Any], result: dict[str, Any]) -> None:
-    if any(attempt["attempt"] == result["attempt"] for attempt in state["attempts"]):
+def finalize_result(root: Path, state: dict[str, Any], result: dict[str, Any]) -> None:
+    if result["result"] != "better":
         return
-    state["attempts"].append({
+    candidate = result.get("candidate")
+    if not candidate:
+        result["result"] = "invalid"
+        result["error"] = "acceptance conflict: no candidate commit to accept"
+        return
+    try:
+        advance_accepted(root, state, result["accepted_before"], candidate["commit"])
+        result["accepted_after"] = candidate["commit"]
+    except ExperimentError as error:
+        result["result"] = "invalid"
+        result["accepted_after"] = result["accepted_before"]
+        result["error"] = "acceptance conflict: " + str(error)
+
+
+def record_attempt(state: dict[str, Any], result: dict[str, Any]) -> None:
+    candidate = result.get("candidate") or {}
+    entry = {
         "attempt": result["attempt"], "run": result["run"], "hypothesis": result["hypothesis"],
-        "result": result["result"], "candidate_ref": result["candidate"]["ref"],
-        "candidate_commit": result["candidate"]["commit"], "patch": result["candidate"]["patch"],
+        "result": result["result"], "candidate_ref": candidate.get("ref"),
+        "candidate_commit": candidate.get("commit"), "patch": candidate.get("patch"),
         "metric": result["metric"], "constraint_violations": result["constraint_violations"],
         "usage": result["usage"], "error": result["error"], "at": result["created_at"],
-    })
+    }
+    for index, attempt in enumerate(state["attempts"]):
+        if attempt["attempt"] == result["attempt"]:
+            state["attempts"][index] = entry
+            return
+    state["attempts"].append(entry)
+
+
+def recover_pending_candidate(root: Path, state: dict[str, Any], state_dir: Path, pending: dict[str, Any]) -> dict[str, Any] | None:
+    ref = "refs/experiments/" + state["experiment"] + "/" + str(pending["attempt"])
+    commit = git_optional(root, "rev-parse", "--verify", ref)
+    if commit is None:
+        return None
+    patch = state_dir / "candidates" / f"{pending['attempt']:04d}.patch"
+    if not patch.exists():
+        write_private(patch, git_raw(root, "diff", "--binary", pending["accepted_before"], commit))
+    tree = git(root, "rev-parse", commit + "^{tree}")
+    return {"commit": commit, "ref": ref, "patch": os.fspath(patch), "head": None, "tree": tree}
 
 
 def reconcile(root: Path, definition: dict[str, Any], state: dict[str, Any], state_dir: Path) -> None:
@@ -645,21 +973,21 @@ def reconcile(root: Path, definition: dict[str, Any], state: dict[str, Any], sta
     result_path = run_dir / "result.json"
     if result_path.is_file():
         result = json.loads(result_path.read_text())
-        if result["result"] == "better":
-            try:
-                advance_accepted(root, state, pending["accepted_before"], result["candidate"]["commit"])
-                result["accepted_after"] = result["candidate"]["commit"]
-            except ExperimentError as error:
-                result["error"] = "acceptance conflict: " + str(error)
+        if not result.get("candidate"):
+            result["candidate"] = recover_pending_candidate(root, state, state_dir, pending)
         had_attempt = any(attempt["attempt"] == result["attempt"] for attempt in state["attempts"])
+        finalize_result(root, state, result)
         record_attempt(state, result)
         if had_attempt:
             result["recovered"] = "attempt was already recorded"
         write_json(result_path, result)
     else:
-        result = result_record(definition, state, pending["run"], pending["attempt"], pending["hypothesis"],
-                               pending["accepted_before"], pending["candidate"], "interrupted", {}, [],
-                               "operation did not finish; candidate is retained", {}, run_dir)
+        snapshot = pending.get("candidate") or recover_pending_candidate(root, state, state_dir, pending)
+        error = "operation did not finish; candidate is retained" if snapshot else \
+            "operation did not finish before a candidate was published"
+        result = result_record(definition, state, pending.get("contract_digest", state.get("contract_digest")),
+                               pending["run"], pending["attempt"], pending["hypothesis"],
+                               pending["accepted_before"], snapshot, "interrupted", {}, [], error, {}, run_dir)
         write_json(result_path, result)
         record_attempt(state, result)
     state["pending"] = None
@@ -669,20 +997,28 @@ def reconcile(root: Path, definition: dict[str, Any], state: dict[str, Any], sta
 def run(root: Path, definition: dict[str, Any], definition_source: Path, hypothesis: str) -> dict[str, Any]:
     require(bool(hypothesis.strip()), "hypothesis is required")
     state_dir = experiment_state_dir(root, definition)
-    state = initialize(root, definition, definition_source)
+    state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     with lock(state_dir / "operation.lock"):
-        state = load_state(state_dir)
+        state = initialize(root, definition, definition_source)
         reconcile(root, definition, state, state_dir)
         with lock(measurement_lock()):
+            alive = [pgid for pgid in state.get("leaked_pgids", []) if group_exists(pgid)]
+            require(not alive, "a previous evaluation process group is still running (pgid " +
+                    ", ".join(str(pgid) for pgid in alive) + "); stop it before continuing")
+            if state.get("leaked_pgids"):
+                state["leaked_pgids"] = []
+                save_state(state_dir, state)
+            cleanup_worktrees(root, state, state_dir)
+            accepted = state["accepted"]
+            ref_revision = git(root, "rev-parse", accepted["ref"])
+            require(ref_revision == accepted["revision"],
+                    "accepted ref moved outside the experiment; inspect before continuing")
+            contract = contract_for_revision(root, accepted["revision"], definition)
+            current_contract = contract["digest"]
             attempt = state["next_attempt"]
             run_id = "run_" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "_" + secrets.token_hex(4)
             run_dir = state_dir / "runs" / run_id
             run_dir.mkdir(parents=True, exist_ok=False)
-            accepted = state["accepted"]
-            ref_revision = git(root, "rev-parse", accepted["ref"])
-            require(ref_revision == accepted["revision"], "accepted ref moved outside the experiment; inspect before continuing")
-            snapshot = candidate_snapshot(root, state_dir, state["experiment"], accepted["revision"], attempt, hypothesis)
-            current_contract = contract_digest(definition)
             if current_contract != state.get("contract_digest"):
                 state.setdefault("contract_changes", []).append({
                     "at": now(), "from": state.get("contract_digest"), "to": current_contract, "run": run_id,
@@ -690,26 +1026,33 @@ def run(root: Path, definition: dict[str, Any], definition_source: Path, hypothe
                 state["contract_digest"] = current_contract
             state["pending"] = {
                 "run": run_id, "attempt": attempt, "hypothesis": hypothesis,
-                "accepted_before": accepted["revision"], "candidate": snapshot,
-                "contract_digest": current_contract, "started_at": now(),
+                "accepted_before": accepted["revision"], "candidate": None,
+                "contract_digest": current_contract, "started_at": now(), "stage": "snapshot",
             }
             state["next_attempt"] = attempt + 1
             save_state(state_dir, state)
-            result, metric, violations, error, samples = execute(
-                definition, root, state_dir, {"revision": accepted["revision"], "candidate": snapshot["commit"]},
-                run_dir, definition.get("samples", 5))
-            record = result_record(definition, state, run_id, attempt, hypothesis, accepted["revision"], snapshot,
-                                   result, metric, violations, error, samples, run_dir)
-            write_json(run_dir / "result.json", record)
-            if result == "better" and state["accepted"]["revision"] == accepted["revision"]:
-                try:
-                    advance_accepted(root, state, accepted["revision"], snapshot["commit"])
-                    record["accepted_after"] = snapshot["commit"]
-                except ExperimentError as advance_error:
-                    record["error"] = "acceptance conflict: " + str(advance_error)
-                    result = "invalid"
-                    record["result"] = result
+            try:
+                snapshot = candidate_snapshot(root, state_dir, state["experiment"], accepted["revision"], attempt, hypothesis)
+            except ExperimentError as error:
+                snapshot = recover_pending_candidate(root, state, state_dir, state["pending"])
+                record = result_record(definition, state, current_contract, run_id, attempt, hypothesis,
+                                       accepted["revision"], snapshot, "invalid", {}, [], str(error), {}, run_dir)
                 write_json(run_dir / "result.json", record)
+                record_attempt(state, record)
+                state["pending"] = None
+                save_state(state_dir, state)
+                return record
+            state["pending"]["candidate"] = snapshot
+            state["pending"]["stage"] = "evaluate"
+            save_state(state_dir, state)
+            result, metric, violations, error, samples = execute(
+                definition, root, state_dir, state, {"revision": accepted["revision"], "candidate": snapshot["commit"]},
+                contract, run_dir, definition.get("samples", 5))
+            record = result_record(definition, state, current_contract, run_id, attempt, hypothesis, accepted["revision"],
+                                   snapshot, result, metric, violations, error, samples, run_dir)
+            write_json(run_dir / "result.json", record)
+            finalize_result(root, state, record)
+            write_json(run_dir / "result.json", record)
             record_attempt(state, record)
             state["pending"] = None
             save_state(state_dir, state)
@@ -720,8 +1063,10 @@ def summary(state: dict[str, Any]) -> dict[str, Any]:
     attempts = state.get("attempts", [])
     return {
         "schema": SCHEMA, "experiment": state["experiment"], "objective": state["objective"],
-        "accepted": state["accepted"], "contract_digest": state.get("contract_digest"),
+        "definition": state.get("definition"), "accepted": state["accepted"],
+        "contract_digest": state.get("contract_digest"),
         "next_attempt": state.get("next_attempt"), "pending": state.get("pending"),
+        "worktrees": state.get("worktrees", []), "leaked_pgids": state.get("leaked_pgids", []),
         "contract_changes": state.get("contract_changes", []),
         "attempts": attempts,
         "results": {kind: sum(1 for attempt in attempts if attempt["result"] == kind)
@@ -730,9 +1075,11 @@ def summary(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def context_text(state: dict[str, Any]) -> str:
+    definition = shlex.quote(str(state.get("definition", "experiment.json")))
     lines = [
         "# Experiment " + state["experiment"],
         "", state["objective"], "",
+        "- Definition: `" + str(state.get("definition", "experiment.json")) + "`",
         "- Accepted revision: `" + state["accepted"]["revision"] + "`",
         "- Accepted ref: `" + state["accepted"]["ref"] + "`",
         "- Contract digest: `" + state.get("contract_digest", "unknown") + "`",
@@ -752,12 +1099,15 @@ def context_text(state: dict[str, Any]) -> str:
                 detail = f"; {metric['name']} {metric['accepted_median']:.6g} -> {metric['candidate_median']:.6g} {metric['unit']}"
             error = "; " + attempt["error"] if attempt.get("error") else ""
             lines.append(f"- {attempt['attempt']}: {attempt['result']} — {attempt['hypothesis']}{detail}{error}")
-            lines.append("  candidate `" + attempt["candidate_commit"] + "`, patch `" + attempt["patch"] + "`")
+            lines.append("  candidate `" + (attempt.get("candidate_commit") or "none") + "`, patch `" +
+                         (attempt.get("patch") or "none") + "`")
     lines += ["", "## Continue", "",
-              "- Edit the working tree, then run `experiment run --hypothesis \"...\"`.",
+              "- Edit the working tree, then run `experiment run --definition " + definition + " --hypothesis \"...\"`.",
               "- Inspect the accepted implementation in a separate worktree:",
-              "  `git worktree add --detach .experiment/wt/accepted " + state["accepted"]["ref"] + "`",
-              "- Rejected candidates remain reachable through their refs and patches."]
+              "  `git worktree add --detach .work/accepted-ref " + state["accepted"]["ref"] + "`",
+              "- Rejected candidates remain reachable through their refs and patches.",
+              "- A deliberate evaluator or corpus change uses `experiment baseline --definition " + definition +
+              " --revision <revision>` before the next candidate."]
     return "\n".join(lines) + "\n"
 
 
@@ -766,20 +1116,22 @@ def template(path: Path) -> dict[str, Any]:
         "schema": SCHEMA,
         "id": path.stem.lower().replace("_", "-"),
         "objective": "Describe the outcome this experiment must improve",
-        "metric": {"name": "wall_ms", "unit": "ms", "direction": "min", "kind": "wall_time"},
+        "metric": {"name": "wall_ms", "unit": "ms", "direction": "min", "kind": "wall_time", "source": "runner"},
         "improvement": {"relative": 0.05},
         "equivalence": {"relative": 0.01},
         "samples": 5,
-        "evaluate": {"command": ["python3", "experiment_eval.py"], "cwd": ".", "timeout_seconds": 600},
+        "evaluate": {"command": ["python3", "-I", "experiment_eval.py"], "cwd": ".", "timeout_seconds": 600},
         "constraints": [],
         "cases": {"expected": []},
-        "state_dir": ".experiment",
+        "contract": {"paths": ["experiment_eval.py"]},
     }
 
 
 def report_markdown(state: dict[str, Any]) -> str:
     lines = ["# Experiment report: " + state["experiment"], "", state["objective"], "",
-             "Accepted revision: `" + state["accepted"]["revision"] + "`", ""]
+             "- Definition: `" + str(state.get("definition", "experiment.json")) + "`",
+             "- Accepted revision: `" + state["accepted"]["revision"] + "`",
+             "- Contract digest: `" + str(state.get("contract_digest", "unknown")) + "`", ""]
     if not state.get("attempts"):
         lines.append("No attempts recorded.")
     for attempt in state.get("attempts", []):
@@ -796,7 +1148,7 @@ def report_markdown(state: dict[str, Any]) -> str:
             lines.append("- constraint violations: `" + canonical(attempt["constraint_violations"]) + "`")
         if attempt.get("error"):
             lines.append("- error: " + attempt["error"])
-        lines.append("- candidate: `" + attempt["candidate_commit"] + "`")
+        lines.append("- candidate: `" + (attempt.get("candidate_commit") or "none") + "`")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
@@ -814,32 +1166,61 @@ def find_definition(value: str | None, cwd: Path) -> tuple[Path, dict[str, Any],
 
 def command_init(options: argparse.Namespace) -> int:
     path = definition_path(options.path)
-    created = not path.exists()
-    if created:
+    if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         value = template(path)
         value["id"] = options.id or value["id"]
         validate_definition(value)
+        value = normalize_definition(value)
         path.write_text(json.dumps(value, indent=2, ensure_ascii=True) + "\n")
-    else:
-        value = load_definition(path)
+        print("Created " + str(path))
+        print("Write the evaluator named by contract.paths, commit it with the definition, then run:")
+        print("  experiment init " + shlex.quote(os.fspath(path)))
+        return 0
+    value = load_definition(path)
     root = repo_root(Path.cwd())
-    initialize(root, value, path)
-    print(("Created " if created else "Using ") + str(path) + " and initialized " + str(experiment_state_dir(root, value)))
-    if created:
-        print("Edit the evaluation contract, then run: experiment run --hypothesis \"...\"")
+    state_dir = experiment_state_dir(root, value)
+    state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with lock(state_dir / "operation.lock"):
+        initialize(root, value, path)
+    print("Using " + str(path) + " and initialized " + str(state_dir))
     return 0
 
 
 def command_run(options: argparse.Namespace) -> int:
     path, definition, root = find_definition(options.definition, Path.cwd())
     result = run(root, definition, path, options.hypothesis)
+    candidate = result.get("candidate") or {}
     print(json.dumps(result, indent=None if options.json else 2) if options.json else
           json.dumps({"run": result["run"], "attempt": result["attempt"], "result": result["result"],
-                      "accepted_after": result["accepted_after"], "candidate": result["candidate"]["ref"],
+                      "accepted_after": result["accepted_after"], "candidate": candidate.get("ref"),
                       "metric": result["metric"], "constraints": result["constraint_violations"],
                       "error": result["error"], "evidence": result["evidence"]}, indent=2))
     return 0 if result["result"] in ("better", "worse", "equivalent", "inconclusive") else 1
+
+
+def command_baseline(options: argparse.Namespace) -> int:
+    path, definition, root = find_definition(options.definition, Path.cwd())
+    state_dir = experiment_state_dir(root, definition)
+    revision = git(root, "rev-parse", "--verify", options.revision + "^{commit}")
+    contract = contract_for_revision(root, revision, definition)
+    with lock(state_dir / "operation.lock"):
+        state = load_state(state_dir)
+        require(not state.get("pending"), "a pending operation must be reconciled by experiment run first")
+        ref = state["accepted"]["ref"]
+        current = git(root, "rev-parse", ref)
+        if current != revision:
+            git(root, "update-ref", ref, revision, current)
+        state["accepted"]["revision"] = revision
+        if contract["digest"] != state.get("contract_digest"):
+            state.setdefault("contract_changes", []).append({
+                "at": now(), "from": state.get("contract_digest"), "to": contract["digest"],
+                "run": None, "reason": "baseline",
+            })
+            state["contract_digest"] = contract["digest"]
+        save_state(state_dir, state)
+    print("Experiment " + definition["id"] + " baseline is " + revision + " with contract " + contract["digest"])
+    return 0
 
 
 def command_status(options: argparse.Namespace) -> int:
@@ -872,17 +1253,22 @@ def build_parser() -> argparse.ArgumentParser:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version="experiment 1 (source tree)\n\n" + FOOTER)
     sub = parser.add_subparsers(dest="command", required=True)
-    init = sub.add_parser("init", help="create an experiment definition and initialize its accepted revision",
-                          description="Accept an existing definition or write a template, then pin the experiment-owned accepted ref at HEAD.",
+    init = sub.add_parser("init", help="create an experiment definition and establish its accepted revision",
+                          description="Accept an existing definition or write a template, then pin the experiment-owned accepted ref to HEAD when the contract is committed.",
                           epilog="experiment init experiments/workload.json")
     init.add_argument("path", nargs="?", default="experiment.json", help="definition path (default: experiment.json)")
     init.add_argument("--id", help="experiment id for a new template (default: definition file stem)")
-    run = sub.add_parser("run", help="snapshot the candidate, measure both sides, and record the decision",
-                         description="Snapshot the working tree, alternate accepted and candidate measurements, validate the fixed contract and record the decision.",
-                         epilog="experiment run --definition experiments/workload.json --hypothesis 'remove a second parse' --json")
-    run.add_argument("--hypothesis", required=True, help="one-line hypothesis for this attempt")
-    run.add_argument("--definition", help="definition path (default: experiment.json)")
-    run.add_argument("--json", action="store_true", help="print the full result as JSON")
+    run_parser = sub.add_parser("run", help="snapshot the candidate, measure both sides, and record the decision",
+                                description="Snapshot the working tree, alternate accepted and candidate measurements, validate the frozen contract and record the decision.",
+                                epilog="experiment run --definition experiments/workload.json --hypothesis 'remove a second parse' --json")
+    run_parser.add_argument("--hypothesis", required=True, help="one-line hypothesis for this attempt")
+    run_parser.add_argument("--definition", help="definition path (default: experiment.json)")
+    run_parser.add_argument("--json", action="store_true", help="print the full result as JSON")
+    baseline = sub.add_parser("baseline", help="deliberately move the accepted revision to a committed contract",
+                              description="Verify the contract at a revision and move the experiment-owned accepted ref to it with an expected-old check.",
+                              epilog="experiment baseline --definition experiments/workload.json --revision HEAD")
+    baseline.add_argument("--definition", help="definition path (default: experiment.json)")
+    baseline.add_argument("--revision", default="HEAD", help="committed revision to establish as the baseline (default: HEAD)")
     status = sub.add_parser("status", help="show accepted revision, attempts and pending operation",
                             description="Read the durable experiment state without changing it.",
                             epilog="experiment status --definition experiments/workload.json --json")
@@ -914,6 +1300,8 @@ def main() -> int:
             return command_init(options)
         if options.command == "run":
             return command_run(options)
+        if options.command == "baseline":
+            return command_baseline(options)
         if options.command == "status":
             return command_status(options)
         if options.command == "context":

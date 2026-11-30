@@ -2,6 +2,7 @@ import fcntl
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -11,6 +12,7 @@ import time
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "tools/experiment/experiment.py"
@@ -33,22 +35,30 @@ def definition() -> dict[str, Any]:
         "schema": 1,
         "id": "fixture",
         "objective": "Reduce fixture work without growing output",
-        "metric": {"name": "work", "unit": "points", "direction": "min", "kind": "exact"},
+        "metric": {"name": "work", "unit": "points", "direction": "min", "kind": "exact", "source": "reported"},
         "improvement": {"relative": 0.1},
         "equivalence": {"relative": 0.02},
         "samples": 2,
         "evaluate": {"command": ["python3", "eval.py"], "cwd": ".", "timeout_seconds": 30},
         "constraints": [{"name": "size", "max": 100}],
         "cases": {"expected": ["a", "b"]},
+        "contract": {"paths": ["eval.py"]},
     }
+
+
+def samples(work: int, size: int = 10, count: int = 3) -> list[dict[str, Any]]:
+    return [{"metrics": {"work": float(work), "size": float(size)}} for _ in range(count)]
 
 
 class ExperimentTests(unittest.TestCase):
     def test_shipped_definition_is_a_valid_contract(self):
         value = json.loads((REPO / "experiments/usr-todo-list.json").read_text())
         experiment.validate_definition(value)
+        value = experiment.normalize_definition(value)
         self.assertEqual(value["metric"]["kind"], "wall_time")
+        self.assertEqual(value["metric"]["source"], "reported")
         self.assertEqual(value["cases"]["expected"], ["todo-list"])
+        self.assertEqual(value["contract"]["paths"], ["TODO.md", "tools/bench/bench.py"])
 
     def git(self, cwd, *args):
         return subprocess.run(["git", "-C", str(cwd), "-c", "user.name=Test", "-c", "user.email=test@example.com",
@@ -68,12 +78,14 @@ class ExperimentTests(unittest.TestCase):
 
     def command(self, root, *args, env=None):
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=root, capture_output=True, text=True,
-                              env={**os.environ, "USR_EXPERIMENT_MEASURE_LOCK": str(root / ".measure.lock"),
+                              env={**os.environ, "USR_EXPERIMENT_MEASURE_LOCK": str(SCRATCH / (root.name + ".measure.lock")),
                                    **(env or {})})
 
     def init(self, root, value=None):
         path = root / "experiment.json"
         path.write_text(json.dumps(value or definition(), indent=2) + "\n")
+        self.git(root, "add", "experiment.json")
+        self.git(root, "commit", "-qm", "experiment definition")
         result = self.command(root, "init", "experiment.json")
         self.assertEqual(result.returncode, 0, result.stderr)
         return path
@@ -87,6 +99,9 @@ class ExperimentTests(unittest.TestCase):
         result = self.command(root, "status", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def state_dir(self, root):
+        return experiment.experiment_state_dir(root, definition())
 
     def test_better_candidate_advances_the_experiment_ref(self):
         root = self.repository()
@@ -106,20 +121,26 @@ class ExperimentTests(unittest.TestCase):
         status = self.status(root)
         self.assertEqual(status["accepted"]["revision"], report["accepted_after"])
         self.assertEqual(len(status["attempts"]), 1)
-        self.assertEqual(sorted((root / ".experiment/fixture/wt").iterdir()), [])
-        self.assertIn("/.experiment/", (root / ".git/info/exclude").read_text())
+        state_dir = self.state_dir(root)
+        self.assertTrue(state_dir.is_relative_to(root / ".git"))
+        self.assertEqual(sorted((state_dir / "wt").iterdir()), [])
 
-    def test_locked_missing_worktree_from_an_interrupted_add_is_recovered(self):
+    def test_recorded_locked_missing_worktree_is_recovered(self):
         root = self.repository()
         self.init(root)
-        stale = root / ".experiment/fixture/wt/candidate"
+        state_dir = self.state_dir(root)
+        state = experiment.load_state(state_dir)
+        stale = state_dir / "wt" / "run_stale-candidate"
         self.git(root, "worktree", "add", "--detach", str(stale), "HEAD")
         self.git(root, "worktree", "lock", str(stale))
         shutil.rmtree(stale)
+        state["worktrees"].append(str(stale))
+        experiment.save_state(state_dir, state)
         (root / "impl.txt").write_text("50")
-        result, report = self.run_experiment(root, "recover a locked worktree")
+        result, report = self.run_experiment(root, "recover a recorded worktree")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(report["result"], "better")
+        self.assertNotIn(str(stale), self.git(root, "worktree", "list", "--porcelain"))
 
     def test_usage_record_is_preserved_per_sample_and_attempt(self):
         root = self.repository()
@@ -148,6 +169,7 @@ class ExperimentTests(unittest.TestCase):
         self.git(root, "add", ".")
         self.git(root, "commit", "-qm", "invalid usage fixture")
         self.init(root)
+        (root / "impl.txt").write_text("50")
         result, report = self.run_experiment(root, "bad usage")
         self.assertEqual(result.returncode, 1)
         self.assertEqual(report["result"], "invalid")
@@ -181,16 +203,48 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(report["constraint_violations"][0]["name"], "size")
         self.assertEqual(report["constraint_violations"][0]["reason"], "max")
 
-    def test_missing_metrics_are_invalid_and_not_accepted(self):
+    def test_missing_metrics_object_is_invalid_and_not_accepted(self):
         root = self.repository()
-        definition_value = definition()
-        definition_value["evaluate"]["command"] = ["python3", "-c", "print('{\"other\": 1}')"]
-        self.init(root, definition_value)
+        value = definition()
+        value["evaluate"]["command"] = ["python3", "-c", "print('{\"other\": 1}')"]
+        self.init(root, value)
         accepted = self.git(root, "rev-parse", "HEAD")
         (root / "impl.txt").write_text("50")
         result, report = self.run_experiment(root, "broken evaluator")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(report["result"], "invalid")
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+
+    def test_missing_primary_metric_in_an_existing_metrics_object_is_invalid(self):
+        root = self.repository()
+        value = definition()
+        value["evaluate"]["command"] = [
+            "python3", "-c",
+            "import json; print(json.dumps({'metrics': {'other': 1}, 'cases': ['a', 'b']}))",
+        ]
+        self.init(root, value)
+        accepted = self.git(root, "rev-parse", "HEAD")
+        (root / "impl.txt").write_text("50")
+        result, report = self.run_experiment(root, "metric disappears")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["result"], "invalid")
+        self.assertIn("missing the required primary metric work", report["error"])
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+
+    def test_missing_constraint_metric_is_invalid(self):
+        root = self.repository()
+        value = definition()
+        value["evaluate"]["command"] = [
+            "python3", "-c",
+            "import json; print(json.dumps({'metrics': {'work': 500}, 'cases': ['a', 'b']}))",
+        ]
+        self.init(root, value)
+        accepted = self.git(root, "rev-parse", "HEAD")
+        (root / "impl.txt").write_text("50")
+        result, report = self.run_experiment(root, "drop the size metric")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["result"], "invalid")
+        self.assertIn("constraint size is missing", report["error"])
         self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
 
     def test_contract_change_is_recorded(self):
@@ -206,11 +260,41 @@ class ExperimentTests(unittest.TestCase):
         status = self.status(root)
         self.assertEqual(len(status["contract_changes"]), 1)
 
+    def test_candidate_change_to_a_frozen_input_is_invalid(self):
+        root = self.repository()
+        self.init(root)
+        accepted = self.git(root, "rev-parse", "HEAD")
+        (root / "eval.py").write_text(EVAL.replace("* 10", "* 1"))
+        (root / "impl.txt").write_text("50")
+        result, report = self.run_experiment(root, "quietly change the evaluator")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["result"], "invalid")
+        self.assertIn("frozen evaluation inputs", report["error"])
+        self.assertIn("eval.py", report["error"])
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+        self.assertEqual(self.git(root, "cat-file", "-p", report["candidate"]["ref"] + ":eval.py"),
+                         EVAL.replace("* 10", "* 1").rstrip())
+
+    def test_baseline_moves_the_contract_and_records_the_change(self):
+        root = self.repository()
+        self.init(root)
+        old = self.status(root)
+        (root / "eval.py").write_text(EVAL + "# a deliberate evaluator change\n")
+        self.git(root, "add", "eval.py")
+        self.git(root, "commit", "-qm", "evaluator")
+        new_head = self.git(root, "rev-parse", "HEAD")
+        result = self.command(root, "baseline", "--revision", "HEAD")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        status = self.status(root)
+        self.assertEqual(status["accepted"]["revision"], new_head)
+        self.assertNotEqual(status["contract_digest"], old["contract_digest"])
+        self.assertEqual(status["contract_changes"][-1]["reason"], "baseline")
+
     def test_measurement_lock_refuses_a_second_timer(self):
         root = self.repository()
         self.init(root)
         (root / "impl.txt").write_text("50")
-        lock_path = root / ".measure.lock"
+        lock_path = SCRATCH / (root.name + ".measure.lock")
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
         try:
@@ -232,10 +316,10 @@ class ExperimentTests(unittest.TestCase):
         slow["evaluate"]["timeout_seconds"] = 60
         self.init(root, slow)
         (root / "impl.txt").write_text("50")
-        environment = {**os.environ, "USR_EXPERIMENT_MEASURE_LOCK": str(root / ".measure.lock")}
+        environment = {**os.environ, "USR_EXPERIMENT_MEASURE_LOCK": str(SCRATCH / (root.name + ".measure.lock"))}
         process = subprocess.Popen([sys.executable, str(SCRIPT), "run", "--hypothesis", "slow attempt"],
                                    cwd=root, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        state_path = root / ".experiment/fixture/state.json"
+        state_path = self.state_dir(root) / "state.json"
         deadline = time.monotonic() + 10
         try:
             while time.monotonic() < deadline:
@@ -263,8 +347,8 @@ class ExperimentTests(unittest.TestCase):
     def test_pending_acceptance_is_finished_exactly_once(self):
         root = self.repository()
         self.init(root)
-        value = definition()
-        state_dir = experiment.experiment_state_dir(root, value)
+        value = experiment.load_definition(root / "experiment.json")
+        state_dir = self.state_dir(root)
         state = experiment.load_state(state_dir)
         accepted = state["accepted"]["revision"]
         (root / "impl.txt").write_text("50")
@@ -274,11 +358,11 @@ class ExperimentTests(unittest.TestCase):
         run_dir = state_dir / "runs" / run_id
         run_dir.mkdir(parents=True)
         metric = {"name": "work", "unit": "points", "direction": "min", "kind": "exact",
-                  "accepted_median": 1000.0, "candidate_median": 500.0, "change": -500.0,
-                  "relative_change": -0.5, "improvement": 500.0, "threshold": 100.0,
+                  "source": "reported", "accepted_median": 1000.0, "candidate_median": 500.0,
+                  "change": -500.0, "relative_change": -0.5, "improvement": 500.0, "threshold": 100.0,
                   "improvement_interval": [500.0, 500.0], "equivalent_within": 20.0}
-        result = experiment.result_record(value, state, run_id, attempt, "pending acceptance", accepted, snapshot,
-                                          "better", metric, [], None, {}, run_dir)
+        result = experiment.result_record(value, state, state["contract_digest"], run_id, attempt,
+                                          "pending acceptance", accepted, snapshot, "better", metric, [], None, {}, run_dir)
         experiment.write_json(run_dir / "result.json", result)
         state["pending"] = {"run": run_id, "attempt": attempt, "hypothesis": "pending acceptance",
                             "accepted_before": accepted, "candidate": snapshot,
@@ -293,6 +377,276 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(recorded[0]["result"], "better")
         experiment.reconcile(root, value, state, state_dir)
         self.assertEqual(len([item for item in state["attempts"] if item["attempt"] == attempt]), 1)
+
+    def test_recovery_acceptance_conflict_is_invalid(self):
+        root = self.repository()
+        self.init(root)
+        value = experiment.load_definition(root / "experiment.json")
+        state_dir = self.state_dir(root)
+        state = experiment.load_state(state_dir)
+        accepted = state["accepted"]["revision"]
+        (root / "impl.txt").write_text("50")
+        attempt = state["next_attempt"]
+        snapshot = experiment.candidate_snapshot(root, state_dir, value["id"], accepted, attempt, "conflicted acceptance")
+        run_id = "run_conflict"
+        run_dir = state_dir / "runs" / run_id
+        run_dir.mkdir(parents=True)
+        metric = {"name": "work", "unit": "points", "direction": "min", "kind": "exact",
+                  "source": "reported", "accepted_median": 1000.0, "candidate_median": 500.0,
+                  "change": -500.0, "relative_change": -0.5, "improvement": 500.0, "threshold": 100.0,
+                  "improvement_interval": [500.0, 500.0], "equivalent_within": 20.0}
+        result = experiment.result_record(value, state, state["contract_digest"], run_id, attempt,
+                                          "conflicted acceptance", accepted, snapshot, "better", metric, [], None, {}, run_dir)
+        experiment.write_json(run_dir / "result.json", result)
+        state["pending"] = {"run": run_id, "attempt": attempt, "hypothesis": "conflicted acceptance",
+                            "accepted_before": accepted, "candidate": snapshot,
+                            "contract_digest": state["contract_digest"], "started_at": experiment.now()}
+        state["next_attempt"] = attempt + 1
+        experiment.save_state(state_dir, state)
+        other = self.git(root, "commit-tree", self.git(root, "rev-parse", "HEAD^{tree}"),
+                         "-p", accepted, "-m", "external accepted move")
+        self.git(root, "update-ref", "refs/experiments/fixture/accepted", other, accepted)
+        experiment.reconcile(root, value, state, state_dir)
+        recovered = json.loads((run_dir / "result.json").read_text())
+        self.assertEqual(recovered["result"], "invalid")
+        self.assertIn("acceptance conflict", recovered["error"])
+        self.assertEqual(state["accepted"]["revision"], accepted)
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), other)
+        recorded = [item for item in state["attempts"] if item["attempt"] == attempt]
+        self.assertEqual(recorded[0]["result"], "invalid")
+        self.assertIsNone(state["pending"])
+
+    def test_pending_before_candidate_is_recovered_from_its_ref(self):
+        root = self.repository()
+        self.init(root)
+        value = experiment.load_definition(root / "experiment.json")
+        state_dir = self.state_dir(root)
+        state = experiment.load_state(state_dir)
+        accepted = state["accepted"]["revision"]
+        (root / "impl.txt").write_text("50")
+        attempt = state["next_attempt"]
+        snapshot = experiment.candidate_snapshot(root, state_dir, value["id"], accepted, attempt, "early crash")
+        run_id = "run_early"
+        run_dir = state_dir / "runs" / run_id
+        run_dir.mkdir(parents=True)
+        state["pending"] = {"run": run_id, "attempt": attempt, "hypothesis": "early crash",
+                            "accepted_before": accepted, "candidate": None,
+                            "contract_digest": state["contract_digest"], "started_at": experiment.now(),
+                            "stage": "snapshot"}
+        state["next_attempt"] = attempt + 1
+        experiment.save_state(state_dir, state)
+        experiment.reconcile(root, value, state, state_dir)
+        recovered = json.loads((run_dir / "result.json").read_text())
+        self.assertEqual(recovered["result"], "interrupted")
+        self.assertEqual(recovered["candidate"]["commit"], snapshot["commit"])
+        recorded = [item for item in state["attempts"] if item["attempt"] == attempt]
+        self.assertEqual(recorded[0]["candidate_commit"], snapshot["commit"])
+        self.assertEqual(recorded[0]["candidate_ref"], snapshot["ref"])
+        self.assertIsNone(state["pending"])
+
+    def test_second_worktree_joins_without_rewinding_and_refuses_a_stale_tree(self):
+        root = self.repository()
+        self.init(root)
+        accepted_before = self.git(root, "rev-parse", "HEAD")
+        (root / "impl.txt").write_text("50")
+        result, report = self.run_experiment(root, "halve the work")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        accepted = report["accepted_after"]
+        self.assertNotEqual(accepted, accepted_before)
+        second = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="experiment-second-")).resolve()
+        shutil.rmtree(second)
+        self.addCleanup(lambda: shutil.rmtree(second, ignore_errors=True))
+        self.git(root, "worktree", "add", "--detach", str(second), accepted_before)
+        self.addCleanup(lambda: subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(second)],
+                                               capture_output=True))
+        joined = self.command(second, "init", "experiment.json")
+        self.assertEqual(joined.returncode, 0, joined.stderr)
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+        status = self.command(second, "status", "--json")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertEqual(json.loads(status.stdout)["accepted"]["revision"], accepted)
+        stale = self.command(second, "run", "--hypothesis", "stale checkout", "--json")
+        self.assertEqual(stale.returncode, 1, stale.stderr)
+        stale_report = json.loads(stale.stdout)
+        self.assertEqual(stale_report["result"], "invalid")
+        self.assertIn("restores the revision before the accepted experiment", stale_report["error"])
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+
+    def test_cleanup_refuses_a_symlinked_root(self):
+        root = self.repository()
+        self.init(root)
+        state_dir = self.state_dir(root)
+        state = experiment.load_state(state_dir)
+        outside = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="experiment-outside-")).resolve()
+        self.addCleanup(lambda: shutil.rmtree(outside, ignore_errors=True))
+        valuable = outside / "valuable"
+        valuable.mkdir()
+        sentinel = valuable / "sentinel"
+        sentinel.write_text("keep")
+        runtime = state_dir / "wt"
+        if runtime.exists():
+            shutil.rmtree(runtime)
+        os.symlink(outside, runtime)
+        with self.assertRaises(experiment.ExperimentError):
+            experiment.cleanup_worktrees(root, state, state_dir)
+        self.assertTrue(sentinel.is_file())
+        runtime.unlink()
+
+    def test_cleanup_removes_only_recorded_worktrees(self):
+        root = self.repository()
+        self.init(root)
+        state_dir = self.state_dir(root)
+        state = experiment.load_state(state_dir)
+        runtime = experiment.ensure_runtime_dir(state_dir)
+        valuable = runtime / "valuable"
+        valuable.mkdir()
+        sentinel = valuable / "sentinel"
+        sentinel.write_text("keep")
+        experiment.cleanup_worktrees(root, state, state_dir)
+        self.assertTrue(sentinel.is_file())
+
+    def test_timeout_terminates_the_whole_process_group(self):
+        root = self.repository()
+        pidfile = root / "child.pid"
+        (root / "eval.py").write_text(
+            "import os, subprocess, sys, time\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+            "open(os.environ['CHILD_PID_FILE'], 'w').write(str(child.pid))\n"
+            "time.sleep(60)\n"
+        )
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-qm", "timeout fixture")
+        value = definition()
+        value["samples"] = 1
+        value["evaluate"]["timeout_seconds"] = 1
+        value["evaluate"]["env"] = {"CHILD_PID_FILE": str(pidfile)}
+        self.init(root, value)
+        (root / "impl.txt").write_text("50")
+        result, report = self.run_experiment(root, "timeout with a child")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["result"], "interrupted")
+        self.assertIn("timed out", report["error"])
+        pid = int(pidfile.read_text())
+        deadline = time.monotonic() + 10
+        try:
+            while time.monotonic() < deadline:
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.05)
+            else:
+                self.fail("the evaluation child survived the timeout")
+        finally:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+    def test_retained_patch_preserves_trailing_blank_line(self):
+        root = self.repository()
+        (root / "impl.txt").write_text("100\n\n")
+        self.git(root, "add", "impl.txt")
+        self.git(root, "commit", "-qm", "blank trailing line")
+        self.init(root)
+        accepted = self.git(root, "rev-parse", "HEAD")
+        (root / "impl.txt").write_text("50\n\n")
+        result, report = self.run_experiment(root, "patch a trailing blank line")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report["result"], "better")
+        checkout = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="experiment-apply-")).resolve()
+        shutil.rmtree(checkout)
+        self.addCleanup(lambda: shutil.rmtree(checkout, ignore_errors=True))
+        self.git(root, "worktree", "add", "--detach", str(checkout), accepted)
+        self.addCleanup(lambda: subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(checkout)],
+                                               capture_output=True))
+        applied = subprocess.run(["git", "apply", "--check", report["candidate"]["patch"]], cwd=checkout,
+                                 capture_output=True, text=True)
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+
+    def test_equivalence_requires_the_interval_inside_the_bounds(self):
+        value = experiment.normalize_definition(definition())
+        value["metric"]["kind"] = "wall_time"
+        value["equivalence"] = {"absolute": 1}
+        with patch.object(experiment, "difference_interval", return_value=(-199.0, 199.0)):
+            result, detail, violations, error = experiment.decide(
+                value, samples(100), samples(100), "run_equivalence")
+        self.assertEqual(result, "inconclusive")
+        self.assertEqual(violations, [])
+        self.assertIsNone(error)
+        self.assertEqual(detail["equivalent_within"], 1.0)
+
+    def test_runner_metric_converts_the_declared_unit(self):
+        value = experiment.normalize_definition(definition())
+        value["metric"] = {"name": "elapsed", "unit": "s", "direction": "min", "kind": "wall_time", "source": "runner"}
+        value["constraints"] = []
+        measured = experiment.measurement({"metrics": {}, "cases": ["a", "b"]}, value, 1500.0)
+        self.assertEqual(measured["metrics"]["elapsed"], 1.5)
+        self.assertEqual(measured["metric_source"], "runner")
+        value["metric"]["unit"] = "ms"
+        self.assertEqual(experiment.measurement({"metrics": {}, "cases": ["a", "b"]}, value, 1500.0)["metrics"]["elapsed"], 1500.0)
+
+    def test_definition_defaults_are_normalized_once(self):
+        value = definition()
+        del value["metric"]["kind"]
+        del value["samples"]
+        del value["evaluate"]["cwd"]
+        del value["evaluate"]["timeout_seconds"]
+        path = root = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="experiment-definition-")).resolve()
+        self.addCleanup(lambda: shutil.rmtree(root, ignore_errors=True))
+        (path / "experiment.json").write_text(json.dumps(value))
+        loaded = experiment.load_definition(path / "experiment.json")
+        self.assertEqual(loaded["metric"]["kind"], "exact")
+        self.assertEqual(loaded["samples"], 5)
+        self.assertEqual(loaded["evaluate"]["cwd"], ".")
+        self.assertEqual(loaded["evaluate"]["timeout_seconds"], 600)
+        result, _, _, _ = experiment.decide(loaded, samples(100), samples(100), "run_defaults")
+        self.assertEqual(result, "equivalent")
+
+    def test_context_command_includes_the_persisted_definition_and_runs(self):
+        root = self.repository()
+        self.init(root)
+        (root / "impl.txt").write_text("150")
+        result, _ = self.run_experiment(root, "first attempt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        context = self.command(root, "context")
+        self.assertEqual(context.returncode, 0, context.stderr)
+        line = next(line for line in context.stdout.splitlines() if "experiment run --definition" in line)
+        command = line.split("`")[1]
+        self.assertIn("experiment.json", command)
+        bindir = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="experiment-bin-")).resolve()
+        self.addCleanup(lambda: shutil.rmtree(bindir, ignore_errors=True))
+        shim = bindir / "experiment"
+        shim.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " " + shlex.quote(str(SCRIPT)) + " \"$@\"\n")
+        shim.chmod(0o755)
+        (root / "impl.txt").write_text("50")
+        environment = {**os.environ, "PATH": str(bindir) + ":" + os.environ["PATH"],
+                       "USR_EXPERIMENT_MEASURE_LOCK": str(SCRATCH / (root.name + ".measure.lock"))}
+        resumed = subprocess.run(command.replace('"..."', '"resume from context"'), shell=True, cwd=root,
+                                 env=environment, capture_output=True, text=True)
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        self.assertEqual(json.loads(resumed.stdout)["result"], "better")
+
+    def test_new_template_waits_for_a_committed_evaluator(self):
+        root = self.repository()
+        path = root / "experiment.json"
+        created = self.command(root, "init", "experiment.json")
+        self.assertEqual(created.returncode, 0, created.stderr)
+        self.assertTrue(path.is_file())
+        self.assertIsNone(self.git_optional(root, "rev-parse", "--verify", "refs/experiments/experiment/accepted"))
+        self.assertFalse(experiment.experiment_state_dir(root, {"id": "experiment"}).exists())
+        (root / "experiment_eval.py").write_text(
+            "import json\nprint(json.dumps({'metrics': {}, 'cases': []}))\n")
+        self.git(root, "add", "experiment.json", "experiment_eval.py")
+        self.git(root, "commit", "-qm", "experiment evaluator")
+        initialized = self.command(root, "init", "experiment.json")
+        self.assertEqual(initialized.returncode, 0, initialized.stderr)
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/experiment/accepted"),
+                         self.git(root, "rev-parse", "HEAD"))
+
+    def git_optional(self, cwd, *args):
+        result = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+        return result.stdout.strip() if result.returncode == 0 else None
 
     def test_interrupted_attempt_is_reconciled_before_the_next_run(self):
         root = self.repository()
