@@ -334,9 +334,9 @@ def enroll(args):
             raise ValueError('host already enrolled')
         token = secrets.token_urlsafe(32)
         hosts[host] = token
-        write_json(root / 'hosts.json', hosts)
         path = root / 'enrollments' / (host + '.json')
         write_json(path, {'host': host, 'token': token, 'url': args.url.rstrip('/')})
+        write_json(root / 'hosts.json', hosts)
     print(path)
 
 

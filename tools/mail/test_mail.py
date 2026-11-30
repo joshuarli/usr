@@ -87,6 +87,10 @@ class MailTests(unittest.TestCase):
         self.assertIn('question', stop['reason'])
         hook = json.loads(self.run_mail('hook', 'PostToolUse', session='recipient').stdout)
         self.assertIn('question', hook['hookSpecificOutput']['additionalContext'])
+        state = self.home / '.local/state/agent-mail'
+        self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o700)
+        for path in state.iterdir():
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertEqual(self.run_mail('hook', 'UserPromptSubmit', session='recipient').stdout.strip(), '')
         self.result('reply', ask['id'], 'answer', session='recipient')
         self.assertEqual(self.run_mail('hook', 'Stop', session='recipient').stdout.strip(), '')
