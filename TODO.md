@@ -136,6 +136,15 @@ Next: 160
 - **Fix with:** typing-audit
 - **Effort:** M
 
+### USR-158 · P2 · intercom attach profile is host-wide, so other sessions can reuse one credential
+
+- **Area:** intercom
+- **Where:** tools/intercom-tailnet attach profile
+- **Problem:** The attach profile lives at one per-user path; any Claude session on the host that reconnects claude-intercom while it exists attaches with the same coordinator credential, which docs/intercom-tailnet.md forbids for concurrent sessions. The current workaround is attach, reconnect, then detach. Removing the profile also disconnects the running session: on lisa, detaching after the reconnect dropped lisa/main from the hub (2026-11-30), because the companion re-launches through claude-intercom-mcp, which only goes remote while the profile exists. So the profile cannot be removed while the session is in use, and on a host with several Claude sessions every one of them attaches with the same credential.
+- **Recommendation:** Key the profile to the calling session (e.g. the Claude process id or session id the launcher can see), or make attach consume the profile on first use.
+- **Fix with:** architect
+- **Effort:** S
+
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
@@ -424,15 +433,6 @@ Next: 160
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-158 · P3 · intercom attach profile is host-wide, so other sessions can reuse one credential
-
-- **Area:** intercom
-- **Where:** tools/intercom-tailnet attach profile
-- **Problem:** The attach profile lives at one per-user path; any Claude session on the host that reconnects claude-intercom while it exists attaches with the same coordinator credential, which docs/intercom-tailnet.md forbids for concurrent sessions. The current workaround is attach, reconnect, then detach.
-- **Recommendation:** Key the profile to the calling session (e.g. the Claude process id or session id the launcher can see), or make attach consume the profile on first use.
-- **Fix with:** architect
-- **Effort:** S
-
 ### USR-159 · P3 · pi-build Claude companion omits the intercom hook bin
 
 - **Area:** Delegation
@@ -585,4 +585,3 @@ Next: 160
 - **Recommendation:** Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.
 - **Fix with:** none
 - **Effort:** M
-
