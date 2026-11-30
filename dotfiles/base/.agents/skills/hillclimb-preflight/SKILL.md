@@ -27,6 +27,7 @@ Each of these must hold. Fix the ones that don't, in the plan, the tooling or th
 - **Stuck detection.** A ticket has a bound: a number of sessions or attempts without the leading metric moving. Past the bound, the agent parks it with what it learned and moves on. A loop with no stuck rule spins forever on the hardest ticket.
 - **Mechanical next step.** One command or one documented rule names the next ticket. Tie-breaks are written down. Every stop condition is listed with what unblocks it.
 - **Guards for repeated mistakes.** A defect class seen twice becomes a lint, test or ratchet rule, not a reminder in prose.
+- **One executable experiment contract.** When the loop optimizes a measurable outcome, the workload, corpus, oracle, metric, constraints and acceptance rule live in a committed definition. [`experiment`](../../../../../tools/experiment/README.md) snapshots each candidate and remeasures the accepted implementation alongside it, so a changed evaluator or fixture invalidates the comparison instead of manufacturing a win. The loop keeps rejected candidates reachable for later reconsideration.
 
 ## Dry run
 

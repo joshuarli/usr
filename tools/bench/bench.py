@@ -363,9 +363,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--json", action="store_true", help="print one JSON object instead of a table")
     parser.add_argument("--keep", action="store_true", help="keep the scratch fixture directory")
     parser.add_argument("--list", action="store_true", help="list workload names and journeys")
+    parser.add_argument("--experiment", action="store_true", help="emit one evaluation sample for the experiment runner")
     args = parser.parse_args(argv)
     if args.rounds < 1:
         parser.error("--rounds must be at least 1")
+    if args.experiment:
+        args.rounds = 1
     WORK.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="run-", dir=WORK))
     fixture = Fixture(scratch)
@@ -380,11 +383,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if unknown:
             parser.error(f"unknown workload: {', '.join(unknown)}")
         selected = tuple(w for w in available if not names or w.name in names)
+        if args.experiment and len(selected) != 1:
+            parser.error("--experiment requires exactly one workload")
         try:
             samples = bench(selected, args.rounds)
         except Invalid as error:
             print(f"bench: invalid run: {error}", file=sys.stderr)
             return 1
+        if args.experiment:
+            workload = selected[0]
+            sample = samples[workload.name]
+            print(json.dumps({"metrics": {"wall_ms": round(sample.wall[0] * 1000, 3),
+                                          "cpu_ms": round(sample.cpu[0] * 1000, 3),
+                                          "maxrss_mib": round(sample.maxrss[0] / 1048576, 1)},
+                              "cases": [workload.name],
+                              "outputs": {"host": os.uname().nodename, "cpus": os.cpu_count()}}))
+            return 0
         rows = [summary(w.name, w.journey, samples[w.name]) for w in selected]
         if args.json:
             print(json.dumps({"schema": 1, "host": os.uname().nodename, "cpus": os.cpu_count(),

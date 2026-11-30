@@ -62,6 +62,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | a Python script | `uvx ruff check FILE` for each changed match and `uvx ty check FILE` for each changed match; both read `ruff.toml` and `ty.toml` |
 | Markdown | `python3 -I dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/bench/test_bench.py`; run `make bench` for a timed run |
+| `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/macos-test.py`, `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/lean-test.py`, and `uvx ruff check host/macos/macos host/macos/macos-test.py host/macos/lean.py host/macos/lean-test.py` |
 <!-- checks:end -->
 
@@ -72,6 +73,8 @@ The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>
 ## Benchmarks
 
 `make bench` runs `tools/bench/bench.py`, which times shipped CLI journeys against scratch fixtures under `.work/bench` and removes them afterwards. It is not part of `make test`. Pass options through `BENCH_ARGS`, for example `make bench BENCH_ARGS=--json`; `--rounds N` sets the round count (default 5); `--only NAME,...` selects workloads and `--list` names them.
+
+[`experiment`](../tools/experiment/README.md) runs a project-defined candidate-versus-accepted experiment, retains the candidate patch and ref, and records a decision. Its suite is `python3 -I tools/experiment/tests/test_experiment.py`.
 
 | Workload | Journey | A run counts only if |
 | --- | --- | --- |

@@ -38,6 +38,8 @@ Optimize the work users experience, and the fastest operation is the one you sto
 
 ## Run a sustained optimization loop
 
+When the project has an `experiment.json`, use [`experiment`](../../../../../tools/experiment/README.md) for each bounded candidate: `experiment run --hypothesis "..."` snapshots the working tree, measures the accepted and candidate implementations in alternation, applies the fixed constraints and threshold, and retains the evidence. Use `experiment context` to resume after a context reset or in another harness. The definition, not the runner, owns the workload and acceptance rule; keep engineering judgment and the next hypothesis yours.
+
 Make one attributable change at a time and compare it with the unchanged baseline, same workload and measurement method; keep or reject it before testing the next hypothesis. If the baseline or measurement is invalid, repair it separately, remeasure both sides, and discard every affected comparison. Never change the workload or acceptance rule to manufacture a win. Keep a change when correctness holds, the benefit is reproducible, and tradeoffs meet the project's constraints. Stop when the outcome is met or remaining hypotheses do not justify their cost. On a busy host, keep iterating with [busy-host evidence](../../instructions/performance.md#busy-host-evidence): scaling ratios for asymptotic fixes, paired CPU-time ratios for large effects, and work counters. If measurement is blocked, report what is known and what is missing; do not invent a speedup.
 
 **The test:** name the user outcome improved, the work removed or limiter relieved, and the representative evidence connecting them. If you can name neither the work nor the measurement, you have not optimized anything.

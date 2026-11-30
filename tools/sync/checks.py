@@ -96,6 +96,7 @@ SHELL = Area("a shell script")
 PYTHON = Area("a Python script", "both read `ruff.toml` and `ty.toml`")
 MACOS_TOOLS = Area("macOS tools")
 BENCH = Area("`make bench` workloads (`tools/bench`)", "run `make bench` for a timed run")
+EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `experiment run --hypothesis TEXT`")
 STANDARDS = Area("coding standards or the `standards` selector")
 MARKDOWN = Area("Markdown", "see below for `mdtool refs`, `router`, and `check`")
 
@@ -270,6 +271,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("ty", (PYTHON,), ("uvx", "ty", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True),
     Check("markdown-links", (MARKDOWN,), py("dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"), ("*.md",), per_file=True),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
+    Check("experiment", (EXPERIMENT,), py("tools/experiment/tests/test_experiment.py"),
+          ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment"), tmpdir=True),
     Check("macos-tool", (MACOS_TOOLS,), py("host/macos/macos-test.py"), ("host/macos/macos", "host/macos/macos-test.py"), tmpdir=True),
     Check("macos-lean", (MACOS_TOOLS,), py("host/macos/lean-test.py"), ("host/macos/lean.py", "host/macos/lean-test.py"), tmpdir=True),
     Check("macos-ruff", (MACOS_TOOLS,), ("uvx", "ruff", "check", "host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), ("host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), needs=("uvx",)),
@@ -281,7 +284,7 @@ SUITE: tuple[str, ...] = (
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
     "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "sbx",
     "reset-agents", "pre-push", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
-    "zsh-shim", "harness-lean", "mdtool-suite", "decide", "skills", "project-skills", "skills-campaign", "wol",
+    "zsh-shim", "harness-lean", "mdtool-suite", "decide", "experiment", "skills", "project-skills", "skills-campaign", "wol",
 )
 
 BY_ID = {check.id: check for check in REGISTRY}

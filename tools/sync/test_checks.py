@@ -170,6 +170,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             "python3 -I dotfiles/harness-lean-test.py",
             "sh tools/mdtool/tests/mdtool-test.sh",
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py',
+            'TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py',
             "node tools/skills/skills.ts check",
             "node tools/skills/skills.ts check --root .agents/skills",
             "python3 -I dotfiles/skills-campaign-test.py",

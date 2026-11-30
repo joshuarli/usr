@@ -1,0 +1,889 @@
+#!/usr/bin/env python3
+"""Run reproducible candidate-versus-accepted experiments with durable evidence."""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import hashlib
+import json
+import math
+import os
+import random
+import re
+import secrets
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any, Generator
+
+SCHEMA = 1
+FOOTER = """Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"""
+EXAMPLES = """Examples:
+  experiment init experiments/workload.json
+  experiment run --definition experiments/workload.json --hypothesis "remove a second parse"
+  experiment status --definition experiments/workload.json --json
+  experiment context --definition experiments/workload.json
+  experiment report --definition experiments/workload.json"""
+ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+BOOTSTRAP = 1000
+
+
+class ExperimentError(Exception):
+    pass
+
+
+class Interrupted(Exception):
+    def __init__(self, message: str, stdout: str = "", stderr: str = "") -> None:
+        super().__init__(message)
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+class Invalid(Exception):
+    pass
+
+
+class SignalInterrupt(BaseException):
+    def __init__(self, signum: int) -> None:
+        self.signum = signum
+
+
+def now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def canonical(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+
+
+def digest(value: Any) -> str:
+    return hashlib.sha256(canonical(value).encode()).hexdigest()
+
+
+def write_private(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temporary = path.with_name("." + path.name + "." + secrets.token_hex(8))
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "w") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        directory = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
+def write_json(path: Path, value: Any) -> None:
+    write_private(path, json.dumps(value, indent=2, ensure_ascii=True) + "\n")
+
+
+def git(root: Path, *args: str, input: bytes | None = None, env: dict[str, str] | None = None) -> str:
+    merged = {**os.environ, **(env or {})}
+    result = subprocess.run(["git", "-C", str(root), *args], input=input, capture_output=True, env=merged)
+    if result.returncode != 0:
+        raise ExperimentError(os.fsdecode(result.stderr).strip() or "git " + " ".join(args) + " failed")
+    return os.fsdecode(result.stdout).strip()
+
+
+def repo_root(cwd: Path) -> Path:
+    try:
+        return Path(git(cwd, "rev-parse", "--show-toplevel")).resolve(strict=True)
+    except (OSError, ExperimentError) as error:
+        raise ExperimentError(f"not a Git repository: {cwd}: {error}") from error
+
+
+def resolved_head(root: Path) -> str:
+    return git(root, "rev-parse", "HEAD")
+
+
+def definition_path(value: str | None) -> Path:
+    return Path(value or "experiment.json").resolve()
+
+
+def load_definition(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise ExperimentError(f"cannot read experiment definition {path}: {error}") from error
+    validate_definition(value)
+    return value
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ExperimentError(message)
+
+
+def finite(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def validate_definition(value: Any) -> None:
+    require(isinstance(value, dict), "experiment definition must be an object")
+    require(value.get("schema") == SCHEMA, f"experiment schema must be {SCHEMA}")
+    require(isinstance(value.get("id"), str) and ID.fullmatch(value["id"]) is not None, "invalid experiment id")
+    require(isinstance(value.get("objective"), str) and value["objective"].strip(), "objective is required")
+    metric = value.get("metric")
+    require(isinstance(metric, dict), "metric is required")
+    require(isinstance(metric.get("name"), str) and metric["name"].strip(), "metric.name is required")
+    require(metric.get("direction") in ("min", "max"), "metric.direction must be min or max")
+    require(isinstance(metric.get("unit"), str) and metric["unit"].strip(), "metric.unit is required")
+    require(metric.get("kind", "exact") in ("wall_time", "exact"), "metric.kind must be wall_time or exact")
+    samples = value.get("samples", 5)
+    require(isinstance(samples, int) and not isinstance(samples, bool) and 1 <= samples <= 100, "samples must be 1..100")
+    if metric.get("kind", "exact") == "wall_time":
+        require(samples >= 3, "wall_time experiments need at least 3 samples")
+    improvement = value.get("improvement", {})
+    require(isinstance(improvement, dict), "improvement must be an object")
+    relative = improvement.get("relative", 0)
+    absolute = improvement.get("absolute", 0)
+    require(finite(relative) and relative >= 0, "improvement.relative must be non-negative")
+    require(finite(absolute) and absolute >= 0, "improvement.absolute must be non-negative")
+    require(relative > 0 or absolute > 0, "improvement.relative or improvement.absolute must be positive")
+    equivalence = value.get("equivalence", {})
+    require(isinstance(equivalence, dict), "equivalence must be an object")
+    require(finite(equivalence.get("relative", 0)) and equivalence.get("relative", 0) >= 0, "equivalence.relative must be non-negative")
+    require(finite(equivalence.get("absolute", 0)) and equivalence.get("absolute", 0) >= 0, "equivalence.absolute must be non-negative")
+    evaluate = value.get("evaluate")
+    require(isinstance(evaluate, dict), "evaluate is required")
+    command = evaluate.get("command")
+    require(isinstance(command, list) and command and all(isinstance(part, str) and part for part in command),
+            "evaluate.command must be a non-empty string array")
+    require(isinstance(evaluate.get("cwd", "."), str), "evaluate.cwd must be a string")
+    timeout = evaluate.get("timeout_seconds", 600)
+    require(finite(timeout) and 1 <= timeout <= 86_400, "evaluate.timeout_seconds must be 1..86400")
+    prepare = evaluate.get("prepare")
+    require(prepare is None or (isinstance(prepare, list) and prepare and all(isinstance(part, str) and part for part in prepare)),
+            "evaluate.prepare must be null or a non-empty string array")
+    environment = evaluate.get("env", {})
+    require(isinstance(environment, dict) and all(isinstance(key, str) and isinstance(item, str)
+                                                  for key, item in environment.items()),
+            "evaluate.env must be an object of strings")
+    constraints = value.get("constraints", [])
+    require(isinstance(constraints, list), "constraints must be an array")
+    names = set()
+    for constraint in constraints:
+        require(isinstance(constraint, dict) and isinstance(constraint.get("name"), str) and constraint["name"].strip(),
+                "each constraint needs a name")
+        require(constraint["name"] not in names, "duplicate constraint: " + constraint["name"])
+        names.add(constraint["name"])
+        bounds = [key for key in ("min", "max", "equals") if key in constraint]
+        require(len(bounds) == 1, "constraint " + constraint["name"] + " needs exactly one of min, max, equals")
+        require(finite(constraint[bounds[0]]), "constraint " + constraint["name"] + " must be numeric")
+    cases = value.get("cases", {})
+    require(isinstance(cases, dict), "cases must be an object")
+    expected = cases.get("expected")
+    require(expected is None or (isinstance(expected, list) and all(isinstance(item, str) for item in expected)),
+            "cases.expected must be a string array")
+    state_dir = value.get("state_dir", ".experiment")
+    require(isinstance(state_dir, str) and state_dir and not Path(state_dir).is_absolute(), "state_dir must be relative")
+    parts = Path(state_dir).parts
+    require(".." not in parts, "state_dir cannot escape the repository")
+    require(parts[0] != ".work", "state_dir must be durable, not under .work")
+
+
+def experiment_state_dir(root: Path, definition: dict[str, Any]) -> Path:
+    return (root / str(definition.get("state_dir", ".experiment")) / str(definition["id"])).resolve()
+
+
+def contract_digest(definition: dict[str, Any]) -> str:
+    value = {key: item for key, item in definition.items() if key != "state_dir"}
+    return digest(value)
+
+
+def ensure_state_ignored(root: Path, definition: dict[str, Any]) -> None:
+    relative = Path(str(definition.get("state_dir", ".experiment")))
+    exclude = Path(git(root, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    current = exclude.read_text() if exclude.is_file() else ""
+    entry = "/" + relative.as_posix().rstrip("/") + "/"
+    if entry not in current.splitlines():
+        with exclude.open("a") as stream:
+            if current and not current.endswith("\n"):
+                stream.write("\n")
+            stream.write(entry + "\n")
+
+
+def state_path(state_dir: Path) -> Path:
+    return state_dir / "state.json"
+
+
+def lock(path: Path, wait: bool = False):
+    @contextlib.contextmanager
+    def held() -> Generator[None, None, None]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            flags = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
+            try:
+                fcntl.flock(descriptor, flags)
+            except BlockingIOError as error:
+                raise ExperimentError("another experiment operation holds " + str(path)) from error
+            yield
+        finally:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+            os.close(descriptor)
+    return held()
+
+
+def measurement_lock() -> Path:
+    override = os.environ.get("USR_EXPERIMENT_MEASURE_LOCK")
+    if override:
+        return Path(override).resolve()
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "usr-experiment/measure.lock"
+
+
+def initialize(root: Path, definition: dict[str, Any], source: Path) -> dict[str, Any]:
+    ensure_state_ignored(root, definition)
+    state_dir = experiment_state_dir(root, definition)
+    state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(state_dir, 0o700)
+    path = state_path(state_dir)
+    if path.exists():
+        state = json.loads(path.read_text())
+        require(state.get("experiment") == definition["id"], "state directory belongs to another experiment")
+        return state
+    head = resolved_head(root)
+    accepted_ref = "refs/experiments/" + definition["id"] + "/accepted"
+    git(root, "update-ref", accepted_ref, head)
+    state = {
+        "schema": SCHEMA,
+        "experiment": definition["id"],
+        "objective": definition["objective"],
+        "definition": os.fspath(source),
+        "contract_digest": contract_digest(definition),
+        "accepted": {"revision": head, "ref": accepted_ref},
+        "created_at": now(),
+        "updated_at": now(),
+        "next_attempt": 1,
+        "attempts": [],
+        "contract_changes": [],
+        "pending": None,
+    }
+    write_json(path, state)
+    return state
+
+
+def load_state(state_dir: Path) -> dict[str, Any]:
+    path = state_path(state_dir)
+    if not path.is_file():
+        raise ExperimentError("experiment is not initialized; run experiment init")
+    try:
+        value = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise ExperimentError(f"cannot read {path}: {error}") from error
+    require(isinstance(value, dict) and value.get("schema") == SCHEMA, "unsupported experiment state")
+    return value
+
+
+def save_state(state_dir: Path, state: dict[str, Any]) -> None:
+    state["updated_at"] = now()
+    write_json(state_path(state_dir), state)
+
+
+def cleanup_worktrees(root: Path, state_dir: Path) -> None:
+    directory = state_dir / "wt"
+    if directory.is_dir():
+        for entry in directory.iterdir():
+            if entry.is_symlink() or not entry.resolve(strict=False).is_relative_to(state_dir.resolve()):
+                raise ExperimentError("refusing to remove an experiment worktree outside " + str(state_dir))
+            with contextlib.suppress(Exception):
+                git(root, "worktree", "remove", "--force", str(entry))
+            with contextlib.suppress(OSError):
+                if entry.exists():
+                    import shutil
+                    shutil.rmtree(entry)
+    with contextlib.suppress(Exception):
+        git(root, "worktree", "prune")
+
+
+def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: str, attempt: int, hypothesis: str) -> dict[str, Any]:
+    head = resolved_head(root)
+    index = state_dir / "tmp" / ("index-" + secrets.token_hex(8))
+    index.parent.mkdir(parents=True, exist_ok=True)
+    env = {"GIT_INDEX_FILE": os.fspath(index)}
+    try:
+        git(root, "read-tree", accepted, env=env)
+        git(root, "add", "-A", env=env)
+        tree = git(root, "write-tree", env=env)
+    finally:
+        with contextlib.suppress(OSError):
+            index.unlink()
+    accepted_tree = git(root, "rev-parse", accepted + "^{tree}")
+    require(tree != accepted_tree, "candidate is identical to the accepted revision")
+    message = f"experiment {attempt}: {hypothesis.strip()[:200]}"
+    commit = git(root, "-c", "user.name=usr-experiment", "-c", "user.email=experiment@usr.invalid",
+                "commit-tree", tree, "-p", accepted, "-m", message)
+    ref = "refs/experiments/" + experiment + "/" + str(attempt)
+    git(root, "update-ref", ref, commit)
+    patch = state_dir / "candidates" / f"{attempt:04d}.patch"
+    patch.parent.mkdir(parents=True, exist_ok=True)
+    write_private(patch, git(root, "diff", "--binary", accepted, commit) + "\n")
+    return {"commit": commit, "ref": ref, "patch": os.fspath(patch), "head": head, "tree": tree}
+
+
+def parse_report(stdout: str) -> dict[str, Any]:
+    for line in reversed(stdout.splitlines()):
+        stripped = line.strip()
+        if not stripped.startswith("{"):
+            continue
+        try:
+            value = json.loads(stripped)
+        except ValueError:
+            continue
+        if isinstance(value, dict) and isinstance(value.get("metrics"), dict):
+            return value
+    raise Invalid("evaluation output has no JSON object with metrics")
+
+
+def measurement(report: dict[str, Any], definition: dict[str, Any], wall_ms: float) -> dict[str, Any]:
+    values = report.get("metrics")
+    if not isinstance(values, dict):
+        raise Invalid("metrics must be an object")
+    clean: dict[str, float] = {}
+    for name, value in values.items():
+        if not isinstance(name, str) or not finite(value):
+            raise Invalid("metric " + str(name) + " is not a finite number")
+        clean[name] = float(value)
+    primary = definition["metric"]["name"]
+    source = "reported"
+    if primary not in clean:
+        clean[primary] = wall_ms
+        source = "runner-wall"
+    cases = report.get("cases")
+    cases_contract = definition.get("cases", {})
+    if not isinstance(cases_contract, dict):
+        raise Invalid("cases must be an object")
+    expected = cases_contract.get("expected")
+    if expected is not None:
+        if not isinstance(expected, list) or not all(isinstance(item, str) for item in expected):
+            raise Invalid("cases.expected must be a string array")
+        if not isinstance(cases, list) or not all(isinstance(item, str) for item in cases):
+            raise Invalid("evaluation must report cases")
+        if sorted([str(item) for item in cases]) != sorted([str(item) for item in expected]):
+            raise Invalid("evaluation cases differ from the fixed contract")
+    return {"metrics": clean, "cases": cases, "outputs": report.get("outputs"),
+            "wall_ms": wall_ms, "metric_source": source}
+
+
+def execute_once(worktree: Path, definition: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
+    evaluate = definition["evaluate"]
+    command = evaluate["command"]
+    cwd = worktree / evaluate.get("cwd", ".")
+    timeout = evaluate.get("timeout_seconds", 600)
+    started = time.monotonic_ns()
+    try:
+        result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
+    except subprocess.TimeoutExpired as error:
+        raise Interrupted("evaluation timed out", os.fsdecode(error.stdout or ""), os.fsdecode(error.stderr or "")) from error
+    except OSError as error:
+        raise Interrupted("evaluation could not start: " + str(error)) from error
+    wall_ms = (time.monotonic_ns() - started) / 1_000_000
+    if result.returncode != 0:
+        raise Interrupted("evaluation exited " + str(result.returncode), result.stdout, result.stderr)
+    return measurement(parse_report(result.stdout), definition, wall_ms) | {"stdout": result.stdout, "stderr": result.stderr}
+
+
+def prepare(worktree: Path, definition: dict[str, Any], env: dict[str, str], run_dir: Path, side: str) -> None:
+    command = definition["evaluate"].get("prepare")
+    if not command:
+        return
+    cwd = worktree / definition["evaluate"].get("cwd", ".")
+    try:
+        result = subprocess.run(command, cwd=cwd, capture_output=True, text=True,
+                                timeout=definition["evaluate"].get("timeout_seconds", 600), env=env)
+    except subprocess.TimeoutExpired as error:
+        raise Interrupted(side + " preparation timed out", os.fsdecode(error.stdout or ""), os.fsdecode(error.stderr or "")) from error
+    except OSError as error:
+        raise Interrupted(side + " preparation could not start: " + str(error)) from error
+    write_private(run_dir / f"{side}-prepare.stdout", result.stdout)
+    write_private(run_dir / f"{side}-prepare.stderr", result.stderr)
+    if result.returncode != 0:
+        raise Interrupted(side + " preparation exited " + str(result.returncode), result.stdout, result.stderr)
+
+
+def check_constraints(values: list[dict[str, Any]], definition: dict[str, Any], side: str) -> list[dict[str, Any]]:
+    violations = []
+    for constraint in definition.get("constraints", []):
+        if not isinstance(constraint, dict):
+            raise ExperimentError("constraint must be an object")
+        name = str(constraint["name"])
+        samples = [sample["metrics"][name] for sample in values if name in sample["metrics"]]
+        if len(samples) != len(values):
+            violations.append({"name": name, "side": side, "reason": "missing metric"})
+            continue
+        if "max" in constraint:
+            limit = float(constraint["max"])
+            if max(samples) > limit:
+                violations.append({"name": name, "side": side, "reason": "max", "limit": limit, "observed": max(samples)})
+        if "min" in constraint:
+            limit = float(constraint["min"])
+            if min(samples) < limit:
+                violations.append({"name": name, "side": side, "reason": "min", "limit": limit, "observed": min(samples)})
+        if "equals" in constraint:
+            limit = float(constraint["equals"])
+            if any(sample != limit for sample in samples):
+                violations.append({"name": name, "side": side, "reason": "equals", "limit": limit, "observed": samples})
+    return violations
+
+
+def median(values: list[float]) -> float:
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def difference_interval(accepted: list[float], candidate: list[float], seed: int) -> tuple[float, float]:
+    generator = random.Random(seed)
+    differences = []
+    for _ in range(BOOTSTRAP):
+        left = [generator.choice(accepted) for _ in accepted]
+        right = [generator.choice(candidate) for _ in candidate]
+        differences.append(median(right) - median(left))
+    differences.sort()
+    return differences[int(0.05 * (len(differences) - 1))], differences[int(0.95 * (len(differences) - 1))]
+
+
+def decide(definition: dict[str, Any], accepted: list[dict[str, Any]], candidate: list[dict[str, Any]],
+           run_id: str) -> tuple[str, dict[str, Any], list[dict[str, Any]], str | None]:
+    accepted_violations = check_constraints(accepted, definition, "accepted")
+    if accepted_violations:
+        return "invalid", {}, accepted_violations, "accepted implementation violates the experiment constraints"
+    candidate_violations = check_constraints(candidate, definition, "candidate")
+    if candidate_violations:
+        return "worse", {}, candidate_violations, "candidate violates an experiment constraint"
+    metric = definition["metric"]
+    name = metric["name"]
+    left = [sample["metrics"][name] for sample in accepted]
+    right = [sample["metrics"][name] for sample in candidate]
+    left_median, right_median = median(left), median(right)
+    delta = right_median - left_median
+    improvement = -delta if metric["direction"] == "min" else delta
+    if metric["kind"] == "wall_time":
+        low, high = difference_interval(left, right, int(digest(run_id)[:16], 16))
+        improvement_low = -high if metric["direction"] == "min" else low
+        improvement_high = -low if metric["direction"] == "min" else high
+    else:
+        improvement_low = improvement_high = improvement
+    improvement_rule = definition.get("improvement", {})
+    threshold = max(abs(left_median) * improvement_rule.get("relative", 0), improvement_rule.get("absolute", 0))
+    equivalence = definition.get("equivalence", {})
+    equivalent_within = max(abs(left_median) * equivalence.get("relative", 0), equivalence.get("absolute", 0))
+    if improvement >= threshold and improvement_low > 0:
+        result = "better"
+    elif improvement <= -threshold and improvement_high < 0:
+        result = "worse"
+    elif equivalent_within > 0 and abs(improvement) <= equivalent_within:
+        result = "equivalent"
+    else:
+        result = "inconclusive"
+    detail = {
+        "name": name, "unit": metric["unit"], "direction": metric["direction"], "kind": metric.get("kind", "exact"),
+        "accepted_median": left_median, "candidate_median": right_median,
+        "change": delta, "relative_change": delta / abs(left_median) if left_median else None,
+        "improvement": improvement, "threshold": threshold,
+        "improvement_interval": [improvement_low, improvement_high],
+        "equivalent_within": equivalent_within,
+    }
+    return result, detail, [], None
+
+
+def execute(definition: dict[str, Any], root: Path, state_dir: Path, accepted: dict[str, Any],
+            run_dir: Path, samples: int) -> tuple[str, dict[str, Any], list[dict[str, Any]], str | None, dict[str, Any]]:
+    candidate_worktree = state_dir / "wt" / "candidate"
+    accepted_worktree = state_dir / "wt" / "accepted"
+    cleanup_worktrees(root, state_dir)
+    candidate_worktree.parent.mkdir(parents=True, exist_ok=True)
+    git(root, "worktree", "add", "--detach", str(accepted_worktree), accepted["revision"])
+    git(root, "worktree", "add", "--detach", str(candidate_worktree), accepted["candidate"])
+    environment = {**os.environ, **{key: os.fspath(value) for key, value in definition["evaluate"].get("env", {}).items()}}
+    try:
+        try:
+            prepare(accepted_worktree, definition, environment, run_dir, "accepted")
+            prepare(candidate_worktree, definition, environment, run_dir, "candidate")
+        except Interrupted as error:
+            return "interrupted", {}, [], str(error), {"accepted": [], "candidate": []}
+        accepted_samples: list[dict[str, Any]] = []
+        candidate_samples: list[dict[str, Any]] = []
+        for index in range(samples):
+            sides = [("accepted", accepted_worktree, accepted_samples), ("candidate", candidate_worktree, candidate_samples)]
+            if index % 2:
+                sides.reverse()
+            for side, worktree, collected in sides:
+                try:
+                    sample = execute_once(worktree, definition, environment)
+                except Interrupted as error:
+                    write_private(run_dir / f"{side}-{index}.stdout", error.stdout)
+                    write_private(run_dir / f"{side}-{index}.stderr", error.stderr)
+                    return "interrupted", {}, [], str(error), {"accepted": accepted_samples, "candidate": candidate_samples}
+                except Invalid as error:
+                    return "invalid", {}, [], str(error), {"accepted": accepted_samples, "candidate": candidate_samples}
+                write_private(run_dir / f"{side}-{index}.stdout", sample["stdout"])
+                write_private(run_dir / f"{side}-{index}.stderr", sample["stderr"])
+                collected.append(sample)
+        result, detail, violations, error = decide(definition, accepted_samples, candidate_samples,
+                                                   run_dir.name)
+        return result, detail, violations, error, {"accepted": accepted_samples, "candidate": candidate_samples}
+    finally:
+        cleanup_worktrees(root, state_dir)
+
+
+def result_record(definition: dict[str, Any], state: dict[str, Any], run_id: str, attempt: int,
+                  hypothesis: str, accepted_before: str, snapshot: dict[str, Any], result: str,
+                  metric: dict[str, Any], violations: list[dict[str, Any]], error: str | None,
+                  samples: dict[str, Any], run_dir: Path) -> dict[str, Any]:
+    return {
+        "schema": SCHEMA, "experiment": definition["id"], "run": run_id, "attempt": attempt,
+        "hypothesis": hypothesis, "contract_digest": contract_digest(definition),
+        "result": result, "accepted_before": accepted_before, "accepted_after": accepted_before,
+        "candidate": snapshot, "metric": metric, "constraint_violations": violations,
+        "error": error,
+        "samples": {side: [{key: value for key, value in sample.items() if key not in ("stdout", "stderr")}
+                           for sample in values] for side, values in samples.items()},
+        "evidence": os.fspath(run_dir), "created_at": now(),
+    }
+
+
+def advance_accepted(root: Path, state: dict[str, Any], expected: str, candidate: str) -> None:
+    ref = state["accepted"]["ref"]
+    current = git(root, "rev-parse", ref)
+    if current == candidate:
+        state["accepted"]["revision"] = candidate
+        return
+    require(current == expected, "accepted ref changed during the run (expected " + expected + ", found " + current + ")")
+    git(root, "update-ref", ref, candidate, expected)
+    state["accepted"]["revision"] = candidate
+
+
+def record_attempt(state: dict[str, Any], result: dict[str, Any]) -> None:
+    if any(attempt["attempt"] == result["attempt"] for attempt in state["attempts"]):
+        return
+    state["attempts"].append({
+        "attempt": result["attempt"], "run": result["run"], "hypothesis": result["hypothesis"],
+        "result": result["result"], "candidate_ref": result["candidate"]["ref"],
+        "candidate_commit": result["candidate"]["commit"], "patch": result["candidate"]["patch"],
+        "metric": result["metric"], "constraint_violations": result["constraint_violations"],
+        "error": result["error"], "at": result["created_at"],
+    })
+
+
+def reconcile(root: Path, definition: dict[str, Any], state: dict[str, Any], state_dir: Path) -> None:
+    pending = state.get("pending")
+    if not pending:
+        return
+    run_dir = state_dir / "runs" / pending["run"]
+    result_path = run_dir / "result.json"
+    if result_path.is_file():
+        result = json.loads(result_path.read_text())
+        if result["result"] == "better":
+            try:
+                advance_accepted(root, state, pending["accepted_before"], result["candidate"]["commit"])
+                result["accepted_after"] = result["candidate"]["commit"]
+            except ExperimentError as error:
+                result["error"] = "acceptance conflict: " + str(error)
+        had_attempt = any(attempt["attempt"] == result["attempt"] for attempt in state["attempts"])
+        record_attempt(state, result)
+        if had_attempt:
+            result["recovered"] = "attempt was already recorded"
+        write_json(result_path, result)
+    else:
+        result = result_record(definition, state, pending["run"], pending["attempt"], pending["hypothesis"],
+                               pending["accepted_before"], pending["candidate"], "interrupted", {}, [],
+                               "operation did not finish; candidate is retained", {}, run_dir)
+        write_json(result_path, result)
+        record_attempt(state, result)
+    state["pending"] = None
+    save_state(state_dir, state)
+
+
+def run(root: Path, definition: dict[str, Any], definition_source: Path, hypothesis: str) -> dict[str, Any]:
+    require(bool(hypothesis.strip()), "hypothesis is required")
+    state_dir = experiment_state_dir(root, definition)
+    state = initialize(root, definition, definition_source)
+    with lock(state_dir / "operation.lock"):
+        state = load_state(state_dir)
+        reconcile(root, definition, state, state_dir)
+        with lock(measurement_lock()):
+            attempt = state["next_attempt"]
+            run_id = "run_" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "_" + secrets.token_hex(4)
+            run_dir = state_dir / "runs" / run_id
+            run_dir.mkdir(parents=True, exist_ok=False)
+            accepted = state["accepted"]
+            ref_revision = git(root, "rev-parse", accepted["ref"])
+            require(ref_revision == accepted["revision"], "accepted ref moved outside the experiment; inspect before continuing")
+            snapshot = candidate_snapshot(root, state_dir, state["experiment"], accepted["revision"], attempt, hypothesis)
+            current_contract = contract_digest(definition)
+            if current_contract != state.get("contract_digest"):
+                state.setdefault("contract_changes", []).append({
+                    "at": now(), "from": state.get("contract_digest"), "to": current_contract, "run": run_id,
+                })
+                state["contract_digest"] = current_contract
+            state["pending"] = {
+                "run": run_id, "attempt": attempt, "hypothesis": hypothesis,
+                "accepted_before": accepted["revision"], "candidate": snapshot,
+                "contract_digest": current_contract, "started_at": now(),
+            }
+            state["next_attempt"] = attempt + 1
+            save_state(state_dir, state)
+            result, metric, violations, error, samples = execute(
+                definition, root, state_dir, {"revision": accepted["revision"], "candidate": snapshot["commit"]},
+                run_dir, definition.get("samples", 5))
+            record = result_record(definition, state, run_id, attempt, hypothesis, accepted["revision"], snapshot,
+                                   result, metric, violations, error, samples, run_dir)
+            write_json(run_dir / "result.json", record)
+            if result == "better" and state["accepted"]["revision"] == accepted["revision"]:
+                try:
+                    advance_accepted(root, state, accepted["revision"], snapshot["commit"])
+                    record["accepted_after"] = snapshot["commit"]
+                except ExperimentError as advance_error:
+                    record["error"] = "acceptance conflict: " + str(advance_error)
+                    result = "invalid"
+                    record["result"] = result
+                write_json(run_dir / "result.json", record)
+            record_attempt(state, record)
+            state["pending"] = None
+            save_state(state_dir, state)
+            return record
+
+
+def summary(state: dict[str, Any]) -> dict[str, Any]:
+    attempts = state.get("attempts", [])
+    return {
+        "schema": SCHEMA, "experiment": state["experiment"], "objective": state["objective"],
+        "accepted": state["accepted"], "contract_digest": state.get("contract_digest"),
+        "next_attempt": state.get("next_attempt"), "pending": state.get("pending"),
+        "contract_changes": state.get("contract_changes", []),
+        "attempts": attempts,
+        "results": {kind: sum(1 for attempt in attempts if attempt["result"] == kind)
+                    for kind in ("better", "worse", "equivalent", "inconclusive", "invalid", "interrupted")},
+    }
+
+
+def context_text(state: dict[str, Any]) -> str:
+    lines = [
+        "# Experiment " + state["experiment"],
+        "", state["objective"], "",
+        "- Accepted revision: `" + state["accepted"]["revision"] + "`",
+        "- Accepted ref: `" + state["accepted"]["ref"] + "`",
+        "- Contract digest: `" + state.get("contract_digest", "unknown") + "`",
+        "- Attempts: " + str(len(state.get("attempts", []))),
+    ]
+    if state.get("pending"):
+        pending = state["pending"]
+        lines += ["", "## Pending operation", "",
+                  "- Run " + pending["run"] + " attempt " + str(pending["attempt"]) + " started at " + pending["started_at"],
+                  "- If it has no result, the next `experiment run` records it as interrupted and keeps its candidate."]
+    if state.get("attempts"):
+        lines += ["", "## Recent attempts", ""]
+        for attempt in state["attempts"][-8:]:
+            metric = attempt.get("metric") or {}
+            detail = ""
+            if metric:
+                detail = f"; {metric['name']} {metric['accepted_median']:.6g} -> {metric['candidate_median']:.6g} {metric['unit']}"
+            error = "; " + attempt["error"] if attempt.get("error") else ""
+            lines.append(f"- {attempt['attempt']}: {attempt['result']} — {attempt['hypothesis']}{detail}{error}")
+            lines.append("  candidate `" + attempt["candidate_commit"] + "`, patch `" + attempt["patch"] + "`")
+    lines += ["", "## Continue", "",
+              "- Edit the working tree, then run `experiment run --hypothesis \"...\"`.",
+              "- Inspect the accepted implementation in a separate worktree:",
+              "  `git worktree add --detach .experiment/wt/accepted " + state["accepted"]["ref"] + "`",
+              "- Rejected candidates remain reachable through their refs and patches."]
+    return "\n".join(lines) + "\n"
+
+
+def template(path: Path) -> dict[str, Any]:
+    return {
+        "schema": SCHEMA,
+        "id": path.stem.lower().replace("_", "-"),
+        "objective": "Describe the outcome this experiment must improve",
+        "metric": {"name": "wall_ms", "unit": "ms", "direction": "min", "kind": "wall_time"},
+        "improvement": {"relative": 0.05},
+        "equivalence": {"relative": 0.01},
+        "samples": 5,
+        "evaluate": {"command": ["python3", "experiment_eval.py"], "cwd": ".", "timeout_seconds": 600},
+        "constraints": [],
+        "cases": {"expected": []},
+        "state_dir": ".experiment",
+    }
+
+
+def report_markdown(state: dict[str, Any]) -> str:
+    lines = ["# Experiment report: " + state["experiment"], "", state["objective"], "",
+             "Accepted revision: `" + state["accepted"]["revision"] + "`", ""]
+    if not state.get("attempts"):
+        lines.append("No attempts recorded.")
+    for attempt in state.get("attempts", []):
+        metric = attempt.get("metric") or {}
+        lines.append("## Attempt " + str(attempt["attempt"]) + ": " + attempt["result"])
+        lines.append("")
+        lines.append(attempt["hypothesis"])
+        if metric:
+            lines.append("")
+            lines.append(f"- {metric['name']}: {metric['accepted_median']:.6g} -> {metric['candidate_median']:.6g} {metric['unit']}")
+            lines.append(f"- improvement interval: {metric['improvement_interval'][0]:.6g} .. {metric['improvement_interval'][1]:.6g}")
+            lines.append(f"- threshold: {metric['threshold']:.6g}")
+        if attempt.get("constraint_violations"):
+            lines.append("- constraint violations: `" + canonical(attempt["constraint_violations"]) + "`")
+        if attempt.get("error"):
+            lines.append("- error: " + attempt["error"])
+        lines.append("- candidate: `" + attempt["candidate_commit"] + "`")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def find_definition(value: str | None, cwd: Path) -> tuple[Path, dict[str, Any], Path]:
+    path = definition_path(value)
+    if not path.is_file() and value is None:
+        candidate = cwd / "experiment.json"
+        if candidate.is_file():
+            path = candidate
+    definition = load_definition(path)
+    root = repo_root(cwd)
+    return path, definition, root
+
+
+def command_init(options: argparse.Namespace) -> int:
+    path = definition_path(options.path)
+    created = not path.exists()
+    if created:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        value = template(path)
+        value["id"] = options.id or value["id"]
+        validate_definition(value)
+        path.write_text(json.dumps(value, indent=2, ensure_ascii=True) + "\n")
+    else:
+        value = load_definition(path)
+    root = repo_root(Path.cwd())
+    initialize(root, value, path)
+    print(("Created " if created else "Using ") + str(path) + " and initialized " + str(experiment_state_dir(root, value)))
+    if created:
+        print("Edit the evaluation contract, then run: experiment run --hypothesis \"...\"")
+    return 0
+
+
+def command_run(options: argparse.Namespace) -> int:
+    path, definition, root = find_definition(options.definition, Path.cwd())
+    result = run(root, definition, path, options.hypothesis)
+    print(json.dumps(result, indent=None if options.json else 2) if options.json else
+          json.dumps({"run": result["run"], "attempt": result["attempt"], "result": result["result"],
+                      "accepted_after": result["accepted_after"], "candidate": result["candidate"]["ref"],
+                      "metric": result["metric"], "constraints": result["constraint_violations"],
+                      "error": result["error"], "evidence": result["evidence"]}, indent=2))
+    return 0 if result["result"] in ("better", "worse", "equivalent", "inconclusive") else 1
+
+
+def command_status(options: argparse.Namespace) -> int:
+    path, definition, root = find_definition(options.definition, Path.cwd())
+    state = load_state(experiment_state_dir(root, definition))
+    value = summary(state)
+    print(json.dumps(value, indent=None if options.json else 2) if options.json else
+          "\n".join([f"experiment {value['experiment']}", f"accepted {value['accepted']['revision']}",
+                     f"attempts {len(value['attempts'])}",
+                     "pending " + (value["pending"]["run"] if value["pending"] else "none")]))
+    return 0
+
+
+def command_context(options: argparse.Namespace) -> int:
+    path, definition, root = find_definition(options.definition, Path.cwd())
+    print(context_text(load_state(experiment_state_dir(root, definition))), end="")
+    return 0
+
+
+def command_report(options: argparse.Namespace) -> int:
+    path, definition, root = find_definition(options.definition, Path.cwd())
+    state = load_state(experiment_state_dir(root, definition))
+    print(json.dumps(summary(state), indent=2) if options.json else report_markdown(state), end="" if not options.json else "\n")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="experiment", description="Run candidate-versus-accepted experiments with durable evidence.",
+                                     epilog=EXAMPLES + "\n\nCtrl-C stops after the current evaluation; a second signal forces exit. Durable state is retained.\n\n" + FOOTER,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", action="version", version="experiment 1 (source tree)\n\n" + FOOTER)
+    sub = parser.add_subparsers(dest="command", required=True)
+    init = sub.add_parser("init", help="create an experiment definition and initialize its accepted revision",
+                          description="Accept an existing definition or write a template, then pin the experiment-owned accepted ref at HEAD.",
+                          epilog="experiment init experiments/workload.json")
+    init.add_argument("path", nargs="?", default="experiment.json", help="definition path (default: experiment.json)")
+    init.add_argument("--id", help="experiment id for a new template (default: definition file stem)")
+    run = sub.add_parser("run", help="snapshot the candidate, measure both sides, and record the decision",
+                         description="Snapshot the working tree, alternate accepted and candidate measurements, validate the fixed contract and record the decision.",
+                         epilog="experiment run --definition experiments/workload.json --hypothesis 'remove a second parse' --json")
+    run.add_argument("--hypothesis", required=True, help="one-line hypothesis for this attempt")
+    run.add_argument("--definition", help="definition path (default: experiment.json)")
+    run.add_argument("--json", action="store_true", help="print the full result as JSON")
+    status = sub.add_parser("status", help="show accepted revision, attempts and pending operation",
+                            description="Read the durable experiment state without changing it.",
+                            epilog="experiment status --definition experiments/workload.json --json")
+    status.add_argument("--definition", help="definition path (default: experiment.json)")
+    status.add_argument("--json", action="store_true", help="print JSON")
+    context = sub.add_parser("context", help="print a factual continuation brief",
+                             description="Print the objective, accepted revision, recent attempts, retained candidates and next command.",
+                             epilog="experiment context --definition experiments/workload.json")
+    context.add_argument("--definition", help="definition path (default: experiment.json)")
+    report = sub.add_parser("report", help="print the experiment report",
+                            description="Render the recorded attempts and decisions.",
+                            epilog="experiment report --definition experiments/workload.json --json")
+    report.add_argument("--definition", help="definition path (default: experiment.json)")
+    report.add_argument("--json", action="store_true", help="print JSON")
+    return parser
+
+
+def arguments() -> argparse.Namespace:
+    return build_parser().parse_args()
+
+
+def main() -> int:
+    if len(sys.argv) == 1:
+        build_parser().print_help()
+        return 0
+    options = arguments()
+    try:
+        if options.command == "init":
+            return command_init(options)
+        if options.command == "run":
+            return command_run(options)
+        if options.command == "status":
+            return command_status(options)
+        if options.command == "context":
+            return command_context(options)
+        return command_report(options)
+    except ExperimentError as error:
+        print("experiment: " + str(error), file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("experiment: interrupted; durable state is retained", file=sys.stderr)
+        return 130
+
+
+def interrupt(signum: int, frame: object) -> None:
+    del frame
+    signal.signal(signum, signal.SIG_DFL)
+    raise SignalInterrupt(signum)
+
+
+if __name__ == "__main__":
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
+        signal.signal(sig, interrupt)
+    try:
+        raise SystemExit(main())
+    except SignalInterrupt as error:
+        print("experiment: interrupted; durable state is retained", file=sys.stderr)
+        signal.signal(error.signum, signal.SIG_DFL)
+        os.kill(os.getpid(), error.signum)

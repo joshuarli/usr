@@ -31,6 +31,7 @@ Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or 
 | Linux CPU power policy | [docs/power-policy.md](docs/power-policy.md) |
 | Tailnet hardening runbook | [tailscale/TAILSCALE.md](tailscale/TAILSCALE.md) |
 | Alpine provisioner | [host/alpine/README.md](host/alpine/README.md) |
+| Candidate experiments and retained evidence | [tools/experiment/README.md](tools/experiment/README.md) |
 | Skills guide | [SKILLS.md](SKILLS.md) |
 | Coding standards and the completion gate | [docs/agent-setup.md](docs/agent-setup.md#coding-standards) |
 | Deferred work | [TODO.md](TODO.md) |
