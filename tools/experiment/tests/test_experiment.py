@@ -109,6 +109,18 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(sorted((root / ".experiment/fixture/wt").iterdir()), [])
         self.assertIn("/.experiment/", (root / ".git/info/exclude").read_text())
 
+    def test_locked_missing_worktree_from_an_interrupted_add_is_recovered(self):
+        root = self.repository()
+        self.init(root)
+        stale = root / ".experiment/fixture/wt/candidate"
+        self.git(root, "worktree", "add", "--detach", str(stale), "HEAD")
+        self.git(root, "worktree", "lock", str(stale))
+        shutil.rmtree(stale)
+        (root / "impl.txt").write_text("50")
+        result, report = self.run_experiment(root, "recover a locked worktree")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(report["result"], "better")
+
     def test_usage_record_is_preserved_per_sample_and_attempt(self):
         root = self.repository()
         usage = {"wall_ms": 12.5, "tokens": {"input_tokens": 3, "output_tokens": 4,

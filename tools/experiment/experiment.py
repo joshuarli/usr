@@ -296,18 +296,29 @@ def save_state(state_dir: Path, state: dict[str, Any]) -> None:
     write_json(state_path(state_dir), state)
 
 
+def registered_worktrees(root: Path) -> list[Path]:
+    output = git(root, "worktree", "list", "--porcelain")
+    return [Path(line[len("worktree "):]) for line in output.splitlines() if line.startswith("worktree ")]
+
+
 def cleanup_worktrees(root: Path, state_dir: Path) -> None:
     directory = state_dir / "wt"
-    if directory.is_dir():
-        for entry in directory.iterdir():
-            if entry.is_symlink() or not entry.resolve(strict=False).is_relative_to(state_dir.resolve()):
-                raise ExperimentError("refusing to remove an experiment worktree outside " + str(state_dir))
-            with contextlib.suppress(Exception):
-                git(root, "worktree", "remove", "--force", str(entry))
-            with contextlib.suppress(OSError):
-                if entry.exists():
-                    import shutil
-                    shutil.rmtree(entry)
+    boundary = directory.resolve()
+    entries = list(directory.iterdir()) if directory.is_dir() else []
+    for entry in entries:
+        if entry.is_symlink() or not entry.resolve(strict=False).is_relative_to(boundary):
+            raise ExperimentError("refusing to remove an experiment worktree outside " + str(directory))
+    for entry in [*entries, *[path for path in registered_worktrees(root) if path.parent == directory]]:
+        if entry.is_symlink() or not entry.resolve(strict=False).is_relative_to(boundary):
+            raise ExperimentError("refusing to remove an experiment worktree outside " + str(directory))
+        with contextlib.suppress(Exception):
+            git(root, "worktree", "unlock", str(entry))
+        with contextlib.suppress(Exception):
+            git(root, "worktree", "remove", "--force", str(entry))
+        with contextlib.suppress(OSError):
+            if entry.exists():
+                import shutil
+                shutil.rmtree(entry)
     with contextlib.suppress(Exception):
         git(root, "worktree", "prune")
 
@@ -352,8 +363,8 @@ def parse_report(stdout: str) -> dict[str, Any]:
 
 
 USAGE_FIELDS = {"wall_ms", "tokens", "cost", "provenance", "native"}
-TOKEN_FIELDS = {"input_tokens", "output_tokens", "reasoning_tokens", "cache_read_tokens",
-                "cache_write_tokens", "total_tokens"}
+TOKEN_FIELDS = ("input_tokens", "output_tokens", "reasoning_tokens", "cache_read_tokens",
+                "cache_write_tokens", "total_tokens")
 PROVENANCE = {"reported", "estimated", "mixed", "unknown"}
 
 
@@ -368,12 +379,13 @@ def normalized_usage(value: object) -> dict[str, Any] | None:
         raise Invalid("usage.wall_ms must be a non-negative number or null")
     tokens = value.get("tokens")
     if tokens is not None:
-        if not isinstance(tokens, dict) or set(tokens) - TOKEN_FIELDS:
+        if not isinstance(tokens, dict) or set(tokens) - set(TOKEN_FIELDS):
             raise Invalid("usage.tokens must be a token object or null")
         for name, count in tokens.items():
             if count is not None and (not isinstance(count, (int, float)) or isinstance(count, bool) or
                                       not math.isfinite(count) or count < 0):
                 raise Invalid("usage.tokens." + str(name) + " must be a non-negative number or null")
+        tokens = {name: tokens.get(name) for name in TOKEN_FIELDS}
     cost = value.get("cost")
     if cost is not None:
         if not isinstance(cost, dict) or set(cost) != {"usd", "kind"}:
@@ -383,7 +395,7 @@ def normalized_usage(value: object) -> dict[str, Any] | None:
                 cost.get("kind") not in ("reported", "estimated")):
             raise Invalid("usage.cost is invalid")
     provenance = value.get("provenance")
-    if provenance not in PROVENANCE:
+    if not isinstance(provenance, str) or provenance not in PROVENANCE:
         raise Invalid("usage.provenance is invalid")
     return {"wall_ms": wall, "tokens": tokens, "cost": cost, "provenance": provenance,
             "native": value.get("native")}
