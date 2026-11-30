@@ -21,7 +21,7 @@ def read(path: str) -> str:
 
 
 def inline_code(text: str) -> list[str]:
-    return [str(match) for match in re.findall(r"`([^`\n]+)`", text)]
+    return [match for match in re.findall(r"`([^`\n]+)`", text) if isinstance(match, str)]
 
 
 def parse_blocks(text: str, yaml: bool = False) -> dict[str, str]:
@@ -39,7 +39,9 @@ def parse_blocks(text: str, yaml: bool = False) -> dict[str, str]:
     active: str | None = None
     start: int | None = None
     for match in matches:
-        kind, name = (str(value) for value in match.groups())
+        kind, name = match.group(1), match.group(2)
+        if not isinstance(kind, str) or not isinstance(name, str):
+            raise ValueError("malformed generated policy marker")
         if kind == "begin":
             if active is not None or name in blocks:
                 raise ValueError("duplicate or nested generated policy block: " + name)
@@ -151,13 +153,14 @@ class OrchestrateTests(unittest.TestCase):
         cls.skill_blocks = html_blocks("dotfiles/base/.agents/skills/orchestrate/SKILL.md")
 
     def block(self, name: str) -> str:
-        labels = {**NATIVE_LABELS, "native-fallback": ("Claude Code", "Codex")}
+        labels: dict[str, str | tuple[str, ...]] = {**NATIVE_LABELS, "native-fallback": ("Claude Code", "Codex")}
         if name in labels:
             body = self.skill_blocks["native-parents"]
-            found = []
-            values = labels[name] if isinstance(labels[name], tuple) else (labels[name],)
+            found: list[str] = []
+            value = labels[name]
+            values: tuple[str, ...] = value if isinstance(value, tuple) else (value,)
             for label in values:
-                match = re.search(r"(?ms)^\*\*" + re.escape(str(label)) + r"[^\n]*.*?(?=^\*\*|\Z)", body)
+                match = re.search(r"(?ms)^\*\*" + re.escape(label) + r"[^\n]*.*?(?=^\*\*|\Z)", body)
                 if match:
                     found.append(match.group(0).strip())
             return "\n\n".join(found)
