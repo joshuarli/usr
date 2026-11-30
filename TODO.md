@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 160
+Next: 161
 
 ### USR-83 · P2 · running sessions on two hosts cannot reach each other over intercom
 
@@ -144,6 +144,15 @@ Next: 160
 - **Recommendation:** Key the profile to the calling session (e.g. the Claude process id or session id the launcher can see), or make attach consume the profile on first use.
 - **Fix with:** architect
 - **Effort:** S
+
+### USR-160 · P2 · Migrate to agent-mail and delete the pi-build Intercom stack
+
+- **Area:** intercom
+- **Where:** tools/intercom-tailnet, tools/sync/companions.py intercom parts, dotfiles Claude hooks, pi-build agent-intercom companions and patches, lisa agent-intercom-hub service
+- **Problem:** Owner direction 2026-11-30: replace the pi-build agent-intercom companions (tailnet transport, attach profiles, live hub connections) with usr agent-mail, a store-and-forward mailbox with per-session identities, then delete the old infrastructure and code. M1 (hub, MCP server, hook, CLI) is in progress on feat/mail.
+- **Recommendation:** After M1: run the agent-mail hub on lisa as an OpenRC service, enroll sentry, lisa and m1-max, register agent-mail mcp and its hooks for Claude (and MCP for Codex, Pi and OpenCode), prove two-host delivery to an idle session, then remove intercom-tailnet, the companion installs and registrations, the old hooks and the lisa hub service, and drop the companions from pi-build (patches, overlays, locks, release assets) with tickets PIB-10 and the idle-delivery P2 closed as superseded.
+- **Fix with:** delete
+- **Effort:** L
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -585,3 +594,4 @@ Next: 160
 - **Recommendation:** Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.
 - **Fix with:** none
 - **Effort:** M
+
