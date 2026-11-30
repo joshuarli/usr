@@ -18,7 +18,7 @@ Before adding or installing a tool, toolchain or runtime (a CI workflow step, a 
 
 ## Docker is ctrs
 
-`docker` on a synced Mac is ctrs, a custom Docker implementation, not Docker, Docker Desktop or OrbStack: `~/.local/bin/docker` runs `ctrs client` against `$HOME/.local/share/ctrs/run/docker.sock`, and Compose and buildx run through it. Read `docs/compatibility.md` (engine) and `docs/client-compatibility.md` (client) in the ctrs repository for its known differences before treating a result as surprising. A difference or failure is a ctrs gap: file or fix it in `joshuarli/ctrs` under "Nonblocking problems" or "Blocking problems" below, and do not fall back to another Docker implementation to finish the task. Linux hosts such as lisa still run Docker Engine for their services; `ctrs` there is the native engine and client only when installed and used explicitly.
+`docker` on a synced Mac is ctrs, a custom Docker implementation, not Docker, Docker Desktop or OrbStack: `~/.local/bin/docker` runs `ctrs client` against `$HOME/.local/share/ctrs/run/docker.sock`, and Compose and buildx run through it. Read the [engine](https://github.com/joshuarli/ctrs/blob/main/docs/compatibility.md) and [client](https://github.com/joshuarli/ctrs/blob/main/docs/client-compatibility.md) compatibility tables for its known differences before treating a result as surprising. A difference or failure is a ctrs gap: file or fix it in `joshuarli/ctrs` under "Nonblocking problems" or "Blocking problems" below, and do not fall back to another Docker implementation to finish the task. Linux hosts such as lisa still run Docker Engine for their services; `ctrs` there is the native engine and client only when installed and used explicitly.
 
 ## Establish ownership
 
