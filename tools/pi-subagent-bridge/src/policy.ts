@@ -131,9 +131,14 @@ export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNES
 }
 
 export const OPENCODE_NATIVE = {
-  model: "opencode/hy4-flash-free",
+  models: {
+    scout: "opencode/beam-free",
+    mechanic: "opencode/beam-free",
+    worker: "opencode-go/deepseek-v4.1-flash",
+    expert: "opencode-go/deepseek-v4.1-flash",
+  },
   efforts: { scout: "high", mechanic: "high", worker: "high", expert: "high" },
-} as const satisfies { model: string; efforts: Record<Tier, Effort> }
+} as const satisfies { models: Record<Tier, string>; efforts: Record<Tier, Effort> }
 export const NATIVE_FALLBACK = {
   tiers: ["scout", "mechanic", "worker"],
   claudeModels: { scout: "haiku", mechanic: "sonnet", worker: "sonnet" },

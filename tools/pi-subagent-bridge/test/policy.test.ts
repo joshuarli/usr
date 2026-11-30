@@ -44,7 +44,10 @@ test("native fallback covers only the lower tiers: an expert lane never falls ba
   assert.deepEqual(NATIVE_FALLBACK.tiers, ["scout", "mechanic", "worker"])
   assert.deepEqual(NATIVE_FALLBACK.claudeModels, { scout: "haiku", mechanic: "sonnet", worker: "sonnet" })
   assert.equal("claudeEffort" in NATIVE_FALLBACK, false)
-  assert.ok(OPENCODE_NATIVE.model.endsWith("-free"))
+  assert.deepEqual(OPENCODE_NATIVE.models, {
+    scout: "opencode/beam-free", mechanic: "opencode/beam-free",
+    worker: "opencode-go/deepseek-v4.1-flash", expert: "opencode-go/deepseek-v4.1-flash",
+  })
   assert.deepEqual(OPENCODE_NATIVE.efforts, { scout: "high", mechanic: "high", worker: "high", expert: "high" })
 })
 

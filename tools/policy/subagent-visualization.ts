@@ -259,7 +259,7 @@ function laneMap(policy: Policy): string {
   }
   function tierCell(id: typeof ids[number], tier: Tier): Item {
     switch (id) {
-      case "opencode": return { kind: "native", title: "native tier agent", model: policy.opencode.model, effort: policy.opencode.efforts[tier] }
+      case "opencode": return { kind: "native", title: "native tier agent", model: policy.opencode.models[tier], effort: policy.opencode.efforts[tier] }
       case "devin": return { kind: "native", title: policy.devinNative[tier].name, model: policy.devinNative[tier].model, effort: policy.devinNative[tier].effort }
       case "command-code": return { kind: "native", title: policy.commandNative[tier].name, model: policy.commandNative[tier].model, effort: commandEffort(policy, tier), detail: commandEffort(policy, tier) ? undefined : "model default" }
       case "antigravity": {
@@ -310,7 +310,7 @@ function hardRules(policy: Policy): string {
     "The bridge admits `scout`, `mechanic`, `worker` and `expert`. There is no `god` tier.",
     "Expert is the strongest lane: use it for exceptional architectural decisions and adversarial review, never as a size-based upgrade.",
     ...(native ? [`Top-level ${native} sessions use named native tier agents; never the bridge.`] : []),
-    ...(policy.harnesses.opencode ? [`When the OpenCode top-level model is free, every tier runs a free model (configured: \`${policy.opencode.model}\`).`] : []),
+    ...(policy.harnesses.opencode ? ["OpenCode tier agents are pinned rather than inherited from the top-level model."] : []),
     ...(policy.harnesses["command-code"] ? ["Command Code uses native `usr-*` agents; HY4-medium worker is an explicit pilot. Children are leaves. Model overrides and unsupported effort can bypass frontmatter pins; verify before dispatch."] : []),
     ...(policy.harnesses.antigravity ? ["Antigravity flash/pro selectors do not enforce exact model IDs or efforts: verify or block. God is a direct main-session mode."] : []),
     ...(policy.harnesses.copilot ? ["Copilot CLI is an unqualified native-only pilot. Attest model and effort before dispatch. Never use Auto, built-in agents or the bridge as fallback. Children are leaves."] : []),

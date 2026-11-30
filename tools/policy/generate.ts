@@ -87,10 +87,10 @@ function summary(policy: Policy): string {
 function openCode(policy: Policy): string {
   if (!enabled(policy, "opencode")) return ""
   return "**OpenCode exception:** A top-level OpenCode session never uses `pi-subagent-bridge`, at any tier or as a fallback. " +
-    "Delegate only through its configured native agents or built-in `general`/`explore`. When the top-level model is free, every tier must run a free model. " +
-    `The configured tier agents use ${code(policy.opencode.model)} regardless of the top-level model:\n\n` +
-    ["| Tier | Effort |", "| --- | --- |", ...openCodeTiers(policy).map(tier =>
-      `| ${tier}${tier === "scout" ? " (read-only: no `shell`, no `edit`)" : ""} | ${policy.opencode.efforts[tier]} |`)].join("\n") +
+    "Delegate only through its configured native agents or built-in `general`/`explore`. Tier pins are fixed, so a free top-level model does not relax them. " +
+    "The configured tier agents use these pins regardless of the top-level model:\n\n" +
+    ["| Tier | Model | Effort |", "| --- | --- | --- |", ...openCodeTiers(policy).map(tier =>
+      `| ${tier}${tier === "scout" ? " (read-only: no `shell`, no `edit`)" : ""} | ${code(policy.opencode.models[tier])} | ${policy.opencode.efforts[tier]} |`)].join("\n") +
     "\n\nBridge pins, fallbacks, and nesting rules do not apply on this path."
 }
 
@@ -138,7 +138,7 @@ function nativeFallback(policy: Policy): string {
 }
 
 const NATIVE_RULES: Readonly<Record<typeof NATIVE_PARENTS[number], string>> = {
-  opencode: "A top-level OpenCode session delegates only through OpenCode native subagents; free top-level models require free tier models.",
+  opencode: "A top-level OpenCode session delegates only through OpenCode native subagents with fixed tier pins.",
   devin: "A top-level Devin session delegates only through Devin native subagents.",
   "command-code": "A top-level Command Code session delegates only through native pinned `usr-*` subagents (HY4-medium worker is opt-in).",
   antigravity: "A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Gemini 3.8 is retired and Carbon is never a fallback; a manual Carbon session requires the owner's explicit request.",
@@ -343,7 +343,7 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   }
   code(policy.antigravityDirect.manualCarbon)
   for (const retired of policy.antigravityDirect.retired) code(retired)
-  validateModel(policy.opencode.model)
+  for (const value of Object.values(policy.opencode.models)) validateModel(value)
   if (new Set(Object.values(policy.commandNative).map(pin => pin.name)).size !== Object.keys(policy.commandNative).length)
     throw new Error("Duplicate Command Code native agent name")
   for (const tier of ["scout", "mechanic", "worker", "expert", "pilot"] as const) {
@@ -530,7 +530,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   json("dotfiles/base/.config/opencode/opencode.json", settings => {
     const agents = object(settings.agents, "OpenCode agents")
     for (const tier of openCodeTiers(policy))
-      object(agents[tier], `OpenCode agents.${tier}`).model = `${policy.opencode.model}#${policy.opencode.efforts[tier]}`
+      object(agents[tier], `OpenCode agents.${tier}`).model = `${policy.opencode.models[tier]}#${policy.opencode.efforts[tier]}`
   })
   emit(JSON_PATH, JSON.stringify(policy, null, 2) + "\n", previousPolicy)
   return outputs.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)

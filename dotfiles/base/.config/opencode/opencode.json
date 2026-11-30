@@ -26,7 +26,7 @@
     "scout": {
       "description": "Read-only codebase scout: search and summarize, never edit",
       "mode": "subagent",
-      "model": "opencode/hy4-flash-free#high",
+      "model": "opencode/beam-free#high",
       "permissions": [
         {
           "action": "shell",
@@ -43,17 +43,17 @@
     "mechanic": {
       "description": "Applies well-specified mechanical changes across files",
       "mode": "subagent",
-      "model": "opencode/hy4-flash-free#high"
+      "model": "opencode/beam-free#high"
     },
     "worker": {
       "description": "Implements coherent, well-specified component-sized slices",
       "mode": "subagent",
-      "model": "opencode/hy4-flash-free#high"
+      "model": "opencode-go/deepseek-v4.1-flash#high"
     },
     "expert": {
       "description": "Deep reasoning for hard, ambiguous, or high-risk slices",
       "mode": "subagent",
-      "model": "opencode/hy4-flash-free#high"
+      "model": "opencode-go/deepseek-v4.1-flash#high"
     }
   },
   "mcp": {

@@ -153,7 +153,7 @@ test("retired roles cannot silently survive in native profiles or harness config
     Reflect.set(policy, "tiers", policy.tiers.filter(tier => tier !== "mechanic"))
     for (const record of [policy.rootRoutes, policy.nativePi.goModels, policy.nativePi.tools,
       policy.nativePi.delegation, policy.nativePi.devinModels, policy.nativePi.devinAgentNames,
-      policy.nativePi.devinDelegation, policy.opencode.efforts, policy.nativeFallback.claudeModels])
+      policy.nativePi.devinDelegation, policy.opencode.models, policy.opencode.efforts, policy.nativeFallback.claudeModels])
       Reflect.deleteProperty(record, "mechanic")
     for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation])
       for (const [tier, children] of Object.entries(record))
@@ -237,7 +237,7 @@ type MutablePolicy = {
     delegation: Record<string, string[]>; tools: Record<string, string[]>
     maxSubagentDepth: number; modelAllowlist: string[]
   }
-  opencode: { model: string; efforts: Record<string, string> }
+  opencode: { models: Record<string, string>; efforts: Record<string, string> }
   commandNative: Record<string, { name: string; model: string; effort?: string }>
   devinNative: Record<string, { name: string; model: string; effort: string }>
   copilotNative: Record<string, { name: string; model: string; effort: string }>
@@ -299,7 +299,8 @@ const dimensions: Dimension[] = [
     { name: "Devin native " + tier + " effort", mutate: (p: MutablePolicy) => { p.devinNative[tier].effort = otherEffort(p.devinNative[tier].effort) }, rejects: /does not pin the matching SWE-2\.1 variant/ },
   ]),
   { name: "Devin native mismatched pin", mutate: p => { p.devinNative.expert.model = "swe-2-1-high" }, rejects: /does not pin the matching SWE-2\.1 variant/ },
-  { name: "opencode model", mutate: p => { p.opencode.model = "opencode/fixture-free" } },
+  ...(["scout", "mechanic", "worker", "expert"] as const).map(tier =>
+    ({ name: "opencode " + tier + " model", mutate: (p: MutablePolicy) => { p.opencode.models[tier] = "opencode/fixture-free" } })),
   { name: "opencode scout effort", mutate: p => { p.opencode.efforts.scout = otherEffort(p.opencode.efforts.scout) } },
   { name: "opencode mechanic effort", mutate: p => { p.opencode.efforts.mechanic = otherEffort(p.opencode.efforts.mechanic) } },
   { name: "opencode worker effort", mutate: p => { p.opencode.efforts.worker = otherEffort(p.opencode.efforts.worker) } },

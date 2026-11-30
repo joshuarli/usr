@@ -211,7 +211,12 @@
     ]
   },
   "opencode": {
-    "model": "opencode/hy4-flash-free",
+    "models": {
+      "scout": "opencode/beam-free",
+      "mechanic": "opencode/beam-free",
+      "worker": "opencode-go/deepseek-v4.1-flash",
+      "expert": "opencode-go/deepseek-v4.1-flash"
+    },
     "efforts": {
       "scout": "high",
       "mechanic": "high",
