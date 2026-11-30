@@ -113,9 +113,9 @@ OPENCODE_SHIM = '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"'
 GIT_COMMANDS = ["git", "git-shell", "git-upload-archive", "git-upload-pack", "git-receive-pack"]
 FLAT_GIT_HELPERS = ["git-submodule", "git-submodule--helper", "git-sh-setup", "git-sh-i18n", "git-sh-i18n--envsubst"]
 FLAT_GIT_EXCLUDE_TEMPLATE = "# git ls-files --others --exclude-from=.git/info/exclude\n# Lines that start with '#' are comments."
-BUILDLIB_WHEEL_URL = "https://pypi.17166969.xyz/current/wheels/laputa_buildlib-0.3.2-py3-none-any.whl"
-BUILDLIB_WHEEL_SHA256 = "fb42251cc9ba6c9dd74e1d1050e66bde2571de8307e27be40cb66f026ef92024"
-BUILDLIB_WHEEL_SIZE = 33576
+BUILDLIB_WHEEL_URL = "https://pypi.17166969.xyz/current/wheels/laputa_buildlib-0.4.0-py3-none-any.whl"
+BUILDLIB_WHEEL_SHA256 = "823f046a46b201ba2cb3fd01bbf0d64ea41c2749719553f1881b094b3fa10f7c"
+BUILDLIB_WHEEL_SIZE = 33589
 BUILDLIB_LOCK = Path(__file__).with_name("tools.lock.json")
 
 
@@ -226,7 +226,7 @@ class Installer:
         self.python_build_root = self.data_home / "python-build"
         self.buildlib_home = self.data_home / "buildlib"
         self.buildlib_cache = self.buildlib_home / "cache"
-        self.buildlib_wheel = self.buildlib_home / "laputa_buildlib-0.3.2-py3-none-any.whl"
+        self.buildlib_wheel = self.buildlib_home / "laputa_buildlib-0.4.0-py3-none-any.whl"
         self._buildlib_module = None
         self.uv_python_root = self.data_home / "uv-python"
         self.node_build_root = self.data_home / "node-build"
@@ -711,6 +711,15 @@ class Installer:
         pin = assets.get(triple)
         value = pin.get("sha256", "") if isinstance(pin, dict) else ""
         return value if isinstance(value, str) else ""
+
+    def locked_asset(self, tool: str, triple: str) -> tuple[str, str, str] | None:
+        try:
+            entry = json.loads(self.buildlib_lock_path().read_text())["tools"][tool]
+            tag, asset = entry["tag"], entry["assets"][triple]
+            fields = (tag, asset["name"], asset["sha256"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        return fields if all(isinstance(field, str) and field for field in fields) else None
 
     def fetch_buildlib_wheel(self, wheel: Path) -> None:
         key = str(wheel)
@@ -1486,15 +1495,20 @@ class Installer:
             if not current.is_symlink() or not Path(os.readlink(current)).is_absolute() \
                     or Path(os.readlink(current)).parent != releases or not (self.state / "zig").is_file():
                 self.skip("zig", f"{current} is not a managed release link")
-        found = self.build_release("laputa-systems/zig-build", "zig", triple)
-        if found is None:
-            self.unchecked("zig", "no release found")
+        pin = self.locked_asset("zig", triple)
+        if pin is None:
+            self.skip("zig", f"tools.lock.json has no zig asset for {triple}")
+        tag, asset, pinned = pin
+        if not re.fullmatch(r"release-[0-9a-f]{40}", tag) or asset != f"zig-0.17.1-{triple}.tar.xz":
+            self.skip("zig", "invalid release tag or asset in tools.lock.json")
+        base = f"https://github.com/laputa-systems/zig-build/releases/download/{tag}"
+        listing = self._release_listing(base, "zig", triple, "0.17.1")
+        if listing is None:
+            self.unchecked("zig", f"{tag} lists no zig asset for {triple}")
             return
-        tag, asset, version, base, sums = found
-        if not re.fullmatch(r"release-[0-9a-f]{40}", tag) or version != "0.17.1" \
-                or asset != f"zig-0.17.1-{triple}.tar.xz":
-            self.skip("zig", "invalid release tag or asset")
-        expected = self.sums_for(sums, asset)
+        listed, version, expected, sums = listing
+        if listed != asset or expected != pinned:
+            self.skip("zig", f"{tag} SHA256SUMS differs from tools.lock.json")
         receipt = releases / f".{tag}-{triple}.json"
         release_dir = releases / f"{tag}-{triple}"
         if (receipt.exists() or receipt.is_symlink()) and not release_dir.exists():

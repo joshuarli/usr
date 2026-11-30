@@ -64,6 +64,10 @@ def sums(assets):
     return "".join(f"{'a' * 64}  {name}\n" for name in assets).encode()
 
 
+class LockedRoutes(dict):
+    lock: Path
+
+
 class FakeInstaller(Installer):
     def __init__(self, *args, routes=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -238,6 +242,8 @@ sys.exit(1)
                    "npm@latest": "11.9.0"})}
         if extra_bin:
             env["PATH"] = f"{extra_bin}:{env['PATH']}"
+        if isinstance(routes, LockedRoutes):
+            env["USR_BUILDLIB_LOCK"] = str(routes.lock)
         inst = FakeInstaller(self.home, os_name=os_name, arch=arch, env=env, routes=routes or {})
         inst.musl_loader = True
         return inst
@@ -1149,11 +1155,30 @@ sys.exit(1)
                             f"{top}/LICENSE": b"license", f"{top}/share/licenses/LICENSE": b"license"}, "w:xz")
         return payload, body
 
-    def _zig_routes(self, sha, *, fail="", listed=None, identity_changes=None, triple="x86_64-unknown-linux-musl"):
+    def _zig_routes(self, sha, *, fail="", listed=None, pinned=None, identity_changes=None,
+                    triple="x86_64-unknown-linux-musl"):
         payload, identity = self._zig_payload(sha, fail=fail, identity_changes=identity_changes, triple=triple)
-        routes = self._build_routes("laputa-systems/zig-build", "zig", sha, payload,
-                                    version="0.17.1", listed=listed, triple=triple)
+        routes = LockedRoutes(self._build_routes("laputa-systems/zig-build", "zig", sha, payload,
+                                                 version="0.17.1", listed=listed, triple=triple))
+        digest = pinned or listed or hashlib.sha256(payload).hexdigest()
+        routes.lock = self.root / f"zig-lock-{sha}-{triple}-{digest}.json"
+        routes.lock.write_text(json.dumps({"schema": 1, "tools": {"zig": {
+            "repository": "laputa-systems/zig-build", "tag": f"release-{sha}", "product": "zig",
+            "version": "0.17.1", "assets": {triple: {"name": f"zig-0.17.1-{triple}.tar.xz",
+                                                     "size": len(payload), "sha256": digest}}}}}))
         return routes, payload, identity
+
+    def test_zig_requires_the_locked_release_and_digest(self):
+        sha = "8" * 40
+        routes, _, _ = self._zig_routes(sha, pinned="f" * 64)
+        with self.assertRaisesRegex(SkipInstall, "differs from tools.lock.json"):
+            self.make(routes).install("zig")
+        self.assertFalse(self.dest_path("zig").exists())
+        routes.lock.write_text(json.dumps({"schema": 1, "tools": {}}))
+        inst = self.make(routes)
+        with self.assertRaisesRegex(SkipInstall, "no zig asset"):
+            inst.install("zig")
+        self.assertEqual(inst.fetched, [])
 
     def test_zig_install_cache_upgrade_rollback_and_failures(self):
         sha1, sha2, sha3 = "1" * 40, "2" * 40, "3" * 40
