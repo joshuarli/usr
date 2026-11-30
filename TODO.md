@@ -1,6 +1,15 @@
 Prefix: USR
 Next: 165
 
+### USR-161 · P1 · Remove Docker Engine's leftovers from lisa after the ctrs soak
+
+- **Area:** ctrs · lisa
+- **Where:** lisa: docker and docker-openrc apk packages (installed, service disabled), /var/lib/docker (Docker's images and containers, the rollback path), /var/tmp/ctrs-migrate (unit backups, image archives, recreate script with a secret)
+- **Problem:** On 2026-11-30 every lisa service moved to the ctrs engine: the six OpenRC container units (stuff-store, stuff-caddy, stuff-dns, stuff-identity, stuff-tunnel, stats-direct-proxy) now need ctrs and run /usr/local/bin/docker; the discover, agentctl and nanoshop containers were recreated on ctrs with identical settings; Docker Engine is stopped and out of the default runlevel, and the host was rebooted with ctrs starting everything (health checks identical to the Docker baseline, public tunnel, stats ingestion from the bridge gateway 172.17.0.1, outbound and DNS from containers). The provisioner no longer installs Docker. The rollback path is still on disk: the Docker packages, /var/lib/docker, the old unit files and Docker's containers.
+- **Recommendation:** After a week without a ctrs-attributable incident on lisa, `doas apk del docker docker-openrc docker-cli`, delete /var/lib/docker and /var/tmp/ctrs-migrate (it holds nanoshop's GATEWAY_SECRET in recreate.sh), and close this. To roll back before then: restore /var/tmp/ctrs-migrate/initd-backup/* to /etc/init.d, `rc-update del ctrs default; rc-update add docker default`, and reboot.
+- **Fix with:** delete
+- **Effort:** S
+
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
 - **Area:** Sync · ownership and uninstall
@@ -126,15 +135,6 @@ Next: 165
 - **Recommendation:** Repair the pre-existing type contracts and validation in these files without suppressing diagnostics, then run their behavior tests and the changed-file checks.
 - **Fix with:** typing-audit
 - **Effort:** M
-
-### USR-161 · P1 · Move lisa's services to ctrs and drop Docker Engine
-
-- **Area:** ctrs
-- **Where:** host/alpine/provision.py (docker and ctrs tasks); /usr/bin/docker (Docker Engine) beside /usr/local/libexec/ctrs/ctrs on lisa
-- **Problem:** The owner directed that ctrs become the Docker engine and client on macOS and Linux (CTRS-147). Provisioning now installs the pinned ctrs engine root-owned, runs it as the `ctrs` OpenRC service on /run/ctrs/docker.sock, and installs a root `/usr/local/bin/docker` that runs `ctrs client`, and the base layer's launcher covers both platforms, so `docker` on a provisioned Linux host is ctrs. What remains is the service move: lisa still runs production containers on Docker Engine (stuff edge, DNS, store, identity and tunnel; discover and agentctl workerd; nanoshop), so the provisioner keeps installing and enabling Docker Engine.
-- **Recommendation:** Move each compose project and its volumes from Docker Engine to the ctrs engine with a rollback window, then drop Docker Engine from packages.txt and delete the docker task, its `docker` group and Docker's service from the provisioner and the README.
-- **Fix with:** a migration lane
-- **Effort:** L
 
 ### USR-164 · P2 · Bridge watch reports a Pi worker stalled while it runs a long tool call
 
