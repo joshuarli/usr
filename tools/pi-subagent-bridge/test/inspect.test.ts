@@ -161,7 +161,9 @@ test("worker_status advances and releases a terminal lease, which inspection alo
 })
 
 test("a record saved in the current format inspects exactly like the v1 record it came from", async () => {
-  const strip = ({ observed_at: _at, id: _id, last_activity: _activity, ...rest }: Snapshot) => rest
+  const strip = ({ observed_at: _at, id: _id, last_activity: _activity, usage, ...rest }: Snapshot) => ({
+    ...rest, usage: usage === "unknown" ? usage : { ...usage, wall_ms: null },
+  })
   const repo = scratch.repo(), pid = scratch.alive()
   const run = runFor(repo, "lane-v2", pid, { proc_start: processStartTime(pid) })
   writeLog(run.output, [toolQueued("Build"), receipt])
