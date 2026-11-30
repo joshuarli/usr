@@ -1224,9 +1224,10 @@ def command_run(options: argparse.Namespace) -> int:
 def command_baseline(options: argparse.Namespace) -> int:
     path, definition, root = find_definition(options.definition, Path.cwd())
     state_dir = experiment_state_dir(root, definition)
-    revision = git(root, "rev-parse", "--verify", options.revision + "^{commit}")
-    contract = contract_for_revision(root, revision, definition)
     with lock(state_dir / "operation.lock"):
+        revision = git(root, "rev-parse", "--verify", options.revision + "^{commit}")
+        ensure_definition_matches(root, revision, path)
+        contract = contract_for_revision(root, revision, definition)
         state = load_state(state_dir)
         reconcile(root, definition, state, state_dir)
         require(not state.get("pending"), "a pending operation must be reconciled before baselining")

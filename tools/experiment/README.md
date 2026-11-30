@@ -39,7 +39,7 @@ The definition is a committed project file:
   },
   "constraints": [{"name": "output_bytes", "max": 1048576}],
   "cases": {"expected": ["add", "list", "done"]},
-  "contract": {"paths": ["experiments/todo-cli.json", "tools/todo/bench.py", "fixtures/todo.json"]}
+  "contract": {"paths": ["experiments/workload.json", "tools/todo/bench.py", "fixtures/todo.json"]}
 }
 ```
 
