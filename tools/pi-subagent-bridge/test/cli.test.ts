@@ -28,7 +28,7 @@ test("policy CLI needs only pure sources and makes no cwd, home or provider call
     mkdirSync(source, { recursive: true })
     copyFileSync(new URL("../../../harnesses.json", import.meta.url), join(root, "harnesses.json"))
     mkdirSync(cwd)
-    for (const file of ["cli.ts", "policy.ts", "tier-policy.ts", "scope.ts", "harnesses.ts"]) {
+    for (const file of ["cli.ts", "policy.ts", "tier-policy.ts", "scope.ts", "harnesses.ts", "capabilities.ts"]) {
       copyFileSync(fileURLToPath(new URL("../src/" + file, import.meta.url)), join(source, file))
     }
     // server.ts, provider adapters, package.json and all dependency trees are absent.
