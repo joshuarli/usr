@@ -515,22 +515,59 @@ def devin_record(root: Path, identifier: str) -> dict[str, Any]:
         record = dict(zip(columns, row))
         workspace = record.get("working_directory")
         parent = record.get("parent_id") or record.get("parent_session_id")
+        rows: dict[int, str] = {}
+        parents: dict[int, int | None] = {}
+        for node_id, parent_id, raw in db.execute(
+                "select node_id,parent_node_id,chat_message from message_nodes where session_id=? order by node_id", (identifier,)):
+            if isinstance(node_id, int) and isinstance(raw, str):
+                rows[node_id] = raw
+                parents[node_id] = parent_id if isinstance(parent_id, int) else None
+        head = record.get("main_chain_id")
+        chain: list[int] = []
+        if isinstance(head, int):
+            current: int | None = head
+            seen: set[int] = set()
+            while current is not None and current in rows and current not in seen:
+                chain.append(current)
+                seen.add(current)
+                current = parents.get(current)
+            chain.reverse()
+        selected = [rows[node] for node in chain] if chain else []
+        if not selected:
+            seen_messages: set[str] = set()
+            for node_id in sorted(rows):
+                try:
+                    payload = json.loads(rows[node_id])
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                if not isinstance(payload, Mapping):
+                    continue
+                key = payload.get("message_id")
+                if isinstance(key, str):
+                    if key in seen_messages:
+                        continue
+                    seen_messages.add(key)
+                selected.append(rows[node_id])
         events = []
-        for _node_id, raw in db.execute("select node_id,chat_message from message_nodes where session_id=? order by node_id", (identifier,)):
+        for raw in selected:
             try:
                 payload = json.loads(raw)
             except (TypeError, json.JSONDecodeError):
                 continue
             if not isinstance(payload, Mapping):
                 continue
+            metadata = payload.get("metadata")
+            timestamp = metadata.get("created_at") if isinstance(metadata, Mapping) and isinstance(metadata.get("created_at"), str) else None
             role = payload.get("role") if isinstance(payload.get("role"), str) else "assistant"
-            events.append(event(role, "message", text_of(payload.get("content")), timestamp=None))
+            events.append(event(role, "message", text_of(payload.get("content")), timestamp=timestamp))
             for call in payload.get("tool_calls") or []:
                 if not isinstance(call, Mapping):
                     continue
                 name = call.get("name") if isinstance(call.get("name"), str) else "unknown"
-                events.append(event("assistant", "tool_call", tool_value(call.get("arguments")), tool=name))
-        extent = {"kind": "sqlite", "messages": len(events)}
+                events.append(event("assistant", "tool_call", tool_value(call.get("arguments")), timestamp=timestamp, tool=name))
+        extent: dict[str, Any] = {"kind": "sqlite", "messages": len(selected), "nodes": len(rows)}
+        if isinstance(head, int):
+            extent["main_chain_id"] = head
         lineage = {"parent_id": parent if isinstance(parent, str) else None,
                    "relation": "child" if isinstance(parent, str) else "root", "agent_id": None}
         return finish("devin", identifier, path, workspace if isinstance(workspace, str) else None,

@@ -152,6 +152,28 @@ class SessionTests(unittest.TestCase):
                          ["message", "message", "tool_call", "tool_result"])
         self.assertEqual(record["session"]["extent"]["steps"], 2)
 
+    def test_devin_database_follows_the_main_chain(self) -> None:
+        database = self.home / ".local/share/devin/cli/sessions.db"
+        database.parent.mkdir(parents=True)
+        with sqlite3.connect(database) as db:
+            db.executescript("create table sessions(id text, working_directory text, last_activity_at integer, main_chain_id integer); "
+                             "create table message_nodes(session_id text, node_id integer, parent_node_id integer, chat_message text);")
+            db.execute("insert into sessions values(?,?,?,?)", ("devin-db", "/repo", 1, 3))
+            messages = [
+                (1, None, {"message_id": "m1", "role": "system", "content": "You are powered by SWE-2.1 Low."}),
+                (2, 1, {"message_id": "m2", "role": "user", "content": "Use the scout."}),
+                (3, 2, {"message_id": "m3", "role": "assistant", "content": "scout result",
+                        "tool_calls": [{"name": "run_subagent", "arguments": {"profile": "usr-scout"}}]}),
+                (4, 2, {"message_id": "branch", "role": "assistant", "content": "abandoned branch"}),
+            ]
+            for node, parent, message in messages:
+                db.execute("insert into message_nodes values(?,?,?,?)", ("devin-db", node, parent, json.dumps(message)))
+        record = self.inspect("devin", "devin-db")
+        self.assertEqual(record["session"]["extent"]["messages"], 3)
+        self.assertEqual(record["session"]["extent"]["main_chain_id"], 3)
+        self.assertNotIn("abandoned branch", [event.get("text") for event in record["events"]])
+        self.assertEqual(record["events"][-1]["tool"], "run_subagent")
+
     def test_antigravity_reads_transcript_and_subagent_registry(self) -> None:
         transcript = self.home / ".gemini/antigravity-cli/brain/agy1/.system_generated/logs/transcript_full.jsonl"
         jsonl(transcript,
