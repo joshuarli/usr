@@ -407,13 +407,7 @@ def run_hook():
         report_stop(f"Campaign closeout check failed: {error}", already_continued)
 
 
-def run_hook_locked(root, already_continued, input_error):
-    marker = state_path(root)
-    if not state_file_status(marker):
-        return
-    if input_error:
-        raise CloseoutError(input_error)
-    state = load_state(root)
+def remaining_lanes(root, state):
     lanes = state["lanes"]
     worktrees = {canonical(tree["path"]): tree for tree in listed_worktrees(root)} if lanes else {}
     remaining = []
@@ -433,6 +427,39 @@ def run_hook_locked(root, already_continued, input_error):
             remaining.append(f"{lane!r} (retained HEAD or branch changed)")
         elif git_output(worktree["path"], "status", "--porcelain", "--untracked-files=all"):
             remaining.append(f"{lane!r} (retained checkout has uncommitted or untracked files)")
+    return remaining
+
+
+def check(root, as_json):
+    directory = work_directory(root)
+    if not directory.is_dir() or directory.is_symlink() or not state_file_status(state_path(root)):
+        result = {"schema": 1, "active": False, "clean": True, "remaining": []}
+        print(json.dumps(result, ensure_ascii=True) if as_json else "Campaign closeout is not active")
+        return 0
+    with state_lock(root):
+        state = load_state(root)
+        remaining = remaining_lanes(root, state)
+    result = {"schema": 1, "active": True, "clean": not remaining,
+              "lanes": len(state["lanes"]), "remaining": remaining}
+    if as_json:
+        print(json.dumps(result, ensure_ascii=True))
+    elif remaining:
+        print("Campaign closeout is unresolved:")
+        for path in remaining:
+            print(f"- {path}")
+    else:
+        print(f"Campaign closeout is clean ({len(state['lanes'])} lane(s) accounted for)")
+    return 0 if not remaining else 1
+
+
+def run_hook_locked(root, already_continued, input_error):
+    marker = state_path(root)
+    if not state_file_status(marker):
+        return
+    if input_error:
+        raise CloseoutError(input_error)
+    state = load_state(root)
+    remaining = remaining_lanes(root, state)
     if remaining:
         paths = "\n".join(f"- {path}" for path in remaining)
         reason = (
@@ -455,15 +482,17 @@ def arguments():
     allowance.add_argument("--path", required=True, help="path to the retained worktree (required)")
     allowance.add_argument("--reason", required=True, help="reason for retaining the worktree (required)")
     cancel_parser = commands.add_parser("cancel", help="cancel closeout tracking", description="Cancel closeout tracking for the current repository.", epilog="See codex-campaign-closeout.py -h for all commands.")
+    check_parser = commands.add_parser("check", help="check closeout state", description="Report whether every tracked lane is retired or explicitly retained. Exits 0 when clean or inactive, 1 when lanes remain, 2 on a check error.", epilog="See codex-campaign-closeout.py -h for all commands.")
+    check_parser.add_argument("--json", action="store_true", help="print one JSON result")
     hook_parser = commands.add_parser("hook", help="check closeout at agent stop", description="Check closeout state as a stop hook, reading hook input from stdin.", epilog="See codex-campaign-closeout.py -h for all commands.")
     sections = []
-    for child in (begin_parser, allowance, cancel_parser, hook_parser):
+    for child in (begin_parser, allowance, cancel_parser, check_parser, hook_parser):
         formatter = child._get_formatter()
         formatter.add_usage(child.usage, child._actions, child._mutually_exclusive_groups)
         formatter.add_text(child.description)
         formatter.add_arguments([action for action in child._actions if action.dest != "help"])
         sections.append(formatter.format_help().strip())
-    parser.epilog = "\n\n".join(sections) + "\n\nExamples:\n  codex-campaign-closeout.py begin --path .work/wt/first --path .work/wt/second\n  codex-campaign-closeout.py allow --path .work/wt/first --reason 'retained for review'\n  codex-campaign-closeout.py cancel\n  codex-campaign-closeout.py hook\n" + "\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
+    parser.epilog = "\n\n".join(sections) + "\n\nExamples:\n  codex-campaign-closeout.py begin --path .work/wt/first --path .work/wt/second\n  codex-campaign-closeout.py allow --path .work/wt/first --reason 'retained for review'\n  codex-campaign-closeout.py check --json\n  codex-campaign-closeout.py cancel\n  codex-campaign-closeout.py hook\n" + "\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
     if len(sys.argv) == 1:
         parser.print_help()
         raise SystemExit(0)
@@ -481,11 +510,13 @@ def main():
             begin(root, options.path)
         elif options.command == "allow":
             allow(root, options.path, options.reason)
+        elif options.command == "check":
+            return check(root, options.json)
         else:
             cancel(root)
     except (CloseoutError, OSError) as error:
         print(f"codex-campaign-closeout.py: {error}", file=sys.stderr)
-        return 1
+        return 2 if options.command == "check" else 1
     return 0
 
 

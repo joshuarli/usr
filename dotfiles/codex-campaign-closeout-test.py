@@ -141,6 +141,29 @@ class CloseoutTests(unittest.TestCase):
         self.assertTrue(retained.is_dir())
         self.assertEqual((unrelated / 'live-input').read_text(), 'in use')
 
+    def test_check_reports_remaining_lanes_without_consuming_the_marker(self):
+        root, (lane,) = self.repository_with_lanes('lane')
+        inactive = self.command(root, 'check', '--json')
+        self.assertEqual(inactive.returncode, 0, inactive.stderr)
+        self.assertEqual(json.loads(inactive.stdout), {'schema': 1, 'active': False, 'clean': True, 'remaining': []})
+        closeout.begin(root, (lane,))
+        pending = self.command(root, 'check', '--json')
+        self.assertEqual(pending.returncode, 1, pending.stderr)
+        report = json.loads(pending.stdout)
+        self.assertTrue(report['active'])
+        self.assertFalse(report['clean'])
+        self.assertEqual(report['lanes'], 1)
+        self.assertEqual(len(report['remaining']), 1)
+        self.assertIn(str(lane), report['remaining'][0])
+        self.assertTrue(closeout.state_path(root).exists())
+        closeout.allow(root, lane, 'for review')
+        clean = self.command(root, 'check', '--json')
+        self.assertEqual(clean.returncode, 0, clean.stderr)
+        self.assertEqual(json.loads(clean.stdout)['remaining'], [])
+        self.assertTrue(closeout.state_path(root).exists())
+        self.assertEqual(self.stop(root), {})
+        self.assertFalse(closeout.state_path(root).exists())
+
     def test_retained_lane_must_stay_clean_at_pinned_branch_and_head(self):
         root, (lane,) = self.repository_with_lanes('lane')
         closeout.begin(root, (lane,))
@@ -236,7 +259,7 @@ class OwnedHelpTests(unittest.TestCase):
         import sys
         from pathlib import Path
         tool = Path(__file__).resolve().parents[1] / "dotfiles/base/.local/bin/codex-campaign-closeout.py"
-        for command in ("begin", "allow", "cancel", "hook"):
+        for command in ("begin", "allow", "check", "cancel", "hook"):
             result = subprocess.run([sys.executable, "-I", str(tool), command, "-h"], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("See codex-campaign-closeout.py -h", result.stdout)
