@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -60,6 +61,9 @@ def companion_tgz(name: str, version: str) -> bytes:
     files = {"package/package.json": json.dumps(package).encode()}
     for bin_name, relative in bins.items():
         files[f"package/{relative}"] = f"#!/usr/bin/env node\n// {bin_name}\n".encode()
+    if name == "agent-intercom-claude":
+        files["package/dist/claude-intercom-hook.mjs"] = b"console.log(process.env.CLAUDE_INTERCOM_INBOX)\n"
+        files["package/dist/claude-server.mjs"] = b"console.log(process.env.CLAUDE_INTERCOM_INBOX)\n"
     if name == "agent-intercom-opencode":
         files["package/dist/plugin.mjs"] = b"// plugin\n"
         files["package/dist/tui.mjs"] = b"// tui\n"
@@ -261,6 +265,51 @@ class CompanionFixture(unittest.TestCase):
         self.assertFalse((opencode_dir / "tui.json").exists())
         self.assertEqual(self.call("check"), 0)
 
+    def test_delivery_shims_share_parent_inbox_and_uninstall(self):
+        self.assertEqual(self.call("install"), 0)
+        node = companions.managed_file("node", self.env)
+        parent = self.home / "claude"
+        parent.symlink_to(node)
+        mcp = self.home / ".local/bin/claude-intercom-mcp"
+        hook = self.home / ".local/bin/claude-intercom-hook"
+        script = self.home / "parent.cjs"
+        script.write_text('const {execFileSync} = require("node:child_process");\n'
+                          'for (const command of process.argv.slice(2)) '
+                          'process.stdout.write(execFileSync(command, {encoding:"utf8"}));\n')
+        env = {**os.environ, **self.env}
+        env.pop("CLAUDE_INTERCOM_INBOX", None)
+        env.pop("AGENT_INTERCOM_REMOTE_ENDPOINT", None)
+        def run_parent():
+            return subprocess.run([str(parent), str(script), str(mcp), str(hook)],
+                                  env=env, capture_output=True, text=True, timeout=10, check=True).stdout.splitlines()
+        first = run_parent()
+        second = run_parent()
+        self.assertEqual(first[0], first[1])
+        self.assertEqual(second[0], second[1])
+        self.assertNotEqual(first[0], second[0])
+        for inbox in (Path(first[0]), Path(second[0])):
+            self.assertEqual(inbox.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(inbox.parent.stat().st_mode & 0o777, 0o700)
+        explicit = str(self.home / "explicit-inbox")
+        for launcher in (mcp, hook):
+            result = subprocess.run([str(launcher)], env={**env, "CLAUDE_INTERCOM_INBOX": explicit},
+                                    capture_output=True, text=True, timeout=10, check=True)
+            self.assertEqual(result.stdout.strip(), explicit)
+        before = (mcp.read_bytes(), hook.read_bytes())
+        self.assertEqual(self.call("install"), 0)
+        self.assertEqual((mcp.read_bytes(), hook.read_bytes()), before)
+        self.assertEqual(self.call("remove"), 0)
+        self.assertFalse(hook.exists())
+
+    def test_tracked_claude_settings_preserve_hooks_and_enable_delivery(self):
+        settings = json.loads((ROOT / "dotfiles/base/.claude/settings.json").read_text())
+        hooks = settings["hooks"]
+        for event in ("UserPromptSubmit", "PostToolUse", "Stop"):
+            commands = [hook["command"] for group in hooks[event] for hook in group["hooks"]]
+            self.assertIn('"$HOME/.local/bin/claude-intercom-hook"', commands)
+        self.assertTrue(any("agent-disk-pressure" in hook["command"]
+                            for group in hooks["PostToolUse"] for hook in group["hooks"]))
+
     def test_legacy_claude_registration_and_shim_are_migrated(self):
         self.assertEqual(self.call("install"), 0)
         destination = self.root("agent-intercom-claude")
@@ -277,6 +326,9 @@ class CompanionFixture(unittest.TestCase):
         self.assertEqual(json.loads(config.read_text())["mcpServers"]["claude-intercom"],
                          {"command": str(shim), "args": []})
         self.assertEqual(shim.read_text(), companions.claude_shim_body(target, self.home, companions.managed_file("node", self.env)))
+        self.assertEqual(self.call("check"), 0)
+        shim.write_text(companions.legacy_claude_shim_body(target, self.home, companions.managed_file("node", self.env)))
+        self.assertEqual(self.call("install"), 0)
         self.assertEqual(self.call("check"), 0)
 
     def test_claude_shim_reconciles_python_and_node_changes_and_removes_without_node(self):

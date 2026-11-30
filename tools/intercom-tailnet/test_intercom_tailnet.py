@@ -309,6 +309,7 @@ class TailnetTests(unittest.TestCase):
         launcher.chmod(0o755)
         (launcher.parent / "intercom-tailnet").symlink_to(ROOT / "dotfiles/base/.local/bin/intercom-tailnet")
         env = {**self.env, "PATH": str(self.bin) + os.pathsep + os.environ["PATH"]}
+        env["CLAUDE_INTERCOM_INBOX"] = str(self.home / "inbox")
         env.pop("AGENT_INTERCOM_REMOTE_ENDPOINT")
         def launch():
             return subprocess.run([str(launcher), "--fixture"], env=env, capture_output=True, timeout=10)
@@ -350,7 +351,7 @@ class TailnetTests(unittest.TestCase):
         import companions
         launcher.write_text(companions.claude_shim_body(target, self.home, node))
         launcher.chmod(0o755)
-        env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
+        env = {"HOME": str(self.home), "PATH": os.environ["PATH"], "CLAUDE_INTERCOM_INBOX": str(self.home / "inbox")}
         direct = subprocess.run([node, str(target)], env=env, capture_output=True, timeout=10)
         through_launcher = subprocess.run([str(launcher)], env=env, capture_output=True, timeout=10)
         self.assertEqual((through_launcher.returncode, through_launcher.stdout, through_launcher.stderr),

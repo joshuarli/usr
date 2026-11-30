@@ -85,6 +85,28 @@ with inbound tailnet access disabled can make an outbound connection to the hub.
 
 ## Attach an existing Claude Code session
 
+Claude's `UserPromptSubmit`, `PostToolUse`, and `Stop` hooks read the inbox
+mirrored by its Intercom MCP server. The first two add new entries to context;
+`Stop` also repeats unanswered asks until a reply or cancellation. Channel
+notifications and hooks are independent and can deliver the same message twice.
+Neither path acknowledges that the model consumed a message.
+
+Sync installs `claude-intercom-hook` alongside `claude-intercom-mcp`. Both
+launchers find their nearest ancestor Claude process and use its PID and start
+time to select an inbox under
+`${XDG_STATE_HOME:-$HOME/.local/state}/agent-intercom/claude-inbox`. The inbox
+directory has mode `0700` and the inbox file has mode `0600`. An explicitly set
+`CLAUDE_INTERCOM_INBOX` takes precedence for both launchers. Keep that path
+private and use a different path for each concurrent session.
+
+Inbox files and their cursor, lock, and reply siblings remain after Claude exits.
+The process start time reduces PID reuse collisions, but `ps` reports it at
+one-second resolution. After confirming a session and its hooks have exited,
+remove its inbox and siblings to reclaim space or before reusing its PID within
+the same second. A forced termination can leave a cursor lock; remove the lock
+only after confirming no hook is running. Claude can stop repeated continuations
+at its own limit and does not run `Stop` after a user interrupt.
+
 After installing the companions, a running Claude Code session can connect on its
 next MCP reconnect without restarting Claude:
 

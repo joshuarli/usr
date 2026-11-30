@@ -333,7 +333,7 @@ def shim_body(target: Path) -> str:
     return f'#!/bin/sh\nset -eu\nexec node "{target}" "$@"\n'
 
 
-def claude_shim_body(target: Path, home: Path, node: str) -> str:
+def legacy_claude_shim_body(target: Path, home: Path, node: str) -> str:
     launcher = str(home / ".local/bin/intercom-tailnet")
     return (f"#!{node}\n"
             'const fs = require("node:fs");\nconst path = require("node:path");\n'
@@ -349,12 +349,28 @@ def claude_shim_body(target: Path, home: Path, node: str) -> str:
             '}\nprocess.execve(command[0], command, process.env);\n')
 
 
+def claude_shim_body(target: Path, home: Path, node: str) -> str:
+    legacy = legacy_claude_shim_body(target, home, node)
+    inbox = (Path(__file__).parent / "claude_inbox.js").read_text()
+    return legacy.replace('const fs = require("node:fs");\nconst path = require("node:path");\n',
+                          'const fs = require("node:fs");\nconst path = require("node:path");\n'
+                          + inbox + '\nprepareClaudeInbox();\n')
+
+
+def claude_hook_shim_body(target: Path, node: str) -> str:
+    inbox = (Path(__file__).parent / "claude_inbox.js").read_text()
+    return (f"#!{node}\nconst fs = require(\"node:fs\");\nconst path = require(\"node:path\");\n"
+            + inbox + '\nprepareClaudeInbox();\n'
+            + f'const command = [{json.dumps(node)}, {json.dumps(str(target))}, ...process.argv.slice(2)];\n'
+            + 'process.execve(command[0], command, process.env);\n')
+
+
 def is_claude_shim(body: str, target: Path, home: Path) -> bool:
     try:
         first = body.splitlines()[0]
         if not first.startswith("#!/"):
             return False
-        return body == claude_shim_body(target, home, first[2:])
+        return body in (claude_shim_body(target, home, first[2:]), legacy_claude_shim_body(target, home, first[2:]))
     except IndexError:
         return False
 
@@ -367,7 +383,16 @@ def bins_of(destination: Path) -> dict[str, str]:
     bins = manifest.get("bin") or {}
     if isinstance(bins, str):
         bins = {manifest["name"].split("/")[-1]: bins}
-    return bins if isinstance(bins, dict) else {}
+    if not isinstance(bins, dict):
+        return {}
+    result: dict[str, str] = {}
+    for key, value in bins.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise ValueError(f"invalid companion bin entries: {destination}")
+        result[key] = value
+    if manifest.get("name") == "@dataforxyz/agent-intercom-claude":
+        result["claude-intercom-hook"] = "dist/claude-intercom-hook.mjs"
+    return result
 
 
 def install_shims(destination: Path, name: str, env: dict[str, str]) -> None:
@@ -376,7 +401,11 @@ def install_shims(destination: Path, name: str, env: dict[str, str]) -> None:
         launcher = directory / bin_name
         target = destination / relative
         legacy = shim_body(target)
-        body = claude_shim_body(target, home_of(env), managed_file("node", env)) if bin_name == "claude-intercom-mcp" else legacy
+        if not target.is_file():
+            die(f"companion is missing bin entry {target}")
+        body = (claude_shim_body(target, home_of(env), managed_file("node", env)) if bin_name == "claude-intercom-mcp"
+                else claude_hook_shim_body(target, managed_file("node", env)) if bin_name == "claude-intercom-hook"
+                else legacy)
         if launcher.is_symlink():
             if os.readlink(launcher) == str(target) and body == legacy:
                 continue
@@ -387,8 +416,10 @@ def install_shims(destination: Path, name: str, env: dict[str, str]) -> None:
                 existing = launcher.read_text(encoding="utf8", errors="ignore")
             except OSError:
                 existing = None
-            if existing not in (body, legacy) and not (bin_name == "claude-intercom-mcp" and existing is not None
-                                                       and is_claude_shim(existing, target, home_of(env))):
+            old_hook = (bin_name == "claude-intercom-hook" and existing is not None
+                        and existing.startswith("#!/") and existing == claude_hook_shim_body(target, existing.splitlines()[0][2:]))
+            if existing not in (body, legacy) and not old_hook and not (bin_name == "claude-intercom-mcp" and existing is not None
+                                                                       and is_claude_shim(existing, target, home_of(env))):
                 die(f"{launcher} already exists and is not ours; leaving it unchanged")
             if existing == body:
                 if not os.access(launcher, os.X_OK):
@@ -416,7 +447,9 @@ def remove_shims(destination: Path, env: dict[str, str]) -> None:
         elif launcher.exists() and not launcher.is_symlink():
             try:
                 existing = launcher.read_text(encoding="utf8", errors="ignore")
-                if existing == body or (bin_name == "claude-intercom-mcp" and is_claude_shim(existing, target, home_of(env))):
+                hook_ours = (bin_name == "claude-intercom-hook" and existing.startswith("#!/")
+                             and existing == claude_hook_shim_body(target, existing.splitlines()[0][2:]))
+                if existing == body or hook_ours or (bin_name == "claude-intercom-mcp" and is_claude_shim(existing, target, home_of(env))):
                     launcher.unlink()
             except OSError:
                 pass
@@ -626,6 +659,12 @@ def command_check(env: dict) -> int:
         if (shim.is_symlink() or not shim.is_file() or not os.access(shim, os.X_OK)
                 or shim.read_text(encoding="utf-8") != expected):
             die("claude-intercom-mcp launcher is missing or outdated")
+        hook = bin_dir(env) / "claude-intercom-hook"
+        hook_target = root / "agent-intercom-claude/dist/claude-intercom-hook.mjs"
+        hook_expected = claude_hook_shim_body(hook_target, managed_file("node", env))
+        if (hook.is_symlink() or not hook.is_file() or not os.access(hook, os.X_OK)
+                or hook.read_text(encoding="utf-8") != hook_expected):
+            die("claude-intercom-hook launcher is missing or outdated")
         sync_claude(root / "agent-intercom-claude", "check", env)
     return 0
 

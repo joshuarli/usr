@@ -134,7 +134,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("pi-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/pi-worker-test.py"), ("tools/sync/pi-worker.py", "tools/sync/pi-worker-test.py")),
     Check("opencode-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/opencode-worker-test.py"), ("tools/sync/opencode-worker.py", "tools/sync/opencode-worker-test.py")),
     Check("companions", (COMPANIONS,), py("tools/sync/test_companions.py"),
-          (*HARNESS_SWITCHES, "tools/sync/companions.py", "tools/sync/test_companions.py", "tools/sync/pi_release.py",
+          (*HARNESS_SWITCHES, "tools/sync/companions.py", "tools/sync/claude_inbox.js", "tools/sync/test_companions.py", "tools/sync/pi_release.py",
            "tools/sync/pi_offline.py", "tools/pi/runtime.pin.json"), tmpdir=True),
     Check("intercom-tailnet", (INTERCOM_TAILNET,), py("tools/intercom-tailnet/test_intercom_tailnet.py"),
           ("tools/intercom-tailnet/", "dotfiles/base/.local/bin/intercom-tailnet", "dotfiles/base/.codex/config.toml",
