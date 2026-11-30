@@ -1,38 +1,38 @@
 {
   "schema": 1,
   "repo": "joshuarli/ctrs",
-  "tag": "release-08ce635d85ab475cfb0889ab20c61c4cee310272",
-  "release_url": "https://github.com/joshuarli/ctrs/releases/download/release-08ce635d85ab475cfb0889ab20c61c4cee310272/",
+  "tag": "release-db14ef920b9128523d0ae2f666b1e4328845a3d7",
+  "release_url": "https://github.com/joshuarli/ctrs/releases/download/release-db14ef920b9128523d0ae2f666b1e4328845a3d7/",
   "targets": {
     "aarch64-apple-darwin": {
       "binary": {
         "archive": "ctrs-aarch64-apple-darwin.zip",
-        "sha256": "71539c4bff0d8f902b41a85c18c72abd0557e5f098de92c55cd6b3c20ddda27f"
+        "sha256": "d5fd198188f33b9811881244074eb1a9d674fece2ab3a0b01fc7136dae3e6167"
       }
     },
     "aarch64-unknown-linux-musl": {
       "binary": {
         "archive": "ctrs-aarch64-unknown-linux-musl.zip",
-        "sha256": "38442898786b076bbf3fc614235ce0e0e5d90c6b6b0a8e4ec975d7380d113967"
+        "sha256": "bd96ee222e406c5ead35d87817c2d3f269c1cf6bdd633816b6b029f36c75e7cd"
       },
       "init": {
         "archive": "ctrs-init-aarch64-unknown-linux-musl.zip",
-        "sha256": "01e9e50542afcc7fe6aeadca3902f808c2ce8d1267e763ce8c43530636f1db7a"
+        "sha256": "5378edfe8061443d3669584d0671ff90a504dd15b210b942477d77c3596412dc"
       }
     },
     "x86_64-unknown-linux-musl": {
       "binary": {
         "archive": "ctrs-x86_64-unknown-linux-musl.zip",
-        "sha256": "36480ba9c2e936f8d205cf940fd40217b4f8eee320870d5895a5450328f8be4a"
+        "sha256": "bb474c34715eb87f6dbdd9aad2e2f17dd76454eb3deb03a1c44d2c838e0edc5c"
       },
       "init": {
         "archive": "ctrs-init-x86_64-unknown-linux-musl.zip",
-        "sha256": "56e8736c4347ed0efcfe9be71519c394d5bdbda07a41ab86d9d2ba83d409ab6a"
+        "sha256": "611772be41567c71f24eca63d36a99acf23235e1b1d769386cc18177ba1f024f"
       }
     }
   },
   "guest": {
     "archive": "ctrs-guest-aarch64.tar.gz",
-    "sha256": "8cd29b0e567419cde405bd39450a5c1be65ab3b5b46b6d90c2cbfa2d6c83cfc9"
+    "sha256": "66e7f2c3f092589697b05a42b8a0350422f4a767d9876468fd40018be9f62a7b"
   }
 }
