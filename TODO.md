@@ -118,15 +118,6 @@ Next: 170
 - **Fix with:** typing-audit
 - **Effort:** M
 
-### USR-166 · P2 · Bridge usage is backend-shaped and cannot be compared across routes
-
-- **Area:** pi-subagent-bridge · accounting
-- **Where:** tools/pi-subagent-bridge/src/inspect.ts:48; src/command.ts:13; src/native-delegation.ts:18
-- **Problem:** worker_status exposes usage as unknown for process runners while Pi constructs its own token and cost object. Reported and estimated cost are not distinguished, and token categories differ by backend, so per-attempt accounting and cross-route comparison are unreliable.
-- **Recommendation:** Define one typed usage record containing wall duration, optional token categories, reported versus estimated cost and provenance. Preserve the native evidence beside the normalized fields, keep missing values unknown, and expose the record in worker_status and experiment attempt records.
-- **Fix with:** single-source-of-truth
-- **Effort:** M
-
 ### USR-168 · P2 · Experiment runner has no noisy codec consumer
 
 - **Area:** Experiment runner · codec campaign
