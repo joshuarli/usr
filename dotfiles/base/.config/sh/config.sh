@@ -9,7 +9,7 @@ _usr_path_prepend() {
     done
     unset _usr_dir
 }
-_usr_path_prepend /opt/homebrew/bin /Applications/OrbStack.app/Contents/MacOS/xbin "$HOME/.cache/.bun/bin" "$HOME/go/bin" "$HOME/.cargo/bin" /opt/homebrew/opt/rustup/bin "$HOME/.local/lib/harness-shims" "$HOME/.local/share/sentry-devenv/bin" /opt/homebrew/share/google-cloud-sdk/bin "$HOME/.local/bin"
+_usr_path_prepend /opt/homebrew/bin /Applications/OrbStack.app/Contents/MacOS/xbin "$HOME/.cache/.bun/bin" "$HOME/go/bin" "$HOME/.cargo/bin" /opt/homebrew/opt/rustup/bin "$HOME/.local/share/sentry-devenv/bin" /opt/homebrew/share/google-cloud-sdk/bin "$HOME/.local/bin" "$HOME/.local/lib/harness-shims"
 unset -f _usr_path_prepend
 export PATH
 export EDITOR="$HOME/.local/bin/e"

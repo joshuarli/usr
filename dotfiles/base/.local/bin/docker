@@ -20,14 +20,20 @@ EOF
 
 help=0
 endpoint=0
+expect=
 for arg in "$@"; do
+    case $expect in
+        skip) expect=; continue ;;
+    esac
     case $arg in
         -h | --help) help=1 ;;
-        -H | --host | --host=?* | -H?*) endpoint=1 ;;
-        --context | --context=?*) endpoint=1 ;;
+        -H | --host | -c | --context) endpoint=1; expect=skip ;;
+        --host=* | -H?* | --context=* | -c?*) endpoint=1 ;;
+        --config | -l | --log-level | --tlscacert | --tlscert | --tlskey) expect=skip ;;
+        -*) ;;
+        *) break ;;
     esac
 done
-
 if [ "$endpoint" -eq 0 ] && [ -z "${DOCKER_HOST:-}" ] && [ -z "${DOCKER_CONTEXT:-}" ] && [ -n "${HOME:-}" ]; then
     DOCKER_HOST="unix://$HOME/.local/share/ctrs/run/docker.sock"
     export DOCKER_HOST

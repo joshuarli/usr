@@ -130,6 +130,8 @@ class DockerLauncherTests(unittest.TestCase):
             "--host=": ({}, ["--host=unix:///tmp/other.sock", "ps"], ""),
             "--context": ({}, ["--context", "default", "ps"], ""),
             "--context=": ({}, ["--context=default", "ps"], ""),
+            "-c": ({}, ["-c", "default", "ps"], ""),
+            "after --config": ({}, ["--config", "/tmp/cfg", "-H", "unix:///tmp/other.sock", "ps"], ""),
         }
         for name, (extra, args, expected_host) in cases.items():
             with self.subTest(case=name):
@@ -137,6 +139,16 @@ class DockerLauncherTests(unittest.TestCase):
                 self.assertEqual((status, stderr), (0, ""))
                 self.assertEqual(self.argv_lines(), ["client", *args])
                 self.assertEqual(self.envfile.read_text().strip(), expected_host)
+
+    def test_command_arguments_never_select_an_endpoint_or_help(self):
+        for args in (["run", "-h", "myhost", "alpine", "hostname"], ["run", "alpine", "echo", "-H", "--context=x"],
+                     ["--config", "-H", "ps"], ["exec", "c", "ls", "--help"]):
+            with self.subTest(args=args):
+                status, stdout, stderr, pid = self.run_docker(*args)
+                self.assertEqual((status, stdout, stderr), (0, "", ""))
+                self.assertEqual(self.argv_lines(), ["client", *args])
+                self.assertEqual(self.envfile.read_text().strip(), SOCKET.format(home=self.home))
+                self.assertEqual(self.pid.read_text().strip(), str(pid))
 
     def test_help_ends_with_the_owned_tool_footer(self):
         for flag in ("--help", "-h"):
