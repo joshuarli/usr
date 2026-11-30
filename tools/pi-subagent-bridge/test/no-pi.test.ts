@@ -30,6 +30,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     }
     assert.equal(JSON.parse(readFileSync(join(home, ".claude.json"), "utf8")).mcpServers.foreign.command, "preserve")
     const piHome = join(root, "pi-home"), piConfig = join(piHome, ".pi/agent/mcp.json"), sentinel = join(piHome, ".pi/agent/sentinel.json")
+    mkdirSync(join(piHome, ".pi/agent"), { recursive: true })
     writeFileSync(piConfig, JSON.stringify({ mcpServers: { foreign: { command: "preserve" } } }))
     writeFileSync(sentinel, "preserve sentinel")
     for (const action of ["install", "install", "check"]) {
