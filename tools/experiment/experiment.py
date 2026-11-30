@@ -12,6 +12,7 @@ import os
 import random
 import re
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -308,19 +309,18 @@ def cleanup_worktrees(root: Path, state_dir: Path) -> None:
     for entry in entries:
         if entry.is_symlink() or not entry.resolve(strict=False).is_relative_to(boundary):
             raise ExperimentError("refusing to remove an experiment worktree outside " + str(directory))
-    for entry in [*entries, *[path for path in registered_worktrees(root) if path.parent == directory]]:
+    registered = [path for path in registered_worktrees(root) if path.parent.resolve(strict=False) == boundary]
+    for entry in [*entries, *registered]:
         if entry.is_symlink() or not entry.resolve(strict=False).is_relative_to(boundary):
             raise ExperimentError("refusing to remove an experiment worktree outside " + str(directory))
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(ExperimentError):
             git(root, "worktree", "unlock", str(entry))
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(ExperimentError):
             git(root, "worktree", "remove", "--force", str(entry))
         with contextlib.suppress(OSError):
             if entry.exists():
-                import shutil
                 shutil.rmtree(entry)
-    with contextlib.suppress(Exception):
-        git(root, "worktree", "prune")
+    git(root, "worktree", "prune")
 
 
 def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: str, attempt: int, hypothesis: str) -> dict[str, Any]:
