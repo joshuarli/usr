@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 162
+Next: 164
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -422,6 +422,24 @@ Next: 162
 - **Problem:** Muse writes .settings.json.lock beside the resolved settings.json symlink target, so an untracked dotfiles/base/.config/muse/.settings.json.lock appears and sync links reports CONFLICT for ~/.config/muse/.settings.json.lock, which blocks every bridge goal (sh sync bridge failed on sentry 2026-11-29).
 - **Recommendation:** Ignore editor and app lock files (.*.lock) under dotfiles layers in links, or keep Muse settings out of a symlinked file; add a test.
 - **Fix with:** root-cause
+- **Effort:** S
+
+### USR-162 · P3 · sync hosts plan previews a behind host's old checkout as up to date
+
+- **Area:** sync
+- **Where:** tools/sync/fleet.py visit(): plan and doctor fetch but run sync plan at the host's current HEAD
+- **Problem:** On 2026-11-30 `sync hosts plan --all` reported m1-max 19 behind and '✓ 52 up to date' and threadripper 17 behind and '✓ 25 up to date'. The preview ran the old checkout, so it showed none of the pending changes (the darwin docker link, the ctrs install, the agent-mail registration); the following `apply` then applied 41 tasks on m1-max and failed one. A reader sees a green fleet that is not current.
+- **Recommendation:** When a host is behind, mark its sync cell as a preview of the old revision (or preview origin/main in a temporary worktree), and never print ✓ for a behind host.
+- **Fix with:** fleet.py and test_fleet.py
+- **Effort:** S
+
+### USR-163 · P3 · sync apply reports every tool task as applied even when its installer changed nothing
+
+- **Area:** sync
+- **Where:** tools/sync/main.py tool:* tasks; sh sync apply and sync hosts apply summaries
+- **Problem:** Repeated `sh sync apply` runs on a converged Mac report about 40 'applied' tool tasks (ctrs, gh, rg, ...) while the installer prints that each is current and `sync plan` shows them up to date. A real install cannot be told from a no-op in the per-host summary, which hides what a fleet apply actually changed.
+- **Recommendation:** Have the installer report whether it changed the tool (state file or exit status) and label unchanged tool tasks current.
+- **Fix with:** main.py tool task status
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
