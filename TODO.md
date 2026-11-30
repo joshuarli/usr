@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 159
+Next: 160
 
 ### USR-83 · P2 · running sessions on two hosts cannot reach each other over intercom
 
@@ -431,6 +431,15 @@ Next: 159
 - **Problem:** The attach profile lives at one per-user path; any Claude session on the host that reconnects claude-intercom while it exists attaches with the same coordinator credential, which docs/intercom-tailnet.md forbids for concurrent sessions. The current workaround is attach, reconnect, then detach.
 - **Recommendation:** Key the profile to the calling session (e.g. the Claude process id or session id the launcher can see), or make attach consume the profile on first use.
 - **Fix with:** architect
+- **Effort:** S
+
+### USR-159 · P3 · pi-build Claude companion omits the intercom hook bin
+
+- **Area:** Delegation
+- **Where:** pi-build release-headless-usr-4d848ee7faff646721fbbdfbfda2516125ca4c02 agent-intercom-claude package.json
+- **Problem:** The published Claude companion includes dist/claude-intercom-hook.mjs but does not declare claude-intercom-hook in package.json bin, so consumers must add their own launcher.
+- **Recommendation:** Declare claude-intercom-hook in the companion package bin and publish the corrected companion with its matching runtime release.
+- **Fix with:** none
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
