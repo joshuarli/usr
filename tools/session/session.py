@@ -137,6 +137,16 @@ def read_jsonl(path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return records, extent
 
 
+def first_record(path: Path) -> dict[str, Any] | None:
+    try:
+        with path.open("rb") as stream:
+            line = stream.readline(65536)
+        value = json.loads(line)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
 def read_json(path: Path) -> Any:
     try:
         text = path.read_text(encoding="utf-8")
@@ -254,16 +264,14 @@ def codex_record(root: Path, identifier: str) -> dict[str, Any]:
     candidates = list(base.glob(f"sessions/**/*{identifier}*.jsonl")) + list(base.glob(f"archived_sessions/**/*{identifier}*.jsonl"))
     matches = []
     for path in candidates:
-        records, _ = read_jsonl(path)
-        meta = next((record.get("payload") for record in records
-                     if record.get("type") == "session_meta" and isinstance(record.get("payload"), Mapping)), None)
+        first = first_record(path)
+        meta = first.get("payload") if first and first.get("type") == "session_meta" else None
         if isinstance(meta, Mapping) and identifier in (meta.get("id"), meta.get("session_id")):
             matches.append(path)
     if not matches:
         for path in list(base.glob("sessions/**/rollout-*.jsonl")) + list(base.glob("archived_sessions/**/rollout-*.jsonl")):
-            records, _ = read_jsonl(path)
-            meta = next((record.get("payload") for record in records
-                         if record.get("type") == "session_meta" and isinstance(record.get("payload"), Mapping)), None)
+            first = first_record(path)
+            meta = first.get("payload") if first and first.get("type") == "session_meta" else None
             if isinstance(meta, Mapping) and identifier in (meta.get("id"), meta.get("session_id")):
                 matches.append(path)
     path = one(matches, "codex", identifier)
@@ -307,14 +315,12 @@ def pi_record(root: Path, identifier: str) -> dict[str, Any]:
     candidates = list(base.glob(f"**/*{identifier}*.jsonl"))
     matches = []
     for path in candidates:
-        records, _ = read_jsonl(path)
-        first = next((record for record in records if record.get("type") == "session"), {})
+        first = first_record(path) or {}
         if identifier in (first.get("id"), path.stem.rsplit("_", 1)[-1]):
             matches.append(path)
     if not matches:
         for path in base.glob("**/*.jsonl"):
-            records, _ = read_jsonl(path)
-            first = next((record for record in records if record.get("type") == "session"), {})
+            first = first_record(path) or {}
             if identifier in (first.get("id"), path.stem.rsplit("_", 1)[-1]):
                 matches.append(path)
     path = one(matches, "pi", identifier)
