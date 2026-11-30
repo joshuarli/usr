@@ -1,15 +1,6 @@
 Prefix: USR
 Next: 165
 
-### USR-161 · P1 · Remove Docker Engine's leftovers from lisa after the ctrs soak
-
-- **Area:** ctrs · lisa
-- **Where:** lisa: docker and docker-openrc apk packages (installed, service disabled), /var/lib/docker (Docker's images and containers, the rollback path), /var/tmp/ctrs-migrate (unit backups, image archives, recreate script with a secret)
-- **Problem:** On 2026-11-30 every lisa service moved to the ctrs engine: the six OpenRC container units (stuff-store, stuff-caddy, stuff-dns, stuff-identity, stuff-tunnel, stats-direct-proxy) now need ctrs and run /usr/local/bin/docker; the discover, agentctl and nanoshop containers were recreated on ctrs with identical settings; Docker Engine is stopped and out of the default runlevel, and the host was rebooted with ctrs starting everything (health checks identical to the Docker baseline, public tunnel, stats ingestion from the bridge gateway 172.17.0.1, outbound and DNS from containers). The provisioner no longer installs Docker. The rollback path is still on disk: the Docker packages, /var/lib/docker, the old unit files and Docker's containers.
-- **Recommendation:** After a week without a ctrs-attributable incident on lisa, `doas apk del docker docker-openrc docker-cli`, delete /var/lib/docker and /var/tmp/ctrs-migrate (it holds nanoshop's GATEWAY_SECRET in recreate.sh), and close this. To roll back before then: restore /var/tmp/ctrs-migrate/initd-backup/* to /etc/init.d, `rc-update del ctrs default; rc-update add docker default`, and reboot.
-- **Fix with:** delete
-- **Effort:** S
-
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
 - **Area:** Sync · ownership and uninstall
