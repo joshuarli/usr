@@ -7,10 +7,24 @@ if [ "$#" -ne 1 ]; then
   exit 2
 fi
 
+out=${1%.*}-optimized.epub
+case "$out" in
+  */*) ;;
+  *) out="./$out" ;;
+esac
+if [ -e "$out" ] || [ -L "$out" ]; then
+  printf 'optimize-epub: %s already exists; skipping\n' "$out" >&2
+  exit 0
+fi
+
 DIR="$(mktemp -d "${TMPDIR:-/tmp}/optimize-epub.XXXXXX")"
+STAGE_DIR=
 
 cleanup() {
   rm -rf "${DIR}"
+  if [ -n "${STAGE_DIR}" ]; then
+    rm -rf "${STAGE_DIR}"
+  fi
 }
 
 on_exit() {
@@ -21,7 +35,7 @@ on_exit() {
 
 interrupt() {
   printf '%s\n' 'optimize-epub: interrupted' >&2
-  cleanup
+  cleanup || printf '%s\n' 'optimize-epub: cleanup failed' >&2
   trap - INT TERM
   kill -s "$1" "$$"
 }
@@ -32,20 +46,33 @@ trap 'interrupt TERM' TERM
 
 START="$PWD"
 
-unzip "$1" -d "${DIR}/extracted"
+case "$out" in
+  */*) dest_dir=${out%/*} ;;
+  *) dest_dir=. ;;
+esac
+STAGE_DIR="$(mktemp -d "${dest_dir}/.optimize-epub.XXXXXX")"
+case "$STAGE_DIR" in
+  /*) ;;
+  *) STAGE_DIR="${START}/${STAGE_DIR}" ;;
+esac
+STAGE_ZIP="${STAGE_DIR}/out.zip"
+
+unzip -q "$1" -d "${DIR}/extracted"
 cd "${DIR}/extracted"
-fd --threads=1 -e jpg -e jpeg -x \
-  img optimize --in-place --quality 85 --effort best {}
-fd --threads=1 -e png -x \
-  img optimize --in-place --quality 85 --strip-metadata --effort best {}
+status=0
+img optimize . --recursive --in-place --jobs 1 --quality 85 --effort fast --strip-metadata --quiet || status=$?
+case "$status" in
+  0) ;;
+  5) printf '%s\n' 'optimize-epub: some images were not optimized' >&2 ;;
+  *) exit "$status" ;;
+esac
 # This is assuming Info-Zip's Zip 3.0 (July 5th 2008).
 # The mimetype file needs to be added first, and without compression.
-zip -X0   "${DIR}/out.zip" mimetype
-zip -X9ur "${DIR}/out.zip" .
+zip -q -X0   "${STAGE_ZIP}" mimetype
+zip -q -X9ur "${STAGE_ZIP}" .
 # Print the directory like `cd -` did.
 cd "$START"
 printf '%s\n' "$START"
 
-# We could have passed -u to update the source epub in-place, but meh.
-# Just write a new -optimized epub.
-mv "${DIR}/out.zip" "${1%.*}-optimized.epub"
+# Publish from the destination directory so the rename stays on one filesystem.
+mv -f "${STAGE_ZIP}" "$out"

@@ -1,0 +1,28 @@
+#!/bin/sh
+
+set -eu
+
+if [ "$#" -ne 1 ]; then
+  printf '%s\n' 'usage: optimize-epubs DIRECTORY' >&2
+  exit 2
+fi
+
+[ -d "$1" ] || {
+  printf 'optimize-epubs: not a directory: %s\n' "$1" >&2
+  exit 2
+}
+
+jobs=${OPTIMIZE_EPUB_JOBS:-4}
+case "$jobs" in
+  ''|*[!0-9]*) printf 'optimize-epubs: invalid OPTIMIZE_EPUB_JOBS: %s\n' "$jobs" >&2; exit 2 ;;
+esac
+[ "$jobs" -gt 0 ] || {
+  printf '%s\n' 'optimize-epubs: OPTIMIZE_EPUB_JOBS must be positive' >&2
+  exit 2
+}
+
+IMG_MEMORY_BUDGET=${IMG_MEMORY_BUDGET:-$((512 * 1024 * 1024))}
+export IMG_MEMORY_BUDGET
+
+fd --threads "$jobs" -t f -e epub --exclude '*-optimized.epub' . "$1" \
+  -x optimize-epub {}
