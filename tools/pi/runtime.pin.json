@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "release_url": "https://github.com/joshuarli/pi-build/releases/download/release-headless-usr-4d848ee7faff646721fbbdfbfda2516125ca4c02/",
-  "builder_revision": "4d848ee7faff646721fbbdfbfda2516125ca4c02",
+  "release_url": "https://github.com/joshuarli/pi-build/releases/download/release-headless-usr-0e726698b6afd9713c73a9af5ed22c60514670b1/",
+  "builder_revision": "0e726698b6afd9713c73a9af5ed22c60514670b1",
   "profile": "headless-usr",
   "version": "1.5.0",
-  "provenance_sha256": "ca16561436ebdb53b1981621ec39dade5c0cb58cc5b056819a4e2fdb91ae95da",
+  "provenance_sha256": "3f61c9351a5a6ba8e3c178b44d3ece16877ab1c0fd833997d52a97f9f29b1142",
   "targets": {
     "darwin-arm64": {
       "archive": "pi-headless-usr-1.5.0-aarch64-apple-darwin.tar.xz",
-      "sha256": "c04d0e08aa7451c3695a0451b27fd9191c966bacf041251fa021557547f8ea3c",
-      "bytes": 12808876
+      "sha256": "63d4796fa623ae95f40f93f207388093e82d48990b3b45bd200547d147994345",
+      "bytes": 12666748
     },
     "linux-x64": {
       "archive": "pi-headless-usr-1.5.0-x86_64-unknown-linux-musl.tar.xz",
-      "sha256": "bfa5a51ea28cc0ae2bf313d1d09dfaade18ebe4639f51e99f5e25acda6429b4e",
-      "bytes": 12795700
+      "sha256": "722d569f991dab46ab0d67663bb16866d95486763f27ac556cf3b969efcb1231",
+      "bytes": 12651440
     },
     "linux-arm64": {
       "archive": "pi-headless-usr-1.5.0-aarch64-unknown-linux-musl.tar.xz",
-      "sha256": "40465a3b5e210aa25870de5386870da83451a1bd9298aa46ad222d8cc41e9865",
-      "bytes": 12794856
+      "sha256": "09d1c51bb2e7bcdabf3d8bb87afb29924cb4e1b715c59a690cbddcc50398a5de",
+      "bytes": 12651140
     }
   }
 }
