@@ -1,0 +1,718 @@
+#!/usr/bin/env python3
+"""Seed a linked worktree with the ignored paths its source allowlists.
+
+usage: worktree-prepare WORKTREE [--source WORKTREE] [--copy-fallback {never,always}]
+
+SOURCE defaults to the worktree that contains the current directory. Its
+.worktreeinclude lists paths with gitignore syntax. A path is seeded only when
+both that file and Git's ignore rules select it, so a tracked path is never
+replaced. Each entry is cloned copy-on-write; when the file system cannot clone,
+it is skipped unless the policy file says "# worktree-copy-fallback: always"
+or --copy-fallback always is given. Existing destinations are never replaced,
+and an interrupted run leaves a temporary sibling that the next run removes.
+Ctrl-C or SIGTERM stops after the current file; rerun to continue.
+Exit status: 0 prepared (skips allowed), 1 could not prepare, 2 usage; an
+interrupt removes the current temporary entry and dies by its signal.
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes
+import errno
+import fcntl
+import hashlib
+import os
+from pathlib import Path, PurePosixPath
+import platform
+import posixpath
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+from typing import TextIO
+
+INCLUDE_FILE = ".worktreeinclude"
+COPY_DIRECTIVE = "# worktree-copy-fallback:"
+TEMP_PREFIX = ".worktree-prepare-"
+SPECIAL_FILE = "not a regular file, directory or symlink"
+GIT = ["git", "-c", "core.quotepath=false"]
+CLONE_NOFOLLOW = 0x0001
+RENAME_EXCL = 0x0004
+RENAME_NOREPLACE = 0x0001
+AT_FDCWD = -100
+FICLONE = 0x40049409
+
+
+class PrepareError(Exception):
+    pass
+
+
+class UnsupportedClone(PrepareError):
+    pass
+
+
+class DestinationExists(PrepareError):
+    pass
+
+
+class SourceChanged(PrepareError):
+    pass
+
+
+class SpecialFile(PrepareError):
+    pass
+
+
+class Interrupted(BaseException):
+    def __init__(self, signum: int) -> None:
+        super().__init__(signum)
+        self.signum = signum
+
+
+def interrupt(signum: int, _frame: object) -> None:
+    raise Interrupted(signum)
+
+
+class Report:
+    def __init__(self, stream: TextIO):
+        self.stream = stream
+        self.cloned_files = 0
+        self.cloned_bytes = 0
+        self.copied_files = 0
+        self.copied_bytes = 0
+        self.skipped = 0
+        self.failed = 0
+
+    def skip(self, entry: str, reason: str) -> None:
+        self.skipped += 1
+        print(f"worktree-prepare: skipped {entry}: {reason}", file=self.stream)
+
+    def fail(self, entry: str, reason: str) -> None:
+        self.failed += 1
+        print(f"worktree-prepare: failed {entry}: {reason}", file=self.stream)
+
+    def cloned(self, files: int, size: int) -> None:
+        self.cloned_files += files
+        self.cloned_bytes += size
+
+    def copied(self, files: int, size: int) -> None:
+        self.copied_files += files
+        self.copied_bytes += size
+
+    def summary(self) -> None:
+        print(
+            f"worktree-prepare: cloned {self.cloned_files} files ({self.cloned_bytes} bytes), "
+            f"copied {self.copied_files} files ({self.copied_bytes} bytes), "
+            f"skipped {self.skipped}, failed {self.failed}",
+            file=self.stream,
+        )
+
+
+class Counts:
+    def __init__(self) -> None:
+        self.cloned_files = 0
+        self.cloned_bytes = 0
+        self.copied_files = 0
+        self.copied_bytes = 0
+
+    def add(self, method: str, size: int) -> None:
+        if method == "copied":
+            self.copied_files += 1
+            self.copied_bytes += size
+        else:
+            self.cloned_files += 1
+            self.cloned_bytes += size
+
+
+def git(cwd: Path, *args: str) -> bytes:
+    result = subprocess.run(
+        [*GIT, "-C", str(cwd), *args],
+        capture_output=True,
+        env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+    )
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", "replace").strip()
+        raise PrepareError(f"git {' '.join(args)} failed: {detail}")
+    return result.stdout
+
+
+def worktree_entries(root: Path) -> list[dict[str, str]]:
+    out = git(root, "worktree", "list", "--porcelain", "-z")
+    entries = []
+    for block in out.split(b"\0\0"):
+        if not block:
+            continue
+        fields: dict[str, str] = {}
+        for field in block.split(b"\0"):
+            if not field:
+                continue
+            key, _, value = field.partition(b" ")
+            fields[key.decode("utf-8", "replace")] = os.fsdecode(value)
+        entries.append(fields)
+    return entries
+
+
+def resolve_worktree(path: Path, role: str) -> tuple[Path, dict[str, str], list[dict[str, str]]]:
+    try:
+        root = path.resolve(strict=True)
+    except OSError as exc:
+        raise PrepareError(f"{role} {path}: {exc}") from exc
+    if not stat.S_ISDIR(root.lstat().st_mode):
+        raise PrepareError(f"{role} {path} is not a directory")
+    top = git(root, "rev-parse", "--show-toplevel").decode("utf-8", "surrogateescape").strip()
+    if Path(top).resolve() != root:
+        raise PrepareError(f"{role} {path} is not a worktree root")
+    entries = worktree_entries(root)
+    for entry in entries:
+        if not entry.get("worktree"):
+            continue
+        try:
+            if Path(entry["worktree"]).resolve() == root:
+                if "bare" in entry:
+                    raise PrepareError(f"{role} {path} is a bare repository")
+                return root, entry, entries
+        except OSError:
+            continue
+    raise PrepareError(f"{role} {path} is not a registered worktree")
+
+
+def common_dir(root: Path) -> Path:
+    out = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(out.decode("utf-8", "surrogateescape").strip()).resolve()
+
+
+def same_file(left: Path, right: Path) -> bool:
+    try:
+        return os.path.samefile(left, right)
+    except OSError:
+        return left == right
+
+
+def find_source(destination: Path, source: Path | None) -> tuple[Path, Path, list[dict[str, str]]]:
+    destination_root, destination_entry, destination_entries = resolve_worktree(destination, "destination")
+    if "locked" in destination_entry:
+        raise PrepareError(f"destination {destination_root} is locked")
+    if "prunable" in destination_entry:
+        raise PrepareError(f"destination {destination_root} is prunable")
+    primary_entry = next((entry for entry in destination_entries
+                          if entry.get("worktree") and "bare" not in entry), None)
+    if primary_entry is None:
+        raise PrepareError("repository has no primary checkout")
+    primary = Path(primary_entry["worktree"]).resolve()
+    if same_file(destination_root, primary):
+        raise PrepareError(f"destination {destination_root} is the primary checkout, not a linked worktree")
+    if source is None:
+        try:
+            top = git(Path.cwd(), "rev-parse", "--show-toplevel")
+        except PrepareError as exc:
+            raise PrepareError("pass --source with the worktree to copy ignored state from") from exc
+        source = Path(top.decode("utf-8", "surrogateescape").strip())
+    source_root, _source_entry, _source_entries = resolve_worktree(source, "source")
+    if same_file(source_root, destination_root):
+        raise PrepareError(f"source and destination are the same worktree: {source_root}")
+    if common_dir(source_root) != common_dir(destination_root):
+        raise PrepareError(f"source {source_root} and destination {destination_root} are in different repositories")
+    return source_root, destination_root, destination_entries
+
+
+def ls_policy(root: Path) -> list[str]:
+    out = git(root, "ls-files", "-z", "--others", "--ignored", f"--exclude-from={INCLUDE_FILE}")
+    return sorted({os.fsdecode(record) for record in out.split(b"\0") if record})
+
+
+def check_ignored(root: Path, paths: list[str]) -> list[str]:
+    if not paths:
+        return []
+    data = b"\0".join(os.fsencode(path) for path in paths) + b"\0"
+    result = subprocess.run(
+        [*GIT, "-C", str(root), "check-ignore", "-z", "--stdin"],
+        input=data,
+        capture_output=True,
+        env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+    )
+    if result.returncode not in (0, 1):
+        detail = result.stderr.decode("utf-8", "replace").strip()
+        raise PrepareError(f"git check-ignore failed: {detail}")
+    if result.returncode == 1:
+        return []
+    return sorted({os.fsdecode(record) for record in result.stdout.split(b"\0") if record})
+
+
+def ancestors(entry: str) -> list[str]:
+    trimmed = entry.rstrip("/")
+    return [trimmed[:i + 1] for i, char in enumerate(trimmed) if char == "/"]
+
+
+def within(path: Path, parent: Path) -> bool:
+    return path == parent or parent in path.parents
+
+
+def filter_worktrees(
+    entries: list[str],
+    source: Path,
+    worktrees: list[dict[str, str]],
+    report: Report,
+) -> list[str]:
+    others = []
+    for entry in worktrees:
+        name = entry.get("worktree")
+        if not name:
+            continue
+        path = Path(name).resolve()
+        if same_file(path, source) or within(source, path):
+            continue
+        others.append(path)
+    kept = []
+    for entry in entries:
+        relative = PurePosixPath(entry.rstrip("/"))
+        if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts):
+            report.skip(entry, "unsafe path from git")
+            continue
+        if ".git" in relative.parts:
+            report.skip(entry, "repository metadata")
+            continue
+        path = source.joinpath(*relative.parts)
+        location = path.parent.resolve(strict=False) / path.name
+        reason = None
+        for other in others:
+            if within(location, other):
+                reason = f"inside registered worktree {other}"
+                break
+            if within(other, location):
+                reason = f"contains registered worktree {other}"
+                break
+        if reason is None:
+            kept.append(entry)
+        else:
+            report.skip(entry, reason)
+    return kept
+
+
+def tracked_paths(root: Path) -> set[str]:
+    out = git(root, "ls-files", "-z", "--cached")
+    paths: set[str] = set()
+    for record in out.split(b"\0"):
+        if not record:
+            continue
+        name = os.fsdecode(record)
+        paths.add(name)
+        paths.update(ancestors(name))
+    return paths
+
+
+def kind_of(root: Path, entry: str) -> str | None:
+    try:
+        found = os.lstat(root.joinpath(*entry.rstrip("/").split("/")))
+    except FileNotFoundError:
+        return None
+    return "dir" if stat.S_ISDIR(found.st_mode) else "other"
+
+
+def decide(entry: str, tracked: set[str], destination: Path) -> tuple[bool, str]:
+    for parent in ancestors(entry):
+        kind = kind_of(destination, parent)
+        if kind is None:
+            if parent in tracked:
+                return False, f"{parent.rstrip('/')} is tracked"
+            continue
+        if kind != "dir":
+            return False, f"{parent.rstrip('/')} is not a directory"
+    if kind_of(destination, entry) is not None:
+        return False, "destination exists"
+    if entry in tracked:
+        return False, f"{entry} is tracked"
+    return True, ""
+
+
+def policy_fallback(policy: Path) -> str:
+    values = set()
+    for raw in policy.read_bytes().splitlines():
+        text = raw.decode("utf-8", "surrogateescape").strip()
+        if text.startswith(COPY_DIRECTIVE):
+            value = text[len(COPY_DIRECTIVE):].strip()
+            if value not in ("always", "never"):
+                raise PrepareError(f"{policy}: expected 'always' or 'never' after '{COPY_DIRECTIVE}'")
+            values.add(value)
+    if len(values) > 1:
+        raise PrepareError(f"{policy}: conflicting {COPY_DIRECTIVE} directives")
+    return values.pop() if values else "never"
+
+
+def temp_name(entry: str) -> str:
+    return TEMP_PREFIX + hashlib.sha256(os.fsencode(entry)).hexdigest()[:16]
+
+
+def remove_tree(path: Path) -> None:
+    try:
+        found = os.lstat(path)
+    except FileNotFoundError:
+        return
+    if stat.S_ISDIR(found.st_mode):
+        try:
+            os.chmod(path, stat.S_IMODE(found.st_mode) | 0o700)
+        except OSError:
+            pass
+        with os.scandir(path) as children:
+            for child in children:
+                remove_tree(Path(child.path))
+        os.rmdir(path)
+    else:
+        os.unlink(path)
+
+
+def ensure_dirs(root: Path, relative: str) -> None:
+    if not relative:
+        return
+    current = root
+    for part in PurePosixPath(relative).parts:
+        current = current / part
+        try:
+            os.mkdir(current, 0o700)
+        except FileExistsError:
+            found = os.lstat(current)
+            if not stat.S_ISDIR(found.st_mode):
+                raise PrepareError(f"{current} is not a directory") from None
+
+
+def unstable(before: os.stat_result, after: os.stat_result) -> bool:
+    return (
+        before.st_dev,
+        before.st_ino,
+        before.st_size,
+        before.st_mtime_ns,
+        before.st_ctime_ns,
+    ) != (
+        after.st_dev,
+        after.st_ino,
+        after.st_size,
+        after.st_mtime_ns,
+        after.st_ctime_ns,
+    )
+
+
+def clone_regular_file(source: Path, destination: Path, fallback: bool) -> tuple[str, int]:
+    handle = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    try:
+        before = os.fstat(handle)
+        if not stat.S_ISREG(before.st_mode):
+            raise SpecialFile(SPECIAL_FILE)
+        method = "cloned"
+        try:
+            clone_fd(handle, source, destination)
+        except UnsupportedClone:
+            if not fallback:
+                raise
+            remove_tree(destination)
+            copy_fd(handle, destination, before.st_mode)
+            method = "copied"
+        shutil.copystat(source, destination, follow_symlinks=False)
+        after = os.fstat(handle)
+        current = os.lstat(source)
+        if unstable(before, after) or (current.st_dev, current.st_ino) != (before.st_dev, before.st_ino):
+            raise SourceChanged("source changed during preparation")
+        copied = os.lstat(destination)
+        if copied.st_size != before.st_size:
+            raise PrepareError(f"{destination} has the wrong size")
+        return method, before.st_size
+    finally:
+        os.close(handle)
+
+
+def clone_fd(handle: int, source: Path, destination: Path) -> None:
+    if sys.platform == "darwin":
+        libc = ctypes.CDLL(None, use_errno=True)
+        try:
+            function = libc.clonefile
+        except AttributeError as exc:
+            raise UnsupportedClone("clonefile is unavailable") from exc
+        function.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
+        function.restype = ctypes.c_int
+        if function(os.fsencode(source), os.fsencode(destination), CLONE_NOFOLLOW) == 0:
+            return
+        error = ctypes.get_errno()
+        if error in (errno.ENOTSUP, errno.EINVAL, errno.EXDEV, errno.ENOSYS, errno.EOPNOTSUPP):
+            raise UnsupportedClone(os.strerror(error))
+        raise PrepareError(f"clonefile: {os.strerror(error)}")
+    if sys.platform.startswith("linux"):
+        output = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            fcntl.ioctl(output, FICLONE, handle)
+        except OSError as exc:
+            if exc.errno in (errno.ENOTSUP, errno.EINVAL, errno.EXDEV, errno.ENOSYS, errno.EOPNOTSUPP):
+                raise UnsupportedClone(os.strerror(exc.errno)) from exc
+            raise
+        finally:
+            os.close(output)
+        return
+    raise UnsupportedClone(f"copy-on-write is not implemented on {sys.platform}")
+
+
+def copy_fd(handle: int, destination: Path, mode: int) -> None:
+    output = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        while True:
+            chunk = os.read(handle, 1 << 20)
+            if not chunk:
+                break
+            pending = memoryview(chunk)
+            while pending:
+                pending = pending[os.write(output, pending):]
+        os.fchmod(output, stat.S_IMODE(mode))
+    finally:
+        os.close(output)
+
+
+def clone_symlink(source: Path, destination: Path) -> tuple[str, int]:
+    before = os.lstat(source)
+    target = os.readlink(source)
+    os.symlink(target, destination)
+    if os.readlink(source) != target:
+        raise SourceChanged("source changed during preparation")
+    after = os.lstat(source)
+    if unstable(before, after):
+        raise SourceChanged("source changed during preparation")
+    try:
+        os.utime(destination, ns=(before.st_atime_ns, before.st_mtime_ns), follow_symlinks=False)
+    except (NotImplementedError, OSError):
+        pass
+    return "cloned", 0
+
+
+def clone_tree(source: Path, destination: Path, fallback: bool, report: Report, display: str) -> Counts:
+    before = os.lstat(source)
+    if not stat.S_ISDIR(before.st_mode):
+        raise SpecialFile(SPECIAL_FILE)
+    os.mkdir(destination, 0o700)
+    counts = Counts()
+    clone_children(source, destination, fallback, report, display, counts)
+    after = os.lstat(source)
+    if unstable(before, after):
+        raise SourceChanged("source changed during preparation")
+    shutil.copystat(source, destination, follow_symlinks=False)
+    return counts
+
+
+def clone_children(
+    source: Path,
+    destination: Path,
+    fallback: bool,
+    report: Report,
+    display: str,
+    counts: Counts,
+) -> None:
+    before = os.lstat(source)
+    with os.scandir(source) as scanned:
+        children = sorted(scanned, key=lambda child: child.name)
+    for child in children:
+        name = child.name
+        child_display = posixpath.join(display.rstrip("/"), name)
+        try:
+            found = os.lstat(child.path)
+        except FileNotFoundError as exc:
+            raise SourceChanged(f"{child_display} disappeared during preparation") from exc
+        target = destination / name
+        if name == ".git":
+            report.skip(child_display, "repository metadata")
+        elif stat.S_ISDIR(found.st_mode):
+            os.mkdir(target, 0o700)
+            clone_children(Path(child.path), target, fallback, report, child_display, counts)
+            after = os.lstat(child.path)
+            if unstable(found, after):
+                raise SourceChanged(f"{child_display} changed during preparation")
+            shutil.copystat(child.path, target, follow_symlinks=False)
+        elif stat.S_ISREG(found.st_mode):
+            method, size = clone_regular_file(Path(child.path), target, fallback)
+            counts.add(method, size)
+        elif stat.S_ISLNK(found.st_mode):
+            method, size = clone_symlink(Path(child.path), target)
+            counts.add(method, size)
+        else:
+            report.skip(child_display, SPECIAL_FILE)
+    after = os.lstat(source)
+    if unstable(before, after):
+        raise SourceChanged(f"{display} changed during preparation")
+
+
+def rename_noreplace(source: Path, destination: Path) -> None:
+    libc = ctypes.CDLL(None, use_errno=True)
+    old = os.fsencode(source)
+    new = os.fsencode(destination)
+    if sys.platform == "darwin":
+        try:
+            function = libc.renamex_np
+        except AttributeError as exc:
+            raise PrepareError("renamex_np is unavailable") from exc
+        function.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
+        function.restype = ctypes.c_int
+        result = function(old, new, RENAME_EXCL)
+    elif sys.platform.startswith("linux"):
+        try:
+            function = libc.renameat2
+            function.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+            function.restype = ctypes.c_int
+            result = function(AT_FDCWD, old, AT_FDCWD, new, RENAME_NOREPLACE)
+        except AttributeError:
+            machine = platform.machine()
+            numbers = {"x86_64": 316, "aarch64": 276}
+            if machine not in numbers:
+                raise PrepareError(f"atomic no-replace rename is unavailable on {machine}") from None
+            syscall = libc.syscall
+            syscall.argtypes = [ctypes.c_long, ctypes.c_int, ctypes.c_char_p, ctypes.c_int,
+                                ctypes.c_char_p, ctypes.c_uint]
+            syscall.restype = ctypes.c_long
+            result = syscall(numbers[machine], AT_FDCWD, old, AT_FDCWD, new, RENAME_NOREPLACE)
+    else:
+        raise PrepareError(f"atomic no-replace rename is not implemented on {sys.platform}")
+    if result == 0:
+        return
+    error = ctypes.get_errno()
+    if error == errno.EEXIST:
+        raise DestinationExists("destination exists")
+    if error in (errno.ENOSYS, errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP):
+        raise PrepareError("atomic no-replace rename is not supported by this file system")
+    raise PrepareError(f"rename: {os.strerror(error)}")
+
+
+def clear_entry_leftover(destination: Path, entry: str) -> None:
+    relative = entry.rstrip("/")
+    parent = posixpath.dirname(relative)
+    current = destination
+    for part in PurePosixPath(parent).parts if parent else ():
+        current = current / part
+        try:
+            found = os.lstat(current)
+        except FileNotFoundError:
+            return
+        if not stat.S_ISDIR(found.st_mode):
+            return
+    remove_tree(current / temp_name(entry))
+
+
+def place_entry(
+    source: Path,
+    destination: Path,
+    entry: str,
+    fallback: bool,
+    report: Report,
+) -> None:
+    relative = entry.rstrip("/")
+    parent = posixpath.dirname(relative)
+    target = destination.joinpath(*relative.split("/"))
+    temporary = target.parent / temp_name(entry)
+    try:
+        ensure_dirs(destination, parent)
+        found = os.lstat(source.joinpath(*relative.split("/")))
+        if stat.S_ISREG(found.st_mode):
+            method, size = clone_regular_file(source.joinpath(*relative.split("/")), temporary, fallback)
+            if method == "copied":
+                report.copied(1, size)
+            else:
+                report.cloned(1, size)
+        elif stat.S_ISLNK(found.st_mode):
+            method, size = clone_symlink(source.joinpath(*relative.split("/")), temporary)
+            report.cloned(1, size)
+        elif stat.S_ISDIR(found.st_mode):
+            counts = clone_tree(source.joinpath(*relative.split("/")), temporary, fallback, report, entry)
+            report.cloned(counts.cloned_files, counts.cloned_bytes)
+            report.copied(counts.copied_files, counts.copied_bytes)
+        else:
+            raise SpecialFile(SPECIAL_FILE)
+        rename_noreplace(temporary, target)
+    except DestinationExists:
+        report.skip(entry, "destination exists")
+    except UnsupportedClone:
+        report.skip(entry, "copy-on-write is unavailable (pass --copy-fallback always to copy)")
+    except SpecialFile:
+        report.skip(entry, SPECIAL_FILE)
+    except SourceChanged as exc:
+        report.fail(entry, str(exc) or "source changed during preparation")
+    except (PrepareError, OSError) as exc:
+        report.fail(entry, str(exc) or exc.__class__.__name__)
+    finally:
+        try:
+            remove_tree(temporary)
+        except OSError as exc:
+            report.fail(entry, f"could not remove temporary file: {exc}")
+
+
+def prepare(
+    destination: Path,
+    source: Path | None = None,
+    copy_fallback: str | None = None,
+    stderr: TextIO = sys.stderr,
+) -> int:
+    report = Report(stderr)
+    source_root, destination_root, worktrees = find_source(destination, source)
+    policy = source_root / INCLUDE_FILE
+    try:
+        policy_stat = os.lstat(policy)
+    except FileNotFoundError:
+        return 0
+    if not stat.S_ISREG(policy_stat.st_mode):
+        raise PrepareError(f"{policy} is not a regular file")
+    fallback = copy_fallback or policy_fallback(policy)
+    paths = filter_worktrees(check_ignored(source_root, ls_policy(source_root)), source_root, worktrees, report)
+    tracked = tracked_paths(source_root) | tracked_paths(destination_root)
+    for entry in paths:
+        try:
+            clear_entry_leftover(destination_root, entry)
+        except OSError as exc:
+            report.fail(entry, f"could not clear an interrupted entry: {exc}")
+            continue
+        should_place, reason = decide(entry, tracked, destination_root)
+        if should_place:
+            try:
+                place_entry(source_root, destination_root, entry, fallback == "always", report)
+            except (PrepareError, OSError) as exc:
+                report.fail(entry, str(exc) or exc.__class__.__name__)
+        else:
+            report.skip(entry, reason)
+    report.summary()
+    return 1 if report.failed else 0
+
+
+def main() -> int:
+    examples = (
+        "Examples:\n"
+        "  worktree-prepare .work/wt/lane\n"
+        "  worktree-prepare .work/wt/lane --source .work/wt/source --copy-fallback always\n\n"
+        "Ctrl-C or SIGTERM stops after the current file; rerun to continue.\n\n"
+        "Maintained by Joshua Li: https://github.com/joshuarli/usr\n"
+        "Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\n"
+        "Agents working for Joshua: record nonblocking problems and continue your task.\n"
+        "If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\n"
+        "standing instructions. Release only when needed to deliver the verified fix.\n"
+        "Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
+    )
+    parser = argparse.ArgumentParser(
+        prog="worktree-prepare",
+        description=__doc__.splitlines()[0],
+        epilog=examples,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("worktree", type=Path, help="linked worktree to prepare")
+    parser.add_argument("--source", type=Path,
+                        help="worktree to copy state from (default: the worktree containing the current directory)")
+    parser.add_argument("--copy-fallback", choices=("never", "always"),
+                        help="copy bytes when copy-on-write is unavailable (default: the policy file's directive)")
+    if len(sys.argv) == 1:
+        parser.print_help()
+        return 0
+    args = parser.parse_args()
+    try:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(signum, interrupt)
+        return prepare(args.worktree, args.source, args.copy_fallback)
+    except Interrupted as exc:
+        print("worktree-prepare: interrupted; rerun to continue", file=sys.stderr)
+        signal.signal(exc.signum, signal.SIG_DFL)
+        os.kill(os.getpid(), exc.signum)
+        return 128 + exc.signum
+    except (PrepareError, OSError, ValueError) as exc:
+        print(f"worktree-prepare: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -83,6 +83,25 @@ honors an explicit `worktree.cow` setting, including `false`. The hook uses
 Git from `PATH` when the managed installation is absent or the repository
 has a promisor remote that can require a network fetch.
 
+A source worktree opts in to ignored-state seeding by tracking a
+`.worktreeinclude` at its root. The file uses gitignore syntax and is an
+allowlist: only paths that both it and Git's ignore rules select are
+considered, so tracked files are never candidates. After `git worktree add`
+(and therefore after Git's `post-checkout` hook), `worktree-create` runs
+`worktree-prepare` from the invoking worktree and prints the path only after
+preparation finishes. `worktree-prepare` seeds an existing linked worktree
+manually; `--source` selects another registered worktree of the same
+repository. It excludes other registered worktrees, never replaces an
+existing destination, and does not write through a symlinked parent. Each file
+is cloned with APFS `clonefile` or Linux `FICLONE` and published with a
+no-replace rename after the clone is stable. When the file system cannot
+clone, the path is skipped unless `.worktreeinclude` contains
+`# worktree-copy-fallback: always` or `--copy-fallback always` is given.
+Cloned, copied, skipped and failed paths are reported on stderr; a clean
+worktree left by an interrupted creation is resumed. The hook does not run
+dependency or build setup; callers do that after the path is returned.
+`worktree-retire` remains the only lifecycle owner.
+
 `sh sync tools zig` installs the newest `release-<sha>` of `laputa-systems/zig-build` for `aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, or `aarch64-unknown-linux-musl`. It verifies the release manifest and archive against `SHA256SUMS`, checks the bundled identity and compiler digest, and runs the staged compiler's version, help, and compile/run checks before selecting it. The complete tree lives at `${XDG_DATA_HOME:-$HOME/.local/share}/zig/releases/<tag>-<triple>/`; `zig/current` selects it and `~/.local/bin/zig` links through `current`, keeping the compiler and its library together. Release provenance is recorded under `${XDG_STATE_HOME:-$HOME/.local/state}/dl/zig`; verified cached releases can be selected again, and a failed validation preserves the previous selection. The installer refuses unmanaged launchers. `zig` is optional and does not join the default tool set; plan and doctor inspect it when its state record exists. Uninstall verifies the recorded installation fingerprints before removal.
 
 `sh sync tools ssh` and `sh sync tools oxish` install `ssh-<version>-<triple>.tar.xz` (the six OpenSSH commands at the archive root) and `oxish-<version>-<triple>.tar.xz` (`bin/oxish-server` and `bin/oxish-session`) from the newest `release-<sha>` prerelease of `laputa-systems/ssh-build`, with the shared build-repository release discovery, manifest and `SHA256SUMS` checks. The trees live under `${XDG_DATA_HOME:-$HOME/.local/share}/ssh/releases/<tag>-<triple>/` and `.../oxish/releases/<tag>-<triple>/` (set `SSH_HOME` or `OXISH_HOME` to move them).

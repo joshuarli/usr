@@ -6,7 +6,8 @@ case ${1:-} in
 Usage: worktree-create
 
 Claude Code hook: read JSON with name and cwd from stdin and create a worktree.
-Prints the worktree path on stdout; requires git and jaq or jq.
+Prints the worktree path on stdout; requires git, Python 3 for optional
+.worktreeinclude preparation, and jaq or jq.
   -h, --help  Show this help
 
 Examples:
@@ -26,7 +27,9 @@ esac
 # Claude's default is <repo>/.claude/worktrees; the working-files rule keeps all
 # worktrees and state under .work, and nothing in /tmp. Reads the hook JSON on
 # stdin and prints the worktree path as the last stdout line; git's own output
-# goes to stderr so it cannot be mistaken for the path.
+# goes to stderr so it cannot be mistaken for the path. A clean worktree left by
+# an interrupted run is resumed instead of recreated, and the source worktree's
+# .worktreeinclude seeds ignored state after Git's post-checkout hook has run.
 set -eu
 
 jsonq() {
@@ -51,12 +54,14 @@ esac
 # --git-common-dir is the main repository's .git even when cwd is inside another
 # worktree, so a worktree started from a lane still lands beside its siblings.
 base=$(git -C "$cwd" rev-parse --verify HEAD)
+source=$(git -C "$cwd" rev-parse --show-toplevel)
 common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir)
 case "$common" in
     */.git) root=${common%/.git} ;;
     *) printf '%s\n' 'worktree-create: requires a primary checkout with its own .git directory' >&2; exit 1 ;;
 esac
-if [ "$(git -C "$root" rev-parse --show-toplevel)" != "$root" ]; then
+root_top=$(git -C "$root" rev-parse --show-toplevel) || exit 1
+if [ "$root_top" != "$root" ]; then
     printf '%s\n' 'worktree-create: cannot identify the primary checkout' >&2
     exit 1
 fi
@@ -69,19 +74,56 @@ dir="$root/.work/wt/$name"
 # Ignore .work through the repo-local exclude file so no tracked file changes.
 exclude=$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude)
 mkdir -p "$(dirname "$exclude")"
-if [ ! -f "$exclude" ] || [ "$(tail -n 1 "$exclude")" != '/.work/' ]; then
+last=
+if [ -f "$exclude" ]; then
+    last=$(tail -n 1 "$exclude") || exit 1
+fi
+if [ ! -f "$exclude" ] || [ "$last" != '/.work/' ]; then
     printf '\n%s\n' '/.work/' >> "$exclude"
 fi
 
-set -- worktree add --no-track -b "worktree-$name" "$dir" "$base"
-git_bin=git
-managed_git="${GIT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/git}/current/bin/git"
-if [ -x "$managed_git" ] &&
-    ! git -C "$root" config --get-regexp '^(extensions\.partialclone|remote\..*\.promisor)$' >/dev/null; then
-    git_bin="$managed_git"
-    if ! git -C "$root" config --get worktree.cow >/dev/null; then
-        set -- -c worktree.cow=true "$@"
+resumes() {
+    [ -d "$dir" ] && [ ! -L "$dir" ] || return 1
+    top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || return 1
+    [ "$top" = "$dir" ] || return 1
+    head=$(git -C "$dir" rev-parse --verify HEAD 2>/dev/null) || return 1
+    [ "$head" = "$base" ] || return 1
+    branch=$(git -C "$dir" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 1
+    [ "$branch" = "worktree-$name" ] || return 1
+    worktree_common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+    [ "$worktree_common" = "$common" ] || return 1
+    git_dir=$(git -C "$dir" rev-parse --path-format=absolute --git-dir 2>/dev/null) || return 1
+    [ ! -f "$git_dir/locked" ] || return 1
+    status=$(git -C "$dir" status --porcelain --untracked-files=normal 2>/dev/null) || return 1
+    [ -z "$status" ] || return 1
+}
+
+if [ -e "$dir" ] || [ -L "$dir" ]; then
+    if ! resumes; then
+        printf '%s\n' "worktree-create: refusing existing '$dir'; it is not a clean worktree for $base" >&2
+        exit 1
+    fi
+    printf '%s\n' "worktree-create: resuming interrupted worktree $dir" >&2
+else
+    set -- worktree add --no-track -b "worktree-$name" "$dir" "$base"
+    git_bin=git
+    managed_git="${GIT_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/git}/current/bin/git"
+    if [ -x "$managed_git" ] &&
+        ! git -C "$root" config --get-regexp '^(extensions\.partialclone|remote\..*\.promisor)$' >/dev/null; then
+        git_bin="$managed_git"
+        if ! git -C "$root" config --get worktree.cow >/dev/null; then
+            set -- -c worktree.cow=true "$@"
+        fi
+    fi
+    "$git_bin" -C "$root" "$@" >&2
+fi
+
+if [ -e "$source/.worktreeinclude" ] || [ -L "$source/.worktreeinclude" ]; then
+    helper="$(dirname "$0")/worktree-prepare"
+    if [ ! -x "$helper" ]; then
+        printf '%s\n' 'worktree-create: warning: worktree-prepare is missing; skipped ignored-file preparation' >&2
+    elif ! "$helper" "$dir" --source "$source"; then
+        printf '%s\n' "worktree-create: warning: ignored-file preparation failed; retry with: worktree-prepare '$dir' --source '$source'" >&2
     fi
 fi
-"$git_bin" -C "$root" "$@" >&2
 printf '%s\n' "$dir"

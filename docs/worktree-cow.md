@@ -38,6 +38,31 @@ The likely first target is explicitly allowed, quiescent build-cache seeding, pr
 - Measure controlled filesystem available-space deltas and exclusive/shared accounting where available. Summed directory `du` values can count shared extents more than once. Include edits and real builds after creation; initial savings can erode.
 - Check requested HEAD, clean status, file contents/modes, source isolation, branch identity and supported fallback. Never infer these from a fast clone or an exit code alone.
 
+## Implemented allowlist seeding
+
+`worktree-create` now runs `worktree-prepare` after `git worktree add` (and
+therefore after Git's `post-checkout`) when the source worktree has a
+`.worktreeinclude`. The file is a gitignore-syntax allowlist; Git selects the
+intersection of paths ignored by the repository and paths listed by the file,
+so tracked files are never candidates. The helper takes its source from the
+invoking worktree unless `--source` names another registered worktree of the
+same repository, excludes every other registered worktree, and refuses to
+replace an existing destination or write through a symlinked parent.
+
+Each file is cloned with `clonefile` on APFS or `FICLONE` on Linux, published
+under a deterministic temporary sibling with a no-replace rename, and checked
+before and after the clone for an inode, size, mtime or ctime change. The
+source worktree is authoritative: preparation does not invent a cache or judge
+reuse from modification times. A skip is explicit when copy-on-write is
+unavailable; a full byte copy happens only when `.worktreeinclude` contains
+`# worktree-copy-fallback: always` or `--copy-fallback always` is passed. The
+helper reports cloned, copied, skipped and failed paths on stderr and exits 1
+only when an entry failed. A clean worktree left by an interrupted run is
+resumed, and leftover temporary entries are removed on the next attempt.
+
+This implements the allowlist boundary and interruption behavior. The
+measurements and the add-only adapter comparison below remain open.
+
 For a dedicated Linux workspace pool, [Btrfs subvolume snapshots](https://btrfs.readthedocs.io/en/latest/btrfs-subvolume.html) offer tree-level snapshots, but require an intentional subvolume layout and separate Git metadata setup. Nested subvolumes are not recursively snapshotted. [OverlayFS](https://docs.kernel.org/filesystems/overlayfs.html) adds mount/upper/lower/work lifetime and filesystem identity considerations. Do not make that the default ext4 workaround while lifecycle reliability is being repaired. Switching to Jujutsu is unnecessary solely for CoW; [jjCoW](https://github.com/Cyberistic/jjCoW) labels itself experimental.
 
 ## Bounded evaluation
