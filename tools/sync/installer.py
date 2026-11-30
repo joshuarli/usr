@@ -1626,7 +1626,8 @@ class Installer:
         if not self.npm_install(prefix, f"{package}@{version}", *extra):
             if staged is not None:
                 shutil.rmtree(staged, ignore_errors=True)
-            self.skip(tool, "npm install failed")
+            self.unchecked(tool, "npm install failed")
+            return
         binary = prefix / "bin" / bin_name
         if not binary.is_file() or not os.access(binary, os.X_OK):
             if staged is not None:

@@ -163,7 +163,7 @@ class InstallerTests(unittest.TestCase):
         desktop = self._testMethodName.startswith("test_agent_desktop")
         # These fixtures exercise helper trust through every ancestor. /workspace
         # can be world-writable in CI; /tmp's sticky directory is explicitly safe.
-        self.temp = tempfile.TemporaryDirectory(dir="/tmp" if desktop else None)
+        self.temp = tempfile.TemporaryDirectory(dir=str(Path("/tmp").resolve()) if desktop else None)
         self.addCleanup(self.temp.cleanup)
         if desktop:
             mac_version = patch.object(installer.platform, "mac_ver", return_value=("27.0", ("", "", ""), "arm64"))
@@ -1001,7 +1001,9 @@ sys.exit(1)
         self.assertEqual(os.readlink(self.dest_path("ast-grep")), str(target))
         self.assertEqual(target.read_bytes(), b"binary")
         self.assertEqual(self.state("ast-grep"), sha)
-        self.assertEqual(inst._buildlib_module.calls, [("ast-grep", triple)])
+        module = inst._buildlib_module
+        assert module is not None
+        self.assertEqual(module.calls, [("ast-grep", triple)])
 
     def test_concurrent_buildlib_wheel_fetches_download_once(self):
         calls = []
@@ -1492,6 +1494,27 @@ sys.exit(1)
             again = self.make()
             again.install_pi()
             self.assertFalse(again.changed)
+
+    def test_failed_npm_upgrade_keeps_an_installed_tool_but_a_first_install_fails(self):
+        self.make().install_cf()
+        self.assertEqual(self.state("cf"), "3.0.0")
+        launcher = os.readlink(self.dest_path("cf"))
+        upgrade = self.make()
+        upgrade.env["MOCK_NPM_VERSIONS"] = json.dumps({"cf@latest": "3.1.0"})
+        upgrade.env["MOCK_NPM_FAIL"] = "1"
+        with patch.object(upgrade, "warn") as warn:
+            upgrade.install_cf()
+        self.assertIn("keeping installed cf", warn.call_args.args[0])
+        self.assertEqual(self.state("cf"), "3.0.0")
+        self.assertEqual(os.readlink(self.dest_path("cf")), launcher)
+
+        shutil.rmtree(self.home / ".local/share/cf")
+        self.dest_path("cf").unlink()
+        (self.home / ".local/state/dl/cf").unlink()
+        fresh = self.make()
+        fresh.env["MOCK_NPM_FAIL"] = "1"
+        with self.assertRaises(SkipInstall):
+            fresh.install_cf()
 
     def pnpm_routes(self, version="12.16.1", digest=None, *, os_name="linux", arch="x86_64"):
         import hashlib
