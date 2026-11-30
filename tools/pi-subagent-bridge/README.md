@@ -18,12 +18,12 @@ Parents with native-only delegation use the agents prescribed by [orchestrate](.
 
 ## Setup
 
-Installation and MCP registration follow [`harnesses.json`](../../harnesses.json). `sh sync` installs Node.js and the enabled tools. When Pi is enabled, its 1.5.0 CLI/SDK plus pinned subagents/intercom dependencies come **exclusively from the pinned, SHA-256-verified `pi-build` release archive** named in `tools/pi/runtime.pin.json`. The bridge links to the same selected dependency closure (no npm install). For enabled parents, sync registers the bridge MCP for Claude and Pi, while Codex uses tracked config. OpenCode never registers it (`sh sync` removes an owned OpenCode registration instead). `sh sync bridge` reconciles MCP registrations; foreign servers are preserved.
+Installation and MCP registration follow [`harnesses.json`](../../harnesses.json). `sh sync` installs Node.js and the enabled tools. When Pi is enabled, its 1.5.0 CLI/SDK plus the pinned subagents dependency comes **exclusively from the pinned, SHA-256-verified `pi-build` release archive** named in `tools/pi/runtime.pin.json`. The bridge links to the same selected dependency closure (no npm install). For enabled parents, sync registers the bridge MCP for Claude and Pi, while Codex uses tracked config. OpenCode never registers it (`sh sync` removes an owned OpenCode registration instead). `sh sync bridge` reconciles MCP registrations; foreign servers are preserved.
 
 `sh sync plan`
 `sh sync doctor`
 
-The explicit CLI shim is installed at `~/.local/bin/pi-subagent-bridge`. No OpenCode service or `pi -p` is needed. A scoped SDK host loads only pi-subagents and calls its `spawn`/`resume` RPC. The package owns detached child execution, session continuation, and completion artifacts. Interactive Pi loads locally bundled subagents and intercom extensions through its managed launcher; no `pi install`, `pi update`, npm or npx runs on the Pi setup path. The scoped SDK bridge continues to load only subagents and (when needed) the Devin provider, never unrestricted intercom tools.
+The explicit CLI shim is installed at `~/.local/bin/pi-subagent-bridge`. No OpenCode service or `pi -p` is needed. A scoped SDK host loads only pi-subagents and calls its `spawn`/`resume` RPC. The package owns detached child execution, session continuation, and completion artifacts. Interactive Pi loads the locally bundled subagents extension through its managed launcher; no `pi install`, `pi update`, npm or npx runs on the Pi setup path. The scoped SDK bridge continues to load only subagents and (when needed) the Devin provider, never unrestricted Pi extension tools.
 
 ## Core-only installation and checks
 

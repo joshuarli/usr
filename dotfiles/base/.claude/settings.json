@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/claude-intercom-hook\""
+            "command": "agent-mail hook PostToolUse"
           }
         ]
       }
@@ -88,7 +88,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/claude-intercom-hook\""
+            "command": "agent-mail hook UserPromptSubmit"
           }
         ]
       }
@@ -98,7 +98,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/claude-intercom-hook\""
+            "command": "agent-mail hook Stop"
           }
         ]
       }

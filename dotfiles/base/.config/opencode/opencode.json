@@ -55,5 +55,16 @@
       "mode": "subagent",
       "model": "opencode/hy4-flash-free#high"
     }
+  },
+  "mcp": {
+    "servers": {
+      "agent-mail": {
+        "type": "local",
+        "command": [
+          "agent-mail",
+          "mcp"
+        ]
+      }
+    }
   }
 }

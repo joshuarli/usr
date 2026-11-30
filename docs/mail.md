@@ -99,6 +99,33 @@ seconds, emitting a channel notification for each message it fetches. The MCP
 poll cursor is local to the server process, so restarting the server can emit
 older messages again. Hook and MCP surfacing are independent.
 
+## Harness registration
+
+`sh sync` registers the same `agent-mail mcp` stdio server for every harness it
+configures:
+
+| Harness | Where the entry lives |
+| --- | --- |
+| Claude Code | `agent-mail` in `~/.claude.json` `mcpServers`, written by `tools/sync/mail_mcp.py` |
+| Pi | `agent-mail` in `~/.pi/agent/mcp.json` `mcpServers`, written by the same task |
+| Codex | the tracked `[mcp_servers.agent-mail]` entry in `~/.codex/config.toml` |
+| OpenCode | the tracked `mcp.servers.agent-mail` entry in `~/.config/opencode/opencode.json` |
+
+The tracked Claude hooks in `dotfiles/base/.claude/settings.json` run
+`agent-mail hook PostToolUse`, `agent-mail hook UserPromptSubmit` and
+`agent-mail hook Stop`. An entry or file sync did not create is never adopted:
+an `agent-mail` entry that is not this server form is refused, and unrelated
+MCP servers are preserved. `sh sync` and `sh sync uninstall` also retire the
+earlier Intercom installation: the companion launchers in `~/.local/bin`, the
+installs under `~/.local/share/agent-intercom`, the `claude-intercom` MCP entry,
+`~/.pi/agent/intercom`, and an owned OpenCode `plugins` registration. Files that
+do not belong to that installation are kept and reported.
+
+Registration needs the private host credential at
+`${XDG_CONFIG_HOME:-$HOME/.config}/agent-mail/host.json`. Without it the MCP
+server and hooks exit with an insecure- or missing-credential error, and sync
+prints that the host is not enrolled.
+
 A successful send confirms the hub saved the message, not that a recipient read
 it. Acknowledgement is explicit and does not prove an agent acted on a message.
 Ask, reply, and cancel updates use a recoverable transaction across their

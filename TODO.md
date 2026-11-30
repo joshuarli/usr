@@ -1,15 +1,6 @@
 Prefix: USR
 Next: 161
 
-### USR-83 · P2 · running sessions on two hosts cannot reach each other over intercom
-
-- **Area:** Delegation
-- **Where:** launcher intercom-tailnet (docs/intercom-tailnet.md), pi-build broker/tailnet-admin.js, the Claude/Codex intercom MCP adapters (claude-intercom-mcp), intercom_list scope handling
-- **Problem:** On 2026-11-17 a Claude Code session on the Mac had to coordinate with a Claude Code session on threadripper (the one in ~/repos/laputa-systems/xsh) before using that host for a Chromium build. `intercom_list` showed only same-machine sessions. Neither host runs a hub. Neither session was enrolled or launched under `intercom-tailnet run`, so neither can be reached without restarting it. On threadripper over SSH, `intercom-tailnet doctor` fails with `Node.js is missing`, because Node lives under ~/.local/share/nodejs and is not on a non-login PATH. Cross-host use needs four manual steps before any message flows: start a hub, enroll each session, transfer each credential, and relaunch the session through the launcher. In practice agents cannot coordinate across hosts and fall back to asking the owner to relay.
-- **Recommendation:** Keep the trust model: enrolled, tailnet-only, credential per host. Remove the per-session ceremony. (1) Run the hub on one always-on host under its existing supervisor, from one documented command. (2) Enroll once per host, not per session, storing the credential at a fixed private path. (3) Have the normal claude/codex/pi launchers join the hub automatically whenever that host credential exists, so every ordinary session is reachable without relaunching through intercom-tailnet run. (4) Give intercom_list a fleet scope that shows remote sessions by host. The pinned Node lookup for doctor over non-login SSH is fixed. Acceptance: two ordinary sessions started normally on the Mac and on threadripper can intercom_list each other and exchange intercom_ask.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
 - **Area:** Sync · ownership and uninstall
@@ -136,23 +127,14 @@ Next: 161
 - **Fix with:** typing-audit
 - **Effort:** M
 
-### USR-158 · P2 · intercom attach profile is host-wide, so other sessions can reuse one credential
+### USR-160 · P2 · Remove the pi-build Intercom companions and the lisa hub service
 
 - **Area:** intercom
-- **Where:** tools/intercom-tailnet attach profile
-- **Problem:** The attach profile lives at one per-user path; any Claude session on the host that reconnects claude-intercom while it exists attaches with the same coordinator credential, which docs/intercom-tailnet.md forbids for concurrent sessions. The current workaround is attach, reconnect, then detach. Removing the profile also disconnects the running session: on lisa, detaching after the reconnect dropped lisa/main from the hub (2026-11-30), because the companion re-launches through claude-intercom-mcp, which only goes remote while the profile exists. So the profile cannot be removed while the session is in use, and on a host with several Claude sessions every one of them attaches with the same credential.
-- **Recommendation:** Key the profile to the calling session (e.g. the Claude process id or session id the launcher can see), or make attach consume the profile on first use.
-- **Fix with:** architect
-- **Effort:** S
-
-### USR-160 · P2 · Migrate to agent-mail and delete the pi-build Intercom stack
-
-- **Area:** intercom
-- **Where:** tools/intercom-tailnet, tools/sync/companions.py intercom parts, dotfiles Claude hooks, pi-build agent-intercom companions and patches, lisa agent-intercom-hub service
-- **Problem:** Owner direction 2026-11-30: replace the pi-build agent-intercom companions (tailnet transport, attach profiles, live hub connections) with usr agent-mail, a store-and-forward mailbox with per-session identities, then delete the old infrastructure and code. M1 (hub, MCP server, hook, CLI) is in progress on feat/mail.
-- **Recommendation:** After M1: run the agent-mail hub on lisa as an OpenRC service, enroll sentry, lisa and m1-max, register agent-mail mcp and its hooks for Claude (and MCP for Codex, Pi and OpenCode), prove two-host delivery to an idle session, then remove intercom-tailnet, the companion installs and registrations, the old hooks and the lisa hub service, and drop the companions from pi-build (patches, overlays, locks, release assets) with tickets PIB-10 and the idle-delivery P2 closed as superseded.
+- **Where:** pi-build agent-intercom companions (patches, overlays, locks, release assets); the lisa agent-intercom-hub OpenRC service; tools/pi/runtime.pin.json no longer lists companions
+- **Problem:** usr finished its half of the agent-mail migration: agent-mail mcp is registered for Claude, Codex, Pi and OpenCode, the Claude hooks call agent-mail hook, sync and uninstall retire the old Intercom launchers, installs and entries, and tools/intercom-tailnet and the companion installers are deleted. Two owner-side steps remain. The running agent-intercom-hub service on lisa still serves the retired transport, and pi-build still packs the three agent-intercom companion archives with every release, which usr ignores but which still cost build time and release size.
+- **Recommendation:** Stop and remove the lisa agent-intercom-hub service, then drop the companions from pi-build (patches, overlays, locks, release assets) under PIB-10, bump the usr pin once the archives are gone, and close the idle-delivery cross-host ticket as superseded by agent mail.
 - **Fix with:** delete
-- **Effort:** L
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -284,7 +266,7 @@ Next: 161
 
 - **Area:** Tests · tier shape
 - **Where:** tools/sync/checks.py:236 (SUITE); Makefile:35; .github/workflows/ci.yml; AGENTS.md:58
-- **Problem:** 29 registered behavior checks outside SUITE run only through sh sync check --changed, which CI never uses: alpine-provision, instructions, sync-auth, sync-launcher, sync-hosts, intercom-tailnet, macos-tool, macos-lean, power-policy, skills-tool, cpu-guard, dsh, owned-help, setup-linux and others; dsh fails at HEAD. AGENTS.md flags only todo as outside make test, so the Verification section reads as complete. Running the omitted checks took about 120 s on a busy host.
+- **Problem:** 29 registered behavior checks outside SUITE run only through sh sync check --changed, which CI never uses: alpine-provision, instructions, sync-auth, sync-launcher, sync-hosts, mail-mcp, macos-tool, macos-lean, power-policy, skills-tool, cpu-guard, dsh, owned-help, setup-linux and others; dsh fails at HEAD. AGENTS.md flags only todo as outside make test, so the Verification section reads as complete. Running the omitted checks took about 120 s on a busy host.
 - **Recommendation:** Run the changed-file selection against the merge base for pull requests, and mark each tier in AGENTS.md Verification as suite or changed-only. Acceptance: a change touching dotfiles/base/.local/bin/dsh runs the dsh check before merge.
 - **Fix with:** test-pyramid
 - **Effort:** S
@@ -442,15 +424,6 @@ Next: 161
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-159 · P3 · pi-build Claude companion omits the intercom hook bin
-
-- **Area:** Delegation
-- **Where:** pi-build release-headless-usr-4d848ee7faff646721fbbdfbfda2516125ca4c02 agent-intercom-claude package.json
-- **Problem:** The published Claude companion includes dist/claude-intercom-hook.mjs but does not declare claude-intercom-hook in package.json bin, so consumers must add their own launcher.
-- **Recommendation:** Declare claude-intercom-hook in the companion package bin and publish the corrected companion with its matching runtime release.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -487,12 +460,12 @@ Next: 161
 - **Fix with:** none
 - **Effort:** S
 
-### USR-92 · P4 · Retiring pi-build would also orphan the agent-intercom companion artifacts
+### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 
 - **Area:** Sync
-- **Where:** tools/pi/runtime.pin.json (companions); docs/roadmap.md (Campaign: Pi build)
-- **Problem:** pi-build publishes the agent-intercom-claude, -codex and -opencode companion archives as well as the Pi runtime, so dropping pi-build after an FX migration would break intercom installation.
-- **Recommendation:** Before any pi-build retirement, move companion packaging and pinning to another pinned release source and verify sync installs them unchanged.
+- **Where:** tools/pi/runtime.pin.json; docs/roadmap.md (Campaign: Pi build); docs/pi.md
+- **Problem:** pi-build is the only pinned producer of the Pi 1.5.0 CLI, SDK and pi-subagents closure. USR-160 removed the agent-intercom companions from usr's consumption and schedules their removal from the pi-build release, so the remaining dependency is the runtime archive itself: dropping pi-build after an FX migration would leave the optional Pi route and its bridge dependency without a verified release source.
+- **Recommendation:** Before any pi-build retirement, move runtime packaging, provenance and pinning to another pinned release source, and verify sh sync tools pi installs and the bridge links to that closure unchanged.
 - **Fix with:** none
 - **Effort:** M
 

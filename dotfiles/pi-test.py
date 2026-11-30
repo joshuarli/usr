@@ -157,13 +157,10 @@ class PiTests(unittest.TestCase):
         meta = runtime / ".usr-pi-release.json"
         pin = json.loads((ROOT / "tools/pi/runtime.pin.json").read_text())
         self.assertEqual(json.loads(meta.read_text())["pin"], pin)
-        broker = json.loads((self.home / ".pi/agent/intercom/config.json").read_text())
-        self.assertEqual(broker["brokerCommand"], "node")
-        self.assertEqual(broker["inboundTrigger"], "never")
-        if broker.get("usrBrokerProfile") == "headless-usr":
-            self.assertEqual(broker["brokerArgs"], [])
-        else:
-            self.assertTrue(Path(broker["brokerArgs"][-1]).is_file())
+        wrapper = (runtime / "bin/pi").read_text()
+        self.assertIn("pi-subagents/index.js", wrapper)
+        self.assertNotIn("agent-intercom", wrapper)
+        self.assertFalse((self.home / ".pi/agent/intercom").exists())
         before = meta.read_bytes()
         self.env["SYNC_VERBOSE"] = "1"
         again = self.sync_tools()

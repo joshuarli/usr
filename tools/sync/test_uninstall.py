@@ -90,16 +90,16 @@ class UninstallTests(unittest.TestCase):
             uninstall(self.ctx)
         self.assertEqual(link.resolve(), second)
 
-    def test_foreign_companion_root_aborts_before_any_removal(self):
+    def test_unrecognized_intercom_tree_is_preserved(self):
         self.patcher.stop()
         try:
             root = self.home / ".local/share/agent-intercom/agent-intercom-codex"
             root.mkdir(parents=True)
             (root / "foreign.txt").write_text("keep\n")
-            with self.assertRaisesRegex(RuntimeError, "companion preflight"):
+            with patch("sys.stderr"):
                 uninstall(self.ctx)
             self.assertEqual((root / "foreign.txt").read_text(), "keep\n")
-            self.assertFalse((self.home / ".claude.json").exists())
+            self.assertTrue(main.MAIL.is_file())
         finally:
             self.patcher.start()
 

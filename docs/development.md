@@ -22,9 +22,8 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |
 | Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pi/test_release_install.py` and `TMPDIR="$PWD/.work/tmp" python3 -I tools/pi/test_offline.py` |
 | Pi bridge installation or MCP registration | `python3 -I tools/pi/test_sync_bridge_offline.py` (in a disposable checkout), `python3 -I tools/sync/claude-worker-test.py`, `python3 -I tools/sync/pi-worker-test.py`, and `python3 -I tools/sync/opencode-worker-test.py` |
-| Intercom companion installation or MCP/plugin registration | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_companions.py` |
-| Tailnet Intercom coordinator launcher | `python3 -I tools/intercom-tailnet/test_intercom_tailnet.py` and `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` |
-| Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` (requires a C compiler for the ancestor-process fixture) |
+| Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` |
+| agent-mail MCP registration or Intercom retirement | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_mail_mcp.py` |
 | `tools/pi-subagent-bridge` | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` and `(export TMPDIR="$PWD/.work/tmp"; cd tools/pi-subagent-bridge && npm test)`; run `./dev-install.sh` once first |
 | Pi profile and extensions | `python3 -I dotfiles/pi-test.py`, `python3 -I tools/sync/test_pi_extensions.py`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
 | `sync` Pi auth wiring | `python3 -I tools/sync/test_pi_auth.py` |

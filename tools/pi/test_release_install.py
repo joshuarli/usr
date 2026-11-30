@@ -89,15 +89,13 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(pi_offline.OfflinePiError, "missing required"):
             self.install(pin)
         entries = {"node_modules/pi-subagents/index.js": b"export default () => {}",
-                   "node_modules/@dataforxyz/agent-intercom-pi/index.js": b"export default () => {}",
-                   "node_modules/@dataforxyz/agent-intercom-pi/broker/broker.js": b"",
                    "node_modules/pi-muse-subscription/src/index.js": b"export default () => {}",
                    "node_modules/pi-devin-local/extensions/index.js": b"export default () => {}"}
         pin = self.publish(entries, profile="headless-usr")
         generation = self.install(pin)
         launcher = (generation / "bin/pi").read_text()
         self.assertIn("pi-subagents/index.js", launcher)
-        self.assertIn("agent-intercom-pi/index.js", launcher)
+        self.assertNotIn("agent-intercom-pi", launcher)
         self.assertNotIn("index.ts", launcher)
         self.assertEqual(pi_release.current(self.prefix, pin, "darwin-arm64"), generation)
         self.assertEqual(self.install(pin), generation)
@@ -297,24 +295,13 @@ pi_release.install(Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text()),
 
 
 class PinLoadTests(unittest.TestCase):
-    def test_null_companions_is_an_invalid_pin(self):
+    def test_pin_no_longer_carries_companion_archives(self):
         pin = json.loads(pi_release.PIN.read_text())
-        pin["companions"] = None
+        self.assertNotIn("companions", pin)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "pin.json"
-            path.write_text(json.dumps(pin))
-            with self.assertRaisesRegex(pi_offline.OfflinePiError, "invalid Pi release pin"):
-                pi_release.load_pin(path)
-
-    def test_absent_companions_loads_and_selection_reports_missing_archives(self):
-        pin = json.loads(pi_release.PIN.read_text())
-        del pin["companions"]
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "pin.json"
-            path.write_text(json.dumps(pin))
-            loaded = pi_release.load_pin(path)
-        with self.assertRaisesRegex(pi_offline.OfflinePiError, "does not carry companion archives"):
-            pi_release.companions(loaded)
+            path.write_text(json.dumps({**pin, "companions": None}))
+            self.assertEqual(pi_release.load_pin(path)["version"], pin["version"])
 
 
 if __name__ == "__main__":

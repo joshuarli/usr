@@ -8,7 +8,7 @@ import { REQUEST, REPLY, COMPLETE, record, string, role, steerNative, unwrap, ru
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import { DEVIN_PROVIDER, devinExtensionPath, devinPreflight } from "./devin-provider.ts"
-import { stripIntercomEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
+import { contributorAllowed, contributorModel } from "./worker-env.ts"
 
 import { assertTierProfiles, tierGuardPath } from "./tier-profile.ts"
 import {
@@ -87,7 +87,6 @@ function drainSteering(controlPath: string, receiptPath: string, offset: number,
 
 async function run(job: Job, started: (admission: Admission) => void, dispatching: () => void): Promise<Result> {
   if (!piProviderEnabled(job.model.providerID)) throw new Error(`Pi provider ${job.model.providerID} is disabled in harnesses.json`)
-  stripIntercomEnvironment(process.env)
   process.env.USR_SCOPED_WORKER = "1"
   // Children inherit a no-package-network environment even when the worktree
   // contains an npm/git Pi package declaration.

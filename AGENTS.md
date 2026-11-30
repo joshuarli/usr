@@ -26,7 +26,7 @@ Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or 
 | Current and future work, campaigns, and the resume handoff | [docs/roadmap.md](docs/roadmap.md) |
 | Runtime independence and FX evidence | [core verification](docs/verification/runtime-independence.md), [CLI spike](docs/verification/runtime-independence-fx.md), [parity audit](docs/verification/fx-subagent-parity-audit-2026-11-19.md) |
 | Pi profile | [docs/pi.md](docs/pi.md) |
-| Tailnet Intercom coordinators | [docs/intercom-tailnet.md](docs/intercom-tailnet.md) |
+| Agent mail hub, hooks and MCP registration | [docs/mail.md](docs/mail.md) |
 | macOS preference management | [docs/macos-preferences.md](docs/macos-preferences.md) |
 | Linux CPU power policy | [docs/power-policy.md](docs/power-policy.md) |
 | Tailnet hardening runbook | [tailscale/TAILSCALE.md](tailscale/TAILSCALE.md) |
@@ -55,7 +55,7 @@ Test tiers are local unit and CLI fixture tests, subprocess integration tests, a
 Run with `TMPDIR="$PWD/.work/tmp"`, Python 3.11+, and pinned Node 26.13.1 for the offline bridge fixture.
 - `make test`: cache-empty 230s, warm 265s and 283s; `make lint`: 12s. Busy-host observations, not performance gates. The Pi offline SDK check isolates coordinator role markers from the invoking worker.
 - `sync` CLI, links and ownership formats: `tools/sync/test_main.py`, `test_links.py`, `test_integration.py`, `test_uninstall.py`.
-- `sync` installers, archives and companion configuration: `tools/sync/test_installer.py`, `test_ffmpeg_runtime.py`, `test_companions.py`.
+- `sync` installers and archives: `tools/sync/test_installer.py`, `test_ffmpeg_runtime.py`; agent-mail MCP registration and Intercom retirement: `tools/sync/test_mail_mcp.py`.
 - `pinact` CLI, workflow YAML and action pins: `tools/pinact/test_pinact.py`, `tools/pinact/tests/`.
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh`; `decide` CLI and JSON: `tools/decide/tests/test_decide.py`.
 - Many registered checks, including `tools/todo/tests/test_todo.py`, run through `sh sync check --changed` rather than `make test`.
@@ -64,7 +64,7 @@ Run with `TMPDIR="$PWD/.work/tmp"`, Python 3.11+, and pinned Node 26.13.1 for th
 - Policy generation and projections: `tools/policy/generate.test.ts`; skills metadata: `tools/skills/skills.test.ts`.
 - Alpine provisioner CLI and configuration: `host/alpine/tests/test_provision.py`, `test_tuning.py`; VM journey is separate.
 - macOS setup sequence: `host/macos/sync-test.py`; macOS utilities: `host/macos/macos-test.py`, `lean-test.py`.
-- `intercom-tailnet` CLI: `tools/intercom-tailnet/test_intercom_tailnet.py`; `src/wol.py` CLI: `src/test_wol.py`; font utilities, `src/su-exec.c`: none.
+- `src/wol.py` CLI: `src/test_wol.py`; font utilities, `src/su-exec.c`: none.
 - Network endpoints and live provider behavior: none; fixture checks do not establish live service behavior.
 - Performance workloads: `make bench` times validated `sync links`, `sync plan`, `pinact`, `mdtool` and `todo` journeys on scratch fixtures under `.work/bench` (see [benchmarks](docs/development.md#benchmarks)); `cd tools/pi-subagent-bridge && npm run bench:runtime` compares local adapter/bridge samples.
 - Vendored PyYAML revision and source: `tools/pinact/src/pinact/_vendor/yaml/PROVENANCE.txt`.

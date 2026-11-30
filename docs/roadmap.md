@@ -39,9 +39,8 @@ Use disposable homes and checkouts under each repository's ignored `.work/`. Pre
 
 - `pi-build` owns upstream identities, snapshots, local patches, production/build locks, tool pins, packaging, licenses, provenance and archives. `usr` retains first-party bridge code, harness configuration, consumer pins, installation and registration.
 - `headless-usr` is the committed default as of 2026-11-13 (owner-granted). `full` remains available by pin selection and preserves bare interactive `pi`. One closure is installed either way.
-- Keep tracked `confirmSend: true` and `inboundTrigger: "never"`. Headless sends requiring UI confirmation must fail clearly. Explicit `confirmSend: false` may authorize fixture-proved sends. Scoped SDK children remain without intercom.
 - Preserve current versions and provider behavior during the ownership move. Optimize only after accepted full parity, one measured dependency group per slice.
-- Maintainer dependency installation is permitted. Routine Pi setup/runtime may fetch pinned release assets only, with a digest-addressed cache and no fetch for an unchanged valid installation. No npm/npx, registry resolution, `pi install/update` or automatic catalog/package updates. Provider requests and configured local intercom traffic remain permitted.
+- Maintainer dependency installation is permitted. Routine Pi setup/runtime may fetch pinned release assets only, with a digest-addressed cache and no fetch for an unchanged valid installation. No npm/npx, registry resolution, `pi install/update` or automatic catalog/package updates. Provider requests remain permitted.
 - Node is a separate prerequisite: supported pin 26.13.1, effective minimum 26.12.0. Muse still requires a separately installed executable and login. Use isolated Node for campaign checks.
 - Preserve exact tier/model/effort pins, typed descendant ceilings, depth 2, Command Code leaves, owned worktrees, durable leases, result identity and same-scope continuation. Legacy admitted sessions retain their pins.
 
@@ -85,7 +84,6 @@ Total compressed baseline: 111,101,952 bytes. Symlink targets are not counted tw
 | CLI/loader | Real CLI startup, install/update refusal, SDK module evaluation, resource reload and extension binding, including Muse |
 | SDK/detached worker | Deterministic local provider/protocol fixtures covering approved routes/pre-admission fallback, exact ownership, spawn, cancellation with termination, resume, steer, restart recovery, duplicate-admission prevention and nesting ceilings |
 | Muse | Registration and real host protocol against fixture; explicit missing executable/auth failures; account entitlement remains separate live proof |
-| Intercom | Real local broker and authorized fixture peer send/receive; no automatic model wakeup; absent from scoped SDK children; headless consent behavior |
 | Network | Poison npm/npx and block package registries while permitting required local fixture/provider traffic |
 | Platforms | Actual execution for all three targets and required libc variants; Ubuntu alone does not establish musl |
 | Reproducibility | Two clean builds per target/profile/input set, identical SHA-256; state whether source build or repack |
@@ -96,7 +94,7 @@ Update or retire `tools/pi` tests, `tools/sync/checks.py`, old `vendor.py`/`buil
 
 Retain meaningful offline/runtime fixtures. Run `test_sync_bridge_offline.py` only in a disposable checkout. Audit all tracked references to retired paths; historical ticket/plan evidence is not a live caller. `git ls-files vendor/pi` must become empty only after durable provenance preservation and accepted replacement delivery. Never rewrite history to remove old blobs.
 
-Extracted-runtime local proof commands use `node --import RUNTIME/node_modules/tsx/dist/loader.mjs` with `tools/pi/test_sdk_protocol.mjs RUNTIME`, `tools/pi/test_intercom_protocol.mjs RUNTIME`, and `tools/pi/verify-extensions.mjs RUNTIME`. The separate `test_runtime_protocol.mjs RUNTIME [MUSE_EXECUTABLE]` probes the installed Muse host before any model turn. It does not establish account entitlement or close USR-50.
+Extracted-runtime local proof commands use `node --import RUNTIME/node_modules/tsx/dist/loader.mjs` with `tools/pi/test_sdk_protocol.mjs RUNTIME` and `tools/pi/verify-extensions.mjs RUNTIME`. The separate `test_runtime_protocol.mjs RUNTIME [MUSE_EXECUTABLE]` probes the installed Muse host before any model turn. It does not establish account entitlement or close USR-50.
 
 ## Campaign: Runtime-independent worker bridge and FX
 
@@ -178,7 +176,7 @@ After each accepted slice, record the product improvement, evidence, remaining b
 5. **Separate outcome and continuation identity.** Preserve a validated session after verified timeout/cancellation/failure without claiming success. Unknown termination, changed pins/worktrees or corrupt state block continuation and replay. Legacy readers do not invent missing budgets/identity or convert Pi sessions into FX sessions.
 6. **Use native ACP first.** Keep the CLI pilot as a comparison fixture while qualifying ACP's native coding tools. Unrestricted FX fanout stays denied. Controlled children require the parent-bound controller and group-lifetime gates in Phase 4.
 7. **Keep selection experimental.** Use explicit typed policy injection and private fixture state. Installing FX cannot reroute production; do not expose runtime/model overrides on public `worker_start`. Promotion is a distinct evidence-backed decision.
-8. **Keep Pi and companions intact.** Core execution, inspection and installation must work without Pi imports, binaries or credentials. Optional Pi routes and historical readers remain supported. Intercom stays coordinator-only; preserve worker environment scrubbing and companion files. Worker retirement and whole-distribution removal are separate milestones.
+8. **Keep Pi and companions intact.** Core execution, inspection and installation must work without Pi imports, binaries or credentials. Optional Pi routes and historical readers remain supported. Cross-host coordination is [agent mail](mail.md); the bridge worker environment excludes admitting-parent authority. Worker retirement and whole-distribution removal are separate milestones.
 9. **Preserve account semantics.** No paid-provider substitution, premium-tier change, credential scraping or client impersonation. Matching endpoints/model labels do not prove entitlement. Missing credentials/quota are blocked proof, not permission to buy Gateway access.
 10. **Pin executable inputs.** Continue with FX 0.0.17 and verified artifact digests unless a recorded defect requires one explicit replacement release and requalification. Never follow `latest` or development HEAD. Disable upgrades only in private experiment configuration. Optional research MCP uses a pinned closure, with no runtime npm/npx resolution.
 
@@ -205,7 +203,7 @@ No release-pin update follows merely from a newer pi-build commit. The [audit ba
 | [Tier policy](../tools/pi-subagent-bridge/src/tier-policy.ts), [route policy](../tools/pi-subagent-bridge/src/policy.ts), [lease](../tools/pi-subagent-bridge/src/worktree-lease.ts) | Exact authority, controlled descendants, group quiescence before lease release |
 | [Pi port](../tools/pi-subagent-bridge/src/pi-port.ts), [native delegation](../tools/pi-subagent-bridge/src/native-delegation.ts), [nested guard](../tools/pi-subagent-bridge/src/nested-guard.ts) | Behavioral oracles for continuation, controls and consumed nesting semantics |
 | [FX runner](../tools/pi-subagent-bridge/experiment/fx/spike.mjs), [live pilot](../tools/pi-subagent-bridge/experiment/fx/live-pilot.mjs), [scripts](../tools/pi-subagent-bridge/package.json) | Real-binary fixtures, exact live-route comparisons and bounded measurement |
-| [Installation](sync.md), [Pi integration](pi.md), [Intercom](intercom-tailnet.md) | Core-only install, pinned optional closures and later companion migration |
+| [Installation](sync.md), [Pi integration](pi.md), [Agent mail](mail.md) | Core-only install, pinned optional closures and the mailbox transport |
 
 Fresh audit tests: 24 FX fixtures passed and both recovery gaps reproduced, using Node 24.22.3 below the declared Node 26 minimum. These are diagnostics, not supported-toolchain acceptance. The no-Pi fixture stopped at owner-socket `listen EPERM`. A checksum-verified Linux x86-64 FX binary initialized ACP and rejected unsupported effort, then returned `-32603 Failed to create session`; the cause is unresolved. Neither result establishes ACP lifecycle or native-Alpine qualification.
 
@@ -257,7 +255,7 @@ Configured scoped Pi workers lack pi-web-access, so this is an explicit addition
 
 Use worker-private configuration/cache and separate search credentials. Standalone mode lacks Pi-login authentication and several Pi UI/generated-content features; recent-result memory disappears at process exit. Persist URLs, passages, retrieval times, errors and citations, or report expired handles explicitly. Coding subscriptions do not automatically entitle search; FX's Gateway/Exa built-in search does not establish search on custom subscription lanes.
 
-**Exit evidence:** offline tests prove dependency isolation, grants, bounded output, cancellation and restart behavior. An authorized live search/fetch/citation task with usable resumed evidence establishes provider usefulness. Missing access is explicit and cannot silently select another billable model or expose Intercom.
+**Exit evidence:** offline tests prove dependency isolation, grants, bounded output, cancellation and restart behavior. An authorized live search/fetch/citation task with usable resumed evidence establishes provider usefulness. Missing access is explicit and cannot silently select another billable model or expose another session's mailbox.
 
 #### Phase 4 — Controlled child workers
 
@@ -287,7 +285,7 @@ Qualify macOS ARM64, Linux x86-64 musl and Linux ARM64 musl with verified artifa
 
 Measure accepted tasks through the same bridge with matched model/effort/tools and interleaved runs. Record cold/warm overhead, accepted-task time, full process-tree peak memory, installed bytes, usage, failure rates and recovery. Include Node, tools and research/child sidecars. Unknown usage stays unknown. A native binary size versus a compressed Pi archive proves no resource advantage.
 
-Recommend one-route-at-a-time promotion with rollback to the retained adapter. Remove Pi execution dependencies only when required lanes are replaced or explicitly retired. Migrate Intercom/other distribution consumers separately before uninstalling the distribution. Historical Pi sessions remain inspectable under their original identity.
+Recommend one-route-at-a-time promotion with rollback to the retained adapter. Remove Pi execution dependencies only when required lanes are replaced or explicitly retired. Migrate any remaining distribution consumers separately before uninstalling the distribution. Historical Pi sessions remain inspectable under their original identity.
 
 **Exit evidence:** the intended no-Pi setup is useful, recoverable and compatible with real consumers; measured benefit justifies maintenance. Promotion/removal follow an accepted decision, not a handshake or executable rename.
 
@@ -309,7 +307,7 @@ Extend existing behavior tests. Separate source support, fake-process proof, rea
 | FX isolation | Verify effective model/provider/effort, retries, saved settings and MCP/tool grants. No ambient widening, coordinator credentials or unrestricted fanout. |
 | Read-only work | Attempt alternate writes/shell escapes in disposable fixtures. Distinguish prevention from detection; admit a tier only when required controls hold. |
 | Interruption | Stop before response, during a write and after a write before persistence. Preserve identity and partial effects without duplicate work. |
-| Consumers/platforms | Preserve CLI/MCP/owner v1 receipts, foreign registrations and companions. Agentctl/Intercom and each native platform have distinct evidence. |
+| Consumers/platforms | Preserve CLI/MCP/owner v1 receipts and foreign registrations. Agentctl, agent mail and each native platform have distinct evidence. |
 
 ### Blocked proof and retry conditions
 
@@ -319,7 +317,7 @@ Extend existing behavior tests. Separate source support, fake-process proof, rea
 | ACP execution | Resolved on macOS ARM64: `-32603` comes from the `--provider` override; select the provider through private settings. Linux ACP still needs native execution proof. |
 | Live account/model | Rechecked November 19, 2026: Go returned 429 `GoUsageLimitError` (monthly, about 10 days to reset); no FX-owned Codex login. Retry after the reset; use the printed login handoff, never unrelated client credentials. |
 | Native platforms | ACP pilot passes natively on macOS ARM64 and Linux ARM64 musl (container), and on Linux x86-64 musl under emulation; native x86-64 hardware and a full Alpine install via the provisioner remain unproven. |
-| External consumers | Agentctl/Intercom peers were not exercised in this audit. Preserve local receipt/environment-scrubbing fixtures; integration needs the relevant checkout/authorized host. |
+| External consumers | Agentctl peers were not exercised in this audit. Preserve local receipt/environment-scrubbing fixtures; integration needs the relevant checkout/authorized host. Agent mail is now the supported cross-host transport. |
 | Provider retirement | Go Spark, Muse and Devin equivalents remain unqualified. DeepSeek/Codex success cannot clear them. |
 
 Update a gate with exact revision, command, result and remaining limit. Do not repeat unchanged failures or broaden unrelated suites. Follow [development checks](development.md) and the affected contract tests.
@@ -330,7 +328,7 @@ Update a gate with exact revision, command, result and remaining limit. Do not r
 
 A **go** recommendation requires lifecycle, isolation, exact-route task quality and platform evidence for its scope. A **limited-go** names excluded routes/capabilities/platforms. A **no-go** records the concrete defect or unacceptable implementation cost and preserves the neutral core and reproduction. Stop expanding the project merely to make FX win.
 
-Provider economics, native harness policy, Intercom enrollment and real-home configuration remain outside this documentation change. Whole-distribution removal, broad renaming and deployment are distinct migrations. Use the [dated audit](verification/fx-subagent-parity-audit-2026-11-19.md), [bridge contract](../tools/pi-subagent-bridge/README.md) and pinned source when upstream behavior is uncertain.
+Provider economics, native harness policy, agent mail enrollment and real-home configuration remain outside this documentation change. Whole-distribution removal, broad renaming and deployment are distinct migrations. Use the [dated audit](verification/fx-subagent-parity-audit-2026-11-19.md), [bridge contract](../tools/pi-subagent-bridge/README.md) and pinned source when upstream behavior is uncertain.
 
 ## Later
 

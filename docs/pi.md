@@ -9,42 +9,35 @@ Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits 
 
 ## Pinned, npm-free Pi runtime
 
-Pi 1.5.0, its SDK, `pi-subagents` and `agent-intercom-pi` are built with their transitive dependencies by [`pi-build`](https://github.com/joshuarli/pi-build). That repository owns source snapshots, patches, locks, provenance and archives. [`tools/pi/runtime.pin.json`](../tools/pi/runtime.pin.json) selects the release URL, builder revision, profile, version, provenance digest, and each target archive's name, SHA-256 and size. GitHub's "latest" release flag does not select it. Supported platforms are macOS ARM64, Linux x64 and Linux ARM64, including Linux musl. The tracked settings seed `lastChangelogVersion` from the checked-in pin, so interactive startup does not rewrite the linked file; `dotfiles/pi-test.py` enforces the match, and a pin bump updates both in the same commit.
+Pi 1.5.0, its SDK and `pi-subagents` are built with their transitive dependencies by [`pi-build`](https://github.com/joshuarli/pi-build). That repository owns source snapshots, patches, locks, provenance and archives. [`tools/pi/runtime.pin.json`](../tools/pi/runtime.pin.json) selects the release URL, builder revision, profile, version, provenance digest, and each target archive's name, SHA-256 and size. GitHub's "latest" release flag does not select it. Supported platforms are macOS ARM64, Linux x64 and Linux ARM64, including Linux musl. The tracked settings seed `lastChangelogVersion` from the checked-in pin, so interactive startup does not rewrite the linked file; `dotfiles/pi-test.py` enforces the match, and a pin bump updates both in the same commit.
 
 `sh sync tools pi` verifies the pinned archive (`pi-<profile>-<version>-<rust triple>.tar.xz`) against the pin, the release `provenance.json` and `SHA256SUMS`. The cache is `${XDG_CACHE_HOME:-$HOME/.cache}/usr/pi-releases`. Verified generations live under `${XDG_DATA_HOME:-$HOME/.local/share}/pi-runtime/releases/<sha256>`; an atomic `pi-runtime/current` symlink selects the closure shared by the launcher and bridge. An unchanged valid installation makes no network request. Earlier generations remain available for rollback; nothing prunes them. A recognized previous runtime at `${XDG_DATA_HOME:-$HOME/.local/share}/pi` is preserved until explicit removal or managed uninstall.
 
 Pi setup and bridge registration do not invoke npm, npx, or `pi install/update`. `/pi-update` is the explicit maintainer update workflow.
 
-Pi's launcher loads `pi-subagents` and `agent-intercom-pi` from the installed local directory. Intercom's broker launches natively (compiled JavaScript under `headless-usr`, the bundled TypeScript loader under `full`), with automatic model wakeups disabled by default (`inboundTrigger: "never"`). Interactive Pi can communicate with compatible peers; the Claude/Codex/OpenCode intercom companions are installed by `sh sync` alongside this runtime (see [Intercom companions](#intercom-companions-claude-codex-opencode)). Scoped SDK children intentionally do not inherit intercom capabilities.
+Pi's launcher loads `pi-subagents` from the installed local directory. Cross-host coordination is [agent mail](mail.md), which `sh sync` registers as the `agent-mail` MCP server for Pi together with the other harnesses; Pi's own extension set carries no messaging transport. Scoped SDK children do not load the mail MCP server.
 
 The committed pin selects the `headless-usr` profile. To select another reviewed release (for example the `full` profile or a newer headless build), set `USR_PI_RUNTIME_PIN` to the absolute path of its pin file before running `sh sync tools pi`; a reviewed `full` pin can be taken from Git history. A missing selected pin fails installation without falling back. Both profiles share one runtime selection and the same bridge dependency link. Reverting a pin reuses its retained verified generation without downloading it.
 
-The `headless-usr` profile precompiles bundled extensions and the Intercom broker. It omits maps, SDK declarations, `tsx`, esbuild, and AWS/Smithy. Bedrock requests fail with an explicit unsupported-profile error. Docs, examples, images, the interactive CLI, and OpenCode Go's existing protocols remain available. Sync migrates its managed broker arguments in either direction and preserves custom broker commands.
+The `headless-usr` profile precompiles bundled extensions. It omits maps, SDK declarations, `tsx`, esbuild, and AWS/Smithy. Bedrock requests fail with an explicit unsupported-profile error. Docs, examples, images, the interactive CLI, and OpenCode Go's existing protocols remain available.
 
-Sync records `usrBrokerProfile` when it manages the broker configuration. This field distinguishes its native JavaScript launch from an explicit custom `node` command with empty arguments. Custom commands and their arguments remain under your control.
-
-**Changes to the Pi installation go through `pi-build`, never local edits.** If the Pi runtime or a bundled extension (pi-subagents, agent-intercom-pi) needs a change, it is made in [`pi-build`](https://github.com/joshuarli/pi-build) as a snapshot update or local patch, released there, and adopted in `usr` through a reviewed release pin. Do not hand-patch the installed closure under `~/.pi/agent` or the install prefix, drop extra extensions into it, or fork its dependencies locally. Tracked first-party configuration (bridge, profiles, settings) lives in `usr` and is changed there; it never requires touching the runtime.
+**Changes to the Pi installation go through `pi-build`, never local edits.** If the Pi runtime or a bundled extension (pi-subagents) needs a change, it is made in [`pi-build`](https://github.com/joshuarli/pi-build) as a snapshot update or local patch, released there, and adopted in `usr` through a reviewed release pin. Do not hand-patch the installed closure under `~/.pi/agent` or the install prefix, drop extra extensions into it, or fork its dependencies locally. Tracked first-party configuration (bridge, profiles, settings) lives in `usr` and is changed there; it never requires touching the runtime.
 
 The first-party bridge, harness configuration, the consumer pin, installation and registration remain in `usr`. The [Pi build campaign](roadmap.md#campaign-pi-build) tracks the remaining headless-profile work.
 
 **Scope:** unrelated `usr` tools may still install or update themselves with npm. This guarantee is about the Pi executable, SDK, bridge dependencies, and Pi extension setup, not every tool in full `sh sync`.
 
-## Intercom companions (Claude, Codex, OpenCode)
+## Retired Intercom companion installs
 
-The same pinned [`pi-build`](https://github.com/joshuarli/pi-build) release carries the Claude, Codex and OpenCode intercom adapters as separate `.tgz` archives beside the Pi runtime. [`tools/pi/runtime.pin.json`](../tools/pi/runtime.pin.json) owns their names and versions. `sh sync` installs them into `${XDG_DATA_HOME:-$HOME/.local/share}/agent-intercom/<name>` after verifying the archive's pinned SHA-256, size and provenance. For an unchanged pin, it compares the installed file inventory and makes no network request when it matches. Companion registration preserves foreign entries:
-
-- **Claude Code**: `claude-intercom` is registered in `~/.claude.json` through the `claude-intercom-mcp` launcher. Sync migrates the previous direct Node registration; a foreign entry under that name is never adopted, overwritten or removed. The launcher can use the private [tailnet attach profile](intercom-tailnet.md#attach-an-existing-claude-code-session) on reconnect.
-- **Codex**: the tracked `[mcp_servers.codex-intercom]` entry in `~/.codex/config.toml` invokes the `codex-intercom-mcp` shim by name, mirroring the Pi bridge entry.
-- **OpenCode**: loaded, not registered — OpenCode 2 discovers the tracked [`~/.config/opencode/plugins/agent-intercom.js`](../dotfiles/base/.config/opencode/plugins/agent-intercom.js) at startup, and that wrapper imports the installed companion's v2 plugin (`dist/plugin-v2.mjs`). pi-build pins the companion to upstream PR [`dataforxyz/agent-intercom-opencode#9`](https://github.com/dataforxyz/agent-intercom-opencode/pull/9) (`refs/pull/9/head`), which bridges the shared Intercom runtime onto the OpenCode v2 plugin API; the v1 entrypoint stays in the package. The companion ships `@opencode-ai/plugin` and the shared `@dataforxyz/agent-intercom-core` vendored, so loading it needs no npm. If the companion is missing, OpenCode fails to load the wrapper and logs the expected path; `sh sync` installs it. Sync still removes any owned `plugins` registration written by earlier builds.
-
-Shims for the companions' command-line tools (`claude-intercom-mcp`, `claude-intercom-worker`, `cci`, `ccim`, `codex-intercom-mcp`, `codex-intercom-bridge`, `coi`) live in `~/.local/bin`. Installation never invokes npm. The adapters share a broker spawned on demand. Scoped SDK children do not load Intercom. Companion upgrades and uninstall have [file ownership gaps](sync.md#safe-uninstall-provenance); foreign MCP entry protection does not protect the contents of an install tree. The tracked OpenCode wrapper is removed with its layer link.
-
-For explicitly enrolled top-level coordinators on different hosts, the
-[`intercom-tailnet` launcher](intercom-tailnet.md) configures one private tailnet
-hub and per-session credentials. It requires a supporting reviewed `pi-build`
-release and does not change the pin. Scoped bridge workers remain outside
-Intercom; their process environments exclude coordinator credentials and
-transport settings. Two-host harness acceptance remains a separate live check.
+Earlier releases pinned Claude, Codex and OpenCode Intercom adapters beside the Pi
+runtime and installed them under `${XDG_DATA_HOME:-$HOME/.local/share}/agent-intercom`.
+USR-160 replaced them with [agent mail](mail.md). The pin no longer carries the
+companions, the Pi launcher loads no Intercom extension, and `sh sync` (and
+`sh sync uninstall`) removes the retired launchers in `~/.local/bin`,
+the install trees, the `claude-intercom` MCP entry, `~/.pi/agent/intercom`, and an
+owned OpenCode `plugins` registration. Unrecognized files in those locations are
+preserved and reported. The `agent-mail` registration replaces them; see
+[harness registration](mail.md#harness-registration).
 
 ## Pinned models
 
@@ -58,7 +51,7 @@ Pi parent session defaults are authored in [`tools/policy/templates/pi-settings.
 
 ## Install
 
-Run `sh sync plan`, `sh sync`, and `sh sync doctor` from the `usr` checkout. The default tool set includes Node.js and the harnesses enabled in [`harnesses.json`](../harnesses.json); Command Code is currently disabled. The bridge's pinned Pi SDK and pi-subagents dependencies are symlinked from the SHA-256-verified local Pi runtime into `tools/pi-subagent-bridge`, and its MCP entry is registered for Claude and Pi; Codex uses its tracked MCP entry. The intercom companions install alongside and register Claude (`~/.claude.json`) and Codex (tracked `codex-intercom` entry); OpenCode loads its adapter through the tracked plugins-dir wrapper instead of a config entry (sync removes owned OpenCode `plugins` registrations left by earlier builds). OpenCode never registers the bridge (see `orchestrate`); sync removes an owned OpenCode registration. Sync migrates recognized legacy `usr-opencode-worker` registrations on the Claude and Pi paths without disturbing unrelated MCP connections.
+Run `sh sync plan`, `sh sync`, and `sh sync doctor` from the `usr` checkout. The default tool set includes Node.js and the harnesses enabled in [`harnesses.json`](../harnesses.json); Command Code is currently disabled. The bridge's pinned Pi SDK and pi-subagents dependencies are symlinked from the SHA-256-verified local Pi runtime into `tools/pi-subagent-bridge`, and its MCP entry is registered for Claude and Pi; Codex uses its tracked MCP entry. The `mail-mcp` task registers the `agent-mail` MCP server for Claude (`~/.claude.json`) and Pi (`~/.pi/agent/mcp.json`); Codex and OpenCode read their tracked entries, and the tracked Claude hooks call `agent-mail hook` ([details](mail.md#harness-registration)). OpenCode never registers the bridge (see `orchestrate`); sync removes an owned OpenCode registration. Sync migrates recognized legacy `usr-opencode-worker` registrations on the Claude and Pi paths without disturbing unrelated MCP connections.
 
 Pi authenticates only to OpenCode Go using the existing OpenCode login. `sh sync` seeds this automatically: the `pi-auth` task ensures `~/.pi/agent/auth.json` carries the `opencode-go` entry below. Tokens are never copied or stored — the key is a runtime command — and existing entries (a user-customised `opencode-go` or other providers such as Devin) are preserved. `sh sync uninstall` leaves the credential file untouched. In the **untracked and private** `~/.pi/agent/auth.json`:
 

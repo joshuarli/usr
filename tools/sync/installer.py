@@ -2176,7 +2176,6 @@ class Installer:
                 self.own_missing_dirs(cache.parent)
                 self.fetch_msg(f"Installing Pi runtime {entry['archive']} from {pin['release_url']} ...")
                 pi_release.install(self.pi_root, pin, key, cache)
-            pi_offline.configure_intercom(self.home, self.pi_root / "current", pin["profile"])
         except URLError as exc:
             source = pin["release_url"] if pin is not None else str(pin_path or pi_release.PIN)
             self.skip("pi", f"cannot download the pinned Pi release from {source} "
@@ -2196,7 +2195,7 @@ class Installer:
         self.link_symlink(launcher, target)
         self.write_state("pi", wanted)
         self.changed = True
-        self.ok("Installed Pi CLI, SDK, subagents and intercom from the pinned release (no npm)")
+        self.ok("Installed Pi CLI, SDK and subagents from the pinned release (no npm)")
         if pi_offline.is_legacy_runtime(self.pi_legacy_root):
             self.warn(f"Previous vendored Pi runtime kept at {self.pi_legacy_root}; "
                       "remove it once the release runtime is confirmed (sync uninstall also removes it)")

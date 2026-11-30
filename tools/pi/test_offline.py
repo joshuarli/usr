@@ -49,41 +49,6 @@ class OfflineTests(unittest.TestCase):
         receipt=json.loads((self.root/pi_release.RECEIPT).read_text())
         self.assertEqual((receipt["pin"],receipt["target"]),(self.pin,self.key))
 
-    def test_local_broker_and_no_auto_wakeup(self):
-        self.assertTrue(pi_offline.configure_intercom(self.home,self.root,self.profile))
-        self.assertFalse(pi_offline.configure_intercom(self.home,self.root,self.profile))
-        cfg=json.loads((self.home/".pi/agent/intercom/config.json").read_text())
-        self.assertEqual(cfg["brokerCommand"],"node")
-        self.assertEqual(cfg["inboundTrigger"],"never")
-        self.assertEqual(cfg.get("usrBrokerProfile"),self.profile)
-        if self.profile == "headless-usr":
-            self.assertEqual(cfg["brokerArgs"],[])
-        else:
-            self.assertTrue(Path(cfg["brokerArgs"][-1]).is_file())
-        self.assertNotIn("npx",json.dumps(cfg))
-
-    def test_broker_loader_moves_off_the_vendored_prefix_but_custom_args_stay(self):
-        config=self.home/".pi/agent/intercom/config.json"
-        original=config.read_bytes() if config.exists() else None
-        try:
-            legacy=pi_offline.legacy_dir(self.home)/"node_modules/tsx/dist/loader.mjs"
-            config.parent.mkdir(parents=True,exist_ok=True)
-            config.write_text(json.dumps({"brokerCommand":"node","brokerArgs":["--import",str(legacy)],"confirmSend":False}))
-            self.assertTrue(pi_offline.configure_intercom(self.home,self.root,self.profile))
-            cfg=json.loads(config.read_text())
-            if self.profile == "headless-usr":
-                self.assertEqual(cfg["brokerArgs"],[])
-                self.assertEqual(cfg.get("usrBrokerProfile"),"headless-usr")
-            else:
-                self.assertEqual(cfg["brokerArgs"],["--import",str(self.root/"node_modules/tsx/dist/loader.mjs")])
-            self.assertFalse(cfg["confirmSend"])
-            config.write_text(json.dumps({"brokerCommand":"node","brokerArgs":["--import","/opt/custom.mjs"]}))
-            pi_offline.configure_intercom(self.home,self.root,self.profile)
-            self.assertEqual(json.loads(config.read_text())["brokerArgs"],["--import","/opt/custom.mjs"])
-        finally:
-            if original is None: config.unlink(missing_ok=True)
-            else: config.write_bytes(original)
-
     def test_bridge_single_closure_and_foreign_preservation(self):
         legacy=self.home/"legacy-pi"
         project=self.home/"project/tools/pi-subagent-bridge"
@@ -158,7 +123,7 @@ class OfflineTests(unittest.TestCase):
             self.assertIn("1.5.0", p.stdout)
             self.assertFalse(marker.exists(), "Pi launcher invoked npm")
 
-    def test_bundled_cli_and_intercom_extension_import_without_npm(self):
+    def test_bundled_cli_and_subagent_extension_import_without_npm(self):
         node=shutil.which("node")
         if not node:self.skipTest("Node not available")
         version=subprocess.check_output([node,"-p","process.versions.node"],text=True)
@@ -169,16 +134,16 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(p.returncode,0,p.stdout+p.stderr)
         self.assertIn("1.5.0",p.stdout)
         if self.profile == "headless-usr":
-            extension=self.root/"node_modules/@dataforxyz/agent-intercom-pi/index.js"
+            extension=self.root/"node_modules/pi-subagents/index.js"
             command=[node,"--input-type=module","-e"]
         else:
             loader=self.root/"node_modules/tsx/dist/loader.mjs"
-            extension=self.root/"node_modules/@dataforxyz/agent-intercom-pi/index.ts"
+            extension=self.root/"node_modules/pi-subagents/index.ts"
             command=[node,"--import",str(loader),"--input-type=module","-e"]
-        code=f"await import({json.dumps(extension.as_uri())});console.log('intercom-ok')"
+        code=f"await import({json.dumps(extension.as_uri())});console.log('extension-ok')"
         p=subprocess.run([*command,code],cwd=self.root,env=env,capture_output=True,text=True,timeout=25)
         self.assertEqual(p.returncode,0,p.stdout+p.stderr)
-        self.assertIn("intercom-ok",p.stdout)
+        self.assertIn("extension-ok",p.stdout)
 
     def test_real_muse_msp_host_opens_scoped_workspace_before_turn(self):
         if not shutil.which("muse"): self.skipTest("Separately installed Muse executable unavailable; live host bootstrap unverified")
@@ -215,7 +180,7 @@ class OfflineTests(unittest.TestCase):
             self.assertEqual(p.returncode, 64)
             self.assertIn("/pi-update", p.stderr)
 
-    def test_sdk_resolves_and_initializes_both_extensions_offline(self):
+    def test_sdk_resolves_and_initializes_its_extensions_offline(self):
         node = shutil.which("node")
         if not node:
             self.skipTest("Node not available")
@@ -233,7 +198,7 @@ class OfflineTests(unittest.TestCase):
         p = subprocess.run(command, cwd=self.root, env=env, capture_output=True,
                            text=True, timeout=35)
         self.assertEqual(p.returncode, 0, p.stdout+p.stderr)
-        self.assertIn("ok: Pi SDK bound subagents, intercom, and Muse", p.stdout)
+        self.assertIn("ok: Pi SDK bound subagents and Muse", p.stdout)
 
     def test_opencode_go_protocols_and_bedrock_rejection(self):
         node = shutil.which("node")

@@ -29,9 +29,6 @@ process.env.HOME = agentDir;
 process.env.XDG_DATA_HOME = join(agentDir, ".local", "share");
 process.env.XDG_CONFIG_HOME = join(agentDir, ".config");
 process.env.PI_CODING_AGENT_DIR = join(agentDir, ".pi", "agent");
-const intercomConfig = join(process.env.PI_CODING_AGENT_DIR, "intercom");
-mkdirSync(intercomConfig, { recursive: true });
-writeFileSync(join(intercomConfig, "config.json"), JSON.stringify({ enabled: false, confirmSend: true, inboundTrigger: "never" }));
 for (const name of ["PI_SUBAGENT_CHILD", "USR_SCOPED_WORKER", "USR_REQUIRED_CHILD_EXTENSIONS_JSON"]) delete process.env[name];
 process.env.PI_OFFLINE = "1";
 process.env.PI_SKIP_VERSION_CHECK = "1";
@@ -57,7 +54,6 @@ const loader = new DefaultResourceLoader({
   noContextFiles: true,
   additionalExtensionPaths: [
     extensionPath("pi-subagents"),
-    extensionPath("@dataforxyz/agent-intercom-pi"),
     extensionPath("pi-muse-subscription"),
   ],
 });
@@ -66,7 +62,7 @@ try {
   await loader.reload();
   const { errors, extensions } = loader.getExtensions();
   if (errors.length) throw new Error("Pi extension initialization failed: " + errors.map(e => String(e.path) + ": " + String(e.error)).join("; "));
-  if (extensions.length !== 3) throw new Error("Expected subagents, intercom, and Muse extensions");
+  if (extensions.length !== 2) throw new Error("Expected the subagents and Muse extensions");
   const created = await createAgentSession({
     cwd,
     agentDir: getAgentDir(),
@@ -78,8 +74,6 @@ try {
   });
   session = created.session;
   await session.bindExtensions({});
-  if (!session.getAllTools().some(tool => tool.name === "intercom_send"))
-    throw new Error("Intercom tools did not bind to the real SDK");
   const museModels = modelRuntime.getAllModels("muse-sdk");
   if (!museModels.some(model => model.id === "muse-spark-1.3") || !modelRuntime.hasConfiguredAuth("muse-sdk"))
     throw new Error("Muse provider did not register its bundled model catalog during extension binding");
@@ -89,7 +83,7 @@ try {
     throw new Error("Bundled Muse catalog lacks muse-ember-1.0");
   for (const name of ["npm", "npx"])
     if (existsSync(join(agentDir, name + ".called"))) throw new Error("Runtime invoked " + name);
-  console.log("ok: Pi SDK bound subagents, intercom, and Muse; " +
+  console.log("ok: Pi SDK bound subagents and Muse; " +
     "offline catalog policy and pinned Muse models verified" +
     "; npm and npx were unused");
 } finally {

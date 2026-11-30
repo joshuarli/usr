@@ -77,7 +77,7 @@ try {
     }] });
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
-  assert.equal(loader.getExtensions().extensions.length, 2, "Scoped SDK fixture must load only subagents and its RPC adapter, without intercom");
+  assert.equal(loader.getExtensions().extensions.length, 2, "Scoped SDK fixture must load only subagents and its RPC adapter");
   ({ session } = await createAgentSession({ cwd, agentDir, modelRuntime, model: modelRuntime.getModel('opencode-go', 'deepseek-v4.1-flash'),
     thinkingLevel: 'high', settingsManager, sessionManager: SessionManager.create(cwd, join(root, 'sessions')), resourceLoader: loader, noTools: 'builtin' }));
   await session.bindExtensions({});

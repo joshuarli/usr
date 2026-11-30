@@ -21,28 +21,5 @@
       "sha256": "40465a3b5e210aa25870de5386870da83451a1bd9298aa46ad222d8cc41e9865",
       "bytes": 12794856
     }
-  },
-  "companions": {
-    "agent-intercom-claude": {
-      "archive": "agent-intercom-claude-0.10.0.tgz",
-      "bytes": 152975,
-      "sha256": "1f4919bdf7ec3340cb77d6e9f31a73cefb7410ff124dbbb8a62c45b987d171a1",
-      "source_sha": "134baec78523d2a648a35506694455bb1c56104f",
-      "version": "0.10.0"
-    },
-    "agent-intercom-codex": {
-      "archive": "agent-intercom-codex-0.10.0.tgz",
-      "bytes": 156554,
-      "sha256": "96cf56a14cdfcdb07692607d6c3523acfd97fc147682da86bec925f8542d96d6",
-      "source_sha": "dd7182cb4fab2df0dfadaec65cf9d65b8713455a",
-      "version": "0.10.0"
-    },
-    "agent-intercom-opencode": {
-      "archive": "agent-intercom-opencode-0.10.0.tgz",
-      "bytes": 10826952,
-      "sha256": "9af3529e1145de7b8da52f4ac438864bd2892750a0face4ed647cd25891d3052",
-      "source_sha": "163df7659c051b8e2dc0eeca4bddd510822a286c",
-      "version": "0.10.0"
-    }
   }
 }

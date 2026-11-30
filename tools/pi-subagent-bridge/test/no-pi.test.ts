@@ -29,15 +29,14 @@ runpy.run_path(sys.argv[0], run_name="__main__")
       execFileSync("python3", ["-I", "-c", guardedInstaller, join(root, "tools/sync/claude-worker.py"), action, "--core"], { env: installerEnv })
     }
     assert.equal(JSON.parse(readFileSync(join(home, ".claude.json"), "utf8")).mcpServers.foreign.command, "preserve")
-    const piHome = join(root, "pi-home"), piConfig = join(piHome, ".pi/agent/mcp.json"), companion = join(piHome, ".pi/agent/intercom/config.json")
-    mkdirSync(join(piHome, ".pi/agent/intercom"), { recursive: true })
+    const piHome = join(root, "pi-home"), piConfig = join(piHome, ".pi/agent/mcp.json"), sentinel = join(piHome, ".pi/agent/sentinel.json")
     writeFileSync(piConfig, JSON.stringify({ mcpServers: { foreign: { command: "preserve" } } }))
-    writeFileSync(companion, "preserve companion")
+    writeFileSync(sentinel, "preserve sentinel")
     for (const action of ["install", "install", "check"]) {
       execFileSync("python3", ["-I", "-c", guardedInstaller, join(root, "tools/sync/pi-worker.py"), action, "--core"], { env: { ...installerEnv, HOME: piHome } })
     }
     assert.equal(JSON.parse(readFileSync(piConfig, "utf8")).mcpServers.foreign.command, "preserve")
-    assert.equal(readFileSync(companion, "utf8"), "preserve companion")
+    assert.equal(readFileSync(sentinel, "utf8"), "preserve sentinel")
 
     const hook = join(root, "trap.mjs")
     writeFileSync(hook, `

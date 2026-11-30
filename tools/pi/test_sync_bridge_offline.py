@@ -158,33 +158,24 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                 self.assertNotIn("usr-opencode-worker", opencode_servers)
                 self.assertEqual({"type": "local", "command": ["node", "other.js"]},
                                  opencode_servers.get("unrelated"))
-                intercom = json.loads((home / ".pi/agent/intercom/config.json").read_text())
-                self.assertEqual(intercom["inboundTrigger"], "never")
-                self.assertEqual(intercom["brokerCommand"], "node")
-                companions = home / ".local/share/agent-intercom"
-                self.assertTrue((companions / "agent-intercom-claude/dist/claude-server.mjs").is_file())
-                self.assertTrue((companions / "agent-intercom-codex/dist/codex-server.mjs").is_file())
-                self.assertTrue((companions / "agent-intercom-opencode/dist/plugin.mjs").is_file())
-                self.assertTrue((companions / "agent-intercom-opencode/dist/plugin-v2.mjs").is_file())
-                self.assertTrue((companions / "agent-intercom-opencode/node_modules/@opencode-ai/plugin/dist/index.js").is_file())
-                self.assertTrue((companions / "agent-intercom-opencode/node_modules/@dataforxyz/agent-intercom-core/dist/index.js").is_file())
-                shim = bindir / "claude-intercom-mcp"
-                self.assertTrue(shim.is_file() and os.access(shim, os.X_OK))
-                shim = bindir / "codex-intercom-mcp"
-                self.assertTrue(shim.is_file() and os.access(shim, os.X_OK))
                 claude = json.loads((home / ".claude.json").read_text())
-                self.assertIn("claude-intercom", claude.get("mcpServers", {}))
+                self.assertEqual(claude.get("mcpServers", {}).get("agent-mail"),
+                                 {"type": "stdio", "command": "agent-mail", "args": ["mcp"]})
+                pi_mail = json.loads((home / ".pi/agent/mcp.json").read_text())
+                self.assertEqual(pi_mail.get("mcpServers", {}).get("agent-mail"),
+                                 {"command": "agent-mail", "args": ["mcp"]})
+                self.assertFalse((home / ".pi/agent/intercom").exists())
+                self.assertFalse((home / ".local/share/agent-intercom").exists())
+                for retired in ("claude-intercom-mcp", "codex-intercom-mcp"):
+                    self.assertFalse((bindir / retired).exists())
                 codex_config = (home / ".codex/config.toml").read_text()
-                self.assertIn("[mcp_servers.codex-intercom]", codex_config)
-                # OpenCode loads the companion through the tracked plugins-dir
-                # wrapper linked by the links layer; sync writes no config entry.
+                self.assertIn("[mcp_servers.agent-mail]", codex_config)
+                self.assertNotIn("codex-intercom", codex_config)
                 opencode_data = json.loads(config.read_text())
                 self.assertNotIn("plugin", opencode_data)
-                self.assertFalse((home / ".offline-opencode/opencode/tui.json").exists())
-                wrapper = home / ".config/opencode/plugins/agent-intercom.js"
-                self.assertTrue(wrapper.is_symlink())
-                self.assertEqual(wrapper.resolve(),
-                                 (ROOT / "dotfiles/base/.config/opencode/plugins/agent-intercom.js").resolve())
+                self.assertEqual(opencode_data["mcp"]["servers"]["agent-mail"],
+                                 {"type": "local", "command": ["agent-mail", "mcp"]})
+                self.assertFalse((config.parent / "plugins").exists())
                 proc = subprocess.run([str(pi), "--version"],
                                       cwd=base, env=env,
                                       capture_output=True, text=True, timeout=30)

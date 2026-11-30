@@ -59,8 +59,8 @@ CPUSLOT = Area("`cpu-slot`")
 ALPINE = Area("Alpine provisioner (`host/alpine`)", "run `sh host/alpine/tests/vm.sh` for behavior changes")
 PI_AUTH = Area("`sync` Pi auth wiring")
 PI_BRIDGE_INSTALL = Area("Pi bridge installation or MCP registration")
-COMPANIONS = Area("Intercom companion installation or MCP/plugin registration")
-INTERCOM_TAILNET = Area("Tailnet Intercom coordinator launcher")
+MAIL_CLIENT = Area("Agent mail hub, clients, and hooks")
+MAIL = Area("agent-mail MCP registration or Intercom retirement")
 BRIDGE = Area("`tools/pi-subagent-bridge`", "run `./dev-install.sh` once first")
 PI_PROFILE = Area("Pi profile and extensions")
 DAG = Area("`sync` DAG/bootstrap")
@@ -133,13 +133,13 @@ REGISTRY: tuple[Check, ...] = (
     Check("claude-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/claude-worker-test.py"), ("tools/sync/claude-worker.py", "tools/sync/claude-worker-test.py")),
     Check("pi-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/pi-worker-test.py"), ("tools/sync/pi-worker.py", "tools/sync/pi-worker-test.py")),
     Check("opencode-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/opencode-worker-test.py"), ("tools/sync/opencode-worker.py", "tools/sync/opencode-worker-test.py")),
-    Check("companions", (COMPANIONS,), py("tools/sync/test_companions.py"),
-          (*HARNESS_SWITCHES, "tools/sync/companions.py", "tools/sync/claude_inbox.js", "tools/sync/test_companions.py", "tools/sync/pi_release.py",
-           "tools/sync/pi_offline.py", "tools/pi/runtime.pin.json"), tmpdir=True),
-    Check("intercom-tailnet", (INTERCOM_TAILNET,), py("tools/intercom-tailnet/test_intercom_tailnet.py"),
-          ("tools/intercom-tailnet/", "dotfiles/base/.local/bin/intercom-tailnet", "dotfiles/base/.codex/config.toml",
-           "tools/sync/companions.py", "tools/sync/pi_release.py", "tools/sync/pi_offline.py")),
-    Check("worker-env", (INTERCOM_TAILNET, BRIDGE), ("node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/worker-env.test.ts"),
+    Check("mail", (MAIL_CLIENT,), ("python3", "-m", "unittest", "discover", "-s", "tools/mail"),
+          ("tools/mail/", "dotfiles/base/.local/bin/agent-mail", "docs/mail.md"), tmpdir=True),
+    Check("mail-mcp", (MAIL,), py("tools/sync/test_mail_mcp.py"),
+          (*HARNESS_SWITCHES, "tools/sync/mail_mcp.py", "tools/sync/test_mail_mcp.py", "tools/sync/main.py",
+           "tools/sync/uninstall.py", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml",
+           "dotfiles/base/.config/opencode/opencode.json", "dotfiles/doctor"), tmpdir=True),
+    Check("worker-env", (BRIDGE,), ("node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/worker-env.test.ts"),
           ("tools/pi-subagent-bridge/src/worker-env.ts", "tools/pi-subagent-bridge/src/pi-port.ts", "tools/pi-subagent-bridge/src/sdk-worker.ts",
            "tools/pi-subagent-bridge/src/codex.ts", "tools/pi-subagent-bridge/src/command.ts",
            "tools/pi-subagent-bridge/test/worker-env.test.ts"), needs=("node",)),
@@ -272,7 +272,7 @@ REGISTRY: tuple[Check, ...] = (
 )
 
 SUITE: tuple[str, ...] = (
-    "macos-sync", "claude-worker", "pi-worker", "companions", "sync-dag", "sync-main", "pi-extensions", "sync-links",
+    "macos-sync", "claude-worker", "pi-worker", "mail", "mail-mcp", "sync-dag", "sync-main", "pi-extensions", "sync-links",
     "uninstall", "kache", "installer", "ffmpeg-runtime", "bootstrap", "sync-integration", "doctor",
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
     "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "sbx",

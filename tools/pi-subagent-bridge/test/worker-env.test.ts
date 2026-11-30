@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
-import { stripIntercomEnvironment, workerEnvironment, contributorAllowed, contributorModel } from "../src/worker-env.ts"
+import { workerEnvironment, contributorAllowed, contributorModel } from "../src/worker-env.ts"
 import { startCodex } from "../src/codex.ts"
 import { startCommand } from "./harness-fixtures.ts"
 import { ADMITTING_PARENT_ENV, admittingParentFrom } from "../src/session.ts"
@@ -12,13 +12,7 @@ import { ADMITTING_PARENT_ENV, admittingParentFrom } from "../src/session.ts"
 test("a scoped worker process receives provider settings but no coordinator authority", () => {
   const parent = {
     ...process.env,
-    AGENT_INTERCOM_REMOTE_ENDPOINT: "tcp://100.64.0.1:47831",
-    AGENT_INTERCOM_REMOTE_LISTEN: "tcp://100.64.0.2:47831",
-    AGENT_INTERCOM_ACCESS_CREDENTIAL_PATH: "/private/coordinator.json",
-    AGENT_INTERCOM_REMOTE_ACCESS_CREDENTIAL_PATH: "/private/legacy.json",
-    AGENT_INTERCOM_BOSS_RUN_ID: "coordinator",
-    AGENT_INTERCOM_FUTURE_AUTHORITY: "must-also-be-removed",
-    PI_INTERCOM_TCP: "1",
+    [ADMITTING_PARENT_ENV]: "claude:coordinator",
     PI_OFFLINE: "1",
     OPENCODE_API_KEY: "fixture-provider-key",
   }
@@ -27,11 +21,11 @@ test("a scoped worker process receives provider settings but no coordinator auth
   })
   assert.equal(child.status, 0, child.stderr)
   const received: Record<string, string> = JSON.parse(child.stdout)
-  assert.equal(Object.keys(received).some((key) => key.startsWith("AGENT_INTERCOM_") || key.startsWith("PI_INTERCOM_")), false)
+  assert.equal(Object.hasOwn(received, ADMITTING_PARENT_ENV), false)
   assert.equal(received.OPENCODE_API_KEY, "fixture-provider-key")
   assert.equal(received.PI_OFFLINE, "1")
   assert.equal(received.USR_SCOPED_WORKER, "1")
-  assert.equal(parent.AGENT_INTERCOM_ACCESS_CREDENTIAL_PATH, "/private/coordinator.json", "parent enrollment remains intact")
+  assert.equal(parent[ADMITTING_PARENT_ENV], "claude:coordinator", "parent enrollment remains intact")
 })
 
 test("a scoped worker never inherits its admitting parent's identity, so its own admissions cannot claim that lineage", () => {
@@ -42,20 +36,12 @@ test("a scoped worker never inherits its admitting parent's identity, so its own
   assert.equal(parent[ADMITTING_PARENT_ENV], "claude:coordinator")
 })
 
-test("direct SDK entry scrubs its environment before native nested children inherit it", () => {
-  const env = { AGENT_INTERCOM_REMOTE_ENDPOINT: "tcp://100.64.0.1:47831", PI_OFFLINE: "1" }
-  stripIntercomEnvironment(env)
-  assert.deepEqual(env, { PI_OFFLINE: "1" })
-})
-
 test("every CLI worker launcher actually strips coordinator authority before exec", async () => {
-  const root = mkdtempSync(join(tmpdir(), "intercom-worker-")), bin = join(root, "bin")
+  const root = mkdtempSync(join(tmpdir(), "worker-env-")), bin = join(root, "bin")
   mkdirSync(bin)
   const values = {
     PATH: bin + ":" + (process.env.PATH ?? ""),
-    AGENT_INTERCOM_REMOTE_ENDPOINT: "tcp://100.64.0.1:47831",
-    AGENT_INTERCOM_ACCESS_CREDENTIAL_PATH: "/private/coordinator.json",
-    PI_INTERCOM_TCP: "1",
+    [ADMITTING_PARENT_ENV]: "claude:coordinator",
     USR_ENV_REPORT: "",
   }
   const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]))
@@ -63,7 +49,7 @@ test("every CLI worker launcher actually strips coordinator authority before exe
     Object.assign(process.env, values)
     for (const name of ["codex", "cmd"]) {
       writeFileSync(join(bin, name), `#!${process.execPath}\n` +
-        'require("node:fs").writeFileSync(process.env.USR_ENV_REPORT, JSON.stringify(Object.fromEntries(Object.entries(process.env).filter(([key]) => key.includes("INTERCOM") || key === "USR_SCOPED_WORKER"))))\n', { mode: 0o700 })
+        `require("node:fs").writeFileSync(process.env.USR_ENV_REPORT, JSON.stringify(Object.fromEntries(Object.entries(process.env).filter(([key]) => key === ${JSON.stringify(ADMITTING_PARENT_ENV)} || key === "USR_SCOPED_WORKER"))))\n`, { mode: 0o700 })
     }
     const cases = [
       { launch: startCodex, model: "gpt-6.1-terra" },

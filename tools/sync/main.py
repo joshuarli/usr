@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BRIDGE = ROOT / "tools/sync/claude-worker.py"
 PI_BRIDGE = ROOT / "tools/sync/pi-worker.py"
 OPENCODE_BRIDGE = ROOT / "tools/sync/opencode-worker.py"
-COMPANIONS = ROOT / "tools/sync/companions.py"
+MAIL = ROOT / "tools/sync/mail_mcp.py"
 
 NODE_RUNTIME_TOOLS = frozenset({"cmd", "cf", "pi", "dsh"})
 TOOL_EXECUTABLES = {
@@ -199,13 +199,13 @@ def pi_auth_apply(ctx: Context) -> None:
     pi_auth.apply(ctx.home, ctx.env)
 
 
-def companions_status(ctx: Context) -> Probe:
-    r = command(ctx, sys.executable, "-I", str(COMPANIONS), "check", capture=True)
-    return Probe(r.returncode == 0, "companions installed" if r.returncode == 0 else (r.stderr.strip() or "companions missing"))
+def mail_status(ctx: Context) -> Probe:
+    r = command(ctx, sys.executable, "-I", str(MAIL), "check", capture=True)
+    return Probe(r.returncode == 0, "agent-mail registered" if r.returncode == 0 else (r.stderr.strip() or "agent-mail missing"))
 
 
-def companions_apply(ctx: Context) -> None:
-    required(command(ctx, sys.executable, "-I", str(COMPANIONS), "install"), "Intercom companion install")
+def mail_apply(ctx: Context) -> None:
+    required(command(ctx, sys.executable, "-I", str(MAIL), "install"), "agent-mail MCP registration")
 
 
 def mac_packages_status(ctx: Context) -> Probe:
@@ -383,9 +383,9 @@ def graph(ctx: Context, names: list[str], *, setup: bool) -> Graph:
     nodes.append(Task("opencode-mcp", ("links",),
                       lambda: opencode_bridge_status(ctx), lambda: opencode_bridge_apply(ctx),
                       lambda: opencode_bridge_status(ctx), frozenset({"opencode-config"})))
-    nodes.append(Task("companions-mcp", ("links", "tool:nodejs"),
-                      lambda: companions_status(ctx), lambda: companions_apply(ctx),
-                      lambda: companions_status(ctx), frozenset({"claude-config", "opencode-config", "pi-sdk-install"})))
+    nodes.append(Task("mail-mcp", ("links",),
+                      lambda: mail_status(ctx), lambda: mail_apply(ctx),
+                      lambda: mail_status(ctx), frozenset({"claude-config", "opencode-config", "pi-config"})))
     deps = ("links",)
     if ctx.platform == "darwin":
         deps = ("links", "host:mac-packages")
@@ -419,8 +419,8 @@ def bridge_goals(ctx: Context) -> list[str]:
             goals.append("pi-auth")
     if switches["opencode"]:
         goals.append("opencode-mcp")
-    if any(switches[name] for name in ("claude", "codex", "opencode")):
-        goals.append("companions-mcp")
+    if any(switches[name] for name in ("claude", "codex", "opencode", "pi")):
+        goals.append("mail-mcp")
     return goals
 
 
