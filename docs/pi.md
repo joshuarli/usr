@@ -78,7 +78,7 @@ This is a Git write-scope check, not an OS sandbox. Ignored paths and host-side 
 
 ## Coordinating a campaign
 
-Sessions are recorded per repository under `.work/worker-bridge/`, so a parent does not need a hand-maintained lane table. Every consumer reads them through one read-only interpretation, `inspect`: it combines the saved admission, the provider receipts (Pi child records included), the recorded process identity (start time, so a reused PID is `interrupted`), and Git facts. Inspection never saves a session, creates a directory, changes a lease, signals a process, or launches a provider. Only `worker_status` advances a session (fallbacks and releasing a terminal lease) before it inspects.
+Sessions are recorded per repository under `.work/worker-bridge/`, so a parent does not need a hand-maintained lane table. Every consumer reads them through one read-only interpretation, `inspect`: it combines the saved admission, the provider receipts (Pi child records included), the recorded process identity (start time, so a reused PID is `interrupted`), and Git facts. Inspection never saves a session, creates a directory, changes a lease, signals a process, or launches a provider. Only `worker_status` advances a session (fallbacks and releasing a terminal lease) before it inspects. `worker_status.usage` is one normalized record: measured `wall_ms`, optional token categories, a reported or estimated USD cost, `provenance`, and the untouched backend value in `native`. Missing fields are `null`, never zero, so routes remain comparable without hiding what the provider did not report.
 
 ```
 pi-subagent-bridge inspect PATH SESSION_ID

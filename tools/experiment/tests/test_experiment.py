@@ -109,6 +109,38 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(sorted((root / ".experiment/fixture/wt").iterdir()), [])
         self.assertIn("/.experiment/", (root / ".git/info/exclude").read_text())
 
+    def test_usage_record_is_preserved_per_sample_and_attempt(self):
+        root = self.repository()
+        usage = {"wall_ms": 12.5, "tokens": {"input_tokens": 3, "output_tokens": 4,
+                                             "reasoning_tokens": None, "cache_read_tokens": None,
+                                             "cache_write_tokens": None, "total_tokens": None},
+                 "cost": {"usd": 0.01, "kind": "reported"}, "provenance": "reported",
+                 "native": {"input": 3, "output": 4}}
+        (root / "eval.py").write_text(EVAL.replace('"cases": ["a", "b"]}',
+                                                   '"cases": ["a", "b"], "usage": ' + repr(usage) + '}'))
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-qm", "usage fixture")
+        self.init(root)
+        (root / "impl.txt").write_text("50")
+        result, report = self.run_experiment(root, "preserve usage")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(report["usage"]["candidate"][0], usage)
+        self.assertEqual(len(report["usage"]["accepted"]), 2)
+        status = self.status(root)
+        self.assertEqual(status["attempts"][0]["usage"]["candidate"][0], usage)
+
+    def test_invalid_usage_marks_the_attempt_invalid(self):
+        root = self.repository()
+        (root / "eval.py").write_text(EVAL.replace('"cases": ["a", "b"]}',
+                                                   '"cases": ["a", "b"], "usage": {"provenance": "guess"}}'))
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-qm", "invalid usage fixture")
+        self.init(root)
+        result, report = self.run_experiment(root, "bad usage")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(report["result"], "invalid")
+        self.assertIn("usage.provenance", report["error"])
+
     def test_worse_candidate_stays_reachable_and_is_not_accepted(self):
         root = self.repository()
         self.init(root)

@@ -5,6 +5,7 @@ import { closeSync, fstatSync, openSync, readFileSync, readSync, statSync } from
 import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { questionNotice, questionsForSession, type PendingQuestion } from "./pi-supervisor.ts"
+import { usageRecord, type UsageRecord } from "./usage-record.ts"
 import { type ModelRef } from "./bridge.ts"
 import type { CommandResult, CommandRun } from "./command.ts"
 import { inspectionChanges, inspectionGit, laneHead, outside, stateDir } from "./git.ts"
@@ -104,7 +105,7 @@ export type Observation = {
   state: string
   final_text: string | null
   error: unknown
-  usage: unknown
+  usage: UsageRecord
   pid: number | null
   last_activity_ms: number | null
   last_event: string
@@ -152,7 +153,7 @@ export type Snapshot = {
   attention: Attention
   last_assistant_text: OrUnknown<string | null>
   error: unknown
-  usage: unknown
+  usage: UsageRecord | "unknown"
   pid: OrUnknown<number>
   last_activity: OrUnknown<string>
   last_event: OrUnknown<string>
@@ -263,7 +264,7 @@ function lastToolEvent(output: string): string {
   }
   return ""
 }
-function piRun(directory: string, piId: string): { pid: number | null; output?: string; errors?: string } | null {
+function piRun(directory: string, piId: string): { pid: number | null; output?: string; errors?: string; started_at?: string } | null {
   try {
     const record: unknown = JSON.parse(readFileSync(join(directory, piId + ".pi.json"), "utf8"))
     const run = isRecord(record) && isRecord(record.run) ? record.run : null
@@ -272,12 +273,13 @@ function piRun(directory: string, piId: string): { pid: number | null; output?: 
       pid: typeof run.pid === "number" ? run.pid : null,
       ...(typeof run.output === "string" ? { output: run.output } : {}),
       ...(typeof run.errors === "string" ? { errors: run.errors } : {}),
+      ...(typeof run.started_at === "string" ? { started_at: run.started_at } : {}),
     }
   } catch { return null }
 }
 function withheld(state: string, error: string, sessionFile: string): Observation {
-  return { state, final_text: null, error, usage: null, pid: null, last_activity_ms: modifiedAt(sessionFile), last_event: "",
-    tool: null, pending_questions: [] }
+  return { state, final_text: null, error, usage: usageRecord(null, null, new Date().toISOString()), pid: null,
+    last_activity_ms: modifiedAt(sessionFile), last_event: "", tool: null, pending_questions: [] }
 }
 
 export async function observeExecution(s: Session, directory: string, deps: InspectionDeps): Promise<Observation> {
@@ -294,7 +296,8 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
     return {
       state: typeof response.state === "string" ? response.state : "unknown",
       final_text: response.last_assistant_text, error: response.error,
-      usage: { cost_reported_usd: response.cost_reported_usd, tokens: response.tokens },
+      usage: usageRecord({ cost_reported_usd: response.cost_reported_usd, tokens: response.tokens },
+        run?.started_at ?? null, new Date().toISOString()),
       pid: run?.pid ?? null,
       last_activity_ms: lastActivity([run?.output, run?.errors], sessionFile),
       last_event: run?.errors ? readTail(run.errors, PI_LOG_TAIL_BYTES).trimEnd() : "",
@@ -309,7 +312,8 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
     : response.state === "failed" ? response.result?.error ?? response.stderr : null
   if (s.cancel_requested && (state === "failed" || state === "interrupted")) { state = "cancelled"; error = null }
   return {
-    state, final_text: response.result?.finalText ?? null, error, usage: response.result?.usage ?? null,
+    state, final_text: response.result?.finalText ?? null, error,
+    usage: usageRecord(response.result?.usage ?? null, run.started_at, new Date().toISOString()),
     pid: run.pid, last_activity_ms: lastActivity([run.output, run.errors], sessionFile),
     last_event: lastToolEvent(run.output), tool: processActivity(run.pid), pending_questions: [],
   }

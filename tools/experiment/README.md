@@ -62,6 +62,20 @@ records `metric_source: "runner-wall"`. Every other reported metric must be a
 finite number. A declared case set must match exactly. A missing metric, missing
 case, non-finite number or non-zero exit is a failed evaluation, not a fast one.
 
+A report may also include `usage`, using the bridge's normalized usage record:
+
+```json
+{"wall_ms": 12.5, "tokens": {"input_tokens": 3, "output_tokens": 4, "reasoning_tokens": null,
+ "cache_read_tokens": null, "cache_write_tokens": null, "total_tokens": null},
+ "cost": {"usd": 0.01, "kind": "reported"}, "provenance": "reported", "native": {}}
+```
+
+Missing token categories, cost and wall time stay `null`; `provenance` is
+`reported`, `estimated`, `mixed` or `unknown`, and `native` preserves the
+backend value. Attempt records keep the usage of every accepted and candidate
+sample. A malformed usage object makes the attempt `invalid`; it never becomes
+a zero cost.
+
 ## What a run does
 
 1. Snapshots the working tree, including untracked files, as one commit under

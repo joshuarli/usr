@@ -351,6 +351,44 @@ def parse_report(stdout: str) -> dict[str, Any]:
     raise Invalid("evaluation output has no JSON object with metrics")
 
 
+USAGE_FIELDS = {"wall_ms", "tokens", "cost", "provenance", "native"}
+TOKEN_FIELDS = {"input_tokens", "output_tokens", "reasoning_tokens", "cache_read_tokens",
+                "cache_write_tokens", "total_tokens"}
+PROVENANCE = {"reported", "estimated", "mixed", "unknown"}
+
+
+def normalized_usage(value: object) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - USAGE_FIELDS:
+        raise Invalid("usage must be a normalized usage object or null")
+    wall = value.get("wall_ms")
+    if wall is not None and (not isinstance(wall, (int, float)) or isinstance(wall, bool) or
+                             not math.isfinite(wall) or wall < 0):
+        raise Invalid("usage.wall_ms must be a non-negative number or null")
+    tokens = value.get("tokens")
+    if tokens is not None:
+        if not isinstance(tokens, dict) or set(tokens) - TOKEN_FIELDS:
+            raise Invalid("usage.tokens must be a token object or null")
+        for name, count in tokens.items():
+            if count is not None and (not isinstance(count, (int, float)) or isinstance(count, bool) or
+                                      not math.isfinite(count) or count < 0):
+                raise Invalid("usage.tokens." + str(name) + " must be a non-negative number or null")
+    cost = value.get("cost")
+    if cost is not None:
+        if not isinstance(cost, dict) or set(cost) != {"usd", "kind"}:
+            raise Invalid("usage.cost must contain usd and kind")
+        usd = cost.get("usd")
+        if (not isinstance(usd, (int, float)) or isinstance(usd, bool) or not math.isfinite(usd) or usd < 0 or
+                cost.get("kind") not in ("reported", "estimated")):
+            raise Invalid("usage.cost is invalid")
+    provenance = value.get("provenance")
+    if provenance not in PROVENANCE:
+        raise Invalid("usage.provenance is invalid")
+    return {"wall_ms": wall, "tokens": tokens, "cost": cost, "provenance": provenance,
+            "native": value.get("native")}
+
+
 def measurement(report: dict[str, Any], definition: dict[str, Any], wall_ms: float) -> dict[str, Any]:
     values = report.get("metrics")
     if not isinstance(values, dict):
@@ -378,7 +416,7 @@ def measurement(report: dict[str, Any], definition: dict[str, Any], wall_ms: flo
         if sorted([str(item) for item in cases]) != sorted([str(item) for item in expected]):
             raise Invalid("evaluation cases differ from the fixed contract")
     return {"metrics": clean, "cases": cases, "outputs": report.get("outputs"),
-            "wall_ms": wall_ms, "metric_source": source}
+            "wall_ms": wall_ms, "metric_source": source, "usage": normalized_usage(report.get("usage"))}
 
 
 def execute_once(worktree: Path, definition: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
@@ -543,6 +581,10 @@ def execute(definition: dict[str, Any], root: Path, state_dir: Path, accepted: d
         cleanup_worktrees(root, state_dir)
 
 
+def usage_samples(samples: dict[str, Any]) -> dict[str, list[Any]]:
+    return {side: [sample.get("usage") for sample in values] for side, values in samples.items()}
+
+
 def result_record(definition: dict[str, Any], state: dict[str, Any], run_id: str, attempt: int,
                   hypothesis: str, accepted_before: str, snapshot: dict[str, Any], result: str,
                   metric: dict[str, Any], violations: list[dict[str, Any]], error: str | None,
@@ -555,6 +597,7 @@ def result_record(definition: dict[str, Any], state: dict[str, Any], run_id: str
         "error": error,
         "samples": {side: [{key: value for key, value in sample.items() if key not in ("stdout", "stderr")}
                            for sample in values] for side, values in samples.items()},
+        "usage": usage_samples(samples),
         "evidence": os.fspath(run_dir), "created_at": now(),
     }
 
@@ -578,7 +621,7 @@ def record_attempt(state: dict[str, Any], result: dict[str, Any]) -> None:
         "result": result["result"], "candidate_ref": result["candidate"]["ref"],
         "candidate_commit": result["candidate"]["commit"], "patch": result["candidate"]["patch"],
         "metric": result["metric"], "constraint_violations": result["constraint_violations"],
-        "error": result["error"], "at": result["created_at"],
+        "usage": result["usage"], "error": result["error"], "at": result["created_at"],
     })
 
 
