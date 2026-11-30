@@ -1,6 +1,6 @@
 # Copy-on-write worktrees: practical options
 
-Reviewed 2026-11-19. Keep Git's linked-worktree model and `usr`'s ownership/retirement boundary. Evaluate CoW as an optional creation/cache-seeding backend. It can reduce duplicated data; it cannot establish that an old checkout or build has stopped.
+Reviewed 2026-11-19; measured 2026-11-30. Keep Git's linked-worktree model and `usr`'s ownership/retirement boundary. The implemented allowlist seeds only explicit caches; it cannot establish that an old checkout or build has stopped.
 
 ## What is shared
 
