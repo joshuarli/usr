@@ -97,9 +97,10 @@ is cloned with APFS `clonefile` or Linux `FICLONE` and published with a
 no-replace rename after the clone is stable. When the file system cannot
 clone, the path is skipped unless `.worktreeinclude` contains
 `# worktree-copy-fallback: always` or `--copy-fallback always` is given.
-Cloned, copied, skipped and failed paths are reported on stderr; a clean
-worktree left by an interrupted creation is resumed. The hook does not run
-dependency or build setup; callers do that after the path is returned.
+Cloned and copied totals, failed paths, and skip counts by reason are
+reported on stderr, with the first three skipped paths shown per reason; a
+clean worktree left by an interrupted creation is resumed. The hook does not
+run dependency or build setup; callers do that after the path is returned.
 `worktree-retire` remains the only lifecycle owner.
 
 `sh sync tools zig` installs the newest `release-<sha>` of `laputa-systems/zig-build` for `aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, or `aarch64-unknown-linux-musl`. It verifies the release manifest and archive against `SHA256SUMS`, checks the bundled identity and compiler digest, and runs the staged compiler's version, help, and compile/run checks before selecting it. The complete tree lives at `${XDG_DATA_HOME:-$HOME/.local/share}/zig/releases/<tag>-<triple>/`; `zig/current` selects it and `~/.local/bin/zig` links through `current`, keeping the compiler and its library together. Release provenance is recorded under `${XDG_STATE_HOME:-$HOME/.local/state}/dl/zig`; verified cached releases can be selected again, and a failed validation preserves the previous selection. The installer refuses unmanaged launchers. `zig` is optional and does not join the default tool set; plan and doctor inspect it when its state record exists. Uninstall verifies the recorded installation fingerprints before removal.

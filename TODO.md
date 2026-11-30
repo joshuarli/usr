@@ -145,15 +145,6 @@ Next: 170
 - **Fix with:** A reproduced crash with a core or backtrace and the mold/clang versions
 - **Effort:** M
 
-### USR-86 · P3 · Qualify optional copy-on-write worktree and cache seeding
-
-- **Area:** Delegation
-- **Where:** docs/worktree-cow.md; dotfiles/base/.local/bin/worktree-create; dotfiles/base/.local/bin/worktree-prepare; dotfiles/base/.local/bin/worktree-retire
-- **Problem:** Native worktrees duplicate working files and per-lane build artifacts. `worktree-prepare` now implements an explicit `.worktreeinclude` allowlist with CoW clones, no-replace publication and recoverable interruption, but no usr-native APFS or Linux-musl measurements establish whether the seeding saves enough disk or time to justify its cost. Current CoW wrappers still add metadata, template or mount lifecycle risks.
-- **Recommendation:** Run the bounded comparison in docs/worktree-cow.md: native Git, the implemented allowlisted quiescent cache reflinks and one add-only adapter on APFS plus native Linux Btrfs/XFS, with ext4 fallback. Measure post-build physical disk delta and responsiveness; require correct Git isolation and no silent full cache copies. Keep usr as the sole lifecycle owner and adopt only demonstrated improvements.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-87 · P3 · FX ACP worker has no live-inference proof on the intended Go DeepSeek route
 
 - **Area:** Delegation

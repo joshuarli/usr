@@ -124,10 +124,12 @@ seeding unless the policy or caller explicitly accepts a full copy.
 
 For a dedicated Linux workspace pool, [Btrfs subvolume snapshots](https://btrfs.readthedocs.io/en/latest/btrfs-subvolume.html) offer tree-level snapshots, but require an intentional subvolume layout and separate Git metadata setup. Nested subvolumes are not recursively snapshotted. [OverlayFS](https://docs.kernel.org/filesystems/overlayfs.html) adds mount/upper/lower/work lifetime and filesystem identity considerations. Do not make that the default ext4 workaround while lifecycle reliability is being repaired. Switching to Jujutsu is unnecessary solely for CoW; [jjCoW](https://github.com/Cyberistic/jjCoW) labels itself experimental.
 
-## Bounded evaluation
+## Adoption rules
 
-Compare ordinary Git, allowlisted CoW cache seeding, and one add-only adapter on native APFS and one native Linux reflink filesystem. Include ext4 as the fallback lane. Use usr plus a representative large Rust/C++ project such as bctl or python-build; record exact revisions and cache contents.
-
-Measure creation latency, first verified build time, available-space delta before/after creation and build, and responsiveness under concurrent creation. Include an unsupported filesystem, dirty seed, ignored private data, different requested HEAD, interrupted creation, stale template, concurrent add/retire, and a still-active lane. Show that fallback cannot silently byte-copy a large cache under pressure.
-
-Accept a backend only with source isolation, correct Git metadata, recoverable interruption and demonstrated disk or build-time benefit. Preserve `worktree-retire` and explicit campaign ownership. Do not assume a checkout-speed improvement, and do not add a daemon or host-filesystem migration just to complete this spike.
+A backend must preserve source isolation and Git metadata, recover from
+interruption, and show a measured disk or build-time benefit. Never assume a
+checkout-speed improvement. `worktree-retire` and explicit campaign ownership
+remain the only lifecycle owners, so do not add a daemon, a retained template,
+a mount, or a host-filesystem migration. A future backend repeats the
+comparison above, including the unsupported-filesystem and dirty-seed cases,
+rather than relying on a README support claim.
