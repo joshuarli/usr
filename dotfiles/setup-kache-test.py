@@ -3,6 +3,7 @@
 
 import hashlib
 import io
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -128,6 +129,18 @@ class SetupKacheRecord(unittest.TestCase):
         self.assertTrue(any(url.endswith(".zip") for url in self.setup_kache()))
         self.assertIn("# kache\n", (self.cargo_bin / "kache").read_text(encoding="utf-8"))
         self.assertEqual(record.read_text(encoding="utf-8"), self.expected_record())
+
+    def test_installs_with_shasum_when_sha256sum_is_missing(self):
+        fakes = Path(self.temp.name) / "bin"
+        (fakes / "sha256sum").write_text("#!/bin/sh\nexit 127\n", encoding="utf-8")
+        (fakes / "sha256sum").chmod(0o755)
+        real = shutil.which("sha256sum")
+        self.assertIsNotNone(real)
+        (fakes / "shasum").write_text(f'#!/bin/sh\n[ "$1 $2" = "-a 256" ] || exit 2\nshift 2\nexec {real} "$@"\n', encoding="utf-8")
+        (fakes / "shasum").chmod(0o755)
+        self.env["PATH"] = f"{self.home / '.cargo/bin'}:{fakes}:/usr/bin:/bin:/usr/sbin:/sbin"
+        self.assertTrue(any(url.endswith(".zip") for url in self.setup_kache()))
+        self.assertEqual((self.cargo_bin / ".kache-release").read_text(encoding="utf-8"), self.expected_record())
 
     def test_cargo_shim_links_only_cargo_to_kache_and_uninstall_removes_it(self):
         self.setup_kache()

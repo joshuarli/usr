@@ -117,7 +117,7 @@ latest_tag() {
 }
 
 checksum_of() {
-    sum=$(sha256sum "$1") || die "sha256sum failed for $1"
+    sum=$(sha256sum "$1" 2>/dev/null) || sum=$(shasum -a 256 "$1") || die "cannot compute the SHA-256 of $1 (needs sha256sum or shasum)"
     printf '%s\n' "${sum%% *}"
 }
 
