@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LAUNCHER = ROOT / "dotfiles/base/.local/bin/docker"
+LAUNCHER = ROOT / "dotfiles/darwin/.local/bin/docker"
 SH_CONFIG = ROOT / "dotfiles/base/.config/sh/config.sh"
 ISH_CONFIG = ROOT / "dotfiles/base/.config/ish/config.ish"
 ORBSTACK = "/Applications/OrbStack.app/Contents/MacOS/xbin"
@@ -105,7 +105,7 @@ class DockerLauncherTests(unittest.TestCase):
     def argv_lines(self) -> list[str]:
         return self.argv.read_text().splitlines()
 
-    def test_launcher_is_executable_in_the_base_layer(self):
+    def test_launcher_is_executable_in_the_darwin_layer(self):
         self.assertTrue(os.access(LAUNCHER, os.X_OK))
         self.assertEqual(self.launcher.resolve(), LAUNCHER)
 

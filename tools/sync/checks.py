@@ -190,7 +190,7 @@ REGISTRY: tuple[Check, ...] = (
         "dotfiles/owned-help-test.sh",
     )),
     Check("ctrs-docker", (CTRS,), py("dotfiles/ctrs-docker-test.py"),
-          ("dotfiles/base/.local/bin/docker", "dotfiles/ctrs-docker-test.py",
+          ("dotfiles/darwin/.local/bin/docker", "dotfiles/ctrs-docker-test.py",
            "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/sh/config.sh"), tmpdir=True),
     Check("kache", (KACHE,), py("tools/sync/test_kache.py"), ("tools/sync/test_kache.py", "tools/sync/main.py", "dotfiles/base/.local/bin/setup-kache")),
     Check("setup-kache", (KACHE,), py("dotfiles/setup-kache-test.py"), ("dotfiles/base/.local/bin/setup-kache", "dotfiles/setup-kache-test.py")),

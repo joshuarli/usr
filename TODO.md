@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 161
+Next: 162
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -135,6 +135,15 @@ Next: 161
 - **Recommendation:** Stop and remove the lisa agent-intercom-hub service, then drop the companions from pi-build (patches, overlays, locks, release assets) under PIB-10, bump the usr pin once the archives are gone, and close the idle-delivery cross-host ticket as superseded by agent mail.
 - **Fix with:** delete
 - **Effort:** M
+
+### USR-161 · P2 · Decide when Linux hosts' docker becomes ctrs
+
+- **Area:** ctrs
+- **Where:** dotfiles/darwin/.local/bin/docker (the launcher is macOS-only); host/alpine/tools-server.txt (no ctrs); lisa's Docker Engine at /usr/bin/docker
+- **Problem:** The owner directed that ctrs become the Docker engine and client on macOS and Linux (CTRS-147). On macOS the darwin layer's docker launcher now runs ctrs client. Linux was left on Docker Engine because the only synced Linux host, lisa, runs production containers on it (stuff edge, DNS, store, identity and tunnel; discover and agentctl workerd; nanoshop), and the server profile installs no ctrs, so a base-layer launcher would have broken docker there with 'ctrs is not installed'.
+- **Recommendation:** Owner decision: whether and when lisa's services move to a ctrs engine. Then add ctrs to the server tool profile, start its engine as an OpenRC service, migrate each compose project and its volumes with a rollback window, and move the launcher to the base layer.
+- **Fix with:** owner decision, then a migration lane
+- **Effort:** L
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
