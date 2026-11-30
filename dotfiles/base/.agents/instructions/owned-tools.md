@@ -16,6 +16,10 @@ Joshua Li owns the maintained repositories in the `joshuarli` and `laputa-system
 
 Before adding or installing a tool, toolchain or runtime (a CI workflow step, a Dockerfile `FROM` or package install, a Makefile or build-script dependency, a dependency manifest entry, or a host install), check whether an owned producer ships it: run the `which.py` command below with the command name. A non-null `repository` means an owned producer ships it, whatever the `status` (an uninstalled tool reports `not-installed`). Then use the producer's build, acquired the way stuff's `docs/fleet.md#owned-tools-first` describes; never write a new fetch script or install the upstream package, distribution package or setup action beside it. This covers compilers and linkers (llvm-prebuilt-musl clang and mold on Linux), container base images, development tools and libraries, not only commands. When the owned tool lacks what the task needs, treat it as a problem under this rule: file it, or fix it if it blocks, and keep the upstream tool only with the reason recorded next to it and a link to the producer ticket. repomod's `owned-tool-substitution` lint enforces this across the fleet.
 
+## Docker is ctrs
+
+`docker` on a synced machine is ctrs, a custom Docker implementation, not Docker, Docker Desktop or OrbStack: `~/.local/bin/docker` runs `ctrs client` against `$HOME/.local/share/ctrs/run/docker.sock`, and Compose and buildx run through it. Read `docs/compatibility.md` (engine) and `docs/client-compatibility.md` (client) in the ctrs repository for its known differences before treating a result as surprising. A difference or failure is a ctrs gap: file or fix it in `joshuarli/ctrs` under "Nonblocking problems" or "Blocking problems" below, and do not fall back to another Docker implementation to finish the task.
+
 ## Establish ownership
 
 Resolve the producer offline, even when the tool cannot start. This needs only a Python 3.15 interpreter and the standard library; it does not sync or install anything:

@@ -12,6 +12,8 @@ import stat
 import tempfile
 import threading
 
+KINDS = ("F", "D", "E", "K", "S")
+
 _lock_mutex = threading.Lock()
 _lock_entries: dict[str, list] = {}
 _thread_lock = threading.Lock()
@@ -72,7 +74,7 @@ def records(path: Path) -> set[tuple[str, Path]]:
     result: set[tuple[str, Path]] = set()
     for line in path.read_text().splitlines():
         kind, tab, raw = line.partition("\t")
-        if tab and kind in ("F", "D", "E", "K") and raw:
+        if tab and kind in KINDS and raw:
             result.add((kind, Path(raw)))
     return result
 
@@ -86,7 +88,7 @@ def merge_claims(ownership: Path, claimed: set[tuple[str, Path]],
     records. Removed paths are a superseded install (for example a previous
     Node.js release directory) whose records must not survive the merge.
     """
-    claimed = {(kind, path) for kind, path in claimed if kind in ("F", "D", "E", "K")}
+    claimed = {(kind, path) for kind, path in claimed if kind in KINDS}
     removed = set(removed or ())
     lines = ownership.read_text().splitlines() if ownership.is_file() else []
     existing: set[tuple[str, Path]] = set()
@@ -94,7 +96,7 @@ def merge_claims(ownership: Path, claimed: set[tuple[str, Path]],
     changed = False
     for line in lines:
         kind, tab, raw = line.partition("\t")
-        if tab and kind in ("F", "D", "E", "K") and raw:
+        if tab and kind in KINDS and raw:
             existing.add((kind, Path(raw)))
             if Path(raw) in removed:
                 changed = True
@@ -125,12 +127,16 @@ def manifest_path(ownership: Path) -> Path:
 
 
 def fingerprint(path: Path, kind: str) -> str | None:
-    """Fingerprint content, modes, relative paths and symlink destinations without following links."""
+    """Fingerprint content, modes, relative paths and symlink destinations without following links.
+
+    A "S" claim is a file too large to read for identity alone (the sparse
+    ctrs guest template): its mode and size identify it, never its content.
+    """
     if not path.is_symlink() and not path.exists():
         return None
     if kind == "D" and (not path.is_dir() or path.is_symlink()):
         return None
-    if kind in ("F", "K") and path.is_dir() and not path.is_symlink():
+    if kind in ("F", "K", "S") and path.is_dir() and not path.is_symlink():
         return None
     digest = hashlib.sha256()
 
@@ -141,6 +147,8 @@ def fingerprint(path: Path, kind: str) -> str | None:
             digest.update(f"L {label} {mode:o} {os.readlink(item)}\n".encode())
         elif stat.S_ISREG(st.st_mode):
             digest.update(f"F {label} {mode:o} {st.st_size}\n".encode())
+            if kind == "S":
+                return
             with item.open("rb") as stream:
                 for part in iter(lambda: stream.read(1024 * 1024), b""):
                     digest.update(part)
@@ -180,7 +188,7 @@ def capture_new(ownership: Path, before: set[tuple[str, Path]],
     changed = False
     candidates = records(ownership) - before if claimed is None else records(ownership) & claimed
     for kind, path in sorted(candidates, key=lambda x: (x[0], str(x[1]))):
-        if kind not in ("F", "D", "K"):
+        if kind not in ("F", "D", "K", "S"):
             continue
         identity = fingerprint(path, kind)
         if identity is None:

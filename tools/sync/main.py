@@ -17,7 +17,7 @@ from dag import Graph, GraphError, Probe, Result, Task, default_jobs
 from links import LinkError, discover
 from link_plan import plan_links
 from link_apply import LinkApplyError, apply as apply_link_plan
-from installer import Installer, SkipInstall, agent_desktop_bundle_problem, default_tools
+from installer import CTRS_GUEST_FILES, Installer, SkipInstall, agent_desktop_bundle_problem, default_tools
 from harnesses import install_enabled, read_switches
 import pi_auth
 from pi_extensions import missing as missing_pi_extensions
@@ -128,7 +128,20 @@ def installed(ctx: Context, tool: str) -> Probe:
         problem = agent_desktop_bundle_problem(ctx.home / ".local/bin/agent-desktop")
         if problem:
             return Probe(False, problem)
+    if tool == "ctrs" and not missing:
+        absent = ctrs_absent_parts(ctx)
+        if absent:
+            return Probe(False, "missing " + ", ".join(absent))
     return Probe(not missing, "installed" if not missing else "missing " + ", ".join(missing))
+
+
+def ctrs_absent_parts(ctx: Context) -> list[str]:
+    absent = [name for name in ("ctrs-init",) if ctx.platform == "linux"
+              and not os.access(ctx.home / ".local/bin" / name, os.X_OK)]
+    if ctx.platform == "darwin" and "CTRS_GUEST_DIR" not in ctx.env:
+        guest = Path(ctx.env.get("XDG_DATA_HOME") or ctx.home / ".local/share") / "ctrs/guest"
+        absent += [name for name in CTRS_GUEST_FILES if not (guest / name).is_file()]
+    return absent
 
 
 def apply_tool(ctx: Context, tool: str) -> None:

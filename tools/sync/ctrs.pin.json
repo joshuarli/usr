@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "repo": "joshuarli/ctrs",
+  "tag": "release-08ce635d85ab475cfb0889ab20c61c4cee310272",
+  "release_url": "https://github.com/joshuarli/ctrs/releases/download/release-08ce635d85ab475cfb0889ab20c61c4cee310272/",
+  "targets": {
+    "aarch64-apple-darwin": {
+      "binary": {
+        "archive": "ctrs-aarch64-apple-darwin.zip",
+        "sha256": "71539c4bff0d8f902b41a85c18c72abd0557e5f098de92c55cd6b3c20ddda27f"
+      }
+    },
+    "aarch64-unknown-linux-musl": {
+      "binary": {
+        "archive": "ctrs-aarch64-unknown-linux-musl.zip",
+        "sha256": "38442898786b076bbf3fc614235ce0e0e5d90c6b6b0a8e4ec975d7380d113967"
+      },
+      "init": {
+        "archive": "ctrs-init-aarch64-unknown-linux-musl.zip",
+        "sha256": "01e9e50542afcc7fe6aeadca3902f808c2ce8d1267e763ce8c43530636f1db7a"
+      }
+    },
+    "x86_64-unknown-linux-musl": {
+      "binary": {
+        "archive": "ctrs-x86_64-unknown-linux-musl.zip",
+        "sha256": "36480ba9c2e936f8d205cf940fd40217b4f8eee320870d5895a5450328f8be4a"
+      },
+      "init": {
+        "archive": "ctrs-init-x86_64-unknown-linux-musl.zip",
+        "sha256": "56e8736c4347ed0efcfe9be71519c394d5bdbda07a41ab86d9d2ba83d409ab6a"
+      }
+    }
+  },
+  "guest": {
+    "archive": "ctrs-guest-aarch64.tar.gz",
+    "sha256": "8cd29b0e567419cde405bd39450a5c1be65ab3b5b46b6d90c2cbfa2d6c83cfc9"
+  }
+}

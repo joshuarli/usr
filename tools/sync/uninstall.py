@@ -61,10 +61,10 @@ def _uninstall_locked(ctx: Context) -> None:
     for kind, path in inventory:
         if any(path.is_relative_to(parent) for parent in removed_directories):
             continue
-        if kind in ("F", "K") and fingerprint(path, kind) is not None:
+        if kind in ("F", "K", "S") and fingerprint(path, kind) is not None:
             if entries.get(str(path)) != {"kind": kind, "fingerprint": fingerprint(path, kind)}:
                 raise RuntimeError(f"changed during uninstall: {path}")
-            if kind == "F":
+            if kind in ("F", "S"):
                 path.unlink()
             else:
                 required(command(ctx, "sh", str(ctx.root / "dotfiles/base/.local/bin/setup-kache"),

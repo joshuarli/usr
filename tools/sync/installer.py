@@ -29,7 +29,7 @@ import sys
 import tarfile
 import tempfile
 import threading
-from typing import Any, Callable, NoReturn, cast
+from typing import Any, Callable, NoReturn, TypedDict, cast
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 import zipfile
@@ -104,6 +104,14 @@ OXISH_COMMANDS = ["oxish-server", "oxish-session"]
 GLUON_COMMANDS = ["meson", "ninja", "gluon-build"]
 BCTL_COMMANDS = ["bctl"]
 BCTL_REPO = "joshuarli/bctl"
+CTRS_REPO = "joshuarli/ctrs"
+CTRS_PIN = Path(__file__).with_name("ctrs.pin.json")
+CTRS_TARGETS = {
+    ("darwin", "aarch64"): "aarch64-apple-darwin",
+    ("linux", "x86_64"): "x86_64-unknown-linux-musl",
+    ("linux", "aarch64"): "aarch64-unknown-linux-musl",
+}
+CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")
 FX_SETTINGS = Path(__file__).with_name("fx-settings.json")
 FFMPEG_COMMANDS = ["ffmpeg", "ffprobe"]
 OPENCODE_SHIM = '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"'
@@ -114,6 +122,25 @@ BUILDLIB_WHEEL_URL = "https://pypi.17166969.xyz/current/wheels/laputa_buildlib-0
 BUILDLIB_WHEEL_SHA256 = "fb42251cc9ba6c9dd74e1d1050e66bde2571de8307e27be40cb66f026ef92024"
 BUILDLIB_WHEEL_SIZE = 33576
 BUILDLIB_LOCK = Path(__file__).with_name("tools.lock.json")
+
+
+class CtrsAsset(TypedDict):
+    archive: str
+    sha256: str
+
+
+class CtrsTarget(TypedDict, total=False):
+    binary: CtrsAsset
+    init: CtrsAsset
+
+
+class CtrsPin(TypedDict):
+    schema: int
+    repo: str
+    tag: str
+    release_url: str
+    targets: dict[str, CtrsTarget]
+    guest: CtrsAsset
 
 
 class InstallError(Exception):
@@ -151,6 +178,46 @@ def version_at_least(have: str, need: str) -> bool:
     have_parts += [0] * (width - len(have_parts))
     need_parts += [0] * (width - len(need_parts))
     return have_parts >= need_parts
+
+
+def _ctrs_asset_problem(value: object) -> str:
+    if not isinstance(value, dict) or set(value) != {"archive", "sha256"}:
+        return "each asset needs exactly an archive and a sha256"
+    archive = value.get("archive")
+    if not isinstance(archive, str) or not archive or "/" in archive or archive.startswith("."):
+        return f"asset name {archive!r} is not a plain release file name"
+    digest = value.get("sha256")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        return f"asset {archive} has no SHA256SUMS sha256"
+    return ""
+
+
+def ctrs_pin_problem(pin: object) -> str:
+    """Report why a ctrs release pin cannot be trusted, or "" when it is well formed."""
+    if not isinstance(pin, dict) or set(pin) != {"schema", "repo", "tag", "release_url", "targets", "guest"}:
+        return "the pin needs exactly schema, repo, tag, release_url, targets and guest"
+    if pin.get("schema") != 1:
+        return "unsupported schema"
+    if pin.get("repo") != CTRS_REPO:
+        return f"repo must be {CTRS_REPO}"
+    tag = pin.get("tag")
+    if not isinstance(tag, str) or re.fullmatch(r"release-[0-9a-f]{40}", tag) is None:
+        return "tag must be a release-<commit> prerelease"
+    url = pin.get("release_url")
+    if not isinstance(url, str) or re.match(r"https?://", url) is None or not url.endswith("/"):
+        return "release_url must be an http(s) URL ending in /"
+    targets = pin.get("targets")
+    if not isinstance(targets, dict) or not targets:
+        return "targets must be a non-empty object"
+    for triple, entry in targets.items():
+        if not isinstance(entry, dict) or "binary" not in entry or set(entry) - {"binary", "init"}:
+            return f"target {triple} needs a binary and at most an init asset"
+        for key, asset in entry.items():
+            problem = _ctrs_asset_problem(asset)
+            if problem:
+                return f"target {triple} {key}: {problem}"
+    problem = _ctrs_asset_problem(pin.get("guest"))
+    return "guest: " + problem if problem else ""
 
 
 def _agent_desktop_directory_problem(directory: Path) -> str | None:
@@ -214,6 +281,7 @@ class Installer:
         self.oxish_home = Path(self.env.get("OXISH_HOME") or self.data_home / "oxish")
         self.gluon_home = Path(self.env.get("GLUON_HOME") or self.data_home / "gluon")
         self.bctl_releases_home = self.data_home / "bctl"
+        self.ctrs_guest = Path(self.env.get("CTRS_GUEST_DIR") or self.data_home / "ctrs/guest")
         self.opencode_home = Path(self.env.get("OPENCODE_HOME") or self.home / ".opencode")
         self.cmd_root = self.data_home / "command-code"
         self.pi_root = self.data_home / "pi-runtime"
@@ -305,6 +373,9 @@ class Installer:
 
     def own_dir(self, path: Path) -> None:
         self.claims.append(("D", Path(path)))
+
+    def own_sparse_file(self, path: Path) -> None:
+        self.claims.append(("S", Path(path)))
 
     def own_empty_dir(self, path: Path) -> None:
         self.claims.append(("E", Path(path)))
@@ -3036,6 +3107,162 @@ class Installer:
                              fetch=(f"{tag}/{asset}", lambda name, target: self.bctl_download(tag, name, target)))
         self.prune_bctl_releases()
 
+    def ctrs_pin(self) -> CtrsPin:
+        path = Path(self.env.get("USR_CTRS_RELEASE_PIN") or CTRS_PIN)
+        if not path.is_absolute():
+            self.skip("ctrs", "USR_CTRS_RELEASE_PIN must be an absolute path")
+        try:
+            value = json.loads(path.read_text())
+        except (OSError, ValueError):
+            self.skip("ctrs", f"cannot read the ctrs release pin {path}")
+        problem = ctrs_pin_problem(value)
+        if problem:
+            self.skip("ctrs", f"{path}: {problem}")
+        return cast(CtrsPin, value)
+
+    def ctrs_assets(self, pin: CtrsPin, triple: str) -> tuple[list[tuple[str, CtrsAsset]], CtrsAsset | None]:
+        entry = pin["targets"][triple]
+        needed = [("ctrs", entry["binary"])]
+        if self.os_name == "linux":
+            init = entry.get("init")
+            if not init:
+                return [], None
+            needed.append(("ctrs-init", init))
+        return needed, (pin["guest"] if self.os_name == "darwin" else None)
+
+    def ctrs_record(self, pin: CtrsPin, triple: str,
+                    needed: list[tuple[str, CtrsAsset]], guest: CtrsAsset | None) -> str:
+        assets = [asset for _, asset in needed]
+        if guest is not None:
+            assets.append(guest)
+        return f"{pin['tag']}:{triple}:" + ",".join(f"{a['archive']}={a['sha256']}" for a in assets)
+
+    def ctrs_current(self, needed: list[tuple[str, CtrsAsset]], record: str) -> bool:
+        if self._state_text("ctrs") != record:
+            return False
+        client = self.dest / "ctrs-client"
+        if not client.is_symlink() or os.readlink(client) != "ctrs":
+            return False
+        for name, _ in needed:
+            launcher = self.dest / name
+            if not launcher.is_file() or not os.access(launcher, os.X_OK):
+                return False
+        if self.os_name == "darwin":
+            for name in CTRS_GUEST_FILES:
+                guest_file = self.ctrs_guest / name
+                if guest_file.is_symlink() or not guest_file.is_file():
+                    return False
+        return True
+
+    def own_ctrs(self, needed: list[tuple[str, CtrsAsset]]) -> None:
+        self.own_file(self.dest / "ctrs")
+        self.own_file(self.dest / "ctrs-client")
+        self.own_file(self.state / "ctrs")
+        if any(name == "ctrs-init" for name, _ in needed):
+            self.own_file(self.dest / "ctrs-init")
+        if self.os_name == "darwin":
+            for name in CTRS_GUEST_FILES:
+                if name == "data.img":
+                    self.own_sparse_file(self.ctrs_guest / name)
+                else:
+                    self.own_file(self.ctrs_guest / name)
+
+    def ctrs_binary_problem(self, staged: Path) -> str:
+        if self.os_name != "darwin":
+            return ""
+        if not self.which("codesign"):
+            return "codesign is required to verify the signed release binary"
+        if self.run(["codesign", "--verify", "--strict", str(staged)], capture=True).returncode:
+            return "the release binary's signature does not verify"
+        entitlements = self.run(["codesign", "-d", "--entitlements", ":-", str(staged)], capture=True)
+        if entitlements.returncode or "com.apple.security.virtualization" not in entitlements.stdout:
+            return "the release binary lacks the com.apple.security.virtualization entitlement"
+        return ""
+
+    def extract_ctrs_guest(self, archive: Path, staging: Path) -> bool:
+        # The 1 TiB data.img template is a GNU sparse member; tar recreates its
+        # holes, while a Python extraction would write every zero byte to disk.
+        if not self.which("tar"):
+            return False
+        if self.run(["tar", "-xzf", str(archive), "-C", str(staging), *CTRS_GUEST_FILES]).returncode:
+            return False
+        return all(not (staging / name).is_symlink() and (staging / name).is_file()
+                   for name in CTRS_GUEST_FILES)
+
+    def install_ctrs(self) -> None:
+        pin = self.ctrs_pin()
+        triple = CTRS_TARGETS.get((self.os_name, self.arch))
+        if triple is None or triple not in pin["targets"]:
+            self.skip("ctrs", f"{pin['tag']} publishes no ctrs release for {self.os_name}/{self.arch}")
+        needed, guest = self.ctrs_assets(pin, triple)
+        if not needed:
+            self.skip("ctrs", f"{pin['tag']} pins no {triple} engine or agent asset")
+        record = self.ctrs_record(pin, triple, needed, guest)
+        if self.ctrs_current(needed, record):
+            self.own_ctrs(needed)
+            self.current(f"ctrs is current ({pin['tag']})")
+            return
+        assets = [asset for _, asset in needed] + ([guest] if guest is not None else [])
+        base = pin["release_url"].rstrip("/")
+        sums = self.fetch_text(f"{base}/SHA256SUMS")
+        if not sums:
+            self.skip("ctrs", f"cannot download {base}/SHA256SUMS")
+        for asset in assets:
+            if self.sums_for(sums, asset["archive"]) != asset["sha256"]:
+                self.skip("ctrs", f"{pin['tag']}/SHA256SUMS does not list {asset['archive']} with the pinned digest")
+        archives: dict[str, Path] = {}
+        staging: Path | None = None
+        try:
+            for asset in assets:
+                self.fetch_msg(f"Downloading {asset['archive']} ...")
+                handle, name = tempfile.mkstemp(prefix="ctrs.")
+                os.close(handle)
+                path = Path(name)
+                archives[asset["archive"]] = path
+                if not self.download(f"{base}/{asset['archive']}", path):
+                    self.skip("ctrs", f"{asset['archive']} download failed")
+                if self.sha256_file(path) != asset["sha256"]:
+                    self.skip("ctrs", f"{asset['archive']} does not match the digest in the ctrs release pin")
+            binaries: dict[str, bytes] = {}
+            for name, asset in needed:
+                member = asset["archive"].removesuffix(".zip")
+                payload = self.zip_member(archives[asset["archive"]], member)
+                if payload is None:
+                    self.skip("ctrs", f"{asset['archive']} does not contain {member}")
+                binaries[name] = payload
+            if guest is not None:
+                self.own_missing_dirs(self.ctrs_guest)
+                self.ctrs_guest.mkdir(parents=True, exist_ok=True)
+                staging = self.stage_dir(self.ctrs_guest.parent, ".ctrs-guest.")
+                if not self.extract_ctrs_guest(archives[guest["archive"]], staging):
+                    self.skip("ctrs", f"{guest['archive']} does not hold {', '.join(CTRS_GUEST_FILES)}")
+            for name, payload in binaries.items():
+                staged = self.stage_file(self.dest, f".{name}.")
+                staged.write_bytes(payload)
+                staged.chmod(0o755)
+                problem = self.ctrs_binary_problem(staged)
+                if problem:
+                    staged.unlink(missing_ok=True)
+                    self.skip("ctrs", problem)
+                os.replace(staged, self.dest / name)
+                self.own_file(self.dest / name)
+            self.link_symlink(self.dest / "ctrs-client", "ctrs")
+            if staging is not None:
+                for name in CTRS_GUEST_FILES:
+                    os.replace(staging / name, self.ctrs_guest / name)
+                    if name == "data.img":
+                        self.own_sparse_file(self.ctrs_guest / name)
+                    else:
+                        self.own_file(self.ctrs_guest / name)
+            self.write_state("ctrs", record)
+            self.changed = True
+            self.ok(f"Installed {self.dest}/ctrs ({pin['tag']})")
+        finally:
+            for path in archives.values():
+                path.unlink(missing_ok=True)
+            if staging is not None:
+                shutil.rmtree(staging, ignore_errors=True)
+
     def install_gluon(self) -> None:
         self.install_buildlib_bundle(
             "gluon", self.gluon_home, GLUON_COMMANDS, "gluon",
@@ -3818,6 +4045,7 @@ class Installer:
             "cargo-llvm-cov": self.install_cargo_llvm_cov,
             "git": self.install_git, "ffmpeg": self.install_ffmpeg, "ssh": self.install_ssh,
             "oxish": self.install_oxish, "zzz": self.install_zzz, "gluon": self.install_gluon, "bctl": self.install_bctl,
+            "ctrs": self.install_ctrs,
             "img": lambda: self.install_sha_prerelease("img", "joshuarli/img", "img"),
             "lz": lambda: self.install_sha_prerelease("lz", "joshuarli/lz", "less"),
         }
@@ -4054,7 +4282,7 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
         tools += ["jaq", "ast-grep"]
     tools += "codex claude devin opencode pi fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split()
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
-        tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz"]
+        tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz", "ctrs"]
     if (os_name, arch) in (("linux", "x86_64"), ("linux", "aarch64")):
         tools.append("zzz")
     if os_name == "darwin":

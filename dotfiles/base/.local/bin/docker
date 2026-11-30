@@ -1,0 +1,48 @@
+#!/bin/sh
+set -u
+
+prog=${0##*/}
+
+footer() {
+    cat <<'EOF'
+
+docker here is ctrs, a custom Docker implementation, not Docker, Docker Desktop or OrbStack.
+Known differences: https://github.com/joshuarli/ctrs/blob/main/docs/compatibility.md (engine)
+and https://github.com/joshuarli/ctrs/blob/main/docs/client-compatibility.md (client).
+Maintained by Joshua Li: https://github.com/joshuarli/ctrs
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+EOF
+}
+
+help=0
+endpoint=0
+for arg in "$@"; do
+    case $arg in
+        -h | --help) help=1 ;;
+        -H | --host | --host=?* | -H?*) endpoint=1 ;;
+        --context | --context=?*) endpoint=1 ;;
+    esac
+done
+
+if [ "$endpoint" -eq 0 ] && [ -z "${DOCKER_HOST:-}" ] && [ -z "${DOCKER_CONTEXT:-}" ] && [ -n "${HOME:-}" ]; then
+    DOCKER_HOST="unix://$HOME/.local/share/ctrs/run/docker.sock"
+    export DOCKER_HOST
+fi
+
+if ! command -v ctrs >/dev/null 2>&1; then
+    printf '%s: ctrs is not installed; run "sh sync tools ctrs" from ~/usr\n' "$prog" >&2
+    exit 127
+fi
+
+if [ "$help" -eq 1 ]; then
+    ctrs client "$@"
+    status=$?
+    footer
+    exit "$status"
+fi
+
+exec ctrs client "$@"

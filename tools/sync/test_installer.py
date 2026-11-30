@@ -1991,6 +1991,180 @@ esac
         self.make(extra_bin=self.root / "gh-bin").prune_bctl_releases()
         self.assertFalse(old.exists())
 
+    def ctrs_codesign(self, entitlements=True):
+        """A codesign that verifies and reports (or hides) the virtualization entitlement."""
+        fake = self.root / "ctrs-bin"
+        fake.mkdir(exist_ok=True)
+        entitlements_xml = "<plist><dict><key>com.apple.security.virtualization</key><true/></dict></plist>"
+        text = "#!/bin/sh\n"
+        if entitlements:
+            text += f'for arg in "$@"; do [ "$arg" = --entitlements ] && printf \'%s\\n\' {json.dumps(entitlements_xml)}; done\n'
+        (fake / "codesign").write_text(text + "exit 0\n")
+        (fake / "codesign").chmod(0o755)
+        return fake
+
+    def ctrs_release(self, triple, *, tag="release-" + "1" * 40, binary=None, init=None, guest=True):
+        """A pinned fake ctrs release: (pin path, routes, archive names)."""
+        base = f"https://ctrs.test/releases/download/{tag}"
+        routes, digests, names = {}, {}, []
+
+        def asset(name, payload):
+            routes[f"{base}/{name}"] = payload
+            digests[name] = hashlib.sha256(payload).hexdigest()
+            names.append(name)
+            return {"archive": name, "sha256": digests[name]}
+
+        binary_zip = make_zip({f"ctrs-{triple}": binary or f"binary {triple}".encode()}, executable=(f"ctrs-{triple}",))
+        entry = {"binary": asset(f"ctrs-{triple}.zip", binary_zip)}
+        if init is not None:
+            entry["init"] = asset(f"ctrs-init-{triple}.zip", make_zip({f"ctrs-init-{triple}": init}, executable=(f"ctrs-init-{triple}",)))
+        pin = {"schema": 1, "repo": "joshuarli/ctrs", "tag": tag,
+               "release_url": base + "/", "targets": {triple: entry}}
+        if guest:
+            payload = self.ctrs_guest_archive()
+            pin["guest"] = asset("ctrs-guest-aarch64.tar.gz", payload)
+        routes[f"{base}/SHA256SUMS"] = "".join(f"{digest}  {name}\n" for name, digest in digests.items()).encode()
+        path = self.root / f"ctrs-{triple}.pin.json"
+        path.write_text(json.dumps(pin))
+        return path, routes, names
+
+    def ctrs_guest_archive(self) -> bytes:
+        """A gzipped tar holding a sparse data.img, made by tar so the holes survive extraction."""
+        source = self.root / "guest-source"
+        source.mkdir(exist_ok=True)
+        (source / "Image").write_bytes(b"kernel image\n")
+        (source / "initramfs.cpio").write_bytes(b"initramfs\n")
+        with (source / "data.img").open("wb") as stream:
+            stream.write(b"template head")
+            stream.seek(48 * 1024 * 1024)
+            stream.write(b"template tail")
+        archive = self.root / "guest-fixture.tar.gz"
+        for flags in (["--sparse"], []):
+            result = subprocess.run(["tar", *flags, "-czf", str(archive), "Image", "initramfs.cpio", "data.img"],
+                                    cwd=source, capture_output=True)
+            if result.returncode == 0:
+                return archive.read_bytes()
+        self.fail(f"cannot build a guest fixture with tar: {result.stderr!r}")
+
+    def test_ctrs_darwin_install_verifies_digests_and_keeps_the_guest_template_sparse(self):
+        triple = "aarch64-apple-darwin"
+        pin, routes, names = self.ctrs_release(triple)
+        inst = self.make(routes=routes, os_name="darwin", arch="aarch64", extra_bin=self.ctrs_codesign())
+        inst.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        inst.install_ctrs()
+        self.assertEqual(inst.fetched[:1], [f"https://ctrs.test/releases/download/{'release-' + '1' * 40}/SHA256SUMS"])
+        self.assertEqual(sorted(inst.fetched), sorted(routes))
+        binary = self.dest_path("ctrs")
+        self.assertTrue(os.access(binary, os.X_OK))
+        self.assertTrue(binary.read_text().startswith(f"binary {triple}"))
+        self.assertEqual(os.readlink(self.dest_path("ctrs-client")), "ctrs")
+        guest = self.home / ".local/share/ctrs/guest"
+        self.assertEqual((guest / "Image").read_bytes(), b"kernel image\n")
+        self.assertEqual((guest / "initramfs.cpio").read_bytes(), b"initramfs\n")
+        data = guest / "data.img"
+        size = data.stat().st_size
+        self.assertEqual(size, 48 * 1024 * 1024 + len(b"template tail"))
+        with data.open("rb") as stream:
+            self.assertEqual((stream.read(len(b"template head")), stream.seek(size - len(b"template tail")), stream.read()),
+                             (b"template head", size - len(b"template tail"), b"template tail"))
+        reference = self.root / "guest-reference"
+        reference.mkdir()
+        with tarfile.open(self.root / "guest-fixture.tar.gz") as archive:
+            archive.extractall(reference)
+        self.assertLess(os.stat(reference / "data.img").st_blocks, size // 512)
+        self.assertEqual(data.stat().st_blocks, os.stat(reference / "data.img").st_blocks)
+        self.assertIn("ctrs", self.state("ctrs"))
+        self.assertIn(("S", data), inst.claims)
+        self.assertIn(("F", guest / "Image"), inst.claims)
+        again = self.make(routes={}, os_name="darwin", arch="aarch64", extra_bin=self.ctrs_codesign())
+        again.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        again.install_ctrs()
+        self.assertEqual(again.fetched, [])
+        self.assertFalse(again.changed)
+        self.assertEqual(sorted(c for c in again.claims if c[0] != "E"), sorted(c for c in inst.claims if c[0] != "E"))
+
+    def test_ctrs_linux_install_adds_the_agent_binary_and_no_guest_assets(self):
+        triple = "x86_64-unknown-linux-musl"
+        pin, routes, _ = self.ctrs_release(triple, init=b"agent binary\n")
+        inst = self.make(routes=routes, os_name="linux", arch="x86_64")
+        inst.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        inst.install_ctrs()
+        self.assertTrue(os.access(self.dest_path("ctrs"), os.X_OK))
+        self.assertTrue(os.access(self.dest_path("ctrs-init"), os.X_OK))
+        self.assertEqual(self.dest_path("ctrs-init").read_text(), "agent binary\n")
+        self.assertEqual(os.readlink(self.dest_path("ctrs-client")), "ctrs")
+        self.assertFalse((self.home / ".local/share/ctrs/guest").exists())
+        record = self.state("ctrs")
+        self.assertIn(f"ctrs-{triple}.zip", record)
+        self.assertIn(f"ctrs-init-{triple}.zip", record)
+
+    def test_ctrs_keeps_the_installed_release_on_a_digest_mismatch(self):
+        triple = "aarch64-apple-darwin"
+        pin, routes, _ = self.ctrs_release(triple)
+        first = self.make(routes=routes, os_name="darwin", arch="aarch64", extra_bin=self.ctrs_codesign())
+        first.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        first.install_ctrs()
+        before = self.dest_path("ctrs").read_bytes()
+        tampered = json.loads(pin.read_text())
+        tampered["targets"][triple]["binary"]["sha256"] = "b" * 64
+        pin.write_text(json.dumps(tampered))
+        reinstall = self.make(routes=routes, os_name="darwin", arch="aarch64", extra_bin=self.ctrs_codesign())
+        reinstall.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        with self.assertRaises(SkipInstall) as error:
+            reinstall.install_ctrs()
+        self.assertIn("SHA256SUMS", str(error.exception))
+        self.assertEqual(self.dest_path("ctrs").read_bytes(), before)
+        self.assertFalse(reinstall.changed)
+
+    def test_ctrs_release_checksum_mismatch_preserves_the_installed_binary(self):
+        triple = "aarch64-apple-darwin"
+        pin, routes, names = self.ctrs_release(triple)
+        first = self.make(routes=routes, os_name="darwin", arch="aarch64", extra_bin=self.ctrs_codesign())
+        first.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        first.install_ctrs()
+        before = self.dest_path("ctrs").read_bytes()
+        routes[f"https://ctrs.test/releases/download/{'release-' + '1' * 40}/{names[0]}"] = b"corrupt zip"
+        (self.home / ".local/state/dl/ctrs").unlink()
+        reinstall = self.make(routes=routes, os_name="darwin", arch="aarch64", extra_bin=self.ctrs_codesign())
+        reinstall.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        with self.assertRaises(SkipInstall) as error:
+            reinstall.install_ctrs()
+        self.assertIn("does not match the digest", str(error.exception))
+        self.assertEqual(self.dest_path("ctrs").read_bytes(), before)
+
+    def test_ctrs_requires_the_signed_entitlement_and_a_supported_platform(self):
+        triple = "aarch64-apple-darwin"
+        pin, routes, _ = self.ctrs_release(triple)
+        unsigned = self.make(routes=routes, os_name="darwin", arch="aarch64", extra_bin=self.ctrs_codesign(entitlements=False))
+        unsigned.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        with self.assertRaises(SkipInstall) as error:
+            unsigned.install_ctrs()
+        self.assertIn("com.apple.security.virtualization", str(error.exception))
+        self.assertFalse(self.dest_path("ctrs").exists())
+        intel = self.make(routes=routes, os_name="darwin", arch="x86_64")
+        intel.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+        with self.assertRaises(SkipInstall) as error:
+            intel.install_ctrs()
+        self.assertIn("no ctrs release for darwin/x86_64", str(error.exception))
+
+    def test_ctrs_pin_rejects_untrusted_shapes(self):
+        triple = "aarch64-unknown-linux-musl"
+        pin, _, _ = self.ctrs_release(triple, init=b"agent\n")
+        value = json.loads(pin.read_text())
+        self.assertEqual(installer.ctrs_pin_problem(value), "")
+        for mutate, expected in (
+            (lambda v: v.update(tag="release-xyz"), "release-<commit>"),
+            (lambda v: v.update(repo="someone/else"), "repo must be joshuarli/ctrs"),
+            (lambda v: v["targets"][triple]["binary"].update(archive="../../etc/passwd"), "plain release file name"),
+            (lambda v: v["targets"][triple]["binary"].update(sha256="0" * 63), "SHA256SUMS sha256"),
+            (lambda v: v.update(release_url="https://x/y"), "release_url"),
+            (lambda v: v.update(extra=1), "exactly schema, repo, tag, release_url, targets and guest"),
+        ):
+            with self.subTest(expected=expected):
+                broken = json.loads(json.dumps(value))
+                mutate(broken)
+                self.assertIn(expected, installer.ctrs_pin_problem(broken))
+
     def test_opencode_archive_shim_and_current(self):
         import hashlib
         target = "linux-x64"
@@ -2102,8 +2276,10 @@ esac
         self.assertIn("img", darwin)
         self.assertNotIn("fs", darwin)
         self.assertIn("lz", darwin)
+        self.assertIn("ctrs", darwin)
         self.assertNotIn("img", default_tools("darwin", "x86_64", ""))
         self.assertNotIn("lz", default_tools("darwin", "x86_64", ""))
+        self.assertNotIn("ctrs", default_tools("darwin", "x86_64", ""))
         self.assertNotIn("ast-grep", default_tools("darwin", "x86_64", ""))
         self.assertIn("ghostty-custom", darwin)
         self.assertIn("jaq", darwin)
@@ -2115,6 +2291,7 @@ esac
         self.assertIn("ast-grep", linux_arm)
         self.assertIn("vault", linux_arm)
         self.assertIn("vault", default_tools("linux", "x86_64", ""))
+        self.assertIn("ctrs", default_tools("linux", "x86_64", ""))
         self.assertIn("lz", linux_arm)
         self.assertIn("mold", linux_arm)
         self.assertNotIn("player", linux_arm)

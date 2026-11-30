@@ -1,4 +1,4 @@
-set PATH "$HOME/.local/lib/harness-shims:$HOME/.local/bin:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$HOME/go/bin:$HOME/.cache/.bun/bin:/Applications/OrbStack.app/Contents/MacOS/xbin:/opt/homebrew/bin:/sbin:$PATH"
+set PATH "$HOME/.local/lib/harness-shims:$HOME/.local/bin:$HOME/.local/share/sentry-devenv/bin:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$HOME/go/bin:$HOME/.cache/.bun/bin:/Applications/OrbStack.app/Contents/MacOS/xbin:/opt/homebrew/bin:/sbin:$PATH"
 set EDITOR $HOME/.local/bin/e
 set PAGER less
 
@@ -62,7 +62,6 @@ set CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION 9001
 set OPENCODE_DISABLE_FFF 1
 
 # work
-set PATH "$HOME/.local/share/sentry-devenv/bin:$PATH"
 set PATH "/opt/homebrew/share/google-cloud-sdk/bin:$PATH"
 alias codex-work vault OPENROUTER_API_KEY -- codex-or --no-daemon
 alias claude-work vault OPENROUTER_API_KEY -- claude-or

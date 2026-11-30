@@ -56,6 +56,27 @@ class UninstallTests(unittest.TestCase):
         self.assertEqual(file.read_text(), "user replacement")
         self.assertEqual(self.called, [])
 
+    def test_sparse_claim_removes_the_file_without_hashing_it(self):
+        sparse = self.home / "data.img"
+        with sparse.open("wb") as stream:
+            stream.write(b"head")
+            stream.seek(64 * 1024 * 1024)
+            stream.write(b"tail")
+        self.record("S", sparse)
+        capture_new(self.ctx.state, set())
+        uninstall(self.ctx)
+        self.assertFalse(sparse.exists())
+
+    def test_sparse_claim_refuses_a_changed_size(self):
+        sparse = self.home / "data.img"
+        sparse.write_bytes(b"template")
+        self.record("S", sparse)
+        capture_new(self.ctx.state, set())
+        sparse.write_bytes(b"replaced template")
+        with self.assertRaisesRegex(RuntimeError, "unverified or modified"):
+            uninstall(self.ctx)
+        self.assertTrue(sparse.exists())
+
     def test_modified_directory_preserves_all_contents(self):
         directory = self.home / "app"
         directory.mkdir()

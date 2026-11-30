@@ -68,6 +68,7 @@ CHECK_PLANNING = Area("`sync check` planner and check registry")
 INSTALLER = Area("Private tool installer")
 UNINSTALL = Area("`sync uninstall`")
 OWNED_HELP = Area("owned shell tool help")
+CTRS = Area("`docker` (ctrs) launcher, ctrs install, or shell PATH")
 KACHE = Area("`kache` setup")
 PINACT = Area("`pinact` and workflow pins")
 YTDLP = Area("`yt-dlp` shim")
@@ -161,7 +162,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-hosts", (DAG,), py("tools/sync/test_fleet.py"), ("tools/sync/fleet.py", "tools/sync/report.py", "tools/sync/test_fleet.py", "tailscale/policy.json")),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
     Check("sync-launcher", (DAG,), py("tools/sync/test_launcher.py"), (*SYNC_CORE, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
-    Check("installer", (INSTALLER,), py("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json")),
+    Check("installer", (INSTALLER,), py("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json")),
     Check("ffmpeg-runtime", (INSTALLER,), py("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py")),
     Check("bootstrap", (INSTALLER,), ("sh", "tools/sync/bootstrap-test.sh"), ("tools/sync/bootstrap.sh", "tools/sync/bootstrap-test.sh")),
     Check("bootstrap-sh-syntax", (INSTALLER,), ("sh", "-n", "tools/sync/bootstrap.sh"), ("tools/sync/bootstrap.sh",)),
@@ -188,6 +189,9 @@ REGISTRY: tuple[Check, ...] = (
         "dotfiles/linux/.local/bin/setup-mold",
         "dotfiles/owned-help-test.sh",
     )),
+    Check("ctrs-docker", (CTRS,), py("dotfiles/ctrs-docker-test.py"),
+          ("dotfiles/base/.local/bin/docker", "dotfiles/ctrs-docker-test.py",
+           "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/sh/config.sh"), tmpdir=True),
     Check("kache", (KACHE,), py("tools/sync/test_kache.py"), ("tools/sync/test_kache.py", "tools/sync/main.py", "dotfiles/base/.local/bin/setup-kache")),
     Check("setup-kache", (KACHE,), py("dotfiles/setup-kache-test.py"), ("dotfiles/base/.local/bin/setup-kache", "dotfiles/setup-kache-test.py")),
     Check("cargo-wrappers", (KACHE,), ("sh", "dotfiles/cargo-wrappers-test.sh"),
