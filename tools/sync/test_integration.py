@@ -35,6 +35,8 @@ class SyncIntegrationTests(unittest.TestCase):
         (self.root / "tools/sync/installer.py").write_text('''from pathlib import Path
 import time
 
+CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")
+
 
 class SkipInstall(Exception):
     def __init__(self, tool, reason):
