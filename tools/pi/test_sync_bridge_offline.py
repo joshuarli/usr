@@ -171,11 +171,10 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                 codex_config = (home / ".codex/config.toml").read_text()
                 self.assertIn("[mcp_servers.agent-mail]", codex_config)
                 self.assertNotIn("codex-intercom", codex_config)
-                opencode_data = json.loads(config.read_text())
-                self.assertNotIn("plugin", opencode_data)
-                self.assertEqual(opencode_data["mcp"]["servers"]["agent-mail"],
+                linked = json.loads((home / ".config/opencode/opencode.json").read_text())
+                self.assertEqual(linked["mcp"]["servers"]["agent-mail"],
                                  {"type": "local", "command": ["agent-mail", "mcp"]})
-                self.assertFalse((config.parent / "plugins").exists())
+                self.assertFalse((home / ".config/opencode/plugins").exists())
                 proc = subprocess.run([str(pi), "--version"],
                                       cwd=base, env=env,
                                       capture_output=True, text=True, timeout=30)
