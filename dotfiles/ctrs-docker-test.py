@@ -14,7 +14,6 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = ROOT / "dotfiles/base/.local/bin/docker"
 SH_CONFIG = ROOT / "dotfiles/base/.config/sh/config.sh"
 ISH_CONFIG = ROOT / "dotfiles/base/.config/ish/config.ish"
-ORBSTACK = "/Applications/OrbStack.app/Contents/MacOS/xbin"
 SOCKETS = {
     "Darwin": "unix://{home}/.local/share/ctrs/run/docker.sock",
     "Linux": "unix:///run/ctrs/docker.sock",
@@ -142,7 +141,7 @@ class DockerLauncherTests(unittest.TestCase):
     def test_existing_endpoint_variables_and_flags_win(self):
         cases = {
             "DOCKER_HOST": ({"DOCKER_HOST": "tcp://127.0.0.1:2375"}, ["ps"], "tcp://127.0.0.1:2375"),
-            "DOCKER_CONTEXT": ({"DOCKER_CONTEXT": "orbstack"}, ["ps"], ""),
+            "DOCKER_CONTEXT": ({"DOCKER_CONTEXT": "other"}, ["ps"], ""),
             "-H": ({}, ["-H", "unix:///tmp/other.sock", "ps"], ""),
             "-Hvalue": ({}, ["-Hunix:///tmp/other.sock", "ps"], ""),
             "--host": ({}, ["--host", "unix:///tmp/other.sock", "ps"], ""),
@@ -191,7 +190,7 @@ class DockerLauncherTests(unittest.TestCase):
                 self.assertIn("ctrs is not installed", stderr)
                 self.assertIn("sh sync tools ctrs", stderr)
 
-    def test_sh_config_puts_local_bin_before_devenv_and_orbstack(self):
+    def test_sh_config_puts_local_bin_before_devenv(self):
         result = subprocess.run(["sh", "-c", f'. "{SH_CONFIG}"; printf "%s" "$PATH"'],
                                 env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"},
                                 capture_output=True, text=True, check=True)
@@ -200,19 +199,15 @@ class DockerLauncherTests(unittest.TestCase):
         devenv = str(self.home / ".local/share/sentry-devenv/bin")
         self.assertIn(local, path)
         self.assertIn(devenv, path)
-        self.assertIn(ORBSTACK, path)
         self.assertLess(path.index(local), path.index(devenv), path)
-        self.assertLess(path.index(local), path.index(ORBSTACK), path)
 
-    def test_ish_config_puts_local_bin_before_devenv_and_orbstack(self):
+    def test_ish_config_puts_local_bin_before_devenv(self):
         path = ish_path(str(self.home))
         local = str(self.bin)
         devenv = str(self.home / ".local/share/sentry-devenv/bin")
         self.assertIn(local, path)
         self.assertIn(devenv, path)
-        self.assertIn(ORBSTACK, path)
         self.assertLess(path.index(local), path.index(devenv), path)
-        self.assertLess(path.index(local), path.index(ORBSTACK), path)
 
 
 if __name__ == "__main__":

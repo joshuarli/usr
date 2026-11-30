@@ -2,7 +2,7 @@
 """Report macOS memory pressure and list safe kill / removal candidates.
 
 Reads system state with vm_stat, top, ps, and app-specific checks
-(OrbStack, containers, background services), then prints a
+(the ctrs engine, containers, background services), then prints a
 summary with concrete PIDs and commands. Processes whose command line
 mentions python-build, perf.py, bench.py, or stage-perf are always
 treated as protected and never suggested as kill candidates.
@@ -198,30 +198,46 @@ def apply_targets(procs: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], li
     return first, late
 
 
-def orbstack_status(procs: list[dict[str, Any]], total_mb: float) -> str:
+def ctrs_status(procs: list[dict[str, Any]], total_mb: float) -> str:
     lines = []
-    cfg = os.path.expanduser("~/.orbstack/vmconfig.json")
-    mib: float | None = None
-    if os.path.exists(cfg):
+    state: dict[str, Any] = {}
+    raw = run(["ctrs", "status", "--json"]).strip()
+    if raw:
         try:
-            with open(cfg) as f:
-                mib_raw = json.load(f).get("memory_mib")
-                mib = mib_raw if isinstance(mib_raw, (int, float)) else None
-            if mib is not None:
-                lines.append(f"vmconfig memory_mib={mib} (~{mib / 1024:.0f} GB)")
-                if total_mb and mib / total_mb > 0.5:
-                    lines.append(
-                        f"WARN: allocation is >50% of {total_mb / 1024:.0f}G phys; "
-                        "lower in OrbStack Settings > Resources"
-                    )
-        except (OSError, ValueError):
-            lines.append("vmconfig unreadable")
+            parsed = json.loads(raw)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict):
+            state = parsed
+    if state and state.get("running"):
+        rss_mb = state.get("rss_kb", 0) / 1024
+        lines.append(
+            f"engine: running (pid {state.get('pid', '?')}, "
+            f"uptime {state.get('uptime_secs', '?')}s, rss {rss_mb:.0f}M)"
+        )
+        if state.get("socket"):
+            lines.append(f"socket: {state['socket']}")
     else:
-        lines.append("vmconfig absent (OrbStack may be uninstalled)")
+        lines.append("engine: stopped or ctrs status unavailable")
+    info = run(["ctrs", "info", "--format", "{{.MemTotal}} {{.NCPU}}"]).split()
+    if len(info) == 2:
+        try:
+            mib = int(info[0]) / (1024 * 1024)
+            cpus = int(info[1])
+        except ValueError:
+            mib, cpus = 0, 0
+        if mib:
+            lines.append(f"vm ceiling: {mib / 1024:.1f}G ({cpus} CPUs)")
+            if total_mb and mib / total_mb > 0.5:
+                lines.append(
+                    f"WARN: ceiling is >50% of {total_mb / 1024:.0f}G phys; "
+                    "lower with CTRS_MEMORY_MIB or ~/.local/share/ctrs/vm.json"
+                )
     matched = [
         p
         for p in procs
-        if "orbstack" in p["args"].lower()
+        if ("ctrs daemon" in p["args"].lower()
+            or "Virtualization.VirtualMachine" in p["args"])
         and "macos-free-memory" not in p["args"]
     ]
     if matched:
@@ -231,11 +247,9 @@ def orbstack_status(procs: list[dict[str, Any]], total_mb: float) -> str:
             lines.append(f"  PID {p['pid']} {p['rss_mb']:.0f}M {p['args'][:120]}")
     else:
         lines.append("procs: none running")
-    machines = run(["orbctl", "list"]).strip()
-    lines.append("machines:\n" + machines if machines else "machines: none")
-    running = run(["docker", "ps", "--format", "{{.Names}} {{.Image}}"]).strip()
+    running = run(["ctrs", "ps", "--format", "{{.Names}} {{.Image}}"]).strip()
     stopped = run(
-        ["docker", "ps", "-a", "--filter", "status=exited",
+        ["ctrs", "ps", "-a", "--filter", "status=exited",
          "--format", "{{.Names}} {{.Image}}"]
     ).strip()
     lines.append("containers (running): " + (running or "none"))
@@ -335,8 +349,8 @@ Examples:
     total_rss = sum(r["rss_mb"] for r in procs)
     print(f"\n== Total RSS across {len(procs)} procs: {total_rss / 1024:.1f}G ==")
 
-    print("\n== OrbStack ==")
-    print(orbstack_status(procs, vm["total_mb"]))
+    print("\n== ctrs ==")
+    print(ctrs_status(procs, vm["total_mb"]))
 
     print("\n== brew services ==")
     print(brew_services_status(procs))
@@ -398,14 +412,6 @@ Examples:
                 "brew services stop postgresql@18  # only if the DB is unused",
             )
         )
-    if find_procs(procs, "orbstack helper"):
-        cands.append(
-            (
-                "OrbStack Helper (VM host)",
-                "osascript -e 'quit app \"OrbStack\"'  # only with no containers/machines",
-            )
-        )
-
     if not cands:
         print("  none found — pressure is diffuse (long uptime compressor).")
     for i, (what, fix) in enumerate(cands, 1):
