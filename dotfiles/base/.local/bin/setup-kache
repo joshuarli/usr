@@ -257,6 +257,7 @@ if [ "$mode" = "uninstall" ]; then
             log "cannot purge cache without the kache binary; remove the cache dir by hand"
         fi
     fi
+    rm -rf "$HOME/.local/lib/kache/cargo-shim"
     shims="$HOME/.local/lib/kache/shims"
     if [ -d "$shims" ]; then
         rm -rf "$shims"
@@ -443,6 +444,14 @@ quiet rustup run "$nightly" rustc -vV
 ensure_cargo_config
 quiet kache init --yes --no-shell
 quiet kache install-shims
+# Shells put this directory ahead of rustup's cargo (dotfiles .config/ish),
+# so every cargo command runs through kache's shim and collects its build
+# directory. It holds only cargo, leaving C/C++ compilers off kache. The shim
+# finds the real cargo on PATH behind itself.
+cargo_shim="$HOME/.local/lib/kache/cargo-shim"
+mkdir -p "$cargo_shim"
+ln -sfn "$dest" "$cargo_shim/cargo"
+"$cargo_shim/cargo" --version >/dev/null || die "the cargo shim in $cargo_shim does not run"
 # Init may preserve a previously configured path; normalize it after shims exist.
 ensure_cargo_config
 

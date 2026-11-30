@@ -129,6 +129,16 @@ class SetupKacheRecord(unittest.TestCase):
         self.assertIn("# kache\n", (self.cargo_bin / "kache").read_text(encoding="utf-8"))
         self.assertEqual(record.read_text(encoding="utf-8"), self.expected_record())
 
+    def test_cargo_shim_links_only_cargo_to_kache_and_uninstall_removes_it(self):
+        self.setup_kache()
+        shim_dir = self.home / ".local/lib/kache/cargo-shim"
+        self.assertEqual(sorted(path.name for path in shim_dir.iterdir()), ["cargo"])
+        self.assertEqual((shim_dir / "cargo").resolve(), (self.cargo_bin / "kache").resolve())
+        result = subprocess.run(["sh", str(SCRIPT), "uninstall"], env=self.env, stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(shim_dir.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
