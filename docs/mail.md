@@ -65,12 +65,23 @@ agent-mail pending --ack --json
 ```
 
 `list` returns identities seen during the last 24 hours. `ask` returns an ID.
+The hub keeps last-seen times in memory and saves them at most once per minute
+when it processes a write. Recent sightings can be lost on a hub restart.
 The recipient uses that ID to reply; the sender can cancel an open ask. An ask
 remains open until its recipient replies or its sender cancels it. `pending`
 reads messages after the mailbox's delivered cursor. `--ack` advances that
 cursor through the messages selected by the request. The hub persists the
 cursor before it sends the response. If the connection fails after the hub
 commits the acknowledgement, retrying `pending` will not return those messages.
+The client uses a 30-second request timeout and retries a failed read once after
+a timeout, connection error, or a busy-store response. Reads are `pending` without `--ack`, `list`,
+`whoami`, and the hook's open-asks check. It does not retry writes, including
+`pending --ack`, because they may have committed before the connection failed.
+Reads can continue while a write is being persisted and see the state from
+before that write until it succeeds. If a write fails, that earlier view can
+remain visible until a later successful write or a hub restart.
+When writes repeatedly change the store while a read is being assembled, the
+hub returns a busy-store response after eight attempts.
 
 ## Claude hooks and MCP
 

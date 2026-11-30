@@ -22,6 +22,10 @@ from pathlib import Path
 NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
 
 
+class ReadConflict(Exception):
+    pass
+
+
 def name(value):
     if not isinstance(value, str) or not NAME.fullmatch(value) or value in ('.', '..'):
         raise ValueError('invalid name')
@@ -137,6 +141,75 @@ class Store:
     def __init__(self, root):
         self.root = root
         private_dir(root)
+        self.view_lock = threading.Lock()
+        self.snapshots = {}
+        self.generation = 0
+        self.writer = threading.local()
+        self.roster_lock = threading.Lock()
+        self.roster = read_json(root / 'roster.json', {})
+        self.roster_saved = 0.0
+        with locked(root / 'lock'):
+            self.mutate(lambda: self.recover())
+
+    def read_bytes(self, path):
+        if getattr(self.writer, 'active', False):
+            return path.read_bytes() if path.exists() else None
+        with self.view_lock:
+            if path in self.snapshots:
+                return self.snapshots[path]
+        data = path.read_bytes() if path.exists() else None
+        with self.view_lock:
+            return self.snapshots.get(path, data)
+
+    def read_json(self, path, default):
+        data = self.read_bytes(path)
+        return default if data is None else json.loads(data)
+
+    def atomic(self, path, data):
+        with self.view_lock:
+            captured = path in self.snapshots
+        if not captured:
+            previous = path.read_bytes() if path.exists() else None
+            with self.view_lock:
+                self.snapshots[path] = previous
+        atomic(path, data)
+
+    def write_json(self, path, value):
+        self.atomic(path, json.dumps(value, separators=(',', ':')).encode())
+
+    def mutate(self, operation):
+        self.writer.active = True
+        try:
+            result = operation()
+            with self.view_lock:
+                self.snapshots.clear()
+                self.generation += 1
+            return result
+        finally:
+            self.writer.active = False
+
+    def record_actor(self, actor):
+        with self.roster_lock:
+            self.roster[actor] = time.time()
+            return dict(self.roster)
+
+    def read(self, host, data):
+        for _ in range(8):
+            with self.view_lock:
+                generation = self.generation
+            result = self.handle(host, data)
+            with self.view_lock:
+                if generation == self.generation:
+                    return result
+        raise ReadConflict('store is changing; retry the read')
+
+    def save_roster(self):
+        now = time.monotonic()
+        if now - self.roster_saved >= 60:
+            with self.roster_lock:
+                roster = dict(self.roster)
+            self.write_json(self.root / 'roster.json', roster)
+            self.roster_saved = now
 
     def mailbox(self, address):
         host, session = identity(address).split('/')
@@ -144,21 +217,22 @@ class Store:
 
     def resolve(self, address):
         host, session = identity(address).split('/')
-        aliases = read_json(self.root / 'aliases.json', {})
+        aliases = self.read_json(self.root / 'aliases.json', {})
         return host + '/' + aliases.get(host, {}).get(session, session)
 
     def messages(self, address):
         path = self.mailbox(address) / 'messages.jsonl'
-        if not path.exists():
+        data = self.read_bytes(path)
+        if data is None:
             return []
-        return [json.loads(line) for line in path.read_text().splitlines()]
+        return [json.loads(line) for line in data.splitlines()]
 
     def append(self, address, message):
         path = self.mailbox(address) / 'messages.jsonl'
         private_dir(path.parent)
         message['sequence'] = len(self.messages(address)) + 1
         previous = path.read_bytes() if path.exists() else b''
-        atomic(path, previous + (json.dumps(message, separators=(',', ':')) + '\n').encode())
+        self.atomic(path, previous + (json.dumps(message, separators=(',', ':')) + '\n').encode())
         return message
 
     def recover(self):
@@ -171,7 +245,7 @@ class Store:
             self.append(message['to'], message)
         asks = read_json(self.root / 'asks.json', {})
         asks[transaction['id']] = transaction['ask']
-        write_json(self.root / 'asks.json', asks)
+        self.write_json(self.root / 'asks.json', asks)
         path.unlink()
         directory = os.open(self.root, os.O_RDONLY)
         try:
@@ -180,27 +254,24 @@ class Store:
             os.close(directory)
 
     def commit_ask(self, ask_id, ask, message):
-        write_json(self.root / 'transaction.json', {'id': ask_id, 'ask': ask, 'message': message})
+        self.write_json(self.root / 'transaction.json', {'id': ask_id, 'ask': ask, 'message': message})
         self.recover()
         return message
 
     def handle(self, host, data):
-        self.recover()
         actor = identity(data['identity'])
         if actor.split('/')[0] != host:
             raise PermissionError('identity belongs to another host')
         op = data['op']
-        roster = read_json(self.root / 'roster.json', {})
-        roster[actor] = time.time()
-        write_json(self.root / 'roster.json', roster)
-        asks = read_json(self.root / 'asks.json', {})
+        roster = self.record_actor(actor)
+        asks = self.read_json(self.root / 'asks.json', {})
         if op == 'whoami':
             return {'identity': actor}
         if op == 'list':
             return [{'identity': key, 'last_seen': value} for key, value in roster.items() if value >= time.time() - 86400]
         if op == 'name':
             alias = name(data['alias'])
-            aliases = read_json(self.root / 'aliases.json', {})
+            aliases = self.read_json(self.root / 'aliases.json', {})
             host_aliases = aliases.setdefault(host, {})
             session = actor.split('/')[1]
             if alias in host_aliases and host_aliases[alias] != session:
@@ -208,7 +279,7 @@ class Store:
             if alias != session and (self.mailbox(host + '/' + alias).exists() or host + '/' + alias in roster):
                 raise ValueError('alias conflicts with an identity')
             host_aliases[alias] = session
-            write_json(self.root / 'aliases.json', aliases)
+            self.write_json(self.root / 'aliases.json', aliases)
             return {'identity': actor, 'alias': host + '/' + alias}
         if op in ('send', 'ask'):
             recipient = self.resolve(data['to'])
@@ -240,13 +311,13 @@ class Store:
             return [{'id': key, **value} for key, value in asks.items() if value['to'] == actor and value['status'] == 'open']
         if op == 'pending':
             mailbox = self.mailbox(actor)
-            cursor = read_json(mailbox / 'cursor.json', 0)
+            cursor = self.read_json(mailbox / 'cursor.json', 0)
             after = data.get('after', cursor)
             if not isinstance(after, int) or isinstance(after, bool) or after < 0:
                 raise ValueError('invalid cursor')
             messages = [message for message in self.messages(actor) if message['sequence'] > after]
             if data.get('ack') and messages:
-                write_json(mailbox / 'cursor.json', max(cursor, messages[-1]['sequence']))
+                self.write_json(mailbox / 'cursor.json', max(cursor, messages[-1]['sequence']))
             return messages
         raise ValueError('unknown operation')
 
@@ -306,17 +377,28 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(server, MailServer):
             raise RuntimeError('invalid server')
         try:
-            with locked(server.store.root / 'lock'):
-                token = self.headers.get('Authorization', '')
-                hosts = read_json(server.store.root / 'hosts.json', {})
-                host = next((key for key, value in hosts.items() if hmac.compare_digest(token, 'Bearer ' + value)), None)
-                if host is None:
-                    self.respond(401, {'error': 'unauthorized'})
-                    return
-                result = server.store.handle(host, data)
+            token = self.headers.get('Authorization', '')
+            hosts = read_json(server.store.root / 'hosts.json', {})
+            host = next((key for key, value in hosts.items() if hmac.compare_digest(token, 'Bearer ' + value)), None)
+            if host is None:
+                self.respond(401, {'error': 'unauthorized'})
+                return
+            is_read = data.get('op') in ('list', 'whoami', 'open_asks') or (data.get('op') == 'pending' and not data.get('ack'))
+            if is_read:
+                result = server.store.read(host, data)
+            else:
+                with locked(server.store.root / 'lock'):
+                    def write():
+                        server.store.recover()
+                        value = server.store.handle(host, data)
+                        server.store.save_roster()
+                        return value
+                    result = server.store.mutate(write)
             self.respond(200, {'result': result})
         except PermissionError as exc:
             self.respond(403, {'error': str(exc)})
+        except ReadConflict as exc:
+            self.respond(503, {'error': str(exc)})
         except (KeyError, TypeError, ValueError) as exc:
             self.respond(400, {'error': str(exc)})
 
@@ -355,11 +437,19 @@ class Client:
         else:
             data = json.dumps({'op': op, 'identity': self.identity, **kwargs}).encode()
             request = urllib.request.Request(self.config['url'] + '/command', data=data, headers=headers)
-        try:
-            with urllib.request.urlopen(request, timeout=10) as response:
-                return json.load(response)['result']
-        except urllib.error.HTTPError as exc:
-            raise ValueError(json.load(exc)['error']) from exc
+        is_read = op in ('list', 'whoami', 'open_asks') or (op == 'pending' and not kwargs.get('ack'))
+        for attempt in range(2 if is_read else 1):
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    return json.load(response)['result']
+            except urllib.error.HTTPError as exc:
+                with exc:
+                    if is_read and not attempt and exc.code == 503:
+                        continue
+                    raise ValueError(json.load(exc)['error']) from exc
+            except (TimeoutError, ConnectionError, urllib.error.URLError):
+                if not is_read or attempt:
+                    raise
 
 
 def hook(client, event):
@@ -462,7 +552,7 @@ def mcp(client):
                 emit({'jsonrpc': '2.0', 'id': request.get('id') if isinstance(request, dict) else None, 'error': {'code': -32602, 'message': str(exc)}})
     finally:
         stopped.set()
-        thread.join(timeout=11)
+        thread.join(timeout=61)
 
 
 def main():

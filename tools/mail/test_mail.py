@@ -1,4 +1,5 @@
 import json
+import io
 import os
 import queue
 import signal
@@ -11,10 +12,166 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from email.message import Message
 from pathlib import Path
+from unittest import mock
+from concurrent.futures import ThreadPoolExecutor
+
+import mail
 
 ROOT = Path(__file__).resolve().parents[2]
 MAIL = ROOT / 'dotfiles/base/.local/bin/agent-mail'
+
+
+class SlowWriteTests(unittest.TestCase):
+    def test_read_reports_a_busy_store_after_repeated_commits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mail.Store(Path(tmp))
+            def changing_store(host, data):
+                store.mutate(lambda: None)
+                return []
+            with mock.patch.object(store, 'handle', side_effect=changing_store) as handle:
+                with self.assertRaises(mail.ReadConflict):
+                    store.read('host', {'op': 'pending', 'identity': 'host/recipient'})
+                self.assertEqual(handle.call_count, 8)
+
+    def test_pending_uses_one_committed_view_across_concurrent_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mail.Store(Path(tmp))
+            send = {'op': 'send', 'identity': 'host/sender', 'to': 'host/recipient', 'text': 'old'}
+            pending = {'op': 'pending', 'identity': 'host/recipient'}
+            store.mutate(lambda: store.handle('host', send))
+            entered = threading.Event()
+            release = threading.Event()
+            result = queue.Queue()
+            read_json = store.read_json
+
+            def pause_after_cursor(path, default):
+                value = read_json(path, default)
+                if path.name == 'cursor.json' and threading.current_thread() is reader and not entered.is_set():
+                    entered.set()
+                    if not release.wait(5):
+                        raise TimeoutError('reader was not released')
+                return value
+
+            def read():
+                try:
+                    result.put(store.read('host', pending))
+                except Exception as exc:
+                    result.put(exc)
+
+            with mock.patch.object(store, 'read_json', side_effect=pause_after_cursor):
+                reader = threading.Thread(target=read)
+                reader.start()
+                try:
+                    self.assertTrue(entered.wait(5))
+                    store.mutate(lambda: store.handle('host', {**pending, 'ack': True}))
+                    store.mutate(lambda: store.handle('host', {**send, 'text': 'new'}))
+                finally:
+                    release.set()
+                    reader.join(timeout=5)
+                self.assertFalse(reader.is_alive())
+                self.assertEqual([message['text'] for message in result.get_nowait()], ['new'])
+
+    def test_pending_does_not_wait_for_a_slow_send(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = mail.Store(root)
+            mail.write_json(root / 'hosts.json', {'host': 'token'})
+            server = mail.MailServer(('127.0.0.1', 0), store)
+            serving = threading.Thread(target=server.serve_forever)
+            serving.start()
+            entered = threading.Event()
+            actual_fsync = os.fsync
+            sender_result = queue.Queue()
+            fsync_count = 0
+
+            def slow_fsync(fd):
+                nonlocal fsync_count
+                fsync_count += 1
+                if fsync_count == 2:
+                    entered.set()
+                    time.sleep(10.5)
+                actual_fsync(fd)
+
+            def send():
+                request = urllib.request.Request(
+                    f'http://127.0.0.1:{server.server_port}/command',
+                    data=json.dumps({'op': 'send', 'identity': 'host/sender', 'to': 'host/recipient', 'text': 'hello'}).encode(),
+                    headers={'Authorization': 'Bearer token'},
+                )
+                try:
+                    with urllib.request.urlopen(request, timeout=20) as response:
+                        sender_result.put(json.load(response))
+                except Exception as exc:
+                    sender_result.put(exc)
+
+            try:
+                with mock.patch.object(mail.os, 'fsync', side_effect=slow_fsync):
+                    writer = threading.Thread(target=send)
+                    writer.start()
+                    try:
+                        self.assertTrue(entered.wait(5))
+                        def pending():
+                            request = urllib.request.Request(
+                                f'http://127.0.0.1:{server.server_port}/pending?identity=host%2Frecipient',
+                                headers={'Authorization': 'Bearer token'},
+                            )
+                            with urllib.request.urlopen(request, timeout=2) as response:
+                                return json.load(response)['result']
+                        with ThreadPoolExecutor(max_workers=3) as readers:
+                            self.assertEqual(list(readers.map(lambda _: pending(), range(3))), [[], [], []])
+                    finally:
+                        writer.join(timeout=20)
+                    self.assertFalse(writer.is_alive())
+                    self.assertEqual(sender_result.get_nowait()['result']['text'], 'hello')
+                    self.assertEqual([item['text'] for item in pending()], ['hello'])
+                    saved_count = fsync_count
+                    for op in ('whoami', 'list', 'open_asks'):
+                        request = urllib.request.Request(
+                            f'http://127.0.0.1:{server.server_port}/command',
+                            data=json.dumps({'op': op, 'identity': 'host/recipient'}).encode(),
+                            headers={'Authorization': 'Bearer token'},
+                        )
+                        with urllib.request.urlopen(request, timeout=2) as response:
+                            self.assertIn('result', json.load(response))
+                    self.assertEqual(fsync_count, saved_count)
+            finally:
+                server.shutdown()
+                serving.join()
+                server.server_close()
+
+
+class ClientRetryTests(unittest.TestCase):
+    def test_only_unacknowledged_reads_retry_timeout(self):
+        with mock.patch.object(mail, 'config', return_value={'host': 'host', 'url': 'http://example.test', 'token': 'token'}), mock.patch.object(mail, 'session_name', return_value='session'):
+            client = mail.Client()
+        reads = [('pending', {}), ('pending', {'ack': False}), ('list', {}), ('whoami', {}), ('open_asks', {})]
+        writes = [('pending', {'ack': True}), ('send', {'to': 'host/other', 'text': 'hello'}), ('ask', {'to': 'host/other', 'text': 'question'}), ('reply', {'id': 'id', 'text': 'answer'}), ('cancel', {'id': 'id'}), ('name', {'alias': 'alias'})]
+        for op, fields in reads:
+            with self.subTest(op=op, fields=fields), mock.patch.object(mail.urllib.request, 'urlopen', side_effect=[TimeoutError('slow'), io.BytesIO(b'{"result":[]}')]) as urlopen:
+                self.assertEqual(client.call(op, **fields), [])
+                self.assertEqual(urlopen.call_count, 2)
+                self.assertTrue(all(call.kwargs['timeout'] == 30 for call in urlopen.call_args_list))
+        for op, fields in writes:
+            with self.subTest(op=op, fields=fields), mock.patch.object(mail.urllib.request, 'urlopen', side_effect=TimeoutError('slow')) as urlopen:
+                with self.assertRaises(TimeoutError):
+                    client.call(op, **fields)
+                self.assertEqual(urlopen.call_count, 1)
+                self.assertEqual(urlopen.call_args.kwargs['timeout'], 30)
+
+    def test_busy_store_retries_reads_but_not_writes(self):
+        with mock.patch.object(mail, 'config', return_value={'host': 'host', 'url': 'http://example.test', 'token': 'token'}), mock.patch.object(mail, 'session_name', return_value='session'):
+            client = mail.Client()
+        def busy():
+            return urllib.error.HTTPError('http://example.test', 503, 'busy', Message(), io.BytesIO(b'{"error":"busy"}'))
+        with mock.patch.object(mail.urllib.request, 'urlopen', side_effect=[busy(), io.BytesIO(b'{"result":[]}')]) as urlopen:
+            self.assertEqual(client.call('pending'), [])
+            self.assertEqual(urlopen.call_count, 2)
+        with mock.patch.object(mail.urllib.request, 'urlopen', side_effect=busy()) as urlopen:
+            with self.assertRaisesRegex(ValueError, 'busy'):
+                client.call('send', to='host/recipient', text='hello')
+            self.assertEqual(urlopen.call_count, 1)
 
 
 class MailTests(unittest.TestCase):
