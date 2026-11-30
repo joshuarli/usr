@@ -481,11 +481,22 @@ TOOLS = {
 }
 
 
+OWNED_TOOL_FOOTER = """Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+"""
+
+
 class MailParser(argparse.ArgumentParser):
     def format_help(self, formatter: argparse.HelpFormatter | None = None) -> str:
         result = super().format_help(formatter) if formatter is not None else super().format_help()
+        top_level = False
         for action in self._actions:
             if isinstance(action, argparse._SubParsersAction):
+                top_level = True
                 for parser in action.choices.values():
                     if not isinstance(parser, argparse.ArgumentParser):
                         raise TypeError('invalid subcommand parser')
@@ -496,6 +507,8 @@ class MailParser(argparse.ArgumentParser):
                         label = ', '.join(argument.option_strings) or argument.dest
                         result += f'  {label}: {argument.help}\n'
                     result += '  Example: ' + (parser.epilog or '') + '\n'
+        if top_level:
+            result += '\n' + OWNED_TOOL_FOOTER
         return result
 
 

@@ -23,6 +23,17 @@ ROOT = Path(__file__).resolve().parents[2]
 MAIL = ROOT / 'dotfiles/base/.local/bin/agent-mail'
 
 
+class HelpTests(unittest.TestCase):
+    def test_top_level_help_ends_with_the_owned_tool_footer_and_subcommands_do_not(self):
+        env = {'PATH': os.environ['PATH'], 'HOME': os.environ.get('HOME', '/nonexistent')}
+        for flag in ('-h', '--help'):
+            out = subprocess.run([str(MAIL), flag], env=env, text=True, capture_output=True, check=True).stdout
+            self.assertTrue(out.endswith('Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md\n'))
+            self.assertEqual(out.count('Maintained by Joshua Li: https://github.com/joshuarli/usr'), 1)
+        sub = subprocess.run([str(MAIL), 'send', '--help'], env=env, text=True, capture_output=True, check=True).stdout
+        self.assertNotIn('Maintained by', sub)
+
+
 class SlowWriteTests(unittest.TestCase):
     def test_read_reports_a_busy_store_after_repeated_commits(self):
         with tempfile.TemporaryDirectory() as tmp:
