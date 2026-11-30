@@ -87,6 +87,41 @@ Sync prunes a recorded link whose old layer source is gone, including a link tha
 
 `~/.claude/skills -> ../.agents/skills` is declared in `tools/sync/links.py` instead of as a layer file, because Claude Code would otherwise discover the tracked link while working inside this repository and list every skill twice. A layer file at that path is an error.
 
+## agent-desktop
+
+`agent-desktop` is installed by default on Apple Silicon Macs running
+macOS 27 or later. Run `sh sync tools agent-desktop` to install or update
+it alone from the latest stable
+[upstream release](https://github.com/vercel-labs/agent-desktop/releases)
+(v1.3.1 or newer).
+This integration is macOS-only and does not add a tool to Linux hosts.
+
+Sync verifies the native archive against GitHub's SHA-256 digest and stages
+the CLI with its matching `agent-desktop-macos-helper` under
+`${XDG_DATA_HOME:-$HOME/.local/share}/agent-desktop-native/releases/`.
+Both remain real executables in the same `bin/` directory, with their
+upstream signatures intact. A single `current` symlink selects the pair;
+`~/.local/bin/agent-desktop` points through it. The helper must not be
+replaced with a symlink. Sync checks the version and embedded desktop/macOS
+guides before activating the bundle; failed validation preserves the
+previous selection. Managed paths participate in normal sync ownership
+and uninstall. Plan and doctor also check the helper's file identity,
+ownership, and file/directory permissions.
+
+The binary embeds its own instructions: `agent-desktop skills get desktop`
+and `agent-desktop skills get platform` return JSON with Markdown at
+`data.content`. The [shared skill](../dotfiles/base/.agents/skills/agent-desktop/SKILL.md)
+loads those guides from any coding harness. There is no Node.js runtime,
+Homebrew package, MCP registration, or background service to configure.
+
+After installing, run `agent-desktop status`. If Accessibility is missing,
+run `agent-desktop permissions --guide`, grant the launching terminal or
+agent app access in System Settings, then run `agent-desktop permissions`
+again to confirm. Screenshots also require Screen Recording. Installation
+does not prompt for permissions or perform GUI actions; those checks need
+a logged-in macOS desktop. See the
+[upstream macOS guide](https://agent-browser.dev/desktop/platforms/macos).
+
 ## Cross-harness Pi SDK subagent bridge
 
 `sh sync bridge` selects only the managed Node.js/Pi runtime and MCP registration tasks. It does **not** install Command Code, Claude Code, OpenCode, Homebrew packages, or any other npm-managed harness as a prerequisite. Node.js itself is downloaded from the checksum-pinned static artifact mirror when absent; its **bundled** npm is not upgraded or queried against the npm registry.

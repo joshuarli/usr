@@ -160,8 +160,15 @@ class InstallerTests(unittest.TestCase):
         load.assert_not_called()
 
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        desktop = self._testMethodName.startswith("test_agent_desktop")
+        # These fixtures exercise helper trust through every ancestor. /workspace
+        # can be world-writable in CI; /tmp's sticky directory is explicitly safe.
+        self.temp = tempfile.TemporaryDirectory(dir="/tmp" if desktop else None)
         self.addCleanup(self.temp.cleanup)
+        if desktop:
+            mac_version = patch.object(installer.platform, "mac_ver", return_value=("27.0", ("", "", ""), "arm64"))
+            mac_version.start()
+            self.addCleanup(mac_version.stop)
         self.root = Path(self.temp.name)
         self.home = self.root / "home"
         self.bin = self.root / "bin"
@@ -704,6 +711,237 @@ sys.exit(1)
         with self.assertRaises(SkipInstall):
             inst.install_agent_browser()
         self.assertFalse(self.dest_path("agent-browser").exists())
+
+    def agent_desktop_payload(self, version="1.3.1", *, bad_skill=False, arch="aarch64", os_name="macos"):
+        responses = {"version": {"ok": True, "data": {"version": version, "target": arch, "os": os_name}}}
+        for name, canonical in (("desktop", "agent-desktop"), ("platform", "agent-desktop-macos")):
+            responses[f"skills get {name}"] = {
+                "ok": not bad_skill, "data": {"skill": canonical, "content": f"---\nname: {canonical}\n---\n"}}
+        cases = "\n".join(f"'{command}') printf '%s\\n' '{json.dumps(response)}';;"
+                          for command, response in responses.items())
+        return f'#!/bin/sh\ncase "$*" in\n{cases}\n*) exit 2;;\nesac\n'.encode()
+
+    def agent_desktop_routes(self, *, version="1.3.1", arch="aarch64", archive=None, digest=None,
+                             binary_version=None, binary_arch=None, os_name="macos", bad_skill=False):
+        archive = archive if archive is not None else make_tar({
+            "agent-desktop": self.agent_desktop_payload(binary_version or version, bad_skill=bad_skill,
+                                                        arch=binary_arch or arch, os_name=os_name),
+            "agent-desktop-macos-helper": b"#!/bin/sh\n# packaged helper\nexit 0\n"})
+        asset = f"agent-desktop-v{version}-{arch}-apple-darwin.tar.gz"
+        digest = digest or hashlib.sha256(archive).hexdigest()
+        metadata = {"tag_name": f"v{version}", "assets": [{"name": asset, "digest": f"sha256:{digest}"}]}
+        return {"https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest": json.dumps(metadata).encode(),
+                f"https://github.com/vercel-labs/agent-desktop/releases/download/v{version}/{asset}": archive}
+
+    def test_agent_desktop_installs_macos_arm64_and_recovers_ownership(self):
+        routes = self.agent_desktop_routes()
+        inst = self.make(routes, os_name="darwin", arch="aarch64")
+        with patch.object(inst, "run", wraps=inst.run) as run:
+            inst.install("agent-desktop")
+        calls = [call.args[0] for call in run.call_args_list]
+        self.assertEqual([call[1:] for call in calls],
+                         [["version"], ["skills", "get", "desktop"], ["skills", "get", "platform"]])
+        launcher = self.dest_path("agent-desktop")
+        self.assertTrue(launcher.is_symlink())
+        binary = launcher.resolve()
+        helper = binary.with_name("agent-desktop-macos-helper")
+        self.assertEqual(binary.read_bytes(), self.agent_desktop_payload())
+        self.assertEqual(helper.read_bytes(), b"#!/bin/sh\n# packaged helper\nexit 0\n")
+        self.assertFalse(helper.is_symlink())
+        self.assertEqual(helper.stat().st_nlink, 1)
+        self.assertEqual(helper.stat().st_mode & 0o777, 0o755)
+        self.assertFalse(self.dest_path("agent-desktop-macos-helper").exists())
+        self.assertEqual(json.loads(subprocess_run([str(launcher), "version"]))["data"]["version"], "1.3.1")
+        self.assertFalse(self.npm_installs())
+        rerun = self.make(routes, os_name="darwin", arch="aarch64")
+        rerun.install_agent_desktop()
+        self.assertFalse(rerun.changed)
+        self.assertEqual(rerun.fetched, ["https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"])
+        recovered = self.make({}, os_name="darwin", arch="aarch64")
+        recovered.record_managed_installs()
+        for claim in (("D", binary.parent.parent), ("F", launcher),
+                      ("F", inst.agent_desktop_root / "current"), ("F", inst.state / "agent-desktop")):
+            self.assertIn(claim, recovered.claims)
+        helper.unlink()
+        recovered = self.make({}, os_name="darwin", arch="aarch64")
+        self.assertFalse(recovered.record_agent_desktop_install())
+        self.assertNotIn(("F", launcher), recovered.claims)
+        with self.assertRaisesRegex(SkipInstall, "move it aside and rerun"):
+            rerun.install_agent_desktop()
+
+    def test_agent_desktop_bad_upgrade_preserves_complete_previous_bundle(self):
+        inst = self.make(self.agent_desktop_routes(), os_name="darwin", arch="aarch64")
+        inst.install_agent_desktop()
+        launcher = self.dest_path("agent-desktop")
+        old_binary = launcher.resolve()
+        old_state = self.state("agent-desktop")
+        missing_helper = make_tar({"agent-desktop": self.agent_desktop_payload("1.3.2")})
+        traversal = make_tar({"../escaped": b"bad", "agent-desktop-macos-helper": b"bad"})
+        invalid = {
+            "checksum": {"digest": "0" * 64}, "missing helper": {"archive": missing_helper},
+            "archive traversal": {"archive": traversal}, "invalid archive": {"archive": b"invalid"},
+            "wrong version": {"binary_version": "1.3.0"}, "bad skills": {"bad_skill": True},
+            "wrong architecture": {"binary_arch": "x86_64"}, "wrong OS": {"os_name": "linux"},
+        }
+        for name, options in invalid.items():
+            with self.subTest(name=name):
+                failed = self.make(self.agent_desktop_routes(version="1.3.2", **options),
+                                   os_name="darwin", arch="aarch64")
+                with self.assertRaises(SkipInstall):
+                    failed.install_agent_desktop()
+                self.assertEqual(launcher.resolve(), old_binary)
+                self.assertEqual(old_binary.read_bytes(), self.agent_desktop_payload())
+                self.assertTrue(old_binary.with_name("agent-desktop-macos-helper").is_file())
+                self.assertEqual(self.state("agent-desktop"), old_state)
+                self.assertFalse(failed.changed)
+                self.assertEqual(list(inst.agent_desktop_root.parent.glob(".agent-desktop.*")), [])
+                self.assertEqual(list((inst.agent_desktop_root / "releases").iterdir()), [old_binary.parent.parent])
+        upgraded = self.make(self.agent_desktop_routes(version="1.3.2"), os_name="darwin", arch="aarch64")
+        upgraded.install_agent_desktop()
+        self.assertNotEqual(launcher.resolve(), old_binary)
+        self.assertTrue(old_binary.is_file())
+        self.assertTrue(launcher.resolve().with_name("agent-desktop-macos-helper").is_file())
+        self.assertEqual(json.loads(subprocess_run([str(launcher), "version"]))["data"]["version"], "1.3.2")
+
+    def test_agent_desktop_rejects_linked_helper_and_can_retry_fresh_failed_install(self):
+        for link_type in (tarfile.SYMTYPE, tarfile.LNKTYPE):
+            buffer = io.BytesIO()
+            with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+                binary = tarfile.TarInfo("agent-desktop")
+                payload = self.agent_desktop_payload()
+                binary.size = len(payload)
+                archive.addfile(binary, io.BytesIO(payload))
+                helper = tarfile.TarInfo("agent-desktop-macos-helper")
+                helper.type, helper.linkname = link_type, "agent-desktop"
+                archive.addfile(helper)
+            inst = self.make(self.agent_desktop_routes(archive=buffer.getvalue()), os_name="darwin", arch="aarch64")
+            with self.subTest(link_type=link_type), self.assertRaises(SkipInstall):
+                inst.install_agent_desktop()
+            self.assertFalse(inst.agent_desktop_root.exists())
+            self.assertFalse(self.dest_path("agent-desktop").exists())
+        inst = self.make(self.agent_desktop_routes(), os_name="darwin", arch="aarch64")
+        inst.install_agent_desktop()
+        self.assertTrue(inst.changed)
+
+    def test_agent_desktop_refuses_unmanaged_launcher_and_unsupported_platform(self):
+        inst = self.make(self.agent_desktop_routes(), os_name="darwin", arch="aarch64")
+        launcher = self.dest_path("agent-desktop")
+        launcher.write_text("user's executable")
+        with self.assertRaises(SkipInstall):
+            inst.install_agent_desktop()
+        self.assertEqual(launcher.read_text(), "user's executable")
+        self.assertFalse(inst.fetched)
+        for os_name, arch in (("linux", "aarch64"), ("linux", "x86_64"), ("darwin", "x86_64")):
+            inst = self.make({}, os_name=os_name, arch=arch)
+            with self.subTest(os_name=os_name, arch=arch), self.assertRaises(SkipInstall):
+                inst.install_agent_desktop()
+            self.assertFalse(inst.fetched)
+            self.assertNotIn("agent-desktop", default_tools(os_name, arch, ""))
+        self.assertIn("agent-desktop", default_tools("darwin", "aarch64", ""))
+        for version in ("26.9", "", "14.0"):
+            inst = self.make({}, os_name="darwin", arch="aarch64")
+            with patch.object(installer.platform, "mac_ver", return_value=(version, ("", "", ""), "arm64")), \
+                    self.subTest(version=version), self.assertRaisesRegex(SkipInstall, "macOS 27"):
+                inst.install_agent_desktop()
+            self.assertFalse(inst.fetched)
+
+    def test_agent_desktop_discovery_failure_keeps_installed_bundle(self):
+        inst = self.make(self.agent_desktop_routes(), os_name="darwin", arch="aarch64")
+        inst.install_agent_desktop()
+        launcher = self.dest_path("agent-desktop")
+        old_binary, old_state = launcher.resolve(), self.state("agent-desktop")
+        for routes in ({}, self.agent_desktop_routes(version="1.3.0")):
+            retry = self.make(routes, os_name="darwin", arch="aarch64")
+            retry.install_agent_desktop()
+            self.assertEqual(launcher.resolve(), old_binary)
+            self.assertEqual(self.state("agent-desktop"), old_state)
+            self.assertIn(("F", launcher), retry.claims)
+            self.assertFalse(retry.changed)
+
+    def test_agent_desktop_switch_failure_preserves_old_bundle_and_allows_retry(self):
+        for version in ("1.3.1", "1.3.2"):
+            with self.subTest(version=version):
+                routes = self.agent_desktop_routes(version=version)
+                inst = self.make(routes, os_name="darwin", arch="aarch64")
+                launcher = self.dest_path("agent-desktop")
+                old_binary = launcher.resolve() if launcher.exists() else None
+                old_state = inst._state_text("agent-desktop")
+                with patch.object(inst, "switch_symlink", return_value=False), self.assertRaises(SkipInstall):
+                    inst.install_agent_desktop()
+                self.assertEqual(inst._state_text("agent-desktop"), old_state)
+                if old_binary is None:
+                    self.assertFalse(inst.agent_desktop_root.exists())
+                    self.assertFalse(launcher.exists())
+                else:
+                    self.assertEqual(launcher.resolve(), old_binary)
+                    self.assertTrue(old_binary.with_name("agent-desktop-macos-helper").is_file())
+                retry = self.make(routes, os_name="darwin", arch="aarch64")
+                retry.install_agent_desktop()
+                self.assertEqual(json.loads(subprocess_run([str(launcher), "version"]))["data"]["version"], version)
+
+    def test_agent_desktop_private_directories_ignore_umask_without_chmodding_existing_paths(self):
+        previous_umask = os.umask(0o002)
+        try:
+            inst = self.make(self.agent_desktop_routes(), os_name="darwin", arch="aarch64")
+            inst.install_agent_desktop()
+        finally:
+            os.umask(previous_umask)
+        binary = self.dest_path("agent-desktop").resolve()
+        self.assertIsNone(installer.agent_desktop_bundle_problem(binary))
+        for path in (self.home, self.home / ".local", inst.data_home, inst.agent_desktop_root,
+                     inst.agent_desktop_root / "releases", binary.parent.parent, binary.parent):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o700)
+        shared = self.root / "existing-shared-data"
+        shared.mkdir()
+        shared.chmod(0o775)
+        other_home = self.root / "other-home"
+        unsafe = FakeInstaller(other_home, os_name="darwin", arch="aarch64", routes=self.agent_desktop_routes(),
+                               env={"HOME": str(other_home), "PATH": inst.env["PATH"], "XDG_DATA_HOME": str(shared)})
+        with self.assertRaisesRegex(SkipInstall, "not group/world-writable"):
+            unsafe.install_agent_desktop()
+        self.assertEqual(shared.stat().st_mode & 0o777, 0o775)
+        self.assertFalse(unsafe.agent_desktop_root.exists())
+
+    def test_agent_desktop_activation_errors_restore_links_state_and_allow_retry(self):
+        for upgrading in (False, True):
+            for method in ("switch_symlink", "link_symlink", "write_state"):
+                for timing in ("before", "after"):
+                    with self.subTest(upgrading=upgrading, method=method, timing=timing):
+                        self.home = self.root / f"{upgrading}-{method}-{timing}"
+                        if upgrading:
+                            installed = self.make(self.agent_desktop_routes(), os_name="darwin", arch="aarch64")
+                            installed.install_agent_desktop()
+                        version = "1.3.2" if upgrading else "1.3.1"
+                        routes = self.agent_desktop_routes(version=version)
+                        inst = self.make(routes, os_name="darwin", arch="aarch64")
+                        launcher = self.dest_path("agent-desktop")
+                        old_binary = launcher.resolve() if upgrading else None
+                        old_state = inst._state_text("agent-desktop")
+                        original = getattr(inst, method)
+
+                        def fail(*args, timing=timing, method=method, original=original, **kwargs):
+                            if timing == "after":
+                                original(*args, **kwargs)
+                            raise OSError(f"injected {timing} {method}")
+
+                        with patch.object(inst, method, side_effect=fail), self.assertRaisesRegex(SkipInstall, "restored"):
+                            inst.install_agent_desktop()
+                        self.assertEqual(inst._state_text("agent-desktop"), old_state)
+                        self.assertFalse(inst.changed)
+                        self.assertFalse(list(self.home.rglob(".agent-desktop-activate.*")))
+                        self.assertFalse(list(inst.agent_desktop_root.parent.glob(".agent-desktop.*")))
+                        if old_binary is None:
+                            self.assertFalse(inst.agent_desktop_root.exists())
+                            self.assertFalse(launcher.is_symlink())
+                            self.assertFalse((inst.state / "agent-desktop").exists())
+                        else:
+                            self.assertEqual(launcher.resolve(), old_binary)
+                            self.assertIsNone(installer.agent_desktop_bundle_problem(launcher))
+                            self.assertEqual(json.loads(subprocess_run([str(launcher), "version"]))["data"]["version"], "1.3.1")
+                            self.assertEqual(list((inst.agent_desktop_root / "releases").iterdir()), [old_binary.parent.parent])
+                        retry = self.make(routes, os_name="darwin", arch="aarch64")
+                        retry.install_agent_desktop()
+                        self.assertEqual(json.loads(subprocess_run([str(launcher), "version"]))["data"]["version"], version)
 
     def test_fd_and_zzz_platforms(self):
         inst = self.make({}, os_name="darwin", arch="aarch64")

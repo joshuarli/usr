@@ -29,6 +29,47 @@ class MainTests(unittest.TestCase):
         dag = main.graph(self.ctx, ["pnpm"], setup=False).select(["tool:pnpm"])
         self.assertEqual([task.name for task in dag.order()], ["tool:pnpm"])
 
+    def test_agent_desktop_is_a_standalone_native_install(self):
+        dag = main.graph(self.ctx, ["agent-desktop"], setup=False).select(["tool:agent-desktop"])
+        self.assertEqual([task.name for task in dag.order()], ["tool:agent-desktop"])
+
+    def test_agent_desktop_probe_requires_a_real_executable_sibling_helper(self):
+        # Full helper ancestor checks need a trusted path; shared checkouts can
+        # sit below a world-writable /workspace. /tmp has the sticky exception.
+        trusted = tempfile.TemporaryDirectory(prefix="usr-agent-desktop-", dir="/tmp")
+        self.addCleanup(trusted.cleanup)
+        home = Path(trusted.name)
+        self.ctx = main.Context(self.ctx.root, home, "darwin", "desktop", {"HOME": str(home)})
+        bundle = self.ctx.home / ".local/share/agent-desktop-native/releases/v1/bin"
+        bundle.mkdir(parents=True)
+        binary = bundle / "agent-desktop"
+        binary.write_text("#!/bin/sh\nexit 0\n")
+        binary.chmod(0o755)
+        launcher = self.ctx.home / ".local/bin/agent-desktop"
+        launcher.parent.mkdir(parents=True)
+        launcher.symlink_to(binary)
+        probe = main.installed(self.ctx, "agent-desktop")
+        self.assertFalse(probe.current)
+        self.assertIn("helper", probe.detail)
+        helper = bundle / "agent-desktop-macos-helper"
+        helper.write_text("#!/bin/sh\nexit 0\n")
+        helper.chmod(0o644)
+        self.assertFalse(main.installed(self.ctx, "agent-desktop").current)
+        helper.chmod(0o755)
+        self.assertTrue(main.installed(self.ctx, "agent-desktop").current)
+        helper.chmod(0o775)
+        self.assertFalse(main.installed(self.ctx, "agent-desktop").current)
+        helper.chmod(0o755)
+        bundle.chmod(0o775)
+        self.assertFalse(main.installed(self.ctx, "agent-desktop").current)
+        bundle.chmod(0o755)
+        helper.unlink()
+        helper.symlink_to(binary)
+        self.assertFalse(main.installed(self.ctx, "agent-desktop").current)
+        helper.unlink()
+        helper.hardlink_to(binary)
+        self.assertFalse(main.installed(self.ctx, "agent-desktop").current)
+
     def test_dsh_requires_pnpm_and_node(self):
         dag = main.graph(self.ctx, ["dsh"], setup=False).select(["tool:dsh"])
         self.assertEqual([t.name for t in dag.order()], ["tool:nodejs", "tool:pnpm", "tool:dsh"])

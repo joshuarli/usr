@@ -23,6 +23,7 @@ import platform
 import plistlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -152,6 +153,35 @@ def version_at_least(have: str, need: str) -> bool:
     return have_parts >= need_parts
 
 
+def _agent_desktop_directory_problem(directory: Path) -> str | None:
+    try:
+        directory = directory.resolve(strict=True)
+        for path in (directory, *directory.parents):
+            info = path.stat()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, os.geteuid())
+                    or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX)):
+                return f"{path} must be root/user-owned and not group/world-writable (except sticky directories)"
+    except OSError as error:
+        return f"cannot inspect helper directory: {error}"
+    return None
+
+
+def agent_desktop_bundle_problem(binary: Path) -> str | None:
+    """Check file identities and modes; upstream still validates native ACLs and TCC."""
+    try:
+        binary = binary.resolve(strict=True)
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            return f"{binary} is not an executable CLI"
+        helper = binary.with_name("agent-desktop-macos-helper")
+        info = helper.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1
+                or info.st_mode & 0o022 or not info.st_mode & 0o111):
+            return f"{helper} must be an owner-matched executable regular file with one link and no group/world writes"
+        return _agent_desktop_directory_problem(helper.parent)
+    except OSError as error:
+        return f"cannot inspect agent-desktop bundle: {error}"
+
+
 _ENTRY = re.compile(r"<entry>(.*?)</entry>", re.S)
 _UPDATED = re.compile(r"<updated>([^<]+)</updated>")
 _TAG_LINK = re.compile(r"releases/tag/([^\"']+)\"")
@@ -203,6 +233,7 @@ class Installer:
         self.cf_root = self.data_home / "cf"
         self.agent_browser_root = self.data_home / "agent-browser"  # legacy npm prefix
         self.agent_browser_native_root = self.data_home / "agent-browser-native"
+        self.agent_desktop_root = self.data_home / "agent-desktop-native"
         self.ghostty_apps = Path(self.env.get("GHOSTTY_APPLICATIONS_DIR") or "/Applications")
         self.ghostty_app = self.ghostty_apps / "Ghostty Custom.app"
         self.ghostty_exec = self.ghostty_app / "Contents/MacOS/ghostty"
@@ -1914,6 +1945,208 @@ class Installer:
         shutil.rmtree(root)
         self.ok(f"Removed the previous npm install at {root}")
 
+    def install_agent_desktop(self) -> None:
+        """Install the macOS CLI and its signed helper together, without a runtime."""
+        if (self.os_name, self.arch) != ("darwin", "aarch64"):
+            self.skip("agent-desktop", f"desktop installation supports macOS 27+ arm64, not {self.os_name}/{self.arch}")
+        if not version_at_least(platform.mac_ver()[0], "27.0"):
+            self.skip("agent-desktop", "macOS 27 or newer is required")
+        root = self.agent_desktop_root
+        launcher = self.dest / "agent-desktop"
+        current = root / "current"
+        target = str(current / "bin/agent-desktop")
+        state_file = self.state / "agent-desktop"
+        if state_file.is_symlink() or (state_file.exists() and not state_file.is_file()):
+            self.skip("agent-desktop", f"{state_file} is not a regular install record")
+        if launcher.exists() or launcher.is_symlink():
+            if not state_file.is_file() or not launcher.is_symlink() or os.readlink(launcher) != target:
+                self.skip("agent-desktop", f"{launcher} already exists outside dl management")
+        if root.is_symlink() or (root.exists() and (not root.is_dir() or not state_file.is_file())):
+            self.skip("agent-desktop", f"{root} already exists outside dl management")
+        if current.exists() and not current.is_symlink():
+            self.skip("agent-desktop", f"{current} is not a managed link")
+        managed = self.record_agent_desktop_install()
+        try:
+            release = json.loads(self.fetch_text("https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"))
+            tag = release["tag_name"]
+            if not isinstance(tag, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+                raise ValueError("invalid stable release tag")
+            asset = f"agent-desktop-{tag}-{self.arch}-apple-darwin.tar.gz"
+            entry = next(item for item in release["assets"] if item["name"] == asset)
+            algorithm, _, expected = (entry.get("digest") or "").partition(":")
+            if algorithm != "sha256" or not re.fullmatch(r"[0-9a-f]{64}", expected):
+                raise ValueError("missing SHA-256 digest")
+        except (ValueError, KeyError, TypeError, AttributeError, StopIteration):
+            self.unchecked("agent-desktop", "no stable macOS release with a usable SHA-256 digest")
+            return
+        if not version_at_least(tag[1:], "1.3.1"):
+            self.unchecked("agent-desktop", f"latest release {tag} is older than the required v1.3.1")
+            return
+        record = f"{tag}:{expected}"
+        if managed and self._state_text("agent-desktop") == record:
+            self.current(f"agent-desktop is current ({tag}, with macOS helper)")
+            return
+        releases = root / "releases"
+        release_dir = releases / f"{tag}-{expected[:12]}"
+        if releases.is_symlink() or (releases.exists() and not releases.is_dir()):
+            self.skip("agent-desktop", f"{releases} is not a directory")
+        if release_dir.exists() or release_dir.is_symlink():
+            self.skip("agent-desktop", f"{release_dir} already exists but is not a complete current install; "
+                      "move it aside and rerun 'sh sync tools agent-desktop'")
+        self.prepare_agent_desktop_directory(root.parent)
+        staged = self.stage_dir(root.parent, ".agent-desktop.")
+        try:
+            archive = staged / "archive.tar.gz"
+            self.fetch_msg(f"Downloading agent-desktop {tag} ({asset}) ...")
+            url = f"https://github.com/vercel-labs/agent-desktop/releases/download/{tag}/{asset}"
+            if not self.download(url, archive):
+                self.skip("agent-desktop", f"{asset} download failed")
+            if self.sha256_file(archive) != expected:
+                self.skip("agent-desktop", f"{asset} checksum mismatch")
+            names = {"agent-desktop", "agent-desktop-macos-helper"}
+            members = self.tar_members(archive)
+            if (members is None or len(members) != len(names)
+                    or {member.name for member in members} != names
+                    or not all(member.isfile() for member in members)):
+                self.skip("agent-desktop", f"{asset} must contain the CLI and a regular macOS helper")
+            payload = staged / "payload"
+            payload.mkdir(mode=0o700)
+            (payload / "bin").mkdir(mode=0o700)
+            if not self.extract_tar(archive, payload / "bin"):
+                self.skip("agent-desktop", f"{asset} could not be extracted")
+            # Keep upstream code signatures intact. The helper rejects writable,
+            # symlinked, or hardlinked files; both members stay real siblings.
+            for name in names:
+                (payload / "bin" / name).chmod(0o755)
+            binary = payload / "bin/agent-desktop"
+            problem = agent_desktop_bundle_problem(binary)
+            if problem:
+                self.skip("agent-desktop", problem)
+            version = self.run([str(binary), "version"], capture=True)
+            try:
+                result = json.loads(version.stdout)
+                valid = (version.returncode == 0 and result["ok"] is True
+                         and result["data"]["version"] == tag[1:]
+                         and result["data"]["os"] == "macos" and result["data"]["target"] == self.arch)
+            except (ValueError, KeyError, TypeError):
+                valid = False
+            if not valid:
+                self.skip("agent-desktop", f"{asset} does not report version {tag[1:]} for macos/{self.arch}")
+            for name, canonical in (("desktop", "agent-desktop"), ("platform", "agent-desktop-macos")):
+                skill = self.run([str(binary), "skills", "get", name], capture=True)
+                try:
+                    result = json.loads(skill.stdout)
+                    valid = (skill.returncode == 0 and result["ok"] is True
+                             and result["data"]["skill"] == canonical
+                             and f"name: {canonical}\n" in result["data"]["content"])
+                except (ValueError, KeyError, TypeError):
+                    valid = False
+                if not valid:
+                    self.skip("agent-desktop", f"{tag} does not load its built-in {name} skill")
+            self.prepare_agent_desktop_directory(releases)
+            os.replace(payload, release_dir)
+            problem = agent_desktop_bundle_problem(release_dir / "bin/agent-desktop")
+            if problem:
+                self.skip("agent-desktop", problem)
+            self.activate_agent_desktop(release_dir, record)
+        except BaseException:
+            # Activation restores the old links/state before returning an error.
+            # Retain a still-selected release if an external filesystem error
+            # also prevented rollback; its recovery copies are reported below.
+            if release_dir.is_dir() and not (current.is_symlink() and os.readlink(current) == str(release_dir)):
+                shutil.rmtree(release_dir)
+            for path in (releases, root):
+                if ("E", path) in self.claims:
+                    try:
+                        path.rmdir()
+                    except OSError:
+                        pass
+            raise
+        finally:
+            shutil.rmtree(staged, ignore_errors=True)
+        self.record_agent_desktop_install()
+        self.changed = True
+        self.ok(f"Installed agent-desktop {tag} with macOS helper")
+
+    def prepare_agent_desktop_directory(self, directory: Path) -> None:
+        for path in reversed((directory, *directory.parents)):
+            if not path.exists() and not path.is_symlink():
+                path.mkdir(mode=0o700)
+                self.own_empty_dir(path)
+            elif ("E", path) in self.claims and not path.is_symlink():
+                # __init__ may have created HOME/.local under a permissive umask.
+                # Tighten only directories this installer created, never user data.
+                path.chmod(0o700)
+        problem = _agent_desktop_directory_problem(directory)
+        if problem:
+            self.skip("agent-desktop", problem)
+
+    def activate_agent_desktop(self, release_dir: Path, record: str) -> None:
+        current = self.agent_desktop_root / "current"
+        launcher = self.dest / "agent-desktop"
+        state_file = self.state / "agent-desktop"
+        backups: list[tuple[Path, Path | None]] = []
+        stages: list[Path] = []
+        preserve_backups = False
+        try:
+            # Prepare same-filesystem recovery copies before publishing anything.
+            for path in (current, launcher, state_file):
+                stage = self.stage_dir(path.parent, ".agent-desktop-activate.")
+                stages.append(stage)
+                backup = stage / "previous"
+                if path.is_symlink():
+                    backup.symlink_to(os.readlink(path))
+                elif path.exists():
+                    shutil.copy2(path, backup)
+                else:
+                    backup = None
+                backups.append((path, backup))
+            try:
+                if not self.switch_symlink(release_dir, current):
+                    raise OSError(f"could not switch {current}")
+                self.link_symlink(launcher, str(current / "bin/agent-desktop"))
+                self.write_state("agent-desktop", record)
+            except BaseException:
+                errors = []
+                for path, backup in reversed(backups):
+                    try:
+                        if backup is None:
+                            path.unlink(missing_ok=True)
+                        else:
+                            os.replace(backup, path)
+                    except OSError as error:
+                        errors.append(f"{path}: {error}")
+                if errors:
+                    preserve_backups = True
+                    raise InstallError("agent-desktop rollback failed: " + "; ".join(errors)
+                                       + "; recovery copies retained in " + ", ".join(map(str, stages))) from None
+                raise
+        except OSError as error:
+            self.skip("agent-desktop", f"activation failed; previous install restored: {error}")
+        finally:
+            if not preserve_backups:
+                for stage in stages:
+                    shutil.rmtree(stage, ignore_errors=True)
+
+    def record_agent_desktop_install(self) -> bool:
+        record = self._state_text("agent-desktop")
+        if not re.fullmatch(r"v\d+\.\d+\.\d+:[0-9a-f]{64}", record):
+            return False
+        tag, digest = record.split(":")
+        root = self.agent_desktop_root
+        release = root / "releases" / f"{tag}-{digest[:12]}"
+        current = root / "current"
+        launcher = self.dest / "agent-desktop"
+        if (any(path.is_symlink() for path in (root, root / "releases", release, release / "bin", release / "bin/agent-desktop"))
+                or not current.is_symlink() or os.readlink(current) != str(release)
+                or not launcher.is_symlink() or os.readlink(launcher) != str(current / "bin/agent-desktop")
+                or agent_desktop_bundle_problem(release / "bin/agent-desktop") is not None):
+            return False
+        self.own_dir(release)
+        for path in (launcher, current, self.state / "agent-desktop"):
+            self.own_file(path)
+        return True
+
     def install_pi(self) -> None:
         """Install the Pi CLI, SDK and extensions from the pinned pi-build release (no npm)."""
         if not self.node_meets_minimum():
@@ -3572,7 +3805,7 @@ class Installer:
             "ast-grep": lambda: self.install_buildlib_command("ast-grep", "ast-grep", "ast-grep"),
             "fx": self.install_fx, "dsh": self.install_dsh,
             "cmd": self.install_cmd, "pnpm": self.install_pnpm, "cf": self.install_cf,
-            "agent-browser": self.install_agent_browser, "pi": self.install_pi,
+            "agent-browser": self.install_agent_browser, "agent-desktop": self.install_agent_desktop, "pi": self.install_pi,
             "antigravity": self.install_antigravity, "agy": self.install_antigravity,
             "muse": self.install_muse, "claude": self.install_claude, "codex": self.install_codex,
             "devin": self.install_devin,
@@ -3634,6 +3867,7 @@ class Installer:
             self.own_file(sibling)
 
     def record_managed_installs(self) -> None:
+        self.record_agent_desktop_install()
         for prog in ("fd", "rg", "jaq", "ast-grep", "fastermod", "tm", "ish", "img", "stuff", "e", "fz",
                      "srv", "mactop", "view", "vault", "gh", "bylaws", "mold", "cf", "player", "slsk",
                      "zzz", "uv", "uvx", "rage", "shellcheck", "less", "devin", "cargo-mutants", "cargo-llvm-cov"):
@@ -3826,6 +4060,8 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
         tools.append("zzz")
     if os_name == "darwin":
         tools += ["mactop", "view", "ghostty-custom"]
+        if arch == "aarch64":
+            tools.append("agent-desktop")
     if os_name == "darwin" or rustup:
         tools += ["cargo-mutants", "cargo-llvm-cov"]
     tools.append("gh")

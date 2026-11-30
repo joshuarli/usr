@@ -47,6 +47,10 @@ def default_tools(os_name, arch, profile, server_tools=None, *, musl_loader=None
     return ["nodejs", "cmd", "parallel-a", "parallel-b"]
 
 
+def agent_desktop_bundle_problem(binary):
+    raise AssertionError("unexpected desktop probe")
+
+
 class Installer:
     def __init__(self, home, env=None):
         self.home = Path(home)

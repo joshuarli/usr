@@ -17,7 +17,7 @@ from dag import Graph, GraphError, Probe, Result, Task, default_jobs
 from links import LinkError, discover
 from link_plan import plan_links
 from link_apply import LinkApplyError, apply as apply_link_plan
-from installer import Installer, SkipInstall, default_tools
+from installer import Installer, SkipInstall, agent_desktop_bundle_problem, default_tools
 from harnesses import install_enabled, read_switches
 import pi_auth
 from pi_extensions import missing as missing_pi_extensions
@@ -124,6 +124,10 @@ def apply_links(ctx: Context) -> None:
 def installed(ctx: Context, tool: str) -> Probe:
     names = TOOL_EXECUTABLES.get(tool, (tool,))
     missing = [name for name in names if not os.access(ctx.home / ".local/bin" / name, os.X_OK)]
+    if tool == "agent-desktop" and ctx.platform == "darwin" and not missing:
+        problem = agent_desktop_bundle_problem(ctx.home / ".local/bin/agent-desktop")
+        if problem:
+            return Probe(False, problem)
     return Probe(not missing, "installed" if not missing else "missing " + ", ".join(missing))
 
 

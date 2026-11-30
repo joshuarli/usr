@@ -9,6 +9,9 @@ allowed-tools: Bash(agent-browser:*), Bash(npx agent-browser:*)
 Fast browser automation CLI for AI agents. Chrome/Chromium via CDP with
 accessibility-tree snapshots and compact `@eN` element refs.
 
+For native macOS controls, OS dialogs, and system surfaces, use the
+[agent-desktop skill](../agent-desktop/SKILL.md).
+
 ## Install
 
 On this `usr` installation, install or update the verified native release

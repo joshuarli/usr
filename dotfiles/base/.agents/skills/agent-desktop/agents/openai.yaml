@@ -1,0 +1,4 @@
+interface:
+  display_name: "agent-desktop"
+  short_description: "Operate native macOS apps with agent-desktop"
+  default_prompt: "Use $agent-desktop to inspect and operate a native macOS app, then verify the result."

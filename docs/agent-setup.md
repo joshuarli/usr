@@ -57,6 +57,23 @@ The [Pi SDK + pi-subagents bridge](../tools/pi-subagent-bridge/README.md) owns a
 
 For cross-harness continuation, `/resume-session <agent> <session-id>` recovers a named local transcript and continues work in the **current** agent; it does not reopen the old agent's native process. It reads supported harnesses' local transcripts directly; DeepSeek TUI, fx and Devin use their local files when readable. For Devin, `/resume-session devin <ID>` reads `~/.local/share/devin/cli/transcripts/<ID>.json` read-only, while `devin --resume <ID>` reopens the original conversation natively. Copilot named-session recovery, reset and quota reporting remain [pilot qualification work](copilot-native.md). In Pi, invoke it as `/skill:resume-session <agent> <session-id>`; in Codex, use `$resume-session <agent> <session-id>`.
 
+### Native macOS desktop use
+
+The shared [agent-desktop skill](../dotfiles/base/.agents/skills/agent-desktop/SKILL.md)
+provides native desktop automation through an ordinary CLI from any harness.
+It loads the installed binary's own desktop and macOS guides, so command
+instructions follow the installed version. Use it for native apps, windows,
+menus, and OS dialogs; continue using agent-browser for browser pages and
+Electron web content through CDP.
+
+`agent-desktop` is in the Apple Silicon macOS 27+ default tool set. To install
+or update it alone, run `sh sync tools agent-desktop`, then `agent-desktop status`.
+If Accessibility is missing, run `agent-desktop permissions --guide` and
+grant the launching app access in System Settings; screenshots also need
+Screen Recording. The installer does not grant permissions or interact with
+the desktop. See [sync details](sync.md#agent-desktop) for bundle ownership
+and platform support.
+
 ### Browser-native WebMCP
 
 The [webmcp skill](../dotfiles/base/.agents/skills/webmcp/SKILL.md)
