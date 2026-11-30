@@ -123,8 +123,9 @@ do not belong to that installation are kept and reported.
 
 Registration needs the private host credential at
 `${XDG_CONFIG_HOME:-$HOME/.config}/agent-mail/host.json`. Without it the MCP
-server and hooks exit with an insecure- or missing-credential error, and sync
-prints that the host is not enrolled.
+server and the CLI exit with a missing-credential error, the Claude hooks do
+nothing, and sync prints that the host is not enrolled. An insecure credential
+is an error everywhere.
 
 A successful send confirms the hub saved the message, not that a recipient read
 it. Acknowledgement is explicit and does not prove an agent acted on a message.

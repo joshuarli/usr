@@ -34,6 +34,18 @@ class HelpTests(unittest.TestCase):
         self.assertNotIn('Maintained by', sub)
 
 
+class UnenrolledTests(unittest.TestCase):
+    def test_hooks_are_silent_and_mcp_fails_on_an_unenrolled_host(self):
+        with tempfile.TemporaryDirectory() as config:
+            env = {'PATH': os.environ['PATH'], 'HOME': config, 'XDG_CONFIG_HOME': config, 'AGENT_MAIL_SESSION': 'probe'}
+            for event in ('PostToolUse', 'UserPromptSubmit', 'Stop'):
+                done = subprocess.run([str(MAIL), 'hook', event], env=env, input='{}', text=True, capture_output=True)
+                self.assertEqual((done.returncode, done.stdout, done.stderr), (0, '', ''))
+            done = subprocess.run([str(MAIL), 'pending'], env=env, text=True, capture_output=True)
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn('host.json', done.stderr)
+
+
 class SlowWriteTests(unittest.TestCase):
     def test_read_reports_a_busy_store_after_repeated_commits(self):
         with tempfile.TemporaryDirectory() as tmp:

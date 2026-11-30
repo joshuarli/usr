@@ -610,6 +610,8 @@ def main():
             server.serve_forever()
         finally:
             server.server_close()
+    elif args.command == 'hook' and not config_path().exists():
+        return
     else:
         client = Client()
         if args.command == 'hook':
