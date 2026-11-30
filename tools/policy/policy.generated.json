@@ -430,7 +430,7 @@
         "codex": "manual",
         "command-code": "unverified",
         "pi": "verified",
-        "opencode": "unverified",
+        "opencode": "manual",
         "opencode-go": "unsupported",
         "devin": "unverified",
         "antigravity": "unverified",

@@ -25,7 +25,7 @@ test("every capability covers every harness and verifies only a named existing c
 test("gaps are only enabled, unverified cells", () => {
   assert.deepEqual(capabilityGaps(Object.fromEntries(HARNESS_IDS.map(id => [id, false])) as HarnessSwitches), [])
   const gaps = capabilityGaps(ALL_ENABLED)
-  assert.ok(gaps.some(gap => gap.harness === "opencode" && gap.capability === "native"))
+  assert.ok(gaps.some(gap => gap.harness === "devin" && gap.capability === "native"))
   assert.ok(!gaps.some(gap => gap.harness === "claude"))
   for (const gap of gaps) assert.equal(CAPABILITIES.find(capability => capability.id === gap.capability)?.status[gap.harness], "unverified")
 })

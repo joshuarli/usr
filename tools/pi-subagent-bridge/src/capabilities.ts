@@ -21,7 +21,7 @@ function statuses(defaultStatus: CapabilityStatus, overrides: Partial<Record<Har
 }
 
 const BRIDGE_PARENTS = { claude: "verified", codex: "verified", pi: "verified" } as const
-const NATIVE_ONLY = { opencode: "unverified", devin: "unverified", "command-code": "unverified", antigravity: "unverified", copilot: "unverified" } as const
+const NATIVE_ONLY = { devin: "unverified", "command-code": "unverified", antigravity: "unverified", copilot: "unverified" } as const
 
 /**
  * A status describes demonstrated behavior, not configuration presence.
@@ -53,7 +53,7 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: "native", label: "Native",
     detail: "Has a pinned native child path with model and effort mapping.",
-    status: statuses("unsupported", { ...NATIVE_ONLY, claude: "manual", codex: "manual", pi: "verified" }),
+    status: statuses("unsupported", { ...NATIVE_ONLY, claude: "manual", codex: "manual", opencode: "manual", pi: "verified" }),
     evidence: { pi: "tools/pi-subagent-bridge/test/native-delegation.test.ts" },
   },
   {

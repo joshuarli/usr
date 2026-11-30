@@ -66,7 +66,7 @@ An enabled switch means configuration and routing participation, not that every 
 | Codex | on | verified | verified | manual | manual | verified | verified | verified | verified | manual |
 | Command Code | off | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
 | Pi | on | manual | verified | verified | manual | verified | verified | verified | verified | manual |
-| OpenCode | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | verified | manual |
+| OpenCode | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | OpenCode Go | on | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 | Devin | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | verified | manual |
 | Antigravity | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | verified | manual |
@@ -103,6 +103,21 @@ An enabled switch means configuration and routing participation, not that every 
 | Antigravity | History | `tools/session/tests/test_session.py` |
 | Claude Code | Mail | `tools/mail/test_mail.py` |
 <!-- policy:end capability-evidence -->
+
+### OpenCode native delegation qualification
+
+OpenCode native delegation is a manual live check, not an automated conformance
+test. Run it after an OpenCode upgrade or a change to the native agent pins:
+
+1. Create a scratch checkout containing a `README.md` and a second small text file.
+2. Run `opencode run --standalone --format json "Use the scout subagent to read README.md and <file>, then report exactly what the scout returned."`
+3. Confirm the JSON records a `subagent` tool call and names the child session ID.
+4. Query that child session in the local OpenCode database and confirm `parent_id` is the named session, `agent` is `scout`, and `model` is the configured pin (`opencode/beam-free` with `high` effort).
+5. Run `session-inspect inspect opencode <child-ID> --json` and confirm the lineage and ordered read events.
+
+The 2026-11-30 run used the configured free scout model, returned both fixture
+files, and recorded the expected parent and model. A pass is manual evidence;
+it does not upgrade the cell to `verified` without an automated check.
 
 After updating `usr`, review `sh sync plan`, then use `sh sync` and `sh sync doctor` to apply and inspect home configuration.
 
