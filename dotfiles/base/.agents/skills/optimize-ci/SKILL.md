@@ -17,7 +17,7 @@ Cut the time a change waits for a green pipeline. The wall clock is the slowest 
 ## Choose the target across the fleet
 
 When the work covers several repositories, rank before choosing. From the stuff checkout:
-1. Run `uv run repomod ci refresh --days 30`.
+1. Run `uv run repomod ci refresh` (the last 7 days).
 2. Run `uv run repomod ci rank --limit 20`.
 3. Work the slowest default-branch time-to-green first.
 4. Take a repository's critical job and its slowest steps from `uv run repomod ci steps --repo OWNER/REPO`.
