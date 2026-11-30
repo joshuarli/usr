@@ -14,6 +14,17 @@ Cut the time a change waits for a green pipeline. The wall clock is the slowest 
 - **Build the critical path.** Slowest required job, its slowest step, and what that step serializes. Sum within a job; take the max across jobs. Speeding a non-critical job changes nothing.
 - **Defer measurement rules.** Baseline, representative workload, and fair comparison come from [make-it-fast](../make-it-fast/SKILL.md); vet every number with [benchmark-checklist](../benchmark-checklist/SKILL.md).
 
+## Choose the target across the fleet
+
+When the work covers several repositories, rank before choosing. From the stuff checkout:
+1. Run `uv run repomod ci refresh --days 30`.
+2. Run `uv run repomod ci rank --limit 20`.
+3. Work the slowest default-branch time-to-green first.
+4. Take a repository's critical job and its slowest steps from `uv run repomod ci steps --repo OWNER/REPO`.
+5. After a change lands and its runs accumulate, rerun `repomod ci rank` and commit the `uv run repomod ci snapshot` aggregate, so fleet progress shows in `git diff fleet/ci/v1/index.json`.
+
+Leave a repository another session is already optimizing.
+
 ## Find the removable work
 
 - **Serial loops over independent passes.** Negative controls, matrix rows, per-toolchain or per-profile runs, per-OS smoke suites. Time each pass; a step named `make oracle controls` can hide seven passes, six of them sequential.
@@ -21,6 +32,21 @@ Cut the time a change waits for a green pipeline. The wall clock is the slowest 
 - **A mounted fresh workspace.** The job recompiles the world; cache the toolchain or target keyed by lockfile and toolchain file, or reuse the image.
 - **Tests that wait.** Production timeouts, retries, sleeps. [test-audit](../test-audit/SKILL.md) owns the repair; never delete a test to win time.
 - **Queueing and fan-out.** Shared concurrency groups, too many tiny jobs whose setup dominates, runner classes that queue.
+
+## Apply the fleet test standards
+
+These cut time and flakiness together; apply them in the repository's own test commands, not only in CI:
+- **Python:**
+  - Run pytest through [pytest-parallel](https://github.com/joshuarli/pytest-parallel), the owned runner, and keep its [network guard](https://github.com/joshuarli/pytest-parallel#control-network-access) on.
+  - Replace real network calls with recorded or hand-written response fixtures.
+  - A test that truly needs the network carries `@pytest.mark.enable_network` and states why next to the marker; treat each one as debt.
+  - The guard only intercepts Python's `socket` API, and serial runs (`--serial`, `-j 0`) are unguarded, so do not run the suite serially in CI to dodge it.
+- **No network in test jobs:** where the runner allows it, run the test command in a container with `--network none` or an equivalent sandbox, after fetching dependencies in a separate step. A test that fails only without network is a fixture gap, not a reason to restore network.
+- **Rust:**
+  - Build through the `kache` rustc wrapper.
+  - Persist its store keyed by `Cargo.lock` and `rust-toolchain.toml`, and check that the cache is written as well as read.
+  - Run tests with the repository's existing parallel runner.
+- **Owned tools stay owned:** never speed a job by replacing an owned tool, image or toolchain with an upstream build. If the owned producer is slow, record that in the producer and fix it there.
 
 ## Change the shape, keep the contract
 
@@ -45,6 +71,10 @@ Cut the time a change waits for a green pipeline. The wall clock is the slowest 
 - **Concurrency.** Groups cancel superseded runs; check the key does not serialize unrelated jobs.
 - **Which workflow runs.** A `pull_request` run uses the workflow from the PR branch (same-repo), so the new shape is exercised there; `push` on the default branch uses the merged version.
 - **Disabled-on-PR suites.** A job turned off on PRs (`vars.X != 'off'`) but required at release time moves its failure to the release. Budget it deliberately; never call a release green on PR-only evidence.
+
+## Feed the skill
+
+When a lane finds a cause or a fix that generalizes (a cache that never filled, a serial loop, a network-dependent test), add it to this skill in `~/usr` in the same change set. This skill improves as the fleet campaign learns.
 
 **The test:** the slowest required job shrinks, every required check still runs and can fail the job, and the report shows step and job durations plus runner minutes before and after.
 
