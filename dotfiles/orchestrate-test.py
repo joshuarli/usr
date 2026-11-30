@@ -21,7 +21,7 @@ def read(path: str) -> str:
 
 
 def inline_code(text: str) -> list[str]:
-    return re.findall(r"`([^`\n]+)`", text)
+    return [str(match) for match in re.findall(r"`([^`\n]+)`", text)]
 
 
 def parse_blocks(text: str, yaml: bool = False) -> dict[str, str]:
@@ -35,11 +35,11 @@ def parse_blocks(text: str, yaml: bool = False) -> dict[str, str]:
     matches = list(marker.finditer(text))
     if len(candidates) != len(matches):
         raise ValueError("malformed generated policy marker")
-    blocks = {}
-    active = None
-    start = None
+    blocks: dict[str, str] = {}
+    active: str | None = None
+    start: int | None = None
     for match in matches:
-        kind, name = match.groups()
+        kind, name = (str(value) for value in match.groups())
         if kind == "begin":
             if active is not None or name in blocks:
                 raise ValueError("duplicate or nested generated policy block: " + name)
@@ -77,14 +77,14 @@ def markdown_tables(text: str) -> list[list[dict[str, str]]]:
             continue
         if len(lines) >= 2:
             header = split_markdown_row(lines[0])
-            rows = []
+            rows: list[dict[str, str]] = []
             for row in lines[1:]:
                 cells = split_markdown_row(row)
                 if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
                     continue
                 if len(cells) != len(header):
                     raise ValueError("generated Markdown table row width mismatch")
-                rows.append(dict(zip(header, cells)))
+                rows.append({header[index]: cells[index] for index in range(len(header))})
             tables.append(rows)
         lines = []
     return tables
@@ -97,7 +97,7 @@ def plain(cell: str) -> str:
 def route_segments(cell: str) -> list[tuple[str, str, str]]:
     if not inline_code(cell):
         return []
-    routes = []
+    routes: list[tuple[str, str, str]] = []
     for part in cell.split(";"):
         match = re.fullmatch(r"\s*([^`]+?)\s*`([^`]+)`\s*\(`([^`]+)`\)\s*", part)
         if not match:
@@ -115,7 +115,7 @@ def policy_route(route: dict[str, str]) -> tuple[str, str, str]:
 
 
 def yaml_fields(block: str) -> dict[str, str | list[str]]:
-    fields = {}
+    fields: dict[str, str | list[str]] = {}
     current = None
     for line in block.strip().splitlines():
         if not line.strip() or line.startswith("# Generated"):
@@ -123,7 +123,10 @@ def yaml_fields(block: str) -> dict[str, str | list[str]]:
         if line.startswith("  - "):
             if current is None:
                 raise ValueError("generated YAML list item without a key")
-            fields[current].append(line[4:].strip())
+            items = fields[current]
+            if not isinstance(items, list):
+                raise ValueError("generated YAML list item after a scalar value")
+            items.append(line[4:].strip())
             continue
         if line.startswith(" "):
             raise ValueError("unexpected generated YAML indentation: " + line)
@@ -152,8 +155,9 @@ class OrchestrateTests(unittest.TestCase):
         if name in labels:
             body = self.skill_blocks["native-parents"]
             found = []
-            for label in labels[name] if isinstance(labels[name], tuple) else (labels[name],):
-                match = re.search(r"(?ms)^\*\*" + re.escape(label) + r"[^\n]*.*?(?=^\*\*|\Z)", body)
+            values = labels[name] if isinstance(labels[name], tuple) else (labels[name],)
+            for label in values:
+                match = re.search(r"(?ms)^\*\*" + re.escape(str(label)) + r"[^\n]*.*?(?=^\*\*|\Z)", body)
                 if match:
                     found.append(match.group(0).strip())
             return "\n\n".join(found)
@@ -209,7 +213,7 @@ class OrchestrateTests(unittest.TestCase):
             "dotfiles/base/.agents/instructions/lean.md": {"delegation"},
             "tools/pi-subagent-bridge/README.md": {"routing-summary", "pi-nesting"},
             "docs/pi.md": {"routing-summary"},
-            "docs/agent-setup.md": {"routing-summary"},
+            "docs/agent-setup.md": {"routing-summary", "capability-definitions", "capability-matrix", "capability-evidence"},
         }
         for path, expected in html_expectations.items():
             self.assertEqual(set(html_blocks(path)), expected, path)
@@ -308,7 +312,8 @@ class OrchestrateTests(unittest.TestCase):
     def test_no_old_mcp_registration(self):
         codex = read("dotfiles/base/.codex/config.toml")
         section = re.search(r"(?ms)^\[mcp_servers\.pi-subagent-bridge\]\n(.*?)(?=^\[|\Z)", codex)
-        self.assertIsNotNone(section)
+        if section is None:
+            self.fail("missing pi-subagent-bridge MCP section")
         self.assertIn('command = "pi-subagent-bridge"', section.group(1))
         self.assertIn('"mcp"', section.group(1))
         self.assertNotIn("usr-opencode-worker", codex)
@@ -459,7 +464,8 @@ class OrchestrateTests(unittest.TestCase):
             self.assertIn("infer: false", profile)
             if tier == "scout":
                 match = re.search(r"^tools:\s*(\[.*\])$", profile, re.MULTILINE)
-                self.assertIsNotNone(match)
+                if match is None:
+                    self.fail("missing scout tools for " + tier)
                 self.assertEqual(json.loads(match.group(1)), ["read", "grep", "glob"])
         for identifier in ("task", "Auto"):
             self.assertIn(identifier, block)
@@ -501,7 +507,8 @@ class OrchestrateTests(unittest.TestCase):
         scout_name = config["scout"]["name"]
         scout = read("dotfiles/base/.commandcode/agents/" + scout_name + ".md")
         tools_line = re.search(r"^tools:\s*(.+)$", scout, re.MULTILINE)
-        self.assertIsNotNone(tools_line)
+        if tools_line is None:
+            self.fail("missing Command Code scout tools")
         tools = [tool.strip() for tool in tools_line.group(1).split(",")]
         self.assertEqual(tools, ["read_file", "read_directory", "grep", "glob"])
         self.assertNotIn("shell_command", tools)

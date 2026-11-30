@@ -97,7 +97,7 @@ test("MCP discovery shares policy schemas and rejects malformed scopes before lo
     const source = join(root, "tools/pi-subagent-bridge/src")
     mkdirSync(source, { recursive: true })
   copyFileSync(fileURLToPath(new URL("../../../harnesses.json", import.meta.url)), join(root, "harnesses.json"))
-    for (const file of ["server.ts", "commands.ts", "policy.ts", "tier-policy.ts", "scope.ts", "source-manifest.ts", "harnesses.ts"]) {
+    for (const file of ["server.ts", "commands.ts", "policy.ts", "tier-policy.ts", "scope.ts", "source-manifest.ts", "harnesses.ts", "capabilities.ts", "usage-record.ts"]) {
       copyFileSync(fileURLToPath(new URL("../src/" + file, import.meta.url)), join(source, file))
     }
     const scope = { base_revision: "a".repeat(40), writable_paths: ["src/"],
