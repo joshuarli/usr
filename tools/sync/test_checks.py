@@ -62,6 +62,7 @@ class PlannerTests(unittest.TestCase):
             "dotfiles/base/.commandcode/agents/usr-scout.md": {"policy-generated", "orchestrate"},
             "dotfiles/base/.gemini/config/agents/usr-scout.md": {"policy-generated"},
             "tools/policy/policy.generated.json": {"orchestrate"},
+            "tools/pi-subagent-bridge/src/capabilities.ts": {"policy-generated", "policy-generator", "capability-inventory"},
             "docs/subagents.html": {"policy-visualization"},
             "tools/policy/subagent-visualization.ts": {"policy-visualization", "policy-visualization-test"},
         }
