@@ -99,6 +99,21 @@ seconds, emitting a channel notification for each message it fetches. The MCP
 poll cursor is local to the server process, so restarting the server can emit
 older messages again. Hook and MCP surfacing are independent.
 
+**Delivery is not implied by tool registration.** Only Claude Code consumes the
+`claude/channel` notification automatically. Every other harness has the MCP
+tools and must establish an explicit polling path: call `pending` (without
+`--ack`) at the start of a turn or before reporting completion, then
+`pending --ack` once the messages are handled. A harness that neither receives
+a channel notification nor polls can still send mail, but it will not wake for
+incoming mail on its own. This is a documented capability difference, not a
+promise that every MCP client processes channel messages.
+
+The same distinction applies to identity. The session name is derived from the
+nearest ancestor agent process, including Claude, Codex, Pi, OpenCode, Devin,
+Command Code, Antigravity, DeepSeek, fx and Muse; a harness boundary that starts
+an agent under a different executable should set `AGENT_MAIL_SESSION` explicitly
+so its mailbox stays stable across restarts.
+
 ## Harness registration
 
 `sh sync` registers the same `agent-mail mcp` stdio server for every harness it

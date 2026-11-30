@@ -112,7 +112,7 @@ def session_name():
             raise ValueError(f'cannot inspect ancestor {pid}')
         parent, start, command = processes[pid]
         command = os.path.basename(command)
-        if command in ('claude', 'codex', 'pi', 'opencode'):
+        if command in ('claude', 'codex', 'pi', 'opencode', 'devin', 'cmd', 'command-code', 'agy', 'dsh', 'fx', 'muse'):
             digest = hashlib.sha256(start.encode()).hexdigest()[:16]
             return f'{command}-{pid}-{digest}'
         pid = parent
