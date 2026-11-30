@@ -118,15 +118,6 @@ Next: 170
 - **Fix with:** typing-audit
 - **Effort:** M
 
-### USR-165 · P2 · resume-session leaves vendor transcript parsing and lineage to each model
-
-- **Area:** resume-session · session extraction
-- **Where:** dotfiles/base/.agents/skills/resume-session/references/locate.md; tools/skills/usage.py:81
-- **Problem:** The recovery reference asks the model to interpret Claude, Codex, OpenCode, Devin, Pi and Antigravity JSONL, SQLite and compressed formats. Parsing, exact-ID verification, committed-history boundaries, lineage and malformed-data handling therefore vary per recovery session. The usage.py readers are lossy analytics donors, not a stable extraction contract.
-- **Recommendation:** Add a read-only session-inspect/export CLI backed by tested readers that return source identity, exact ID, workspace, ordered events, lineage, committed extent and explicit unknowns. Build the existing Markdown handoff from that normalized record and keep native transcript paths as evidence. Start with the harnesses used for active recovery and reuse usage.py format knowledge without inheriting its analytics loss.
-- **Fix with:** reference-parity
-- **Effort:** L
-
 ### USR-166 · P2 · Bridge usage is backend-shaped and cannot be compared across routes
 
 - **Area:** pi-subagent-bridge · accounting

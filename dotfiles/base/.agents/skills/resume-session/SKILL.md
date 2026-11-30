@@ -15,7 +15,7 @@ metadata:
 
 ## Locate the exact session
 
-Both arguments are required. Normalize the agent name, but never guess the session ID. Follow [the per-harness locations and ID rules](references/locate.md); a missing or mismatched ID is a failure, not permission to substitute a similarly named session.
+Both arguments are required. Normalize the agent name, but never guess the session ID. When `session-inspect inspect --help` lists the source harness, start with `session-inspect inspect <agent> <ID> --json`; it verifies the exact ID and returns ordered events, workspace, lineage, read extent, and explicit unknowns. For any other harness, or when the inspector reports a missing or ambiguous source, follow [the per-harness locations and ID rules](references/locate.md). A missing or mismatched ID is a failure, not permission to substitute a similarly named session.
 
 ## Reconstruct and continue
 

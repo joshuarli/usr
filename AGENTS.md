@@ -32,6 +32,7 @@ Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or 
 | Tailnet hardening runbook | [tailscale/TAILSCALE.md](tailscale/TAILSCALE.md) |
 | Alpine provisioner | [host/alpine/README.md](host/alpine/README.md) |
 | Candidate experiments and retained evidence | [tools/experiment/README.md](tools/experiment/README.md) |
+| Cross-harness session extraction and handoff | [tools/session/README.md](tools/session/README.md) |
 | Skills guide | [SKILLS.md](SKILLS.md) |
 | Coding standards and the completion gate | [docs/agent-setup.md](docs/agent-setup.md#coding-standards) |
 | Deferred work | [TODO.md](TODO.md) |
@@ -61,6 +62,7 @@ Run with `TMPDIR="$PWD/.work/tmp"`, Python 3.11+, and pinned Node 26.13.1 for th
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh`; `decide` CLI and JSON: `tools/decide/tests/test_decide.py`.
 - Many registered checks, including `tools/todo/tests/test_todo.py`, run through `sh sync check --changed` rather than `make test`.
 - Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/`; full suite requires its documented development install.
+- Session inspector readers and handoff: `tools/session/tests/test_session.py`.
 - Pi release and runtime formats: `tools/pi/test_release_install.py`, `test_offline.py`, `test_runtime_profiles.py`.
 - Policy generation and projections: `tools/policy/generate.test.ts`; skills metadata: `tools/skills/skills.test.ts`.
 - Alpine provisioner CLI and configuration: `host/alpine/tests/test_provision.py`, `test_tuning.py`; VM journey is separate.

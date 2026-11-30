@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+self="$0"
+while [ -L "$self" ]; do
+    link=$(readlink "$self") || break
+    case "$link" in
+        /*) self="$link" ;;
+        *) self="$(dirname -- "$self")/$link" ;;
+    esac
+done
+root=$(CDPATH='' cd -- "$(dirname -- "$self")/../../../.." && pwd)
+exec python3 -I "$root/tools/session/session.py" "$@"

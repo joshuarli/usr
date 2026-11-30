@@ -62,14 +62,14 @@ An enabled switch means configuration and routing participation, not that every 
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 | Harness | Switch | Contract | Bridge | Native | Lane | Supervision | Control | Handoff | History | Mail |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code | on | verified | verified | manual | manual | verified | verified | verified | manual | verified |
-| Codex | on | verified | verified | manual | manual | verified | verified | verified | manual | manual |
+| Claude Code | on | verified | verified | manual | manual | verified | verified | verified | verified | verified |
+| Codex | on | verified | verified | manual | manual | verified | verified | verified | verified | manual |
 | Command Code | off | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
-| Pi | on | manual | verified | verified | manual | verified | verified | verified | manual | manual |
-| OpenCode | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
+| Pi | on | manual | verified | verified | manual | verified | verified | verified | verified | manual |
+| OpenCode | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | verified | manual |
 | OpenCode Go | on | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
-| Devin | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
-| Antigravity | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
+| Devin | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | verified | manual |
+| Antigravity | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | verified | manual |
 | Copilot CLI | on | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | unverified | manual |
 | FX | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | Muse | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
@@ -95,6 +95,12 @@ An enabled switch means configuration and routing participation, not that every 
 | Claude Code | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
 | Codex | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
 | Pi | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
+| Claude Code | History | `tools/session/tests/test_session.py` |
+| Codex | History | `tools/session/tests/test_session.py` |
+| Pi | History | `tools/session/tests/test_session.py` |
+| OpenCode | History | `tools/session/tests/test_session.py` |
+| Devin | History | `tools/session/tests/test_session.py` |
+| Antigravity | History | `tools/session/tests/test_session.py` |
 | Claude Code | Mail | `tools/mail/test_mail.py` |
 <!-- policy:end capability-evidence -->
 
@@ -112,7 +118,7 @@ The [Pi SDK + pi-subagents bridge](../tools/pi-subagent-bridge/README.md) owns a
 
 `cleanup-sessions [AGE]` (default `7d`) removes session transcripts and per-session state last modified before AGE ago from Claude, Codex, Pi, Muse, Command Code, Antigravity, FX and OpenCode (whole sessions from `opencode.db`, with their messages). It never follows symlinks, leaves settings, credentials, memory and indexes alone, and does not cover Devin or the Copilot pilot. Preview with `--dry-run`; `--json` reports per-harness counts and unsupported harnesses.
 
-For cross-harness continuation, `/resume-session <agent> <session-id>` recovers a named local transcript and continues work in the **current** agent; it does not reopen the old agent's native process. It reads supported harnesses' local transcripts directly; DeepSeek TUI, fx and Devin use their local files when readable. For Devin, `/resume-session devin <ID>` reads `~/.local/share/devin/cli/transcripts/<ID>.json` read-only, while `devin --resume <ID>` reopens the original conversation natively. Copilot named-session recovery, reset and quota reporting remain [pilot qualification work](copilot-native.md). In Pi, invoke it as `/skill:resume-session <agent> <session-id>`; in Codex, use `$resume-session <agent> <session-id>`.
+For cross-harness continuation, `/resume-session <agent> <session-id>` recovers a named local transcript and continues work in the **current** agent; it does not reopen the old agent's native process. For Claude, Codex, Pi, OpenCode, Devin, and Antigravity, `session-inspect inspect <agent> <ID> --json` verifies the exact ID and returns ordered events, workspace, lineage, read extent, and explicit unknowns; `session-inspect handoff` renders the private Markdown draft from that record. Other harnesses still use the documented transcript paths manually. See [the session inspector](../tools/session/README.md). It reads supported harnesses' local transcripts directly; DeepSeek TUI, fx and Devin use their local files when readable. For Devin, `/resume-session devin <ID>` reads `~/.local/share/devin/cli/transcripts/<ID>.json` read-only, while `devin --resume <ID>` reopens the original conversation natively. Copilot named-session recovery, reset and quota reporting remain [pilot qualification work](copilot-native.md). In Pi, invoke it as `/skill:resume-session <agent> <session-id>`; in Codex, use `$resume-session <agent> <session-id>`.
 
 ### Native macOS desktop use
 

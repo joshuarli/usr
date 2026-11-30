@@ -540,20 +540,27 @@
       "label": "History",
       "detail": "Reads a retired transcript for cross-harness recovery.",
       "status": {
-        "claude": "manual",
-        "codex": "manual",
+        "claude": "verified",
+        "codex": "verified",
         "command-code": "manual",
-        "pi": "manual",
-        "opencode": "manual",
+        "pi": "verified",
+        "opencode": "verified",
         "opencode-go": "unsupported",
-        "devin": "manual",
-        "antigravity": "manual",
+        "devin": "verified",
+        "antigravity": "verified",
         "copilot": "unverified",
         "fx": "manual",
         "muse": "manual",
         "deepseek": "manual"
       },
-      "evidence": {}
+      "evidence": {
+        "claude": "tools/session/tests/test_session.py",
+        "codex": "tools/session/tests/test_session.py",
+        "pi": "tools/session/tests/test_session.py",
+        "opencode": "tools/session/tests/test_session.py",
+        "devin": "tools/session/tests/test_session.py",
+        "antigravity": "tools/session/tests/test_session.py"
+      }
     },
     {
       "id": "mail",

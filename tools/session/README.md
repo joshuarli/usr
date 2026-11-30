@@ -1,0 +1,86 @@
+# Session inspector
+
+`session-inspect` turns one local coding-agent session into a normalized record
+and renders the existing Markdown handoff draft from it. It is read-only: it
+never launches the source CLI, resumes a session, imports credentials, or writes
+into the source harness's state.
+
+It currently reads Claude Code, Codex, Pi, OpenCode, Devin, and Antigravity. The
+other harnesses documented in `resume-session` still use their native transcript
+paths manually until a tested reader exists.
+
+## Commands
+
+```sh
+session-inspect inspect claude <ID>
+session-inspect inspect codex <ID> --json
+session-inspect handoff pi <ID> --output ~/handoff.md
+```
+
+`inspect` verifies the exact session ID before printing anything. A missing or
+mismatched ID exits 1, an invalid ID or unknown harness exits 2, and a match in
+more than one location is refused rather than guessed. `--home DIR` reads
+harness state under another home directory.
+
+`inspect --json` is raw local evidence: transcript text is not redacted. Do
+not paste it into a shared channel; use `handoff` for the redacted draft.
+
+`handoff` writes a new file with mode 0600 when `--output` is given, refusing to
+overwrite an existing path, or prints the draft to stdout. It redacts common
+credential shapes, but it is still a local session export: review it before
+sharing. The draft follows the `session-handoff` sections; source claims are
+labeled as claims, and no workspace check is implied.
+
+## Normalized record
+
+`inspect --json` prints one object:
+
+```json
+{
+  "schema": 1,
+  "harness": "claude",
+  "session": {
+    "id": "...",
+    "workspace": "/repo",
+    "transcript": "/home/me/.claude/projects/...",
+    "extent": {"kind": "jsonl", "bytes": 1, "lines": 1, "records": 1, "malformed_lines": 0}
+  },
+  "lineage": {"parent_id": null, "relation": "root", "agent_id": null},
+  "events": [{"index": 0, "role": "user", "kind": "message", "text": "..."}],
+  "unknowns": ["token and cost usage not extracted"]
+}
+```
+
+Events are in source order and carry only fields the source actually records:
+`role`, `kind` (`message`, `tool_call`, `tool_result`, `summary`, `system`),
+`text`, `timestamp`, `tool`, `call_id`, `status`, and `truncated`. Text is capped
+at 20,000 characters and tool input at 4,000; a cap sets `truncated`.
+
+`extent` states what was read: JSONL byte, line, record, and malformed-line
+counts, or SQLite message counts. `trailing_incomplete` marks a malformed final
+record. `unknowns` names fields the reader could not establish, such as a
+missing workspace, parent, timestamps, or usage; those are never filled with
+guesses.
+
+## Readers
+
+| Harness | Source | Exact ID |
+| --- | --- | --- |
+| Claude Code | `$CLAUDE_CONFIG_DIR/projects` (default `~/.claude/projects`) | `sessionId`, or the subagent file stem |
+| Codex | `$CODEX_HOME/sessions` and `archived_sessions` | `session_meta.payload.id` or `session_id` |
+| Pi | `$PI_CODING_AGENT_SESSION_DIR`, then `$PI_CODING_AGENT_DIR/sessions`, then `~/.pi/agent/sessions` | session record `id`, or the filename suffix |
+| OpenCode | `$XDG_DATA_HOME/opencode/opencode.db` | `session_v2.id` |
+| Devin | `$DEVIN_SESSIONS_DIR` or `$XDG_DATA_HOME/devin/cli/transcripts`; `sessions.db` supplies metadata | root `session_id` |
+| Antigravity | `$ANTIGRAVITY_HOME/brain` (default `~/.gemini/antigravity-cli/brain`) | conversation directory name |
+
+SQLite databases are opened read-only. JSONL files are read as bytes and parsed
+one record at a time, so a malformed line is counted and skipped instead of
+hiding the rest of the session.
+
+## Checks
+
+```sh
+TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py
+uvx ruff check tools/session
+uvx ty check tools/session
+```

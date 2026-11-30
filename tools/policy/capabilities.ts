@@ -96,8 +96,16 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: "history", label: "History",
     detail: "Reads a retired transcript for cross-harness recovery.",
-    status: statuses("manual", { copilot: "unverified" }),
-    evidence: {},
+    status: statuses("manual", { claude: "verified", codex: "verified", pi: "verified", opencode: "verified",
+      devin: "verified", antigravity: "verified", copilot: "unverified" }),
+    evidence: {
+      claude: "tools/session/tests/test_session.py",
+      codex: "tools/session/tests/test_session.py",
+      pi: "tools/session/tests/test_session.py",
+      opencode: "tools/session/tests/test_session.py",
+      devin: "tools/session/tests/test_session.py",
+      antigravity: "tools/session/tests/test_session.py",
+    },
   },
   {
     id: "mail", label: "Mail",
