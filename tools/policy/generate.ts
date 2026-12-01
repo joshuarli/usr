@@ -158,7 +158,7 @@ const NATIVE_RULES: Readonly<Record<typeof NATIVE_PARENTS[number], string>> = {
   opencode: "A top-level OpenCode session delegates only through OpenCode native subagents with fixed tier pins.",
   devin: "A top-level Devin session delegates only through Devin native subagents.",
   "command-code": "A top-level Command Code session delegates only through native pinned `usr-*` subagents (HY4-medium worker is opt-in).",
-  antigravity: "A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Gemini 3.8 is retired and Carbon is never a fallback; a manual Carbon session requires the owner's explicit request.",
+  antigravity: "A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Carbon is never a fallback; a manual Carbon session requires the owner's explicit request.",
   copilot: "A top-level Copilot CLI session is a native-only pilot: use the named `usr-*` agents after live model/effort attestation; block otherwise, never use Auto or the bridge.",
 }
 
@@ -273,7 +273,7 @@ function antigravity(policy: Policy): string {
     `| ${tier} | ${code(pin.name)} | ${code(pin.model)} | ${code(pin.effort)} | ${code(pin.selector)} |`).join("\n")
   return "**Antigravity CLI exception:** A top-level `agy` session delegates only through native `invoke_subagent`. Never invoke the shared bridge or use another harness as fallback. The `god` label is a direct parent-session mode, not a bridge tier. Native `usr-*` definitions live under `~/.gemini/config/agents/`.\n\n" +
     "| Tier | Native agent | Target model | Target effort | CLI selector |\n| --- | --- | --- | --- | --- |\n" + rows +
-    "\n\nThe CLI's documented agent schema accepts `model: flash/pro` selectors, not exact model IDs or effort pins. Treat these as target allocations, check actual child model and effort on first use, and block any lane resolving to Gemini 3.8, Carbon, Argon or an unexpected model. Carbon may only be selected manually by the owner, outside delegation. See `docs/antigravity-native.md`."
+    "\n\nThe CLI's documented agent schema accepts `model: flash/pro` selectors, not exact model IDs or effort pins. Treat these as target allocations, check actual child model and effort on first use, and block any lane resolving to Carbon or an unexpected model. Carbon may only be selected manually by the owner, outside delegation. See `docs/antigravity-native.md`."
 }
 
 function directModels(policy: Policy): string {
@@ -282,7 +282,7 @@ function directModels(policy: Policy): string {
   return `Antigravity main: ${code(a.main.model)} (${code(a.main.effort)}); direct god mode: ${code(a.god.model)} (${code(a.god.effort)}). Native \`usr-*\` subagents only: ${Object.entries(a.tiers).map(([tier,p])=>`${tier} ${code(p.name)} targets ${code(p.model)} (${code(p.effort)})`).join("; ")}. ` +
     "Never use `pi-subagent-bridge` from agy. Custom-agent `model: flash/pro` is only a tier selector, not an enforced exact model or effort pin. " +
     `Allowed direct models: ${a.models.map(code).join(", ")}. ` +
-    `Verify \`agy models\` and actual child runtime models before using lanes; fail closed for ${a.retired.map(code).join(" or ")}, Carbon or mismatched tiers. Carbon (${code(a.manualCarbon)}) is manual owner-only, never an automatic fallback. Do not purchase API credits.`
+    `Verify \`agy models\` and actual child runtime models before using lanes; fail closed for Carbon or mismatched tiers. Carbon (${code(a.manualCarbon)}) is manual owner-only, never an automatic fallback. Do not purchase API credits.`
 }
 
 export function replaceBlocks(text: string, blocks: Blocks, yaml = false): string {
@@ -382,7 +382,6 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
     if (!["flash", "pro"].includes(pin.selector)) throw new Error("Invalid Antigravity CLI model selector")
   }
   code(policy.antigravityDirect.manualCarbon)
-  for (const retired of policy.antigravityDirect.retired) code(retired)
   for (const value of Object.values(policy.opencode.models)) validateModel(value)
   if (new Set(Object.values(policy.commandNative).map(pin => pin.name)).size !== Object.keys(policy.commandNative).length)
     throw new Error("Duplicate Command Code native agent name")

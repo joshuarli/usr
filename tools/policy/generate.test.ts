@@ -53,7 +53,7 @@ test("check mode detects stale generated content without repairing or rewriting 
   try {
     assert.equal(main(["--check"], f.root), 0)
     const path = join(f.root, "docs/pi.md")
-    writeFileSync(path, readFileSync(path, "utf8").replace("gemini-4-argon", "stale-policy-model"))
+    writeFileSync(path, readFileSync(path, "utf8").replace("gemini-4-carbon", "stale-policy-model"))
     const before = f.paths.map(path => readFileSync(join(f.root, path), "utf8"))
     const mtimes = f.paths.map(path => statSync(join(f.root, path)).mtimeMs)
     assert.equal(main(["--check"], f.root), 1)
@@ -209,7 +209,7 @@ test("provider-qualified prohibited models fail before any projection is written
   const f = fixture(ENABLED_POLICY)
   try {
     const before = f.paths.map(path => readFileSync(join(f.root, path), "utf8"))
-    for (const model of ["gemini-4-argon-high", "google/gemini-4-argon-high", "antigravity/gemini-4-carbon-xhigh", "claude-fable-5-2", "anthropic/claude-fable-5-2"]) {
+    for (const model of ["gemini-4-carbon-high", "google/gemini-4-carbon-high", "antigravity/gemini-4-carbon-xhigh", "claude-fable-5-2", "anthropic/claude-fable-5-2"]) {
       const policy: Policy = {
         ...ENABLED_POLICY,
         rootRoutes: { ...ENABLED_POLICY.rootRoutes, worker: [{ ...ENABLED_POLICY.rootRoutes.worker[0], model }, ...ENABLED_POLICY.rootRoutes.worker.slice(1)] },
@@ -244,7 +244,7 @@ type MutablePolicy = {
   devinNative: Record<string, { name: string; model: string; effort: string }>
   copilotNative: Record<string, { name: string; model: string; effort: string }>
   nativeFallback: { tiers: string[]; claudeModels: Record<string, string>; codexModels: Record<string, string>; codexEfforts: Record<string, string> }
-  antigravityDirect: { models: string[]; main: { model: string; effort: string }; god: { model: string; effort: string }; tiers: Record<string, { name: string; model: string; effort: string; selector: string }>; manualCarbon: string; retired: string[] }
+  antigravityDirect: { models: string[]; main: { model: string; effort: string }; god: { model: string; effort: string }; tiers: Record<string, { name: string; model: string; effort: string; selector: string }>; manualCarbon: string }
   bannedModels: string[]
 }
 type Dimension = { name: string; mutate: (policy: MutablePolicy) => void; rejects?: RegExp }
@@ -295,7 +295,7 @@ const dimensions: Dimension[] = [
   { name: "command native expert effort", mutate: p => { p.commandNative.expert.effort = "medium" } },
   { name: "command native HY4 pilot model", mutate: p => { p.commandNative.pilot.model = FIXTURE_MODEL } },
   { name: "command native HY4 pilot effort", mutate: p => { p.commandNative.pilot.effort = "high" } },
-  { name: "command native banned model", mutate: p => { p.commandNative.worker.model = "gemini-4-argon-high" }, rejects: /Prohibited model in active policy/ },
+  { name: "command native banned model", mutate: p => { p.commandNative.worker.model = "gemini-4-carbon-high" }, rejects: /Prohibited model in active policy/ },
   ...(["scout", "mechanic", "worker", "expert"] as const).flatMap(tier => [
     { name: "Devin native " + tier + " model", mutate: (p: MutablePolicy) => { p.devinNative[tier].model = FIXTURE_MODEL }, rejects: /does not pin the matching SWE-2\.1 variant/ },
     { name: "Devin native " + tier + " effort", mutate: (p: MutablePolicy) => { p.devinNative[tier].effort = otherEffort(p.devinNative[tier].effort) }, rejects: /does not pin the matching SWE-2\.1 variant/ },
@@ -328,10 +328,9 @@ const dimensions: Dimension[] = [
   { name: "antigravity scout effort", mutate: p => { p.antigravityDirect.tiers.scout.effort = "medium" } },
   { name: "antigravity native selector", mutate: p => { p.antigravityDirect.tiers.mechanic.selector = "pro" } },
   { name: "antigravity manual Carbon", mutate: p => { p.antigravityDirect.manualCarbon = "fixture-carbon-model" } },
-  { name: "antigravity retired model", mutate: p => { p.antigravityDirect.retired.push("fixture-retired-model") } },
   { name: "antigravity invalid selector", mutate: p => { p.antigravityDirect.tiers.worker.selector = "invalid" }, rejects: /Invalid Antigravity CLI model selector/ },
 
-  { name: "banned family list", mutate: p => { p.bannedModels = ["gemini-4-argon"] } },
+  { name: "banned family list", mutate: p => { p.bannedModels = ["gemini-4-carbon"] } },
   { name: "banned family covering the direct Antigravity model", mutate: p => { p.bannedModels.push("gemini-4-hydrogen") }, rejects: /Prohibited model in active policy/ },
   { name: "banned family covering a Pi route", mutate: p => { p.bannedModels.push("muse-spark-1.3-contributor") }, rejects: /Prohibited model in active policy/ },
 
@@ -344,7 +343,7 @@ const dimensions: Dimension[] = [
   { name: "native worker variant", mutate: p => { p.nativePi.goModels.worker.variant = "low" } },
   { name: "native expert model", mutate: p => { p.nativePi.goModels.expert.id = FIXTURE_MODEL } },
   { name: "native expert variant", mutate: p => { p.nativePi.goModels.expert.variant = "low" } },
-  { name: "native banned model", mutate: p => { p.nativePi.goModels.worker.id = "gemini-4-argon-high" }, rejects: /Prohibited model in active policy/ },
+  { name: "native banned model", mutate: p => { p.nativePi.goModels.worker.id = "gemini-4-carbon-high" }, rejects: /Prohibited model in active policy/ },
   { name: "scout delegation", mutate: p => { p.nativePi.delegation.scout.push("mechanic") } },
   { name: "mechanic delegation", mutate: p => { p.nativePi.delegation.mechanic = ["mechanic"] } },
   { name: "worker delegation", mutate: p => { p.nativePi.delegation.worker.pop() } },

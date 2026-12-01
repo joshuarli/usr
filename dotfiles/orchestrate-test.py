@@ -301,7 +301,6 @@ class OrchestrateTests(unittest.TestCase):
             expected.update([pin["name"], pin["model"], pin["effort"]])
         expected.update(["pi-subagent-bridge", "model: flash/pro", "agy models"])
         expected.update(direct_models["models"])
-        expected.update(direct_models["retired"])
         expected.update([direct_models["manualCarbon"]])
         self.assertEqual(Counter(inline_code(direct)), expected)
         block = self.block("antigravity")

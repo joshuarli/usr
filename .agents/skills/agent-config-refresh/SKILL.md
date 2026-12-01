@@ -17,7 +17,7 @@ Claude Code, Codex, Muse Code, OpenCode, Antigravity CLI, DeepSeek Harness, and 
 - **Adopt narrowly.** Take a new feature only when it replaces a workaround we carry, fixes a defect in our setup, or tightens a permission. List the rest as available and not adopted.
 - **The owner's values stay.** Keep the permission posture `dotfiles-health` owns. Preserve default model and effort, trusted projects, enabled plugins, and features unless a documented rename requires the same value.
 - **Read-only fan-out.** One `scout` per vendor reads the docs against the checklist and returns the findings. Do not mutate on a discovery run. Do not spend metered tokens to benchmark or probe paid models without owner authorization. Run no formatters.
-- **Hard exclusions.** Never recommend or route to banned model families (including Fable, Astra, Argon and Carbon) as an automatic or manual model alternative unless the owner explicitly changes the ban policy. Never treat a new model release as an automatic upgrade.
+- **Hard exclusions.** Never recommend or route to banned model families (including Fable, Astra and Carbon) as an automatic or manual model alternative unless the owner explicitly changes the ban policy. Never treat a new model release as an automatic upgrade.
 - **Subscriber economics first.** Effective marginal quota spend and cost per accepted slice govern recommendations, not raw API price alone. No unknown allowance is silently assumed free.
 
 ## Steps

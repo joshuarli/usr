@@ -44,7 +44,7 @@ class AttestationTests(unittest.TestCase):
 
     def test_cli_fail_closed(self):
         invalid = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps({
-            **self.sample, "observed_model": "gemini-3.8-flash"}), text=True,
+            **self.sample, "observed_model": "gemini-4-carbon-high"}), text=True,
             capture_output=True)
         self.assertEqual(invalid.returncode, 1)
         self.assertEqual(json.loads(invalid.stdout)["status"], "blocked")

@@ -50,7 +50,6 @@ export const ANTIGRAVITY_DIRECT = {
     expert: { name: "usr-expert", model: "gemini-4-neon-high", effort: "high", selector: "pro" },
   },
   manualCarbon: "gemini-4-carbon-high",
-  retired: ["gemini-3.8-flash", "gemini-4-argon"],
 } as const
 
 const codexModels = { small: "gpt-6-luna", coding: "gpt-6.1-terra" } as const
@@ -157,7 +156,7 @@ export const NATIVE_FALLBACK = {
 } as const
 /** Family prefixes are prohibited, including all effort-suffixed variants. */
 export const BANNED_MODELS = [
-  "gemini-3.8", "gemini-4-argon", "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable",
+  "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable",
 ] as const
 export function isBannedModel(model: string, families: readonly string[] = BANNED_MODELS): boolean {
   const id = model.slice(model.lastIndexOf("/") + 1)

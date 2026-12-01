@@ -47,7 +47,7 @@ Use `model-attest < receipt.json` after obtaining a **real** runtime receipt fro
 
 1. **Mechanic:** existing Muse Ember/Contributor Spark lanes vs Command Code HY4 Flash, matching edit scope and tool set. Only run on shareable code for Contributor routes.
 2. **Worker:** DeepSeek V4.1 Flash baseline vs HY4-medium pilot, MiMo V2.6 Flash and GLM-5.3 Flash **only if present in an already subscribed or owner-approved model catalog**. Record model-specific subscriber debits, not just provider token list prices.
-3. **Expert:** retain Claude Opus 5.5, Sol 6.2 and existing native allowed paths; no Fable, Astra, Carbon or Argon trials.
+3. **Expert:** retain Claude Opus 5.5, Sol 6.2 and existing native allowed paths; no Fable, Astra or Carbon trials.
 4. Use at least three independently accepted tasks per category drawn from Rust systems work, TypeScript services and Python tooling, with the same initial revision, exact acceptance gates, model effort, and independent review. Repeat where stochasticity materially affects ranking; cap cost and attempts *before* starting.
 5. Promote only if improved **accepted output per scarce subscription allowance** and reliability are demonstrated on representative tasks. Otherwise preserve the known-good defaults. Require a fresh explicit user approval for a route change.
 

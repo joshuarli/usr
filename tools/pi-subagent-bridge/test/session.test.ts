@@ -131,7 +131,7 @@ test("incomplete or prohibited legacy records are refused for manual reconciliat
     [record({ backend: "antigravity" }), /Invalid persisted worker lifecycle; manual reconciliation required/],
     [record({ backend: "hydrogen" }), /Invalid persisted worker lifecycle; manual reconciliation required/],
     [lower({ backend: "pi", command_run: undefined, pi_id: "ses_fixture", primary_model: GO, command_model: undefined, command_effort: undefined }), /Missing admitted Command Code pin; manual reconciliation required/],
-    [lower({ pi_candidates: [{ ...GO, id: "gemini-4-argon-high" }] }), /Prohibited persisted model; manual reconciliation required/],
+    [lower({ pi_candidates: [{ ...GO, id: "gemini-4-carbon-xhigh" }] }), /Prohibited persisted model; manual reconciliation required/],
     [lower({ command_model: "google/gemini-4-carbon-high" }), /Prohibited persisted model; manual reconciliation required/],
     [lower({ codex_model: "openai/gpt-6.2-astra-xhigh" }), /Prohibited persisted model; manual reconciliation required/],
   ]

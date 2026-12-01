@@ -315,15 +315,9 @@
         "selector": "pro"
       }
     },
-    "manualCarbon": "gemini-4-carbon-high",
-    "retired": [
-      "gemini-3.8-flash",
-      "gemini-4-argon"
-    ]
+    "manualCarbon": "gemini-4-carbon-high"
   },
   "bannedModels": [
-    "gemini-3.8",
-    "gemini-4-argon",
     "gemini-4-carbon",
     "gpt-6-astra",
     "gpt-6.1-astra",
