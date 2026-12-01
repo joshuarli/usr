@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 170
+Next: 171
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -117,6 +117,15 @@ Next: 170
 - **Recommendation:** Add a shared mail check operation with JSON and meaningful exit status, wire it to each harness's supported turn or stop hook where one exists, and otherwise state the explicit polling step in that harness contract. Add a conformance check proving the wakeup path, and keep AGENT_MAIL_SESSION explicit at harness boundaries that rename their process.
 - **Fix with:** single-source-of-truth
 - **Effort:** M
+
+### USR-170 · P2 · sync never moves kache to a newer release
+
+- **Area:** Sync · kache task
+- **Where:** tools/sync/main.py:289 kache_record_problem, 314 kache_status, 324 kache_apply
+- **Problem:** kache_status treats an installed kache as current whenever .kache-release's tag is well formed and its two digests match the installed binaries, without comparing that tag to the newest release-* tag. kache_apply therefore never runs for an installed host, so a published kache release reaches consumers through buildlib but never the machine running sync. On 2026-12-01 the host still reported release-a9c5a479f3a27426cf4ade018798a37217727829 after release-1a57ddd857c25defbd923cc5ccd3ad4e40148445 (the build-script replay fix) shipped; `sh sync plan` reported everything up to date, and the new release installed only with `setup-kache --version release-1a57ddd857c25defbd923cc5ccd3ad4e40148445 --force`.
+- **Recommendation:** Compare the record's tag with the newest release-* tag from joshuarli/kache's releases.atom in kache_status, and treat a newer release as an outdated probe so kache_apply runs setup-kache again; keep a network failure from turning the probe red. Acceptance: with .kache-release naming an older tag and the newest release reachable, `sh sync plan` lists kache as stale and `sh sync` installs the newest release and rewrites the record.
+- **Fix with:** none
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
