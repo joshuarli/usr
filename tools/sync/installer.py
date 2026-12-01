@@ -4223,7 +4223,7 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
         tools += ["jaq", "ast-grep"]
     tools += "codex claude devin opencode pi fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split()
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
-        tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz", "ctrs"]
+        tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz", "ctrs", "zig"]
     if (os_name, arch) in (("linux", "x86_64"), ("linux", "aarch64")):
         tools.append("zzz")
     if os_name == "darwin":

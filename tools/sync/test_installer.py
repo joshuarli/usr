@@ -2331,6 +2331,9 @@ esac
         self.assertNotIn("ast-grep", default_tools("darwin", "x86_64", ""))
         self.assertIn("ghostty-custom", darwin)
         self.assertIn("jaq", darwin)
+        for os_name, arch in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
+            self.assertIn("zig", default_tools(os_name, arch, ""))
+        self.assertNotIn("zig", default_tools("darwin", "x86_64", ""))
         self.assertIn("ast-grep", darwin)
         self.assertIn("vault", darwin)
         self.assertEqual(darwin.count("vault"), 1)
@@ -2349,6 +2352,7 @@ esac
         for tool in ("ffmpeg", "player"):
             self.assertNotIn(tool, glibc)
         self.assertIn("python3", glibc)
+        self.assertIn("zig", glibc)
         self.assertEqual([t for t in default_tools("linux", "x86_64", "", musl_loader=True)
                           if t not in ("ffmpeg", "player")], glibc)
         musl = default_tools("linux", "x86_64", "", musl_loader=True)
@@ -2359,6 +2363,8 @@ esac
         server_file = self.root / "server.txt"
         server_file.write_text("fd\nrg\n")
         self.assertEqual(default_tools("linux", "x86_64", "server", server_file), ["fd", "rg"])
+        server_file.write_text("fd\nrg\nzig\n")
+        self.assertEqual(default_tools("linux", "x86_64", "server", server_file), ["fd", "rg", "zig"])
         alpine_profile = Path(__file__).resolve().parents[2] / "host/alpine/tools-server.txt"
         self.assertIn("vault", default_tools("linux", "x86_64", "server", alpine_profile))
 
