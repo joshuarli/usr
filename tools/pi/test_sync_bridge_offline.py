@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BRIDGE_LINK = ROOT / "tools/pi-subagent-bridge/node_modules"
 sys.path.insert(0, str(ROOT / "tools/sync"))
 from installer import NODEJS_VERSION  # noqa: E402
+from harnesses import bridge_enabled, read_switches  # noqa: E402
 
 
 def node_release_matches(version: str) -> bool:
@@ -147,8 +148,12 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                 pi = bindir / "pi"
                 self.assertTrue(pi.is_symlink())
                 self.assertIn("PI_OFFLINE=1", pi.resolve().read_text())
-                self.assertEqual(os.readlink(BRIDGE_LINK),
-                                 str(home / ".local/share/pi-runtime/current/node_modules"))
+                if bridge_enabled(read_switches(ROOT)):
+                    self.assertEqual(os.readlink(BRIDGE_LINK),
+                                     str(home / ".local/share/pi-runtime/current/node_modules"))
+                else:
+                    self.assertFalse(BRIDGE_LINK.exists())
+                    self.assertFalse(BRIDGE_LINK.is_symlink())
                 self.assertTrue((home / ".pi/agent/mcp.json").is_file())
                 self.assertTrue((home / ".claude.json").is_file())
                 # OpenCode never registers the bridge; an owned entry is removed, unrelated entries preserved.
@@ -164,6 +169,9 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                 pi_mail = json.loads((home / ".pi/agent/mcp.json").read_text())
                 self.assertEqual(pi_mail.get("mcpServers", {}).get("agent-mail"),
                                  {"command": "agent-mail", "args": ["mcp"]})
+                for document in (claude, pi_mail):
+                    self.assertEqual("pi-subagent-bridge" in document.get("mcpServers", {}),
+                                     bridge_enabled(read_switches(ROOT)))
                 self.assertFalse((home / ".pi/agent/intercom").exists())
                 self.assertFalse((home / ".local/share/agent-intercom").exists())
                 for retired in ("claude-intercom-mcp", "codex-intercom-mcp"):

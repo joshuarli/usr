@@ -1,4 +1,5 @@
-import { piAdapter, type PiAdapter } from "../src/pi-adapter.ts"
+import type { PiAdapter } from "../src/pi-adapter.ts"
+import { piAdapter } from "./harness-fixtures.ts"
 import { execFileSync, spawn, type ChildProcess } from "node:child_process"
 import { once } from "node:events"
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"

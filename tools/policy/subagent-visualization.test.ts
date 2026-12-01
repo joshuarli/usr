@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
-import { HARNESS_IDS, HARNESS_SWITCHES, parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
+import { SWITCH_IDS, HARNESS_SWITCHES, parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { html as renderHtml, main } from "./subagent-visualization.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
@@ -31,9 +31,14 @@ test("renders a self-contained HTML visualization with layered lane strength", (
     }
     assert.match(html, /Thinking:/)
     assert.match(html, /Route rank/)
-    assert.match(html, /<svg[^>]*role="img"/)
-    assert.match(html, /<path class="edge"/)
-    assert.match(html, /<foreignObject/)
+    if (POLICY.harnesses["pi-subagent-bridge"]) {
+      assert.match(html, /<svg[^>]*role="img"/)
+      assert.match(html, /<path class="edge"/)
+      assert.match(html, /<foreignObject/)
+    } else {
+      assert.match(html, /Every enabled harness uses its native subagents directly/)
+      assert.doesNotMatch(html, /worker_model_check → worker_start/)
+    }
     for (const tier of POLICY.tiers) {
       for (const route of POLICY.rootRoutes[tier]) {
         const id = route.executor === "pi" ? `${route.providerID}/${route.model}` : route.model
@@ -65,7 +70,7 @@ test("native lane map labels Copilot candidates and preserves unspecified effort
   const f = fixture()
   try {
     assert.equal(main([], f.root), 0)
-    const html = renderHtml(policyForHarnesses({ ...HARNESS_SWITCHES, "command-code": true }))
+    const html = renderHtml(policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "command-code": true }))
     const graph = html.match(/<svg[\s\S]*?<\/svg>/)![0]
     assert.match(graph, /Top-level native parent\?[\s\S]*?Copilot/)
     const headers = [...html.matchAll(/<thead><tr>(.*?)<\/tr><\/thead>/g)][0]![1]
@@ -98,10 +103,10 @@ test("visualization removes disabled native lanes and renders an entirely blocke
     const config = { ...HARNESS_SWITCHES, "command-code": true, [id]: false }
     assert.ok(!renderHtml(policyForHarnesses(config)).includes(label), id)
   }
-  const disabled = parseHarnessSwitches(Object.fromEntries(HARNESS_IDS.map(id => [id, false])))
+  const disabled = parseHarnessSwitches(Object.fromEntries(SWITCH_IDS.map(id => [id, false])))
   const blocked = renderHtml(policyForHarnesses(disabled))
   assert.match(blocked, /Blocked: no enabled harnesses/)
-  assert.match(blocked, /Blocked: no enabled route/)
+  assert.match(blocked, /No active routes/)
   assert.doesNotMatch(blocked, /undefined<|Command Code|Claude Code|Antigravity|Copilot|swe-2/)
   assert.equal(renderHtml(), renderHtml(POLICY))
 })

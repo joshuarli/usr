@@ -1,4 +1,4 @@
-import { piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { execFileSync, spawn, type ChildProcess } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import {
@@ -382,10 +382,12 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
   const children = new Map<number, ChildProcess>()
   const workerPath = testHooks.workerPath ?? worker
   function assertEnabled(model: ModelRef) {
+    assertBridgeEnabled(testHooks.switches)
     if (!piProviderEnabled(model.providerID, testHooks.switches)) throw new Error(`Pi provider ${model.providerID} is disabled in harnesses.json`)
   }
   return {
     async models() {
+      if (!bridgeEnabled(testHooks.switches)) return { data: [] }
       const available: Array<{
         id: string; providerID: string; enabled: boolean; status: string; variants: { id: string }[]
       }> = []
@@ -521,6 +523,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
 }
 
 export async function diagnoseGoModel(model: ModelRef, switches?: HarnessSwitches): Promise<string | null> {
+  assertBridgeEnabled(switches)
   if (!piProviderEnabled(model.providerID, switches)) return `Pi provider ${model.providerID} is disabled in harnesses.json`
   try {
     ensureOpenCodeApiKey()

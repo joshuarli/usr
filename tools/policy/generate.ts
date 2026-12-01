@@ -4,9 +4,10 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { POLICY, isBannedModel, type Route } from "../pi-subagent-bridge/src/policy.ts"
 import { isTier, PI_RUN_DEADLINE_MS, DEVIN_BRIDGE_DISABLED, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim.ts"
-import { HARNESS_IDS, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
+import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
 import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "../pi-subagent-bridge/src/capabilities.ts"
 import { NATIVE_PARENTS, resumeCommands, resumeLocations, resumeDetails } from "./harness-context.ts"
+import { PIN_CHECK, NATIVE_SCOPE, BRIDGE_PROCEDURE, BRIDGE_FALLBACK } from "./orchestration.ts"
 
 export type Policy = Omit<typeof POLICY, "rootRoutes" | "tiers"> & {
   readonly tiers: readonly BridgeTier[]
@@ -64,7 +65,7 @@ function conjunction(values: readonly string[]): string {
 }
 
 function bridgeEnabled(policy: Policy): boolean {
-  return policy.tiers.some(tier => policy.rootRoutes[tier].length > 0)
+  return bridgeSwitchEnabled(policy.harnesses) && policy.tiers.some(tier => policy.rootRoutes[tier].length > 0)
 }
 
 function expertSummary(policy: Policy): string {
@@ -75,6 +76,8 @@ function expertSummary(policy: Policy): string {
 
 function summary(policy: Policy): string {
   const parents = nativeParents(policy)
+  if (!bridgeSwitchEnabled(policy.harnesses)) return "The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. " +
+    `There is no ${code("god")} tier. The model families ${policy.bannedModels.map(code).join(" and ")} are prohibited, including every effort variant.`
   return `Bridge tiers: ${policy.tiers.map(code).join(", ")}. ` + expertSummary(policy) +
     (enabled(policy, "pi") && enabled(policy, "devin") && DEVIN_BRIDGE_DISABLED ?
       "Devin bridge lanes are currently blocked by free-tier throttling. " : "") +
@@ -102,7 +105,7 @@ function devin(policy: Policy): string {
   return "**Devin exception:** A top-level Devin session never uses `pi-subagent-bridge`, at any tier or as a fallback. " +
     "Delegate only through native `run_subagent` subagents. Use the named agents below for tiered work, never the unpinned built-in `subagent_explore` or parent-inherited `subagent_general`.\n\n" +
     ["| Tier | Native agent | Model |", "| --- | --- | --- |", ...rows].join("\n") +
-    "\n\nThe parent supplies the native lane worktree, scope registration, acceptance proof and independent review. Children are leaves. " +
+    "\n\nThe parent supplies the native lane worktree, written scope, acceptance proof and independent review. Children are leaves. " +
     "Bridge pins, fallbacks, and nesting rules do not apply on this path."
 }
 
@@ -116,7 +119,7 @@ function commandCode(policy: Policy): string {
     "\n\nNative agents have separate contexts and cannot spawn another agent. They do not provide bridge admission or Git worktree containment: the parent owns isolation, scope, review, tests and integration. " +
     "Agent frontmatter pins are not hard enforcement: a per-call model override takes precedence, and unsupported effort silently reverts to model default. " +
     "Check `cmd --list-models` and the `/model` effort picker on each host before trusting a lane; block it rather than silently substituting. " +
-    "Collect detached results with `agent_output` and run `scope-check --lane` on native writer lanes."
+    "Collect detached results with `agent_output`. " + (bridgeSwitchEnabled(policy.harnesses) ? "Run `scope-check --lane` on native writer lanes." : "The parent checks each writer's branch, changed paths and acceptance proof directly.")
 }
 
 function copilot(policy: Policy): string {
@@ -125,13 +128,14 @@ function copilot(policy: Policy): string {
     `| ${tier} | ${code(pin.name)} | ${code(pin.model)} | ${code(pin.effort)} |`)
   return "**Copilot CLI pilot:** A top-level Copilot session delegates only through the named native `task` agents below; never launch the shared bridge or use built-in agents as a fallback. Do not use Auto. The following candidate pins require authenticated model and effort attestation before delegation; block any unattested or unavailable lane.\n\n" +
     ["| Tier | Native agent | Candidate model | Effort |", "| --- | --- | --- | --- |", ...rows].join("\n") +
-    "\n\nThe parent supplies the native lane worktree, scope registration, acceptance proof and independent review. Children are leaves. Required model policy and strict tool lists are not worktree containment or proof of effective effort. See `docs/copilot-native.md`."
+    "\n\nThe parent supplies the native lane worktree, written scope, acceptance proof and independent review. Children are leaves. Required model policy and strict tool lists are not worktree containment or proof of effective effort. See `docs/copilot-native.md`."
 }
 
 function nativeFallback(policy: Policy): string {
   if (!enabled(policy, "claude")) return ""
   const tiers = policy.nativeFallback.tiers.join("/")
   const mappings = policy.nativeFallback.tiers.map(tier => `${tier}: ${code(policy.nativeFallback.claudeModels[tier])}`).join("; ")
+  if (!bridgeSwitchEnabled(policy.harnesses)) return `**Claude Code native subagents:** Use tier-matched native subagents directly: ${mappings}. ${code("expert")} uses ${code("opus")} with ${code("xhigh")} effort. Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.`
   return `**Claude Code native subagents:** ${code("expert")} assignments use native subagents pinned to ${code("opus")} with ${code("xhigh")} effort; if that model is unavailable the expert lane is blocked, never substituted. ` +
     `When no approved bridge backend can run because it is unavailable or exhausted, ${tiers} use tier-matched native subagents with the same brief, worktree, scope, and independent verification: ${mappings}. ` +
     "A host or session whose environment sets `USR_DELEGATION=native`, such as a cloud environment without bridge providers, uses these native subagents directly and does not start the bridge. " +
@@ -143,6 +147,7 @@ function codexNativeFallback(policy: Policy): string {
   const tiers = policy.nativeFallback.tiers.join("/")
   const mappings = policy.nativeFallback.tiers.map(tier =>
     `${tier}: ${code(policy.nativeFallback.codexModels[tier])} (${code(policy.nativeFallback.codexEfforts[tier])})`).join("; ")
+  if (!bridgeSwitchEnabled(policy.harnesses)) return `**Codex native subagents:** Use tier-matched native subagents directly with an explicit model and reasoning effort: ${mappings}. Pass both on every spawn; never rely on the unspecified-child defaults in .codex/config.toml. The expert tier has no configured Codex native pin; keep that work with the parent. Use the same brief, worktree, scope and independent verification, without bridge lane registration. No hook gates native subagents.`
   return `**Codex native subagents:** When no approved bridge backend can run because it is unavailable or exhausted, or when the session sets \`USR_DELEGATION=native\`, ${tiers} use tier-matched native subagents with an explicit model and reasoning effort: ${mappings}. ` +
     "Pass both on every spawn; never rely on the unspecified-child defaults in `.codex/config.toml`. " +
     `The ${code("expert")} tier has no Codex native fallback; block it until the pinned bridge lane or a native expert lane is available. ` +
@@ -164,7 +169,18 @@ function isNativeParent(parent: HarnessId): parent is typeof NATIVE_PARENTS[numb
 function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
   const parts = ["- Before delegation, read `orchestrate`."]
   const claude = parent === "claude" && enabled(policy, "claude")
-  if (isNativeParent(parent))
+  if (!enabled(policy, parent)) parts.push(HARNESS_IDS.some(id => enabled(policy, id))
+    ? "Delegation is blocked: this harness is disabled in harnesses.json."
+    : "Delegation is blocked: no harness lane is enabled.")
+  else if (!bridgeSwitchEnabled(policy.harnesses)) {
+    parts.push("The shared bridge is disabled in harnesses.json; use this harness's native subagents directly, without bridge probes, fallback or lane registration.")
+    if (claude) parts.push("Use the Claude Code native tier mappings in `orchestrate`; expert work uses `opus` at `xhigh`.")
+    else if (parent === "codex") parts.push("Codex native subagents use the explicit per-tier model and reasoning-effort mappings in `orchestrate`; never rely on the unspecified-child defaults.")
+    else if (isNativeParent(parent)) parts.push(NATIVE_RULES[parent])
+    else if (parent === "pi") parts.push("Use Pi's native subagent tool and enabled named tier profiles.")
+    else parts.push("Use available native subagent tools; if this harness has none, keep the work in the parent.")
+    parts.push("The parent supplies scope, worktree isolation, acceptance proof and independent review.")
+  } else if (isNativeParent(parent))
     parts.push(enabled(policy, parent) ? NATIVE_RULES[parent] : `${HARNESS_LABELS[parent]} is disabled in harnesses.json; do not delegate.`)
   else if (bridgeEnabled(policy)) {
     parts.push("All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default.")
@@ -181,6 +197,9 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
 }
 
 export const LANE_GUARD = "Before your first edit, confirm the brief names your assigned worktree and the lane ID that `pi-subagent-bridge scope-check --register` returned for it. If either is missing, change nothing and reply `missing lane registration` and `ACCEPTANCE: not met`."
+export const NATIVE_LANE_GUARD = "Before your first edit, confirm the brief names your assigned worktree, base revision, writable paths and acceptance proof. If any is missing, change nothing and reply `missing native scope` and `ACCEPTANCE: not met`. Stay within that worktree and scope; the parent verifies the resulting diff and proof."
+const NATIVE_SCOPE_WITHOUT_BRIDGE = "**Native lanes are scoped by the parent.** Create the writer's worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief. No bridge lane ID or scope-check command is required.\n\n" +
+  "Workers commit only on their assigned branch, never amend pre-existing commits, merge, rebase, switch branches or push. End with exact proof commands, exit codes and decisive output, plus `ACCEPTANCE: met` or `ACCEPTANCE: not met`. The parent checks `git diff --check`, the complete diff against the base revision (including committed changes), untracked paths and the final branch before integrating. A native subagent has no bridge containment; verify its scope independently."
 
 const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
@@ -204,6 +223,7 @@ export const LEAN_CONTRACTS = {
 } as const satisfies Partial<Record<HarnessId, string>>
 
 function routingIntro(policy: Policy): string {
+  if (!bridgeSwitchEnabled(policy.harnesses)) return "**Native subagents in every harness.** " + summary(policy)
   const parents = nativeParents(policy)
   const routing = bridgeEnabled(policy) ? "**All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default**" +
     (parents.length ? `, except top-level ${conjunction(parents)} native parents described below. ` : ". ") :
@@ -212,12 +232,15 @@ function routingIntro(policy: Policy): string {
 }
 
 function goBoundary(policy: Policy): string {
+  if (!enabled(policy, "pi")) return ""
+  if (!bridgeSwitchEnabled(policy.harnesses)) return "**Pi native subagents:** Use the enabled named tier profiles through Pi's native subagent tool with `options: { agentScope: \"user\" }`. Their model, tool and descendant limits remain in effect. No shared bridge or MCP registration is needed."
   if (!piProviderEnabled("opencode-go", policy.harnesses)) return ""
   return "**Pi OpenCode Go boundary:** Pi fallbacks use pinned OpenCode Go models; Zen models are unusable from headless SDK workers (the gateway rejects non-opencode-client User-Agents with `429 FreeUsageLimitError` — see `docs/pi.md#why-zen-is-not-a-pin`). Other OpenCode Go models and custom endpoints are forbidden. The native Pi `expert` profile authorizes new expert dispatches from Pi sessions through the native subagent tool."
 }
 
 function expertGuidance(policy: Policy): string {
   const parents = nativeParents(policy)
+  if (!bridgeSwitchEnabled(policy.harnesses)) return "**Expert assignments:** Use the harness's configured native expert lane when available. Keep the work with the parent if no native expert pin is configured. Reserve expert work for exceptional architectural decisions and independent adversarial review; never launch a bridge provider to supply a missing native lane."
   return "**Expert assignments:** " + expertSummary(policy) +
     (enabled(policy, "claude") ? "Claude Code parents use native `opus` at `xhigh` for expert work. " : "") +
     (parents.length ? `Native-only ${conjunction(parents)} parents keep their configured expert agent. ` : "") +
@@ -225,6 +248,7 @@ function expertGuidance(policy: Policy): string {
 }
 
 function nesting(policy: Policy): string {
+  if (!bridgeSwitchEnabled(policy.harnesses)) return "**Nesting:** Follow each native harness's configured depth and child-profile limits. A child may delegate only when its brief permits it; no shared bridge launch is allowed."
   const parts: string[] = []
   if (enabled(policy, "command-code")) parts.push("Command Code native children cannot launch subagents.")
   if (enabled(policy, "pi")) parts.push("On the bridge path, grant one level of Pi fanout in the brief only when the slice needs it; the bridge's guard enforces the rest.")
@@ -447,7 +471,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   function nativeAgent(path: string, fields: readonly string[], tier: string): void {
     const previous = read(path)
     const frontmatter = replaceBlocks(previous, { "native-agent": fields.join("\n") }, true)
-    emit(path, tier === "scout" ? frontmatter : replaceBlocks(frontmatter, { "lane-guard": LANE_GUARD }), previous)
+    emit(path, tier === "scout" ? frontmatter : replaceBlocks(frontmatter, { "lane-guard": bridgeSwitchEnabled(policy.harnesses) ? LANE_GUARD : NATIVE_LANE_GUARD }), previous)
   }
   function json(path: string, project: (data: JsonObject) => void, source = path): void {
     const previous = read(path)
@@ -503,7 +527,14 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
     "expert-guidance": expertGuidance(policy),
     "devin-review": devinReview(policy),
     "nesting": nesting(policy),
+    "pin-check": bridgeSwitchEnabled(policy.harnesses) ? PIN_CHECK : "Use the native tier mappings above. Bridge model-check and worker tools are disabled.",
+    "native-scope": bridgeSwitchEnabled(policy.harnesses) ? NATIVE_SCOPE : NATIVE_SCOPE_WITHOUT_BRIDGE,
+    "bridge-procedure": bridgeSwitchEnabled(policy.harnesses) ? BRIDGE_PROCEDURE : "",
+    "bridge-fallback": bridgeSwitchEnabled(policy.harnesses) ? BRIDGE_FALLBACK : "",
   })
+  document("dotfiles/base/.codex/config.toml", {
+    "bridge-mcp": bridgeSwitchEnabled(policy.harnesses) && enabled(policy, "codex") ? '[mcp_servers.pi-subagent-bridge]\ncommand = "pi-subagent-bridge"\nargs = ["mcp"]' : "",
+  }, "yaml")
   for (const [parent, path] of Object.entries(NORMAL_CONTRACTS) as [HarnessId, string | null][]) {
     if (path === null) continue
     const blocks = { delegation: delegation(policy, false, parent), "direct-models": parent === "antigravity" && direct ? "- " + direct : "" }

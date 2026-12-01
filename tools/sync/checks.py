@@ -109,7 +109,7 @@ CONTRACTS = ("dotfiles/base/.agents/instructions/", "dotfiles/base/.codex/AGENTS
              *CONTRACT_PROJECTIONS)
 GENERATED_POLICY = (*CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md", "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/skills/orchestrate/SKILL.md",
                     "dotfiles/base/.copilot/agents/", "dotfiles/base/.commandcode/agents/", "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/",
-                    "dotfiles/base/.pi/agent/", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md", "docs/agent-setup.md")
+                    "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md", "docs/agent-setup.md")
 HARNESS_SWITCHES = ("harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled")
 LINK_CODE = (*HARNESS_SWITCHES, "tools/sync/links.py", "tools/sync/link_plan.py", "tools/sync/link_apply.py", "tools/sync/link_recovery.py", "tools/sync/ownership.py")
 SYNC_CORE = ("sync", "tools/sync/main.py", "tools/sync/dag.py", "tools/sync/bootstrap.sh", "tools/sync/pi_auth.py")
@@ -231,7 +231,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("skills-campaign", (SKILLS,), py("dotfiles/skills-campaign-test.py"), (*SKILL_PATHS, *CONTRACTS, "dotfiles/skills-campaign-test.py", "dotfiles/skill-evals/")),
     Check("standards", (STANDARDS,), py("tools/standards/test_standards.py"), ("tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/base/.agents/instructions/coding-standards.md"), tmpdir=True),
     Check("policy-generated", (POLICY,), ("node", "tools/policy/generate.ts", "--check"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", *GENERATED_POLICY), needs=("node",)),
-    Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/"), needs=("node",)),
+    Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/"), needs=("node",)),
     Check("capability-inventory", (POLICY, DOCTOR), py("tools/sync/test_capabilities.py"), ("tools/sync/capabilities.py", "tools/sync/test_capabilities.py", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
     Check("policy-visualization", (POLICY,), ("node", "tools/policy/subagent-visualization.ts", "--check"),
           ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "docs/subagents.html"), needs=("node",)),

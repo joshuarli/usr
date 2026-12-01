@@ -1,4 +1,4 @@
-import { piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { bridgeEnabled, BRIDGE_DISABLED, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { registerSubagentCapabilityCeiling, type SubagentCapabilityCeilingHandle } from "pi-subagents/capability-ceiling"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { DELEGATION, isDevinTier, DEVIN_DELEGATION, type Tier } from "./tier-policy.ts"
@@ -30,10 +30,14 @@ export function nestedCallRefusal(parent: Tier, toolName: string, input: unknown
     if (typeof request.action !== "string" || !CONTROL_ACTIONS.has(request.action) ||
         Object.keys(request).some((key) => !CONTROL_FIELDS.has(key)))
       return "Nested delegation permits only read/control actions and explicit single-child starts"
-    if ((request.action === "resume" || request.action === "steer") && !piProviderEnabled(family === "devin" ? "devin" : "opencode-go", switches))
-      return "This Pi provider is disabled in harnesses.json"
+    if (request.action === "resume" || request.action === "steer") {
+      if (!bridgeEnabled(switches)) return BRIDGE_DISABLED
+      if (!piProviderEnabled(family === "devin" ? "devin" : "opencode-go", switches))
+        return "This Pi provider is disabled in harnesses.json"
+    }
     return undefined
   }
+  if (!bridgeEnabled(switches)) return BRIDGE_DISABLED
   if (Object.keys(request).some((key) => !START_FIELDS.has(key)))
     return "Nested delegation accepts only agent, task, async, and an options.agentScope pin"
   const options = request.options
@@ -70,7 +74,7 @@ export function registerTierGuard(parent: Tier, family: GuardFamily = "go", swit
       ceiling = registerSubagentCapabilityCeiling({
         sessionId: ctx.sessionManager.getSessionId(),
         source: "usr-bridge-" + family + "-" + parent,
-        ceiling: { allowedAgents: children.filter(name => piProviderEnabled(name.startsWith("devin-") ? "devin" : "opencode-go", switches)) },
+        ceiling: { allowedAgents: bridgeEnabled(switches) ? children.filter(name => piProviderEnabled(name.startsWith("devin-") ? "devin" : "opencode-go", switches)) : [] },
       })
     })
     pi.on("session_shutdown", () => {

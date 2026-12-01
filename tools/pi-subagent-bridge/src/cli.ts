@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { POLICY } from "./policy.ts"
+import { assertBridgeEnabled, bridgeEnabled } from "./harnesses.ts"
 import type { InspectionDeps } from "./inspect.ts"
 
 const WATCH_USAGE = "usage: pi-subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]"
@@ -123,10 +124,11 @@ async function main(args: string[]): Promise<void> {
   }
   if (op === "--bridge-schemas") {
     const { COMMAND_NAMES, COMMANDS, toolSchema } = await import("./commands.ts")
-    process.stdout.write(JSON.stringify(COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, inputSchema: toolSchema(name) }))) + "\n")
+    process.stdout.write(JSON.stringify(bridgeEnabled() ? COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, inputSchema: toolSchema(name) })) : []) + "\n")
     return
   }
   if (op === "--bridge-dispatch") {
+    assertBridgeEnabled()
     const { COMMAND_NAMES, COMMANDS, decodeCommand } = await import("./commands.ts")
     const request = JSON.parse(rest[0])
     const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].tool === request.name)
@@ -152,6 +154,9 @@ async function main(args: string[]): Promise<void> {
     process.stdout.write(JSON.stringify(POLICY) + "\n")
     return
   }
+  // An old registration may still start MCP; it serves an empty tool list while
+  // disabled. Only explicit observation/cancellation of existing work survives.
+  if (!["mcp", "inspect", "watch", "cancel", "worker_cancel"].includes(op)) assertBridgeEnabled()
   if (op === "mcp") {
     const ownerRepos: string[] = []
     for (let i = 0; i < rest.length; i++) {
@@ -200,7 +205,7 @@ async function main(args: string[]): Promise<void> {
   if (!name) throw new Error("usage: pi-subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|reply|handoff|scope-check|inspect|watch|campaign|owner}")
   const command = decodeCommand(name, cliArguments(name, rest, path => readFileSync(path, "utf8")))
   const { connect, dispatch } = await import("./server.ts")
-  const result = await dispatch(await connect(), command)
+  const result = await dispatch(await connect({ recovery: command.name === "cancel" }), command)
   process.stdout.write(JSON.stringify(result) + "\n")
 }
 

@@ -3,11 +3,11 @@ import assert from "node:assert/strict"
 import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { HARNESS_IDS, HARNESS_LABELS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
+import { HARNESS_IDS, SWITCH_IDS, HARNESS_LABELS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { CAPABILITIES, CAPABILITY_STATUSES, capabilityEvidenceTable, capabilityGaps, capabilityTable } from "../pi-subagent-bridge/src/capabilities.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
-const ALL_ENABLED = Object.fromEntries(HARNESS_IDS.map(id => [id, true])) as HarnessSwitches
+const ALL_ENABLED = Object.fromEntries(SWITCH_IDS.map(id => [id, true])) as HarnessSwitches
 
 test("every capability covers every harness and verifies only a named existing check", () => {
   assert.equal(new Set(CAPABILITIES.map(capability => capability.id)).size, CAPABILITIES.length)
@@ -23,7 +23,7 @@ test("every capability covers every harness and verifies only a named existing c
 })
 
 test("gaps are only enabled, unverified cells", () => {
-  assert.deepEqual(capabilityGaps(Object.fromEntries(HARNESS_IDS.map(id => [id, false])) as HarnessSwitches), [])
+  assert.deepEqual(capabilityGaps(Object.fromEntries(SWITCH_IDS.map(id => [id, false])) as HarnessSwitches), [])
   const gaps = capabilityGaps(ALL_ENABLED)
   assert.ok(gaps.some(gap => gap.harness === "command-code" && gap.capability === "native"))
   assert.ok(!gaps.some(gap => gap.harness === "claude"))

@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { codexResult, codexSession, startCodex } from "../src/codex.ts"
+import { codexResult, codexSession } from "../src/codex.ts"
+import { startCodex } from "./harness-fixtures.ts"
 import type { LaunchRequest } from "../src/launch.ts"
 
 const delay = () => new Promise((resolve) => setTimeout(resolve, 10))

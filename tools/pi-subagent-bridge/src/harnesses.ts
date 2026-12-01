@@ -1,4 +1,4 @@
-/** One checkout-wide switch per harness or provider. No credentials or provider probes. */
+/** Checkout-wide switches for harnesses, providers and bridge delegation. No provider probes. */
 import { readFileSync } from "node:fs"
 
 export const HARNESS_IDS = [
@@ -6,7 +6,9 @@ export const HARNESS_IDS = [
   "devin", "antigravity", "copilot", "fx", "muse", "deepseek",
 ] as const
 export type HarnessId = (typeof HARNESS_IDS)[number]
-export type HarnessSwitches = Readonly<Record<HarnessId, boolean>>
+export const SWITCH_IDS = [...HARNESS_IDS, "pi-subagent-bridge"] as const
+export type SwitchId = (typeof SWITCH_IDS)[number]
+export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 
 export const HARNESS_LABELS: Readonly<Record<HarnessId, string>> = {
   claude: "Claude Code", codex: "Codex", "command-code": "Command Code", pi: "Pi",
@@ -20,11 +22,11 @@ export function parseHarnessSwitches(value: unknown): HarnessSwitches {
     throw new Error("harnesses.json must contain an object of boolean switches")
   const entries = Object.entries(value)
   for (const [id, enabled] of entries) {
-    if (!HARNESS_IDS.some(known => known === id)) throw new Error(`Unknown harness in harnesses.json: ${id}`)
+    if (!SWITCH_IDS.some(known => known === id)) throw new Error(`Unknown switch in harnesses.json: ${id}`)
     if (typeof enabled !== "boolean") throw new Error(`harnesses.json: ${id} must be a boolean`)
   }
-  for (const id of HARNESS_IDS)
-    if (!Object.hasOwn(value, id)) throw new Error(`Missing harness in harnesses.json: ${id}`)
+  for (const id of SWITCH_IDS)
+    if (!Object.hasOwn(value, id)) throw new Error(`Missing switch in harnesses.json: ${id}`)
   return Object.freeze(Object.fromEntries(entries)) as HarnessSwitches
 }
 
@@ -37,6 +39,17 @@ export const HARNESS_SWITCHES: HarnessSwitches = readHarnessSwitches()
 
 export function harnessEnabled(id: HarnessId, switches: HarnessSwitches = readHarnessSwitches()): boolean {
   return switches[id]
+}
+
+export const BRIDGE_DISABLED = "pi-subagent-bridge is disabled in harnesses.json; use the current harness's native subagents"
+
+/** Read at the point of use so a running server cannot retain stale permission. */
+export function bridgeEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
+  return switches["pi-subagent-bridge"]
+}
+
+export function assertBridgeEnabled(switches?: HarnessSwitches): void {
+  if (!bridgeEnabled(switches)) throw new Error(BRIDGE_DISABLED)
 }
 
 /** Pi is a harness; its subscription backends can be disabled independently. */

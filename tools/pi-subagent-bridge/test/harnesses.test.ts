@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { HARNESS_SWITCHES, assertHarnessEnabled, parseHarnessSwitches, piProviderEnabled } from "../src/harnesses.ts"
+import { HARNESS_SWITCHES, assertBridgeEnabled, bridgeEnabled, assertHarnessEnabled, parseHarnessSwitches, piProviderEnabled } from "../src/harnesses.ts"
 import { snapshotSource, sourceChanged } from "../src/source-manifest.ts"
 
 test("invalid switches fail closed instead of treating typos or strings as enabled", () => {
@@ -20,6 +20,16 @@ test("Pi providers require the harness and their own switch, independently of na
   assert.equal(piProviderEnabled("opencode-go", { ...HARNESS_SWITCHES, "opencode-go": false }), false)
   assert.equal(piProviderEnabled("devin", { ...HARNESS_SWITCHES, devin: false }), false)
   assert.equal(piProviderEnabled("unknown", HARNESS_SWITCHES), false)
+})
+
+test("the bridge switch is independent of native harnesses and Pi providers", () => {
+  const off = { ...HARNESS_SWITCHES, "pi-subagent-bridge": false }
+  assert.equal(bridgeEnabled(off), false)
+  assert.throws(() => assertBridgeEnabled(off), /use the current harness's native subagents/)
+  assert.equal(piProviderEnabled("opencode-go", off), true)
+  assert.doesNotThrow(() => assertHarnessEnabled("pi", off))
+  assert.doesNotThrow(() => assertHarnessEnabled("codex", off))
+  assert.doesNotThrow(() => assertBridgeEnabled({ ...off, "pi-subagent-bridge": true }))
 })
 
 test("long-running server source snapshots detect a root switch change", () => {

@@ -44,6 +44,13 @@ class CapabilityTests(unittest.TestCase):
         self.assertEqual(report["unverified"], [])
         self.assertEqual(report["capabilities"][0]["status"]["opencode"], "unverified")
 
+    def test_bridge_feature_switch_is_not_a_harness_capability(self) -> None:
+        for enabled in (False, True):
+            result = self.run_inventory(self.inventory({"claude": "manual"}),
+                                        {"claude": True, "pi-subagent-bridge": enabled}, "--doctor")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "")
+
     def test_verified_without_evidence_and_missing_harnesses_fail_loudly(self) -> None:
         switches = {"claude": True, "opencode": False}
         malformed_evidence = {"capabilities": [{"id": "bridge", "label": "Bridge",

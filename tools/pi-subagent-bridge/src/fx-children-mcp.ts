@@ -1,4 +1,4 @@
-import { assertHarnessEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeEnabled, assertHarnessEnabled } from "./harnesses.ts"
 import { readFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { randomUUID } from "node:crypto"
@@ -62,6 +62,7 @@ function prompt(child: { tier: BridgeTier; task: string }, note?: string): strin
     "TASK: " + child.task, ...(note ? ["SAME-SCOPE FOLLOW-UP: " + note] : [])].join("\n")
 }
 function launch(child: FxChildEntry, text: string, resume?: string) {
+  assertBridgeEnabled()
   return fx.start({ directory: config.cwd, logDirectory: config.logDirectory, prompt: text, selection: child.selection,
     access: child.tier === "scout" ? { kind: "read-only" } : { kind: "write" }, deadlineAt, orphan: true, ...(resume ? { resume } : {}) })
 }
@@ -86,7 +87,10 @@ function continueChild(child: FxChildEntry, note: string) {
 async function call(tool: string, raw: unknown): Promise<unknown> {
   if (!(CHILD_TOOLS as readonly string[]).includes(tool)) throw new Error("unknown tool " + tool)
   const name = tool as keyof typeof SCHEMAS, args = exact(raw, name)
-  if (name === "spawn" || name === "resume" || name === "steer") assertHarnessEnabled("fx")
+  if (name === "spawn" || name === "resume" || name === "steer") {
+    assertBridgeEnabled()
+    assertHarnessEnabled("fx")
+  }
   switch (name) {
     case "spawn": {
       const tier = args.tier, task = text(args.task, "task"), intent = text(args.intent_id, "intent_id", 128)
@@ -153,7 +157,7 @@ async function handle(message: Record<string, unknown>): Promise<void> {
   const id = message.id, params = isRecord(message.params) ? message.params : {}
   if (id === undefined) return
   if (message.method === "initialize") return send({ id, result: { protocolVersion: params.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "bridge-children", version: "1" } } })
-  if (message.method === "tools/list") return send({ id, result: { tools: CHILD_TOOLS.map(name => ({ name, description: SCHEMAS[name].description, inputSchema: { type: "object", additionalProperties: false, required: SCHEMAS[name].required, properties: SCHEMAS[name].properties } })) } })
+  if (message.method === "tools/list") return send({ id, result: { tools: bridgeEnabled() ? CHILD_TOOLS.map(name => ({ name, description: SCHEMAS[name].description, inputSchema: { type: "object", additionalProperties: false, required: SCHEMAS[name].required, properties: SCHEMAS[name].properties } })) : [] } })
   if (message.method === "tools/call") {
     try { return send({ id, result: { content: [{ type: "text", text: JSON.stringify(await call(String(params.name), params.arguments)) }] } }) }
     catch (error) { return send({ id, result: { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] } }) }

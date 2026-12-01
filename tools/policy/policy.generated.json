@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "harnesses": {
+    "pi-subagent-bridge": false,
     "claude": true,
     "codex": true,
     "command-code": false,
@@ -21,53 +22,10 @@
     "expert"
   ],
   "rootRoutes": {
-    "scout": [
-      {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "muse-spark-1.3-contributor",
-        "effort": "medium"
-      },
-      {
-        "executor": "codex",
-        "model": "gpt-6-luna",
-        "effort": "medium"
-      }
-    ],
-    "mechanic": [
-      {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "muse-spark-1.3-contributor",
-        "effort": "high"
-      },
-      {
-        "executor": "codex",
-        "model": "gpt-6-luna",
-        "effort": "high"
-      }
-    ],
-    "worker": [
-      {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "high"
-      },
-      {
-        "executor": "codex",
-        "model": "gpt-6.1-terra",
-        "effort": "high"
-      }
-    ],
-    "expert": [
-      {
-        "executor": "pi",
-        "providerID": "devin",
-        "model": "swe-2.1",
-        "effort": "max"
-      }
-    ]
+    "scout": [],
+    "mechanic": [],
+    "worker": [],
+    "expert": []
   },
   "nativePi": {
     "goModels": {

@@ -3,7 +3,12 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { piPort, type PiCancelHooks } from "../src/pi-port.ts"
+import { piPort as runtimePiPort, type PiCancelHooks, type PiPortTestHooks } from "../src/pi-port.ts"
+import { ALL_HARNESSES } from "./harness-fixtures.ts"
+
+function piPort(hooks: PiPortTestHooks = {}) {
+  return runtimePiPort({ ...hooks, switches: hooks.switches ?? ALL_HARNESSES })
+}
 import { processStartTime } from "../src/command.ts"
 import { PI_MODEL, Scratch, type Repo } from "./worker-fixtures.ts"
 

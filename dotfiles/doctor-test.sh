@@ -32,6 +32,8 @@ printf 'instructions\n' > "$fixture/dotfiles/base/.agents/instructions/AGENTS.md
 printf 'skills\n' > "$fixture/dotfiles/base/.agents/skills/example/SKILL.md"
 printf 'linux\n' > "$fixture/dotfiles/linux/.config/linux.conf"
 printf '#!/usr/bin/env python3\nimport sys\n' > "$fixture/tools/sync/claude-worker.py"
+cp "$fixture/tools/sync/claude-worker.py" "$fixture/tools/sync/pi-worker.py"
+cp "$fixture/tools/sync/claude-worker.py" "$fixture/tools/sync/opencode-worker.py"
 chmod +x "$fixture/mock/uname"
 git -C "$fixture" init -q
 git -C "$fixture" add dotfiles/base dotfiles/linux
@@ -104,5 +106,39 @@ if sh "$fixture/sync" doctor > "$fixture/missing-gluon-build"; then
     echo 'doctor accepted gluon without gluon-build' >&2; exit 1
 fi
 grep -q 'missing: gluon (~/.local/bin/gluon-build)' "$fixture/missing-gluon-build"
+
+printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/gluon-build"
+chmod +x "$HOME/.local/bin/gluon-build"
+mkdir -p "$HOME/.codex"
+printf '[mcp_servers.agent-mail]\ncommand = "agent-mail"\n' > "$HOME/.codex/config.toml"
+python3 - "$fixture/harnesses.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+value = json.loads(path.read_text())
+value["pi-subagent-bridge"] = False
+path.write_text(json.dumps(value))
+PY
+sh "$fixture/sync" doctor > "$fixture/native-only"
+grep -q 'Codex bridge is disabled and unregistered' "$fixture/native-only"
+grep -q 'ok: doctor passed' "$fixture/native-only"
+printf '\n[mcp_servers.pi-subagent-bridge]\ncommand = "pi-subagent-bridge"\n' >> "$HOME/.codex/config.toml"
+if sh "$fixture/sync" doctor > "$fixture/stale-disabled-bridge"; then
+    echo 'doctor accepted a disabled Codex bridge registration' >&2; exit 1
+fi
+grep -q 'disabled Codex MCP bridge is still registered' "$fixture/stale-disabled-bridge"
+python3 - "$fixture/harnesses.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+value = json.loads(path.read_text())
+value["pi-subagent-bridge"] = True
+path.write_text(json.dumps(value))
+PY
+sh "$fixture/sync" doctor > "$fixture/enabled-bridge"
+grep -q 'Codex bridge is configured' "$fixture/enabled-bridge"
+grep -q 'ok: doctor passed' "$fixture/enabled-bridge"
 
 printf 'doctor: fixture checks passed\n'

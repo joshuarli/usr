@@ -2,16 +2,25 @@
 
 One shared delegation bridge for coding assignments. The generated policy below and [orchestrate](../../dotfiles/base/.agents/skills/orchestrate/SKILL.md) define the enabled routes and each parent's native delegation rules. Parents own scoping, worktrees, verification, integration and cleanup. The MCP and CLI expose the same durable session state.
 
+The root `harnesses.json` switch `pi-subagent-bridge` controls this entire bridge,
+independently of native Pi and other harnesses. `make toggle-pi-subagent-bridge`
+flips it, regenerates the affected configuration and instructions, and stages
+the changes. When disabled, use native subagents directly: no bridge provider
+probes, launches, resumes, fallback or scope registration. Existing MCP servers
+list no worker tools. Help, `policy`, `inspect`, `watch` and `cancel` remain
+available to recover existing work without starting replacements. The bridge
+procedures below apply only while the switch is enabled.
+
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. Claude Code expert assignments use native subagents pinned to `opus` at `xhigh`. Top-level OpenCode, Devin, Antigravity and Copilot CLI parents keep their native expert agents. There is no `god` tier. The model families `gemini-3.8` and `gemini-4-argon` and `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. There is no `god` tier. The model families `gemini-3.8` and `gemini-4-argon` and `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 
 | Tier | Primary | Fallback (in order) |
 | --- | --- | --- |
-| scout | Pi `opencode-go/muse-spark-1.3-contributor` (`medium`) | Codex `gpt-6-luna` (`medium`) |
-| mechanic | Pi `opencode-go/muse-spark-1.3-contributor` (`high`) | Codex `gpt-6-luna` (`high`) |
-| worker | Pi `opencode-go/deepseek-v4.1-flash` (`high`) | Codex `gpt-6.1-terra` (`high`) |
-| expert | Pi `devin/swe-2.1` (`max`) | **None. Fail closed.** |
+| scout | **Blocked. No enabled route.** | **None. Fail closed.** |
+| mechanic | **Blocked. No enabled route.** | **None. Fail closed.** |
+| worker | **Blocked. No enabled route.** | **None. Fail closed.** |
+| expert | **Blocked. No enabled route.** | **None. Fail closed.** |
 <!-- policy:end routing-summary -->
 
 Parents with native-only delegation use the agents prescribed by [orchestrate](../../dotfiles/base/.agents/skills/orchestrate/SKILL.md). Other enabled parents use the bridge where that policy permits it. `scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE` records a native lane, and `scope-check --lane ID` from its repository records its latest Git scope check. `campaign list` includes these lanes. `scope-check` applies the bridge's Git scope check to such a native lane (see `pi-subagent-bridge scope-check -h`).
@@ -102,7 +111,7 @@ check and other defensive code to kill surviving mutants, and its tests
 assumed the macOS host triple, failing on Linux runners. That observation is
 about the retired model, not evidence for SWE-2.1; brief and review Devin work
 as the
-[orchestrate skill](../../dotfiles/base/.agents/skills/orchestrate/SKILL.md#the-bridge)
+[orchestrate skill](../../dotfiles/base/.agents/skills/orchestrate/SKILL.md)
 describes.
 
 ## Bounded native Pi nesting

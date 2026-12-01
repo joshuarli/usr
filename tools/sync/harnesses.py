@@ -14,6 +14,8 @@ HARNESS_IDS = frozenset({
     "claude", "codex", "command-code", "pi", "opencode", "opencode-go",
     "devin", "antigravity", "copilot", "fx", "muse", "deepseek",
 })
+BRIDGE_ID = "pi-subagent-bridge"
+SWITCH_IDS = HARNESS_IDS | {BRIDGE_ID}
 CLI_HARNESSES = {
     "claude": "claude", "codex": "codex", "cmd": "command-code",
     "pi": "pi", "opencode": "opencode", "devin": "devin",
@@ -31,11 +33,16 @@ CONTEXT_HARNESSES = {
 def read_switches(root: Path = ROOT) -> dict[str, bool]:
     path = root / "harnesses.json"
     value = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(value, dict) or set(value) != HARNESS_IDS:
-        raise ValueError(f"{path}: expected exactly the supported harness IDs")
+    if not isinstance(value, dict) or set(value) != SWITCH_IDS:
+        raise ValueError(f"{path}: expected exactly the supported harness and bridge switches")
     if any(type(enabled) is not bool for enabled in value.values()):
         raise ValueError(f"{path}: harness switches must be booleans")
-    return {key: value[key] is True for key in HARNESS_IDS}
+    return {key: value[key] is True for key in SWITCH_IDS}
+
+
+def bridge_enabled(switches: Mapping[str, bool]) -> bool:
+    """The shared bridge switch does not disable any native harness."""
+    return switches[BRIDGE_ID]
 
 
 def tool_enabled(tool: str, switches: Mapping[str, bool]) -> bool:
@@ -169,8 +176,8 @@ Bare invocation prints this help. After --launch, all arguments belong to Pi,
 including --help and --; they are checked without being rewritten.""",
     )
     parser.add_argument("harness", nargs="?", metavar="HARNESS",
-                        choices=sorted(HARNESS_IDS | CLI_HARNESSES.keys()),
-                        help="switch ID: " + ", ".join(sorted(HARNESS_IDS)) + "; aliases listed below")
+                        choices=sorted(SWITCH_IDS | CLI_HARNESSES.keys()),
+                        help="switch ID: " + ", ".join(sorted(SWITCH_IDS)) + "; aliases listed below")
     parser.add_argument("--version", action="version", version="%(prog)s 1.0")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--auth-export", action="store_true",

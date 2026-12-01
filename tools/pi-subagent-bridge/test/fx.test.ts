@@ -1,16 +1,22 @@
-import test, { type TestContext } from "node:test"
+import test, { after, type TestContext } from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync, mkdirSync, existsSync, watch, statSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { join, dirname } from "node:path"
+import { pathToFileURL } from "node:url"
 import { Scratch, git, unusedApi } from "./worker-fixtures.ts"
-import { makeFxAdapter, fxResult, cancelFxChildren, type FxSelection } from "../src/fx.ts"
+import type { FxSelection } from "../src/fx.ts"
+import { bridgeFixture } from "./bridge-fixture.ts"
 import { classifyJobBlock, classifyProbeResponse, pilotVerdict, renameEvidenceOk, scoutFindingOk } from "../experiment/fx/pilot.ts"
 import { makeHybridBridge } from "./harness-fixtures.ts"
-import { piAdapter } from "../src/pi-adapter.ts"
+import { piAdapter } from "./harness-fixtures.ts"
 import { decodeSession, encodeSession, type ExecutionPlan, type FxFallbackPlan } from "../src/session.ts"
 import type { CommandRun } from "../src/command.ts"
+
+const runtime = bridgeFixture()
+after(() => runtime.close())
+const { makeFxAdapter, fxResult, cancelFxChildren }: typeof import("../src/fx.ts") = await import(pathToFileURL(join(runtime.source, "fx.ts")).href)
 
 const selection: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.17" }
 function fixture(t: TestContext, behavior = "success", wallMs = 5000) {
@@ -643,7 +649,7 @@ test("a CLI FX result that used an ungated web built-in is not accepted", async 
 })
 
 function childController(configPath: string, jobPath: string) {
-  const server = spawn(process.execPath, [join(import.meta.dirname, "../src/fx-children-mcp.ts"), configPath, jobPath], { stdio: ["pipe", "pipe", "inherit"] })
+  const server = spawn(process.execPath, [join(runtime.source, "fx-children-mcp.ts"), configPath, jobPath], { stdio: ["pipe", "pipe", "inherit"] })
   let buffer = "", id = 0
   const pending = new Map<number, (value: Record<string, unknown>) => void>()
   server.stdout.setEncoding("utf8")

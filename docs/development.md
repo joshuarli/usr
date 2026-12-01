@@ -46,7 +46,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |
 | a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, `python3 -I tools/skills/test_usage.py`, and `python3 -I dotfiles/skills-campaign-test.py`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |
 | coding standards or the `standards` selector | `TMPDIR="$PWD/.work/tmp" python3 -I tools/standards/test_standards.py` |
-| model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts`, `python3 -I tools/sync/test_capabilities.py`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
+| model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts`, `python3 -I tools/sync/test_capabilities.py`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
 | `orchestrate` skill | `python3 -I dotfiles/orchestrate-test.py` |
 | instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py` |
 | git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `python3 -I dotfiles/worktree-prepare-test.py`, `python3 -I dotfiles/disk-pressure-test.py`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-campaign-closeout-test.py` |
@@ -62,7 +62,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | a Python script | `uvx ruff check FILE` for each changed match and `uvx ty check FILE` for each changed match; both read `ruff.toml` and `ty.toml` |
 | Markdown | `python3 -I dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/bench/test_bench.py`; run `make bench` for a timed run |
-| `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --definition experiments/usr-todo-list.json --hypothesis TEXT` |
+| `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/macos-test.py`, `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/lean-test.py`, and `uvx ruff check host/macos/macos host/macos/macos-test.py host/macos/lean.py host/macos/lean-test.py` |
 <!-- checks:end -->

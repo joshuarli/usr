@@ -1,7 +1,7 @@
 # Model policy projections
 
 [`harnesses.json`](../../harnesses.json) is the single on/off control for every
-harness and subscription provider. Flip one boolean, then run `make generate`.
+harness, subscription provider and the shared bridge. Flip one boolean, then run `make generate`.
 Disabled harnesses disappear from shared instructions, delegation tables and
 native reopen commands; their configured pins and authored definitions remain in
 source so enabling the same switch restores them. Read-only transcript locations
@@ -11,6 +11,23 @@ stays recoverable after a harness is switched off. Runtime launch and probe
 guards read the switches directly. `opencode-go` controls the headless provider
 independently of the native `opencode` harness, while `pi` disables all SDK lanes.
 No enabled route means a blocked tier; generation never invents a replacement.
+
+`pi-subagent-bridge` is an independent feature switch. When false, it
+removes bridge routes and Codex MCP registration, makes Claude/Pi sync remove
+owned bridge registrations, and projects native delegation and scope checks
+into every harness's instructions. Native Pi profiles, provider switches and
+the other harnesses remain usable. The runtime rereads the switch before
+provider probes, launches, resumes and fallback; an existing MCP process lists
+no worker tools while disabled. Help, policy export and inspection, watching
+or cancellation of existing work remain available for recovery.
+
+`make toggle-pi-subagent-bridge` flips only this boolean, regenerates policy and
+the visualization, and stages exactly those changes. It honors the policy
+claim and refuses stale projections or unstaged edits to affected files before
+writing. Already staged edits and unrelated work are preserved, so two toggles
+before a commit restore the original state. It does not commit or sync a home.
+After pulling the change on a host, normal `sh sync` reconciles registrations;
+start a fresh harness session to load the generated native instructions.
 
 Root admission plans and native exceptions are authored in
 [`policy.ts`](../pi-subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed

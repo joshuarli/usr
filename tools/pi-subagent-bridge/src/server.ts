@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 import { COMMANDS, COMMAND_NAMES, decodeCommand, toolSchema, type Command } from "./commands.ts"
 import { isRecord } from "./scope.ts"
 import { snapshotSource, sourceChanged, type SourceSnapshot } from "./source-manifest.ts"
+import { assertBridgeEnabled, bridgeEnabled } from "./harnesses.ts"
 
 const VERSION = "0.3.0"
 const PROTOCOL = "2025-06-18"
@@ -26,7 +27,8 @@ async function fresh(args: string[], env?: NodeJS.ProcessEnv): Promise<unknown> 
 export type Bridge = ReturnType<typeof import("./hybrid.ts").makeHybridBridge>
 type Message = { jsonrpc: "2.0"; id?: string | number | null; method?: string; params?: unknown }
 
-export async function connect(): Promise<Bridge> {
+export async function connect(options?: { recovery?: boolean }): Promise<Bridge> {
+  if (!options?.recovery) assertBridgeEnabled()
   const paths = (process.env.PATH ?? "").split(":").filter(Boolean)
   for (const path of [join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/opt/homebrew/opt/rustup/bin"]) {
     if (!paths.includes(path)) paths.push(path)
@@ -43,6 +45,7 @@ export async function connect(): Promise<Bridge> {
 }
 
 export function dispatch(worker: Bridge, command: Command): Promise<unknown> {
+  if (command.name !== "cancel") assertBridgeEnabled()
   switch (command.name) {
     case "model_check": return worker.modelCheck(command.cwd, command.tier)
     case "start": return worker.start(command.cwd, command.title, command.tier, command.scope, command.brief)
@@ -84,7 +87,7 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
     cached = undefined
     throw error
   })
-  const eagerOwner = options?.ownerRepos?.length
+  const eagerOwner = bridgeEnabled() && options?.ownerRepos?.length
     ? (async () => {
       await bridge()
       const manager = ownerManagerPromise ? await ownerManagerPromise : undefined
@@ -111,7 +114,7 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
       return
     }
     if (method === "ping") { write({ jsonrpc: "2.0", id, result: {} }); return }
-    if (method === "tools/list") { write({ jsonrpc: "2.0", id, result: { tools } }); return }
+    if (method === "tools/list") { write({ jsonrpc: "2.0", id, result: { tools: bridgeEnabled() ? tools : [] } }); return }
     if (method !== "tools/call") { rpcError(id, -32601, `Method not found: ${method}`); return }
     try {
       const params = isRecord(message.params) ? message.params : {}
@@ -120,6 +123,7 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
         rpcError(id, -32602, "Unknown tool")
         return
       }
+      assertBridgeEnabled()
       if (sourceAtStart && sourceChanged(sourceAtStart)) {
         const current = await fresh(["--bridge-schemas"]) as { name: string; inputSchema: unknown }[]
         const before = new Map(tools.map(tool => [tool.name, JSON.stringify(tool.inputSchema)]))

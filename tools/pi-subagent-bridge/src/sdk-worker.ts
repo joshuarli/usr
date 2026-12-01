@@ -1,4 +1,4 @@
-import { piProviderEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeEnabled, piProviderEnabled } from "./harnesses.ts"
 import { randomUUID } from "node:crypto"
 import { appendFileSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -61,6 +61,7 @@ async function statusResult(rpc: Rpc, runId: string, sessionFile: string): Promi
 }
 
 function drainSteering(controlPath: string, receiptPath: string, offset: number, runId: string, rpc: Rpc): number {
+  if (!bridgeEnabled()) return offset
   let buffer: Buffer
   try { buffer = readFileSync(controlPath) } catch { return offset }
   if (buffer.length <= offset) return offset
@@ -87,6 +88,7 @@ function drainSteering(controlPath: string, receiptPath: string, offset: number,
 }
 
 async function run(job: Job, started: (admission: Admission) => void, dispatching: () => void): Promise<Result> {
+  assertBridgeEnabled()
   if (!piProviderEnabled(job.model.providerID)) throw new Error(`Pi provider ${job.model.providerID} is disabled in harnesses.json`)
   process.env.USR_SCOPED_WORKER = "1"
   // Children inherit a no-package-network environment even when the worktree
@@ -179,6 +181,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     const sessionFile = session.sessionFile
     if (!sessionFile) throw new Error("Pi host session is not durable")
     const params = dispatchParams(job)
+    assertBridgeEnabled()
     dispatching()
     const reply = await rpc(job.priorRunId ? "resume" : "spawn", params)
     const { runId: id, asyncDir } = runDetails(reply)

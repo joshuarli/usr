@@ -1,4 +1,4 @@
-import { assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { piAdapter } from "./pi-adapter.ts"
 import { existsSync } from "node:fs"
 import type { ModelRef, OpenCodePort } from "./bridge.ts"
@@ -12,7 +12,7 @@ export function piInstalled(switches?: HarnessSwitches): boolean {
 export function optionalPiPort(switches?: HarnessSwitches): OpenCodePort {
   let loaded: Promise<OpenCodePort> | undefined
   const load = (requirement: "sdk" | "files" = "files") => {
-    if (requirement === "sdk") assertHarnessEnabled("pi", switches)
+    if (requirement === "sdk") { assertBridgeEnabled(switches); assertHarnessEnabled("pi", switches) }
     if (requirement === "sdk" && !piInstalled(switches)) throw new Error("Optional Pi adapter is not installed; install the pinned Pi runtime")
     const modulePath: string = "./pi-port.ts"
     return loaded ??= import(modulePath).then((module: { piPort(hooks?: { switches?: HarnessSwitches }): OpenCodePort }) => module.piPort({ switches }))
@@ -23,7 +23,7 @@ export function optionalPiPort(switches?: HarnessSwitches): OpenCodePort {
       return (await load("sdk")).create(input)
     },
     prompt: async input => (await load("sdk")).prompt(input),
-    steer: async input => (await load()).steer(input),
+    steer: async input => { assertBridgeEnabled(switches); return (await load()).steer(input) },
     get: async input => (await load()).get(input),
     active: async input => (await load()).active(input),
     inbox: async input => (await load()).inbox(input),
@@ -35,6 +35,7 @@ export function optionalPiPort(switches?: HarnessSwitches): OpenCodePort {
 }
 
 export async function diagnoseGoModel(model: ModelRef, switches?: HarnessSwitches): Promise<string | null> {
+  assertBridgeEnabled(switches)
   if (!piProviderEnabled(model.providerID, switches)) return `Pi provider ${model.providerID} is disabled in harnesses.json`
   if (!piInstalled(switches)) return "Optional Pi adapter is not installed; install the pinned Pi runtime"
   const modulePath: string = "./pi-port.ts"

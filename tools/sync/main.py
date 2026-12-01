@@ -19,7 +19,7 @@ from links import LinkError, discover
 from link_plan import plan_links
 from link_apply import LinkApplyError, apply as apply_link_plan
 from installer import CTRS_GUEST_FILES, Installer, SkipInstall, agent_desktop_bundle_problem, default_tools
-from harnesses import install_enabled, read_switches
+from harnesses import bridge_enabled, install_enabled, read_switches
 import pi_auth
 from pi_extensions import missing as missing_pi_extensions
 from report import TaskLine, render, render_json
@@ -195,9 +195,11 @@ def pi_extensions_apply(ctx: Context) -> None:
 
 
 def bridge_status(ctx: Context) -> Probe:
-    mode = () if read_switches(ctx.root)["pi"] else ("--core",)
+    switches = read_switches(ctx.root)
+    mode = () if switches["pi"] else ("--core",)
     r = command(ctx, sys.executable, "-I", str(BRIDGE), "check", *mode, capture=True)
-    return Probe(r.returncode == 0, "bridge registered" if r.returncode == 0 else (r.stderr.strip() or "bridge missing"))
+    desired = "bridge registered" if bridge_enabled(switches) else "bridge absent (disabled)"
+    return Probe(r.returncode == 0, desired if r.returncode == 0 else (r.stderr.strip() or "bridge configuration stale"))
 
 
 def bridge_apply(ctx: Context) -> None:
@@ -207,7 +209,8 @@ def bridge_apply(ctx: Context) -> None:
 
 def pi_bridge_status(ctx: Context) -> Probe:
     r = command(ctx, sys.executable, "-I", str(PI_BRIDGE), "check", capture=True)
-    return Probe(r.returncode == 0, "bridge registered" if r.returncode == 0 else (r.stderr.strip() or "bridge missing"))
+    desired = "bridge registered" if bridge_enabled(read_switches(ctx.root)) else "bridge absent (disabled)"
+    return Probe(r.returncode == 0, desired if r.returncode == 0 else (r.stderr.strip() or "bridge configuration stale"))
 
 
 def pi_bridge_apply(ctx: Context) -> None:
@@ -402,11 +405,15 @@ def graph(ctx: Context, names: list[str], *, setup: bool) -> Graph:
     nodes.append(Task("pi-extensions", ("links", "tool:pi"),
                       lambda: pi_extensions_status(ctx), lambda: pi_extensions_apply(ctx),
                       lambda: pi_extensions_status(ctx), frozenset({"pi-config"}), reconcile=True))
-    claude_bridge_deps = ("pi-extensions", "tool:nodejs", "tool:pi") if read_switches(ctx.root)["pi"] else ("links", "tool:nodejs")
+    switches = read_switches(ctx.root)
+    pi_bridge_deps = ("pi-extensions", "tool:nodejs", "tool:pi") if bridge_enabled(switches) else ("links",)
+    claude_bridge_deps = pi_bridge_deps if switches["pi"] else ("links", "tool:nodejs")
+    if not bridge_enabled(switches):
+        claude_bridge_deps = ("links",)
     nodes.append(Task("claude-mcp", claude_bridge_deps,
                       lambda: bridge_status(ctx), lambda: bridge_apply(ctx),
                       lambda: bridge_status(ctx), frozenset({"claude-config", "pi-sdk-install"})))
-    nodes.append(Task("pi-mcp", ("pi-extensions", "tool:nodejs", "tool:pi"),
+    nodes.append(Task("pi-mcp", pi_bridge_deps,
                       lambda: pi_bridge_status(ctx), lambda: pi_bridge_apply(ctx),
                       lambda: pi_bridge_status(ctx), frozenset({"pi-config", "pi-sdk-install"})))
     nodes.append(Task("pi-auth", ("links", "tool:pi"),
@@ -433,6 +440,10 @@ def default_goals(ctx: Context) -> list[str]:
         goals.append("host:mac-packages")
     if ctx.profile != "server":
         goals.extend(bridge_goals(ctx))
+    elif not bridge_enabled(read_switches(ctx.root)):
+        # A server can retain MCP entries from an earlier desktop profile.
+        # Removing the disabled bridge never installs harness dependencies.
+        goals.extend(("claude-mcp", "pi-mcp", "opencode-mcp"))
     if ctx.platform == "darwin" or os.access(ctx.home / ".cargo/bin/rustup", os.X_OK):
         goals.append("kache")
     return goals
@@ -440,16 +451,19 @@ def default_goals(ctx: Context) -> list[str]:
 
 def bridge_goals(ctx: Context) -> list[str]:
     switches = read_switches(ctx.root)
-    goals: list[str] = []
+    active = bridge_enabled(switches)
+    # Cleanup remains selected even when a parent harness is also disabled.
+    goals: list[str] = [] if active else ["claude-mcp", "pi-mcp", "opencode-mcp"]
     has_bridge_lane = switches["codex"] or switches["command-code"] or (
         switches["pi"] and (switches["opencode-go"] or switches["devin"]))
-    if switches["claude"] and has_bridge_lane:
+    if active and switches["claude"] and has_bridge_lane:
         goals.append("claude-mcp")
     if switches["pi"]:
-        goals.append("pi-mcp")
+        if active:
+            goals.append("pi-mcp")
         if switches["opencode-go"]:
             goals.append("pi-auth")
-    if switches["opencode"]:
+    if active and switches["opencode"]:
         goals.append("opencode-mcp")
     if any(switches[name] for name in ("claude", "codex", "opencode", "pi")):
         goals.append("mail-mcp")

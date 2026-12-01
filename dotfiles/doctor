@@ -10,6 +10,10 @@ ok() { printf 'ok: %s\n' "$1"; }
 problem() { printf 'problem: %s\n' "$1"; issues=$((issues + 1)); }
 warn() { printf 'warn: %s\n' "$1"; }
 enabled() { python3 -I "$root/tools/sync/harnesses.py" "$1" >/dev/null 2>&1; }
+bridge_check() {
+    if enabled pi; then python3 -I "$1" check;
+    else python3 -I "$1" check --core; fi
+}
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/usr-doctor.XXXXXX") || exit 1
 trap 'rm -rf "$scratch"' EXIT
@@ -78,19 +82,26 @@ else
 fi
 
 printf 'agent configuration:\n'
-if enabled claude && enabled pi && [ -x "$target/.local/bin/claude" ] && [ -f "$root/tools/sync/claude-worker.py" ]; then
-    if python3 -I "$root/tools/sync/claude-worker.py" check > "$scratch/bridge" 2>&1; then
-        ok 'Claude DeepSeek bridge is configured'
+if [ -f "$root/tools/sync/claude-worker.py" ] && { ! enabled pi-subagent-bridge || { enabled claude && [ -x "$target/.local/bin/claude" ]; }; }; then
+    if bridge_check "$root/tools/sync/claude-worker.py" > "$scratch/bridge" 2>&1; then
+        if enabled pi-subagent-bridge; then ok 'Claude bridge is configured';
+        else ok 'Claude bridge is disabled and unregistered'; fi
     else
-        problem 'Claude DeepSeek MCP bridge is missing or stale'
+        problem 'Claude MCP bridge configuration is stale'
         cat "$scratch/bridge"
     fi
 fi
 if enabled codex && [ -f "$target/.codex/config.toml" ]; then
-    if grep -q '^\[mcp_servers.pi-subagent-bridge\]' "$target/.codex/config.toml"; then
-        ok 'Codex DeepSeek bridge is configured'
+    if enabled pi-subagent-bridge; then
+        if grep -q '^\[mcp_servers.pi-subagent-bridge\]' "$target/.codex/config.toml"; then
+            ok 'Codex bridge is configured'
+        else
+            problem 'Codex MCP bridge is missing from config.toml'
+        fi
+    elif grep -q '^\[mcp_servers.pi-subagent-bridge\]' "$target/.codex/config.toml"; then
+        problem 'disabled Codex MCP bridge is still registered'
     else
-        problem 'Codex DeepSeek MCP bridge is missing from config.toml'
+        ok 'Codex bridge is disabled and unregistered'
     fi
     if grep -q '^\[mcp_servers.agent-mail\]' "$target/.codex/config.toml"; then
         ok 'Codex agent-mail MCP server is configured'
@@ -106,15 +117,16 @@ if { enabled codex || enabled claude || enabled opencode || enabled pi; } && [ -
         cat "$scratch/mail"
     fi
 fi
-if enabled pi && [ -x "$target/.local/bin/pi" ] && [ -f "$root/tools/sync/pi-worker.py" ]; then
-    if python3 -I "$root/tools/sync/pi-worker.py" check > "$scratch/pi-bridge" 2>&1; then
-        ok 'Pi DeepSeek bridge is configured'
+if [ -f "$root/tools/sync/pi-worker.py" ] && { ! enabled pi-subagent-bridge || { enabled pi && [ -x "$target/.local/bin/pi" ]; }; }; then
+    if bridge_check "$root/tools/sync/pi-worker.py" > "$scratch/pi-bridge" 2>&1; then
+        if enabled pi-subagent-bridge; then ok 'Pi bridge is configured';
+        else ok 'Pi bridge is disabled and unregistered'; fi
     else
-        problem 'Pi DeepSeek MCP bridge is missing or stale'
+        problem 'Pi MCP bridge configuration is stale'
         cat "$scratch/pi-bridge"
     fi
 fi
-if enabled opencode && [ -x "$target/.local/bin/opencode" ] && [ -f "$root/tools/sync/opencode-worker.py" ]; then
+if [ -f "$root/tools/sync/opencode-worker.py" ] && { ! enabled pi-subagent-bridge || { enabled opencode && [ -x "$target/.local/bin/opencode" ]; }; }; then
     if python3 -I "$root/tools/sync/opencode-worker.py" verify-absent > "$scratch/opencode-bridge" 2>&1; then
         ok 'OpenCode bridge is not registered'
     else

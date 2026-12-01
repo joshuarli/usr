@@ -33,6 +33,10 @@ class PiWorkerSyncTests(unittest.TestCase):
         shutil.copy2(SCRIPT, sync / SCRIPT.name)
         shutil.copy2(OFFLINE, sync / OFFLINE.name)
         shutil.copy2(RELEASE, sync / RELEASE.name)
+        shutil.copy2(REPO / "tools/sync/harnesses.py", sync / "harnesses.py")
+        self.switches = json.loads((REPO / "harnesses.json").read_text())
+        self.switches["pi-subagent-bridge"] = True
+        (self.root / "harnesses.json").write_text(json.dumps(self.switches))
         self.script = sync / SCRIPT.name
         self.project = self.root / "tools/pi-subagent-bridge"
         (self.project / "src").mkdir(parents=True)
@@ -50,6 +54,7 @@ class PiWorkerSyncTests(unittest.TestCase):
         (bin_dir / "opencode").chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / ".config"),
                         XDG_DATA_HOME=str(self.home / ".local/share"), XDG_CACHE_HOME=str(self.home / ".cache"),
+                        XDG_STATE_HOME=str(self.home / ".local/state"),
                         PATH=str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
         self.env.pop("OPENCODE", None)
         self.config = self.home / ".pi/agent/mcp.json"
@@ -133,6 +138,48 @@ class PiWorkerSyncTests(unittest.TestCase):
         self.action("check", success=False)
         self.action("install")
         self.assertNotIn("usr-opencode-worker", self.servers())
+
+    def test_disabled_bridge_reconciles_owned_entries_without_runtime(self):
+        self.action("install")
+        data = json.loads(self.config.read_text())
+        data["mcpServers"]["usr-opencode-worker"] = dict(data["mcpServers"]["pi-subagent-bridge"])
+        data["mcpServers"]["unrelated"] = {"command": "keep", "args": []}
+        data["unrelatedSetting"] = "keep"
+        self.config.write_text(json.dumps(data))
+        self.switches["pi-subagent-bridge"] = False
+        (self.root / "harnesses.json").write_text(json.dumps(self.switches))
+        (self.runtime / ".usr-pi-release.json").unlink()
+        (self.project / "node_modules").unlink()
+        self.assertIn("unregister disabled", self.action("plan").stdout)
+        self.action("check", success=False)
+        self.action("install")
+        self.assertEqual(self.servers(), {"unrelated": {"command": "keep", "args": []}})
+        self.assertEqual(json.loads(self.config.read_text())["unrelatedSetting"], "keep")
+        self.assertFalse((self.project / "node_modules").exists())
+        self.assertFalse((self.home / ".local/state/sync/pi-mcp-owner.json").exists())
+        self.action("check")
+        before = self.config.read_bytes()
+        self.action("install")
+        self.assertEqual(self.config.read_bytes(), before)
+        self.assertEqual(self.action("plan").stdout, "")
+
+    def test_disabled_bridge_preserves_foreign_registration(self):
+        self.switches["pi-subagent-bridge"] = False
+        (self.root / "harnesses.json").write_text(json.dumps(self.switches))
+        data = {"mcpServers": {"pi-subagent-bridge": {"command": "foreign", "args": []}}}
+        self.config.write_text(json.dumps(data))
+        self.action("install", success=False)
+        self.assertEqual(json.loads(self.config.read_text()), data)
+        self.assertFalse((self.project / "node_modules").exists())
+
+    def test_disabled_bridge_fresh_home_does_not_create_configuration(self):
+        self.switches["pi-subagent-bridge"] = False
+        (self.root / "harnesses.json").write_text(json.dumps(self.switches))
+        (self.runtime / ".usr-pi-release.json").unlink()
+        self.action("install")
+        self.action("check")
+        self.assertFalse(self.config.exists())
+        self.assertFalse((self.project / "node_modules").exists())
 
 
 if __name__ == "__main__":

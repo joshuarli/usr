@@ -4,14 +4,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, wri
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
-import { HARNESS_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
-import { main, renderOutputs, replaceBlocks, writeOutputs, LANE_GUARD, TEMPLATE_PATHS, type Policy } from "./generate.ts"
+import { HARNESS_IDS, SWITCH_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
+import { main, renderOutputs, replaceBlocks, writeOutputs, LANE_GUARD, NATIVE_LANE_GUARD, TEMPLATE_PATHS, type Policy } from "./generate.ts"
 import { HISTORICAL_SOURCES } from "./harness-context.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const JSON_PATH = "tools/policy/policy.generated.json"
 
-const ALL_ENABLED = Object.fromEntries(HARNESS_IDS.map(id => [id, true])) as HarnessSwitches
+const ALL_ENABLED = Object.fromEntries(SWITCH_IDS.map(id => [id, true])) as HarnessSwitches
 const ENABLED_POLICY = policyForHarnesses(ALL_ENABLED)
 
 function fixture(policy: Policy = POLICY) {
@@ -130,9 +130,9 @@ test("generation refuses input changes after planning instead of overwriting con
 })
 
 test("a concurrent template edit rejects stale projections before writing any output", () => {
-  const f = fixture()
+  const f = fixture(ENABLED_POLICY)
   try {
-    const policy = structuredClone(POLICY)
+    const policy = structuredClone(ENABLED_POLICY)
     Reflect.set(policy.rootRoutes.worker[0], "model", "pending-route-update")
     const outputs = renderOutputs(f.root, policy)
     const source = join(f.root, TEMPLATE_PATHS[0])
@@ -206,13 +206,13 @@ test("malformed prior ownership snapshots fail before changing files", () => {
 })
 
 test("provider-qualified prohibited models fail before any projection is written", () => {
-  const f = fixture()
+  const f = fixture(ENABLED_POLICY)
   try {
     const before = f.paths.map(path => readFileSync(join(f.root, path), "utf8"))
     for (const model of ["gemini-4-argon-high", "google/gemini-4-argon-high", "antigravity/gemini-4-carbon-xhigh", "claude-fable-5-2", "anthropic/claude-fable-5-2"]) {
       const policy: Policy = {
-        ...POLICY,
-        rootRoutes: { ...POLICY.rootRoutes, worker: [{ ...POLICY.rootRoutes.worker[0], model }, ...POLICY.rootRoutes.worker.slice(1)] },
+        ...ENABLED_POLICY,
+        rootRoutes: { ...ENABLED_POLICY.rootRoutes, worker: [{ ...ENABLED_POLICY.rootRoutes.worker[0], model }, ...ENABLED_POLICY.rootRoutes.worker.slice(1)] },
       }
       assert.throws(() => writeOutputs(f.root, renderOutputs(f.root, policy)), /Prohibited model in active policy/)
       assert.deepEqual(f.paths.map(path => readFileSync(join(f.root, path), "utf8")), before)
@@ -431,7 +431,7 @@ test("each disabled harness disappears from shared instructions and restores wit
 test("disabled harnesses stay documented as read-only recovery sources", () => {
   const f = fixture(ENABLED_POLICY)
   try {
-    const disabled = policyForHarnesses(Object.fromEntries(HARNESS_IDS.map(id => [id, false])) as HarnessSwitches)
+    const disabled = policyForHarnesses(Object.fromEntries(SWITCH_IDS.map(id => [id, false])) as HarnessSwitches)
     const rendered = renderOutputs(f.root, disabled)
     const reference = history(rendered)
     for (const id of HISTORICAL_SOURCES) assert.match(reference, HARNESS_TEXT[id], `${id} history disappeared`)
@@ -446,7 +446,7 @@ test("disabled harnesses stay documented as read-only recovery sources", () => {
 test("all harnesses can be disabled without a missing-route crash or implicit fallback", () => {
   const f = fixture(ENABLED_POLICY)
   try {
-    const policy = policyForHarnesses(Object.fromEntries(HARNESS_IDS.map(id => [id, false])) as HarnessSwitches)
+    const policy = policyForHarnesses(Object.fromEntries(SWITCH_IDS.map(id => [id, false])) as HarnessSwitches)
     const outputs = renderOutputs(f.root, policy)
     const rendered = context(outputs)
     for (const id of HARNESS_IDS) assert.doesNotMatch(rendered, HARNESS_TEXT[id], id)
@@ -507,7 +507,7 @@ test("native writer agents refuse unregistered lanes and scouts carry no lane gu
   assert.ok(agents.length >= 16)
   for (const agent of agents) {
     const scout = agent.path.includes("usr-scout")
-    assert.equal(agent.content.includes(LANE_GUARD), !scout, agent.path)
+    assert.equal(agent.content.includes(POLICY.harnesses["pi-subagent-bridge"] ? LANE_GUARD : NATIVE_LANE_GUARD), !scout, agent.path)
     assert.equal(agent.content.includes("policy:begin lane-guard"), !scout, agent.path)
   }
 })

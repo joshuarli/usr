@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { POLICY, type Route } from "../pi-subagent-bridge/src/policy.ts"
-import { HARNESS_LABELS, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
+import { HARNESS_LABELS, bridgeEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
 import { NATIVE_PARENTS } from "./harness-context.ts"
 
 type Policy = typeof POLICY
@@ -235,6 +235,7 @@ function svgNode(node: GraphNode): string {
 }
 
 function graph(policy: Policy): string {
+  if (!bridgeEnabled(policy.harnesses)) return '<p>The shared bridge is disabled. Every enabled harness uses its native subagents directly. The parent retains work when no native lane is available and verifies scope and acceptance without bridge registration.</p>'
   const nodes = graphNodes(policy)
   return '<div class="graph-scroll"><svg viewBox="0 0 1000 820" width="1000" height="820" role="img" aria-label="Subagent delegation decision graph">' +
     '<defs><marker id="g-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse">' +
@@ -262,6 +263,18 @@ function laneMap(policy: Policy): string {
     return `<td><span class="name">${esc(item.title)}</span>${meta({ ...item, compact: true })}</td>`
   }
   function tierCell(id: typeof ids[number], tier: Tier): Item {
+    if (!bridgeEnabled(policy.harnesses)) {
+      if (id === "codex") return tier === "expert"
+        ? { kind: "undefined", title: "parent retains work", detail: "no configured native expert pin" }
+        : { kind: "native", title: "native subagent", model: policy.nativeFallback.codexModels[tier], effort: policy.nativeFallback.codexEfforts[tier] }
+      if (id === "claude" && tier !== "expert") return { kind: "native", title: "native subagent", model: policy.nativeFallback.claudeModels[tier] }
+      if (id === "pi") {
+        const pin = policy.nativePi.goModels[tier]
+        return policy.harnesses["opencode-go"]
+          ? { kind: "native", title: tier, model: `${pin.providerID}/${pin.id}`, effort: pin.variant }
+          : { kind: "undefined", title: "parent retains work", detail: "use an enabled native profile" }
+      }
+    }
     switch (id) {
       case "opencode": return { kind: "native", title: "native tier agent", model: policy.opencode.models[tier], effort: policy.opencode.efforts[tier] }
       case "devin": return { kind: "native", title: policy.devinNative[tier].name, model: policy.devinNative[tier].model, effort: policy.devinNative[tier].effort }
@@ -295,6 +308,7 @@ function laneMap(policy: Policy): string {
 }
 
 function bridgeRoutes(policy: Policy): string {
+  if (!bridgeEnabled(policy.harnesses)) return '<section><h2>The bridge</h2><p>Disabled by <code>pi-subagent-bridge: false</code> in <code>harnesses.json</code>. No active routes. <code>make toggle-pi-subagent-bridge</code> flips the switch, regenerates projections and stages the changes.</p></section>'
   const rows = policy.tiers.map(tier => {
     const routes = policy.rootRoutes[tier].map((route, index) => {
       const model = modelOf(route)
@@ -313,17 +327,17 @@ function hardRules(policy: Policy): string {
   const bridgeParents = labels(policy, ["claude", "codex", "pi"])
   const leaves = labels(policy, ["codex", "command-code"])
   const rules = [
-    "The bridge admits `scout`, `mechanic`, `worker` and `expert`. There is no `god` tier.",
+    bridgeEnabled(policy.harnesses) ? "The bridge admits `scout`, `mechanic`, `worker` and `expert`. There is no `god` tier." : "Use native subagents with their configured tier pins. No bridge probes, workers, fallback or lane registration. There is no `god` tier.",
     "Expert is the strongest lane: use it for exceptional architectural decisions and adversarial review, never as a size-based upgrade.",
     ...(native ? [`Top-level ${native} sessions use named native tier agents; never the bridge.`] : []),
     ...(policy.harnesses.opencode ? ["OpenCode tier agents are pinned rather than inherited from the top-level model."] : []),
     ...(policy.harnesses["command-code"] ? ["Command Code uses native `usr-*` agents; HY4-medium worker is an explicit pilot. Children are leaves. Model overrides and unsupported effort can bypass frontmatter pins; verify before dispatch."] : []),
     ...(policy.harnesses.antigravity ? ["Antigravity flash/pro selectors do not enforce exact model IDs or efforts: verify or block. God is a direct main-session mode."] : []),
     ...(policy.harnesses.copilot ? ["Copilot CLI is an unqualified native-only pilot. Attest model and effort before dispatch. Never use Auto, built-in agents or the bridge as fallback. Children are leaves."] : []),
-    ...(bridgeParents ? [`${bridgeParents} sessions use the enabled bridge routes; the bridge owns fallback only before edits. Expert lanes with an unavailable provider block without fallback.`] : []),
+    ...(bridgeEnabled(policy.harnesses) && bridgeParents ? [`${bridgeParents} sessions use the enabled bridge routes; the bridge owns fallback only before edits. Expert lanes with an unavailable provider block without fallback.`] : []),
     ...(policy.harnesses.claude ? ["Claude Code uses native `opus` at `xhigh` for expert assignments while the bridge expert provider is unavailable."] : []),
     "An admitted session keeps its recorded model and route. Disabling its harness or provider prevents new work and resume; inspection and cancellation remain available.",
-    ...(leaves ? [`${leaves} bridge workers are leaves.`] : []),
+    ...(bridgeEnabled(policy.harnesses) && leaves ? [`${leaves} bridge workers are leaves.`] : []),
     ...(policy.harnesses.pi ? ['Pi workers may fan out one nested generation to equal-or-weaker approved tiers; depth is 2, and `options: { agentScope: "user" }` is required. Disabled providers cannot receive new work.'] : []),
     `Ban on delegation of ${banned} families in every harness, including every effort variant.`,
     "The parent owns scope, worktrees, verification and integration. Agent output is a claim until the parent checks the diff and acceptance proof.",

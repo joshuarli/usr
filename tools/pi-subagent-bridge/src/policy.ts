@@ -4,7 +4,7 @@ import {
   DEVIN_TIER_MODELS, DEVIN_AGENT_NAMES, DEVIN_DELEGATION,
   PI_MODEL_ALLOWLIST, TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
 } from "./tier-policy.ts"
-import { HARNESS_SWITCHES, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { HARNESS_SWITCHES, bridgeEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { CAPABILITIES } from "./capabilities.ts"
 
 export type { Effort } from "./tier-policy.ts"
@@ -121,6 +121,7 @@ function piRoute(pin: PiSelection) {
   return { executor: "pi", providerID: pin.providerID, model: pin.id, effort: pin.variant } as const
 }
 export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES): readonly Route[] {
+  if (!bridgeEnabled(switches)) return []
   const configured: Route[] = plan.kind === "pi-only" ? plan.pi.map(piRoute) : [
     { executor: "command-code", ...plan.command },
     ...plan.pi.map(piRoute),

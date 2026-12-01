@@ -430,9 +430,8 @@ CODEX_CLI_PATH = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCL
 command = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"
 enabled = false
 
-[mcp_servers.pi-subagent-bridge]
-command = "pi-subagent-bridge"
-args = ["mcp"]
+# policy:begin bridge-mcp
+# policy:end bridge-mcp
 
 [mcp_servers.agent-mail]
 command = "agent-mail"

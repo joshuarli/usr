@@ -5,10 +5,20 @@ This repository installs my home configuration, personal commands, and machine s
 ## Harness switches
 
 [`harnesses.json`](harnesses.json) is the single on/off configuration for every
-harness and provider. Change one boolean, then run `make generate` to refresh
+harness, provider and the shared subagent bridge. Change one boolean, then run `make generate` to refresh
 the checked-in agent instructions, routing summaries and visualization.
 `make check-generated` checks that they agree. Command Code is off; the
 previously disabled DeepSeek Harness also remains off.
+
+The shared bridge is off with `"pi-subagent-bridge": false`; every enabled
+harness uses its native subagents directly. Run `make toggle-pi-subagent-bridge`
+to flip that one boolean, regenerate the instructions and MCP configuration,
+and stage the affected files. Other harness switches and native model pins stay
+as configured. The target preserves unrelated work and refuses unstaged edits
+in files it would change. Run it again to flip back, including before committing.
+Normal sync removes owned bridge registrations while it is off; a stale MCP
+registration exposes no worker tools. Start a fresh agent session to load the
+new instructions.
 
 The bridge and managed launch shims read these switches before new work,
 including resume and steering. Disabled backends are omitted from route probes

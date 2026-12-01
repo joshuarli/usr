@@ -1,4 +1,4 @@
-import { piAdapter } from "../src/pi-adapter.ts"
+import { piAdapter } from "./harness-fixtures.ts"
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs"

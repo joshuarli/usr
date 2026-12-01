@@ -26,7 +26,7 @@ import {
 } from "./session.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
-import { assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeEnabled, assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { ROOT_PLANS, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
@@ -142,7 +142,7 @@ async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Ses
   }
 }
 function cmdAvailable(switches?: HarnessSwitches): boolean {
-  if (!harnessEnabled("command-code", switches)) return false
+  if (!bridgeEnabled(switches) || !harnessEnabled("command-code", switches)) return false
   try {
     // A PATH shim can exist before its underlying executable is installed.
     execFileSync("cmd", ["--version"], { timeout: 5000, stdio: "ignore", env: workerEnvironment() })
@@ -226,13 +226,15 @@ export function makeHybridBridge(api: PiAdapter, command = {
     }
   }
   function targetEnabled(target: ExhaustibleTarget): boolean {
-    return target.executor === "pi" ? piProviderEnabled(target.selection.providerID, switches) : harnessEnabled(target.executor, switches)
+    return bridgeEnabled(switches) && (target.executor === "pi" ? piProviderEnabled(target.selection.providerID, switches) : harnessEnabled(target.executor, switches))
   }
   function assertTargetEnabled(target: ExhaustibleTarget): void {
+    assertBridgeEnabled(switches)
     if (target.executor !== "pi") { assertHarnessEnabled(target.executor, switches); return }
     if (!targetEnabled(target)) throw new Error(`Pi provider ${target.selection.providerID} is disabled in harnesses.json`)
   }
   function planEnabled(plan: ExecutionPlan): boolean {
+    if (!bridgeEnabled(switches)) return false
     if (plan.kind === "leaf") return targetEnabled(plan.target)
     return plan.pi.some(selection => targetEnabled({ executor: "pi", selection })) ||
       (plan.kind !== "pi-only" && (harnessEnabled("command-code", switches) || harnessEnabled("codex", switches) ||
@@ -287,8 +289,10 @@ export function makeHybridBridge(api: PiAdapter, command = {
     return fallbackToProcess(s, { executor: "command-code", selection: pin }, reason, detail)
   }
   async function availablePi(plan: PiFallbackPlan, from: number, cwd: string, skipped: string[] = []): Promise<{ selection: PiSelection; next: number } | null> {
+    assertBridgeEnabled(switches)
     const store = new ExhaustionStore(stateDir(cwd))
     for (let index = from; index < plan.pi.length; index++) {
+      assertBridgeEnabled(switches)
       const candidate = plan.pi[index]
       if (!piProviderEnabled(candidate.providerID, switches)) continue
       if (candidate.providerID === "devin") continue // Existing bridge restriction is independent of the global switch.
@@ -319,6 +323,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     }
   }
   async function fallbackToPi(s: Session, plan: PiFallbackPlan, reason: string, detail?: unknown, skipped: string[] = []): Promise<Session> {
+    assertBridgeEnabled(switches)
     if (!untouched(s)) throw new Error("Fallback forbidden after partial edits; inspect the worktree")
     // An in-flight, interrupted, or ambiguous Command Code process must never be duplicated.
     const previousRun = processRun(s)
@@ -364,7 +369,9 @@ export function makeHybridBridge(api: PiAdapter, command = {
   }
   /** Persist ownership before launch; execution failures stay outside this lease rollback boundary. */
   async function claimAdmission(s: Session, leaseDir: string): Promise<void> {
+    assertBridgeEnabled(switches)
     await settleHolder(leaseDir, s.cwd)
+    assertBridgeEnabled(switches)
     claimWorktree(leaseDir, s.cwd, s.id)
     try {
       const owner = await ownerResolver?.(leaseDir)
@@ -376,6 +383,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     }
   }
   async function advance(cwd: unknown, id: unknown, reconcileDetached = false): Promise<{ session: Session; known?: Known }> {
+    assertBridgeEnabled(switches)
     return withSessionLock(cwd, id, async (s) => {
       if (s.pending_steer && (!callerAlive(s.pending_steer.caller_pid) || (reconcileDetached && s.pending_steer.phase === "relaunching"))) {
         const pending = s.pending_steer
@@ -505,6 +513,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
   }
   const bridge = {
     async modelCheck(cwd: unknown, tierInput: unknown) {
+      assertBridgeEnabled(switches)
       const dir = checkedWorktree(cwd)
       if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
       const plan = resolvePolicy(tierInput)
@@ -521,6 +530,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
         try { goAvailable = (await api(goModel).modelCheck(dir)).available }
         catch (e) { goIssue = String(e) }
       }
+      assertBridgeEnabled(switches)
       if (goModel && !goAvailable && !goIssue) goIssue = await diagnoseGoModel(goModel, switches)
       const piLanes = enabledPi.map(model => ({ backend: "pi", model,
         available: model.providerID === "devin" ? false : goAvailable,
@@ -550,6 +560,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       }
     },
     async start(cwd: unknown, title: unknown, tierInput: unknown, scopeInput: unknown, brief: unknown) {
+      assertBridgeEnabled(switches)
       const dir = checkedWorktree(cwd, true)
       if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
       if (git(dir, "status", "--porcelain", "--untracked-files=all")) throw new Error("Worker worktree must start clean")
@@ -614,6 +625,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
           ...(admitting_parent === undefined ? {} : { admitting_parent }) }
         await claimAdmission(s, leaseDir)
         try {
+          assertTargetEnabled({ executor: "pi", selection: admitted })
           const started = await api(admitted).start(s.cwd, s.title, prompt(s), s.tier === "scout")
           activatePi(s, admitted, started.session_id)
           s.attempts = 1
@@ -690,6 +702,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       return admission(s)
     },
     async status(cwd: unknown, id: unknown) {
+      assertBridgeEnabled(switches)
       const current = load(cwd, id)
       const alive = current.pending_steer && callerAlive(current.pending_steer.caller_pid)
       const detached = alive && current.pending_steer?.phase === "relaunching" && !existsSync(pathFor(current.cwd, current.id) + ".lock")
@@ -707,6 +720,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       return runSteer(cwd, id, note)
     },
     async answer(cwd: unknown, id: unknown, questionId: unknown, message: unknown) {
+      assertBridgeEnabled(switches)
       return withSessionLock(cwd, id, async (s) => {
         assertTargetEnabled(targetOf(s))
         if (s.execution.kind !== "pi") throw new Error("Pending questions apply only to Pi execution")
@@ -718,6 +732,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       })
     },
     async handoff(cwd: unknown, id: unknown) {
+      assertBridgeEnabled(switches)
       return withSessionLock(cwd, id, async (s) => {
         const directory = stateDir(s.cwd)
         const owner = await ownerResolver?.(directory)
@@ -738,6 +753,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     },
   }
   async function runResume(cwd: unknown, id: unknown, feedback: unknown, admitEffect?: OwnerEffectAdmit, extension?: { extend_attempts: number; extension_reason: string }) {
+    assertBridgeEnabled(switches)
     return withSessionLock(cwd, id, async (s) => {
       assertTargetEnabled(targetOf(s))
       const correction = required(feedback, "feedback", 32000)
@@ -759,6 +775,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
         const { selection, session_id: sessionId } = s.execution
         const dispatch = await api(selection).preflightResume(s.cwd, sessionId, "Same-scope correction only: " + correction)
         await admitEffect?.()
+        assertTargetEnabled({ executor: "pi", selection })
         ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
         if (reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
         s.attempts++
@@ -836,6 +853,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     })
   }
   async function runSteer(cwd: unknown, id: unknown, note: unknown, admitEffect?: OwnerEffectAdmit) {
+    assertBridgeEnabled(switches)
     return steerDeadline(() => withSessionLock(cwd, id, async (s) => {
       assertTargetEnabled(targetOf(s))
       const steering = required(note, "note", 32000)
@@ -857,6 +875,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
         if (observedState !== "running" && observedState !== "queued")
           throw new Error("Pi worker is not running (state " + observedState + "); use worker_resume for a finished session")
         await beforeDeadline(admitEffect?.())
+        assertTargetEnabled(targetOf(s))
         ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
         s.pending_steer = { note: steering, requested_at: new Date().toISOString(), phase: "signaling", caller_pid: process.pid, previous_output: null }
         save(s)

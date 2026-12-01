@@ -1,4 +1,4 @@
-import { piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { execFileSync } from "node:child_process"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
@@ -147,6 +147,7 @@ function latestAssistantError(value: unknown): unknown {
 
 export function makeWorkerBridge(api: OpenCodePort, model = selectedModel(), switches?: HarnessSwitches) {
   function assertEnabled() {
+    assertBridgeEnabled(switches)
     if (!piProviderEnabled(model.providerID, switches)) throw new Error(`Pi provider ${model.providerID} is disabled in harnesses.json`)
   }
   async function ownedSession(sessionID: unknown, cwd: unknown): Promise<{ id: string; directory: string; info: Record<string, unknown> }> {
@@ -181,7 +182,7 @@ export function makeWorkerBridge(api: OpenCodePort, model = selectedModel(), swi
   return {
     preflightResume,
     async modelCheck(cwd: unknown) {
-      if (!piProviderEnabled(model.providerID, switches)) return { model, available: false }
+      if (!bridgeEnabled(switches) || !piProviderEnabled(model.providerID, switches)) return { model, available: false }
       const directory = checkedWorktree(cwd)
       return { model, available: modelAvailable(await api.models({ location: { directory } }), model) }
     },
@@ -196,6 +197,7 @@ export function makeWorkerBridge(api: OpenCodePort, model = selectedModel(), swi
       } catch (error) {
         throw new PreAdmissionError(String(error), { cause: error })
       }
+      assertEnabled()
       const result = object(unbox(await api.create({
         title: SESSION_PREFIX + name, agent: readOnly ? "plan" : "build", model, location: { directory },
         metadata: { [SESSION_METADATA_KEY]: { directory, model } },
@@ -212,6 +214,7 @@ export function makeWorkerBridge(api: OpenCodePort, model = selectedModel(), swi
         "", text,
       ].join("\n")
       try {
+        assertEnabled()
         await api.prompt({ sessionID: id, cwd: directory, text: prompt })
       } catch (error) {
         throw new Error(`OpenCode session ${id} created but prompt admission failed: ${String(error)}. Inspect before retrying.`)
@@ -240,6 +243,7 @@ export function makeWorkerBridge(api: OpenCodePort, model = selectedModel(), swi
       assertEnabled()
       const { id, directory } = await ownedSession(sessionID, cwd)
       const text = "PARENT STEERING (same scope and write boundaries):\n" + requiredText(note, "note")
+      assertEnabled()
       const receipt = object(unbox(await api.steer({ sessionID: id, cwd: directory, text })))
       return { session_id: id, cwd: directory, receipt }
     },

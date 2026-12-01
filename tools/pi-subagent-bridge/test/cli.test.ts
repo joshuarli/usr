@@ -1,4 +1,4 @@
-import test from "node:test"
+import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
@@ -6,9 +6,38 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { POLICY } from "../src/policy.ts"
+import { HARNESS_SWITCHES } from "../src/harnesses.ts"
+import { bridgeFixture } from "./bridge-fixture.ts"
+
+const runtime = bridgeFixture()
+after(() => runtime.close())
+
+test("disabled bridge refuses active commands before argument reads or provider imports", () => {
+  const disabled = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": false })
+  try {
+    // Removing the provider entrypoint makes accidental imports observable.
+    rmSync(join(disabled.source, "server.ts"))
+    for (const args of [
+      ["model-check", "/missing", "worker"], ["start"], ["resume"], ["steer"], ["reply"],
+      ["handoff"], ["status"], ["scope-check"], ["campaign", "wait"], ["owner", "resume"],
+      ["--bridge-dispatch", "not json"],
+    ]) {
+      const result = spawnSync(process.execPath, [disabled.cli, ...args], { encoding: "utf8", timeout: 2000 })
+      assert.equal(result.status, 1, args.join(" "))
+      assert.match(result.stderr, /pi-subagent-bridge is disabled.*native subagents/, args.join(" "))
+      assert.equal(result.stdout, "")
+    }
+    const policy = spawnSync(process.execPath, [disabled.cli, "policy"], { encoding: "utf8", timeout: 2000 })
+    assert.equal(policy.status, 0, policy.stderr)
+    assert.equal(JSON.parse(policy.stdout).harnesses["pi-subagent-bridge"], false)
+    const inspect = spawnSync(process.execPath, [disabled.cli, "inspect"], { encoding: "utf8", timeout: 2000 })
+    assert.match(inspect.stderr, /usage: pi-subagent-bridge inspect/)
+    assert.doesNotMatch(inspect.stderr, /is disabled/)
+  } finally { disabled.close() }
+})
 
 test("missing command prints usage and exits 2", () => {
-  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
+  const cli = runtime.cli
   const result = spawnSync(process.execPath, ["--experimental-strip-types", cli], { encoding: "utf8", timeout: 2000 })
   assert.equal(result.status, 2)
   assert.match(result.stderr, /usage: pi-subagent-bridge/)
@@ -16,7 +45,7 @@ test("missing command prints usage and exits 2", () => {
 })
 
 test("relative non-worktree errors name the resolved path", () => {
-  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
+  const cli = runtime.cli
   const result = spawnSync(process.execPath, ["--experimental-strip-types", cli, "model-check", "missing-worktree", "worker"], { encoding: "utf8" })
   assert.match(result.stderr, new RegExp(join(process.cwd(), "missing-worktree")))
 })
@@ -96,7 +125,7 @@ test("help is a complete reference with examples and the owned footer", () => {
 })
 
 test("watch help reports the 45 minute default", () => {
-  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
+  const cli = runtime.cli
   const result = spawnSync(process.execPath, ["--experimental-strip-types", cli, "watch", "--help"], { encoding: "utf8" })
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /default: 45/)
@@ -120,7 +149,7 @@ test("scope-check reports a native lane's changed paths, out-of-scope paths and 
     const base = git("rev-parse", "HEAD")
     const scope = join(root, "..", "usr-scope-check-" + base.slice(0, 8) + ".json")
     writeFileSync(scope, JSON.stringify({ base_revision: base, writable_paths: ["src"] }))
-    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
+    const cli = runtime.cli
     const run = (...extra: string[]) => {
       const result = spawnSync(process.execPath, ["--experimental-strip-types", cli, "scope-check", root, scope, ...extra], { encoding: "utf8" })
       return { status: result.status, stderr: result.stderr, report: result.stdout ? JSON.parse(result.stdout) : null }
@@ -173,7 +202,7 @@ test("native lane registration and campaign listing retain the last scope check"
     git("commit", "-qm", "base")
     const scope = join(root, "scope.json")
     writeFileSync(scope, JSON.stringify({ base_revision: git("rev-parse", "HEAD"), writable_paths: ["file", "scope.json"] }))
-    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
+    const cli = runtime.cli
     const run = (...args: string[]) => spawnSync(process.execPath, ["--experimental-strip-types", cli, ...args], { cwd: root, encoding: "utf8" })
     const registration = run("scope-check", ".", "scope.json", "--register", "Native task")
     assert.equal(registration.status, 0, registration.stderr)
@@ -193,7 +222,7 @@ test("native lane registration and campaign listing retain the last scope check"
 test("MCP tool names alias their CLI commands, and help lists both names", () => {
   const root = mkdtempSync(join(tmpdir(), "usr-cli-alias-"))
   try {
-    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
+    const cli = runtime.cli
     const scope = join(root, "scope.json")
     writeFileSync(scope, JSON.stringify({
       base_revision: "0000000000000000000000000000000000000000", writable_paths: ["src"],

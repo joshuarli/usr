@@ -1,6 +1,6 @@
 import { makeHybridBridge as makeRuntimeBridge } from "../src/hybrid.ts"
 import { ALL_HARNESSES, NO_HARNESSES } from "./harness-fixtures.ts"
-import { piAdapter } from "../src/pi-adapter.ts"
+import { piAdapter } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync, spawn, spawnSync } from "node:child_process"
@@ -1760,13 +1760,13 @@ test("provider fallback remains blocked after an in-scope commit", async () => {
 })
 
 
-test("default configuration never probes or launches Command Code and selects Pi", async () => {
+test("an enabled bridge never probes or launches disabled Command Code and selects Pi", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd)
     const denied = () => { throw new Error("Disabled Command Code was called") }
     const command = { ...m.command, available: denied, start: denied }
-    const bridge = makeRuntimeBridge(piAdapter(m.api), command, recordingCodex(m))
+    const bridge = makeRuntimeBridge(piAdapter(m.api), command, recordingCodex(m), undefined, undefined, { ...ALL_HARNESSES, "command-code": false })
     const check = await bridge.modelCheck(f.cwd, "worker")
     assert.equal(check.command_code, null)
     assert.equal(check.primary.backend, "pi")
@@ -1835,6 +1835,41 @@ test("all disabled routes fail before a provider probe or session lease is creat
   } finally { f.close() }
 })
 
+test("global bridge disable blocks every launch and probe with native harnesses still enabled", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), denied = () => { throw new Error("Disabled adapter was called") }
+    const switches = { ...ALL_HARNESSES, "pi-subagent-bridge": false }
+    const bridge = makeRuntimeBridge(denied, { ...m.command, available: denied, start: denied },
+      { ...noCodex, available: denied, start: denied }, undefined, undefined, switches)
+    await assert.rejects(bridge.modelCheck(f.cwd, "worker"), /pi-subagent-bridge is disabled/)
+    await assert.rejects(bridge.start(f.cwd, "disabled", "worker", f.scope, "Provide proof"), /pi-subagent-bridge is disabled/)
+    assert.equal(existsSync(readStateDir(f.cwd)), false)
+  } finally { f.close() }
+})
+
+test("a running bridge cannot fallback, resume or steer after global disable; cancellation remains available", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), switches = { ...ALL_HARNESSES }
+    let cancels = 0
+    const command = { ...m.command, cancel: () => { cancels++; return true } }
+    const bridge = makeRuntimeBridge(piAdapter(m.api), command, noCodex, undefined, undefined, switches)
+    const started = await bridge.start(f.cwd, "old session", "worker", f.scope, "Provide proof")
+    switches["pi-subagent-bridge"] = false
+    m.failCommand("provider quota exceeded")
+    const file = join(stateDir(f.cwd), started.session_id + ".json")
+    const before = readFileSync(file, "utf8")
+    await assert.rejects(bridge.status(f.cwd, started.session_id), /pi-subagent-bridge is disabled/)
+    await assert.rejects(bridge.resume(f.cwd, started.session_id, "Continue"), /pi-subagent-bridge is disabled/)
+    await assert.rejects(bridge.steer(f.cwd, started.session_id, "Continue"), /pi-subagent-bridge is disabled/)
+    assert.equal(readFileSync(file, "utf8"), before)
+    assert.equal(commandCalls(m.calls).length, 1)
+    assert.equal((await bridge.cancel(f.cwd, started.session_id)).interrupted, true)
+    assert.equal(cancels, 1)
+  } finally { f.close() }
+})
+
 test("disabled Codex is neither probed nor used when an enabled Pi route fails", async () => {
   const f = fixture()
   try {
@@ -1866,7 +1901,7 @@ test("legacy Pi failure cannot revive disabled Command Code and releases its ter
     claimWorktree(state, f.cwd, id)
     m.failPi("429 quota exhausted")
     const denied = () => { throw new Error("Disabled Command Code was called") }
-    const bridge = makeRuntimeBridge(piAdapter(m.api), { ...m.command, available: denied, start: denied }, noCodex)
+    const bridge = makeRuntimeBridge(piAdapter(m.api), { ...m.command, available: denied, start: denied }, noCodex, undefined, undefined, { ...ALL_HARNESSES, "command-code": false })
     const status = await bridge.status(f.cwd, id)
     assert.equal(status.backend, "pi")
     assert.equal(status.state, "failed")

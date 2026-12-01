@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structural policy tests for cross-harness Pi SDK delegation."""
+"""Structural policy tests for native and shared-bridge delegation."""
 from collections import Counter
 import json
 import re
@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 POLICY = json.loads((ROOT / "tools/policy/policy.generated.json").read_text())
 TIERS = POLICY["tiers"]
 HARNESSES = POLICY["harnesses"]
+BRIDGE_ENABLED = HARNESSES["pi-subagent-bridge"]
 NATIVE_CONTRACTS = {"opencode": "dotfiles/base/.config/opencode/AGENTS.md", "devin": "dotfiles/base/.config/devin/AGENTS.md",
                     "command-code": "dotfiles/base/.commandcode/AGENTS.md", "antigravity": "dotfiles/base/.gemini/config/AGENTS.md",
                     "copilot": "dotfiles/base/.copilot/copilot-instructions.md"}
@@ -168,6 +169,11 @@ class OrchestrateTests(unittest.TestCase):
         return self.skill_blocks[name]
 
     def assert_summary_identifiers(self, block: str, bridge_identifier: bool = False) -> None:
+        if not BRIDGE_ENABLED:
+            self.assertEqual(Counter(inline_code(block)), Counter(["god", *POLICY["bannedModels"]]))
+            self.assertIn("native subagents directly", block)
+            self.assertIn("bridge is disabled in harnesses.json", block)
+            return
         expert = POLICY["rootRoutes"]["expert"]
         expected = Counter(TIERS)
         expected.update(["expert", "god"])
@@ -211,6 +217,7 @@ class OrchestrateTests(unittest.TestCase):
         html_expectations = {
             "dotfiles/base/.agents/skills/orchestrate/SKILL.md": {
                 "routing-intro", "native-parents", "go-boundary", "expert-guidance", "devin-review", "nesting",
+                "pin-check", "native-scope", "bridge-procedure", "bridge-fallback",
             },
             "dotfiles/base/.agents/instructions/AGENTS.md": {"delegation", "direct-models"},
             "dotfiles/base/.agents/instructions/lean.md": {"delegation"},
@@ -228,9 +235,21 @@ class OrchestrateTests(unittest.TestCase):
         for path in yaml_paths:
             self.assertEqual(set(yaml_blocks(path)), {"native-agent"}, path)
 
-    def test_every_harness_uses_shared_bridge(self):
+    def test_delegation_path_matches_bridge_switch(self):
         block = self.block("routing-intro")
         self.assert_summary_identifiers(block, bridge_identifier=any(POLICY["rootRoutes"].values()))
+        if not BRIDGE_ENABLED:
+            self.assertFalse(any(POLICY["rootRoutes"].values()))
+            self.assertIn("Native subagents in every harness", block)
+            self.assertIn("If a harness has no native subagent capability, the parent does the work", block)
+            self.assertEqual(self.block("bridge-procedure").strip(), "")
+            self.assertEqual(self.block("bridge-fallback").strip(), "")
+            self.assertNotRegex(self.text, r"\bworker_(?:model_check|start|status|resume|steer|reply|handoff|cancel)\b")
+            self.assertNotIn("pi-subagent-bridge scope-check", self.text)
+            self.assertNotIn("Return to the bridge when capacity recovers", self.text)
+            self.assertIn("native harness's configured depth", self.block("nesting"))
+            self.assertIn("Pi's native subagent tool", self.block("go-boundary"))
+            return
         for harness, label in NATIVE_LABELS.items():
             if HARNESSES[harness]:
                 self.assertIn(label, block)
@@ -305,9 +324,14 @@ class OrchestrateTests(unittest.TestCase):
         for identifier in ("agy", "invoke_subagent", "usr-*"):
             self.assertIn("`" + identifier + "`", block)
 
-    def test_orchestrate_defers_exact_pins_to_model_check(self):
-        self.assertIn("`worker_model_check`", self.text)
-        self.assertIn("tools/pi-subagent-bridge/README.md", self.text)
+    def test_orchestrate_uses_the_active_pin_check(self):
+        if BRIDGE_ENABLED:
+            self.assertIn("`worker_model_check`", self.block("pin-check"))
+            self.assertIn("tools/pi-subagent-bridge/README.md", self.block("pin-check"))
+        else:
+            self.assertIn("Use the native tier mappings above", self.block("pin-check"))
+            self.assertIn("worker tools are disabled", self.block("pin-check"))
+            self.assertNotIn("`worker_model_check`", self.text)
         for table in markdown_tables(self.text):
             self.assertNotEqual(set(table[0]), {"Tier", "Primary", "Fallback (in order)"})
         self.assert_generated_route_table()
@@ -315,10 +339,13 @@ class OrchestrateTests(unittest.TestCase):
     def test_no_old_mcp_registration(self):
         codex = read("dotfiles/base/.codex/config.toml")
         section = re.search(r"(?ms)^\[mcp_servers\.pi-subagent-bridge\]\n(.*?)(?=^\[|\Z)", codex)
-        if section is None:
-            self.fail("missing pi-subagent-bridge MCP section")
-        self.assertIn('command = "pi-subagent-bridge"', section.group(1))
-        self.assertIn('"mcp"', section.group(1))
+        if BRIDGE_ENABLED and HARNESSES["codex"]:
+            if section is None:
+                self.fail("missing pi-subagent-bridge MCP section")
+            self.assertIn('command = "pi-subagent-bridge"', section.group(1))
+            self.assertIn('"mcp"', section.group(1))
+        else:
+            self.assertIsNone(section, "disabled bridge must not be registered with Codex")
         self.assertNotIn("usr-opencode-worker", codex)
         opencode = json.loads(read("dotfiles/base/.config/opencode/opencode.json"))
         self.assertNotIn("pi-subagent-bridge", json.dumps(opencode.get("mcp", {})))
@@ -327,7 +354,7 @@ class OrchestrateTests(unittest.TestCase):
     def test_native_subagents_cover_claude_code(self):
         block = self.block("native-fallback")
         if not HARNESSES["claude"]:
-            self.assertEqual(block, "")
+            self.assertNotIn("**Claude Code native subagents:**", block)
             return
         claude = block.split("**Codex native subagents:**")[0]
         mappings = re.findall(r"\b(scout|mechanic|worker|expert)\s*:\s*`([^`]+)`", claude)
@@ -338,14 +365,25 @@ class OrchestrateTests(unittest.TestCase):
         self.assertNotIn("expert", fallback["tiers"])
         self.assertNotIn("expert", fallback["claudeModels"])
         self.assertIn("expert", inline_code(claude))
-        self.assertIn("`USR_DELEGATION=native`", claude)
-        self.assertIn("pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE", self.text)
-        self.assertIn("pi-subagent-bridge scope-check --lane ID", self.text)
+        if BRIDGE_ENABLED:
+            self.assertIn("`USR_DELEGATION=native`", claude)
+            self.assertIn("pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE", self.text)
+            self.assertIn("pi-subagent-bridge scope-check --lane ID", self.text)
+        else:
+            self.assertIn("Use tier-matched native subagents directly", claude)
+            self.assertIn("no bridge lane registration is needed", claude)
+            self.assertIn("`opus` with `xhigh` effort", claude)
+            self.assertNotIn("USR_DELEGATION", claude)
         for path in ("dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/lean.claude.md",
                      "dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
             generated = html_blocks(path)["delegation"]
-            self.assertIn("`USR_DELEGATION=native`", generated, path)
-            self.assertRegex(generated, r"quota|exhaust", path)
+            if BRIDGE_ENABLED:
+                self.assertIn("`USR_DELEGATION=native`", generated, path)
+                self.assertRegex(generated, r"quota|exhaust", path)
+            else:
+                self.assertIn("native subagents directly", generated, path)
+                self.assertIn("without bridge probes, fallback or lane registration", generated, path)
+                self.assertNotIn("USR_DELEGATION", generated, path)
         settings = json.loads(read("dotfiles/base/.claude/settings.json"))
         self.assertNotIn("PreToolUse", settings.get("hooks", {}))
         self.assertFalse((ROOT / "dotfiles/base/.local/bin/agent-tier-gate").exists())
@@ -364,7 +402,12 @@ class OrchestrateTests(unittest.TestCase):
         expected = Counter((tier, fallback["codexModels"][tier], fallback["codexEfforts"][tier]) for tier in fallback["tiers"])
         self.assertEqual(Counter(mappings), expected)
         self.assertNotIn("expert", fallback["codexModels"])
-        self.assertIn("`USR_DELEGATION=native`", codex)
+        if BRIDGE_ENABLED:
+            self.assertIn("`USR_DELEGATION=native`", codex)
+        else:
+            self.assertIn("Use tier-matched native subagents directly", codex)
+            self.assertIn("keep that work with the parent", codex)
+            self.assertNotIn("USR_DELEGATION", codex)
         self.assertIn("unspecified-child defaults", codex)
         self.assertIn("No hook gates native subagents", codex)
         for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
@@ -516,14 +559,20 @@ class OrchestrateTests(unittest.TestCase):
         self.assertEqual(tools, ["read_file", "read_directory", "grep", "glob"])
         self.assertNotIn("shell_command", tools)
         self.assertNotIn("edit_file", tools)
-        for identifier in ("agent", "pi-subagent-bridge", "cmd --list-models", "/model", "agent_output", "scope-check --lane"):
+        for identifier in ("agent", "pi-subagent-bridge", "cmd --list-models", "/model", "agent_output"):
             self.assertIn("`" + identifier + "`", block)
+        self.assertEqual("`scope-check --lane`" in block, BRIDGE_ENABLED)
 
     def test_global_rule(self):
         expert = POLICY["rootRoutes"]["expert"]
         for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
             generated = html_blocks(path)["delegation"]
-            if any(POLICY["rootRoutes"].values()):
+            if not HARNESSES["codex"]:
+                self.assertIn("this harness is disabled in harnesses.json", generated)
+            elif not BRIDGE_ENABLED:
+                self.assertIn("native subagents directly", generated)
+                self.assertIn("without bridge probes, fallback or lane registration", generated)
+            elif any(POLICY["rootRoutes"].values()):
                 self.assertIn("`pi-subagent-bridge`", generated)
             else:
                 self.assertIn("blocked", generated)
@@ -535,16 +584,57 @@ class OrchestrateTests(unittest.TestCase):
                 self.assertNotIn(label, generated)
         for harness, label in NATIVE_LABELS.items():
             generated = html_blocks(NATIVE_CONTRACTS[harness])["delegation"]
-            self.assertIn(label, generated)
+            if HARNESSES[harness]:
+                self.assertIn(label, generated)
+            else:
+                self.assertIn("Delegation is blocked: this harness is disabled", generated)
             self.assertIn("disabled in harnesses.json" if not HARNESSES[harness] else "native", generated)
             self.assertNotIn("`pi-subagent-bridge` by default", generated)
         generated = html_blocks("dotfiles/base/.agents/instructions/AGENTS.md")["delegation"]
-        if expert:
+        if not BRIDGE_ENABLED and HARNESSES["codex"]:
+            self.assertIn("Codex native subagents", generated)
+            self.assertNotIn("admits only Pi", generated)
+        elif expert:
             self.assertIn("`" + policy_route(expert[0])[1] + "`", generated)
             self.assertIn("`" + expert[0]["effort"] + "`", generated)
         else:
             self.assertIn("blocked", generated)
 
+
+    def test_native_writer_scope_guards_match_the_active_path(self):
+        groups = (
+            ("dotfiles/base/.gemini/config/agents", POLICY["antigravityDirect"]["tiers"], ".md"),
+            ("dotfiles/base/.copilot/agents", POLICY["copilotNative"], ".agent.md"),
+            ("dotfiles/base/.commandcode/agents", POLICY["commandNative"], ".md"),
+            ("dotfiles/base/.config/devin/agents", POLICY["devinNative"], ".md"),
+        )
+        for directory, pins, extension in groups:
+            for tier, pin in pins.items():
+                path = directory + "/" + pin["name"] + extension
+                guards = html_blocks(path)
+                if tier == "scout":
+                    self.assertNotIn("lane-guard", guards, path)
+                    continue
+                guard = guards["lane-guard"]
+                if BRIDGE_ENABLED:
+                    self.assertIn("pi-subagent-bridge scope-check --register", guard, path)
+                    self.assertIn("missing lane registration", guard, path)
+                else:
+                    for field in ("assigned worktree", "base revision", "writable paths", "acceptance proof"):
+                        self.assertIn(field, guard, path)
+                    self.assertIn("missing native scope", guard, path)
+                    self.assertNotIn("`pi-subagent-bridge", guard, path)
+                    self.assertNotIn("scope-check", guard, path)
+                self.assertIn("ACCEPTANCE: not met", guard, path)
+        scope = self.block("native-scope")
+        if BRIDGE_ENABLED:
+            self.assertIn("pi-subagent-bridge scope-check --lane ID", scope)
+        else:
+            for field in ("base revision", "writable paths", "acceptance proof", "stop conditions"):
+                self.assertIn(field, scope)
+            self.assertIn("git diff --check", scope)
+            self.assertIn("untracked paths and the final branch", scope)
+            self.assertNotIn("`pi-subagent-bridge", scope)
 
     def test_policy_claim_guidance(self):
         self.assertIn("make policy-claim", self.text)

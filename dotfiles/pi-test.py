@@ -254,8 +254,18 @@ class PiTests(unittest.TestCase):
         self.assertNotIn("god", sub["agentOverrides"])
         self.assertFalse((PROFILE / "agents/god.md").exists())
         self.assertFalse((PROFILE / "AGENTS.md").is_symlink())
-        self.assertIn("`pi-subagent-bridge` by default", (PROFILE / "AGENTS.md").read_text())
-        self.assertIn("pi-subagent-bridge", (ROOT / "dotfiles/base/.agents/skills/orchestrate/SKILL.md").read_text())
+        contract = (PROFILE / "AGENTS.md").read_text()
+        orchestration = (ROOT / "dotfiles/base/.agents/skills/orchestrate/SKILL.md").read_text()
+        if POLICY["harnesses"]["pi-subagent-bridge"]:
+            self.assertIn("`pi-subagent-bridge` by default", contract)
+            self.assertIn("`worker_model_check`", orchestration)
+        else:
+            self.assertIn("native subagents directly", contract)
+            self.assertIn("Pi's native subagent tool and enabled named tier profiles", contract)
+            self.assertIn("without bridge probes, fallback or lane registration", contract)
+            self.assertNotIn("`pi-subagent-bridge` by default", contract)
+            self.assertIn("Pi's native subagent tool", orchestration)
+            self.assertNotIn("`worker_model_check`", orchestration)
         self.assertIn("opencode auth export", (ROOT / "docs/pi.md").read_text())
 
 

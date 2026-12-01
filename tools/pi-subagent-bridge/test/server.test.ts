@@ -1,4 +1,4 @@
-import test from "node:test"
+import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
@@ -7,8 +7,72 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { BRIDGE_TIERS } from "../src/tier-policy.ts"
 import { SCOPE_SCHEMA } from "../src/scope.ts"
+import { HARNESS_SWITCHES } from "../src/harnesses.ts"
+import { bridgeFixture } from "./bridge-fixture.ts"
 
-const server = fileURLToPath(new URL("../src/server.ts", import.meta.url))
+const runtime = bridgeFixture()
+after(() => runtime.close())
+const server = runtime.server
+
+test("disabled registrations expose no worker tools and never load providers or owners", () => {
+  const disabled = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": false })
+  try {
+    rmSync(join(disabled.source, "hybrid.ts"))
+    rmSync(join(disabled.source, "owner.ts"))
+    const requests = [
+      { jsonrpc: "2.0", id: 1, method: "initialize" },
+      { jsonrpc: "2.0", id: 2, method: "tools/list" },
+      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "worker_start", arguments: {} } },
+    ]
+    const child = spawnSync(process.execPath, [disabled.cli, "mcp", "--repo", "/missing"], {
+      encoding: "utf8", timeout: 2000, input: requests.map(request => JSON.stringify(request)).join("\n") + "\n",
+    })
+    assert.equal(child.status, 0, child.stderr)
+    assert.equal(child.stderr, "")
+    const replies = child.stdout.trim().split("\n").map(line => JSON.parse(line))
+    assert.deepEqual(replies.find(reply => reply.id === 2).result.tools, [])
+    const blocked = replies.find(reply => reply.id === 3).result
+    assert.equal(blocked.isError, true)
+    assert.match(blocked.content[0].text, /pi-subagent-bridge is disabled.*native subagents/)
+  } finally { disabled.close() }
+})
+
+test("a cached MCP bridge immediately stops advertising and dispatching when switched off", async () => {
+  const fixture = bridgeFixture()
+  const entry = join(fixture.source, "live-test.ts")
+  writeFileSync(entry, `import { serve } from "./server.ts"\nlet calls = 0\nserve(async () => ({ modelCheck: async () => ({ calls: ++calls }) }))\n`)
+  const child = spawn(process.execPath, [entry], { stdio: ["pipe", "pipe", "pipe"] })
+  const closed = new Promise<void>(resolve => child.once("close", () => resolve()))
+  let output = "", errors = ""
+  child.stdout.setEncoding("utf8")
+  child.stdout.on("data", chunk => { output += chunk })
+  child.stderr.on("data", chunk => { errors += chunk })
+  const request = async (id: number, method: string, params?: object) => {
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n")
+    for (let i = 0; i < 200; i++) {
+      const reply = output.split("\n").filter(Boolean).map(line => JSON.parse(line)).find(item => item.id === id)
+      if (reply) return reply
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    throw new Error("no MCP reply: " + output + errors)
+  }
+  const params = { name: "worker_model_check", arguments: { cwd: "/fixture", tier: "worker" } }
+  try {
+    assert.equal(JSON.parse((await request(1, "tools/call", params)).result.content[0].text).calls, 1)
+    writeFileSync(fixture.config, JSON.stringify({ ...HARNESS_SWITCHES, "pi-subagent-bridge": false }))
+    assert.deepEqual((await request(2, "tools/list")).result.tools, [])
+    const blocked = (await request(3, "tools/call", params)).result
+    assert.equal(blocked.isError, true)
+    assert.match(blocked.content[0].text, /pi-subagent-bridge is disabled/)
+    writeFileSync(fixture.config, JSON.stringify({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true }))
+    assert.equal(JSON.parse((await request(4, "tools/call", params)).result.content[0].text).calls, 2)
+  } finally {
+    child.stdin.end()
+    child.kill()
+    await closed
+    fixture.close()
+  }
+})
 
 test("stdio MCP handshake, tool discovery and malformed tool rejection need no OpenCode installation", async () => {
   const child = spawn(process.execPath, ["--experimental-strip-types", server], { stdio: ["pipe", "pipe", "pipe"] })
@@ -44,7 +108,7 @@ test("an MCP server reloads source changes and refuses changed tool schemas", as
   const root = mkdtempSync(join(tmpdir(), "usr-mcp-stale-"))
   const source = join(root, "tools/pi-subagent-bridge/src")
   mkdirSync(source, { recursive: true })
-  copyFileSync(fileURLToPath(new URL("../../../harnesses.json", import.meta.url)), join(root, "harnesses.json"))
+  writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true }))
   for (const file of readdirSync(fileURLToPath(new URL("../src", import.meta.url)))) {
     if (file.endsWith(".ts")) copyFileSync(fileURLToPath(new URL("../src/" + file, import.meta.url)), join(source, file))
   }
@@ -96,7 +160,7 @@ test("MCP discovery shares policy schemas and rejects malformed scopes before lo
   try {
     const source = join(root, "tools/pi-subagent-bridge/src")
     mkdirSync(source, { recursive: true })
-  copyFileSync(fileURLToPath(new URL("../../../harnesses.json", import.meta.url)), join(root, "harnesses.json"))
+  writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true }))
     for (const file of ["server.ts", "commands.ts", "policy.ts", "tier-policy.ts", "scope.ts", "source-manifest.ts", "harnesses.ts", "capabilities.ts", "usage-record.ts"]) {
       copyFileSync(fileURLToPath(new URL("../src/" + file, import.meta.url)), join(source, file))
     }

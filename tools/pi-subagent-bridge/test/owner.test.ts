@@ -1,4 +1,4 @@
-import { piAdapter } from "../src/pi-adapter.ts"
+import { piAdapter } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { spawn, execFileSync, type ChildProcess } from "node:child_process"

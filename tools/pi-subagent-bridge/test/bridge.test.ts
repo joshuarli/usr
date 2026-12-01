@@ -1,10 +1,11 @@
+import { makeWorkerBridge } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DEFAULT_MODEL, GO_MODEL, checkedWorktree, makeWorkerBridge, selectedModel, type OpenCodePort } from "../src/bridge.ts"
+import { DEFAULT_MODEL, GO_MODEL, checkedWorktree, selectedModel, type OpenCodePort } from "../src/bridge.ts"
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim()

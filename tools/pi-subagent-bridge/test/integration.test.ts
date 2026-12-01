@@ -1,4 +1,4 @@
-import { piAdapter } from "../src/pi-adapter.ts"
+import { piAdapter } from "./harness-fixtures.ts"
 import { startCodex, codexResult, cancelCodex, codexSession } from "../src/codex.ts"
 const noCodex = { available: () => false, start: startCodex, status: codexResult, cancel: cancelCodex, session: codexSession }
 import test from "node:test"
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { makeHybridBridge, type Scope } from "./harness-fixtures.ts"
 import type { OpenCodePort } from "../src/bridge.ts"
-import { nestedCallRefusal, registerTierGuard } from "../src/nested-guard.ts"
+import { nestedCallRefusal, registerTierGuard } from "./tier-fixtures.ts"
 import { resolveCurrentSubagentCapabilityCeiling } from "pi-subagents/capability-ceiling"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 

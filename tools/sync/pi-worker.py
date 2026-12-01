@@ -15,6 +15,7 @@ from typing import NoReturn
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pi_offline  # noqa: E402
 import pi_release  # noqa: E402
+from harnesses import bridge_enabled, read_switches  # noqa: E402
 
 NAME = "pi-subagent-bridge"
 LEGACY_NAME = "usr-opencode-worker"
@@ -176,6 +177,20 @@ def run(action, *, core=False):
         die(f"{NAME} already names a different MCP server; leaving it unchanged")
     if legacy is not None and not owned_entry(legacy):
         die(f"{LEGACY_NAME} is not an owned bridge; leaving it unchanged")
+
+    if action != "remove" and not bridge_enabled(read_switches(ROOT)):
+        pending = previous is not None or legacy is not None or OWNER.exists()
+        if action == "plan":
+            if pending:
+                print(f"MCP: unregister disabled {NAME}")
+            return
+        if action == "check":
+            if pending:
+                die(f"disabled {NAME} MCP registration or ownership record is still present")
+            print(f"ok: {NAME} disabled and not registered")
+            return
+        if action == "install":
+            action = "remove"
 
     if action == "plan":
         if legacy is not None:

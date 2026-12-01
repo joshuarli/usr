@@ -4,7 +4,7 @@ SHELL := /bin/sh
 CF ?= cf
 NODE ?= node
 
-.PHONY: help deploy-setup.sh generate check-generated policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
+.PHONY: help deploy-setup.sh generate check-generated toggle-pi-subagent-bridge policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
 
 help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9.-]*:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
@@ -19,6 +19,9 @@ generate: ## Refresh checked-in model policy projections
 check-generated: ## Check policy projections without changing files
 	@$(NODE) tools/policy/generate.ts --check
 	@$(NODE) tools/policy/subagent-visualization.ts --check
+
+toggle-pi-subagent-bridge: ## Flip the bridge switch, regenerate policy, and stage its changes
+	@$(NODE) tools/policy/toggle-pi-subagent-bridge.ts
 
 policy: ## Export approved model policy as JSON without provider probes
 	@$(NODE) tools/policy/generate.ts --json
@@ -50,6 +53,7 @@ test: ## Run the repository and policy test suites
 	@sh -n dotfiles/base/.local/bin/pk
 	@python3 -I dotfiles/pk-test.py
 	@$(NODE) --test tools/policy/generate.test.ts
+	@$(NODE) --test tools/policy/toggle-pi-subagent-bridge.test.ts
 	@$(NODE) --test tools/policy/claim.test.ts
 	@$(NODE) --test tools/policy/subagent-visualization.test.ts
 	@$(NODE) --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts

@@ -13,10 +13,20 @@ import {
   MAX_SUBAGENT_DEPTH, PI_MODEL_ALLOWLIST, PI_RUN_DEADLINE_MS,
   TIER_TOOLS, TIERS, tierForModel, type ChildOf, type Tier,
 } from "../src/tier-policy.ts"
-import { nestedCallRefusal, registerTierGuard } from "../src/nested-guard.ts"
+import { nestedCallRefusal, registerTierGuard } from "./tier-fixtures.ts"
 import { resolveCurrentSubagentCapabilityCeiling } from "pi-subagents/capability-ceiling"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { assertTierProfile, assertTierProfiles, tierGuardPath } from "../src/tier-profile.ts"
+
+test("bridge-managed nested Pi children cannot launch or continue after global disable", () => {
+  const disabled = { ...ALL_HARNESSES, "pi-subagent-bridge": false }
+  for (const input of [
+    { agent: "scout", task: "Read files", options: { agentScope: "user" } },
+    { action: "resume", id: "old" }, { action: "steer", id: "old" },
+  ]) assert.match(nestedCallRefusal("worker", "subagent", input, "go", disabled) ?? "", /pi-subagent-bridge is disabled/)
+  for (const action of ["status", "interrupt", "stop"])
+    assert.equal(nestedCallRefusal("worker", "subagent", { action, id: "old" }, "go", disabled), undefined)
+})
 
 // The types must reject an expert/grandchild escalation even when the caller is
 // generically parameterized. @ts-expect-error checks are compile-time gates.

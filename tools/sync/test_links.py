@@ -731,7 +731,7 @@ class LinkTests(unittest.TestCase):
     def test_63_disabled_harness_unlinks_only_managed_context_and_restores_it(self):
         switches = {name: True for name in (
             "claude", "codex", "command-code", "pi", "opencode", "opencode-go",
-            "devin", "antigravity", "copilot", "fx", "muse", "deepseek")}
+            "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "pi-subagent-bridge")}
         config = self.root / "harnesses.json"
         config.write_text(json.dumps(switches))
         self.source(".commandcode/settings.json")
@@ -758,7 +758,7 @@ class LinkTests(unittest.TestCase):
     def test_64_pi_profiles_follow_provider_switches_and_shared_contract_survives(self):
         switches = {name: True for name in (
             "claude", "codex", "command-code", "pi", "opencode", "opencode-go",
-            "devin", "antigravity", "copilot", "fx", "muse", "deepseek")}
+            "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "pi-subagent-bridge")}
         config = self.root / "harnesses.json"
         self.source(".pi/agent/agents/devin-worker.md")
         self.source(".pi/agent/agents/worker.md")
@@ -783,9 +783,9 @@ class LinkTests(unittest.TestCase):
         self.assertFalse((self.home / ".pi/agent/settings.json").is_symlink())
 
     def test_65_all_disabled_harness_context_including_directory_links_is_absent(self):
-        from harnesses import CONTEXT_HARNESSES, HARNESS_IDS
+        from harnesses import CONTEXT_HARNESSES, SWITCH_IDS
         config = self.root / "harnesses.json"
-        config.write_text(json.dumps(dict.fromkeys(HARNESS_IDS, True)))
+        config.write_text(json.dumps(dict.fromkeys(SWITCH_IDS, True)))
         for prefix in CONTEXT_HARNESSES:
             self.source(prefix + "/settings.json")
         self.marker(".claude/agents")
@@ -796,7 +796,7 @@ class LinkTests(unittest.TestCase):
         replaced = self.home / ".commandcode/settings.json"
         replaced.unlink()
         replaced.symlink_to(self.root / "foreign")
-        config.write_text(json.dumps(dict.fromkeys(HARNESS_IDS, False)))
+        config.write_text(json.dumps(dict.fromkeys(SWITCH_IDS, False)))
         self.sync()
         for prefix in CONTEXT_HARNESSES:
             path = self.home / prefix / "settings.json"

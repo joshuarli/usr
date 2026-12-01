@@ -1,4 +1,4 @@
-import { assertHarnessEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeEnabled, assertHarnessEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { spawn, spawnSync, execFileSync, type ChildProcess } from "node:child_process"
 import { randomUUID, createHash } from "node:crypto"
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, realpathSync, openSync, readSync, closeSync, statSync, copyFileSync, chmodSync, existsSync } from "node:fs"
@@ -210,7 +210,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     if (name in env || name === "FX_HOME" || name === "TMPDIR") throw new Error("FX secret env name collides with the qualified environment: " + name)
   }
   function available(selection: FxSelection): boolean {
-    if (!harnessEnabled("fx", switches)) return false
+    if (!bridgeEnabled(switches) || !harnessEnabled("fx", switches)) return false
     if (isBannedModel(selection.model) || selection.provider !== options.provider || selection.runtimeVersion !== "0.0.17") return false
     try { return createHash("sha256").update(readFileSync(options.binary)).digest("hex") === options.binarySha256 && execFileSync(options.binary, ["--version"], { env, encoding: "utf8", timeout: deadlineTimeout(5000) }).trim() === selection.runtimeVersion } catch { return false }
   }
@@ -227,6 +227,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
   }
   /** Validates a continuation without effects: token, worktree, pins and the saved private configuration. */
   function preflightResume(request: Omit<FxLaunch, "prompt"> & { resume: string }): { cwd: string; settings: string; fxHome: string; resume: string } {
+    assertBridgeEnabled(switches)
     assertHarnessEnabled("fx", switches)
     if (!request.resume.startsWith("fx:0.0.17:")) throw new Error("Unsupported FX resume token")
     const saved: unknown = JSON.parse(Buffer.from(request.resume.slice("fx:0.0.17:".length), "base64url").toString("utf8"))
@@ -239,6 +240,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     return { cwd, settings, fxHome: saved.fxHome, resume: saved.id }
   }
   function start(request: FxLaunch): CommandRun {
+    assertBridgeEnabled(switches)
     assertHarnessEnabled("fx", switches)
     const continued = request.resume ? preflightResume({ ...request, resume: request.resume }) : null
     const selections = request.delegation?.selections ?? {}

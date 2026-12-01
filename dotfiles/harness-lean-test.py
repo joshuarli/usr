@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHIMS = ROOT / "dotfiles/base/.local/lib/harness-shims"
 NAMES = ("codex", "claude", "cmd", "copilot", "pi", "opencode", "devin", "agy", "fx", "muse", "dsh")
 HARNESS_IDS = ("claude", "codex", "command-code", "pi", "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "muse", "deepseek")
+SWITCH_IDS = (*HARNESS_IDS, "pi-subagent-bridge")
 POLICY_ENV = ("CLAUDE_CODE_ENABLE_CFC", "CMD_DISABLE_NOTICES", "COMMANDCODE_SKIP_UPDATES", "DO_NOT_TRACK")
 HAS_SYSTEM_BASH = Path("/bin/bash").is_file()
 FAKE = """import json, os, sys
@@ -47,7 +48,7 @@ class HarnessLeanTests(unittest.TestCase):
         reader = self.repo / "tools/sync/harnesses.py"
         reader.parent.mkdir(parents=True)
         shutil.copy2(ROOT / "tools/sync/harnesses.py", reader)
-        self.switches = dict.fromkeys(HARNESS_IDS, True)
+        self.switches = dict.fromkeys(SWITCH_IDS, True)
         self.config = self.repo / "harnesses.json"
         self.config.write_text(json.dumps(self.switches))
         self.pi_settings = self.home / ".pi/agent/settings.json"

@@ -20,5 +20,5 @@ Always return a brief result with changed paths (if any), acceptance evidence, b
 
 <!-- policy:begin lane-guard -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-Before your first edit, confirm the brief names your assigned worktree and the lane ID that `pi-subagent-bridge scope-check --register` returned for it. If either is missing, change nothing and reply `missing lane registration` and `ACCEPTANCE: not met`.
+Before your first edit, confirm the brief names your assigned worktree, base revision, writable paths and acceptance proof. If any is missing, change nothing and reply `missing native scope` and `ACCEPTANCE: not met`. Stay within that worktree and scope; the parent verifies the resulting diff and proof.
 <!-- policy:end lane-guard -->

@@ -82,7 +82,10 @@ class InstructionTests(unittest.TestCase):
                 context = json.loads(native.stdout)["hookSpecificOutput"]["additionalContext"]
                 lean = CONTRACTS[harness]["lean"].read_text()
                 self.assertTrue(context.startswith(lean))
-                self.assertIn("`USR_DELEGATION=native`", context[len(lean):])
+                notice = context[len(lean):]
+                self.assertEqual(notice.count("`USR_DELEGATION=native`"), 1)
+                self.assertIn("tier-matched native subagents", notice)
+                self.assertIn("do not start the Pi bridge", notice)
                 for other in ("", "bridge", "NATIVE"):
                     self.assert_contract(run_hook(harness, payload, delegation=other), event, CONTRACTS[harness]["lean"])
 
@@ -227,10 +230,12 @@ class InstructionTests(unittest.TestCase):
                     "deepseek": ".dsh/AGENTS.md", "fx": ".fx/AGENTS.md", "pi": ".pi/agent/AGENTS.md",
                     "antigravity": ".gemini/config/AGENTS.md", "copilot": ".copilot/copilot-instructions.md",
                     "claude": ".agents/instructions/normal.claude.md", "codex": ".agents/instructions/AGENTS.md"}
+        switches = json.loads((ROOT / "harnesses.json").read_text())
+        bridge_enabled = switches["pi-subagent-bridge"]
+        claude_rule = "Claude Code expert work" if bridge_enabled else "Use the Claude Code native tier mappings"
         rules = {"opencode": "A top-level OpenCode session", "devin": "A top-level Devin session",
                  "command-code": "A top-level Command Code session", "antigravity": "A top-level Antigravity CLI session",
-                 "copilot": "A top-level Copilot CLI session", "claude": "Claude Code expert work"}
-        switches = json.loads((ROOT / "harnesses.json").read_text())
+                 "copilot": "A top-level Copilot CLI session", "claude": claude_rule}
         source = blocks_removed(NORMAL.read_text())
         for harness, relative in adapters.items():
             with self.subTest(harness=harness):
@@ -238,18 +243,33 @@ class InstructionTests(unittest.TestCase):
                 self.assertFalse(path.is_symlink())
                 self.assertEqual(blocks_removed(path.read_text()), source)
                 text = path.read_text()
+                if not switches[harness]:
+                    self.assertIn("Delegation is blocked: this harness is disabled in harnesses.json", text)
+                elif not bridge_enabled:
+                    self.assertIn("native subagents directly", text)
+                    self.assertIn("without bridge probes, fallback or lane registration", text)
+                    self.assertNotIn("`pi-subagent-bridge` by default", text)
+                    self.assertNotIn("`USR_DELEGATION=native`", text)
+                    self.assertNotRegex(text, r"\bworker_(?:model_check|start|status|resume)\b")
+                elif harness not in {"opencode", "devin", "command-code", "antigravity", "copilot"}:
+                    self.assertIn("`pi-subagent-bridge` by default", text)
                 for owner, rule in rules.items():
-                    if owner == harness and not switches[harness]:
-                        self.assertNotIn(rule, text)
-                        self.assertIn("is disabled in harnesses.json; do not delegate", text)
-                    else:
-                        (self.assertIn if owner == harness else self.assertNotIn)(rule, text)
-                (self.assertIn if harness == "antigravity" else self.assertNotIn)("Antigravity main:", text)
+                    (self.assertIn if owner == harness and switches[harness] else self.assertNotIn)(rule, text)
+                (self.assertIn if harness == "antigravity" and switches[harness] else self.assertNotIn)("Antigravity main:", text)
         for harness in MODELS:
             with self.subTest(harness=harness, profile="lean"):
                 lean = CONTRACTS[harness]["lean"].read_text()
                 self.assertEqual(blocks_removed(lean), blocks_removed(LEAN.read_text()))
-                (self.assertIn if harness == "claude" else self.assertNotIn)("Claude Code expert work", lean)
+                (self.assertIn if harness == "claude" and switches[harness] else self.assertNotIn)(claude_rule, lean)
+                if not switches[harness]:
+                    self.assertIn("this harness is disabled in harnesses.json", lean)
+                elif bridge_enabled:
+                    self.assertIn("`pi-subagent-bridge` by default", lean)
+                    self.assertIn("`USR_DELEGATION=native`", lean)
+                else:
+                    self.assertIn("native subagents directly", lean)
+                    self.assertIn("without bridge probes, fallback or lane registration", lean)
+                    self.assertNotIn("`USR_DELEGATION=native`", lean)
                 self.assertNotIn("A top-level OpenCode session", lean)
 
 if __name__ == "__main__":

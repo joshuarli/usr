@@ -1,4 +1,5 @@
 {
+  "pi-subagent-bridge": false,
   "claude": true,
   "codex": true,
   "command-code": false,

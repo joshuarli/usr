@@ -16,6 +16,7 @@ class MainTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name).resolve()
         self.switches = main.read_switches()
+        self.switches["pi-subagent-bridge"] = True
         (root / "harnesses.json").write_text(json.dumps(self.switches))
         self.ctx = main.Context(root, root / "home", "darwin", "desktop", {"HOME": str(root / "home")})
         self.ctx.home.mkdir()
@@ -176,11 +177,33 @@ class MainTests(unittest.TestCase):
         (self.ctx.root / "harnesses.json").write_text(json.dumps(self.switches))
         self.assertNotIn("claude-mcp", main.bridge_goals(self.ctx))
 
-    def test_all_harnesses_disabled_keeps_only_unrelated_setup(self):
+    def test_all_harnesses_disabled_keeps_unrelated_setup_and_bridge_cleanup(self):
         (self.ctx.root / "harnesses.json").write_text(json.dumps(dict.fromkeys(self.switches, False)))
-        self.assertEqual(main.bridge_goals(self.ctx), [])
+        self.assertEqual(main.bridge_goals(self.ctx), ["claude-mcp", "pi-mcp", "opencode-mcp"])
         self.assertNotIn("tool:cmd", main.default_goals(self.ctx))
         self.assertFalse({"codex", "claude", "devin", "opencode", "pi", "cmd"} & set(main.tool_list(self.ctx)))
+
+    def test_disabled_bridge_cleans_registrations_without_installing_runtime(self):
+        native_tools = main.tool_list(self.ctx)
+        self.switches["pi-subagent-bridge"] = False
+        (self.ctx.root / "harnesses.json").write_text(json.dumps(self.switches))
+        self.assertEqual(main.tool_list(self.ctx), native_tools)
+        goals = main.bridge_goals(self.ctx)
+        self.assertEqual(goals[:3], ["claude-mcp", "pi-mcp", "opencode-mcp"])
+        self.assertIn("pi-auth", goals)
+        self.assertIn("mail-mcp", goals)
+        graph = main.graph(self.ctx, [], setup=True)
+        cleanup = {task.name for task in graph.select(goals[:3]).order()}
+        self.assertEqual(cleanup, {"links", "claude-mcp", "pi-mcp", "opencode-mcp"})
+        with patch.object(main, "command") as run:
+            run.return_value.returncode = 0
+            self.assertIn("absent", main.bridge_status(self.ctx).detail)
+            self.assertIn("absent", main.pi_bridge_status(self.ctx).detail)
+        with patch.object(main, "tool_list", return_value=["python3"]):
+            server = main.Context(self.ctx.root, self.ctx.home, "linux", "server", self.ctx.env)
+            defaults = main.default_goals(server)
+        self.assertTrue(set(goals[:3]) <= set(defaults))
+        self.assertNotIn("pi-auth", defaults)
 
     def test_disabled_explicit_install_stops_before_dependencies(self):
         with patch.object(main, "context", return_value=self.ctx), \
