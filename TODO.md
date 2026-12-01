@@ -73,15 +73,6 @@ Next: 170
 - **Fix with:** none
 - **Effort:** S
 
-### USR-135 · P2 · cc-rs prefixes the kache rustc wrapper onto HOST_CXX=cargo-wrapper-cxx, which kache rejects
-
-- **Area:** Dotfiles · cargo wrappers
-- **Where:** dotfiles/base/.cargo/config.toml ([build] rustc-wrapper, [env] CC_KNOWN_WRAPPER_CUSTOM, HOST_CC, HOST_CXX)
-- **Problem:** On macOS ARM64 (kache 1.0.0 at ~/.cargo/bin/kache, cc crate 1.5.1, cmake 4.4.5), `cargo build --locked --profile dist --features build-binary` in ~/d/img fails in jpegli-sys: cc-rs runs `kache cargo-wrapper-cxx -O3 ... -c adaptive_quantization.cc` and kache exits 2 with `error: unrecognized subcommand 'cargo-wrapper-cxx'`. cc-rs treats the rustc-wrapper file name `kache` as a known cache wrapper (CC_KNOWN_WRAPPER_CUSTOM=kache) and prefixes it onto the HOST_CXX value, so the config comment's claim that this key only applies to multi-word compiler values does not hold here. A configure that dies this way also leaves stale CMake caches in cmake-crate OUT_DIRs (ENABLE_TESTS=ON, default install prefix) that make later builds fail until those OUT_DIRs are removed. Workaround: export HOST_CC=clang HOST_CXX=clang++.
-- **Recommendation:** Either make kache accept the wrapper names as compilers, or stop setting HOST_CC/HOST_CXX to wrappers when the rustc wrapper is named kache (cc-rs then runs `kache clang`). Acceptance: a cold `cargo build` of a crate whose build script compiles C++ with cc 1.5.1 succeeds under the stock config with kache installed, and dotfiles/cargo-wrappers-test.sh covers the cc-rs invocation shape `kache <HOST_CXX> ARGS`.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-136 · P2 · setup-kache verifies under a stale default nightly, not the toolchain the target repo pins
 
 - **Area:** Dotfiles · setup-kache
