@@ -8,11 +8,12 @@
 rustc-wrapper = ".cargo/bin/kache"
 
 [env]
-# kache init adds this key when it is missing. cc-rs reads it only when a
-# compiler value is several words, so it does not affect the wrappers below.
+# kache init adds this key when it is missing. cc-rs prefixes the kache rustc
+# wrapper onto the host compiler values, so they must name compilers kache
+# accepts rather than wrapper scripts.
 CC_KNOWN_WRAPPER_CUSTOM = "kache"
-HOST_CXX = "cargo-wrapper-cxx"
-HOST_CC = "cargo-wrapper-cc"
+HOST_CXX = "clang++"
+HOST_CC = "clang"
 
 # Link with the installed mold. /usr/local/libexec/mold/ld is a symlink to
 # /usr/local/bin/mold, and -B makes the C compiler driver use it as `ld`.

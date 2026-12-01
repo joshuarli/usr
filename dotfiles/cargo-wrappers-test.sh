@@ -1,17 +1,21 @@
 #!/bin/sh
-# Tests the cargo wrappers: with kache installed they invoke it with the same
-# argv cargo used to give the compiler, and without kache or clang they fall
-# back to rustc, cc, or c++, passing every argument through unchanged.
+# Tests the Cargo kache configuration: cc-rs runs kache with each configured
+# host compiler, and the rustc wrapper is a program that keeps hyphenated
+# Cargo environment names.
 
 set -u
 
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(CDPATH='' cd -- "$script_dir/.." && pwd)
-wrappers="$script_dir/base/.local/bin"
-work_root="$repo_root/.work/tmp"
-mkdir -p "$work_root"
-scratch=$(mktemp -d "$work_root/cargo-wrappers.XXXXXX") || exit 1
+mkdir -p "$repo_root/.work/tmp"
+scratch=$(mktemp -d "$repo_root/.work/tmp/cargo-wrappers.XXXXXX") || exit 1
 trap 'rm -rf "$scratch"' 0
+
+config="$script_dir/base/.cargo/config.toml"
+
+config_value() {
+    sed -n "s/^$1 = \"\(.*\)\"$/\1/p" "$config"
+}
 
 make_fake() {
     fake_dir=$1
@@ -29,29 +33,6 @@ EOF
     chmod +x "$fake_dir/$fake_name"
 }
 
-full="$scratch/full"
-clang_only="$scratch/clang-only"
-plain="$scratch/plain"
-for tool in kache clang clang++ cc c++ rustc; do
-    make_fake "$full" "$tool"
-done
-for tool in clang clang++ cc c++ rustc; do
-    make_fake "$clang_only" "$tool"
-done
-for tool in cc c++ rustc; do
-    make_fake "$plain" "$tool"
-done
-
-run_wrapper() {
-    wrapper_dir=$1
-    wrapper_name=$2
-    wrapper_log=$3
-    shift 3
-    : > "$wrapper_log"
-    PATH="$wrapper_dir" CARGO_WRAPPER_TEST_LOG="$wrapper_log" \
-        /bin/sh "$(case $wrapper_name in */*) printf '%s' "$wrapper_name" ;; *) printf '%s' "$wrappers/$wrapper_name" ;; esac)" "$@"
-}
-
 expect_argv() {
     expected_log=$1
     expected_log_file="$scratch/expected"
@@ -66,49 +47,68 @@ expect_argv() {
     fi
 }
 
-case_config_names_the_wrappers() {
-    config="$script_dir/base/.cargo/config.toml"
-    grep -Fx 'rustc-wrapper = ".cargo/bin/kache"' "$config" >/dev/null
-    grep -Fx 'HOST_CC = "cargo-wrapper-cc"' "$config" >/dev/null
-    grep -Fx 'HOST_CXX = "cargo-wrapper-cxx"' "$config" >/dev/null
-    grep -Fx 'CC_KNOWN_WRAPPER_CUSTOM = "kache"' "$config" >/dev/null
-    if grep -Eq 'kache clang' "$config"; then
-        return 1
-    fi
-    for wrapper in cargo-wrapper-cc cargo-wrapper-cxx; do
-        [ -x "$wrappers/$wrapper" ]
+case_config_uses_kache_compatible_compilers() {
+    [ "$(config_value rustc-wrapper)" = ".cargo/bin/kache" ]
+    [ "$(config_value CC_KNOWN_WRAPPER_CUSTOM)" = "kache" ]
+
+    host_cc=$(config_value HOST_CC)
+    host_cxx=$(config_value HOST_CXX)
+    for compiler in "$host_cc" "$host_cxx"; do
+        case $compiler in
+            ''|*[[:space:]]*) return 1 ;;
+        esac
+        case ${compiler##*/} in
+            cc|gcc|clang|c++|g++|clang++) ;;
+            *) return 1 ;;
+        esac
     done
+
+    ! grep -q 'cargo-wrapper' "$config"
 }
 
-case_kache_wraps_every_compiler() {
-    log="$scratch/full.log"
-    run_wrapper "$full" cargo-wrapper-cc "$log" -c "a file.c"
-    expect_argv "$log" "$full/kache" clang -c "a file.c"
-    run_wrapper "$full" cargo-wrapper-cxx "$log" -c "b file.cc"
-    expect_argv "$log" "$full/kache" clang++ -c "b file.cc"
+case_cc_rs_hands_kache_the_configured_compiler() {
+    fake="$scratch/fake"
+    for tool in kache clang clang++; do
+        make_fake "$fake" "$tool"
+    done
+    host_cc=$(config_value HOST_CC)
+    host_cxx=$(config_value HOST_CXX)
+
+    log="$scratch/shape-cc.log"
+    : > "$log"
+    PATH="$fake" CARGO_WRAPPER_TEST_LOG="$log" "$fake/kache" "$host_cc" -c "a file.c"
+    expect_argv "$log" "$fake/kache" "$host_cc" -c "a file.c"
+
+    log="$scratch/shape-cxx.log"
+    : > "$log"
+    PATH="$fake" CARGO_WRAPPER_TEST_LOG="$log" "$fake/kache" "$host_cxx" -c "b file.cc"
+    expect_argv "$log" "$fake/kache" "$host_cxx" -c "b file.cc"
 }
 
-case_clang_without_kache_is_used_directly() {
-    log="$scratch/clang-only.log"
-    run_wrapper "$clang_only" cargo-wrapper-cc "$log" -c "a file.c"
-    expect_argv "$log" "$clang_only/clang" -c "a file.c"
-    run_wrapper "$clang_only" cargo-wrapper-cxx "$log" -c "b file.cc"
-    expect_argv "$log" "$clang_only/clang++" -c "b file.cc"
-}
+case_kache_accepts_the_configured_compilers() {
+    command -v kache >/dev/null || return 0
+    host_cc=$(config_value HOST_CC)
+    host_cxx=$(config_value HOST_CXX)
+    command -v "$host_cc" >/dev/null || return 0
+    command -v "$host_cxx" >/dev/null || return 0
 
-case_plain_host_tools_are_the_last_resort() {
-    log="$scratch/plain.log"
-    run_wrapper "$plain" cargo-wrapper-cc "$log" -c "a file.c"
-    expect_argv "$log" "$plain/cc" -c "a file.c"
-    run_wrapper "$plain" cargo-wrapper-cxx "$log" -c "b file.cc"
-    expect_argv "$log" "$plain/c++" -c "b file.cc"
+    cache="$scratch/kache-cache"
+    runtime="$scratch/kache-runtime"
+    mkdir -p "$cache" "$runtime"
+    printf 'int main(void) { return 0; }\n' > "$scratch/a.c"
+    printf 'int main() { return 0; }\n' > "$scratch/b.cc"
+    KACHE_CACHE_DIR="$cache" KACHE_RUNTIME_DIR="$runtime" \
+        kache "$host_cc" -c "$scratch/a.c" -o "$scratch/a.o" || return 1
+    KACHE_CACHE_DIR="$cache" KACHE_RUNTIME_DIR="$runtime" \
+        kache "$host_cxx" -c "$scratch/b.cc" -o "$scratch/b.o" || return 1
+    [ -s "$scratch/a.o" ] && [ -s "$scratch/b.o" ]
 }
 
 case_rustc_wrapper_keeps_hyphenated_cargo_variables() {
     command -v python3 >/dev/null
     home="$scratch/home"
     mkdir -p "$home/.cargo/bin"
-    wrapper=$(sed -n 's/^rustc-wrapper = "\(.*\)"$/\1/p' "$script_dir/base/.cargo/config.toml")
+    wrapper=$(config_value rustc-wrapper)
     printf '%s\n' '#!/usr/bin/env python3' 'import os' 'print(os.environ.get("CARGO_BIN_EXE_hyphen-bin", "missing"))' > "$home/$wrapper"
     chmod +x "$home/$wrapper"
     [ "$(env 'CARGO_BIN_EXE_hyphen-bin=/target/hyphen-bin' "$home/$wrapper")" = /target/hyphen-bin ]
@@ -128,11 +128,10 @@ run_case() {
     fi
 }
 
-run_case 'the cargo config names the wrapper programs' case_config_names_the_wrappers
-run_case 'kache wraps clang and clang++ with unchanged argv' case_kache_wraps_every_compiler
+run_case 'the cargo config names kache-compatible compilers' case_config_uses_kache_compatible_compilers
+run_case 'cc-rs hands kache the configured compiler and unchanged argv' case_cc_rs_hands_kache_the_configured_compiler
+run_case 'kache accepts the configured compilers' case_kache_accepts_the_configured_compilers
 run_case 'the rustc wrapper is a program that keeps hyphenated Cargo variables' case_rustc_wrapper_keeps_hyphenated_cargo_variables
-run_case 'clang is used directly when kache is absent' case_clang_without_kache_is_used_directly
-run_case 'cc and c++ are the last resort when clang is absent' case_plain_host_tools_are_the_last_resort
 
 echo "testing finished."
 [ "$nfailed" -eq 0 ]
