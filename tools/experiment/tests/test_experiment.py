@@ -29,6 +29,14 @@ print(json.dumps({"metrics": {"work": int(Path("impl.txt").read_text()) * 10,
                               "size": int(Path("size.txt").read_text())},
                   "cases": ["a", "b"]}))
 """
+BASIS_EVAL = """import json, os
+from pathlib import Path
+impl = json.loads(Path("impl.json").read_text())
+work = impl["x"] + impl["y"] + int(Path("z.txt").read_text())
+work += 50 if Path("slow.txt").exists() else 0
+work += 0 if os.access("tool.sh", os.X_OK) else 50
+print(json.dumps({"metrics": {"work": work, "size": 10}, "cases": ["a", "b"]}))
+"""
 
 
 def definition() -> dict[str, Any]:
@@ -104,6 +112,139 @@ class ExperimentTests(unittest.TestCase):
 
     def state_dir(self, root):
         return experiment.experiment_state_dir(root, definition())
+
+    def basis_repository(self):
+        root = self.repository()
+        (root / "impl.json").write_text('{"x":100,"y":100}')
+        (root / "z.txt").write_text("100")
+        (root / "slow.txt").write_text("slow")
+        (root / "tool.sh").write_text("#!/bin/sh\n")
+        os.chmod(root / "tool.sh", 0o644)
+        (root / "eval.py").write_text(BASIS_EVAL)
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-qm", "basis fixture")
+        value = definition()
+        value["improvement"] = {"relative": 0.01}
+        self.init(root, value)
+        return root
+
+    def checkout(self, root, revision):
+        path = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="experiment-worker-")).resolve()
+        shutil.rmtree(path)
+        self.addCleanup(lambda: shutil.rmtree(path, ignore_errors=True))
+        self.git(root, "worktree", "add", "--detach", str(path), revision)
+        self.addCleanup(lambda: subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(path)],
+                                               capture_output=True))
+        return path
+
+    def accept(self, checkout, hypothesis):
+        result, report = self.run_experiment(checkout, hypothesis)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report["result"], "better", report["error"])
+        self.assertEqual(self.git(checkout, "rev-parse", "refs/experiments/fixture/accepted"), report["accepted_after"])
+        return report["accepted_after"]
+
+    def move_to_accepted(self, checkout):
+        context = self.command(checkout, "context")
+        self.assertEqual(context.returncode, 0, context.stderr)
+        line = next(line for line in context.stdout.splitlines() if "git checkout --detach" in line)
+        for step in line.split("`")[1].split("&&"):
+            moved = subprocess.run(shlex.split(step), cwd=checkout, capture_output=True, text=True, check=False)
+            self.assertEqual(moved.returncode, 0, moved.stderr)
+
+    def assert_stale_rejected(self, worker, basis, accepted, paths, hypothesis):
+        stale, report = self.run_experiment(worker, hypothesis)
+        self.assertEqual(stale.returncode, 1, stale.stderr)
+        self.assertEqual(report["result"], "invalid")
+        self.assertIn("does not contain the accepted revision", report["error"])
+        for path in paths:
+            self.assertIn(path, report["error"])
+        self.assertEqual(report["accepted_after"], accepted)
+        self.assertEqual(self.git(worker, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+        candidate = report["candidate"]
+        self.assertEqual(self.git(worker, "rev-parse", candidate["ref"]), candidate["commit"])
+        self.assertEqual(self.git(worker, "rev-parse", candidate["commit"] + "^"), basis)
+        expected_patch = subprocess.run(["git", "-C", str(worker), "diff", "--binary", basis, candidate["commit"]],
+                                        check=True, capture_output=True).stdout
+        self.assertEqual(Path(candidate["patch"]).read_bytes(), expected_patch)
+        recorded = self.status(worker)["attempts"][-1]
+        self.assertEqual(recorded["result"], "invalid")
+        self.assertEqual(recorded["error"], report["error"])
+        self.assertEqual(recorded["candidate_ref"], candidate["ref"])
+        self.assertEqual(recorded["patch"], candidate["patch"])
+        return candidate
+
+    def test_stale_same_file_edit_is_rejected_until_rebuilt_on_accepted(self):
+        root = self.basis_repository()
+        original = self.git(root, "rev-parse", "HEAD")
+        worker = self.checkout(root, original)
+        (root / "impl.json").write_text('{"x":50,"y":100}')
+        accepted = self.accept(root, "lower x")
+        (worker / "impl.json").write_text('{"x":100,"y":1}')
+        candidate = self.assert_stale_rejected(worker, original, accepted, ["impl.json"], "lower y")
+        self.assertEqual(self.git(worker, "cat-file", "-p", candidate["ref"] + ":impl.json"), '{"x":100,"y":1}')
+        self.git(worker, "checkout", "--", "impl.json")
+        self.git(worker, "checkout", "--detach", "refs/experiments/fixture/accepted")
+        impl = json.loads((worker / "impl.json").read_text())
+        impl["y"] = 1
+        (worker / "impl.json").write_text(json.dumps(impl, separators=(",", ":")))
+        self.git(worker, "commit", "-qam", "lower y on the accepted revision")
+        rebuilt = self.accept(worker, "lower y on accepted")
+        self.assertEqual(self.git(worker, "rev-parse", rebuilt + "^"), accepted)
+        self.assertEqual(json.loads(self.git(worker, "cat-file", "-p", rebuilt + ":impl.json")), {"x": 50, "y": 1})
+
+    def test_worker_two_accepted_revisions_behind_is_rejected(self):
+        root = self.basis_repository()
+        original = self.git(root, "rev-parse", "HEAD")
+        worker = self.checkout(root, original)
+        (root / "impl.json").write_text('{"x":50,"y":100}')
+        self.accept(root, "lower x")
+        self.move_to_accepted(root)
+        (root / "impl.json").write_text('{"x":40,"y":100}')
+        accepted = self.accept(root, "lower x again")
+        (worker / "z.txt").write_text("1")
+        candidate = self.assert_stale_rejected(worker, original, accepted, ["impl.json"], "lower z")
+        self.assertEqual(self.git(worker, "cat-file", "-p", candidate["ref"] + ":z.txt"), "1")
+        self.assertEqual(self.git(worker, "cat-file", "-p", accepted + ":impl.json"), '{"x":40,"y":100}')
+
+    def test_stale_worker_cannot_restore_a_file_accepted_deleted(self):
+        root = self.basis_repository()
+        original = self.git(root, "rev-parse", "HEAD")
+        worker = self.checkout(root, original)
+        (root / "slow.txt").unlink()
+        accepted = self.accept(root, "drop the slow path")
+        (worker / "impl.json").write_text('{"x":100,"y":1}')
+        self.assert_stale_rejected(worker, original, accepted, ["slow.txt"], "lower y")
+        self.assertIsNone(self.git_optional(root, "rev-parse", "--verify", accepted + ":slow.txt"))
+
+    def test_stale_worker_cannot_revert_an_accepted_mode_change(self):
+        root = self.basis_repository()
+        original = self.git(root, "rev-parse", "HEAD")
+        worker = self.checkout(root, original)
+        os.chmod(root / "tool.sh", 0o755)
+        accepted = self.accept(root, "make the tool executable")
+        (worker / "impl.json").write_text('{"x":100,"y":1}')
+        self.assert_stale_rejected(worker, original, accepted, ["tool.sh"], "lower y")
+        self.assertTrue(self.git(root, "ls-tree", accepted, "tool.sh").startswith("100755 "))
+
+    def test_successive_runs_in_one_checkout_follow_the_accepted_revision(self):
+        root = self.basis_repository()
+        (root / "impl.json").write_text('{"x":50,"y":100}')
+        (root / "slow.txt").unlink()
+        os.chmod(root / "tool.sh", 0o755)
+        (root / "notes.txt").write_text("untracked")
+        first = self.accept(root, "lower x, drop the slow path, make the tool executable")
+        self.move_to_accepted(root)
+        self.assertEqual(self.git(root, "rev-parse", "HEAD"), first)
+        self.assertEqual(self.git(root, "status", "--porcelain"), "")
+        (root / "impl.json").write_text('{"x":40,"y":100}')
+        second = self.accept(root, "lower x again")
+        self.assertEqual(self.git(root, "rev-parse", second + "^"), first)
+        self.assertEqual(self.git(root, "cat-file", "-p", second + ":impl.json"), '{"x":40,"y":100}')
+        self.assertEqual(self.git(root, "cat-file", "-p", second + ":notes.txt"), "untracked")
+        self.move_to_accepted(root)
+        self.assertEqual(self.git(root, "rev-parse", "HEAD"), second)
+        self.assertEqual(self.git(root, "status", "--porcelain"), "")
 
     def test_better_candidate_advances_the_experiment_ref(self):
         root = self.repository()
@@ -458,6 +599,37 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(recorded[0]["candidate_ref"], snapshot["ref"])
         self.assertIsNone(state["pending"])
 
+    def test_recovered_stale_candidate_patch_is_its_own_change(self):
+        root = self.repository()
+        self.init(root)
+        original = self.git(root, "rev-parse", "HEAD")
+        worker = self.checkout(root, original)
+        (root / "impl.txt").write_text("50")
+        accepted = self.accept(root, "halve the work")
+        value = experiment.load_definition(root / "experiment.json")
+        state_dir = self.state_dir(root)
+        state = experiment.load_state(state_dir)
+        attempt = state["next_attempt"]
+        (worker / "size.txt").write_text("1")
+        with self.assertRaises(experiment.ExperimentError):
+            experiment.candidate_snapshot(worker, state_dir, value["id"], accepted, attempt, "crash after the ref")
+        patch = state_dir / "candidates" / f"{attempt:04d}.patch"
+        patch.unlink()
+        state["pending"] = {"run": "run_stale", "attempt": attempt, "hypothesis": "crash after the ref",
+                            "accepted_before": accepted, "candidate": None,
+                            "contract_digest": state["contract_digest"], "started_at": experiment.now(),
+                            "stage": "snapshot"}
+        state["next_attempt"] = attempt + 1
+        (state_dir / "runs" / "run_stale").mkdir(parents=True)
+        experiment.save_state(state_dir, state)
+        experiment.reconcile(worker, value, state, state_dir)
+        commit = self.git(root, "rev-parse", f"refs/experiments/fixture/{attempt}")
+        expected = subprocess.run(["git", "-C", str(root), "diff", "--binary", original, commit],
+                                  check=True, capture_output=True).stdout
+        self.assertEqual(patch.read_bytes(), expected)
+        self.assertNotIn(b"impl.txt", expected)
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+
     def test_second_worktree_joins_without_rewinding_and_refuses_a_stale_tree(self):
         root = self.repository()
         self.init(root)
@@ -483,7 +655,7 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(stale.returncode, 1, stale.stderr)
         stale_report = json.loads(stale.stdout)
         self.assertEqual(stale_report["result"], "invalid")
-        self.assertIn("restores the revision before the accepted experiment", stale_report["error"])
+        self.assertIn("does not contain the accepted revision", stale_report["error"])
         self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
 
     def test_stale_edited_worktree_is_rejected_and_retains_its_candidate(self):
@@ -507,12 +679,13 @@ class ExperimentTests(unittest.TestCase):
         stale_report = json.loads(stale.stdout)
         self.assertEqual(stale_report["result"], "invalid")
         self.assertIn("impl.txt", stale_report["error"])
-        self.assertIn("pre-accepted content", stale_report["error"])
+        self.assertIn("does not contain the accepted revision", stale_report["error"])
         self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
         self.assertEqual(self.git(root, "cat-file", "-p", accepted + ":impl.txt"), "50")
         candidate = stale_report["candidate"]
         self.assertEqual(self.git(root, "cat-file", "-p", candidate["ref"] + ":size.txt"), "1")
         self.assertTrue(Path(candidate["patch"]).is_file())
+        self.move_to_accepted(root)
         (root / "impl.txt").write_text("40")
         continued, continued_report = self.run_experiment(root, "improve x further")
         self.assertEqual(continued.returncode, 0, continued.stderr)

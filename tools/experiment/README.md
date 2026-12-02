@@ -108,13 +108,14 @@ repository are not hashed. Put every project-owned evaluation input in
 
 ## What a run does
 
-1. Snapshots the working tree, including untracked files, as one commit under
-   `refs/experiments/<id>/<attempt>` with a binary patch beside it. The working
-   tree and `HEAD` are not modified. The attempt identity and pending operation
-   are saved before the candidate ref or patch is published; refs are
-   create-only.
-2. Verifies that the working definition matches the accepted revision and that
-   the candidate does not change a frozen input.
+1. Snapshots the working tree, including untracked files, on top of the
+   checkout's `HEAD` as one commit under `refs/experiments/<id>/<attempt>` with
+   a binary patch beside it. The working tree and `HEAD` are not modified. The
+   attempt identity and pending operation are saved before the candidate ref or
+   patch is published; refs are create-only.
+2. Verifies that `HEAD` is the accepted revision or descends from it, that the
+   working definition matches the accepted revision, and that the candidate
+   does not change a frozen input.
 3. Materializes the accepted revision and the candidate in separate temporary
    worktrees, then writes the accepted contract into both.
 4. Runs `prepare` once per side, then alternates accepted and candidate samples.
@@ -140,6 +141,44 @@ The result is one of:
 Only `better` advances the experiment ref. Normal review, integration and
 landing remain separate steps.
 
+## Proposal basis
+
+A candidate is the checkout's working tree read on top of its `HEAD`, so `HEAD`
+is the revision the proposal was built on. It must be the accepted revision or a
+descendant of it; Git ancestry then shows that every accepted change was in the
+tree the edit started from. A checkout whose `HEAD` does not contain the accepted
+revision is `invalid`, whatever its files contain: a stale proposal can revert
+accepted work by editing the same file, restoring a deleted file or resetting a
+mode, and no comparison of file contents can tell that from an intended change.
+The rejected candidate keeps its ref and patch. Its parent is the stale basis,
+so the patch holds only that checkout's own change.
+
+Accepting a candidate advances `refs/experiments/<id>/accepted`, not the
+checkout's `HEAD`. Move the checkout onto the accepted revision before the next
+edit:
+
+```sh
+git add -A && git checkout --detach refs/experiments/<id>/accepted
+```
+
+Right after a `better` result the working tree already holds the accepted
+content, and the checkout leaves it clean. Git refuses rather than overwrite an
+uncommitted edit that conflicts with the accepted revision. `experiment context`
+prints the command for the experiment.
+
+To rebuild a stale proposal, carry its change onto the accepted revision: stash
+it with `git stash -u`, check out the accepted ref and `git stash pop`, or
+`git cherry-pick --no-commit` the retained candidate onto a clean checkout of
+the accepted ref. Commits and merges on top of the accepted revision keep it an
+ancestor. To measure the stale line on its own instead, re-point the experiment
+with `baseline --revision`, which abandons the accepted revision for every
+checkout.
+
+The check trusts `HEAD` as Git records it. `git reset` onto the accepted ref
+relabels a stale working tree without merging it, which turns old content into
+an edit that reverts accepted work; move with `git checkout`, which refuses
+instead.
+
 ## State and recovery
 
 State and evidence live in the repository's shared Git common directory, so every
@@ -154,12 +193,9 @@ worktree sees one experiment:
 
 The operation lock is shared by every checkout. Initialization never rewinds an
 accepted ref: it joins the existing state or ref, and creates a ref only when it
-is absent. A second worktree that checks out an older revision is refused rather
-than allowed to propose a silent revert, and so is a stale tree that adds
-its own change on top of the older revision: a proposal that restores an
-accepted path to its pre-accepted content is rejected. Re-point the
-experiment with `baseline --revision` to abandon the accepted revision
-explicitly.
+is absent. A checkout whose `HEAD` does not contain the accepted revision is
+refused rather than allowed to propose a silent revert; see
+[Proposal basis](#proposal-basis).
 
 A run writes its pending operation before spending time and its result before
 advancing the accepted ref. If a process dies in that window, the next `run`

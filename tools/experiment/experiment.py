@@ -125,6 +125,14 @@ def git_optional(root: Path, *args: str) -> str | None:
     return os.fsdecode(result.stdout).strip()
 
 
+def is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
+    result = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", ancestor, descendant],
+                            capture_output=True)
+    if result.returncode not in (0, 1):
+        raise ExperimentError(os.fsdecode(result.stderr).strip() or "git merge-base --is-ancestor failed")
+    return result.returncode == 0
+
+
 def repo_root(cwd: Path) -> Path:
     try:
         return Path(git(cwd, "rev-parse", "--show-toplevel")).resolve(strict=True)
@@ -414,14 +422,18 @@ def materialize_contract(worktree: Path, definition: dict[str, Any], contract: d
             os.chmod(target, 0o755 if mode == "100755" else 0o644)
 
 
+def accepted_ref(experiment: str) -> str:
+    return "refs/experiments/" + experiment + "/accepted"
+
+
 def initialize(root: Path, definition: dict[str, Any], source: Path) -> dict[str, Any]:
     state_dir = experiment_state_dir(root, definition)
     state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(state_dir, 0o700)
     path = state_path(state_dir)
-    accepted_ref = "refs/experiments/" + definition["id"] + "/accepted"
+    ref_name = accepted_ref(definition["id"])
     head = resolved_head(root)
-    ref_value = git_optional(root, "rev-parse", "--verify", accepted_ref)
+    ref_value = git_optional(root, "rev-parse", "--verify", ref_name)
     if path.exists():
         state = load_state(state_dir)
         require(state.get("experiment") == definition["id"], "state directory belongs to another experiment")
@@ -429,7 +441,7 @@ def initialize(root: Path, definition: dict[str, Any], source: Path) -> dict[str
         if ref_value is None:
             require(git_optional(root, "cat-file", "-e", accepted["revision"] + "^{commit}") is not None,
                     "accepted revision " + accepted["revision"] + " is missing")
-            git(root, "update-ref", "--stdin", input=f"create {accepted_ref} {accepted['revision']}\n".encode())
+            git(root, "update-ref", "--stdin", input=f"create {ref_name} {accepted['revision']}\n".encode())
             ref_value = accepted["revision"]
         require(ref_value == accepted["revision"],
                 "experiment state and accepted ref disagree; inspect " + str(state_dir) + " before continuing")
@@ -437,7 +449,7 @@ def initialize(root: Path, definition: dict[str, Any], source: Path) -> dict[str
         return state
     if ref_value is None:
         contract_for_revision(root, head, definition)
-        git(root, "update-ref", "--stdin", input=f"create {accepted_ref} {head}\n".encode())
+        git(root, "update-ref", "--stdin", input=f"create {ref_name} {head}\n".encode())
         accepted_revision = head
     else:
         contract_for_revision(root, ref_value, definition)
@@ -449,7 +461,7 @@ def initialize(root: Path, definition: dict[str, Any], source: Path) -> dict[str
         "objective": definition["objective"],
         "definition": stored_definition(root, source),
         "contract_digest": contract["digest"],
-        "accepted": {"revision": accepted_revision, "ref": accepted_ref},
+        "accepted": {"revision": accepted_revision, "ref": ref_name},
         "created_at": now(),
         "updated_at": now(),
         "next_attempt": next_attempt(root, definition["id"]),
@@ -528,17 +540,16 @@ def register_worktree(state: dict[str, Any], state_dir: Path, path: Path) -> Non
     save_state(state_dir, state)
 
 
-def dropped_accepted_paths(root: Path, parent: str, accepted: str, candidate: str) -> list[str]:
-    manifests = {}
-    for name, revision in (("parent", parent), ("accepted", accepted), ("candidate", candidate)):
-        entries = parse_tree(git_raw(root, "--literal-pathspecs", "ls-tree", "-r", "-z", "--full-tree", revision))
-        manifests[name] = {(entry["path"], entry["type"]): entry["object"] for entry in entries}
-    dropped = []
-    for key, accepted_hash in manifests["accepted"].items():
-        candidate_hash = manifests["candidate"].get(key)
-        if candidate_hash != accepted_hash and manifests["parent"].get(key) == candidate_hash:
-            dropped.append(key[0])
-    return sorted(dropped)
+def stale_basis_error(root: Path, experiment: str, basis: str, accepted: str) -> str:
+    changed = git_raw(root, "diff", "--name-only", "-z", "--no-renames", basis + "..." + accepted)
+    paths = [os.fsdecode(path) for path in changed.split(b"\0") if path]
+    shown = ", ".join(paths[:5])
+    if len(paths) > 5:
+        shown += ", ... (" + str(len(paths)) + " paths)"
+    missing = "; accepted changed " + shown + " since that basis" if paths else ""
+    return ("candidate is based on HEAD " + basis + ", which does not contain the accepted revision " + accepted +
+            missing + ". Check out " + accepted_ref(experiment) + " and rebuild the candidate on it, or re-point "
+            "the experiment with experiment baseline --revision REV")
 
 
 def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: str, attempt: int, hypothesis: str) -> dict[str, Any]:
@@ -547,7 +558,7 @@ def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: s
     index.parent.mkdir(parents=True, exist_ok=True)
     env = {"GIT_INDEX_FILE": os.fspath(index)}
     try:
-        git(root, "read-tree", accepted, env=env)
+        git(root, "read-tree", head, env=env)
         git(root, "add", "-A", env=env)
         tree = git(root, "write-tree", env=env)
     finally:
@@ -555,31 +566,19 @@ def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: s
             index.unlink()
     accepted_tree = git(root, "rev-parse", accepted + "^{tree}")
     require(tree != accepted_tree, "candidate is identical to the accepted revision")
-    parent_tree = git_optional(root, "rev-parse", "--verify", accepted + "^^{tree}")
-    if parent_tree is not None:
-        require(tree != parent_tree,
-                "candidate restores the revision before the accepted experiment; check out the accepted revision before running")
-    dropped: list[str] = []
-    if parent_tree is not None:
-        parent = git(root, "rev-parse", "--verify", accepted + "^^{commit}")
-        dropped = dropped_accepted_paths(root, parent, accepted, tree)
+    based_on_accepted = is_ancestor(root, accepted, head)
+    parent = accepted if based_on_accepted else head
     message = f"experiment {attempt}: {hypothesis.strip()[:200]}"
     commit = git(root, "-c", "user.name=usr-experiment", "-c", "user.email=experiment@usr.invalid",
-                "commit-tree", tree, "-p", accepted, "-m", message)
+                "commit-tree", tree, "-p", parent, "-m", message)
     ref = "refs/experiments/" + experiment + "/" + str(attempt)
     git(root, "update-ref", "--stdin", input=f"create {ref} {commit}\n".encode())
     patch = state_dir / "candidates" / f"{attempt:04d}.patch"
     patch.parent.mkdir(parents=True, exist_ok=True)
     require(not patch.exists(), "candidate patch already exists: " + str(patch))
-    write_private(patch, git_raw(root, "diff", "--binary", accepted, commit))
-    if dropped:
-        shown = ", ".join(dropped[:5])
-        if len(dropped) > 5:
-            shown += ", ... (" + str(len(dropped)) + " paths)"
-        require(False,
-                "candidate restores " + shown + " to their pre-accepted content; check out the accepted "
-                "revision and rebuild the candidate there, or re-point the experiment with "
-                "experiment baseline --revision REV")
+    write_private(patch, git_raw(root, "diff", "--binary", parent, commit))
+    if not based_on_accepted:
+        raise ExperimentError(stale_basis_error(root, experiment, head, accepted))
     return {"commit": commit, "ref": ref, "patch": os.fspath(patch), "head": head, "tree": tree}
 
 
@@ -1004,7 +1003,7 @@ def recover_pending_candidate(root: Path, state: dict[str, Any], state_dir: Path
         return None
     patch = state_dir / "candidates" / f"{pending['attempt']:04d}.patch"
     if not patch.exists():
-        write_private(patch, git_raw(root, "diff", "--binary", pending["accepted_before"], commit))
+        write_private(patch, git_raw(root, "diff", "--binary", commit + "^", commit))
     tree = git(root, "rev-parse", commit + "^{tree}")
     return {"commit": commit, "ref": ref, "patch": os.fspath(patch), "head": None, "tree": tree}
 
@@ -1149,6 +1148,11 @@ def context_text(state: dict[str, Any]) -> str:
             lines.append("  candidate `" + (attempt.get("candidate_commit") or "none") + "`, patch `" +
                          (attempt.get("patch") or "none") + "`")
     lines += ["", "## Continue", "",
+              "- A candidate is the working tree on top of the checkout's `HEAD`, which must be the accepted revision "
+              "or descend from it.",
+              "- Move the checkout onto the accepted revision before editing, and again after every better result; "
+              "Git refuses if an uncommitted edit conflicts with it:",
+              "  `git add -A && git checkout --detach " + state["accepted"]["ref"] + "`",
               "- Edit the working tree, then run `experiment run --definition " + definition + " --hypothesis \"...\"`.",
               "- Inspect the accepted implementation in a separate worktree:",
               "  `git worktree add --detach .work/accepted-ref " + state["accepted"]["ref"] + "`",
@@ -1308,7 +1312,7 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("path", nargs="?", default="experiment.json", help="definition path (default: experiment.json)")
     init.add_argument("--id", help="experiment id for a new template (default: definition file stem)")
     run_parser = sub.add_parser("run", help="snapshot the candidate, measure both sides, and record the decision",
-                                description="Snapshot the working tree, alternate accepted and candidate measurements, validate the frozen contract and record the decision.",
+                                description="Snapshot the working tree on top of HEAD, which must be the accepted revision or descend from it, alternate accepted and candidate measurements, validate the frozen contract and record the decision.",
                                 epilog="experiment run --definition experiments/workload.json --hypothesis 'remove a second parse' --json")
     run_parser.add_argument("--hypothesis", required=True, help="one-line hypothesis for this attempt")
     run_parser.add_argument("--definition", help="definition path (default: experiment.json)")
