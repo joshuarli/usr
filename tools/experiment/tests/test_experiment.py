@@ -486,6 +486,40 @@ class ExperimentTests(unittest.TestCase):
         self.assertIn("restores the revision before the accepted experiment", stale_report["error"])
         self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
 
+    def test_stale_edited_worktree_is_rejected_and_retains_its_candidate(self):
+        root = self.repository()
+        self.init(root)
+        accepted_before = self.git(root, "rev-parse", "HEAD")
+        (root / "impl.txt").write_text("50")
+        result, report = self.run_experiment(root, "improve x")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        accepted = report["accepted_after"]
+        self.assertNotEqual(accepted, accepted_before)
+        second = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="experiment-second-")).resolve()
+        shutil.rmtree(second)
+        self.addCleanup(lambda: shutil.rmtree(second, ignore_errors=True))
+        self.git(root, "worktree", "add", "--detach", str(second), accepted_before)
+        self.addCleanup(lambda: subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(second)],
+                                               capture_output=True))
+        (second / "size.txt").write_text("1")
+        stale = self.command(second, "run", "--hypothesis", "improve y", "--json")
+        self.assertEqual(stale.returncode, 1, stale.stderr)
+        stale_report = json.loads(stale.stdout)
+        self.assertEqual(stale_report["result"], "invalid")
+        self.assertIn("impl.txt", stale_report["error"])
+        self.assertIn("pre-accepted content", stale_report["error"])
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"), accepted)
+        self.assertEqual(self.git(root, "cat-file", "-p", accepted + ":impl.txt"), "50")
+        candidate = stale_report["candidate"]
+        self.assertEqual(self.git(root, "cat-file", "-p", candidate["ref"] + ":size.txt"), "1")
+        self.assertTrue(Path(candidate["patch"]).is_file())
+        (root / "impl.txt").write_text("40")
+        continued, continued_report = self.run_experiment(root, "improve x further")
+        self.assertEqual(continued.returncode, 0, continued.stderr)
+        self.assertEqual(continued_report["result"], "better")
+        self.assertEqual(self.git(root, "rev-parse", "refs/experiments/fixture/accepted"),
+                         continued_report["accepted_after"])
+
     def test_cleanup_refuses_a_symlinked_root(self):
         root = self.repository()
         self.init(root)

@@ -528,6 +528,19 @@ def register_worktree(state: dict[str, Any], state_dir: Path, path: Path) -> Non
     save_state(state_dir, state)
 
 
+def dropped_accepted_paths(root: Path, parent: str, accepted: str, candidate: str) -> list[str]:
+    manifests = {}
+    for name, revision in (("parent", parent), ("accepted", accepted), ("candidate", candidate)):
+        entries = parse_tree(git_raw(root, "--literal-pathspecs", "ls-tree", "-r", "-z", "--full-tree", revision))
+        manifests[name] = {(entry["path"], entry["type"]): entry["object"] for entry in entries}
+    dropped = []
+    for key, accepted_hash in manifests["accepted"].items():
+        candidate_hash = manifests["candidate"].get(key)
+        if candidate_hash != accepted_hash and manifests["parent"].get(key) == candidate_hash:
+            dropped.append(key[0])
+    return sorted(dropped)
+
+
 def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: str, attempt: int, hypothesis: str) -> dict[str, Any]:
     head = resolved_head(root)
     index = state_dir / "tmp" / ("index-" + secrets.token_hex(8))
@@ -546,6 +559,10 @@ def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: s
     if parent_tree is not None:
         require(tree != parent_tree,
                 "candidate restores the revision before the accepted experiment; check out the accepted revision before running")
+    dropped: list[str] = []
+    if parent_tree is not None:
+        parent = git(root, "rev-parse", "--verify", accepted + "^^{commit}")
+        dropped = dropped_accepted_paths(root, parent, accepted, tree)
     message = f"experiment {attempt}: {hypothesis.strip()[:200]}"
     commit = git(root, "-c", "user.name=usr-experiment", "-c", "user.email=experiment@usr.invalid",
                 "commit-tree", tree, "-p", accepted, "-m", message)
@@ -555,6 +572,14 @@ def candidate_snapshot(root: Path, state_dir: Path, experiment: str, accepted: s
     patch.parent.mkdir(parents=True, exist_ok=True)
     require(not patch.exists(), "candidate patch already exists: " + str(patch))
     write_private(patch, git_raw(root, "diff", "--binary", accepted, commit))
+    if dropped:
+        shown = ", ".join(dropped[:5])
+        if len(dropped) > 5:
+            shown += ", ... (" + str(len(dropped)) + " paths)"
+        require(False,
+                "candidate restores " + shown + " to their pre-accepted content; check out the accepted "
+                "revision and rebuild the candidate there, or re-point the experiment with "
+                "experiment baseline --revision REV")
     return {"commit": commit, "ref": ref, "patch": os.fspath(patch), "head": head, "tree": tree}
 
 

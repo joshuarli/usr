@@ -155,7 +155,11 @@ worktree sees one experiment:
 The operation lock is shared by every checkout. Initialization never rewinds an
 accepted ref: it joins the existing state or ref, and creates a ref only when it
 is absent. A second worktree that checks out an older revision is refused rather
-than allowed to propose a silent revert.
+than allowed to propose a silent revert, and so is a stale tree that adds
+its own change on top of the older revision: a proposal that restores an
+accepted path to its pre-accepted content is rejected. Re-point the
+experiment with `baseline --revision` to abandon the accepted revision
+explicitly.
 
 A run writes its pending operation before spending time and its result before
 advancing the accepted ref. If a process dies in that window, the next `run`
