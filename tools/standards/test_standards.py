@@ -295,22 +295,37 @@ class GateTests(unittest.TestCase):
         out = subprocess.run(("git", "worktree", "list", "--porcelain"), cwd=self.repo.root, capture_output=True, text=True, check=True).stdout
         return [line.split(" ", 1)[1] for line in out.splitlines() if line.startswith("worktree ")][1:]
 
-    def test_committed_violation_gets_a_brief_with_its_diff_and_standard(self):
+    def test_committed_violation_can_be_reviewed_from_the_brief_alone(self):
         self.repo.write("app.py", "import signal\nsignal.signal(signal.SIGINT, h)\n")
         self.repo.commit()
+        self.repo.write("app.py", "UNCOMMITTED = True\n")
         out = self.gate_json(self.base)
         self.assertEqual(["cli-interrupt"], out["standards"])
         worktree = Path(out["worktree"])
         self.assertEqual(self.repo.root / ".work/wt" / f"standards-gate-{self.head()[:12]}", worktree)
         self.assertEqual([str(worktree.resolve())], [str(Path(w).resolve()) for w in self.worktrees()])
-        self.assertIn("+signal.signal(signal.SIGINT, h)", Path(out["diff"]).read_text())
+        diff = Path(out["diff"]).read_text()
+        self.assertIn("+signal.signal(signal.SIGINT, h)", diff)
         brief = Path(out["brief"]).read_text()
-        self.assertIn("`.work/tmp/standards-gate/cli-interrupt.md`", brief)
+        self.assertIn("without filesystem access", brief)
+        self.assertIn(diff, brief)
+        self.assertNotIn("UNCOMMITTED", brief)
         self.assertIn("must-fix", brief)
-        self.assertEqual((self.standards / "cli-interrupt.md").read_text(), (Path(out["brief"]).parent / "cli-interrupt.md").read_text())
+        standard = (self.standards / "cli-interrupt.md").read_text()
+        self.assertIn(standard, brief)
+        self.assertNotIn("## Standard: shell", brief)
+        self.assertEqual(standard, (Path(out["brief"]).parent / "cli-interrupt.md").read_text())
         self.assertEqual(f"worktree-retire --into {self.head()} --discard-ignored {worktree}", out["retire"])
         self.assertEqual("", subprocess.run(("git", "status", "--porcelain"), cwd=worktree, capture_output=True, text=True).stdout)
-        self.assertEqual("", subprocess.run(("git", "status", "--porcelain"), cwd=self.repo.root, capture_output=True, text=True).stdout)
+        self.assertEqual(" M app.py\n", subprocess.run(("git", "status", "--porcelain"), cwd=self.repo.root, capture_output=True, text=True).stdout)
+
+    def test_markdown_in_diff_cannot_end_the_evidence_block(self):
+        self.repo.write("build.sh", "#!/bin/sh\n# ``````\n")
+        self.repo.commit()
+        out = self.gate_json(self.base)
+        diff = Path(out["diff"]).read_text()
+        brief = Path(out["brief"]).read_text()
+        self.assertTrue(brief.endswith(f"```````diff\n{diff}```````\n"))
 
     def test_gate_from_a_linked_worktree_places_its_worktree_under_the_primary_checkout(self):
         lane = self.repo.root / ".work/wt/lane"
@@ -387,7 +402,7 @@ class GateTests(unittest.TestCase):
                     "import os, signal, sys\n"
                     f"sys.path.insert(0, {str(Path(standards.__file__).parent)!r})\n"
                     "import standards\n"
-                    "def interrupted(selected, start, head):\n"
+                    "def interrupted(*args):\n"
                     f"    os.kill(os.getpid(), {int(signum)})\n"
                     "standards.gate_brief = interrupted\n"
                     f"os.chdir({str(self.repo.root)!r})\n"
