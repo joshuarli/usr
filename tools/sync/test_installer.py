@@ -2371,6 +2371,10 @@ esac
     def test_default_harness_installs_follow_one_switchboard(self):
         import harnesses
         self.assertNotIn("cmd", default_tools("darwin", "aarch64", ""))
+        defaults = default_tools("darwin", "aarch64", "", harness_switches={
+            **dict.fromkeys(harnesses.HARNESS_IDS, True), harnesses.BRIDGE_ID: False,
+        })
+        self.assertTrue({"agy", "muse"} <= set(defaults))
         enabled = dict.fromkeys(harnesses.HARNESS_IDS, True)
         self.assertIn("cmd", default_tools("darwin", "aarch64", "", harness_switches=enabled))
         disabled = dict.fromkeys(harnesses.HARNESS_IDS, False)
