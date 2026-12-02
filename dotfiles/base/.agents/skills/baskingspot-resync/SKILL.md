@@ -17,6 +17,6 @@ Start from the upstream-draft section of `docs/roadmap.md`, `upstream-draft` iss
 
 Compare each candidate with the current upstream tip and upstream issues and PRs. If upstream has fixed it, record the resolution. Otherwise refresh the focused branch in its owned fork, verify its regression on the current base and candidate, and use the `bug-report` skill for a defect report. Keep build adaptations and monorepo-only changes out of the submission.
 
-Apply the third-party posting rules in `~/.agents/instructions/owned-tools.md`. When the owner authorizes submission, open each verified draft against its Baskingspot repository and record the URL beside its source branch or stock item. If a draft is held, record the exact approval, evidence, or access still needed.
+Apply the third-party posting rules in `~/.agents/instructions/owned-tools.md`. When the owner authorizes submission, open each verified pull request ready for review unless the owner requests draft status. Record its URL beside its source branch or stock item. If a candidate is held, record the exact approval, evidence, or access still needed.
 
 **Report:** Landed imports and their checks, reasons for deferrals, and the URLs or disposition of reviewed drafts.

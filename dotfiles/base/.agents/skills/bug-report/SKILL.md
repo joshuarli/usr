@@ -24,7 +24,7 @@ A report is short, exact and reproducible. Every sentence is a verified fact. On
      - Paste the decisive output lines verbatim.
   4. **Fix** (pull requests only): what changed and why, in at most three sentences, naming `laputa-systems/REPO@<40-hex commit>` when it is a fork candidate.
   5. **Tested**: that the shown reproduction ran unchanged against both commits, plus the project's own checks that passed. Add a benchmark table only when the change can affect performance, with method, sample count and spread.
-  6. End with the line `Regression bisection available upon request.` Do not bisect for the report.
+  6. End with the verification evidence. Bisect only when the owner asks.
 
 ## Wording
 
@@ -40,6 +40,7 @@ A report is short, exact and reproducible. Every sentence is a verified fact. On
 4. Run the reproduction exactly as pasted, against the base and the fix, from an empty directory with `docker build --no-cache` (or a fresh QEMU scratch directory) and no local build context beyond the pasted files. Confirm the quoted output matches.
 5. Check that every commit is 40 hex characters and every image is pinned by digest.
 6. Post only where you are allowed to. Repositories outside `joshuarli` and `laputa-systems` need Joshua's explicit consent per post; otherwise file it as an `Upstream draft:` issue in the `laputa-systems` fork (see `~/.agents/instructions/owned-tools.md`).
+7. Open a verified pull request ready for review unless the owner requests draft status. Use GitHub's draft status for authorized work in progress. After opening, report any maintainer approval GitHub requires for contributor workflows.
 
 ## After opening a pull request
 
