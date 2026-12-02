@@ -12,11 +12,13 @@ The audit reads these stores and never deletes from them; `cleanup-sessions AGE`
 - Bridge state: `<repo>/.work/worker-bridge/usrw_*.json` (`tier`, `attempts`, `execution.selection`, `cancel_requested`) with sibling `*.codex.ndjson` / `*.codex.stderr`. Live qualification writes `.work/tmp/bridge-live-run*.log`.
 - Filed friction: `rg -n 'USR-[0-9]+ ' TODO.md` and `git log --grep` in the owning repo.
 
-Classify each session as parent or child: child cwds sit under `.work/wt/` or `.work/tmp/qualify-*`.
+Use recorded parent identifiers where the harness supplies them. Codex native children can share the parent's cwd. Worktree paths identify older workers when lineage is absent. The window uses each event's timestamp where available. Events without timestamps use their session's recency. Earlier user turns can establish run-until-done authority without contributing loads, commands, or nudges to the window.
 
 ## Skill usage
 
 Count with `python3 -I ~/usr/tools/skills/usage.py loads --days 14` (`--json` for rows) before writing any ad hoc scan. The report excludes child sessions. Claude counts native `Skill` calls; Codex, Devin, Pi and Antigravity count tool reads of `skills/<name>/SKILL.md`; OpenCode counts those reads and native `skill` calls. Skill listings in prompts do not count. Explicit invocations also count. Explicit-only skills are never listed, so their numbers measure use, not firing. A low rate is expected for a narrow skill; rate alone decides nothing.
+
+`usage.py stalls` counts completed Codex turns with a continuation request and no assistant reply or tool call separately from approval nudges. The count measures the recorded turn outcome. Finding the cause requires inspecting the turn lifecycle.
 
 1. **Frame.** Name the skills in question (default: the auto-triggered ones) and the window.
 2. **Count.** Read the tool's counts against the session totals; an auto skill is listed in every parent session. Under about 20 sessions is too little for a verdict.

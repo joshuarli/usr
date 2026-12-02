@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -74,9 +75,78 @@ class UsageTest(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.home)
 
-    def run_tool(self, command: str) -> Record:
-        result = subprocess.run([sys.executable, "-I", str(TOOL), command, "--json"], env={**os.environ, "HOME": str(self.home)}, capture_output=True, text=True, check=True)
+    def run_tool(self, command: str, *args: str) -> Record:
+        result = subprocess.run([sys.executable, "-I", str(TOOL), command, *args, "--json"], env={**os.environ, "HOME": str(self.home)}, capture_output=True, text=True, check=True)
         return json.loads(result.stdout)
+
+    def test_codex_native_child_in_primary_checkout_counts_only_in_tools(self) -> None:
+        meta, call = codex("/r", {"type": "function_call", "arguments": json.dumps({
+            "cmd": "cat skills/do/SKILL.md\nfastermod -F old new --apply",
+        })})
+        meta["payload"]["parent_thread_id"] = "parent"
+        jsonl(self.home / ".codex/sessions/native-child.jsonl", meta, call)
+        loads = self.run_tool("loads")
+        self.assertEqual(loads["sessions"]["codex"], 1)
+        self.assertEqual({row["skill"]: row for row in loads["skills"]}["do"]["codex"], 0)
+        self.assertEqual(self.run_tool("tools", "fastermod")["tools"][0]["codex"], 3)
+
+    def test_codex_commands_preserve_newlines_and_quotes(self) -> None:
+        script = 'fastermod -F "old text" "new text" --apply\nsh sync check --changed'
+        jsonl(self.home / ".codex/sessions/multiline.jsonl", *codex("/r", {
+            "type": "custom_tool_call",
+            "name": "exec",
+            "input": f"const result = await tools.exec_command({{cmd: {json.dumps(script)}}})",
+        }))
+        rows = {row["tool"]: row for row in self.run_tool("tools", "fastermod", "sync")["tools"]}
+        self.assertEqual(rows["fastermod"]["flags"], {"-S": 2, "--apply": 4, "--literal": 1, "-F": 1})
+        self.assertEqual(rows["sync"]["flags"], {"--changed": 1})
+        self.assertEqual(rows["sync"]["codex"], 1)
+
+    def test_resumed_session_counts_only_recent_events(self) -> None:
+        now = datetime.now(timezone.utc)
+        old = now - timedelta(days=5)
+        old_items = [{"timestamp": old.isoformat().replace("+00:00", "Z"), **item} for item in codex(
+            "/r", codex_user("$todo"), {"type": "function_call", "arguments": json.dumps({"cmd": "fastermod -F old new"})}
+        )]
+        recent_item = {"timestamp": now.isoformat().replace("+00:00", "Z"), "type": "response_item", "payload": codex_user("$cleanup")}
+        store = self.home / ".codex/sessions"
+        jsonl(store / "resumed.jsonl", *old_items, recent_item)
+        jsonl(store / "retouched.jsonl", *old_items)
+        loads = self.run_tool("loads", "--days", "4")
+        rows = {row["skill"]: row for row in loads["skills"]}
+        self.assertEqual(loads["sessions"]["codex"], 2)
+        self.assertEqual(rows["cleanup"]["codex"], 1)
+        self.assertEqual(rows["todo"]["codex"], 0)
+        self.assertEqual(self.run_tool("tools", "fastermod", "--days", "4")["tools"][0]["codex"], 2)
+
+    def test_codex_empty_continuations_count_separately_from_stalls(self) -> None:
+        def event(kind: str, turn_id: str) -> Record:
+            return {"type": "event_msg", "payload": {"type": kind, "turn_id": turn_id}}
+
+        def response(payload: Record) -> Record:
+            return {"type": "response_item", "payload": payload}
+
+        def reply(text: str) -> Record:
+            return response({"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": text}]})
+
+        def continuation(turn_id: str, *activity: Record) -> list[Record]:
+            return [event("task_started", turn_id), response(codex_user("continue")), *activity, event("task_complete", turn_id)]
+
+        old = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+        meta, grant = codex("/r", codex_user("Don't stop until it is done."))
+        grant["timestamp"] = old
+        jsonl(self.home / ".codex/sessions/continued.jsonl", meta, grant,
+              *continuation("empty-1"),
+              *continuation("empty-2"),
+              *continuation("tool", response({"type": "function_call", "name": "exec"})),
+              event("task_started", "aborted"), response(codex_user("continue")), event("turn_aborted", "aborted"),
+              event("task_started", "incomplete"), response(codex_user("continue")),
+              *continuation("reply", reply("Waiting for your approval.")),
+              *continuation("finish", reply("Done.")))
+        report = self.run_tool("stalls", "--days", "4")
+        self.assertEqual(report["empty_continuations"], {"codex": 2})
+        stops = [stop["stop"] for stop in report["stops"] if stop["harness"] == "codex"]
+        self.assertEqual(stops, ["Waiting for your approval."])
 
     def test_loads_count_parent_sessions_and_ignore_codex_listing(self) -> None:
         report = self.run_tool("loads")
@@ -122,13 +192,13 @@ class UsageTest(unittest.TestCase):
         path = self.home / ".local/share/opencode/opencode.db"
         path.parent.mkdir(parents=True)
         with sqlite3.connect(path) as db:
-            db.executescript("create table session_v2(id text, directory text, parent_id text, time_updated integer); create table session_message(id text, session_id text, type text, seq integer, data text); create table session_part(message_id text, ordinal integer, type text, data text);")
+            db.executescript("create table session_v2(id text, directory text, parent_id text, time_updated integer); create table session_message(id text, session_id text, type text, seq integer, data text, time_created integer); create table session_part(message_id text, ordinal integer, type text, data text);")
             for sid, cwd, parent in (("main", "/repo", None), ("child", "/repo/.work/wt/a", "main")):
                 db.execute("insert into session_v2 values(?,?,?,?)", (sid, cwd, parent, 9999999999999))
                 items = [("user", {"text": "don't stop until it is done $sleep"}), ("assistant", {"content": []}), ("assistant", {"content": []}), ("user", {"text": "continue"})]
                 for i, (kind, data) in enumerate(items):
                     mid = sid + str(i)
-                    db.execute("insert into session_message values(?,?,?,?,?)", (mid, sid, kind, i, json.dumps(data)))
+                    db.execute("insert into session_message values(?,?,?,?,?,?)", (mid, sid, kind, i, json.dumps(data), 9999999999999))
                     if i == 1:
                         for j, part in enumerate([{"type": "tool", "name": "read", "state": {"input": {"path": "skills/" + ("review" if sid == "main" else "do") + "/SKILL.md"}}}, {"type": "tool", "name": "shell", "state": {"input": {"command": "fastermod --apply a b"}}}]):
                             db.execute("insert into session_part values(?,?,?,?)", (mid, j, part["type"], json.dumps(part)))
@@ -140,11 +210,11 @@ class UsageTest(unittest.TestCase):
         path = self.home / ".local/share/devin/cli/sessions.db"
         path.parent.mkdir(parents=True)
         with sqlite3.connect(path) as db:
-            db.executescript("create table sessions(id text, working_directory text, last_activity_at integer, main_chain_id integer); create table message_nodes(session_id text, node_id integer, parent_node_id integer, chat_message text);")
+            db.executescript("create table sessions(id text, working_directory text, last_activity_at integer, main_chain_id integer); create table message_nodes(session_id text, node_id integer, parent_node_id integer, chat_message text, created_at integer);")
             for sid, cwd in (("main", "/repo"), ("child", "/repo/.work/wt/a")):
                 db.execute("insert into sessions values(?,?,?,?)", (sid, cwd, 9999999999, 3))
                 messages = [{"role": "user", "content": "don't stop until it is done $sleep"}, {"role": "assistant", "content": "", "tool_calls": [{"name": "read", "arguments": {"path": "skills/" + ("review" if sid == "main" else "do") + "/SKILL.md"}}, {"name": "exec", "arguments": {"command": "fastermod --apply a b"}}]}, {"role": "assistant", "content": "Proceed?"}, {"role": "user", "content": "continue"}]
-                db.executemany("insert into message_nodes values(?,?,?,?)", [(sid, i, i - 1 if i else None, json.dumps(m)) for i, m in enumerate(messages)])
+                db.executemany("insert into message_nodes values(?,?,?,?,?)", [(sid, i, i - 1 if i else None, json.dumps(m), 9999999999) for i, m in enumerate(messages)])
         self.assert_harness("devin")
 
     def test_pi(self) -> None:
