@@ -1,0 +1,17 @@
+{
+ "total_count": 1,
+ "check_runs": [
+  {
+   "id": 143088495460,
+   "name": "check",
+   "head_sha": "179ca0c8a8fe5e263891d44b574c422854cae693",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-01T23:42:07Z",
+   "completed_at": "2026-12-01T23:42:20Z",
+   "app": {
+    "slug": "github-actions"
+   }
+  }
+ ]
+}

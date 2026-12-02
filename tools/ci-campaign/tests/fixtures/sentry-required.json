@@ -1,0 +1,22 @@
+[
+ {
+  "context": "Backend",
+  "app": "github-actions"
+ },
+ {
+  "context": "Frontend",
+  "app": "github-actions"
+ },
+ {
+  "context": "Acceptance",
+  "app": "github-actions"
+ },
+ {
+  "context": "pre-commit lint",
+  "app": "github-actions"
+ },
+ {
+  "context": "getsentry / backend",
+  "app": "getsantry"
+ }
+]
