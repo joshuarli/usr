@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import fcntl
+import os
+import re
+import secrets
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from types import FrameType
+
+PROJECT_CACHES = {"node_modules", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+LOCKFILES = (
+    "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml",
+    "yarn.lock", "bun.lock", "bun.lockb",
+)
+STAGED_CACHE = re.compile(r"\.(node_modules|mypy_cache|pytest_cache|ruff_cache)-sweep-[0-9a-f]{16}")
+
+
+def git(project: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        ["git", "-c", "core.fsmonitor=false", "-C", project, *args],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+        env={key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+    )
+
+
+def untracked(path: Path) -> bool:
+    tracked = git(path.parent, "ls-files", "-z", "--", path.name)
+    return tracked.returncode == 0 and not tracked.stdout
+
+
+def regenerable(path: Path) -> bool:
+    project = path.parent
+    if path.name == "node_modules":
+        if not (project / "package.json").is_file():
+            return False
+        if not any((project / name).is_file() for name in LOCKFILES):
+            return False
+    if git(project, "check-ignore", "-q", "--", f"{path.name}/").returncode != 0:
+        return False
+    return untracked(path)
+
+
+def receipt_path(path: Path) -> Path:
+    return path.with_name(path.name + ".pending")
+
+
+def staged_origin(path: Path, info: os.stat_result) -> Path | None:
+    match = STAGED_CACHE.fullmatch(path.name)
+    if match is None or info.st_uid != os.getuid():
+        return None
+    receipt = receipt_path(path)
+    try:
+        with os.fdopen(os.open(receipt, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+            marker = os.fstat(file.fileno())
+            if not stat.S_ISREG(marker.st_mode) or marker.st_uid != os.getuid():
+                return None
+            if file.read(128) != f"{info.st_dev}:{info.st_ino}\n".encode():
+                return None
+    except OSError:
+        return None
+    name = match.group(1)
+    return path.with_name(name if name == "node_modules" else f".{name}")
+
+
+def project_caches(home: Path, device: int) -> Iterator[tuple[Path, os.stat_result, Path | None]]:
+    for directory, names, _ in os.walk(home):
+        parent = Path(directory)
+        for name in list(names):
+            path = parent / name
+            try:
+                info = path.lstat()
+            except OSError:
+                names.remove(name)
+                continue
+            if not stat.S_ISDIR(info.st_mode) or info.st_dev != device:
+                names.remove(name)
+            elif name in PROJECT_CACHES:
+                names.remove(name)
+                yield path, info, None
+            elif name.startswith(".") or (parent == home and name == "Library"):
+                names.remove(name)
+                origin = staged_origin(path, info)
+                if origin is not None:
+                    yield path, info, origin
+
+
+def raise_walk_error(error: OSError) -> None:
+    raise error
+
+
+def stale_tree(path: Path, root_info: os.stat_result, cutoff: float) -> bool:
+    for directory, names, files in os.walk(path, onerror=raise_walk_error):
+        if ".git" in names or ".git" in files:
+            return False
+        for entry in (Path(directory), *(Path(directory) / name for name in names + files)):
+            info = entry.lstat()
+            if info.st_dev != root_info.st_dev or info.st_uid != os.getuid():
+                return False
+            if max(info.st_mtime, info.st_ctime) >= cutoff:
+                return False
+            if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)
+                    or stat.S_ISLNK(info.st_mode)):
+                return False
+    return True
+
+
+def active_directories(home: Path) -> set[Path]:
+    result = subprocess.run(
+        ["lsof", "-a", "-u", str(os.getuid()), "-F0n"],
+        stdout=subprocess.PIPE, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError("lsof could not check for open files")
+    active: set[Path] = set()
+    for field in result.stdout.split(b"\0"):
+        if field.startswith(b"n/"):
+            path = Path(os.fsdecode(field[1:]))
+            if home in path.parents:
+                active.update(path.parents)
+                active.add(path)
+    return active
+
+
+def remove_tree(path: Path, original: os.stat_result, origin: Path | None) -> None:
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise RuntimeError("this Python lacks symlink-safe directory removal")
+    current = path.lstat()
+    if ((current.st_dev, current.st_ino, current.st_ctime_ns)
+            != (original.st_dev, original.st_ino, original.st_ctime_ns)
+            or path.parent.resolve() != path.parent or not regenerable(origin or path)
+            or (origin is not None and (staged_origin(path, current) != origin or not untracked(path)))):
+        raise RuntimeError("directory changed during scan")
+    staged = path if origin else path.with_name(
+        f".{path.name.lstrip('.')}-sweep-{secrets.token_hex(8)}"
+    )
+    receipt = receipt_path(staged)
+    mask = signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGTERM))
+    try:
+        if origin is None:
+            staged.mkdir(mode=0o700)
+            try:
+                receipt_fd = os.open(receipt, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            except OSError:
+                staged.rmdir()
+                raise
+            try:
+                with os.fdopen(receipt_fd, "w") as file:
+                    file.write(f"{current.st_dev}:{current.st_ino}\n")
+                os.replace(path, staged)
+            except OSError:
+                staged.rmdir()
+                receipt.unlink()
+                raise
+        try:
+            shutil.rmtree(staged)
+            receipt.unlink()
+        except OSError as error:
+            raise RuntimeError(f"deletion incomplete at {staged}: {error}") from error
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+
+
+def sweep_projects(home: Path, device: int, cutoff: float, dry_run: bool) -> bool:
+    candidates = []
+    failed = False
+    for path, info, origin in project_caches(home, device):
+        if (origin is None and max(info.st_mtime, info.st_ctime) >= cutoff
+                or not regenerable(origin or path)
+                or (origin is not None and not untracked(path))):
+            continue
+        try:
+            if stale_tree(path, info, cutoff if origin is None else float("inf")):
+                candidates.append((path, info, origin))
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            print(f"Skip {path}: {error}", file=sys.stderr)
+            failed = True
+    if not candidates:
+        return failed
+    try:
+        active = active_directories(home)
+    except (OSError, RuntimeError) as error:
+        print(f"Skip project directories: {error}", file=sys.stderr)
+        return True
+    for path, original, origin in candidates:
+        if path.parent in active:
+            print(f"Skip active project: {path}")
+            continue
+        try:
+            if dry_run:
+                print(f"Would remove {path}")
+            else:
+                remove_tree(path, original, origin)
+                print(f"Removed {path}")
+        except (OSError, RuntimeError) as error:
+            print(f"Skip {path}: {error}", file=sys.stderr)
+            failed = True
+    return failed
+
+
+def clean_package_cache(command: list[str | Path]) -> int:
+    with subprocess.Popen(command, start_new_session=True) as process:
+        try:
+            return process.wait()
+        except KeyboardInterrupt as error:
+            try:
+                os.killpg(process.pid, error.args[0] if error.args else signal.SIGINT)
+                process.wait(timeout=3)
+            except ProcessLookupError:
+                pass
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+            raise
+
+
+def sweep_package_caches(home: Path, device: int, dry_run: bool) -> bool:
+    uv_cache = Path(os.environ.get("UV_CACHE_DIR") or
+                    Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / "uv")
+    npm_cache = home / ".npm"
+    failed = False
+    for path, description, command in (
+        (npm_cache / "_cacache", "npm cache clean", ["npm", "cache", "clean", "--force", "--logs-max=0",
+                                  "--cache", npm_cache]),
+        (uv_cache, "uv cache prune", ["uv", "--no-config", "cache", "prune", "--cache-dir", uv_cache]),
+    ):
+        try:
+            if not path.is_dir():
+                continue
+            if home not in path.parents or path.resolve() != path or path.stat().st_dev != device:
+                print(f"Skip redirected cache: {path}")
+                continue
+            if shutil.which(command[0]) is None:
+                print(f"Skip {path}: {command[0]} unavailable")
+                continue
+            if dry_run:
+                print(f"Would run {description} at {path}", flush=True)
+            else:
+                print(f"Cleaning {path}", flush=True)
+                failed |= clean_package_cache(command) != 0
+        except (OSError, RuntimeError) as error:
+            print(f"Skip {path}: {error}", file=sys.stderr)
+            failed = True
+    return failed
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Clean npm's download cache, prune uv's cache, and remove old Git-ignored "
+        "node_modules (with a lockfile), .mypy_cache, .pytest_cache and .ruff_cache under HOME. "
+        "Project discovery skips hidden directories, ~/Library and other volumes. "
+        "UV_CACHE_DIR and XDG_CACHE_HOME are honored for uv when they resolve inside HOME.",
+        epilog="Examples\n  sweep --dry-run\n  sweep\n\n"
+        "Ctrl-C stops after any directory deletion in progress (shell status 130). "
+        "Exit status: 0 completed, 1 cleanup failed, 2 invalid usage.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("-n", "--dry-run", action="store_true", help="preview without deleting")
+    parser.add_argument("--days", type=int, default=30, help="minimum age of project output (default: 30)")
+    args = parser.parse_args()
+    if args.days < 1:
+        parser.error("--days must be at least 1")
+    if os.getuid() == 0:
+        parser.error("run as your regular user")
+    home = Path.home().resolve(strict=True)
+    os.chdir(home)
+    device = home.stat().st_dev
+    home_fd = os.open(home, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            fcntl.flock(home_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"sweep: another sweep is already using {home}", file=sys.stderr)
+            return 1
+        failed = sweep_package_caches(home, device, args.dry_run)
+        print(f"Scanning {home} for stale project caches", file=sys.stderr)
+        failed |= sweep_projects(home, device, time.time() - args.days * 86400, args.dry_run)
+        return int(failed)
+    finally:
+        os.close(home_fd)
+
+
+def interrupt(signum: int, _frame: FrameType | None) -> None:
+    raise KeyboardInterrupt(signum)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGINT, interrupt)
+    signal.signal(signal.SIGTERM, interrupt)
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt as error:
+        print("Sweep interrupted. Run it again to continue.", file=sys.stderr)
+        signum = error.args[0] if error.args else signal.SIGINT
+        signal.signal(signum, signal.SIG_DFL)
+        os.kill(os.getpid(), signum)
+    except OSError as error:
+        print(f"sweep: {error}", file=sys.stderr)
+        sys.exit(1)

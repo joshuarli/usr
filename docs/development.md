@@ -38,6 +38,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | `pinact` and workflow pins | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_yaml.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_lint_rules.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_expressions.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py`, and `python3 -I dotfiles/base/.local/bin/pinact --check` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cleanup-sessions-test.py` |
+| `sweep` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sweep-test.py` |
 | `pk` process picker | `python3 -I dotfiles/pk-test.py`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
 | `spkill` safe pkill | `python3 -I dotfiles/spkill-test.py` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
