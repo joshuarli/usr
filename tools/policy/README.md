@@ -71,8 +71,9 @@ badges mark the fallback order, and tier pills mark the assignment tier.
 
 Edit the policy, run `make generate`, and review the generated diff. Session
 defaults, profile descriptions, unrelated harness settings and authored
-instructions remain outside generator ownership. Pi expert profiles back the
-first-class Pi expert bridge lane.
+instructions remain outside generator ownership. Native Pi `expert` and the
+bridge's `expert` admission plan are separate allocations. `GO_TIER_MODELS` owns
+the former; `ROOT_PLANS.expert` and the Devin bridge restriction own the latter.
 
 [`templates/pi-settings.json`](templates/pi-settings.json) is the authored source
 for Pi settings. Edit session defaults and per-profile custom settings there;

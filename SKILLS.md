@@ -61,6 +61,8 @@ Use `brainstorm` to find candidate work, `ultrareview` to find defects, `ultratr
 
 ## Maintenance
 
+For this repository's agent setup, use the repo-local [`refresh`](.agents/skills/refresh/SKILL.md) explicitly (`$refresh` in Codex or `/refresh` in a slash-command harness). It reviews current models, system cards, prompting guidance, harness compatibility, effective tier pins, and subscription economics, then implements changes already authorized in the request. A bare refresh reports recommendations. The detailed audit procedure remains [`agent-config-refresh`](.agents/skills/agent-config-refresh/SKILL.md).
+
 | Skill | Mode | Use it to |
 | --- | --- | --- |
 | `pi-update` | Explicit | Update Pi, the SDK and Pi extensions in `pi-build`, publish a verified release, then bump the `usr` pin after proving offline setup. |
