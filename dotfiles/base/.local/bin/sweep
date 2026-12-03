@@ -27,6 +27,7 @@ PROJECT_CACHES = {
     ".zig-cache": "zig-cache",
     "zig-cache": "legacy-zig-cache",
     ".parcel-cache": "parcel-cache",
+    "target": "cargo-target",
 }
 CACHE_ORIGINS = {stem: name for name, stem in PROJECT_CACHES.items()}
 LOCKFILES = (
@@ -62,6 +63,8 @@ def regenerable(path: Path) -> bool:
             return False
     if path.name == "zig-cache" and not (project / "build.zig").is_file():
         return False
+    if path.name == "target" and not (project / "Cargo.toml").is_file():
+        return False
     if git(project, "check-ignore", "-q", "--", f"{path.name}/").returncode != 0:
         return False
     return untracked(path)
@@ -90,7 +93,7 @@ def staged_origin(path: Path, info: os.stat_result) -> Path | None:
 
 def project_caches(home: Path, device: int, jobs: int) -> Iterator[Candidate]:
     ignores = "\n".join([
-        ".*", "/Library/",
+        ".*", "!.work/", "/Library/",
         *(f"!{name}/" for name in PROJECT_CACHES if name.startswith(".")),
         *(f"!.{stem}-sweep-*/" for stem in CACHE_ORIGINS),
         "",
@@ -389,8 +392,8 @@ def main() -> int:
         description="Clean npm's download cache, prune uv and Go build caches, "
         "and remove old Git-ignored project caches under HOME. "
         "Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, "
-        ".ruff_cache, .parcel-cache, .zig-cache and zig-cache (with build.zig). "
-        "Project discovery skips hidden directories, ~/Library and other volumes. "
+        ".ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). "
+        "Project discovery skips hidden directories other than .work, ~/Library and other volumes. "
         "uv and Go cache locations must resolve inside HOME. Project discovery requires fd.",
         epilog="Examples\n  sweep --dry-run\n  sweep\n\n"
         "Ctrl-C stops after any directory deletion in progress (shell status 130). "

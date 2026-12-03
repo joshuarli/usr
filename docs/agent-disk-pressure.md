@@ -37,7 +37,7 @@ Event contracts: [Codex hooks](https://learn.chatgpt.com/docs/hooks), [Claude ho
 
 ## Cleanup protocol
 
-For personal cache cleanup, run `sweep --dry-run` from any directory, then `sweep` to apply. `fd` finds project caches under your home. `--jobs` sets the search and project cleanup parallelism, and `--days` sets the age threshold for project and Go build cache entries. Go entries also respect Go's minimum retention window of five days and one hour. Run `sweep --help` for the supported caches and defaults.
+For personal cache cleanup, run `sweep --dry-run` from any directory, then `sweep` to apply. `fd` finds project caches under your home, including Cargo `target/` directories and agent worktrees under `.work/`; other hidden directories are skipped. A project cache is removed only when every entry in it is older than `--days`, so trees an active lane keeps rebuilding stay. `--jobs` sets the search and project cleanup parallelism, and `--days` sets the age threshold for project and Go build cache entries. Go entries also respect Go's minimum retention window of five days and one hour. Run `sweep --help` for the supported caches and defaults.
 
 The [`cleanup` skill](../dotfiles/base/.agents/skills/cleanup/SKILL.md) owns the bounded pass. A notification requests an assessment; it grants no permission to remove somebody else's work.
 

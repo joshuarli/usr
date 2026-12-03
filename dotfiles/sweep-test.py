@@ -13,7 +13,7 @@ SWEEP = Path(__file__).resolve().parent / "base/.local/bin/sweep"
 
 
 class SweepTest(unittest.TestCase):
-    def test_zig_caches_are_found_and_removed_in_parallel(self) -> None:
+    def test_build_caches_are_found_and_removed_in_parallel(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             tools = home / ".bin"
@@ -21,13 +21,17 @@ class SweepTest(unittest.TestCase):
             lsof = tools / "lsof"
             lsof.write_text("#!/bin/sh\nexit 0\n")
             lsof.chmod(0o755)
-            for project in (home / "project", home / ".hidden/project", home / "Library/project"):
+            caches = (".zig-cache", "zig-cache", "target")
+            for project in (home / "project", home / "repo/.work/wt/lane", home / ".hidden/project",
+                            home / "Library/project", home / "no-manifest"):
                 project.mkdir(parents=True)
                 subprocess.run(["git", "init", "-q", project], check=True)
-                (project / ".gitignore").write_text(".zig-cache/\nzig-cache/\n")
-                (project / "build.zig").touch()
-                (project / ".zig-cache").mkdir()
-                (project / "zig-cache").mkdir()
+                (project / ".gitignore").write_text(".zig-cache/\nzig-cache/\ntarget/\n")
+                if project.name != "no-manifest":
+                    (project / "build.zig").touch()
+                    (project / "Cargo.toml").touch()
+                for cache in caches if project.name != "no-manifest" else ("zig-cache", "target"):
+                    (project / cache).mkdir()
             runner = """
 import runpy, shutil, sys, threading, time
 real_time = time.time
@@ -46,10 +50,13 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             result = subprocess.run([sys.executable, "-c", runner, SWEEP, "--jobs", "2"],
                                     env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            for cache in (".zig-cache", "zig-cache"):
+            for cache in caches:
                 self.assertFalse((home / "project" / cache).exists())
+                self.assertFalse((home / "repo/.work/wt/lane" / cache).exists())
                 self.assertTrue((home / ".hidden/project" / cache).is_dir())
                 self.assertTrue((home / "Library/project" / cache).is_dir())
+            self.assertTrue((home / "no-manifest/zig-cache").is_dir())
+            self.assertTrue((home / "no-manifest/target").is_dir())
 
     @unittest.skipUnless(shutil.which("go"), "Go unavailable")
     def test_go_build_cache_only(self) -> None:
