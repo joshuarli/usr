@@ -29,7 +29,7 @@ def node_release_matches(version: str) -> bool:
 
 class NodeReleaseSelection(unittest.TestCase):
     def test_rejects_other_node_releases(self) -> None:
-        self.assertTrue(node_release_matches("26.13.1"))
+        self.assertTrue(node_release_matches(NODEJS_VERSION))
         self.assertFalse(node_release_matches("26.12.0"))
         self.assertFalse(node_release_matches("27.0.0"))
 
