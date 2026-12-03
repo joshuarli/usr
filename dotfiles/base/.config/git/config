@@ -82,9 +82,6 @@
     allowPackReuse = multi
     writeBitmapLookupTable = true
 
-[repack]
-    writeBitmaps = true
-
 [checkout]
     workers = 0
 
