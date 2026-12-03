@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 /Users/josh/.config/devin/hooks/pi-bridge-guard.py",
+            "command": "python3 \"$HOME/.config/devin/hooks/pi-bridge-guard.py\"",
             "timeout": 5
           }
         ]

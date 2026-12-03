@@ -59,7 +59,7 @@ screen_reader_detection_done = true
 
 [tui.model_availability_nux]
 gpt-6-astra = 4
-"gpt-6.1-sol" = 3
+"gpt-6.1-sol" = 4
 "gpt-6.2-sol" = 4
 
 [model_providers.openrouter]
@@ -284,6 +284,9 @@ trust_level = "trusted"
 [projects."/Users/josh/repos/tf"]
 trust_level = "trusted"
 
+[projects."/home/josh/repos/laputa-systems/manganese"]
+trust_level = "trusted"
+
 [[hooks.SessionStart]]
 
 [[hooks.SessionStart.hooks]]
@@ -353,6 +356,21 @@ trusted_hash = "sha256:de2123e185986d071fbd8e37fc599873fae2cb8dc612fc027d2ce5336
 
 [hooks.state."/Users/josh/.codex/config.toml:post_tool_use:1:0"]
 trusted_hash = "sha256:9e356b83f1200356892231eedaaf31b3dda3a7666b7cd22f16f4929e4aa1239c"
+
+[hooks.state."/home/josh/.codex/config.toml:post_tool_use:0:0"]
+trusted_hash = "sha256:879bf979065acd4c39c88cb0ba5528fdf46e830681fdd6f3a5bfebf65125ae9b"
+
+[hooks.state."/home/josh/.codex/config.toml:post_tool_use:1:0"]
+trusted_hash = "sha256:9e356b83f1200356892231eedaaf31b3dda3a7666b7cd22f16f4929e4aa1239c"
+
+[hooks.state."/home/josh/.codex/config.toml:session_start:0:0"]
+trusted_hash = "sha256:4aeeadc7be8a7a6004290c2fd1a324665b307ca52cb3aa034c47d75b7aa985a8"
+
+[hooks.state."/home/josh/.codex/config.toml:session_start:1:0"]
+trusted_hash = "sha256:de2123e185986d071fbd8e37fc599873fae2cb8dc612fc027d2ce5336871fb89"
+
+[hooks.state."/home/josh/.codex/config.toml:subagent_start:0:0"]
+trusted_hash = "sha256:6addc2b76b0d03f8ccae0e34a8ed110d828d280eddb43ac59c326ad281a72602"
 
 [desktop]
 followUpQueueMode = "steer"
