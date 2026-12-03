@@ -204,6 +204,40 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             for name in ("active", "tracked", "unlocked", "nested-repo", "linked"):
                 self.assertTrue((home / name / "node_modules/file").is_file())
 
+    @unittest.skipUnless(sys.platform == "darwin" and os.access("/usr/sbin/lsof", os.X_OK),
+                         "macOS system lsof unavailable")
+    def test_project_cleanup_finds_system_lsof_off_path(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            tools = home / ".bin"
+            tools.mkdir()
+            for command in ("fd", "git"):
+                source = shutil.which(command)
+                if source is None:
+                    self.fail(f"{command} unavailable")
+                (tools / command).symlink_to(source)
+            project = home / "project"
+            project.mkdir()
+            subprocess.run(["git", "init", "-q", project], check=True)
+            (project / ".gitignore").write_text("node_modules/\n")
+            (project / "package.json").write_text("{}")
+            (project / "package-lock.json").write_text("{}")
+            modules = project / "node_modules"
+            modules.mkdir()
+            (modules / "file").write_text("dependency")
+            runner = """
+import runpy, sys, time
+real_time = time.time
+time.time = lambda: real_time() + 8 * 86400
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+            env = dict(os.environ, HOME=str(home), PATH=f"{tools}:/usr/bin:/bin", GOCACHE="off")
+            result = subprocess.run([sys.executable, "-c", runner, SWEEP],
+                                    env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(modules.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

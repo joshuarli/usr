@@ -142,9 +142,19 @@ def stale_tree(path: Path, root_info: os.stat_result, cutoff: float) -> bool:
     return True
 
 
+def lsof_command() -> str:
+    command = shutil.which("lsof")
+    if command is not None:
+        return command
+    for command in ("/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof", "/bin/lsof"):
+        if os.access(command, os.X_OK):
+            return command
+    raise RuntimeError("lsof unavailable")
+
+
 def active_directories(home: Path) -> set[Path]:
     result = subprocess.run(
-        ["lsof", "-a", "-u", str(os.getuid()), "-F0n"],
+        [lsof_command(), "-a", "-u", str(os.getuid()), "-F0n"],
         stdout=subprocess.PIPE, check=False,
     )
     if result.returncode != 0:
