@@ -331,6 +331,56 @@ class CatalogPinFixTests(unittest.TestCase):
             temp.cleanup()
 
 
+class ToolchainPinTests(unittest.TestCase):
+    def test_dtolnay_upgrade_preserves_channel_input(self) -> None:
+        catalog = CATALOG + '["dtolnay/rust-toolchain"]\nchannel = "v1"\nversion = "v1"\nsha = "683b588c487a69d01f6c6ddf40f036ff682cc2c8"\n'
+        steps = """      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+"""
+        temp = write_tree({"w.yml": BASE.format(steps=steps), "cat.toml": catalog})
+        try:
+            root = Path(temp.name)
+            code, _, err = run_fix(["--catalog", str(root / "cat.toml"), "--upgrade", str(root / "w.yml")])
+            self.assertEqual(code, 0, err)
+            text = (root / "w.yml").read_text()
+            self.assertIn("uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8", text)
+            self.assertIn("          toolchain: stable\n", text)
+            self.assertIn("          components: clippy\n", text)
+        finally:
+            temp.cleanup()
+
+    def test_dtolnay_upgrade_adds_with_block(self) -> None:
+        catalog = CATALOG + '["dtolnay/rust-toolchain"]\nchannel = "v1"\nversion = "v1"\nsha = "683b588c487a69d01f6c6ddf40f036ff682cc2c8"\n'
+        steps = "      - uses: dtolnay/rust-toolchain@nightly\n"
+        temp = write_tree({"w.yml": BASE.format(steps=steps), "cat.toml": catalog})
+        try:
+            root = Path(temp.name)
+            code, _, err = run_fix(["--catalog", str(root / "cat.toml"), "--upgrade", str(root / "w.yml")])
+            self.assertEqual(code, 0, err)
+            text = (root / "w.yml").read_text()
+            self.assertIn("        with:\n          toolchain: nightly\n", text)
+        finally:
+            temp.cleanup()
+
+    def test_dtolnay_upgrade_does_not_duplicate_toolchain(self) -> None:
+        catalog = CATALOG + '["dtolnay/rust-toolchain"]\nchannel = "v1"\nversion = "v1"\nsha = "683b588c487a69d01f6c6ddf40f036ff682cc2c8"\n'
+        steps = """      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: clippy
+"""
+        temp = write_tree({"w.yml": BASE.format(steps=steps), "cat.toml": catalog})
+        try:
+            root = Path(temp.name)
+            code, _, err = run_fix(["--catalog", str(root / "cat.toml"), "--upgrade", str(root / "w.yml")])
+            self.assertEqual(code, 0, err)
+            text = (root / "w.yml").read_text()
+            self.assertEqual(text.count("toolchain:"), 1)
+        finally:
+            temp.cleanup()
+
+
 class CatalogValidationTests(unittest.TestCase):
     def test_repomod_catalog_table_shape(self) -> None:
         catalog = (

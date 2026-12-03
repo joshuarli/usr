@@ -136,6 +136,42 @@ def _has_alias(doc: SourceDocument) -> bool:
     return bool(re.search(r"(?m)^\s*\w.*&[\w-]+\s*$|<<\s*:\s*\*", text))
 
 
+def _toolchain_channel_insertion(lines: list[bytes], use: pinning.Use, line_starts: list[int]) -> Edit | None:
+    if use.repo.lower() != "dtolnay/rust-toolchain" or use.ref not in {"stable", "beta", "nightly"}:
+        return None
+    body = lines[use.index].decode("utf-8")
+    newline = "\r\n" if body.endswith("\r\n") else "\n"
+    match = re.match(r"([ \t]*)-[ \t]+", body)
+    if match is None or not body.endswith(("\n", "\r")):
+        return None
+    key_indent = " " * (len(match.group(1)) + 2)
+    child_indent = key_indent + "  "
+    with_index = None
+    has_toolchain = False
+    index = use.index + 1
+    while index < len(lines):
+        text = lines[index].decode("utf-8")
+        if re.fullmatch(re.escape(key_indent) + r"with:[ \t]*(?:#.*)?(?:\r\n|\n)?", text):
+            with_index = index
+        elif text.startswith(child_indent + "toolchain:"):
+            has_toolchain = True
+        elif text.startswith(key_indent) and not text.startswith(child_indent) and text.strip():
+            break
+        if re.match(r"[ \t]*-[ \t]+", text) and not text.startswith(key_indent):
+            break
+        index += 1
+    if has_toolchain:
+        return None
+    if with_index is not None:
+        insert_after = with_index
+        insertion = f"{child_indent}toolchain: {use.ref}{newline}"
+    else:
+        insert_after = use.index
+        insertion = f"{key_indent}with:{newline}{child_indent}toolchain: {use.ref}{newline}"
+    position = line_starts[insert_after] + len(lines[insert_after])
+    return Edit(position, position, b"", insertion.encode("utf-8"), "unpinned-uses")
+
+
 def plan_pin_edits(doc: SourceDocument, source: bytes,
                     entries: dict | None,
                     resolved: dict[tuple[str, str], str] | None,
@@ -217,6 +253,9 @@ def plan_pin_edits(doc: SourceDocument, source: bytes,
         if entries is not None and upgrade and SHA.fullmatch(use.ref):
             rule = "unapproved-pin"
         edits.append(Edit(start, end, expected, replacement, rule))
+        insertion = _toolchain_channel_insertion(lines, use, line_starts)
+        if insertion is not None:
+            edits.append(insertion)
     return edits, notes
 
 
