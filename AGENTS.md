@@ -54,7 +54,7 @@ Private GitHub repos can run Actions on GitHub Free within the account’s inclu
 
 Test tiers are local unit and CLI fixture tests, subprocess integration tests, and a separate Alpine VM journey.
 
-Run with `TMPDIR="$PWD/.work/tmp"`, Python 3.11+, and pinned Node 26.13.1 for the offline bridge fixture.
+Run with `TMPDIR="$PWD/.work/tmp"`, Python 3.11+, and pinned Node 26.14.0 for the offline bridge fixture.
 - `make test`: cache-empty 230s, warm 265s and 283s; `make lint`: 12s. Busy-host observations, not performance gates. The Pi offline SDK check isolates coordinator role markers from the invoking worker.
 - `sync` CLI, links and ownership formats: `tools/sync/test_main.py`, `test_links.py`, `test_integration.py`, `test_uninstall.py`.
 - `sync` installers and archives: `tools/sync/test_installer.py`, `test_ffmpeg_runtime.py`; agent-mail MCP registration and Intercom retirement: `tools/sync/test_mail_mcp.py`.
