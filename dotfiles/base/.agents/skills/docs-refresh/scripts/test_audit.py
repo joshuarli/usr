@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,7 @@ class AuditTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name) / "repo"
         self.root.mkdir()
+        self.env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
         self.git("init", "-q")
         self.git("config", "user.name", "Audit Fixture")
         self.git("config", "user.email", "audit@example.invalid")
@@ -32,8 +34,9 @@ class AuditTests(unittest.TestCase):
         self.write("main.py", "print('ok')\n")
         self.base = self.save()
 
-    def git(self, *args: str) -> str:
-        result = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, check=True)
+    def git(self, *args: str, data: bytes | None = None) -> str:
+        result = subprocess.run(["git", "-C", str(self.root), *args], env=self.env,
+                                input=data, capture_output=True, check=True)
         return result.stdout.decode().strip()
 
     def write(self, path: str, data: str | bytes) -> None:
@@ -46,8 +49,10 @@ class AuditTests(unittest.TestCase):
         self.git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "fixture")
         return self.git("rev-parse", "HEAD")
 
-    def run_tool(self, *args: str, status: int = 0) -> dict[str, Any]:
-        result = subprocess.run([sys.executable, "-I", str(TOOL), *args, "--root", str(self.root)], capture_output=True, text=True)
+    def run_tool(self, *args: str, status: int = 0, root: Path | None = None,
+                 env: dict[str, str] | None = None) -> dict[str, Any]:
+        result = subprocess.run([sys.executable, "-I", str(TOOL), *args, "--root", str(root or self.root)],
+                                env={**self.env, **(env or {})}, capture_output=True, text=True)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         return json.loads(result.stdout if result.stdout else result.stderr)
 
@@ -104,10 +109,13 @@ class AuditTests(unittest.TestCase):
         self.assertIsNone(rows["docs/secret.md"]["bytes"])
 
     def test_text_additions_deletions_and_whitespace_names_are_allowed(self) -> None:
+        self.write("old-docs/guide.md", "Old guide.\n")
+        self.base = self.save()
         (self.root / "AGENTS.md").unlink()
+        (self.root / "old-docs/guide.md").unlink()
         self.write("docs/space tab\tnewline\n.md", "Only domain judgment.\n")
         self.save()
-        result = self.compare("AGENTS.md", "docs/space tab\tnewline\n.md")
+        result = self.compare("AGENTS.md", "old-docs/guide.md", "docs/space tab\tnewline\n.md")
         self.assertTrue(result["text_only"])
         self.assertEqual({d["status"] for d in result["differences"]}, {"added", "deleted"})
 
@@ -155,6 +163,77 @@ class AuditTests(unittest.TestCase):
         self.git("tag", "conflict")
         self.git("branch", "conflict")
         self.run_tool("compare", "--base", "conflict", "--candidate", "HEAD", status=2)
+
+    def test_git_environment_cannot_redirect_the_requested_repository(self) -> None:
+        decoy = Path(self.tmp.name) / "decoy"
+        shutil.copytree(self.root, decoy)
+        self.write("AGENTS.md", "Requested worktree.\n")
+        self.write("main.py", "print('changed source')\n")
+        candidate = self.save()
+        injected_config = Path(self.tmp.name) / "injected.gitconfig"
+        injected_config.write_text(f"[core]\n\tworktree = {decoy}\n")
+        contexts = [
+            {"GIT_DIR": str(decoy / ".git")},
+            {"GIT_WORK_TREE": str(decoy)},
+            {"GIT_COMMON_DIR": str(decoy / ".git")},
+            {"GIT_DIR": str(decoy / ".git"), "GIT_WORK_TREE": str(decoy)},
+            {"GIT_OBJECT_DIRECTORY": str(decoy / ".git/objects")},
+            {"GIT_NAMESPACE": "decoy"},
+            {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.worktree", "GIT_CONFIG_VALUE_0": str(decoy)},
+            {"GIT_CONFIG_PARAMETERS": f"'core.worktree={decoy}'"},
+            {"GIT_CONFIG": str(injected_config)},
+            {"GIT_CONFIG_GLOBAL": str(injected_config)},
+            {"GIT_CONFIG_SYSTEM": str(injected_config)},
+        ]
+        for context in contexts:
+            with self.subTest(context=context):
+                result = self.run_tool("compare", "--base", self.base, "--candidate", "HEAD", "--allow", "AGENTS.md",
+                                       env=context, status=1)
+                self.assertFalse(result["text_only"])
+                self.assertEqual(result["candidate"], candidate)
+                self.assertIn("main.py", [row["path"] for row in result["differences"]])
+                rows = self.run_tool("inventory", env=context)["files"]
+                self.assertEqual([row["path"] for row in rows], ["AGENTS.md"])
+                self.assertEqual(rows[0]["sha256"], hashlib.sha256(b"Requested worktree.\n").hexdigest())
+
+    def test_inventory_ignores_an_inherited_alternate_index(self) -> None:
+        result = self.run_tool("inventory", env={"GIT_INDEX_FILE": str(Path(self.tmp.name) / "missing-index")})
+        self.assertEqual([row["path"] for row in result["files"]], ["AGENTS.md"])
+        self.assertEqual(result["errors"], 0)
+
+    def test_compare_ignores_an_inherited_alternate_object_store(self) -> None:
+        decoy = Path(self.tmp.name) / "decoy"
+        shutil.copytree(self.root, decoy)
+        (decoy / "AGENTS.md").write_text("Decoy instructions.\n")
+        self.git("-C", str(decoy), "add", "AGENTS.md")
+        self.git("-C", str(decoy), "-c", "core.hooksPath=/dev/null", "commit", "-qm", "decoy")
+        candidate = self.git("-C", str(decoy), "rev-parse", "HEAD")
+        self.run_tool("compare", "--base", self.base, "--candidate", candidate, "--allow", "AGENTS.md", status=2,
+                      env={"GIT_ALTERNATE_OBJECT_DIRECTORIES": str(decoy / ".git/objects")})
+
+    def test_linked_worktree_discovery_still_works(self) -> None:
+        linked = Path(self.tmp.name) / "linked"
+        self.git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(linked), self.base)
+        self.assertTrue((linked / ".git").is_file())
+        self.assertEqual([row["path"] for row in self.run_tool("inventory", root=linked)["files"]], ["AGENTS.md"])
+        result = self.run_tool("compare", "--base", self.base, "--candidate", "HEAD", root=linked)
+        self.assertTrue(result["text_only"])
+        self.assertEqual(result["candidate"], self.base)
+
+    def test_empty_subtree_additions_and_deletions_are_rejected(self) -> None:
+        empty = self.git("mktree", data=b"")
+        nested = self.git("mktree", data=f"040000 tree {empty}\tempty\n".encode())
+        original = self.git("ls-tree", self.base)
+        for path, tree_oid in (("extra", empty), ("extra/empty", nested)):
+            with self.subTest(path=path):
+                tree_oid = self.git("mktree", data=f"{original}\n040000 tree {tree_oid}\textra\n".encode())
+                candidate = self.git("commit-tree", tree_oid, "-p", self.base, "-m", "empty subtree")
+                for base, changed, status in ((self.base, candidate, "added"), (candidate, self.base, "deleted")):
+                    result = self.run_tool("compare", "--base", base, "--candidate", changed, status=1)
+                    self.assertFalse(result["text_only"])
+                    self.assertEqual([row["path"] for row in result["differences"]], [path])
+                    self.assertEqual(result["differences"][0]["status"], status)
+                    self.assertIn("outside text allowlist", result["differences"][0]["violations"])
 
 
 if __name__ == "__main__":

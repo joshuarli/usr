@@ -30,7 +30,7 @@ Classify each substantive claim by file and section or line range in an audit le
 | Mechanically enforceable | Name the existing or proposed type, API, lint, compiler check, or test and a violating case. Implement and prove the protection before deleting its prose. |
 | Irreducible judgment | State the decision the code cannot make. Reduce it to a concise candidate and evaluate its retention. |
 
-Split mixed claims. Keep unresolved constraints visible until enforcement or obsolescence is proven. File-level labels are insufficient. Store the ledger and evidence outside normal agent routing.
+Split mixed claims. Distinguish required constraints from discretionary advice in the ledger before the eval. Keep unresolved requirements visible until enforcement or obsolescence is proven. File-level labels are insufficient. Store the ledger and evidence outside normal agent routing.
 
 ## Enforce and prune
 
@@ -61,6 +61,6 @@ Audit injected context and actual file access. Grade anonymized diffs and built 
 - Preserve changelogs, ADRs, and release records; mark superseded records rather than rewriting history. Edit generated text at its source. Assign one writer per file.
 - Run one `mdtool check PATH...` for the changed scope, with `--untracked` for drafts. Use `mdtool anchors FILE...` when needed. Without it, inspect links and headings with `rg`, resolve backticked paths, search each changed doc path for consumers, and check README and AGENTS.md routing. Run the repo's affected doctests and checks too.
 
-**The test:** docs are accurate and reachable, each deleted constraint is obsolete or demonstrably enforced, and each empirical retention decision follows a valid preregistered eval. Unfinished enforcement or evaluation remains explicit.
+**The test:** docs are accurate and reachable, deleted requirements are obsolete or demonstrably enforced, and discretionary advice follows the locked eval rule. The final text matches the validated bundle or is explicitly unevaluated. Unfinished enforcement or retention remains explicit.
 
 **Report:** per-file inventory and claim ledger; bytes and lines before/after; executable replacements and negative-case evidence; files changed, moved, or removed; tickets closed or narrowed; the ablation scorecard, exposure audit, prune decisions, and limitations; unresolved claims and code defects. Distinguish maintenance complete from evaluation complete.

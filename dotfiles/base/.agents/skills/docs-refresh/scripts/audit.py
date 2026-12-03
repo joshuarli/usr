@@ -15,12 +15,18 @@ PROSE_SUFFIXES = {".md", ".markdown", ".mdx", ".rst", ".rest", ".adoc", ".asciid
 CONTEXT_DIRS = {"agents", "skills", "rules", "clinerules", "agentrules", "instructions", "prompts", "commands", "standards", "docs"}
 CONTEXT_SUFFIXES = {"", ".yaml", ".yml", ".json", ".toml", ".xml"}
 CONTEXT_NAMES = {"agents", "claude", "gemini", "readme", "contributing", ".cursorrules", ".windsurfrules", ".clinerules", ".roomodes", "llms.txt", "llms-full.txt"}
+GIT_CONTEXT_ENV = {"GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE",
+                   "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX",
+                   "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE",
+                   "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"}
 Entry = tuple[str, str, str]
 
 
 def git(root: Path, *args: str) -> bytes:
+    env = {name: value for name, value in os.environ.items()
+           if name not in GIT_CONTEXT_ENV and name != "GIT_CONFIG" and not name.startswith("GIT_CONFIG_")}
     result = subprocess.run(["git", "--no-replace-objects", "-C", str(root), *args],
-                            env={**os.environ, "LC_ALL": "C"}, capture_output=True, timeout=60)
+                            env={**env, "LC_ALL": "C"}, capture_output=True, timeout=60)
     if result.returncode or b"ambiguous" in result.stderr:
         raise ValueError(result.stderr.decode("utf-8", "replace").strip() or "Git command failed")
     return result.stdout
@@ -108,13 +114,14 @@ def commit(root: Path, revision: str) -> str:
 
 
 def tree(root: Path, revision: str) -> dict[str, Entry]:
-    entries = {}
-    for record in git(root, "ls-tree", "-r", "-z", "--full-tree", revision).split(b"\0"):
+    entries: dict[str, Entry] = {}
+    for record in git(root, "ls-tree", "-r", "-t", "-z", "--full-tree", revision).split(b"\0"):
         if record:
             header, path = record.split(b"\t", 1)
             mode, object_type, oid = header.decode("ascii").split()
             entries[os.fsdecode(path)] = (mode, object_type, oid)
-    return entries
+    nonempty_trees = {str(PurePosixPath(path).parent) for path in entries}
+    return {path: entry for path, entry in entries.items() if entry[1] != "tree" or path not in nonempty_trees}
 
 
 def compare(root: Path, base: str, candidate: str, allow: list[str]) -> tuple[dict[str, object], int]:

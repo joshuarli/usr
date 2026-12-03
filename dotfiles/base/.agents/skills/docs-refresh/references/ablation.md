@@ -7,12 +7,12 @@ Use this procedure when a refresh retains or removes agent instructions, rules, 
 1. Save the pre-refresh text, per-file byte inventory, and claim ledger. Finish executable enforcement first and commit one common code baseline. Use the same implementation, tests, skill scripts, build inputs, dependencies, and tools in all conditions.
 2. Select one or two representative unfinished real repository tasks. Include an ordinary change and, when possible, a task that stresses a claimed domain constraint. Define observable acceptance criteria, automated probes, stress cases, and anchored judge criteria. Do not score instruction obedience or verbosity.
 3. Preregister the exact task prompts, rubric, score scale, task weights, hard correctness gates, comparison order, numeric prune threshold, and failure policy. Freeze the solver model/version/reasoning settings, harness version, tool access, resource limits, judge model/settings, and randomization seed. Use three replicates per task per condition: nine runs for one task, eighteen for two.
-4. Store the plan, rubric, probes, text manifests, condition commits, and their hashes in retained evidence before any solver run. Keep grading inputs and condition mappings outside solver snapshots. Keep raw transcripts and results outside the target's instruction routing. If any frozen input changes, start a new experiment; do not pool old scores.
+4. Store the plan, claim ledger, rubric, probes, text manifests, condition commits, and their hashes in retained evidence before any solver run. Freeze required/enforceable versus discretionary claim status too; do not invent exemptions after seeing results. Keep grading inputs and condition mappings outside solver snapshots. Keep raw transcripts and results outside the target's instruction routing. If any frozen input changes, start a new experiment; do not pool old scores.
 
 Choose the decision rule now. This default can be replaced only before running:
 
 - Score each task on a fixed 0–10 scale. Use the median of its three valid replicates, then the equally weighted mean of those task medians.
-- A condition with any hard correctness-gate failure is ineligible for retention. Task failures still count in the declared score; they are not infrastructure exclusions.
+- A condition with any hard correctness-gate failure is ineligible for selection. Task failures still count in the declared score; they are not infrastructure exclusions.
 - Start with no incumbent and consider eligible C, B, then A. The first eligible condition becomes the incumbent. A larger condition replaces it only if its aggregate improves by at least 2.0 points and no task median falls. If none is eligible, make no eval-based pruning decision.
 - Preregister that C has the fewest text bytes, B is next, and A is largest. Report both available bytes and observed exposure. If two conditions are identical, record that fact; do not count them as independent evidence.
 - Allow at most one replacement for a documented infrastructure-invalid slot, using the same settings and condition. Retain both attempts. Stop at the fixed matrix; do not rerun a poor valid result or extend sampling until a preferred set wins. Any missing valid slot makes the decision incomplete.
@@ -81,9 +81,11 @@ Publish an auditable scorecard with:
 - Every task/condition/replicate score, automated probe results, hard failures, task medians, aggregate, and spread.
 - Invalid and replacement attempts, exposure/leak verdicts, solver and judge identities, and the locked plan hash.
 - Available and exposed text bytes, never-opened and never-exposed paths, wall time and token/cost data when measured. Mark unavailable measurements as unknown.
-- The exact prune-rule calculation, selected text bundle, removed paths or claims, and unresolved constraints.
+- The exact prune-rule calculation, experimental winner, final retention status, removed paths or claims, and unresolved constraints.
 
-Delete agent-only text rejected by the rule, update routing and generators, and rerun affected checks. Preserve independently needed human docs, legal text, and executable resources while removing their unnecessary agent injection. Make recurring failure modes executable on a new common baseline before another experiment.
+Check whether the exact winning bundle satisfies the preregistered claim obligations before applying it. An A win cannot restore prose already required to be deleted after enforcement. A C win cannot delete an unresolved required constraint. If either conflict occurs, report the unchanged experimental winner and final retention as incomplete. Do not fall back to another condition, splice bundles, or call the maintained tree validated. Preregister a new comparison of the actual proposed final bundle and keep its scores separate.
+
+When the winning bundle can be applied, delete its rejected agent-only text, update routing and generators, and rerun affected checks. Preserve independently needed human docs, legal text, and executable resources while removing their unnecessary agent injection. Make recurring failure modes executable on a new common baseline before another experiment.
 
 Describe extra text as helpful or harmful for the tested bundle and tasks. Bundle-level A/B/C results cannot identify which individual paragraph caused a difference. A never-opened file alone is not proof that its contents are useless. Use a targeted ablation before attributing a result to one skill. Retained text earns provisional support for this workload and harness; future model or task changes may justify another eval.
 
