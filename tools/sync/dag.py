@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from graphlib import CycleError, TopologicalSorter
-import os
-from typing import Callable, Literal
+from typing import Literal
 
 
 def default_jobs() -> int:
@@ -55,7 +56,7 @@ class Graph:
         except CycleError as exc:
             raise GraphError(f"task dependency cycle: {exc.args[1]}") from exc
 
-    def select(self, targets: list[str]) -> "Graph":
+    def select(self, targets: list[str]) -> Graph:
         selected: set[str] = set()
 
         def visit(name: str) -> None:
@@ -79,7 +80,7 @@ class Graph:
         tasks = self.order()
         with ThreadPoolExecutor(max_workers=min(len(tasks), default_jobs()) or 1) as pool:
             probes = list(pool.map(lambda task: task.probe(), tasks))
-        return list(zip(tasks, probes))
+        return list(zip(tasks, probes))  # noqa: B905 -- zip(strict=...) requires Python 3.10
 
     def _priority(self) -> dict[str, int]:
         dependents: dict[str, list[str]] = {name: [] for name in self.tasks}

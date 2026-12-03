@@ -137,6 +137,18 @@ class Installer:
             self.assertEqual(zig["state"], "apply")
             self.assertIn("zig", zig["detail"])
 
+    def test_cold_offline_plan_doctor_and_links(self):
+        self._script("dotfiles/doctor", "#!/bin/sh\nexit 0\n")
+        self._script("bin/curl", "#!/bin/sh\ntouch \"$HOME/network-attempt\"\nexit 1\n")
+        source = self.root / "dotfiles/base/cold-start"
+        source.write_text("ready")
+        self.run_sync("plan")
+        self.run_sync("doctor", success=False)
+        self.run_sync("links")
+        self.assertEqual((self.root / "home/cold-start").read_text(), "ready")
+        self.assertFalse((self.root / "home/network-attempt").exists())
+        self.assertFalse((self.root / "home/.local/share/buildlib").exists())
+
     def test_links_plan_and_apply_without_sym_shell(self):
         source = self.root / "dotfiles/base/.config/app.conf"
         source.parent.mkdir(parents=True, exist_ok=True)
