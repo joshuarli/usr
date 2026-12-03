@@ -374,11 +374,19 @@ def resolve_doc(file, path, exists):
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)((?:(?!\n[ \t]*\n)[\s\S])+?)(?<!`)\1(?!`)")
 
 
-def visible_lines(text):
+def visible_lines(text, *, footnotes=False):
     lines = text.splitlines()
     out, fence = [], None
+    in_footnote = False
     for line in lines:
-        m = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
+        if footnotes and fence is None and re.match(r"^ {0,3}\[\^[^]\n]+\]:", line):
+            in_footnote = True
+        elif in_footnote and line.startswith("    "):
+            pass
+        elif line.strip() and fence is None:
+            in_footnote = False
+        scan_line = line[4:] if in_footnote and line.startswith("    ") else line
+        m = re.match(r"^\s{0,3}(`{3,}|~{3,})", scan_line)
         if m:
             token = m.group(1)
             if fence is None:
@@ -388,7 +396,7 @@ def visible_lines(text):
             out.append("")
         elif fence:
             out.append("")
-        elif line.startswith(("    ","\t")):
+        elif scan_line.startswith(("    ","\t")):
             out.append("")
         else:
             out.append(line)
@@ -879,14 +887,14 @@ def link_findings(root, files, content, tracked=None):
         if rst(file):
             out.extend(rst_link_findings(root, file, text, all_files, file_case, content))
             continue
-        lines, clean = visible_lines(text)
+        lines, clean = visible_lines(text, footnotes=True)
         defs = {}
         refs_used = Counter()
         def label_key(value):
             return " ".join(value.split()).casefold()
         definitions = {}
         for n, line in enumerate(clean, 1):
-            d = re.match(r"^\s{0,3}\[([^]]+)\]:(?:\s*(?:<([^>]+)>|(\S+)))?", line)
+            d = re.match(r"^\s{0,3}\[(?!\^)([^]]+)\]:(?:\s*(?:<([^>]+)>|(\S+)))?", line)
             if not d: continue
             dest = d.group(2) or d.group(3)
             if not dest and n < len(lines) and lines[n].strip():
@@ -2288,6 +2296,20 @@ class MdtoolTests(unittest.TestCase):
             self.assertEqual([(f.code,f.line,f.target) for f in found],
                              [("L001",1,"before.md"),("L001",2,"after.md"),
                               ("L001",4,"real.md"),("L001",6,"last.md")])
+
+    def test_footnotes_do_not_define_link_references(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+            root=Path(td)
+            source=("Footnote[^1] and [reference][ref] and [bad](bad.md).\n\n"
+                    "[^1]: This is a footnote with [inline](inline.md).\n"
+                    "    More [continued](continued.md) and `[code](code.md)`.\n"
+                    "    ```\n    [example](example.md)\n    ```\n\n"
+                    "[ref]: ref.md\n")
+            found=link_findings(root,["index.md"],{"index.md":source})
+            self.assertEqual([(f.code,f.line,f.target) for f in found],
+                             [("L001",1,"bad.md"),("L001",1,"ref.md"),
+                              ("L001",3,"inline.md"),("L001",4,"continued.md"),
+                              ("L001",9,"ref.md")])
 
     def test_symlink_escape_is_never_opened(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td, tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as outside:
