@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests for the global pre-push hook: it refuses without a terminal and otherwise defers to the repository's own hook.
+# Tests for the global pre-push hook: it defers to the repository's own hook with or without a terminal.
 
 hook="${PWD}/base/.config/git/hooks/pre-push"
 nfailed=0
@@ -28,8 +28,9 @@ expect () {
 }
 
 mkdir -p "${PWD}/../.work/tmp"
-expect 1 'a push without a terminal is refused' no none
-expect 1 'the repository hook cannot override the refusal' no 0
+expect 0 'a push without a terminal is allowed' no none
+expect 0 'a push without a terminal defers to a passing repository hook' no 0
+expect 3 'a push without a terminal defers to a failing repository hook' no 3
 expect 0 'a terminal push with no repository hook is allowed' yes none
 expect 0 'a terminal push defers to a passing repository hook' yes 0
 expect 3 'a terminal push defers to a failing repository hook' yes 3
