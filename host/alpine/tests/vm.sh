@@ -177,6 +177,9 @@ poweroff
 say 'provisioning'
 boot
 login
+# shellcheck disable=SC2016
+must 'awk '\''$2 == "/" && $3 == "xfs" { found = 1 } END { exit !found }'\'' /proc/mounts'
+must "layout=\$(blkid) && printf '%s\n' \"\$layout\" && case \"\$layout\" in *'TYPE=\"ext4\"'*) false ;; esac"
 must 'mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share'
 must 'apk add -q git python3' 600
 must "su josh -c 'cd ~ && git clone -q /media/share/usr.bundle usr && git -C usr remote set-url origin https://github.com/joshuarli/usr'"
@@ -265,6 +268,8 @@ must 'USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh' 120
 
 say 'graphical session'
 diagnose='ps -o user,tty,args | grep -v "\\["; tail -20 /run/user/1000/dwl.log'
+# Alpine's guest kernel can leave the emulated USB keyboard unbound at boot.
+must 'modprobe usbhid && modprobe hid_generic'
 tty1_prompt 'login:'
 type_tty1 josh
 tty1_prompt 'Password:'
@@ -282,6 +287,6 @@ must '! pidof Xwayland >/dev/null'
 
 say 'session recovery'
 must 'kill $(pidof dwl)'
-poll '! pidof dwl >/dev/null && ps -o user,tty,args | grep -q "^josh *4,1 *-sh"'
+poll '! pidof dwl >/dev/null && ps -o user,tty,args | grep -q "^josh *4,1 */home/josh/[.]local/bin/ish$"'
 poweroff
 say PASS
