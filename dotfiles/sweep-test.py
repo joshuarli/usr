@@ -35,7 +35,7 @@ class SweepTest(unittest.TestCase):
             runner = """
 import runpy, shutil, sys, threading, time
 real_time = time.time
-time.time = lambda: real_time() + 31 * 86400
+time.time = lambda: real_time() + 8 * 86400
 original_remove = shutil.rmtree
 both_deleting = threading.Barrier(2, timeout=5)
 def remove_together(path):

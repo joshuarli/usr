@@ -401,7 +401,7 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("-n", "--dry-run", action="store_true", help="preview without deleting")
-    parser.add_argument("--days", type=int, default=30, help="minimum age of Go and project caches (default: 30)")
+    parser.add_argument("--days", type=int, default=7, help="minimum age of Go and project caches (default: 7)")
     parser.add_argument("-j", "--jobs", type=int, default=4, help="parallel project workers (default: 4)")
     args = parser.parse_args()
     if args.days < 1:
