@@ -1,43 +1,66 @@
 ---
 name: docs-refresh
-description: "Use for /docs-refresh: bring a repository's docs up to date with its code and make them shorter. Scope is the whole repo, or only the docs a change touched. Edits docs and comments, never behavior."
+description: "Use for /docs-refresh: refresh and shorten docs, replace enforceable agent instructions with code or checks, and evaluate remaining text through blinded ablation. Scope is the whole repo or the requested change."
 disable-model-invocation: true
 metadata:
   opencode/autoinvoke: "false"
 ---
 
-# Docs Refresh
+# Docs refresh
 
-Make the docs true, short, and findable, in the standard shape below. Edit docs and public API doc comments; handle other source comments through `comment-cleanup` without changing behavior. Report claims a type, test, or lint could enforce as candidates for enforcement; keep unresolved constraints visible. When the code is what is wrong, leave it and report it.
-
-## Standard format
-
-Size the layout to the repo. A small repo, with under about 200 lines of docs or a few source modules, gets README and AGENTS.md and no `docs/`. Its developer detail sits in short AGENTS.md sections. Use `docs/` only when a topic would make README or AGENTS.md too long to scan.
-
-- **README.md is for end users only:** what the thing is, how to get it, how to run or call it, its configuration and output, where to get help, the license. Building from source, layout, architecture, invariants, testing, and contributing are developer docs and do not belong in it. A library's users are the developers who call it, so its API usage is user docs and its internals are not.
-- **AGENTS.md is a thin router,** not a manual: a line or two on what the repo is, the commands that build, test, and check it, each hard invariant in one line, and a map from topic or subsystem to the doc under `docs/` that owns it. In a larger repo, anything longer than a line moves to `docs/` and AGENTS.md points at it. It does not repeat the global instructions. Keep an existing AGENTS.md and CLAUDE.md arrangement.
-- **`docs/` holds the detail, split by topic.** One file owns one topic a reader would look up by name: architecture, a subsystem, operations, testing, release, a format or protocol. Split a file whose sections are looked up independently or read by different people. Merge files that cannot be read apart. Name a file for its topic, never for a date or a campaign. The router in AGENTS.md is the index, so add no second one.
-- **A whole-repo refresh restructures toward this;** a refresh of one change keeps the layout and files new material where this format puts it. Moving is not deleting: a fact displaced from README or AGENTS.md lands in its new home before it leaves, and every link to what moved is rewritten.
+Make docs accurate and findable. Replace enforceable agent prose with code, then measure which remaining instructions earn their context cost.
 
 ## Scope
 
-Default to every doc surface in the repo: README, AGENTS.md and CLAUDE.md, `docs/`, the `TODO.md` backlog with its RFCs, `docs/roadmap.md`, contributing notes, `--help` text, config examples, and public API doc comments. When asked to refresh only a change, cover just the docs that change made stale or should have updated, and the public API doc comments it touched. Apply `comment-cleanup` to other source comments in that scope.
+Default to the whole repo: README, nested agent instructions, skills and references, harness rules including Cursor `.mdc` files, architecture/spec docs, backlog, roadmaps, help, config examples, and public API doc comments. Inspect harness configuration and record global or parent instruction sources.
+
+A whole-repo refresh includes enforcement and ablation. For a requested change, cover its affected surfaces; user-doc-only changes need no agent eval. Honor narrower read-only or docs-only boundaries, including `ultrareview`. Permit types, API boundaries, lints, tests, and refactors that enforce existing constraints while preserving intended behavior. Report unrelated product defects and blocked enforcement separately.
+
+## Inventory and classify
+
+Save the original text and source commit. Run the bundled [helper](scripts/audit.py) with `inventory --root REPO`, `--untracked` for drafts, and repeated `--include PATH` for unusual files. It reports paths, exact bytes, hashes, and kinds. Review its discovery gaps; record inline instruction fields and their containers manually. Filename matching cannot classify claims. Count Markdown lines too.
+
+For every doc, rule, and skill, record audience, generated source or symlink target, code consumers, and delivery mode: injected, advertised metadata, or available on demand. Record independent purposes such as human manuals, legal notices, history, and executable fixtures.
+
+Classify each substantive claim by file and section or line range in an audit ledger:
+
+| Class | Evidence and action |
+| --- | --- |
+| Restates code or types | Cite the authoritative symbol or declaration, then delete the redundant agent prose. Check for an unresolved constraint first. |
+| Mechanically enforceable | Name the existing or proposed type, API, lint, compiler check, or test and a violating case. Implement and prove the protection before deleting its prose. |
+| Irreducible judgment | State the decision the code cannot make. Reduce it to a concise candidate and evaluate its retention. |
+
+Split mixed claims. Keep unresolved constraints visible until enforcement or obsolescence is proven. File-level labels are insufficient. Store the ledger and evidence outside normal agent routing.
+
+## Enforce and prune
+
+Prefer an expressive type or API over a new rule engine. Wire checks into the normal build, lint, or CI entry point. Demonstrate rejection of the violating case and acceptance of intended behavior, including when relying on an existing check. Tests that copy the implementation do not establish enforcement.
+
+After that proof, delete redundant prose. Limit root instructions to navigation and decisions automated checks cannot catch. Remove duplicated rules at their source and regenerate harness projections. Apply `comment-cleanup` within scope. Convert recurring failures into checks, not more warnings.
+
+Before keeping residual agent instructions or skills, follow the [blinded ablation procedure](references/ablation.md). Freeze enforcement changes in a common code baseline so only text varies. Use one or two real tasks, a preregistered rubric and prune rule, and three fresh isolated replicates per task for each condition:
+
+- **A:** the saved full instructions and skills.
+- **B:** a declared domain-only subset.
+- **C:** minimal root instructions, with zero optional skills or extra agent docs exposed.
+
+Audit injected context and actual file access. Grade anonymized diffs and built artifacts with automated probes and a separate judge model. Apply the locked rule to valid results. Structural checks and reviewer opinions do not prove text helps. If isolation, exposure records, model access, or the judge is unavailable, finish useful maintenance and report the eval blocked. Untested constraints remain provisional.
+
+## Standard format
+
+- **README.md serves end users:** purpose, install, usage, configuration, output, help, license, and public API usage. Put internal architecture and testing in developer docs.
+- **AGENTS.md routes developers:** purpose, build/check entry points, residual decisions, and links to topic owners. Preserve the AGENTS.md/CLAUDE.md arrangement without repeating global or enforced rules.
+- **One topic has one home.** Small repos need only README and short AGENTS.md sections. Add `docs/` topics when either becomes hard to scan. Split independently consulted topics; merge inseparable ones. Update links after moves. Relocation alone does not justify retaining text.
 
 ## Rules
 
-- **The code is the truth.** Check each claim against it: commands, paths, flags, environment variables, versions, architecture, setup steps. Run the cheap checks (`--help`, a single narrow command) and read the code for the rest. Fix what drifted, and delete what is not worth keeping.
-- **Prose follows `technical-writing` and `unslop`:** one mode per document, one reading per sentence, no AI tells. Apply them to what you touch, not to untouched prose.
-- **Make it shorter.** Count Markdown lines in scope before you edit (`git ls-files -z '*.md' '*.mdx' '*.rst' | xargs -0 cat | wc -l`). The count goes down. A net increase needs a stated reason, such as a topic that had no doc. Cut what is outdated, duplicated, or restates what the code shows. Give each fact one home and link to it rather than copy it (`single-source-of-truth`). Keep the why, constraints, invariants, commands, and hazards. Do not reword for taste.
-- **Point at code, do not copy it.** A list that mirrors one file, such as the env vars one function reads or a route table, becomes a pointer to that file. Setup steps the product already shows, on a home page or in `--help`, become a link.
-- **A doc code reads is load-bearing.** Before you move, split, rename, or cut a doc, search source and build files for its path: embeds such as `include_str!`, tests that read or compile it, hashes, and checks of its layout. Report what you find to every writer, and leave such a doc's structure to the code that reads it.
-- **Comments** follow `comment-cleanup` with comment edits allowed and behavior edits forbidden. Only public API contract doc comments are doc surface. Irreducible rationale from a safely deleted comment lands once in the `docs/` topic that owns it, never back in source.
-- **Clear done work.** Check each open ticket in scope against the code, its commit history, and any recorded release. Close one that is done or obsolete with `todo close`, citing the commit or record that shows it. Narrow a partly done ticket to what remains. A completed RFC or roadmap campaign is not a dated record: per `todo`, land each fact a reader still needs in the topic doc that owns it, drop links to it, and delete the RFC or the campaign's roadmap section in the same change. Move a live legacy `docs/CAMPAIGN-*.md` into `docs/roadmap.md` and delete it. Run `todo check` afterwards.
-- **Leave dated records alone** (changelog, ADRs, release notes), marking a superseded one rather than rewriting it. For generated docs, edit the source and the generator input, not the output.
-- **One writer** per file, so edits do not overlap. Create a doc file only for a topic that has no home and would make its nearest existing doc too long to scan.
-- **Verify narrowly:** every `path:line` and link you kept resolves, and any doc check the repo has (a link checker, a doctest) runs on the files you touched.
+- Check commands, flags, paths, versions, and architecture against code. Run cheap narrow checks and report claims that remain unverifiable. Point to authoritative declarations instead of copying their tables.
+- Before moving or cutting text, search source and build files for its consumers, including embeds, doctests, hashes, fixtures, and layout checks. Preserve its executable role or change the owning generator and consumer together. Exclude such inputs from text-only ablations.
+- Apply `technical-writing`, `unslop`, and `single-source-of-truth` to touched prose. Reduce bytes and lines; explain a net increase for a previously missing topic. Do not rewrite for taste.
+- Check backlog items against code and history. Use `todo close` for completed or obsolete work and `todo edit` to narrow partial work. Move still-needed facts from completed RFCs or campaigns to their topic owner, then delete the finished record as `todo` requires. Run `todo check` after changes.
+- Preserve changelogs, ADRs, and release records; mark superseded records rather than rewriting history. Edit generated text at its source. Assign one writer per file.
+- Run one `mdtool check PATH...` for the changed scope, with `--untracked` for drafts. Use `mdtool anchors FILE...` when needed. Without it, inspect links and headings with `rg`, resolve backticked paths, search each changed doc path for consumers, and check README and AGENTS.md routing. Run the repo's affected doctests and checks too.
 
-When `mdtool` is installed, run one `mdtool check PATH...` for the refresh scope (`--untracked` for drafts, `--since HEAD` for new findings only). It covers links, refs, consumers, pointers, duplicates, and routing. Add `--verbose` or `--json` only for full occurrence details, and `mdtool anchors FILE...` for a heading inventory. Without `mdtool`, use `rg -n '\[[^]]+\]\('` for links, `rg -n '^#{1,6} '` for headings, `rg` for backticked paths, and a source search for each changed doc path to find consumers. Inspect AGENTS.md links and README headings by hand.
+**The test:** docs are accurate and reachable, each deleted constraint is obsolete or demonstrably enforced, and each empirical retention decision follows a valid preregistered eval. Unfinished enforcement or evaluation remains explicit.
 
-**The test:** an end user can install and use the thing from README alone, a developer reaches any topic in one hop from AGENTS.md, a newcomer can follow every command and reach the code each doc points to, no sentence is there only because it used to be true, no open ticket describes finished work, and the docs are shorter than before unless a missing topic needed new text.
-
-**Report:** the Markdown line count before and after, the tickets closed or narrowed with their evidence, the files changed, moved, or removed and what was cut, claims you could not verify, and places where the code looks wrong rather than the doc.
+**Report:** per-file inventory and claim ledger; bytes and lines before/after; executable replacements and negative-case evidence; files changed, moved, or removed; tickets closed or narrowed; the ablation scorecard, exposure audit, prune decisions, and limitations; unresolved claims and code defects. Distinguish maintenance complete from evaluation complete.

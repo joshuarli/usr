@@ -83,6 +83,12 @@ class PlannerTests(unittest.TestCase):
                 selected = set(ids(checks.plan([Change(path)], LINUX, no_shebang)))
                 self.assertLessEqual(expected, selected)
 
+    def test_docs_refresh_helper_is_in_changed_checks_and_default_suite(self):
+        for suffix in ("SKILL.md", "scripts/audit.py", "scripts/test_audit.py", "references/ablation.md"):
+            path = "dotfiles/base/.agents/skills/docs-refresh/" + suffix
+            self.assertIn("docs-refresh-audit", ids(checks.plan([Change(path)], LINUX, no_shebang)))
+        self.assertIn("docs-refresh-audit", checks.SUITE)
+
     def test_policy_source_changes_select_behavioral_policy_checks(self):
         for path in (
             "tools/pi-subagent-bridge/src/policy.ts",
@@ -186,6 +192,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             "node tools/skills/skills.ts check",
             "node tools/skills/skills.ts check --root .agents/skills",
             "python3 -I dotfiles/skills-campaign-test.py",
+            'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/base/.agents/skills/docs-refresh/scripts/test_audit.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py',
         ]
         rendered = [checks.render_argv(checks.BY_ID[i], checks.BY_ID[i].argv) for i in checks.SUITE]

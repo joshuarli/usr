@@ -29,7 +29,7 @@ Check for an unresolved constraint before applying any deletion category below.
 
 ## Limits
 
-Respect the caller's edit boundary. `review` and other read-only requests change nothing, including comments and tickets. When comment edits are allowed but behavior changes are not (`ultrareview`, `docs-refresh`), remove narration and proven stale claims; preserve unresolved constraint warnings. Report each remaining finding with its symbol, constraint, proposed fix, comment evidence, `comment-cleanup` as `Fix with`, and a priority from its impact. File tickets only when the caller permits them. If enforcement is out of scope or unavailable, leave the warning and report that gap. Do not widen scope to fix other instances.
+Respect the caller's edit boundary. `review` and other read-only requests change nothing, including comments and tickets. When comment edits are allowed but enforcement changes are not (such as `ultrareview` or a docs-only refresh), remove narration and proven stale claims; preserve unresolved constraint warnings. Report each remaining finding with its symbol, constraint, proposed fix, comment evidence, `comment-cleanup` as `Fix with`, and a priority from its impact. File tickets only when the caller permits them. If enforcement is out of scope or unavailable, leave the warning and report that gap. Do not widen scope to fix other instances.
 
 ## Verify
 

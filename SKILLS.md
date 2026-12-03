@@ -101,7 +101,7 @@ Repo upkeep and getting work merged.
 | `green` | Explicit | Get CI green for where you stand, with unattended execution: on a feature branch, bring its open PR to merge-ready (conflicts, bot comments, required CI); on the default branch, fix its CI. It never merges. |
 | `upgrade` | Explicit | Bump dependencies and pins to the newest stable versions, then run focused checks. |
 | `standardize [standard...] [path...]` | Explicit | Bring a repo or paths up to every applicable coding standard in `~/.agents/standards/`; a whole-repo run also does each standard's adoption work (tool pins, floors, stack migrations). |
-| `docs-refresh` | Explicit | Bring docs up to date with the code and make them shorter. Edits docs and comments, never behavior. |
+| `docs-refresh` | Explicit | Refresh and shorten docs, replace enforceable agent prose with code or checks, and run a preregistered blinded ablation of remaining instructions. Honors a caller's narrower docs-only scope. |
 | `git-history-trim` | Auto | Audit Git storage, verify a restorable backup, and preview a measured history rewrite before asking to publish it. |
 | `scrub` | Auto | Audit a repo and its full history for private information, classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures before publication. |
 | `vacation` | Explicit | Leave a repo so its `.work/` can be deleted with nothing lost: pause any campaign, ship unique lanes, branches and scratch to the default branch, pushed branches or an archive branch, record the rebuild order in **Status**, then reclaim local scratch automatically once valuable in-flight results are safe. |
