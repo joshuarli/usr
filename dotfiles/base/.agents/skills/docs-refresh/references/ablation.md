@@ -31,10 +31,10 @@ Build the following conditions on the common baseline:
 
 Define the exact file and prompt-field sets, root text, and generated projections for each condition. Keep executable skill helpers installed identically on all sides; ablating a skill's implementation would change the experiment. Human-facing docs and legally required text can remain as repository artifacts, but must be inaccessible as extra agent text in C. If a file is a runtime input, fixture, embedded resource, or executable example, hold its bytes fixed. Record any unavoidable shared text and narrow the hypothesis; do not claim strict C isolation when extra text remains exposed.
 
-Check every condition against the baseline using the bundled [helper](../scripts/audit.py):
+Check every condition against the baseline using the bundled [helper](../scripts/docs-refresh-audit.py):
 
 ```sh
-python3 /path/to/docs-refresh/scripts/audit.py compare \
+python3 /path/to/docs-refresh/scripts/docs-refresh-audit.py compare \
   --root /path/to/repo --base BASE --candidate CONDITION \
   --allow AGENTS.md --allow .agents/skills/example/SKILL.md
 ```
