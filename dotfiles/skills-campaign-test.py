@@ -139,6 +139,12 @@ class SkillCampaignTests(unittest.TestCase):
             self.assertIn('opencode/autoinvoke: "false"', content)
             self.assertIn("allow_implicit_invocation: false", (skill / "agents" / "openai.yaml").read_text(encoding="utf-8"))
 
+    def test_campaign_winddown_publishes_the_handoff_and_parked_branches(self):
+        content = (ROOT / "dotfiles" / "base" / ".agents" / "skills" / "campaign-winddown" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotIn("**No push.**", content)
+        self.assertIn("push the integration branch", content.lower())
+        self.assertIn("parked lane branch", content.lower())
+
     def test_global_instruction_adapters_resolve_to_their_selected_entry_points(self):
         base = ROOT / "dotfiles" / "base"
         canonical = base / ".agents" / "instructions" / "AGENTS.md"

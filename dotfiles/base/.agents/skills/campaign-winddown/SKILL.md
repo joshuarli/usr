@@ -10,7 +10,7 @@ metadata:
 
 Winddown takes a running campaign, and with it the whole roadmap, to a clean stop. In-flight lanes finish or park, green work integrates, checkouts are removed, nothing new starts, and the **Status** block of `docs/roadmap.md` says where to resume. After a reboot, the repo, its branches, and the roadmap must be enough to continue when the owner says "resume the roadmap". Mechanics are as in the Campaigns section of `orchestrate`. If the coordinator session is gone, rebuild lane state from `git worktree list`, `git branch`, and the roadmap. A repository with a legacy `docs/CAMPAIGN-*.md` gets its live content moved into the roadmap first, as `orchestrate`'s campaign reference describes.
 
-This workflow commits locally. Do not use it when the user has forbidden commits.
+This workflow commits and pushes. Do not use it when the user has forbidden either.
 
 ## Rules
 
@@ -18,7 +18,7 @@ This workflow commits locally. Do not use it when the user has forbidden commits
 - **Finish, don't extend.** Message each running lane to commit what it has, report, and stop. Do not wait on a lane past its current attempt; commit its worktree to its branch yourself.
 - **Integrate only green work.** Merge a lane only when its acceptance command and the narrowest affected suite pass on the integrated tree. Everything else stays on its branch, named in **Status** with its cause. Never merge red or unverified work to retire a branch.
 - **Reclaim checkouts, preserve durable state.** Before removing a worktree, check `git -C <path> status --porcelain --ignored=matching`. Commit necessary conclusions, reproduction instructions and resume state in the roadmap; copy any required sanitized fixtures to tracked repository paths. `.work/` is strictly disposable and may hold only optional, regenerable artifacts. Follow [`orchestrate`'s worktree lifecycle](../orchestrate/SKILL.md#worktree-lifecycle). Never force-remove.
-- **No push.**
+- **Publish durable state.** Push the integration branch and every parked lane branch once their winddown commits exist. Never force-push or rewrite history. Red or unverified work may be pushed only on its own lane branch, never merged into the integration branch.
 
 ## Reboot audit
 
@@ -38,7 +38,7 @@ The handoff is the roadmap's **Status** block, never a separate file or section.
 - Each parked branch with its item, cause, and retry condition. A parked item is a branch; name no checkout as retained unless a process still uses it, and never record retention without a cause.
 - The next slice, which may belong to a different campaign in **Sequence**.
 
-Commit the roadmap alone as `docs(roadmap): pause ...` and stop.
+Commit the roadmap alone as `docs(roadmap): pause ...`, complete the publication rule, and stop.
 
 **The test:** after a reboot, an agent told only "resume the roadmap" can start the next slice by reading **Status**.
 
