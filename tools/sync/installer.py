@@ -63,16 +63,21 @@ CARGO_MUTANTS_PLATFORMS = (
 _UV_INSTALL_LOCK = threading.Lock()
 _BUILDLIB_WHEEL_LOCK = threading.Lock()
 _buildlib_wheel_futures: dict[str, Future[None]] = {}
-NODEJS_VERSION = "26.13.1"
+NODEJS_VERSION = "26.14.0"
+NODEJS_VERSION_OVERRIDES = {"linux-arm64-musl": "26.13.1"}
+
+
+def nodejs_version_for_target(target: str) -> str:
+    return NODEJS_VERSION_OVERRIDES.get(target, NODEJS_VERSION)
 MIRROR_BASE = "https://mirror.17166969.xyz/current"
 # tar.xz SHA-256 pins from the static artifact mirror's SHA256SUMS (bump them
 # together with mirror/manifest.toml in the stuff repo).
 NODE_MIRROR_SHA256 = {
-    "darwin-arm64": "8fa6b7ad7716ccaa1207bae31bce5288b0397701447892124ab6050e8766275e",
-    "linux-arm64": "248aac99e55d1aebe01a503e200e13f20c157c2eb1ce90a57412993ff851ea6c",
+    "darwin-arm64": "ed2461748e9a1e17ade92ec7b2a55c23ec72f09b6ff7eeb00202bd788484a15c",
+    "linux-arm64": "0af6ae087025c25735f571b807d7e9d13b6ad55e5f726e6f904f8afa55257841",
     "linux-arm64-musl": "670be6eca85943fb8960e036126976e0ffff655ccfed705b388ac221710c3d13",
-    "linux-x64": "2665351811c0e9bf4a4e345a015dc8bdd661cc45ab2dff9aba3050bbecc97477",
-    "linux-x64-musl": "79f2a1a88de7059fac094fb1b0985bdea968362159d2fece85b7e1f1cd8af90a",
+    "linux-x64": "ee507b08ec5891df5214f038531a657c3e7ffadf1eb9fd3fafc4fd2f4e841eff",
+    "linux-x64-musl": "ef5f1552b595f6d76856934f92512460cfdd62035384e4677c79f7689ae3c141",
 }
 CODEX_VERSION = "0.169.0"
 CODEX_MIRROR_SHA256 = {
@@ -2335,7 +2340,8 @@ class Installer:
                 target = "linux-arm64-musl"
         else:
             self.skip("nodejs", f"no Node.js {NODEJS_VERSION} build for {self.os_name}/{self.arch}")
-        asset = f"node-v{NODEJS_VERSION}-{target}.tar.xz"
+        node_version = nodejs_version_for_target(target)
+        asset = f"node-v{node_version}-{target}.tar.xz"
         url = f"{MIRROR_BASE}/{asset}"
         sha256 = NODE_MIRROR_SHA256[target]
         if self.nodejs_root.is_symlink():
@@ -2388,7 +2394,7 @@ class Installer:
                                      capture=True, extra_env={"PATH": current_bin + os.pathsep + self._path}).stdout.strip()
             installed_node = self.run([str(self.nodejs_root / "current/bin/node"), "-p", "process.versions.node"],
                                       capture=True).stdout.strip()
-            if self.valid_version(installed_npm) and installed_node == previous_node and installed_npm == previous_npm and installed_node == NODEJS_VERSION:
+            if self.valid_version(installed_npm) and installed_node == previous_node and installed_npm == previous_npm and installed_node == node_version:
                 self.own_file(self.nodejs_root / "current")
                 self.own_dir(self.nodejs_root / previous_release)
                 for command in ("node", "npm", "npx"):
@@ -2396,19 +2402,19 @@ class Installer:
                     if not launcher.exists() and not launcher.is_symlink():
                         self.link_symlink(launcher, str(self.nodejs_root / "current/bin" / command))
                     self.own_file(launcher)
-                self.current(f"nodejs is current ({NODEJS_VERSION}, npm {installed_npm} bundled)")
+                self.current(f"nodejs is current ({node_version}, npm {installed_npm} bundled)")
                 return
         self.own_missing_dirs(self.nodejs_root)
         self.nodejs_root.mkdir(parents=True, exist_ok=True)
         staged_bundle = self.stage_dir(self.nodejs_root, ".nodejs.")
         try:
-            if managed and installed_node == NODEJS_VERSION:
+            if managed and installed_node == node_version:
                 try:
                     shutil.copytree(self.nodejs_root / "current", staged_bundle, dirs_exist_ok=True, symlinks=True)
                 except OSError:
                     self.skip("nodejs", "could not stage the existing Node.js installation")
             else:
-                self.fetch_msg(f"Downloading Node.js {NODEJS_VERSION} ({target}) ...")
+                self.fetch_msg(f"Downloading Node.js {node_version} ({target}) ...")
                 with tempfile.NamedTemporaryFile(delete=False) as stream:
                     archive_path = Path(stream.name)
                 if not self.download(url, archive_path):
@@ -2437,16 +2443,16 @@ class Installer:
             staged_node = self.run([str(staged_bundle / "bin/node"), "-p", "process.versions.node"], capture=True).stdout.strip()
             staged_npm = self.run([str(staged_bundle / "bin/npm"), "--version"], capture=True,
                                   extra_env={"PATH": str(staged_bundle / "bin") + os.pathsep + self._path}).stdout.strip()
-            if staged_node != NODEJS_VERSION or staged_npm != npm_latest:
+            if staged_node != node_version or staged_npm != npm_latest:
                 self.skip("nodejs", "staged Node.js or npm version does not match the requested version")
-            release_name = f"{NODEJS_VERSION}-npm{npm_latest}-{target}"
+            release_name = f"{node_version}-npm{npm_latest}-{target}"
             release_dir = self.nodejs_root / release_name
             if release_dir.exists() or release_dir.is_symlink():
                 release_node = self.run([str(release_dir / "bin/node"), "-p", "process.versions.node"], capture=True).stdout.strip() \
                     if (release_dir / "bin/node").is_file() else ""
                 release_npm = self.run([str(release_dir / "bin/npm"), "--version"], capture=True).stdout.strip() \
                     if (release_dir / "bin/npm").is_file() else ""
-                if release_dir.is_symlink() or not release_dir.is_dir() or release_node != NODEJS_VERSION or release_npm != npm_latest:
+                if release_dir.is_symlink() or not release_dir.is_dir() or release_node != node_version or release_npm != npm_latest:
                     self.skip("nodejs", f"{release_dir} already exists without a matching Node.js install")
                 shutil.rmtree(staged_bundle)
             else:
@@ -2465,7 +2471,7 @@ class Installer:
             shutil.rmtree(previous_dir, ignore_errors=True)
             self.removed.add(previous_dir)
         self.changed = True
-        self.ok(f"Installed {self.dest}/node ({NODEJS_VERSION}, npm {npm_latest})")
+        self.ok(f"Installed {self.dest}/node ({node_version}, npm {npm_latest})")
 
     def install_antigravity(self) -> None:
         if self.keep_installed("agy"):
@@ -4051,7 +4057,8 @@ class Installer:
             resolved = os.path.normpath(os.path.join(root_str, target)) if not os.path.isabs(target) else os.path.normpath(target)
             if (resolved == root_str or resolved.startswith(root_str + os.sep)) and os.path.dirname(resolved) == root_str:
                 release = Path(resolved).name
-                if re.match(rf"^{re.escape(NODEJS_VERSION)}-npm\d+\.\d+\.\d+([.-][A-Za-z0-9.-]+)?-"
+                versions = "|".join(re.escape(version) for version in {NODEJS_VERSION, *NODEJS_VERSION_OVERRIDES.values()})
+                if re.match(rf"^(?:{versions})-npm\d+\.\d+\.\d+([.-][A-Za-z0-9.-]+)?-"
                             r"(darwin-arm64|linux-x64|linux-arm64|linux-x64-musl|linux-arm64-musl)$", release):
                     release_dir = self.nodejs_root / release
                     if release_dir.is_dir():
