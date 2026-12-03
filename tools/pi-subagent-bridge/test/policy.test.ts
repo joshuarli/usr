@@ -8,14 +8,14 @@ import { HARNESS_SWITCHES } from "../src/harnesses.ts"
 import { GO_TIER_MODELS, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
 
 test("root admission keeps ordered lower-tier fallback and gives expert only the Devin max route", () => {
-  const enabled = { ...HARNESS_SWITCHES, "command-code": true }
+  const enabled = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "command-code": true }
   assert.deepEqual(routesOf(ROOT_PLANS.scout, enabled).map(route => route.executor), ["command-code", "pi", "codex"])
   assert.deepEqual(routesOf(ROOT_PLANS.mechanic, enabled).map(route => route.executor), ["command-code", "pi", "codex"])
   assert.deepEqual(routesOf(ROOT_PLANS.worker, enabled).map(route => route.executor), ["command-code", "pi", "codex"])
   for (const tier of ["scout", "mechanic", "worker"] as const)
     assert.deepEqual(ROOT_PLANS[tier].pi.map(pin => pin.providerID), ["opencode-go"])
   assert.deepEqual(ROOT_PLANS.expert, { kind: "pi-only", pi: [{ providerID: "devin", id: "swe-2.1", variant: "max" }] })
-  assert.deepEqual(POLICY.rootRoutes.expert, [{ executor: "pi", providerID: "devin", model: "swe-2.1", effort: "max" }])
+  assert.deepEqual(policyForHarnesses(enabled).rootRoutes.expert, [{ executor: "pi", providerID: "devin", model: "swe-2.1", effort: "max" }])
   assert.equal(isTier("god"), false)
   assert.deepEqual([...BRIDGE_TIERS], ["scout", "mechanic", "worker", "expert"])
   for (const tier of ["scout", "mechanic", "worker"] as const) {
@@ -25,18 +25,32 @@ test("root admission keeps ordered lower-tier fallback and gives expert only the
 })
 
 test("disabled routes disappear without losing configured pins or changing unrelated providers", () => {
+  const enabled = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "command-code": false }
+  const policy = policyForHarnesses(enabled)
   for (const tier of ["scout", "mechanic", "worker"] as const) {
-    assert.deepEqual(POLICY.rootRoutes[tier].map(route => route.executor), ["pi", "codex"])
-    const restored = policyForHarnesses({ ...HARNESS_SWITCHES, "command-code": true })
+    assert.deepEqual(policy.rootRoutes[tier].map(route => route.executor), ["pi", "codex"])
+    const restored = policyForHarnesses({ ...enabled, "command-code": true })
     assert.deepEqual(restored.rootRoutes[tier][0], { executor: "command-code", ...COMMAND_TIER_MODELS[tier] })
-    const nativeOpenCodeOff = policyForHarnesses({ ...HARNESS_SWITCHES, opencode: false })
-    assert.deepEqual(nativeOpenCodeOff.rootRoutes[tier], POLICY.rootRoutes[tier])
-    const goOff = policyForHarnesses({ ...HARNESS_SWITCHES, "opencode-go": false })
+    const nativeOpenCodeOff = policyForHarnesses({ ...enabled, opencode: false })
+    assert.deepEqual(nativeOpenCodeOff.rootRoutes[tier], policy.rootRoutes[tier])
+    const goOff = policyForHarnesses({ ...enabled, "opencode-go": false })
     assert.deepEqual(goOff.rootRoutes[tier].map(route => route.executor), ["codex"])
-    const noExecutors = policyForHarnesses({ ...HARNESS_SWITCHES, pi: false, codex: false })
+    const noExecutors = policyForHarnesses({ ...enabled, pi: false, codex: false })
     assert.deepEqual(noExecutors.rootRoutes[tier], [])
     assert.deepEqual(noExecutors.rootRoutes.expert, [])
   }
+})
+
+test("the disabled bridge exports no routes while native tier pins remain available", () => {
+  const switches = { ...HARNESS_SWITCHES, "pi-subagent-bridge": false }
+  const policy = policyForHarnesses(switches)
+  for (const tier of BRIDGE_TIERS) {
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], switches), [])
+    assert.deepEqual(policy.rootRoutes[tier], [])
+  }
+  assert.deepEqual(policy.opencode, OPENCODE_NATIVE)
+  assert.deepEqual(policy.nativeFallback, NATIVE_FALLBACK)
+  assert.deepEqual(policy.nativePi.goModels, GO_TIER_MODELS)
 })
 
 test("native fallback covers only the lower tiers: an expert lane never falls back to a native subagent", () => {
@@ -47,7 +61,7 @@ test("native fallback covers only the lower tiers: an expert lane never falls ba
   assert.deepEqual(NATIVE_FALLBACK.codexEfforts, { scout: "medium", mechanic: "high", worker: "high" })
   assert.equal("claudeEffort" in NATIVE_FALLBACK, false)
   assert.deepEqual(OPENCODE_NATIVE.models, {
-    scout: "opencode/beam-free", mechanic: "opencode/beam-free",
+    scout: "opencode/hy4-flash-free", mechanic: "opencode/hy4-flash-free",
     worker: "opencode-go/deepseek-v4.1-flash", expert: "opencode-go/deepseek-v4.1-flash",
   })
   assert.deepEqual(OPENCODE_NATIVE.efforts, { scout: "high", mechanic: "high", worker: "high", expert: "high" })
@@ -57,13 +71,17 @@ test("the plans are the pins the bridge admits, and the exported routes derive f
   assert.equal(ROOT_PLANS.worker.kind, "codex-last")
   assert.deepEqual(ROOT_PLANS.worker.codex, { model: "gpt-6.1-terra", effort: "high" })
   assert.deepEqual(ROOT_PLANS.worker.command, { model: "deepseek/deepseek-v4.1-flash", effort: "high" })
-  for (const tier of BRIDGE_TIERS) assert.deepEqual(POLICY.rootRoutes[tier], routesOf(ROOT_PLANS[tier]))
+  for (const bridge of [true, false]) {
+    const switches = { ...HARNESS_SWITCHES, "pi-subagent-bridge": bridge }
+    const policy = policyForHarnesses(switches)
+    for (const tier of BRIDGE_TIERS) assert.deepEqual(policy.rootRoutes[tier], routesOf(ROOT_PLANS[tier], switches))
+  }
 })
 
 test("prohibited model families include every effort variant but not unrelated names", () => {
   for (const model of [
     "gemini-4-carbon", "gemini-4-carbon-low", "gemini-4-carbon-xhigh", "google/gemini-4-carbon-high",
-    "gpt-6-astra", "gpt-6.1-astra-high", "openai/gpt-6.2-astra-xhigh", "claude-fable-5-2", "anthropic/claude-fable-5-1", "fable", "fable-5-2",
+    "gpt-6-astra", "gpt-6.1-astra-high", "openai/gpt-6.1-astra-xhigh", "claude-fable-5-2", "anthropic/claude-fable-5-1", "fable", "fable-5-2",
   ]) {
     assert.equal(isBannedModel(model), true, model)
   }
@@ -71,11 +89,14 @@ test("prohibited model families include every effort variant but not unrelated n
   assert.equal(isBannedModel("claude-opus-5-5"), false)
   assert.equal(isBannedModel("fableist"), false)
   assert.equal(isBannedModel("openai/gpt-6.2-sol-xhigh"), false)
+  assert.equal(isBannedModel("gpt-6.2-astra"), false)
+  assert.equal(isBannedModel("openai/gpt-6.2-astra-xhigh"), false)
   for (const tier of BRIDGE_TIERS) {
-    for (const route of routesOf(ROOT_PLANS[tier])) assert.equal(isBannedModel(route.model), false, tier + " " + route.model)
+    for (const route of routesOf(ROOT_PLANS[tier], { ...HARNESS_SWITCHES, "pi-subagent-bridge": true }))
+      assert.equal(isBannedModel(route.model), false, tier + " " + route.model)
   }
   assert.deepEqual(BANNED_MODELS, [
-    "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable",
+    "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "claude-fable", "fable",
   ])
 })
 
@@ -90,8 +111,9 @@ test("projection contains each native model once without widening read-only tool
 })
 
 test("only the Contributor Spark model is admitted from the Muse family", () => {
+  const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true })
   for (const tier of BRIDGE_TIERS)
-    for (const route of POLICY.rootRoutes[tier]) {
+    for (const route of policy.rootRoutes[tier]) {
       assert.notEqual("providerID" in route ? route.providerID : null, "muse-sdk")
       assert.notEqual(route.model, "muse-spark-1.3")
     }
@@ -115,7 +137,8 @@ test("Antigravity uses native-only Neon and Hydrogen tiers", () => {
     ANTIGRAVITY_DIRECT.main.model, ANTIGRAVITY_DIRECT.god.model,
     ...Object.values(ANTIGRAVITY_DIRECT.tiers).map(pin => pin.model),
   ]))
-  assert.ok(Object.values(POLICY.rootRoutes).flat().every(route => !route.model.startsWith("gemini-4-neon-") && !route.model.startsWith("gemini-4-hydrogen-")))
+  const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true })
+  assert.ok(Object.values(policy.rootRoutes).flat().every(route => !route.model.startsWith("gemini-4-neon-") && !route.model.startsWith("gemini-4-hydrogen-")))
   assert.equal(isBannedModel(ANTIGRAVITY_DIRECT.manualCarbon), true)
   assert.ok(!(ANTIGRAVITY_DIRECT.models as readonly string[]).includes(ANTIGRAVITY_DIRECT.manualCarbon))
 })

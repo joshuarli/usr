@@ -133,8 +133,8 @@ export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNES
 
 export const OPENCODE_NATIVE = {
   models: {
-    scout: "opencode/beam-free",
-    mechanic: "opencode/beam-free",
+    scout: "opencode/hy4-flash-free",
+    mechanic: "opencode/hy4-flash-free",
     worker: "opencode-go/deepseek-v4.1-flash",
     expert: "opencode-go/deepseek-v4.1-flash",
   },
@@ -156,7 +156,7 @@ export const NATIVE_FALLBACK = {
 } as const
 /** Family prefixes are prohibited, including all effort-suffixed variants. */
 export const BANNED_MODELS = [
-  "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable",
+  "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "claude-fable", "fable",
 ] as const
 export function isBannedModel(model: string, families: readonly string[] = BANNED_MODELS): boolean {
   const id = model.slice(model.lastIndexOf("/") + 1)

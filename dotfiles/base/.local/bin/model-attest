@@ -8,7 +8,7 @@ import json
 import sys
 
 BANNED = ("claude-fable", "fable", "gemini-4-carbon",
-          "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra")
+          "gpt-6-astra", "gpt-6.1-astra")
 
 
 def prohibited(model):

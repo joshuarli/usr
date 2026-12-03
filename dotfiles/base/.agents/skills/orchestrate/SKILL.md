@@ -7,7 +7,7 @@ description: "Route coding subagents through native harness lanes or the shared 
 
 <!-- policy:begin routing-intro -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-**Native subagents in every harness.** The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. There is no `god` tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+**Native subagents in every harness.** The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. There is no `god` tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-intro -->
 
 <!-- policy:begin native-parents -->
@@ -16,8 +16,8 @@ description: "Route coding subagents through native harness lanes or the shared 
 
 | Tier | Model | Effort |
 | --- | --- | --- |
-| scout (read-only: no `shell`, no `edit`) | `opencode/beam-free` | high |
-| mechanic | `opencode/beam-free` | high |
+| scout (read-only: no `shell`, no `edit`) | `opencode/hy4-flash-free` | high |
+| mechanic | `opencode/hy4-flash-free` | high |
 | worker | `opencode-go/deepseek-v4.1-flash` | high |
 | expert | `opencode-go/deepseek-v4.1-flash` | high |
 

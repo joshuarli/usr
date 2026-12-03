@@ -5,7 +5,7 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 | Harness and reported model | Contract |
 | --- | --- |
 | Claude Code, exactly `claude-opus-5-5` | [Lean, Claude projection](../dotfiles/base/.agents/instructions/lean.claude.md) |
-| Codex, exactly `gpt-6.2-sol` | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
+| Codex, exactly `gpt-6.2-astra` or `gpt-6.2-sol` | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
 | Claude Code, other or missing model IDs | [Normal, Claude projection](../dotfiles/base/.agents/instructions/normal.claude.md) |
 | Codex, other or missing model IDs | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
@@ -20,13 +20,15 @@ Antigravity CLI retains its normal global contract and gains a small `always_on`
 
 See [Antigravity native tiers](antigravity-native.md) for the native model-selection limitation and runtime checks.
 
-## Sol 6.2 model baseline
+## Astra 6.2 model baseline
 
-Reviewed November 17, 2026 against the [Sol 6.2 model card](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and [Codex model documentation](https://learn.chatgpt.com/docs/models). The Codex default is `gpt-6.2-sol` at `medium` effort and `default` service tier. Scout, mechanic, worker, native expert, fallback, and memory assignments retain their existing roles and effort settings. Astra remains prohibited by the shared [model policy](../tools/pi-subagent-bridge/src/policy.ts), including its 6, 6.1, and 6.2 families and effort variants. The bridge rejects prohibited launches and persisted sessions; harness-native lanes follow the shared instruction contract.
+Reviewed December 2, 2026 against the [GPT-6.2 system card](https://deploymentsafety.openai.com/gpt-6-2-astra-sol), [Astra 6.2 model card](https://developers.openai.com/api/docs/models/gpt-6.2-astra), [prompting and migration guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra), and [Codex model documentation](https://learn.chatgpt.com/docs/models). The owner-selected Codex coordinator is `gpt-6.2-astra` at `medium` effort and `default` service tier. Both exact Astra 6.2 and Sol 6.2 IDs select the lean contract. Luna/Terra native children, memory models, and other tier assignments retain their existing pins and efforts; there is no new Astra child route. Only Astra 6.2 is removed from the shared ban. Astra 6 and 6.1, Carbon, and Fable remain prohibited, including effort variants.
 
-Codex supplies the model's native instructions and capability metadata. Its default Sol 6.2 context is 500,000 tokens; the API card separately lists 1,050,000 total, 922,000 maximum input, and 128,000 maximum output tokens. Keep context and compaction settings unset so the native Codex catalog owns them. The API requires Responses for tool calling and rejects `none` reasoning; the existing `medium` setting remains supported.
+Codex supplies the model's native instructions and context limit. Keep the context-window override unset. The owner's earlier-compaction setting remains `model_auto_compact_token_limit = 400000` with scope `"total"`; it does not shrink the model's native context window. `medium` matches the official migration starting point. API tool calling requires Responses and does not accept `none` reasoning.
 
-The [GPT-6.2 migration guidance](https://developers.openai.com/api/docs/guides/latest-model#whats-new) also calls for preserving conversation prefixes to retain reasoning and cache reuse. The selector continues to load a contract at session or subagent startup, without per-turn rewriting or replacing Codex's built-in instructions. Start a fresh Sol 6.2 conversation when migrating, as described below.
+The prompting guidance calls out premature handoffs on unclear tasks and Astra's already-concise writing. The lean contract therefore states how to finish authorized work, use reversible assumptions, and report enough evidence and limitations to assess the result. Existing project conventions remain explicit. The system card reports omission of known obstacles in some evaluations, so final reports name failed or skipped checks and blockers; this is guidance, not proof of model compliance.
+
+The migration guidance also calls for preserving conversation prefixes to retain reasoning and cache reuse. The selector continues to load a contract at session or subagent startup, without per-turn rewriting or replacing Codex's built-in instructions. Start a fresh Astra 6.2 conversation when migrating, as described below.
 
 ## Loading
 
@@ -42,7 +44,7 @@ If the hook is disabled, untrusted, unsupported, or fails, the bootstrap directs
 
 After pulling, review `sh sync plan`, then run `sh sync`. This installs the new selector, profile files, and Codex override through existing link ownership, and removes previously owned overlay paths. An unmanaged pre-existing `AGENTS.override.md` is a conflict to resolve, not something to overwrite. No host sync is performed by the tests.
 
-Review/trust the changed `SessionStart` and `SubagentStart` commands in Codex's `/hooks`, then start a fresh conversation on the intended model. Claude needs a fresh session after the settings change. The default Codex Sol 6.2 session selects the lean contract; Terra and Luna children continue to select the normal contract.
+If hook commands change, review/trust them in Codex's `/hooks`; changing the selected model does not change those commands. Start a fresh conversation on the intended model. Claude needs a fresh session after a settings change. The default Codex Astra 6.2 session selects the lean contract; Terra and Luna children continue to select the normal contract.
 
 **Change profiles by starting a fresh conversation without inherited history.** In-session model changes do not replace the selected contract. Startup/resume/clear/compaction/fork events can reload according to the reported model, but hooks cannot erase earlier messages or summaries. Resuming, forking, switching models, or spawning a child with inherited context is therefore not proof that the old contract is absent. A hidden provider fallback is also not observable here. Do not use this mechanism as a security boundary.
 

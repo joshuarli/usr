@@ -17,7 +17,7 @@ Claude Code, Codex, Muse Code, OpenCode, Antigravity CLI, DeepSeek Harness, and 
 - **Adopt narrowly.** Take a new feature only when it replaces a workaround we carry, fixes a defect in our setup, or tightens a permission. List the rest as available and not adopted.
 - **The owner's values stay.** Keep the permission posture `dotfiles-health` owns. Preserve default model and effort, trusted projects, enabled plugins, and features unless a documented rename requires the same value.
 - **Read-only fan-out.** One `scout` per vendor reads the docs against the checklist and returns the findings. Do not mutate on a discovery run. Do not spend metered tokens to benchmark or probe paid models without owner authorization. Run no formatters.
-- **Hard exclusions.** Never recommend or route to banned model families (including Fable, Astra and Carbon) as an automatic or manual model alternative unless the owner explicitly changes the ban policy. Never treat a new model release as an automatic upgrade.
+- **Hard exclusions.** Read the current banned families from `tools/pi-subagent-bridge/src/policy.ts`; never recommend or route to them as automatic or manual alternatives unless the owner explicitly changes that policy. Astra 6.2 is the owner-selected Codex coordinator; older Astra 6/6.1, Fable and Carbon remain banned. Never treat a new model release as an automatic upgrade.
 - **Subscriber economics first.** Effective marginal quota spend and cost per accepted slice govern recommendations, not raw API price alone. No unknown allowance is silently assumed free.
 
 ## Steps
@@ -42,7 +42,7 @@ Claude Code, Codex, Muse Code, OpenCode, Antigravity CLI, DeepSeek Harness, and 
    TMPDIR="$PWD/.work/tmp" codex exec --strict-config --ephemeral --sandbox read-only --json 'Reply exactly OK. Do not use tools.' >/dev/null
    repo="$PWD"
    (cd /usr && TMPDIR="$repo/.work/tmp" XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$repo/.work/tmp/muse-data" muse exec --provider echo --json --no-session-log --disable-shell --disable-write --max-model-steps 1 'Reply exactly OK.') >/dev/null
-   jaq -e '.permissions == [{"action": "*", "resource": "*", "effect": "allow"}]' dotfiles/base/.config/opencode/opencode.json
+   jaq -e '.permissions == [{"action": "*", "resource": "*", "effect": "allow"}, {"action": "shell", "resource": "pi-subagent-bridge", "effect": "deny"}, {"action": "shell", "resource": "pi-subagent-bridge *", "effect": "deny"}]' dotfiles/base/.config/opencode/opencode.json
    if command -v opencode >/dev/null 2>&1; then TMPDIR="$PWD/.work/tmp" opencode mcp list; fi
    ```
    Run Muse from outside the repo because it rejects a `TMPDIR` inside its workspace. Test any hook or script you changed.

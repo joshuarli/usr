@@ -133,7 +133,7 @@ test("incomplete or prohibited legacy records are refused for manual reconciliat
     [lower({ backend: "pi", command_run: undefined, pi_id: "ses_fixture", primary_model: GO, command_model: undefined, command_effort: undefined }), /Missing admitted Command Code pin; manual reconciliation required/],
     [lower({ pi_candidates: [{ ...GO, id: "gemini-4-carbon-xhigh" }] }), /Prohibited persisted model; manual reconciliation required/],
     [lower({ command_model: "google/gemini-4-carbon-high" }), /Prohibited persisted model; manual reconciliation required/],
-    [lower({ codex_model: "openai/gpt-6.2-astra-xhigh" }), /Prohibited persisted model; manual reconciliation required/],
+    [lower({ codex_model: "openai/gpt-6.1-astra-xhigh" }), /Prohibited persisted model; manual reconciliation required/],
   ]
   for (const [malformed, message] of refused) assert.throws(() => decode(malformed), message)
 })
@@ -196,7 +196,7 @@ test("v2 records are checked against their admitted plan", () => {
   const admitted = decode(current({ plan: { ...plan, codex: sol } })).plan
   assert.deepEqual(admitted, { ...plan, codex: sol })
   assert.throws(
-    () => decode(current({ plan: { ...plan, codex: { ...CODEX, model: "openai/gpt-6.2-astra-xhigh" } } })),
+    () => decode(current({ plan: { ...plan, codex: { ...CODEX, model: "openai/gpt-6.1-astra-xhigh" } } })),
     /Prohibited persisted model; manual reconciliation required/,
   )
   for (const malformed of [

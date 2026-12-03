@@ -16,7 +16,7 @@ Copilot CLI is an unqualified native-only pilot. See [Copilot setup and qualific
 
 Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs only below 16 GiB available system space. Codex/Claude hooks and the Pi run-entry extension stay silent on healthy disks. Other harnesses use the shared one-shot fallback in their working contract; there is no model polling loop.
 
-[`dotfiles/base/.agents/instructions/AGENTS.md`](../dotfiles/base/.agents/instructions/AGENTS.md) remains the normal shared contract. Each other harness reads a generated regular-file projection of it that carries only that harness's delegation rules (see [instruction profiles](model-profiles.md)). Claude's `CLAUDE.md` and Codex's higher-precedence `AGENTS.override.md` instead load a small bootstrap; startup hooks select the normal contract or the lean contract for Opus 5.5 in Claude and Sol 6.2 in Codex. The contracts are alternatives, not layers. See [instruction profiles](model-profiles.md) for activation, fallback, and fresh-session boundaries.
+[`dotfiles/base/.agents/instructions/AGENTS.md`](../dotfiles/base/.agents/instructions/AGENTS.md) remains the normal shared contract. Each other harness reads a generated regular-file projection of it that carries only that harness's delegation rules (see [instruction profiles](model-profiles.md)). Claude's `CLAUDE.md` and Codex's higher-precedence `AGENTS.override.md` instead load a small bootstrap; startup hooks select the normal contract or the lean contract for Opus 5.5 in Claude and Astra 6.2 or Sol 6.2 in Codex. The contracts are alternatives, not layers. See [instruction profiles](model-profiles.md) for activation, fallback, and fresh-session boundaries.
 
 | Harness | Global instructions | Shared skills |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. There is no `god` tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. There is no `god` tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Harness lifecycle capabilities
@@ -112,11 +112,12 @@ test. Run it after an OpenCode upgrade or a change to the native agent pins:
 1. Create a scratch checkout containing a `README.md` and a second small text file.
 2. Run `opencode run --standalone --format json "Use the scout subagent to read README.md and <file>, then report exactly what the scout returned."`
 3. Confirm the JSON records a `subagent` tool call and names the child session ID.
-4. Query that child session in the local OpenCode database and confirm `parent_id` is the named session, `agent` is `scout`, and `model` is the configured pin (`opencode/beam-free` with `high` effort).
+4. Query that child session in the local OpenCode database and confirm `parent_id` is the named session, `agent` is `scout`, and `model` is the configured pin (`opencode/hy4-flash-free` with `high` effort).
 5. Run `session-inspect inspect opencode <child-ID> --json` and confirm the lineage and ordered read events.
 
-The 2026-11-30 run used the configured free scout model, returned both fixture
-files, and recorded the expected parent and model. A pass is manual evidence;
+The 2026-11-30 run used the then-configured Beam Free scout, returned both
+fixture files, and recorded the expected parent and model. It does not qualify
+the HY4 Flash Free replacement selected on 2026-12-02. A pass is manual evidence;
 it does not upgrade the cell to `verified` without an automated check.
 
 ### Other native delegation qualifications

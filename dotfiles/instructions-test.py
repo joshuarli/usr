@@ -25,7 +25,7 @@ CONTRACTS = {
 BOOTSTRAP = BASE / ".agents/instructions/bootstrap.md"
 WORK = ROOT / ".work/tmp"
 EVENTS = {"claude": ("SessionStart",), "codex": ("SessionStart", "SubagentStart")}
-MODELS = {"claude": "claude-opus-5-5", "codex": "gpt-6.2-sol"}
+MODELS = {"claude": "claude-opus-5-5", "codex": "gpt-6.2-astra"}
 
 
 def run_hook(harness: str, payload: object, script: Path = HOOK,
@@ -62,15 +62,23 @@ class InstructionTests(unittest.TestCase):
                     self.assert_contract(run_hook(harness, {"hook_event_name": event, "model": model}), event, CONTRACTS[harness]["lean"])
 
     def test_all_other_or_missing_model_ids_select_the_complete_normal_contract(self):
-        models = (None, "", "opus", "sol", "gpt-6.1-terra", "gpt-6-luna", "muse-9.9",
+        models = (None, "", "opus", "sol", "astra", "gpt-6.1-terra", "gpt-6-luna", "muse-9.9",
                   "claude-sonnet-5-5", "claude-opus-5-50", "claude-opus-5-5-future",
-                  "gpt-6.1-sol", "gpt-6.2-sol-future", "openrouter/gpt-6.2-sol", "../../private", [], {}, 55)
+                  "gpt-6.1-sol", "gpt-6.2-sol-future", "openrouter/gpt-6.2-sol",
+                  "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra-future", "openrouter/gpt-6.2-astra",
+                  "../../private", [], {}, 55)
         for harness, target in MODELS.items():
             for event in EVENTS[harness]:
                 for model in (*models, *[value for value in MODELS.values() if value != target]):
                     with self.subTest(harness=harness, event=event, model=model):
                         self.assert_contract(run_hook(harness, {"hook_event_name": event, "model": model}), event, CONTRACTS[harness]["normal"])
                 self.assert_contract(run_hook(harness, {"hook_event_name": event}), event, CONTRACTS[harness]["normal"])
+
+    def test_sol_retains_lean_selection_only_in_codex(self):
+        for event in EVENTS["codex"]:
+            self.assert_contract(run_hook("codex", {"hook_event_name": event, "model": "gpt-6.2-sol"}), event, LEAN)
+        self.assert_contract(run_hook("claude", {"hook_event_name": "SessionStart", "model": "gpt-6.2-sol"}),
+                             "SessionStart", CONTRACTS["claude"]["normal"])
 
     def test_native_delegation_switch_appends_one_notice_and_other_values_change_nothing(self):
         for harness, model in MODELS.items():

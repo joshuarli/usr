@@ -170,8 +170,8 @@
   },
   "opencode": {
     "models": {
-      "scout": "opencode/beam-free",
-      "mechanic": "opencode/beam-free",
+      "scout": "opencode/hy4-flash-free",
+      "mechanic": "opencode/hy4-flash-free",
       "worker": "opencode-go/deepseek-v4.1-flash",
       "expert": "opencode-go/deepseek-v4.1-flash"
     },
@@ -321,7 +321,6 @@
     "gemini-4-carbon",
     "gpt-6-astra",
     "gpt-6.1-astra",
-    "gpt-6.2-astra",
     "claude-fable",
     "fable"
   ],

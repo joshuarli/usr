@@ -1,6 +1,6 @@
 # Model economics and controlled routing evaluations
 
-Policy companion to `agent-config-refresh` and `orchestrate`. Research last performed **2026-11-20**. Prices, promotions, model identities, and entitlements are time-sensitive; refresh official sources **on each invocation** before recommending changes. This file is a methodology and initial baseline, **not** a quota or API-entitlement proof. No model switch occurs merely because it appears here.
+Policy companion to [agent-config-refresh](../.agents/skills/agent-config-refresh/SKILL.md) and `orchestrate`. Pricing research last performed **2026-11-20**; Codex policy aligned with the owner's Astra 6.2 selection **2026-12-02** (see [model baseline](model-profiles.md#astra-62-model-baseline)). Prices, promotions, model identities, and entitlements are time-sensitive; refresh official sources **on each invocation** before recommending changes. This file is a methodology and initial baseline, **not** a quota or API-entitlement proof. No model switch occurs merely because it appears here.
 
 ## Decision hierarchy
 
@@ -21,9 +21,11 @@ The subscription fee is already committed within the billing period. This does *
 | OpenCode Go | Subscription-backed with model-specific access and Contributor implications. Exact current caps and replenishment are **not verified here**. | Inspect signed-in account's current allowance and effective available model list; preserve the existing DeepSeek/Spark Pi routing until measured. |
 | Muse Code | Subscription access for Spark 1.3 / Wonder 1.0; its SDK Contributor route can permit training on prompts/code/outputs. Exact current remaining usage is **not verified here**. | Compare subscription headroom to quality; do not substitute metered Meta API credentials. Exclude sensitive repo data. |
 | Claude Code | Plan-governed model usage, native aliases and rate windows; exact user-specific quota **unknown**. | Opus remains the allowed frontier default; Fable is **prohibited**, notwithstanding its listing or historical pricing. |
-| Codex | Signed-in account usage/rate windows (not assumed API billing); Sol 6.2 parent, Luna/Terra lower tiers. | Preserve current defaults and avoid user quota exhaustion; API token prices are not representative of account-backed Codex work. |
+| Codex | Signed-in account usage/rate windows (not assumed API billing); Astra 6.2 parent at medium, Luna/Terra lower tiers. | Preserve current defaults and avoid user quota exhaustion; API token prices are not representative of account-backed Codex work. |
 | Google AI Ultra / Antigravity | Subscription-governed Neon/Hydrogen native allocations; exact remaining entitlement **unknown**. | Never purchase API credits. Confirm actual concrete child model and effort: abstract `flash` and `pro` selectors do not guarantee exact pins. |
 | Devin, FX / Vercel Gateway | Separate subscription, promotional or gateway-metered budgets; user-specific entitlement **unknown**. | Measure each separately and require approval before trying a newly paid route. FX Contributor models require a data-use guard. |
+
+**Promotion checked 2026-12-02:** Cognition's [SWE-2.1 announcement](https://cognition.com/blog/swe-2-1) advertises free use on Devin Desktop and CLI through **December 8, 2026**, with discounted pricing through **January 30, 2027**. Recheck account terms after the free period; this is not a permanent free entitlement or proof of the Pi SDK route's billing.
 
 **Multiplier meaning:** $100 model-specific monthly credit / $10 GOAT monthly subscription = 10× *nominal credit face value relative to subscription fee*, **not** a 10× token discount. Credit exhaustion, rate multipliers, peak windows, overage settings and plan-wide caps may change the real work capacity. A model that burns $1 of its $15 bucket may be a worse default than one that burns $2 of a mostly untouched $100 bucket, depending on accepted-work throughput and renewal horizons.
 
@@ -47,7 +49,7 @@ Use `model-attest < receipt.json` after obtaining a **real** runtime receipt fro
 
 1. **Mechanic:** existing Muse Ember/Contributor Spark lanes vs Command Code HY4 Flash, matching edit scope and tool set. Only run on shareable code for Contributor routes.
 2. **Worker:** DeepSeek V4.1 Flash baseline vs HY4-medium pilot, MiMo V2.6 Flash and GLM-5.3 Flash **only if present in an already subscribed or owner-approved model catalog**. Record model-specific subscriber debits, not just provider token list prices.
-3. **Expert:** retain Claude Opus 5.5, Sol 6.2 and existing native allowed paths; no Fable, Astra or Carbon trials.
+3. **Expert:** retain Claude Opus 5.5 and existing native allowed paths; keep Codex expert work with the Astra 6.2 parent because no native expert pin is configured. No Fable, Carbon, or older Astra 6/6.1 trials.
 4. Use at least three independently accepted tasks per category drawn from Rust systems work, TypeScript services and Python tooling, with the same initial revision, exact acceptance gates, model effort, and independent review. Repeat where stochasticity materially affects ranking; cap cost and attempts *before* starting.
 5. Promote only if improved **accepted output per scarce subscription allowance** and reliability are demonstrated on representative tasks. Otherwise preserve the known-good defaults. Require a fresh explicit user approval for a route change.
 
