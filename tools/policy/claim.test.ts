@@ -14,6 +14,7 @@ const SOURCES = [
   "tools/policy/generate.ts",
   "tools/policy/claim.ts",
   "tools/policy/harness-context.ts",
+  "tools/policy/orchestration.ts",
   "tools/policy/package.json",
   "tools/pi-subagent-bridge/src/policy.ts",
   "tools/pi-subagent-bridge/src/harnesses.ts",
