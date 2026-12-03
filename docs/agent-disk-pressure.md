@@ -37,6 +37,8 @@ Event contracts: [Codex hooks](https://learn.chatgpt.com/docs/hooks), [Claude ho
 
 ## Cleanup protocol
 
+For personal cache cleanup, run `sweep --dry-run` from any directory, then `sweep` to apply. `fd` finds project caches under your home. `--jobs` sets the search and project cleanup parallelism, and `--days` sets the age threshold for project and Go build cache entries. Go entries also respect Go's minimum retention window of five days and one hour. Run `sweep --help` for the supported caches and defaults.
+
 The [`cleanup` skill](../dotfiles/base/.agents/skills/cleanup/SKILL.md) owns the bounded pass. A notification requests an assessment; it grants no permission to remove somebody else's work.
 
 1. Run `agent-disk-pressure status` immediately before a proactive batch. Exit 1 and `below_threshold: true` mean pressure. Exit 0 means stop; exit 2 means no trustworthy decision. Recheck after the batch and before another.

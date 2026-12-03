@@ -12,16 +12,32 @@ import stat
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
 from types import FrameType
+from typing import TypeVar
 
-PROJECT_CACHES = {"node_modules", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+PROJECT_CACHES = {
+    "node_modules": "node_modules",
+    ".mypy_cache": "mypy_cache",
+    ".pytest_cache": "pytest_cache",
+    ".ruff_cache": "ruff_cache",
+    ".zig-cache": "zig-cache",
+    "zig-cache": "legacy-zig-cache",
+    ".parcel-cache": "parcel-cache",
+}
+CACHE_ORIGINS = {stem: name for name, stem in PROJECT_CACHES.items()}
 LOCKFILES = (
     "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml",
     "yarn.lock", "bun.lock", "bun.lockb",
 )
-STAGED_CACHE = re.compile(r"\.(node_modules|mypy_cache|pytest_cache|ruff_cache)-sweep-[0-9a-f]{16}")
+STAGED_CACHE_PATTERN = rf"\.({'|'.join(CACHE_ORIGINS)})-sweep-[0-9a-f]{{16}}"
+STAGED_CACHE = re.compile(STAGED_CACHE_PATTERN)
+Candidate = tuple[Path, os.stat_result, "Path | None"]
+Item = TypeVar("Item")
+Result = TypeVar("Result")
 
 
 def git(project: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
@@ -44,6 +60,8 @@ def regenerable(path: Path) -> bool:
             return False
         if not any((project / name).is_file() for name in LOCKFILES):
             return False
+    if path.name == "zig-cache" and not (project / "build.zig").is_file():
+        return False
     if git(project, "check-ignore", "-q", "--", f"{path.name}/").returncode != 0:
         return False
     return untracked(path)
@@ -67,30 +85,38 @@ def staged_origin(path: Path, info: os.stat_result) -> Path | None:
                 return None
     except OSError:
         return None
-    name = match.group(1)
-    return path.with_name(name if name == "node_modules" else f".{name}")
+    return path.with_name(CACHE_ORIGINS[match.group(1)])
 
 
-def project_caches(home: Path, device: int) -> Iterator[tuple[Path, os.stat_result, Path | None]]:
-    for directory, names, _ in os.walk(home):
-        parent = Path(directory)
-        for name in list(names):
-            path = parent / name
-            try:
-                info = path.lstat()
-            except OSError:
-                names.remove(name)
-                continue
-            if not stat.S_ISDIR(info.st_mode) or info.st_dev != device:
-                names.remove(name)
-            elif name in PROJECT_CACHES:
-                names.remove(name)
-                yield path, info, None
-            elif name.startswith(".") or (parent == home and name == "Library"):
-                names.remove(name)
-                origin = staged_origin(path, info)
-                if origin is not None:
-                    yield path, info, origin
+def project_caches(home: Path, device: int, jobs: int) -> Iterator[Candidate]:
+    ignores = "\n".join([
+        ".*", "/Library/",
+        *(f"!{name}/" for name in PROJECT_CACHES if name.startswith(".")),
+        *(f"!.{stem}-sweep-*/" for stem in CACHE_ORIGINS),
+        "",
+    ])
+    names = "|".join(re.escape(name) for name in PROJECT_CACHES)
+    result = subprocess.run(
+        ["fd", "--hidden", "--no-ignore", "--type", "directory", "--case-sensitive",
+         "--one-file-system", "--prune", "--print0", "--threads", str(jobs),
+         "--ignore-file", "/dev/stdin", f"^({names}|{STAGED_CACHE_PATTERN})$"],
+        input=ignores.encode(), cwd=home, stdout=subprocess.PIPE, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"fd could not scan {home} (exit {result.returncode})")
+    for raw_path in result.stdout.split(b"\0"):
+        if not raw_path:
+            continue
+        path = home / os.fsdecode(raw_path)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISDIR(info.st_mode) or info.st_dev != device:
+            continue
+        origin = staged_origin(path, info)
+        if path.name in PROJECT_CACHES or origin is not None:
+            yield path, info, origin
 
 
 def raise_walk_error(error: OSError) -> None:
@@ -139,9 +165,7 @@ def remove_tree(path: Path, original: os.stat_result, origin: Path | None) -> No
             or path.parent.resolve() != path.parent or not regenerable(origin or path)
             or (origin is not None and (staged_origin(path, current) != origin or not untracked(path)))):
         raise RuntimeError("directory changed during scan")
-    staged = path if origin else path.with_name(
-        f".{path.name.lstrip('.')}-sweep-{secrets.token_hex(8)}"
-    )
+    staged = path if origin else path.with_name(f".{PROJECT_CACHES[path.name]}-sweep-{secrets.token_hex(8)}")
     receipt = receipt_path(staged)
     mask = signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGTERM))
     try:
@@ -169,33 +193,34 @@ def remove_tree(path: Path, original: os.stat_result, origin: Path | None) -> No
         signal.pthread_sigmask(signal.SIG_SETMASK, mask)
 
 
-def sweep_projects(home: Path, device: int, cutoff: float, dry_run: bool) -> bool:
-    candidates = []
-    failed = False
-    for path, info, origin in project_caches(home, device):
-        if (origin is None and max(info.st_mtime, info.st_ctime) >= cutoff
-                or not regenerable(origin or path)
-                or (origin is not None and not untracked(path))):
-            continue
+def parallel_batches(
+    executor: ThreadPoolExecutor, jobs: int, function: Callable[[Item], Result],
+    items: Iterable[Item],
+) -> Iterator[Result]:
+    remaining = iter(items)
+    while batch := list(islice(remaining, jobs)):
+        yield from executor.map(function, batch)
+
+
+def sweep_projects(home: Path, device: int, cutoff: float, dry_run: bool, jobs: int) -> bool:
+    def validate(candidate: Candidate) -> tuple[Candidate | None, bool]:
+        path, info, origin = candidate
         try:
+            if (origin is None and max(info.st_mtime, info.st_ctime) >= cutoff
+                    or not regenerable(origin or path)
+                    or (origin is not None and not untracked(path))):
+                return None, False
             if stale_tree(path, info, cutoff if origin is None else float("inf")):
-                candidates.append((path, info, origin))
+                return candidate, False
         except FileNotFoundError:
-            continue
+            pass
         except OSError as error:
             print(f"Skip {path}: {error}", file=sys.stderr)
-            failed = True
-    if not candidates:
-        return failed
-    try:
-        active = active_directories(home)
-    except (OSError, RuntimeError) as error:
-        print(f"Skip project directories: {error}", file=sys.stderr)
-        return True
-    for path, original, origin in candidates:
-        if path.parent in active:
-            print(f"Skip active project: {path}")
-            continue
+            return None, True
+        return None, False
+
+    def apply(candidate: Candidate) -> bool:
+        path, original, origin = candidate
         try:
             if dry_run:
                 print(f"Would remove {path}")
@@ -204,7 +229,38 @@ def sweep_projects(home: Path, device: int, cutoff: float, dry_run: bool) -> boo
                 print(f"Removed {path}")
         except (OSError, RuntimeError) as error:
             print(f"Skip {path}: {error}", file=sys.stderr)
-            failed = True
+            return True
+        return False
+
+    candidates: list[Candidate] = []
+    failed = False
+    with ThreadPoolExecutor(max_workers=jobs) as executor:
+        try:
+            discovered = project_caches(home, device, jobs)
+            for candidate, error in parallel_batches(executor, jobs, validate, discovered):
+                failed |= error
+                if candidate is not None:
+                    candidates.append(candidate)
+            if not candidates:
+                return failed
+        except (OSError, RuntimeError) as error:
+            print(f"Skip project directories: {error}", file=sys.stderr)
+            return True
+        for start in range(0, len(candidates), jobs):
+            try:
+                active = active_directories(home)
+            except (OSError, RuntimeError) as error:
+                print(f"Skip project directories: {error}", file=sys.stderr)
+                return True
+            eligible = []
+            for candidate in candidates[start:start + jobs]:
+                path = candidate[0]
+                if path.parent in active:
+                    print(f"Skip active project: {path}")
+                else:
+                    eligible.append(candidate)
+            for error in executor.map(apply, eligible):
+                failed |= error
     return failed
 
 
@@ -223,7 +279,77 @@ def clean_package_cache(command: list[str | Path]) -> int:
             raise
 
 
-def sweep_package_caches(home: Path, device: int, dry_run: bool) -> bool:
+def sweep_go_cache(home: Path, device: int, cutoff: float, dry_run: bool, jobs: int) -> bool:
+    if shutil.which("go") is None:
+        return False
+    env = dict(os.environ, GOTOOLCHAIN="local", GOWORK="off", GOFLAGS="")
+    result = subprocess.run(
+        ["go", "env", "GOCACHE"], env=env, stdout=subprocess.PIPE, check=False,
+    )
+    if result.returncode != 0:
+        print("Skip Go build cache: go env GOCACHE failed", file=sys.stderr)
+        return True
+    path = Path(os.fsdecode(result.stdout.rstrip(b"\n")))
+    if not path.is_dir():
+        return False
+    if home not in path.parents or path.resolve() != path or path.stat().st_dev != device:
+        print(f"Skip redirected cache: {path}")
+        return False
+    readme = path / "README"
+    if not readme.is_file() or readme.is_symlink():
+        return False
+    with readme.open("rb") as file:
+        if not file.readline(256).startswith(b"This directory holds cached build artifacts from the Go build system."):
+            return False
+    processes = subprocess.run(["ps", "-A", "-o", "uid=,comm="], stdout=subprocess.PIPE, check=False)
+    if processes.returncode != 0:
+        print(f"Skip {path}: could not check for active Go processes", file=sys.stderr)
+        return True
+    uid = str(os.getuid()).encode()
+    for row in processes.stdout.splitlines():
+        fields = row.split(maxsplit=1)
+        if len(fields) != 2 or fields[0] != uid:
+            continue
+        command = Path(os.fsdecode(fields[1])).name
+        if command in {"go", "compile", "link", "cgo", "asm"}:
+            print(f"Skip active Go build cache: {path}")
+            return False
+    # Go updates cache mtimes on use and trims entries after five days plus one hour.
+    cutoff = min(cutoff, time.time() - (5 * 86400 + 3600))
+    entries = subprocess.run(
+        ["fd", "--no-ignore", "--type", "file", "--exact-depth", "2", "--one-file-system",
+         "--case-sensitive", "--print0", "--changed-before", f"@{int(cutoff)}",
+         "--threads", str(jobs), "^[0-9a-f]{64}-[ad]$"],
+        cwd=path, stdout=subprocess.PIPE, check=False,
+    )
+    if entries.returncode != 0:
+        print(f"Skip {path}: fd could not scan Go cache entries", file=sys.stderr)
+        return True
+    count = 0
+    for raw in entries.stdout.split(b"\0"):
+        if not raw:
+            continue
+        entry = path / os.fsdecode(raw)
+        if entry.parent.name != entry.name[:2]:
+            continue
+        try:
+            info = entry.lstat()
+            if (info.st_dev != device or info.st_uid != os.getuid()
+                    or not stat.S_ISREG(info.st_mode) or info.st_mtime >= cutoff
+                    or entry.parent.resolve() != entry.parent):
+                continue
+            if not dry_run:
+                entry.unlink()
+            count += 1
+        except FileNotFoundError:
+            continue
+    if count:
+        action = "Would prune" if dry_run else "Pruned"
+        print(f"{action} {count} stale Go build cache entries at {path}", flush=True)
+    return False
+
+
+def sweep_package_caches(home: Path, device: int, cutoff: float, dry_run: bool, jobs: int) -> bool:
     uv_cache = Path(os.environ.get("UV_CACHE_DIR") or
                     Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / "uv")
     npm_cache = home / ".npm"
@@ -250,25 +376,35 @@ def sweep_package_caches(home: Path, device: int, dry_run: bool) -> bool:
         except (OSError, RuntimeError) as error:
             print(f"Skip {path}: {error}", file=sys.stderr)
             failed = True
+    try:
+        failed |= sweep_go_cache(home, device, cutoff, dry_run, jobs)
+    except (OSError, RuntimeError) as error:
+        print(f"Skip Go build cache: {error}", file=sys.stderr)
+        failed = True
     return failed
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Clean npm's download cache, prune uv's cache, and remove old Git-ignored "
-        "node_modules (with a lockfile), .mypy_cache, .pytest_cache and .ruff_cache under HOME. "
+        description="Clean npm's download cache, prune uv and Go build caches, "
+        "and remove old Git-ignored project caches under HOME. "
+        "Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, "
+        ".ruff_cache, .parcel-cache, .zig-cache and zig-cache (with build.zig). "
         "Project discovery skips hidden directories, ~/Library and other volumes. "
-        "UV_CACHE_DIR and XDG_CACHE_HOME are honored for uv when they resolve inside HOME.",
+        "uv and Go cache locations must resolve inside HOME. Project discovery requires fd.",
         epilog="Examples\n  sweep --dry-run\n  sweep\n\n"
         "Ctrl-C stops after any directory deletion in progress (shell status 130). "
         "Exit status: 0 completed, 1 cleanup failed, 2 invalid usage.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("-n", "--dry-run", action="store_true", help="preview without deleting")
-    parser.add_argument("--days", type=int, default=30, help="minimum age of project output (default: 30)")
+    parser.add_argument("--days", type=int, default=30, help="minimum age of Go and project caches (default: 30)")
+    parser.add_argument("-j", "--jobs", type=int, default=4, help="parallel project workers (default: 4)")
     args = parser.parse_args()
     if args.days < 1:
         parser.error("--days must be at least 1")
+    if args.jobs < 1:
+        parser.error("--jobs must be at least 1")
     if os.getuid() == 0:
         parser.error("run as your regular user")
     home = Path.home().resolve(strict=True)
@@ -281,9 +417,10 @@ def main() -> int:
         except BlockingIOError:
             print(f"sweep: another sweep is already using {home}", file=sys.stderr)
             return 1
-        failed = sweep_package_caches(home, device, args.dry_run)
+        cutoff = time.time() - args.days * 86400
+        failed = sweep_package_caches(home, device, cutoff, args.dry_run, args.jobs)
         print(f"Scanning {home} for stale project caches", file=sys.stderr)
-        failed |= sweep_projects(home, device, time.time() - args.days * 86400, args.dry_run)
+        failed |= sweep_projects(home, device, cutoff, args.dry_run, args.jobs)
         return int(failed)
     finally:
         os.close(home_fd)

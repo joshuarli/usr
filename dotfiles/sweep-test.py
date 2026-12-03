@@ -1,5 +1,6 @@
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -12,6 +13,83 @@ SWEEP = Path(__file__).resolve().parent / "base/.local/bin/sweep"
 
 
 class SweepTest(unittest.TestCase):
+    def test_zig_caches_are_found_and_removed_in_parallel(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            tools = home / ".bin"
+            tools.mkdir()
+            lsof = tools / "lsof"
+            lsof.write_text("#!/bin/sh\nexit 0\n")
+            lsof.chmod(0o755)
+            for project in (home / "project", home / ".hidden/project", home / "Library/project"):
+                project.mkdir(parents=True)
+                subprocess.run(["git", "init", "-q", project], check=True)
+                (project / ".gitignore").write_text(".zig-cache/\nzig-cache/\n")
+                (project / "build.zig").touch()
+                (project / ".zig-cache").mkdir()
+                (project / "zig-cache").mkdir()
+            runner = """
+import runpy, shutil, sys, threading, time
+real_time = time.time
+time.time = lambda: real_time() + 31 * 86400
+original_remove = shutil.rmtree
+both_deleting = threading.Barrier(2, timeout=5)
+def remove_together(path):
+    both_deleting.wait()
+    original_remove(path)
+shutil.rmtree = remove_together
+remove_together.avoids_symlink_attacks = original_remove.avoids_symlink_attacks
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+            env = dict(os.environ, HOME=str(home), PATH=f"{tools}:{os.environ['PATH']}", GOCACHE="off")
+            result = subprocess.run([sys.executable, "-c", runner, SWEEP, "--jobs", "2"],
+                                    env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for cache in (".zig-cache", "zig-cache"):
+                self.assertFalse((home / "project" / cache).exists())
+                self.assertTrue((home / ".hidden/project" / cache).is_dir())
+                self.assertTrue((home / "Library/project" / cache).is_dir())
+
+    @unittest.skipUnless(shutil.which("go"), "Go unavailable")
+    def test_go_build_cache_only(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            cache = home / ".go-cache"
+            build = cache / "aa"
+            fuzz = cache / "fuzz"
+            modules = home / "go/pkg/mod"
+            for path in (build, fuzz, modules):
+                path.mkdir(parents=True)
+                (path / "keep").touch()
+            stale = build / ("a" * 64 + "-d")
+            recent = build / ("a" * 64 + "-a")
+            stale.touch()
+            recent.touch()
+            old = time.time() - 31 * 86400
+            os.utime(stale, (old, old))
+            (cache / "README").write_text("This directory holds cached build artifacts from the Go build system.\n")
+            processes = home / "ps"
+            processes.write_text('#!/bin/sh\nif [ -n "$ACTIVE_GO" ]; then printf "%s /toolchain/bin/go\\n" "$(id -u)"; fi\n')
+            processes.chmod(0o755)
+            env = dict(os.environ, HOME=str(home), PATH=f"{home}:{os.environ['PATH']}",
+                       GOCACHE=str(cache), GOMODCACHE=str(modules), ACTIVE_GO="1")
+            active = subprocess.run([sys.executable, SWEEP], env=env, check=True,
+                                    capture_output=True, text=True)
+            self.assertIn("Skip active Go build cache", active.stdout)
+            self.assertTrue(stale.is_file())
+            env["ACTIVE_GO"] = ""
+            preview = subprocess.run([sys.executable, SWEEP, "--dry-run"], env=env, check=True,
+                                     capture_output=True, text=True)
+            self.assertIn(f"Would prune 1 stale Go build cache entries at {cache}", preview.stdout)
+            self.assertTrue(stale.is_file())
+            subprocess.run([sys.executable, SWEEP], env=env, check=True, capture_output=True, text=True)
+            self.assertFalse(stale.exists())
+            self.assertTrue(recent.is_file())
+            self.assertTrue((build / "keep").is_file())
+            self.assertTrue((fuzz / "keep").is_file())
+            self.assertTrue((modules / "keep").is_file())
+
     def test_interrupt_stops_package_cache_child(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
