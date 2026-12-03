@@ -221,7 +221,7 @@ test("writer prompts permit publishing only the assigned lane branch", async () 
     const leaf: ExecutionPlan = { kind: "leaf", target: { executor: "command-code", selection: ROOT_PLANS.worker.command } }
     const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex, () => leaf)
     await bridge.start(f.cwd, "publish-contract", "worker", f.scope, "Edit README")
-    const launches = commandCalls(m.calls) as Array<{ prompt: string }>
+    const launches = commandCalls(m.calls)
     assert.equal(launches.length, 1)
     assert.match(launches[0].prompt, /may push that branch after the acceptance proof passes/)
     assert.doesNotMatch(launches[0].prompt, /switch branches, push/)
