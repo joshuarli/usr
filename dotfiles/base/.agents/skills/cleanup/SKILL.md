@@ -1,6 +1,6 @@
 ---
 name: cleanup
-description: "Apply to an agent-disk-pressure notice below 16 GiB system free space, or an explicit cleanup request. Reclaim only owned completed worktrees, known stale scratch, and unused build output. Skip unsolicited sweeps on healthy disks, live or parked work, and generic system cleanup."
+description: "Apply to an agent-disk-pressure notice below 16 GiB system free space, or an explicit cleanup request. Account for owned storage on local and remote hosts within scope. Reclaim only owned completed worktrees, known stale scratch, and unused build output. Skip unsolicited sweeps on healthy disks, live or parked work, and generic system cleanup."
 ---
 
 # Cleanup
@@ -10,6 +10,10 @@ For a proactive sweep, first run `agent-disk-pressure status`. It prints a fresh
 An explicit invocation by the user (`@cleanup` or a direct cleanup request) MUST run a bounded cleanup sweep regardless of the disk-pressure reading. Do not skip inventory or removal because the disk is healthy: the pressure gate applies only to proactive, unprompted sweeps. Within that sweep, still reclaim only owned completed lanes and known stale scratch, and preserve live, parked, and unknown work. Ordinary retirement of the current task's completed lanes also does not need pressure.
 
 An explicit invocation always runs in one cheap delegated lane, not in the coordinator's context: the mechanic tier per `orchestrate`, as a harness-native subagent because removals fall outside any lane worktree. That lane performs the inventory and the removals under these rules. A proactive pressure sweep stays with the coordinator, which may use a worker only for a bounded read-only inventory. Brief the lane with the repository, integration worktree and head, campaign scope, the exact known-owned and active paths, and every running build, test, gate or measurement and the directories it uses. Do not expand a pressure notice into an all-repository or home-directory sweep. Skip candidates on unrelated disks that cannot relieve the pressured system volume.
+
+**Host scope.** For an explicit sweep, include known owned hosts that hold worktrees, scratch or build output within the requested scope, even when the invoking host has plenty of space. Use campaign records to locate those paths and the [usr host aliases](../../../../../tailscale/TAILSCALE.md#host-aliases) to resolve fleet hosts. A pressure notice scopes proactive cleanup to the host that emitted it and the volume it measured. The host list alone does not establish path ownership or put a host in scope.
+
+**Measure and verify on each host.** For remote hosts, use the existing authenticated SSH route with a bounded, noninteractive connection. Run `agent-disk-pressure status` on the target host for its system volume. For an explicit sweep, use `df -Pk <path>` to identify and measure the filesystem that backs each in-scope path, including separate data volumes. Confirm completion and check for live consumers on the target host, then apply the same retirement and scratch rules there. Use a surviving integration checkout on that host whose integration head contains the lane, and verify each removed path and the before/after space on the affected filesystem. Report unreachable hosts and unverified paths. Leave candidates in place when ownership, integration or inactivity cannot be established.
 
 Inventory with `git worktree list --porcelain` and retire a checkout only with `worktree-retire <path> --into <campaign-head>` from the surviving integration worktree. The tool refuses unsafe paths, leases, locks, dirty or unintegrated checkouts and lists ignored files. Confirm what the tool cannot prove: the checkout belongs to this campaign, the lane is complete, and no agent, process or session still consumes it. A clean Git status is not evidence of inactivity. Preserve useful ignored data outside the lane, or keep the checkout when it has a current consumer, before passing `--discard-ignored`.
 
@@ -21,6 +25,6 @@ Remove only exact positively identified stale scratch paths: superseded fixtures
 
 The coordinator checks the lane's evidence, runs `git worktree list --porcelain` again, and confirms each removed path is gone. Leave ambiguous cases for later review.
 
-**The test:** every removed path is verified integrated and gone, every retained path has a stated reason, and no live fixture or unique lane work was touched.
+**The test:** each removed worktree was verified integrated, each removed path is confirmed gone on its host, each retained path has a stated reason, and no live fixture or unique lane work was touched.
 
-**Report:** the campaign head used, removed and retained paths with the exact reason each was kept, the per-lane merge verdict, integration and cleanliness evidence, before/after disk usage, and anything unresolved.
+**Report:** the campaign head used, removed and retained paths by host with the exact reason each was kept, the per-lane merge verdict, integration and cleanliness evidence, before/after available space per filesystem, and anything unresolved.
