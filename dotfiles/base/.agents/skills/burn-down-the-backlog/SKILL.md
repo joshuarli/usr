@@ -31,8 +31,8 @@ Close the bounded queue captured from `TODO.md`. Dependencies and existing owner
 2. Start the highest-priority ready work. Choose direct work, a coherent worker group, and worktrees according to `orchestrate` economics.
 3. Integrate accepted work when its dependencies and acceptance allow, one commit per closed ticket.
 4. File new defects, then confirm `TODO.md` contains only open, parked, and newly filed tickets.
-5. Merge `backlog-<date>` into the branch it was cut from, confirm the working tree is clean, and end on that branch.
+5. Merge `backlog-<date>` into the branch it was cut from, confirm the working tree is clean, push the originating branch, and end there.
 
-**The test:** each closed ticket has exactly one commit containing its accepted change and removal with a `Closes` footer; incomplete tickets remain open; prerequisites land before their dependents; priority schedules ready work without imposing priority-sorted history or one lane per ticket; the run ends on the originating branch with the backlog branch merged; and nothing was pushed.
+**The test:** each closed ticket has exactly one commit containing its accepted change and removal with a `Closes` footer; incomplete tickets remain open; prerequisites land before their dependents; priority schedules ready work without imposing priority-sorted history or one lane per ticket; the run ends on the originating branch with the backlog branch merged and pushed.
 
-**Report:** the branch and its merge into the originating branch; closed tickets and commits; parked tickets with the exact blocker and unblock condition; newly filed tickets; checks and reused evidence; and confirmation that nothing was pushed.
+**Report:** the branch and its merge into the originating branch; closed tickets and commits; parked tickets with the exact blocker and unblock condition; newly filed tickets; checks and reused evidence; and what was pushed.

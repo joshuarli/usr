@@ -145,6 +145,18 @@ class SkillCampaignTests(unittest.TestCase):
         self.assertIn("push the integration branch", content.lower())
         self.assertIn("parked lane branch", content.lower())
 
+    def test_campaign_preflight_does_not_forbid_pushes(self):
+        skill = ROOT / "dotfiles" / "base" / ".agents" / "skills" / "campaign-preflight"
+        for path in (skill / "SKILL.md", skill / "references" / "procedure.md"):
+            content = path.read_text(encoding="utf-8").lower()
+            self.assertNotIn("no pushes", content, path)
+            self.assertNotIn("pushing is always forbidden", content, path)
+
+    def test_burn_down_the_backlog_publishes_the_merged_result(self):
+        content = (ROOT / "dotfiles" / "base" / ".agents" / "skills" / "burn-down-the-backlog" / "SKILL.md").read_text(encoding="utf-8").lower()
+        self.assertNotIn("nothing was pushed", content)
+        self.assertIn("push the originating branch", content)
+
     def test_global_instruction_adapters_resolve_to_their_selected_entry_points(self):
         base = ROOT / "dotfiles" / "base"
         canonical = base / ".agents" / "instructions" / "AGENTS.md"

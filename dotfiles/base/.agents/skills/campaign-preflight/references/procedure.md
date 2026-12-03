@@ -45,7 +45,7 @@ A repository with no current or planned work keeps only the header; the sections
 2. **Charter:** the rules every campaign's executor runs by. A campaign section states only its departures.
    - Decide and keep going. Record a decision only when a later slice depends on it.
    - Within the owner's execution grant, proceed without waiting for approval. A plan does not provide missing permission. Park an item that needs authority outside the grant.
-   - Hard stops are few, and each one parks the item: an irreversible or outside-the-repo action, a boundary the roadmap forbids, or a loop that cannot check anything. Pushing is always forbidden.
+   - Hard stops are few, and each one parks the item: an irreversible or outside-the-repo action, a boundary the roadmap forbids, or a loop that cannot check anything.
    - Fix egregious problems met on the way, in their own commit, to thresholds stated in numbers. Record anything else and leave it.
    - Parity before optimization.
    - Parallel lanes for the disjoint sets named in **Sequence**, serial otherwise, each in a worktree at `.work/wt/<lane>`, never `/tmp`, following [`orchestrate`'s worktree lifecycle](../../orchestrate/SKILL.md#worktree-lifecycle).

@@ -27,7 +27,7 @@ The roadmap, `docs/roadmap.md`, is the only thing the executing agent has once t
 - **Pre-answer every place the global instructions say ask:** contract changes and anything destructive. For dependencies, name the performance gates they must stay within. The executor cannot ask, so the doc permits it, forbids it, or says exactly how to proceed.
 - **No `/tmp`.** Move any worktree, scratch, or state path the draft puts in `/tmp` or `$TMPDIR` to `.work/` in the repo.
 - **Cut repetition, not requirements.** Put the executable core (charter, decisions, sequence, acceptance) first; rationale and research follow as reference. Map every deliverable, criterion, scenario, boundary, and constraint to work and proof, a recorded decision, a non-goal with reason, or an explicit supersession. Keep measurable qualifiers (one authorization per invocation must not become a generic authentication-context test). Delete history, superseded handoffs, checkpoints, and logs.
-- **Follow the repo's instructions,** including its verification limits. Time the loop commands; report before running anything expensive. No formatters, no pushes.
+- **Follow the repo's instructions,** including its verification limits. Time the loop commands; report before running anything expensive. No formatters.
 
 Read the [procedure, sequencing rules, and final document shape](references/procedure.md) before editing the draft.
 
