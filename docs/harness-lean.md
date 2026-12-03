@@ -40,9 +40,11 @@ sessions. It aborts disabled routes and cancels their compaction/cache warming.
 While a Pi provider is disabled, `--no-extensions` is refused so the runtime
 guard remains active. Other custom Pi providers retain their native behavior.
 
-Disabling Pi does not remove Claude's bridge when Codex or Command Code is
-enabled. Sync registers that bridge in its existing `--core` mode using Node,
-without installing Pi or its SDK.
+When the shared bridge is enabled, disabling Pi does not remove Claude's
+bridge if Codex or Command Code remains enabled. Sync registers that bridge
+in its existing `--core` mode using Node, without installing Pi or its SDK.
+Turning off `pi-subagent-bridge` removes the owned registration regardless
+of those harness switches.
 
 | Command | Shim default | Explicit override |
 | --- | --- | --- |

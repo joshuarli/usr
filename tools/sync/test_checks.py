@@ -83,6 +83,15 @@ class PlannerTests(unittest.TestCase):
                 selected = set(ids(checks.plan([Change(path)], LINUX, no_shebang)))
                 self.assertLessEqual(expected, selected)
 
+    def test_policy_source_changes_select_behavioral_policy_checks(self):
+        for path in (
+            "tools/pi-subagent-bridge/src/policy.ts",
+            "tools/pi-subagent-bridge/src/tier-policy.ts",
+        ):
+            with self.subTest(path=path):
+                selected = set(ids(checks.plan([Change(path)], LINUX, no_shebang)))
+                self.assertLessEqual({"policy-generated", "policy-generator"}, selected)
+
     def test_rename_contributes_old_and_new_paths(self):
         changes = checks.parse_name_status(b"R100\0dotfiles/pk-test.py\0dotfiles/zz-new.py\0", b"")
         self.assertEqual([Change("dotfiles/pk-test.py", deleted=True), Change("dotfiles/zz-new.py")], changes)

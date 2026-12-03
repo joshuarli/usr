@@ -150,8 +150,7 @@ checks need a logged-in macOS desktop. See the
 
 ## Cross-harness Pi SDK subagent bridge
 
-`sh sync bridge` selects only the managed Node.js/Pi runtime and MCP registration tasks. It does **not** install Command Code, Claude Code, OpenCode, Homebrew packages, or any other npm-managed harness as a prerequisite. Node.js itself is downloaded from the checksum-pinned static artifact mirror when absent; its **bundled** npm is not upgraded or queried against the npm registry.
-
+`sh sync bridge` reconciles bridge registrations and the independently enabled Pi authentication and agent-mail tasks selected by `harnesses.json`. When `pi-subagent-bridge` is enabled, it selects the managed Node.js/Pi runtime dependencies required by the active bridge lanes. When disabled, removing owned bridge registrations depends only on the layer links; independently enabled Pi authentication can still select the Pi runtime. The command does **not** install Command Code, Claude Code, OpenCode, Homebrew packages, or any other npm-managed harness as a prerequisite. Node.js itself is downloaded from the checksum-pinned static artifact mirror when absent; its **bundled** npm is not upgraded or queried against the npm registry.
 
 `sh sync tools pi` installs the runtime selected by [`tools/pi/runtime.pin.json`](../tools/pi/runtime.pin.json). The [Pi runtime guide](pi.md#pinned-npm-free-pi-runtime) owns the artifact verification, cache, profiles and rollback contract. **Ordinary Pi setup and startup make no npm, npx, package-registry, `pi install`, or `pi update` request.** The Pi settings have `packages: []`; any nonempty package declaration is a hard error. Updating the closure belongs to the explicit `/pi-update` workflow.
 
