@@ -291,6 +291,16 @@ class DesktopChecks(unittest.TestCase):
         self.assertLessEqual({"player reports version", "player shared libraries resolve"}, self.names("ffmpeg player"))
 
 
+class EdgeVersion(unittest.TestCase):
+    def test_edge_prereleases_are_accepted(self) -> None:
+        for version in ("edge", "3.25.0_alpha20260101", "3.25.0_beta1", "3.25.0_rc2", "3.25.0_git20260101"):
+            self.assertTrue(provision.is_edge_version(version), version)
+
+    def test_stable_releases_are_refused(self) -> None:
+        for version in ("3.24.3", "3.25.0"):
+            self.assertFalse(provision.is_edge_version(version), version)
+
+
 class ReflinkHome(unittest.TestCase):
     def setUp(self) -> None:
         self.home = scratch()

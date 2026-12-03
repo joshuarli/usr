@@ -1131,6 +1131,10 @@ def os_release() -> dict[str, str]:
     return values
 
 
+def is_edge_version(version: str) -> bool:
+    return version == "edge" or any(tag in version for tag in ("_alpha", "_beta", "_rc", "_git"))
+
+
 def resolve_user(name: str) -> User:
     if name == "root":
         raise Refusal("USER_NAME must be a regular user, not root")
@@ -1168,7 +1172,7 @@ def preflight(mode: str, user_name: str) -> Context:
     if release.get("ID") != "alpine":
         raise Refusal("this provisioner supports only Alpine Linux")
     version = release.get("VERSION_ID", "unknown")
-    if "_alpha" not in version and "_git" not in version:
+    if not is_edge_version(version):
         raise Refusal(f"Alpine {version} is a stable release; this provisioner targets edge (see README)")
     arch = run(["apk", "--print-arch"]).stdout.strip()
     if arch not in ("x86_64", "aarch64"):

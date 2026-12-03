@@ -106,7 +106,7 @@ converted=false
 
 ensure_edge() {
     case ${os_version:-} in
-        *_alpha* | *_git*) return 0 ;;
+        edge | *_alpha* | *_beta* | *_rc* | *_git*) return 0 ;;
     esac
     [ -n "${os_version:-}" ] || die 'cannot read VERSION_ID from /etc/os-release'
     say "converting Alpine $os_version to edge; this upgrades every package"
