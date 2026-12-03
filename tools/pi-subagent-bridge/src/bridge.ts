@@ -4,6 +4,7 @@ import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { GO_TIER_MODELS } from "./tier-policy.ts"
 import { deadlineTimeout } from "./steer-deadline.ts"
+import { LANE_PUSH_PERMISSION } from "./lane-contract.ts"
 
 export type ModelRef = { id: string; providerID: string; variant?: string }
 export type SessionArgs = { sessionID: string; cwd?: string }
@@ -207,7 +208,7 @@ export function makeWorkerBridge(api: OpenCodePort, model = selectedModel(), swi
         "You are the normal implementation worker for usr/orchestrate, not the orchestrator.",
         "Work only inside this Git worktree and the assigned write boundary. Do not spawn subagents.",
         readOnly ? "Do not commit, merge, switch branches, push, add dependencies, clean worktrees, or edit outside the brief." :
-          "You may commit your work on the current branch of this worktree (Conventional Commits, explaining why); do not amend or rewrite commits that existed at admission, merge, rebase, switch branches, push, add dependencies, clean worktrees, or edit outside the brief.",
+          `You may commit your work on the current branch of this worktree (Conventional Commits, explaining why) and ${LANE_PUSH_PERMISSION}; do not amend or rewrite commits that existed at admission, merge, rebase, switch branches, add dependencies, clean worktrees, or edit outside the brief.`,
         "The brief's acceptance proof is the goal: keep working until it is met or a listed stop condition truly applies. Resolve ambiguity from the brief, code, or repository conventions; that ambiguity is not a stop condition. A needed commit, missing scratch directory, slow command, or recoverable tool error is not a blocker. Stopping early without a named stop condition from the brief counts as an incomplete run.",
         "Report changed files, checks with results, and unverified work. The parent will review and integrate.",
         "When acceptance is not met, end with `STOPPED_ON: <the stop condition, quoted verbatim from the scope's stop_on>` followed by `ACCEPTANCE: not met`.",

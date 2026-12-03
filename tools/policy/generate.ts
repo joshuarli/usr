@@ -8,6 +8,7 @@ import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARN
 import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "../pi-subagent-bridge/src/capabilities.ts"
 import { NATIVE_PARENTS, resumeCommands, resumeLocations, resumeDetails } from "./harness-context.ts"
 import { PIN_CHECK, NATIVE_SCOPE, BRIDGE_PROCEDURE, BRIDGE_FALLBACK } from "./orchestration.ts"
+import { LANE_PUSH_PERMISSION } from "../pi-subagent-bridge/src/lane-contract.ts"
 
 export type Policy = Omit<typeof POLICY, "rootRoutes" | "tiers"> & {
   readonly tiers: readonly BridgeTier[]
@@ -214,7 +215,7 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
 export const LANE_GUARD = "Before your first edit, confirm the brief names your assigned worktree and the lane ID that `pi-subagent-bridge scope-check --register` returned for it. If either is missing, change nothing and reply `missing lane registration` and `ACCEPTANCE: not met`."
 export const NATIVE_LANE_GUARD = "Before your first edit, confirm the brief names your assigned worktree, base revision, writable paths and acceptance proof. If any is missing, change nothing and reply `missing native scope` and `ACCEPTANCE: not met`. Stay within that worktree and scope; the parent verifies the resulting diff and proof."
 const NATIVE_SCOPE_WITHOUT_BRIDGE = "**Native lanes are scoped by the parent.** Create the writer's worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief. No bridge lane ID or scope-check command is required.\n\n" +
-  "Workers commit only on their assigned branch, never amend pre-existing commits, merge, rebase, switch branches or push. End with exact proof commands, exit codes and decisive output, plus `ACCEPTANCE: met` or `ACCEPTANCE: not met`. The parent checks `git diff --check`, the complete diff against the base revision (including committed changes), untracked paths and the final branch before integrating. A native subagent has no bridge containment; verify its scope independently."
+  `Workers commit only on their assigned branch and ${LANE_PUSH_PERMISSION}. They never amend pre-existing commits, merge, rebase, or switch branches. End with exact proof commands, exit codes and decisive output, plus \`ACCEPTANCE: met\` or \`ACCEPTANCE: not met\`. The parent checks \`git diff --check\`, the complete diff against the base revision (including committed changes), untracked paths and the final branch before integrating. A native subagent has no bridge containment; verify its scope independently.`
 
 const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"

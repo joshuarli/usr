@@ -620,6 +620,7 @@ class OrchestrateTests(unittest.TestCase):
                     self.assertNotIn("lane-guard", guards, path)
                     continue
                 guard = guards["lane-guard"]
+                self.assertNotRegex(read(path), r"(?i)\bpush\b", path)
                 if BRIDGE_ENABLED:
                     self.assertIn("pi-subagent-bridge scope-check --register", guard, path)
                     self.assertIn("missing lane registration", guard, path)
@@ -631,6 +632,9 @@ class OrchestrateTests(unittest.TestCase):
                     self.assertNotIn("scope-check", guard, path)
                 self.assertIn("ACCEPTANCE: not met", guard, path)
         scope = self.block("native-scope")
+        self.assertIn("may push that branch after the acceptance proof passes", scope)
+        self.assertIn("never amend pre-existing commits", scope)
+        self.assertIn("force-push", scope)
         if BRIDGE_ENABLED:
             self.assertIn("pi-subagent-bridge scope-check --lane ID", scope)
         else:

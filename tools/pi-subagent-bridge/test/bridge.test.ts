@@ -77,6 +77,9 @@ test("worker session is admitted, observable, resumable, interruptible; model an
     const started = await bridge.start(f.cwd, "demo", "Own README. Add a test. Run node --test. Stop at 1 attempt.")
     assert.equal(started.session_id, "ses_fixture")
     assert.match(JSON.stringify(mock.calls), /Do not spawn subagents/)
+    const admission = mock.calls.find((c) => c.op === "prompt")?.input as { text?: string }
+    assert.match(String(admission?.text), /may push that branch after the acceptance proof passes/)
+    assert.doesNotMatch(String(admission?.text), /switch branches, push/)
     assert.deepEqual((mock.calls.find((c) => c.op === "create")?.input as { model: unknown }).model, DEFAULT_MODEL)
     const status = await bridge.status(f.cwd, "ses_fixture")
     assert.equal(status.state, "succeeded")

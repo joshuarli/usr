@@ -117,7 +117,7 @@ function fake(cwd: string) {
 }
 const noCodex = { available: () => false, start: startCodex, status: codexResult, cancel: cancelCodex, session: codexSession }
 const commandCalls = (calls: unknown[]) =>
-  calls.filter((value) => !!value && typeof value === "object" && "command" in value)
+  calls.filter((value): value is ReturnType<typeof recorded> => !!value && typeof value === "object" && "command" in value)
 const piCreates = (calls: unknown[]) =>
   calls.filter((value) => !!value && typeof value === "object" && "title" in value)
 
@@ -211,6 +211,20 @@ test("model check reports Command Code primary, its pins, and Codex as the final
       assert.equal(status.command_code.effort, effort)
       assert.equal(status.command_code.available, true)
     }
+  } finally { f.close() }
+})
+
+test("writer prompts permit publishing only the assigned lane branch", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    const leaf: ExecutionPlan = { kind: "leaf", target: { executor: "command-code", selection: ROOT_PLANS.worker.command } }
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex, () => leaf)
+    await bridge.start(f.cwd, "publish-contract", "worker", f.scope, "Edit README")
+    const launches = commandCalls(m.calls) as Array<{ prompt: string }>
+    assert.equal(launches.length, 1)
+    assert.match(launches[0].prompt, /may push that branch after the acceptance proof passes/)
+    assert.doesNotMatch(launches[0].prompt, /switch branches, push/)
   } finally { f.close() }
 })
 

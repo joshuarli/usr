@@ -1,10 +1,12 @@
 /** Bridge-only procedure templates; disabled projections never install these instructions. */
+import { LANE_PUSH_PERMISSION } from "../pi-subagent-bridge/src/lane-contract.ts"
+
 export const PIN_CHECK = `On the bridge path, call \`worker_model_check\` for the tier you are about to assign: it returns the exact pins, efforts, fallback order and availability. The full table is in \`tools/pi-subagent-bridge/README.md\`.`
 
 export const NATIVE_SCOPE = `**Native expert lanes get the bridge's guarantees by hand.** On native-only parents, nothing enforces scope on a native subagent, so the parent supplies what admission would:
 
 - Create its worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Write the scope as a bridge scope JSON (\`base_revision\`, \`writable_paths\`, \`acceptance_proof\`, \`stop_on\`).
-- Put the bridge's worker contract in the brief: commit only on the lane branch, never amend pre-existing commits, merge, rebase, switch branches or push; keep working until the acceptance proof is met or a listed stop condition applies; end with a proof record of exact commands, exit codes and decisive output, and a final \`ACCEPTANCE: met\` or \`ACCEPTANCE: not met\` line.
+- Put the bridge's worker contract in the brief: commit only on the lane branch and ${LANE_PUSH_PERMISSION}; never amend pre-existing commits, merge, rebase, or switch branches; keep working until the acceptance proof is met or a listed stop condition applies; end with a proof record of exact commands, exit codes and decisive output, and a final \`ACCEPTANCE: met\` or \`ACCEPTANCE: not met\` line.
 - Register it with \`pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE\` and name the returned lane ID and the worktree in the brief; native writer agents refuse a brief without them. When it finishes, from the repository run \`pi-subagent-bridge scope-check --lane ID\`. It reports changed and out-of-scope paths since \`base_revision\` and whether HEAD stayed on the lane, and exits 1 when either fails. Then review the diff as for any worker.`
 
 export const BRIDGE_PROCEDURE = `## The bridge
@@ -15,7 +17,7 @@ Create a clean worktree following [Worktree lifecycle](#worktree-lifecycle), cal
 
 **Admission is not completion.** Bridge workers do not deliver native harness notifications. Run the \`watch\` command that \`worker_start\` returns as a background task, so the harness wakes you when the worker ends; never end a turn on an admitted worker without one. The default idle threshold is 45 minutes. A live descendant tool call is reported as \`tool running\` and keeps the watch waiting; treat a stall report as evidence only when \`worker_status.tool\` is null. Then read \`worker_status\`. Never restart a worker merely because the parent lost its notification. For a reviewed same-scope correction, \`worker_resume\` may add up to two lifetime attempts with \`extend_attempts\` and \`extension_reason\`. State \`incomplete\` means the worker exited without a final \`ACCEPTANCE: met\`; treat it as unaccepted work, not success. For unmet acceptance, check \`stopped_on\` and \`stop_condition_valid\` against the assigned stop conditions. It reports the actual backend, model, thinking/effort, changed paths, out-of-scope changes, and whether HEAD stayed pinned. Require exact commands, exit codes and decisive output; prose is only a claim.
 
-The parent independently reviews \`git diff --check\`, the diff against \`base_revision\` (including commits) and untracked paths once. Verify requested behavior, permitted scope, imports and obvious regressions before integrating. An optional single \`worker_resume\` correction may touch only the same files, without increasing the attempt budget. Otherwise park or reject. Scouts never commit; other workers may commit on their lane branch. Workers never merge, push, switch branches, or clean worktrees.`
+The parent independently reviews \`git diff --check\`, the diff against \`base_revision\` (including commits) and untracked paths once. Verify requested behavior, permitted scope, imports and obvious regressions before integrating. An optional single \`worker_resume\` correction may touch only the same files, without increasing the attempt budget. Otherwise park or reject. Scouts never commit; other workers may commit on their lane branch and ${LANE_PUSH_PERMISSION}. Workers never merge, switch branches, or clean worktrees.`
 
 export const BRIDGE_FALLBACK = `## Provider fallback and ambiguous runs
 

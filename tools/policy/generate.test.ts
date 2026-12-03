@@ -48,6 +48,22 @@ test("a root route pin change propagates to the README table and JSON export, le
   } finally { f.close() }
 })
 
+test("writer lane publication renders in native and bridge worker contracts", () => {
+  const f = fixture(ENABLED_POLICY)
+  try {
+    for (const bridge of [false, true]) {
+      const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+      const skill = renderOutputs(f.root, policy).find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
+      const block = (name: string) => skill.split(`<!-- policy:begin ${name} -->`)[1]!.split(`<!-- policy:end ${name} -->`)[0]!
+      for (const name of bridge ? ["native-scope", "bridge-procedure"] : ["native-scope"]) {
+        assert.match(block(name), /may push that branch after the acceptance proof passes/, name)
+        assert.match(block(name), /force-push/, name)
+        assert.doesNotMatch(block(name), /switch branches or push/, name)
+      }
+    }
+  } finally { f.close() }
+})
+
 test("check mode detects stale generated content without repairing or rewriting any file", () => {
   const f = fixture()
   try {
