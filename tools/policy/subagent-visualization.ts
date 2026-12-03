@@ -182,10 +182,13 @@ function graphNodes(policy: Policy): GraphNode[] {
     : policy.harnesses.codex
       ? { kind: "native" as const, title: "Tier-matched native subagents", models: policy.nativeFallback.tiers.map(tier => codex[tier as "scout"]), detail: "Codex; same brief and scope" }
       : { kind: "undefined" as const, title: "Blocked", detail: "No enabled native fallback" }
+  const nativeAssignments = [labels(policy, NATIVE_PARENTS),
+    ...(policy.harnesses.claude ? ["Claude Code expert"] : []),
+    ...(policy.harnesses.codex ? ["Codex expert/god"] : [])].filter(Boolean).join(" · ")
   return [
     { id: "start", x: 400, y: 12, w: 200, h: 42, item: { kind: "primary", title: "Parent wants a subagent" } },
-    { id: "cwd", x: 690, y: 148, w: 220, h: 96, item: { kind: "primary", title: "Top-level native parent?", detail: labels(policy, NATIVE_PARENTS) || "No enabled native parents" } },
-    { id: "native", x: 470, y: 365, w: 240, h: 96, item: { kind: "native", title: "Native tier lanes", detail: "Named native agents; attest or block; never the bridge" } },
+    { id: "cwd", x: 690, y: 148, w: 220, h: 120, item: { kind: "primary", title: "Native tier assignment?", detail: nativeAssignments || "No enabled native parents" } },
+    { id: "native", x: 470, y: 365, w: 240, h: 96, item: { kind: "native", title: "Native tier lanes", detail: "Pinned native agents; verify the lane; never the bridge" } },
     { id: "bridge", x: 760, y: 365, w: 200, h: 84, item: { kind: "primary", title: "pi-subagent-bridge", detail: "worker_model_check → worker_start" } },
     { id: "plan", x: 700, y: 465, w: 300, h: 130, item: { kind: "primary", title: "Admitted ordered plan", models: policy.rootRoutes.worker.map(modelOf), detail: policy.rootRoutes.worker.length ? undefined : "Blocked: no enabled route" } },
     { id: "available", x: 770, y: 625, w: 180, h: 42, item: { kind: "primary", title: "First route available?" } },
@@ -263,10 +266,11 @@ function laneMap(policy: Policy): string {
     return `<td><span class="name">${esc(item.title)}</span>${meta({ ...item, compact: true })}</td>`
   }
   function tierCell(id: typeof ids[number], tier: Tier): Item {
+    if (id === "codex" && (tier === "expert" || !bridgeEnabled(policy.harnesses))) {
+      const pin = policy.codexNative[tier]
+      return { kind: "native", title: "native subagent", model: pin.model, effort: pin.effort }
+    }
     if (!bridgeEnabled(policy.harnesses)) {
-      if (id === "codex") return tier === "expert"
-        ? { kind: "undefined", title: "parent retains work", detail: "no configured native expert pin" }
-        : { kind: "native", title: "native subagent", model: policy.nativeFallback.codexModels[tier], effort: policy.nativeFallback.codexEfforts[tier] }
       if (id === "claude" && tier !== "expert") return { kind: "native", title: "native subagent", model: policy.nativeFallback.claudeModels[tier] }
       if (id === "pi") {
         const pin = policy.nativePi.goModels[tier]
@@ -296,6 +300,9 @@ function laneMap(policy: Policy): string {
     return { kind: "primary", title: "bridge", model: modelOf(route), effort: route.effort, detail: `${tier} ladder` }
   }
   const rows = policy.tiers.map(tier => `<tr><th>${tier}</th>` + enabled.map(id => cell(tierCell(id, tier))).join("") + "</tr>")
+  if (policy.harnesses.codex) rows.push('<tr><th>god</th>' + enabled.map(id => cell(id === "codex"
+    ? { kind: "native", title: "native subagent", model: policy.codexNative.god.model, effort: policy.codexNative.god.effort }
+    : { kind: "undefined", title: "not configured", detail: "Codex native only" })).join("") + "</tr>")
   rows.push('<tr><th>quota exhaustion</th>' + enabled.map(id => cell(id === "claude"
     ? { kind: "native", title: "native subagents", models: policy.nativeFallback.tiers.map(tier => policy.nativeFallback.claudeModels[tier]), detail: "same scope" }
     : id === "codex"
@@ -327,8 +334,9 @@ function hardRules(policy: Policy): string {
   const bridgeParents = labels(policy, ["claude", "codex", "pi"])
   const leaves = labels(policy, ["codex", "command-code"])
   const rules = [
-    bridgeEnabled(policy.harnesses) ? "The bridge admits `scout`, `mechanic`, `worker` and `expert`. There is no `god` tier." : "Use native subagents with their configured tier pins. No bridge probes, workers, fallback or lane registration. There is no `god` tier.",
-    "Expert is the strongest lane: use it for exceptional architectural decisions and adversarial review, never as a size-based upgrade.",
+    bridgeEnabled(policy.harnesses) ? "The bridge admits `scout`, `mechanic`, `worker` and `expert`; it has no `god` tier." : "Use native subagents with their configured tier pins. No bridge probes, workers, fallback or lane registration.",
+    "Use expert for exceptional architectural decisions and adversarial review, never as a size-based upgrade.",
+    ...(policy.harnesses.codex ? ["Codex expert and god assignments always use their explicit native model and reasoning-effort pins. God is Codex-native only and never a bridge tier."] : []),
     ...(native ? [`Top-level ${native} sessions use named native tier agents; never the bridge.`] : []),
     ...(policy.harnesses.opencode ? ["OpenCode tier agents are pinned rather than inherited from the top-level model."] : []),
     ...(policy.harnesses["command-code"] ? ["Command Code uses native `usr-*` agents; HY4-medium worker is an explicit pilot. Children are leaves. Model overrides and unsupported effort can bypass frontmatter pins; verify before dispatch."] : []),
@@ -348,6 +356,7 @@ function hardRules(policy: Policy): string {
 
 export function html(policy: Policy = POLICY): string {
   const banned = policy.bannedModels.map(model => code(model)).join(" / ")
+  const god = policy.harnesses.codex ? "Codex additionally supports a native <code>god</code> tier. " : ""
   return [
     "<!doctype html>",
     '<html lang="en">',
@@ -361,7 +370,7 @@ export function html(policy: Policy = POLICY): string {
     NOTICE,
     '<header>',
     "<h1>Subagent architecture</h1>",
-    `<p>Decision graph for delegating a coding subagent. Tiers: <code>scout</code> (read-only: no <code>bash</code>, <code>edit</code> or <code>write</code>), <code>mechanic</code>, <code>worker</code>, <code>expert</code>. There is no <code>god</code> tier, and the ${banned} families are prohibited everywhere, including every effort variant.</p>`,
+    `<p>Decision graph for delegating a coding subagent. Tiers: <code>scout</code> (read-only: no <code>bash</code>, <code>edit</code> or <code>write</code>), <code>mechanic</code>, <code>worker</code>, <code>expert</code>. ${god}The ${banned} families are prohibited everywhere, including every effort variant.</p>`,
     '<p>Only enabled harnesses and provider routes are shown. A tier without an enabled route is blocked.</p>',
     key(),
     '</header>',

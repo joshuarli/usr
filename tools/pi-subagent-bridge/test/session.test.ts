@@ -192,9 +192,10 @@ function current(overrides: Record<string, unknown> = {}): Record<string, unknow
 test("v2 records are checked against their admitted plan", () => {
   const plan = { kind: "fallback", codex: CODEX, command: COMMAND, pi: [DEVIN_WORKER, GO] }
   assert.equal(decode(current()).plan.kind, "fallback")
-  const sol = { model: "gpt-6.2-sol", effort: "xhigh" }
-  const admitted = decode(current({ plan: { ...plan, codex: sol } })).plan
-  assert.deepEqual(admitted, { ...plan, codex: sol })
+  for (const pin of [{ model: "gpt-6.2-sol", effort: "xhigh" }, { model: "gpt-6.2-astra", effort: "high" }]) {
+    const admitted = decode(current({ plan: { ...plan, codex: pin } })).plan
+    assert.deepEqual(admitted, { ...plan, codex: pin })
+  }
   assert.throws(
     () => decode(current({ plan: { ...plan, codex: { ...CODEX, model: "openai/gpt-6.1-astra-xhigh" } } })),
     /Prohibited persisted model; manual reconciliation required/,

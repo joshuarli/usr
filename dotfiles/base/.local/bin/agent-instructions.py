@@ -27,7 +27,7 @@ CONTRACTS = {
 
 
 NATIVE_DELEGATION = (
-    "\n\nThis session's environment sets `USR_DELEGATION=native`: delegate scout, mechanic and worker "
+    "\n\nThis session's environment sets `USR_DELEGATION=native`: delegate "
     "assignments to the tier-matched native subagents in `orchestrate`, and do not start the Pi bridge.\n"
 )
 INPUT_LIMIT = 1048576

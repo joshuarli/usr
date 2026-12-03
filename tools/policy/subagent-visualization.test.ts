@@ -72,7 +72,8 @@ test("native lane map labels Copilot candidates and preserves unspecified effort
     assert.equal(main([], f.root), 0)
     const html = renderHtml(policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "command-code": true }))
     const graph = html.match(/<svg[\s\S]*?<\/svg>/)![0]
-    assert.match(graph, /Top-level native parent\?[\s\S]*?Copilot/)
+    assert.match(graph, /Native tier assignment\?[\s\S]*?Copilot/)
+    assert.match(graph, /Codex expert\/god/)
     const headers = [...html.matchAll(/<thead><tr>(.*?)<\/tr><\/thead>/g)][0]![1]
     const names = [...headers.matchAll(/<th>(.*?)<\/th>/g)].map(match => match[1])
     const copilot = names.indexOf("Copilot (unqualified pilot)") - 1
@@ -94,6 +95,28 @@ test("native lane map labels Copilot candidates and preserves unspecified effort
     assert.match(cells[copilot]!, /blocked/)
     assert.match(cells[copilot]!, /no bridge fallback/)
   } finally { f.close() }
+})
+
+test("Codex expert and god stay native in either bridge state without adding another harness lane", () => {
+  for (const bridge of [false, true]) {
+    const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": bridge })
+    const html = renderHtml(policy)
+    const headers = html.match(/<thead><tr>(.*?)<\/tr><\/thead>/)![1]
+    const codex = [...headers.matchAll(/<th>(.*?)<\/th>/g)].map(match => match[1]).indexOf("Codex") - 1
+    assert.ok(codex >= 0)
+    for (const tier of ["expert", "god"] as const) {
+      const row = html.match(new RegExp(`<tr><th>${tier}</th>(.*?)</tr>`))![1]
+      const cells = [...row.matchAll(/<td>(.*?)<\/td>/g)].map(match => match[1]!)
+      const pin = policy.codexNative[tier]
+      for (const value of ["native subagent", pin.model, pin.effort])
+        assert.ok(cells[codex]!.includes(value), `${bridge}: ${tier} missing ${value}`)
+      if (tier === "god")
+        for (const [index, cell] of cells.entries())
+          if (index !== codex) assert.match(cell, /not configured[\s\S]*Codex native only/)
+    }
+    const disabled = renderHtml(policyForHarnesses({ ...policy.harnesses, codex: false }))
+    assert.doesNotMatch(disabled, /<tr><th>god<\/th>|gpt-6\.2-(sol|astra)/)
+  }
 })
 
 test("visualization removes disabled native lanes and renders an entirely blocked configuration", () => {

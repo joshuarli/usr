@@ -252,6 +252,28 @@
       "effort": "high"
     }
   },
+  "codexNative": {
+    "scout": {
+      "model": "gpt-6-luna",
+      "effort": "medium"
+    },
+    "mechanic": {
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    "worker": {
+      "model": "gpt-6.1-terra",
+      "effort": "high"
+    },
+    "expert": {
+      "model": "gpt-6.2-sol",
+      "effort": "medium"
+    },
+    "god": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    }
+  },
   "nativeFallback": {
     "tiers": [
       "scout",

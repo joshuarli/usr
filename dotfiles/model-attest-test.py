@@ -42,13 +42,15 @@ class AttestationTests(unittest.TestCase):
                 self.assertTrue(module.prohibited(model))
 
     def test_astra_62_receipts_still_require_exact_model_and_effort(self):
-        sample = {**self.sample, "harness": "codex", "requested_model": "gpt-6.2-astra",
-                  "observed_model": "gpt-6.2-astra", "requested_effort": "medium",
-                  "observed_effort": "medium"}
-        self.assertEqual(module.evaluate(sample), [])
-        for change in ({"observed_model": "gpt-6.2-sol"}, {"observed_effort": "high"}):
-            with self.subTest(change=change):
-                self.assertTrue(module.evaluate({**sample, **change}))
+        for effort in ("medium", "high"):
+            sample = {**self.sample, "harness": "codex", "requested_model": "gpt-6.2-astra",
+                      "observed_model": "gpt-6.2-astra", "requested_effort": effort,
+                      "observed_effort": effort}
+            with self.subTest(effort=effort):
+                self.assertEqual(module.evaluate(sample), [])
+            for change in ({"observed_model": "gpt-6.2-sol"}, {"observed_effort": "low"}):
+                with self.subTest(effort=effort, change=change):
+                    self.assertTrue(module.evaluate({**sample, **change}))
 
     def test_cli_fail_closed(self):
         invalid = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps({

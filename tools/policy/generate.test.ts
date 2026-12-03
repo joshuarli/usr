@@ -155,7 +155,7 @@ test("retired roles cannot silently survive in native profiles or harness config
     for (const record of [policy.rootRoutes, policy.nativePi.goModels, policy.nativePi.tools,
       policy.nativePi.delegation, policy.nativePi.devinModels, policy.nativePi.devinAgentNames,
       policy.nativePi.devinDelegation, policy.opencode.models, policy.opencode.efforts, policy.nativeFallback.claudeModels,
-      policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts])
+      policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts, policy.codexNative])
       Reflect.deleteProperty(record, "mechanic")
     for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation])
       for (const [tier, children] of Object.entries(record))
@@ -231,6 +231,49 @@ test("prohibited native Claude aliases cannot be projected", () => {
   } finally { f.close() }
 })
 
+test("Codex native pins render in both bridge states and disappear when Codex is disabled", () => {
+  const f = fixture()
+  try {
+    for (const bridge of [false, true]) {
+      const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+      const outputs = renderOutputs(f.root, policy)
+      const skill = outputs.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
+      const native = skill.split("**Codex native subagents:**")[1]!.split("<!-- policy:end native-parents -->")[0]!
+      for (const [tier, pin] of Object.entries(policy.codexNative))
+        assert.ok(native.includes(`${tier}: \`${pin.model}\` (\`${pin.effort}\`)`), `${bridge}: ${tier}`)
+      assert.match(native, /Pass both on every spawn/)
+      assert.equal(native.includes("`USR_DELEGATION=native`"), bridge)
+      if (bridge) assert.match(native, /`expert` and `god` assignments always use these native lanes/)
+      assert.match(skill, /`god` tier is Codex-native only and never a bridge tier/)
+      const disabled = renderOutputs(f.root, policyForHarnesses({ ...policy.harnesses, codex: false }))
+      const disabledSkill = disabled.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
+      assert.doesNotMatch(disabledSkill, /Codex native subagents|gpt-6\.2-(astra|sol)/)
+    }
+  } finally { f.close() }
+})
+
+test("Codex native and lower fallback pins cannot drift or silently omit a role", () => {
+  const f = fixture()
+  try {
+    for (const mutation of [
+      (policy: Policy) => Reflect.set(policy.nativeFallback.codexModels, "worker", "wrong-model"),
+      (policy: Policy) => Reflect.set(policy.codexNative.worker, "effort", "low"),
+    ]) {
+      const policy = structuredClone(POLICY)
+      mutation(policy)
+      assert.throws(() => renderOutputs(f.root, policy), /Codex native and fallback pins disagree/)
+    }
+    for (const mutation of [
+      (policy: Policy) => Reflect.deleteProperty(policy.codexNative, "god"),
+      (policy: Policy) => Reflect.set(policy.codexNative, "unconfigured", { model: "fixture", effort: "high" }),
+    ]) {
+      const policy = structuredClone(POLICY)
+      mutation(policy)
+      assert.throws(() => renderOutputs(f.root, policy), /Codex native pins must cover/)
+    }
+  } finally { f.close() }
+})
+
 type Pin = { providerID: string; id: string; variant: string }
 type MutablePolicy = {
   rootRoutes: Record<string, Array<{ executor: string; providerID?: string; model: string; effort: string }>>
@@ -243,6 +286,7 @@ type MutablePolicy = {
   commandNative: Record<string, { name: string; model: string; effort?: string }>
   devinNative: Record<string, { name: string; model: string; effort: string }>
   copilotNative: Record<string, { name: string; model: string; effort: string }>
+  codexNative: Record<string, { model: string; effort: string }>
   nativeFallback: { tiers: string[]; claudeModels: Record<string, string>; codexModels: Record<string, string>; codexEfforts: Record<string, string> }
   antigravityDirect: { models: string[]; main: { model: string; effort: string }; god: { model: string; effort: string }; tiers: Record<string, { name: string; model: string; effort: string; selector: string }>; manualCarbon: string }
   bannedModels: string[]
@@ -278,6 +322,19 @@ const dimensions: Dimension[] = [
   { name: "codex worker model", mutate: p => { p.rootRoutes.worker.at(-1)!.model = FIXTURE_MODEL } },
   { name: "codex worker effort", mutate: p => { p.rootRoutes.worker.at(-1)!.effort = "max" } },
 
+  ...(["scout", "mechanic", "worker", "expert", "god"] as const).flatMap(tier => [
+    { name: "Codex native " + tier + " model", mutate: (p: MutablePolicy) => {
+      p.codexNative[tier].model = FIXTURE_MODEL
+      if (tier in p.nativeFallback.codexModels) p.nativeFallback.codexModels[tier] = FIXTURE_MODEL
+    } },
+    { name: "Codex native " + tier + " effort", mutate: (p: MutablePolicy) => {
+      const effort = otherEffort(p.codexNative[tier].effort)
+      p.codexNative[tier].effort = effort
+      if (tier in p.nativeFallback.codexEfforts) p.nativeFallback.codexEfforts[tier] = effort
+    } },
+  ]),
+  { name: "Codex native banned model", mutate: p => { p.codexNative.god.model = "gpt-6.1-astra-high" }, rejects: /Prohibited model in active policy/ },
+
   ...(["scout", "mechanic", "worker", "expert"] as const).flatMap(tier => [
     { name: "Copilot " + tier + " model", mutate: (p: MutablePolicy) => { p.copilotNative[tier].model = FIXTURE_MODEL } },
     { name: "Copilot " + tier + " effort", mutate: (p: MutablePolicy) => { p.copilotNative[tier].effort = otherEffort(p.copilotNative[tier].effort) } },
@@ -312,12 +369,10 @@ const dimensions: Dimension[] = [
   { name: "native fallback scout Claude model", mutate: p => { p.nativeFallback.claudeModels.scout = "opus" } },
   { name: "native fallback mechanic Claude model", mutate: p => { p.nativeFallback.claudeModels.mechanic = "haiku" } },
   { name: "native fallback worker Claude model", mutate: p => { p.nativeFallback.claudeModels.worker = "opus" } },
-  { name: "native fallback scout Codex model", mutate: p => { p.nativeFallback.codexModels.scout = FIXTURE_MODEL } },
-  { name: "native fallback mechanic Codex model", mutate: p => { p.nativeFallback.codexModels.mechanic = FIXTURE_MODEL } },
-  { name: "native fallback worker Codex model", mutate: p => { p.nativeFallback.codexModels.worker = FIXTURE_MODEL } },
-  { name: "native fallback scout Codex effort", mutate: p => { p.nativeFallback.codexEfforts.scout = "low" } },
-  { name: "native fallback mechanic Codex effort", mutate: p => { p.nativeFallback.codexEfforts.mechanic = "low" } },
-  { name: "native fallback worker Codex effort", mutate: p => { p.nativeFallback.codexEfforts.worker = "low" } },
+  ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
+    { name: "native fallback Codex " + tier + " model drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexModels[tier] = FIXTURE_MODEL }, rejects: /Codex native and fallback pins disagree/ },
+    { name: "native fallback Codex " + tier + " effort drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexEfforts[tier] = "low" }, rejects: /Codex native and fallback pins disagree/ },
+  ]),
 
   { name: "antigravity direct first model", mutate: p => { p.antigravityDirect.models[0] = "fixture-direct-a" } },
   { name: "antigravity direct second model", mutate: p => { p.antigravityDirect.models[1] = "fixture-direct-b" } },

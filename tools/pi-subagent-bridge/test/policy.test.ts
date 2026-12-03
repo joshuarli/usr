@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  ANTIGRAVITY_DIRECT, BANNED_MODELS, CODEX_TIER_MODELS, COMMAND_TIER_MODELS,
+  ANTIGRAVITY_DIRECT, BANNED_MODELS, CODEX_NATIVE, CODEX_TIER_MODELS, COMMAND_TIER_MODELS,
   NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, isBannedModel, routesOf, policyForHarnesses,
 } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
@@ -53,7 +53,7 @@ test("the disabled bridge exports no routes while native tier pins remain availa
   assert.deepEqual(policy.nativePi.goModels, GO_TIER_MODELS)
 })
 
-test("native fallback covers only the lower tiers: an expert lane never falls back to a native subagent", () => {
+test("bridge fallback covers only the lower tiers and native expert lanes are separate", () => {
   assert.equal(GO_TIER_MODELS.expert.providerID, "opencode-go")
   assert.deepEqual(NATIVE_FALLBACK.tiers, ["scout", "mechanic", "worker"])
   assert.deepEqual(NATIVE_FALLBACK.claudeModels, { scout: "haiku", mechanic: "sonnet", worker: "sonnet" })
@@ -65,6 +65,29 @@ test("native fallback covers only the lower tiers: an expert lane never falls ba
     worker: "opencode-go/deepseek-v4.1-flash", expert: "opencode-go/deepseek-v4.1-flash",
   })
   assert.deepEqual(OPENCODE_NATIVE.efforts, { scout: "high", mechanic: "high", worker: "high", expert: "high" })
+})
+
+test("Codex native expert and god pins do not widen bridge admission or other harness tiers", () => {
+  assert.deepEqual(CODEX_NATIVE, {
+    scout: { model: "gpt-6-luna", effort: "medium" },
+    mechanic: { model: "gpt-6-luna", effort: "high" },
+    worker: { model: "gpt-6.1-terra", effort: "high" },
+    expert: { model: "gpt-6.2-sol", effort: "medium" },
+    god: { model: "gpt-6.2-astra", effort: "high" },
+  })
+  for (const bridge of [false, true]) {
+    const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": bridge })
+    assert.deepEqual(policy.codexNative, CODEX_NATIVE)
+    for (const mapping of [policy.rootRoutes, policy.opencode.models, policy.nativePi.goModels,
+      policy.commandNative, policy.devinNative, policy.copilotNative, policy.antigravityDirect.tiers])
+      assert.equal(Object.hasOwn(mapping, "god"), false)
+    assert.deepEqual(policy.tiers, ["scout", "mechanic", "worker", "expert"])
+    assert.ok(!Object.values(policy.rootRoutes).flat().some(route => route.model === CODEX_NATIVE.god.model))
+  }
+  for (const tier of NATIVE_FALLBACK.tiers) {
+    assert.equal(CODEX_NATIVE[tier].model, NATIVE_FALLBACK.codexModels[tier])
+    assert.equal(CODEX_NATIVE[tier].effort, NATIVE_FALLBACK.codexEfforts[tier])
+  }
 })
 
 test("the plans are the pins the bridge admits, and the exported routes derive from them", () => {

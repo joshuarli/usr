@@ -7,7 +7,7 @@ description: "Route coding subagents through native harness lanes or the shared 
 
 <!-- policy:begin routing-intro -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-**Native subagents in every harness.** The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. There is no `god` tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+**Native subagents in every harness.** The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-intro -->
 
 <!-- policy:begin native-parents -->
@@ -58,7 +58,7 @@ The parent supplies the native lane worktree, written scope, acceptance proof an
 
 **Claude Code native subagents:** Use tier-matched native subagents directly: scout: `haiku`; mechanic: `sonnet`; worker: `sonnet`. `expert` uses `opus` with `xhigh` effort. Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.
 
-**Codex native subagents:** Use tier-matched native subagents directly with an explicit model and reasoning effort: scout: `gpt-6-luna` (`medium`); mechanic: `gpt-6-luna` (`high`); worker: `gpt-6.1-terra` (`high`). Pass both on every spawn; never rely on the unspecified-child defaults in .codex/config.toml. The expert tier has no configured Codex native pin; keep that work with the parent. Use the same brief, worktree, scope and independent verification, without bridge lane registration. No hook gates native subagents.
+**Codex native subagents:** Use tier-matched native subagents directly. The native model and reasoning-effort pins are: scout: `gpt-6-luna` (`medium`); mechanic: `gpt-6-luna` (`high`); worker: `gpt-6.1-terra` (`high`); expert: `gpt-6.2-sol` (`medium`); god: `gpt-6.2-astra` (`high`). Pass both on every spawn; never rely on the unspecified-child defaults in `.codex/config.toml`. If the spawn tool requires a fresh context for model and reasoning-effort overrides, use `fork_turns="none"` with a self-contained brief. If a configured pin is unavailable, report that lane unavailable instead of silently substituting another model. Use the same brief, worktree, scope and independent verification, without bridge lane registration. No hook gates native subagents.
 <!-- policy:end native-parents -->
 
 Before editing model policy (`tools/pi-subagent-bridge/src/policy.ts` or `tier-policy.ts`) or regenerating its projections, claim the shared checkout-wide policy area with `make policy-claim`, inspect holders with `make policy-claims`, and release it with `make policy-release` when policy work is done.
@@ -79,7 +79,7 @@ Use the native tier mappings above. Bridge model-check and worker tools are disa
 
 <!-- policy:begin expert-guidance -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-**Expert assignments:** Use the harness's configured native expert lane when available. Keep the work with the parent if no native expert pin is configured. Reserve expert work for exceptional architectural decisions and independent adversarial review; never launch a bridge provider to supply a missing native lane.
+**Expert assignments:** Use the harness's configured native expert lane when available. Keep the work with the parent if no native expert pin is configured. Codex expert work uses its native pin; Codex also has a native `god` lane above expert. Reserve expert work for exceptional architectural decisions and independent adversarial review; never launch a bridge provider to supply a missing native lane.
 <!-- policy:end expert-guidance -->
 
 <!-- policy:begin native-scope -->

@@ -394,19 +394,26 @@ class OrchestrateTests(unittest.TestCase):
             return
         self.assertIn("**Codex native subagents:**", block)
         codex = block.split("**Codex native subagents:**", 1)[1]
-        mappings = re.findall(r"\b(scout|mechanic|worker)\s*:\s*`([^`]+)`\s*\(`([^`]+)`\)", codex)
+        mappings = re.findall(r"\b(scout|mechanic|worker|expert|god)\s*:\s*`([^`]+)`\s*\(`([^`]+)`\)", codex)
         fallback = POLICY["nativeFallback"]
         self.assertEqual(set(fallback["codexModels"]), set(fallback["tiers"]))
         self.assertEqual(set(fallback["codexEfforts"]), set(fallback["tiers"]))
-        expected = Counter((tier, fallback["codexModels"][tier], fallback["codexEfforts"][tier]) for tier in fallback["tiers"])
+        native = POLICY["codexNative"]
+        expected = Counter((tier, pin["model"], pin["effort"]) for tier, pin in native.items())
         self.assertEqual(Counter(mappings), expected)
         self.assertNotIn("expert", fallback["codexModels"])
+        self.assertNotIn("god", fallback["codexModels"])
+        for tier in fallback["tiers"]:
+            self.assertEqual(native[tier], {"model": fallback["codexModels"][tier],
+                                           "effort": fallback["codexEfforts"][tier]})
         if BRIDGE_ENABLED:
             self.assertIn("`USR_DELEGATION=native`", codex)
+            self.assertIn("`expert` and `god` assignments always use these native lanes", codex)
         else:
             self.assertIn("Use tier-matched native subagents directly", codex)
-            self.assertIn("keep that work with the parent", codex)
             self.assertNotIn("USR_DELEGATION", codex)
+        self.assertIn("If a configured pin is unavailable, report that lane unavailable", codex)
+        self.assertIn('`fork_turns="none"` with a self-contained brief', codex)
         self.assertIn("unspecified-child defaults", codex)
         self.assertIn("No hook gates native subagents", codex)
         for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
@@ -563,7 +570,6 @@ class OrchestrateTests(unittest.TestCase):
         self.assertEqual("`scope-check --lane`" in block, BRIDGE_ENABLED)
 
     def test_global_rule(self):
-        expert = POLICY["rootRoutes"]["expert"]
         for path in ("dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"):
             generated = html_blocks(path)["delegation"]
             if not HARNESSES["codex"]:
@@ -593,9 +599,8 @@ class OrchestrateTests(unittest.TestCase):
         if not BRIDGE_ENABLED and HARNESSES["codex"]:
             self.assertIn("Codex native subagents", generated)
             self.assertNotIn("admits only Pi", generated)
-        elif expert:
-            self.assertIn("`" + policy_route(expert[0])[1] + "`", generated)
-            self.assertIn("`" + expert[0]["effort"] + "`", generated)
+        elif HARNESSES["codex"] and any(POLICY["rootRoutes"].values()):
+            self.assertIn("Codex native subagents always handle expert and god assignments", generated)
         else:
             self.assertIn("blocked", generated)
 

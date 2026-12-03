@@ -59,6 +59,12 @@ export const CODEX_TIER_MODELS = {
   worker: { model: codexModels.coding, effort: "high" },
 } as const satisfies Record<LadderTier, CliPin>
 
+export const CODEX_NATIVE = {
+  ...CODEX_TIER_MODELS,
+  expert: { model: "gpt-6.2-sol", effort: "medium" },
+  god: { model: "gpt-6.2-astra", effort: "high" },
+} as const satisfies Record<Tier | "god", CliPin>
+
 /** Native Command Code parent agents; HY4 medium is an explicit comparison lane. */
 export const COMMAND_NATIVE = {
   scout: { name: "usr-scout", model: "thinkingmachines/inkling-2-small:free" },
@@ -189,6 +195,7 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
     commandNative: COMMAND_NATIVE,
     devinNative: DEVIN_NATIVE,
     copilotNative: COPILOT_NATIVE,
+    codexNative: CODEX_NATIVE,
     nativeFallback: NATIVE_FALLBACK,
     antigravityDirect: ANTIGRAVITY_DIRECT,
     bannedModels: BANNED_MODELS,
