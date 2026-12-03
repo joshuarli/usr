@@ -371,6 +371,9 @@ def resolve_doc(file, path, exists):
     return False
 
 
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)((?:(?!\n[ \t]*\n)[\s\S])+?)(?<!`)\1(?!`)")
+
+
 def visible_lines(text):
     lines = text.splitlines()
     out, fence = [], None
@@ -388,8 +391,10 @@ def visible_lines(text):
         elif line.startswith(("    ","\t")):
             out.append("")
         else:
-            out.append(re.sub(r"(`+).*?\1", lambda x: "\0" * len(x.group()), line))
-    return lines, out
+            out.append(line)
+    joined = "\n".join(out)
+    masked = INLINE_CODE.sub(lambda m: re.sub(r"[^\n]", "\0", m.group()), joined)
+    return lines, masked.split("\n") if out else []
 
 
 def add(findings, code, severity, file, line, col, message, target):
@@ -1136,7 +1141,7 @@ def inline_code_spans(text):
     joined = "\n".join(prose)
     starts = [0]
     for line in prose: starts.append(starts[-1] + len(line) + 1)
-    for m in re.finditer(r"(?<!`)(`+)(?!`)((?:(?!\n[ \t]*\n)[\s\S])+?)(?<!`)\1(?!`)", joined):
+    for m in INLINE_CODE.finditer(joined):
         n = bisect_right(starts, m.start())
         yield n, m.start() - starts[n - 1], " ".join(m.group(2).split())
 
@@ -2271,6 +2276,18 @@ class MdtoolTests(unittest.TestCase):
                 else:
                     os.close(fd)
                     self.assertIsNotNone(safe_read(root,os.fsdecode(raw).split("/")[-1]))
+
+    def test_links_outside_multiline_code_spans_remain_visible(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+            root=Path(td)
+            source=("[before](before.md) `` [`short-name`](page#anchor):\n"
+                    "gist `` [after](after.md)\n\n"
+                    "unmatched `` [real](real.md)\n\n"
+                    "`one` [last](last.md)\n")
+            found=link_findings(root,["index.md"],{"index.md":source})
+            self.assertEqual([(f.code,f.line,f.target) for f in found],
+                             [("L001",1,"before.md"),("L001",2,"after.md"),
+                              ("L001",4,"real.md"),("L001",6,"last.md")])
 
     def test_symlink_escape_is_never_opened(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td, tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as outside:
