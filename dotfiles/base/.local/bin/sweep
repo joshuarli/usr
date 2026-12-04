@@ -31,6 +31,7 @@ PROJECT_CACHES = {
     "target": "cargo-target",
 }
 CACHE_ORIGINS = {stem: name for name, stem in PROJECT_CACHES.items()}
+MACOS_PRIVACY_DIRECTORIES = ("Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures")
 LOCKFILES = (
     "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml",
     "yarn.lock", "bun.lock", "bun.lockb",
@@ -114,10 +115,15 @@ def staged_origin(path: Path, info: os.stat_result) -> Path | None:
 
 
 def scan_home(home: Path, device: int, jobs: int) -> tuple[list[CacheCandidate], list[Path]]:
+    privacy_excludes = (
+        tuple(f"/{name}/" for name in MACOS_PRIVACY_DIRECTORIES)
+        if sys.platform == "darwin" else ()
+    )
     ignores = "\n".join([
         ".*", "!.work/", "!.git", "/Library/",
         *(f"!{name}/" for name in PROJECT_CACHES if name.startswith(".")),
         *(f"!.{stem}-sweep-*/" for stem in CACHE_ORIGINS),
+        *privacy_excludes,
         "",
     ])
     names = "|".join(re.escape(name) for name in PROJECT_CACHES)
@@ -630,6 +636,7 @@ def main() -> int:
         "Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, "
         ".ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). "
         "Discovery skips hidden directories other than .work, ~/Library and other volumes. "
+        "On macOS it also skips ~/Desktop, ~/Documents, ~/Downloads, ~/Movies, ~/Music and ~/Pictures. "
         "Project caches under .work are removed regardless of age. "
         "Bare repositories are included; linked worktrees sharing one object store are collected once. "
         "A nested repository whose files are tracked by an enclosing repository is skipped. "

@@ -1,3 +1,5 @@
+import importlib.machinery
+import importlib.util
 import os
 import re
 import shutil
@@ -8,8 +10,15 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SWEEP = Path(__file__).resolve().parent / "base/.local/bin/sweep"
+LOADER = importlib.machinery.SourceFileLoader("sweep", str(SWEEP))
+SPEC = importlib.util.spec_from_loader("sweep", LOADER)  # ty: ignore[invalid-argument-type] # typeshed LoaderProtocol still requires legacy load_module, which spec_from_loader never calls
+assert SPEC is not None
+SWEEP_MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules["sweep"] = SWEEP_MODULE
+LOADER.exec_module(SWEEP_MODULE)
 
 
 class SweepTest(unittest.TestCase):
@@ -83,6 +92,30 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             for cache in caches:
                 self.assertFalse((lane / cache).exists())
                 self.assertTrue((active / cache).is_dir())
+
+    def test_macos_privacy_directories_are_skipped_only_on_macos(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            protected = ("Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures")
+            for name in (*protected, "Projects"):
+                (home / name / "project/node_modules").mkdir(parents=True)
+            nested = home / "Nested/Desktop/project/node_modules"
+            nested.mkdir(parents=True)
+            device = home.stat().st_dev
+            scans = {}
+            for platform in ("darwin", "linux"):
+                with mock.patch.object(sys, "platform", platform):
+                    caches, _markers = SWEEP_MODULE.scan_home(home, device, jobs=2)
+                scans[platform] = {candidate.path for candidate in caches}
+            ordinary = home / "Projects/project/node_modules"
+            self.assertIn(ordinary, scans["darwin"])
+            self.assertIn(ordinary, scans["linux"])
+            self.assertIn(nested, scans["darwin"])
+            self.assertIn(nested, scans["linux"])
+            for name in protected:
+                cache = home / name / "project/node_modules"
+                self.assertNotIn(cache, scans["darwin"])
+                self.assertIn(cache, scans["linux"])
 
     def test_git_garbage_collection(self) -> None:
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as external_directory:
