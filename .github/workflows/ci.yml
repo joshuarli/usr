@@ -33,7 +33,7 @@ jobs:
         run: |
           printf '/.work/\n' >> .git/info/exclude
           mkdir -p .work/tmp .work/ci-home
-          HOME="$GITHUB_WORKSPACE/.work/ci-home" XDG_CONFIG_HOME="$GITHUB_WORKSPACE/.work/ci-home/.config" TMPDIR="$GITHUB_WORKSPACE/.work/tmp" SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:python3,tool:zzz,kache" sh sync
+          HOME="$GITHUB_WORKSPACE/.work/ci-home" XDG_CONFIG_HOME="$GITHUB_WORKSPACE/.work/ci-home/.config" TMPDIR="$GITHUB_WORKSPACE/.work/tmp" SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:player,tool:python3,tool:zzz,kache" sh sync
 
       - name: Run repository checks
         run: |
