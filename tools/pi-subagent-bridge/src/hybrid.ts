@@ -27,7 +27,7 @@ import {
 } from "./session.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
-import { assertBridgeEnabled, bridgeEnabled, assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { ROOT_PLANS, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
@@ -143,7 +143,7 @@ async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Ses
   }
 }
 function cmdAvailable(switches?: HarnessSwitches): boolean {
-  if (!bridgeEnabled(switches) || !harnessEnabled("command-code", switches)) return false
+  if (!bridgeDelegationEnabled(switches) || !harnessEnabled("command-code", switches)) return false
   try {
     // A PATH shim can exist before its underlying executable is installed.
     execFileSync("cmd", ["--version"], { timeout: 5000, stdio: "ignore", env: workerEnvironment() })
@@ -227,7 +227,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     }
   }
   function targetEnabled(target: ExhaustibleTarget): boolean {
-    return bridgeEnabled(switches) && (target.executor === "pi" ? piProviderEnabled(target.selection.providerID, switches) : harnessEnabled(target.executor, switches))
+    return bridgeDelegationEnabled(switches) && (target.executor === "pi" ? piProviderEnabled(target.selection.providerID, switches) : harnessEnabled(target.executor, switches))
   }
   function assertTargetEnabled(target: ExhaustibleTarget): void {
     assertBridgeEnabled(switches)
@@ -235,7 +235,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     if (!targetEnabled(target)) throw new Error(`Pi provider ${target.selection.providerID} is disabled in harnesses.json`)
   }
   function planEnabled(plan: ExecutionPlan): boolean {
-    if (!bridgeEnabled(switches)) return false
+    if (!bridgeDelegationEnabled(switches)) return false
     if (plan.kind === "leaf") return targetEnabled(plan.target)
     return plan.pi.some(selection => targetEnabled({ executor: "pi", selection })) ||
       (plan.kind !== "pi-only" && (harnessEnabled("command-code", switches) || harnessEnabled("codex", switches) ||
@@ -814,6 +814,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     })
   }
   async function runCancel(cwd: unknown, id: unknown, ownerMode: boolean, admitEffect?: OwnerEffectAdmit) {
+    assertBridgeParent()
     return withSessionLock(cwd, id, async (s) => {
       const observation = await observeExecution(s, stateDir(s.cwd), inspection)
       const state = settledState(s, observation, untouched(s)).state

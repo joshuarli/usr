@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+: "${USR_NATIVE_PARENT:=antigravity}"
+export USR_NATIVE_PARENT
 launch() {
 	client=$HOME/.local/bin/agy
 	if [ ! -x "$client" ]; then

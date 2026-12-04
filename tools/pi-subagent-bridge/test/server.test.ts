@@ -37,6 +37,33 @@ test("disabled registrations expose no worker tools and never load providers or 
   } finally { disabled.close() }
 })
 
+test("native-session MCP registrations stay inert without loading providers or owners", () => {
+  const fixture = bridgeFixture()
+  try {
+    rmSync(join(fixture.source, "hybrid.ts"))
+    rmSync(join(fixture.source, "owner.ts"))
+    const requests = [
+      { jsonrpc: "2.0", id: 1, method: "initialize" },
+      { jsonrpc: "2.0", id: 2, method: "tools/list" },
+      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "worker_start", arguments: {} } },
+      { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "worker_status", arguments: {} } },
+    ]
+    const child = spawnSync(process.execPath, [fixture.cli, "mcp", "--repo", "/missing"], {
+      env: { ...process.env, USR_DELEGATION: "native" }, encoding: "utf8", timeout: 2000,
+      input: requests.map(request => JSON.stringify(request)).join("\n") + "\n",
+    })
+    assert.equal(child.status, 0, child.stderr)
+    assert.equal(child.stderr, "")
+    const replies = child.stdout.trim().split("\n").map(line => JSON.parse(line))
+    assert.deepEqual(replies.find(reply => reply.id === 2).result.tools, [])
+    for (const id of [3, 4]) {
+      const blocked = replies.find(reply => reply.id === id).result
+      assert.equal(blocked.isError, true)
+      assert.match(blocked.content[0].text, /USR_DELEGATION=native/)
+    }
+  } finally { fixture.close() }
+})
+
 test("a cached MCP bridge immediately stops advertising and dispatching when switched off", async () => {
   const fixture = bridgeFixture()
   const entry = join(fixture.source, "live-test.ts")

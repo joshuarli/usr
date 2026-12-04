@@ -42,21 +42,52 @@ export function harnessEnabled(id: HarnessId, switches: HarnessSwitches = readHa
 }
 
 export const BRIDGE_DISABLED = "pi-subagent-bridge is disabled in harnesses.json; use the current harness's native subagents"
+export const BRIDGE_NATIVE_SESSION = "USR_DELEGATION=native disables bridge delegation and provider probes; use native subagents"
 
 /** Read at the point of use so a running server cannot retain stale permission. */
 export function bridgeEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
   return switches["pi-subagent-bridge"]
 }
 
-/** The native-only Devin policy has no global-switch or recovery exceptions. */
-export function assertBridgeParent(): void {
+function nativeParent(): string | undefined {
   if (process.env.USR_DEVIN_NATIVE === "1" || process.env.DEVIN_SESSION_ID || /^devin_.+_agent$/.test(process.env.AI_AGENT ?? ""))
-    throw new Error("Devin sessions cannot use pi-subagent-bridge; use Devin native subagents in both free and Fusion modes")
+    return "Devin"
+  const marker = process.env.USR_NATIVE_PARENT
+  if (!marker) return undefined
+  const id = HARNESS_IDS.find(id => id === marker)
+  return id ? HARNESS_LABELS[id] : "Native-only"
+}
+
+/** A strict native parent has no worker-role, global-switch or recovery exception. */
+export function assertBridgeParent(): void {
+  const parent = nativeParent()
+  if (parent) throw new Error(parent === "Devin"
+    ? "Devin sessions cannot use pi-subagent-bridge; use Devin native subagents in both free and Fusion modes"
+    : `${parent} sessions cannot use pi-subagent-bridge; use native subagents`)
+}
+
+/** Local bookkeeping may remain available when the session selects native delegation. */
+export function assertBridgeConfigured(switches?: HarnessSwitches): void {
+  assertBridgeParent()
+  if (!bridgeEnabled(switches)) throw new Error(BRIDGE_DISABLED)
+}
+
+/** Runtime availability only; deterministic policy projections use bridgeEnabled. */
+export function bridgeDelegationEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
+  return bridgeEnabled(switches) && nativeParent() === undefined && process.env.USR_DELEGATION !== "native"
 }
 
 export function assertBridgeEnabled(switches?: HarnessSwitches): void {
+  assertBridgeConfigured(switches)
+  if (process.env.USR_DELEGATION === "native") throw new Error(BRIDGE_NATIVE_SESSION)
+}
+
+/** Owner reads and interruption cannot launch a provider; all other methods require delegation. */
+export function assertBridgeOwnerAccess(method: unknown): void {
   assertBridgeParent()
-  if (!bridgeEnabled(switches)) throw new Error(BRIDGE_DISABLED)
+  if (process.env.USR_DELEGATION === "native" &&
+      !["hello", "jobs", "status", "command", "interrupt"].some(allowed => allowed === method))
+    throw new Error(BRIDGE_NATIVE_SESSION)
 }
 
 /** Pi is a harness; its subscription backends can be disabled independently. */

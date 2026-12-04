@@ -28,7 +28,9 @@ CONTRACTS = {
 
 NATIVE_DELEGATION = (
     "\n\nThis session's environment sets `USR_DELEGATION=native`: delegate "
-    "assignments to the tier-matched native subagents in `orchestrate`, and do not start the Pi bridge.\n"
+    "assignments to the tier-matched native subagents in `orchestrate`. The bridge runtime blocks "
+    "worker delegation and provider probes. Use inspect/watch/cancel for existing work; "
+    "local scope bookkeeping also requires the global bridge switch to be enabled.\n"
 )
 INPUT_LIMIT = 1048576
 CONTRACT_LIMIT = 32768

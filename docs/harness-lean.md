@@ -54,6 +54,14 @@ of those harness switches.
 | `cmd` | Disables startup notices, the automatic updater and telemetry with `CMD_DISABLE_NOTICES`, `COMMANDCODE_SKIP_UPDATES` and `DO_NOT_TRACK`. | Use `~/.local/bin/cmd` for the native launcher. |
 | `devin` | Sets `DEVIN_MODEL` from `devin-free` and `USR_DEVIN_NATIVE=1` for the unconditional bridge ban; free mode clears refusal fallbacks and rejects conflicting model/config/cloud overrides. | `make toggle-devin-free` selects native Fusion or SWE-2.1 Max. Fusion mode permits explicit model overrides. |
 
+The OpenCode, Devin, Command Code, Antigravity and Copilot shims also set
+`USR_NATIVE_PARENT` to their harness ID. They preserve any inherited nonempty
+marker so nested launchers cannot clear a strict parent's bridge ban.
+Scoped worker launches retain the restriction: Command Code still runs as a
+bridge leaf, but cannot reenter the bridge. See [bridge runtime session
+restrictions](../tools/pi-subagent-bridge/README.md) for the distinct
+`USR_DELEGATION=native` recovery and bookkeeping policy.
+
 `codex-or`, `claude-or` and `claude-ds` inherit these defaults when they
 resolve the underlying command through that PATH. Direct invocation of a
 native launcher bypasses only its shim; tracked configuration still applies.

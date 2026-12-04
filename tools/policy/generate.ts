@@ -158,7 +158,7 @@ function nativeFallback(policy: Policy): string {
   if (!bridgeSwitchEnabled(policy.harnesses)) return `**Claude Code native subagents:** Use tier-matched native subagents directly: ${mappings}. ${code("expert")} uses ${code("opus")} with ${code("xhigh")} effort. Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.`
   return `**Claude Code native subagents:** ${code("expert")} assignments use native subagents pinned to ${code("opus")} with ${code("xhigh")} effort; if that model is unavailable the expert lane is blocked, never substituted. ` +
     `When no approved bridge backend can run because it is unavailable or exhausted, ${tiers} use tier-matched native subagents with the same brief, worktree, scope, and independent verification: ${mappings}. ` +
-    "A host or session whose environment sets `USR_DELEGATION=native`, such as a cloud environment without bridge providers, uses these native subagents directly and does not start the bridge. " +
+    "A host or session whose environment sets `USR_DELEGATION=native`, such as a cloud environment without bridge providers, uses these native subagents directly; the runtime blocks bridge workers and provider probes while retaining local scope registration. " +
     "Preserve partial work before relaunch. Register native lanes with `scope-check --register` and record their final check with `scope-check --lane`. No hook gates native subagents. Return to the bridge when capacity recovers, unless `USR_DELEGATION=native` is set."
 }
 

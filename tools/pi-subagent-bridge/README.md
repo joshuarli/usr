@@ -11,6 +11,30 @@ list no worker tools. Help, `policy`, `inspect`, `watch` and `cancel` remain
 available to recover existing work without starting replacements. The bridge
 procedures below apply only while the switch is enabled.
 
+Runtime session restrictions apply before any provider probe or worker launch:
+
+- The managed OpenCode, Devin, Command Code, Antigravity and Copilot launchers
+  set `USR_NATIVE_PARENT`. Any nonempty value blocks every bridge entrypoint,
+  including help, policy, inspection and cancellation. The marker survives
+  nested harness launches. Devin's existing `USR_DEVIN_NATIVE`,
+  `DEVIN_SESSION_ID` and documented `AI_AGENT` markers also retain the ban.
+- `USR_DELEGATION=native` selects native work in otherwise bridge-capable
+  parents. It blocks model probes, start, resume, steer, reply, handoff and
+  `worker_status`; status can advance a provider fallback. MCP registrations
+  expose no worker tools and do not initialize providers or owners. Use the
+  CLI's `inspect`, `watch` and `cancel` for existing work. While the global
+  bridge switch is enabled, local `scope-check`, campaign bookkeeping and
+  owner reads/interruption remain available. Owner resume/steer requests are
+  rejected before contacting an existing owner socket.
+- `USR_SCOPED_WORKER=1` does not waive a parent restriction. A permitted
+  bridge parent can still launch Command Code as a leaf; the child's native
+  marker prevents it from entering the bridge again. OpenCode Go remains a
+  Pi SDK provider and does not become an OpenCode parent session.
+
+These checks apply to the managed launchers and bridge entrypoints. They do
+not remove persistent MCP registrations for other concurrent sessions or
+replace the configured native harness permissions.
+
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
@@ -23,7 +47,7 @@ The shared bridge is disabled in harnesses.json. All enabled harnesses use their
 | expert | **Blocked. No enabled route.** | **None. Fail closed.** |
 <!-- policy:end routing-summary -->
 
-Parents with native-only delegation use the agents prescribed by [orchestrate](../../dotfiles/base/.agents/skills/orchestrate/SKILL.md). Other enabled parents use the bridge where that policy permits it. `scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE` records a native lane, and `scope-check --lane ID` from its repository records its latest Git scope check. `campaign list` includes these lanes. `scope-check` applies the bridge's Git scope check to such a native lane (see `pi-subagent-bridge scope-check -h`).
+Parents with native-only delegation use their prescribed native agents and check scope directly. Bridge-capable parents may use local scope registration for their native expert/fallback lanes, including sessions with `USR_DELEGATION=native`: `scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE` records a native lane, and `scope-check --lane ID` from its repository records its latest Git scope check. `campaign list` includes these lanes. This bookkeeping does not probe providers or admit a bridge worker (see `pi-subagent-bridge scope-check -h`).
 
 ## Setup
 

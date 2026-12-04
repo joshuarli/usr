@@ -12,7 +12,7 @@ import { hybridOwnerOps, makeHybridBridge, type Scope } from "./harness-fixtures
 import { stateDir, readStateDir } from "../src/git.ts"
 import { inspectStored } from "../src/inspect.ts"
 import { STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, type ExecutionPlan } from "../src/session.ts"
-import { startCodex, codexResult, cancelCodex, codexSession } from "../src/codex.ts"
+import { startCodex, codexAvailable, codexResult, cancelCodex, codexSession } from "../src/codex.ts"
 import type { LaunchRequest } from "../src/launch.ts"
 import { ROOT_PLANS, type CliPin, type RootPlan } from "../src/policy.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
@@ -1862,6 +1862,28 @@ test("global bridge disable blocks every launch and probe with native harnesses 
   } finally { f.close() }
 })
 
+test("native delegation suppresses the Codex availability subprocess", () => {
+  const f = fixture(), path = process.env.PATH, old = process.env.USR_DELEGATION
+  try {
+    const marker = join(f.root, "probed"), bin = join(f.root, "codex")
+    writeFileSync(bin, `#!/bin/sh\nprintf probed > '${marker}'\nprintf 'Logged in using ChatGPT\\n'\n`, { mode: 0o755 })
+    process.env.PATH = f.root
+    delete process.env.USR_DELEGATION
+    assert.equal(codexAvailable(ALL_HARNESSES), true)
+    assert.equal(readFileSync(marker, "utf8"), "probed")
+    rmSync(marker)
+    process.env.USR_DELEGATION = "native"
+    assert.equal(codexAvailable(ALL_HARNESSES), false)
+    assert.equal(existsSync(marker), false)
+  } finally {
+    if (path === undefined) delete process.env.PATH
+    else process.env.PATH = path
+    if (old === undefined) delete process.env.USR_DELEGATION
+    else process.env.USR_DELEGATION = old
+    f.close()
+  }
+})
+
 test("a running bridge cannot fallback, resume or steer after global disable; cancellation remains available", async () => {
   const f = fixture()
   try {
@@ -1882,6 +1904,41 @@ test("a running bridge cannot fallback, resume or steer after global disable; ca
     assert.equal((await bridge.cancel(f.cwd, started.session_id)).interrupted, true)
     assert.equal(cancels, 1)
   } finally { f.close() }
+})
+
+test("native delegation prevents status fallback and all probes while permitting cancellation", async () => {
+  const f = fixture(), old = process.env.USR_DELEGATION, oldParent = process.env.USR_NATIVE_PARENT
+  try {
+    delete process.env.USR_DELEGATION
+    delete process.env.USR_NATIVE_PARENT
+    const m = fake(f.cwd)
+    let probes = 0, cancels = 0
+    const command = { ...m.command, available: () => { probes++; return true }, cancel: () => { cancels++; return true } }
+    const bridge = makeRuntimeBridge(piAdapter(m.api), command, noCodex, undefined, undefined, ALL_HARNESSES)
+    const started = await bridge.start(f.cwd, "old session", "worker", f.scope, "Provide proof")
+    m.failCommand("provider quota exceeded")
+    const file = join(stateDir(f.cwd), started.session_id + ".json")
+    const before = readFileSync(file, "utf8"), priorProbes = probes
+    process.env.USR_DELEGATION = "native"
+    await assert.rejects(bridge.modelCheck(f.cwd, "worker"))
+    await assert.rejects(bridge.status(f.cwd, started.session_id))
+    await assert.rejects(bridge.resume(f.cwd, started.session_id, "Continue"))
+    await assert.rejects(bridge.steer(f.cwd, started.session_id, "Continue"))
+    assert.equal(probes, priorProbes)
+    assert.equal(commandCalls(m.calls).length, 1)
+    assert.equal(readFileSync(file, "utf8"), before)
+    assert.equal((await bridge.cancel(f.cwd, started.session_id)).interrupted, true)
+    assert.equal(cancels, 1)
+    process.env.USR_NATIVE_PARENT = "opencode"
+    await assert.rejects(bridge.cancel(f.cwd, started.session_id))
+    assert.equal(cancels, 1)
+  } finally {
+    if (old === undefined) delete process.env.USR_DELEGATION
+    else process.env.USR_DELEGATION = old
+    if (oldParent === undefined) delete process.env.USR_NATIVE_PARENT
+    else process.env.USR_NATIVE_PARENT = oldParent
+    f.close()
+  }
 })
 
 test("disabled Codex is neither probed nor used when an enabled Pi route fails", async () => {

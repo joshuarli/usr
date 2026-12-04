@@ -6,11 +6,11 @@ import { workerAlive, processStartTime, verifiedSignal, type CommandResult, type
 import { plannedCommand, type LaunchRequest } from "./launch.ts"
 import { fileURLToPath } from "node:url"
 import { isBannedModel } from "./policy.ts"
-import { assertBridgeEnabled, bridgeEnabled, assertHarnessEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeDelegationEnabled, assertHarnessEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { workerEnvironment } from "./worker-env.ts"
 const children = new Map<number, ChildProcess>()
 export function codexAvailable(switches?: HarnessSwitches): boolean {
-  if (!bridgeEnabled(switches) || !harnessEnabled("codex", switches)) return false
+  if (!bridgeDelegationEnabled(switches) || !harnessEnabled("codex", switches)) return false
   try {
     const env = workerEnvironment()
     delete env.OPENAI_API_KEY

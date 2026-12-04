@@ -11,6 +11,13 @@ repository, otherwise against the primary checkout. Ignored files are listed
 and block removal unless --discard-ignored is given. A branch is deleted only
 when its history is in the integration revision, a surviving ref retains that
 revision, and the branch is no longer checked out.
+
+Environment (unset by default): a nonempty USR_NATIVE_PARENT, USR_DEVIN_NATIVE=1,
+a nonempty DEVIN_SESSION_ID, or AI_AGENT=devin_<session>_agent with a nonempty
+session name forbids bridge inspection. A leased worktree is kept; inspect and
+settle its lease from an authorized bridge-capable session before retrying.
+USR_DELEGATION=native by itself permits lease inspection.
+
 Exit status: 0 retired (or would be), 1 kept with a reason on stderr, 2 usage.
 """
 from __future__ import annotations
@@ -20,6 +27,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -90,6 +98,12 @@ def check_bridge_lease(primary: Path, path: Path) -> None:
         session_id = None
     if session_id is None:
         raise Kept(f"kept {path}: active or unknown bridge lease at {lease}")
+    if (os.environ.get("USR_NATIVE_PARENT") or os.environ.get("USR_DEVIN_NATIVE") == "1"
+            or os.environ.get("DEVIN_SESSION_ID")
+            or re.fullmatch(r"devin_.+_agent", os.environ.get("AI_AGENT", ""))):
+        raise Kept(f"kept {path}: active bridge lease at {lease} for session {session_id}; "
+                    "native-only session cannot inspect it; inspect and settle the lease from an "
+                    "authorized bridge-capable session before retrying")
     bridge = shutil.which("pi-subagent-bridge")
     if bridge is None:
         raise Kept(f"kept {path}: active bridge lease at {lease} for session {session_id}; "

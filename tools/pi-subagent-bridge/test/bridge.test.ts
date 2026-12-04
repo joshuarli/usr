@@ -54,6 +54,33 @@ test("model selection is closed; never silently switch providers", () => {
   assert.throws(() => selectedModel("gpt-6"), /no silent model fallback/)
 })
 
+test("native delegation suppresses model probes while preserving observation and cancellation", async () => {
+  const f = fixture(), old = process.env.USR_DELEGATION, oldParent = process.env.USR_NATIVE_PARENT
+  try {
+    const mock = fake(f.cwd)
+    let probes = 0
+    const bridge = makeWorkerBridge({ ...mock.api, models: async input => { probes++; return mock.api.models(input) } })
+    assert.equal((await bridge.modelCheck(f.cwd)).available, true)
+    assert.equal(probes, 1)
+    process.env.USR_DELEGATION = "native"
+    assert.equal((await bridge.modelCheck(f.cwd)).available, false)
+    assert.equal(probes, 1)
+    assert.equal((await bridge.status(f.cwd, "ses_fixture")).state, "succeeded")
+    assert.equal((await bridge.cancel(f.cwd, "ses_fixture")).interrupted, false)
+    const calls = mock.calls.length
+    process.env.USR_NATIVE_PARENT = "opencode"
+    await assert.rejects(bridge.status(f.cwd, "ses_fixture"))
+    await assert.rejects(bridge.cancel(f.cwd, "ses_fixture"))
+    assert.equal(mock.calls.length, calls)
+  } finally {
+    if (old === undefined) delete process.env.USR_DELEGATION
+    else process.env.USR_DELEGATION = old
+    if (oldParent === undefined) delete process.env.USR_NATIVE_PARENT
+    else process.env.USR_NATIVE_PARENT = oldParent
+    f.close()
+  }
+})
+
 test("requires a clean linked worktree in .work/wt, not primary repo", () => {
   const f = fixture()
   try {

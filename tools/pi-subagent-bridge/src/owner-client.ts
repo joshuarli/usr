@@ -9,6 +9,7 @@ import {
 } from "./owner.ts"
 import { isRecord } from "./scope.ts"
 import { isOwnerId } from "./session.ts"
+import { assertBridgeOwnerAccess, assertBridgeParent } from "./harnesses.ts"
 
 const DEFAULT_TIMEOUT_MS = 10_000
 const MAX_UNIX_PATH_BYTES = 100
@@ -36,6 +37,7 @@ function connectUnix(socketPath: string): Socket {
 }
 
 export function readOwnerDiscovery(repoDir: string, ownerId: string): OwnerDiscovery {
+  assertBridgeParent()
   if (!isOwnerId(ownerId)) throw new Error("Invalid owner_id")
   const dir = checkedRepoDir(repoDir)
   const ownerDir = ownerDirectoryFor(readStateDir(dir))
@@ -62,6 +64,7 @@ export function readOwnerDiscovery(repoDir: string, ownerId: string): OwnerDisco
 }
 
 export function listOwnerIds(repoDir: string): string[] {
+  assertBridgeParent()
   const dir = checkedRepoDir(repoDir)
   const ownerDir = ownerDirectoryFor(readStateDir(dir))
   if (!existsSync(ownerDir)) return []
@@ -76,6 +79,12 @@ export function listOwnerIds(repoDir: string): string[] {
 
 export function rawOwnerRpc(socketPath: string, line: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<unknown> {
   return new Promise<unknown>((resolve, reject) => {
+    assertBridgeParent()
+    if (process.env.USR_DELEGATION === "native") {
+      let request: unknown
+      try { request = JSON.parse(line) } catch { request = undefined }
+      assertBridgeOwnerAccess(isRecord(request) ? request.method : undefined)
+    }
     let settled = false
     let buffer = ""
     const socket = connectUnix(socketPath)
@@ -135,6 +144,7 @@ export async function callOwnerSocket<T = unknown>(
   params?: Record<string, unknown>,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<T> {
+  assertBridgeOwnerAccess(method)
   const id = randomUUID()
   const request = params === undefined
     ? { jsonrpc: "2.0", id, method }
@@ -159,6 +169,7 @@ export async function callOwner<T = unknown>(
   params?: Record<string, unknown>,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<T> {
+  assertBridgeOwnerAccess(method)
   const discovery = readOwnerDiscovery(repoDir, ownerId)
   return callOwnerSocket<T>(discovery.socket, method, params, timeoutMs)
 }
@@ -285,10 +296,12 @@ function textOrFileFlag(flags: Map<string, string>, name: string): string {
 
 export async function runOwnerCli(args: string[]): Promise<void> {
   const [sub, ...rest] = args
+  assertBridgeParent()
   if (!sub || sub === "--help" || sub === "-h") {
     process.stdout.write(OWNER_CLI_USAGE + "\n")
     return
   }
+  assertBridgeOwnerAccess(sub)
   const flags = parseOwnerFlags(rest)
   const repoDir = requiredFlag(flags, "repo", "--repo")
   const ownerId = requiredFlag(flags, "owner", "--owner")

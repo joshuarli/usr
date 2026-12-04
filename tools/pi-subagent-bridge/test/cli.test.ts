@@ -33,6 +33,53 @@ test("Devin cannot use bridge CLI or MCP entrypoints, including global-switch re
   }
 })
 
+test("sticky native parents reject bridge entrypoints even in scoped worker processes", () => {
+  for (const enabled of [false, true]) {
+    const fixture = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": enabled })
+    try {
+      for (const parent of ["opencode", "devin", "command-code", "antigravity", "copilot", "unknown-parent"]) {
+        const env = { ...process.env, USR_NATIVE_PARENT: parent, USR_SCOPED_WORKER: "1" }
+        for (const args of [["--help"], ["inspect"], ["cancel"], ["mcp"], ["--bridge-schemas"], ["--bridge-dispatch", "not json"]]) {
+          const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
+          assert.equal(result.status, 1, parent + ": " + args.join(" "))
+          assert.match(result.stderr, /sessions cannot use pi-subagent-bridge/)
+          assert.equal(result.stdout, "")
+        }
+        for (const entrypoint of [fixture.server, join(fixture.source, "fx-children-mcp.ts")]) {
+          const server = spawnSync(process.execPath, [entrypoint], { env, encoding: "utf8", timeout: 2000 })
+          assert.equal(server.status, 1, server.stderr)
+          assert.match(server.stderr, /sessions cannot use pi-subagent-bridge/)
+          assert.equal(server.stdout, "")
+        }
+      }
+    } finally { fixture.close() }
+  }
+})
+
+test("native sessions expose no worker schemas and reject active commands before provider imports", () => {
+  const fixture = bridgeFixture()
+  const env = { ...process.env, USR_DELEGATION: "native" }
+  try {
+    rmSync(join(fixture.source, "server.ts"))
+    rmSync(join(fixture.source, "owner.ts"))
+    for (const args of [["model-check", "/missing", "worker"], ["start"], ["status"], ["resume"], ["steer"],
+      ["reply"], ["handoff"], ["owner", "resume"], ["owner", "steer"], ["--bridge-dispatch", "not json"]]) {
+      const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
+      assert.equal(result.status, 1, args.join(" "))
+      assert.match(result.stderr, /USR_DELEGATION=native/, args.join(" "))
+      assert.equal(result.stdout, "")
+    }
+    const schemas = spawnSync(process.execPath, [fixture.cli, "--bridge-schemas"], { env, encoding: "utf8", timeout: 2000 })
+    assert.equal(schemas.status, 0, schemas.stderr)
+    assert.deepEqual(JSON.parse(schemas.stdout), [])
+    for (const command of ["inspect", "watch", "cancel"]) {
+      const result = spawnSync(process.execPath, [fixture.cli, command], { env, encoding: "utf8", timeout: 2000 })
+      assert.match(result.stderr, new RegExp("usage: pi-subagent-bridge " + command))
+      assert.doesNotMatch(result.stderr, /USR_DELEGATION=native/)
+    }
+  } finally { fixture.close() }
+})
+
 test("disabled bridge refuses active commands before argument reads or provider imports", () => {
   const disabled = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": false })
   try {
@@ -129,9 +176,14 @@ test("help is a complete reference with examples and the owned footer", () => {
         assert.ok(example.startsWith("  " + command.split("/").pop() + " "), example)
         for (const option of example.match(/--[a-z-]+/g) ?? []) assert.ok(result.stdout.includes(option), option)
       }
-      if (command === bridge) for (const subcommand of commands) {
-        assert.ok(result.stdout.includes("usage: pi-subagent-bridge " + subcommand), subcommand)
-        assert.ok(examples.some(example => example.startsWith("  pi-subagent-bridge " + subcommand + " ") || example === "  pi-subagent-bridge " + subcommand), subcommand)
+      if (command === bridge) {
+        for (const variable of ["USR_NATIVE_PARENT", "USR_DEVIN_NATIVE", "DEVIN_SESSION_ID", "AI_AGENT", "USR_DELEGATION=native"]) {
+          assert.ok(result.stdout.includes(variable), variable)
+        }
+        for (const subcommand of commands) {
+          assert.ok(result.stdout.includes("usage: pi-subagent-bridge " + subcommand), subcommand)
+          assert.ok(examples.some(example => example.startsWith("  pi-subagent-bridge " + subcommand + " ") || example === "  pi-subagent-bridge " + subcommand), subcommand)
+        }
       }
     }
   }
@@ -210,7 +262,7 @@ test("scope-check reports a native lane's changed paths, out-of-scope paths and 
   }
 })
 
-test("native lane registration and campaign listing retain the last scope check", () => {
+test("native sessions can register scope and list the last check without worker delegation", () => {
   const root = mkdtempSync(join(tmpdir(), "usr-native-lane-"))
   try {
     const git = (...args: string[]) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8" }).stdout.trim()
@@ -224,7 +276,9 @@ test("native lane registration and campaign listing retain the last scope check"
     const scope = join(root, "scope.json")
     writeFileSync(scope, JSON.stringify({ base_revision: git("rev-parse", "HEAD"), writable_paths: ["file", "scope.json"] }))
     const cli = runtime.cli
-    const run = (...args: string[]) => spawnSync(process.execPath, ["--experimental-strip-types", cli, ...args], { cwd: root, encoding: "utf8" })
+    const run = (...args: string[]) => spawnSync(process.execPath, ["--experimental-strip-types", cli, ...args], {
+      cwd: root, env: { ...process.env, USR_DELEGATION: "native" }, encoding: "utf8",
+    })
     const registration = run("scope-check", ".", "scope.json", "--register", "Native task")
     assert.equal(registration.status, 0, registration.stderr)
     const id = registration.stdout.trim()

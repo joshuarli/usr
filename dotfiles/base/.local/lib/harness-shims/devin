@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+: "${USR_NATIVE_PARENT:=devin}"
+export USR_NATIVE_PARENT
 launch() {
 	client=$HOME/.local/bin/devin
 	if [ ! -x "$client" ]; then

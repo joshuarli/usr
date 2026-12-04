@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 import { COMMANDS, COMMAND_NAMES, decodeCommand, toolSchema, type Command } from "./commands.ts"
 import { isRecord } from "./scope.ts"
 import { snapshotSource, sourceChanged, type SourceSnapshot } from "./source-manifest.ts"
-import { assertBridgeEnabled, assertBridgeParent, bridgeEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled } from "./harnesses.ts"
 
 const VERSION = "0.3.0"
 const PROTOCOL = "2025-06-18"
@@ -90,7 +90,7 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
     cached = undefined
     throw error
   })
-  const eagerOwner = bridgeEnabled() && options?.ownerRepos?.length
+  const eagerOwner = bridgeDelegationEnabled() && options?.ownerRepos?.length
     ? (async () => {
       await bridge()
       const manager = ownerManagerPromise ? await ownerManagerPromise : undefined
@@ -117,7 +117,7 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
       return
     }
     if (method === "ping") { write({ jsonrpc: "2.0", id, result: {} }); return }
-    if (method === "tools/list") { write({ jsonrpc: "2.0", id, result: { tools: bridgeEnabled() ? tools : [] } }); return }
+    if (method === "tools/list") { write({ jsonrpc: "2.0", id, result: { tools: bridgeDelegationEnabled() ? tools : [] } }); return }
     if (method !== "tools/call") { rpcError(id, -32601, `Method not found: ${method}`); return }
     try {
       const params = isRecord(message.params) ? message.params : {}

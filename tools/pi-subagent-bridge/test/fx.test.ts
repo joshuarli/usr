@@ -9,7 +9,7 @@ import { Scratch, git, unusedApi } from "./worker-fixtures.ts"
 import type { FxSelection } from "../src/fx.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 import { classifyJobBlock, classifyProbeResponse, pilotVerdict, renameEvidenceOk, scoutFindingOk } from "../experiment/fx/pilot.ts"
-import { makeHybridBridge } from "./harness-fixtures.ts"
+import { ALL_HARNESSES, makeHybridBridge } from "./harness-fixtures.ts"
 import { piAdapter } from "./harness-fixtures.ts"
 import { decodeSession, encodeSession, type ExecutionPlan, type FxFallbackPlan } from "../src/session.ts"
 import type { CommandRun } from "../src/command.ts"
@@ -57,6 +57,29 @@ async function ended(run: CommandRun) {
   throw new Error("FX fixture did not settle")
 }
 function readReceipt(run: CommandRun) { try { return readFileSync(run.output, "utf8") } catch { return null } }
+
+test("native delegation suppresses the FX version subprocess", t => {
+  const scratch = new Scratch(), old = process.env.USR_DELEGATION
+  t.after(() => scratch.close())
+  try {
+    const binary = join(scratch.path, "fake-fx"), marker = join(scratch.path, "version-probed")
+    const source = `#!/bin/sh\nprintf probed > '${marker}'\nprintf '0.0.17\\n'\n`
+    writeFileSync(binary, source, { mode: 0o755 })
+    const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary,
+      binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path,
+      provider: "fixture", connection: {}, allowedCommands: [] }, ALL_HARNESSES)
+    delete process.env.USR_DELEGATION
+    process.env.USR_DELEGATION = "native"
+    assert.equal(fx.available(selection), false)
+    assert.equal(existsSync(marker), false)
+    delete process.env.USR_DELEGATION
+    assert.equal(fx.available(selection), true)
+    assert.equal(readFileSync(marker, "utf8"), "probed")
+  } finally {
+    if (old === undefined) delete process.env.USR_DELEGATION
+    else process.env.USR_DELEGATION = old
+  }
+})
 
 test("FX supervision binds final JSON to actual exit and resumes only the recorded worktree and pins", async t => {
   const f = fixture(t), run = f.fx.start(f.request)

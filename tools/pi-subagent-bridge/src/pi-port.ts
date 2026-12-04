@@ -1,4 +1,4 @@
-import { assertBridgeEnabled, bridgeEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { execFileSync, spawn, type ChildProcess } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import {
@@ -387,7 +387,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
   }
   return {
     async models() {
-      if (!bridgeEnabled(testHooks.switches)) return { data: [] }
+      if (!bridgeDelegationEnabled(testHooks.switches)) return { data: [] }
       const available: Array<{
         id: string; providerID: string; enabled: boolean; status: string; variants: { id: string }[]
       }> = []
@@ -441,6 +441,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
       return { data: { admitted: true } }
     },
     async get(input) {
+      assertBridgeParent()
       const s = load(input.cwd, input.sessionID), status = observe(s, children)
       return { data: {
         id: s.id, title: s.title, model: s.model,
@@ -450,6 +451,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
       } }
     },
     async active(input) {
+      assertBridgeParent()
       if (!input?.cwd) return { data: {} }
       const dir = readStateDir(input.cwd), sessions: Record<string, boolean> = {}
       for (const filename of readdirSync(dir)) {
@@ -461,8 +463,9 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
       }
       return { data: sessions }
     },
-    async inbox() { return { data: [] } },
+    async inbox() { assertBridgeParent(); return { data: [] } },
     async messages(input) {
+      assertBridgeParent()
       const status = observe(load(input.cwd, input.sessionID), children)
       return { data: [{
         info: { role: "assistant", error: status.result?.error ?? null },
@@ -470,6 +473,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
       }] }
     },
     async interrupt(input) {
+      assertBridgeParent()
       const s = load(input.cwd, input.sessionID)
       if (!s.run) return { data: { interrupted: false } }
       const result = await cancelPiProcessTree(s.run, {

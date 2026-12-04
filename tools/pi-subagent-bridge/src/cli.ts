@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { POLICY } from "./policy.ts"
-import { assertBridgeEnabled, assertBridgeParent, bridgeEnabled } from "./harnesses.ts"
+import { assertBridgeConfigured, assertBridgeEnabled, assertBridgeOwnerAccess, assertBridgeParent, bridgeDelegationEnabled } from "./harnesses.ts"
 import type { InspectionDeps } from "./inspect.ts"
 
 const WATCH_USAGE = "usage: pi-subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]"
@@ -14,6 +14,18 @@ Agents working for Joshua: record nonblocking problems and continue your task.
 If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
 standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md`
+
+const ENVIRONMENT = `Environment (unset by default):
+  USR_NATIVE_PARENT  Any nonempty value forbids every bridge command. Managed
+    native-only harness shims set this marker and preserve an inherited value.
+  USR_DEVIN_NATIVE=1, nonempty DEVIN_SESSION_ID, or AI_AGENT=devin_<session>_agent
+    with a nonempty session name impose the same complete ban.
+  USR_DELEGATION=native  Disable bridge workers and provider probes, including
+    status because it may advance fallback. MCP advertises no tools. Use native
+    subagents; inspect, watch and cancel remain available for bridge recovery.
+    With the global harnesses.json bridge switch enabled, scope and campaign
+    bookkeeping and owner hello/jobs/status/command/interrupt remain available.
+  Native parent restrictions take precedence over recovery and worker roles.`
 
 type Help = { usage: string; description: string; details: string[]; example: string }
 const help: Record<string, Help> = {
@@ -72,7 +84,7 @@ async function printHelp(selected?: string): Promise<void> {
   })
   const examples = keys.map(key => "  pi-subagent-bridge " + entries[key].example).join("\n")
   const heading = selected ? "Options:\n  -h, --help  Show this help.\n\n" : "usage: pi-subagent-bridge COMMAND [ARGS...]\n\nDelegate and coordinate scoped worker sessions.\n\nOptions:\n  -h, --help  Show this reference.\n\n"
-  process.stdout.write(heading + blocks.join("\n\n") + "\n\nExamples:\n" + examples + "\n\n" +
+  process.stdout.write(heading + blocks.join("\n\n") + (selected ? "" : "\n\n" + ENVIRONMENT) + "\n\nExamples:\n" + examples + "\n\n" +
     (selected ? "See pi-subagent-bridge -h for the complete reference.\n" : FOOTER + "\n"))
 }
 
@@ -125,7 +137,7 @@ async function main(args: string[]): Promise<void> {
   }
   if (op === "--bridge-schemas") {
     const { COMMAND_NAMES, COMMANDS, toolSchema } = await import("./commands.ts")
-    process.stdout.write(JSON.stringify(bridgeEnabled() ? COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, inputSchema: toolSchema(name) })) : []) + "\n")
+    process.stdout.write(JSON.stringify(bridgeDelegationEnabled() ? COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, inputSchema: toolSchema(name) })) : []) + "\n")
     return
   }
   if (op === "--bridge-dispatch") {
@@ -155,9 +167,15 @@ async function main(args: string[]): Promise<void> {
     process.stdout.write(JSON.stringify(POLICY) + "\n")
     return
   }
-  // An old registration may still start MCP; it serves an empty tool list while
-  // disabled. Only explicit observation/cancellation of existing work survives.
-  if (!["mcp", "inspect", "watch", "cancel", "worker_cancel"].includes(op)) assertBridgeEnabled()
+  if (op === "owner") {
+    assertBridgeConfigured()
+    assertBridgeOwnerAccess(rest[0])
+    return (await import("./owner-client.ts")).runOwnerCli(rest)
+  }
+  // Old registrations stay inert when delegation is unavailable. Explicit
+  // native sessions retain local bookkeeping and existing-work recovery.
+  if (["scope-check", "campaign"].includes(op)) assertBridgeConfigured()
+  else if (!["mcp", "inspect", "watch", "cancel", "worker_cancel"].includes(op)) assertBridgeEnabled()
   if (op === "mcp") {
     const ownerRepos: string[] = []
     for (let i = 0; i < rest.length; i++) {
@@ -200,7 +218,6 @@ async function main(args: string[]): Promise<void> {
   if (op === "inspect") return inspect(rest)
   if (op === "watch") return watch(rest)
   if (op === "campaign") return runCampaign(rest)
-  if (op === "owner") return (await import("./owner-client.ts")).runOwnerCli(rest)
   const { COMMAND_NAMES, COMMANDS, cliArguments, decodeCommand } = await import("./commands.ts")
   const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].cli === op || COMMANDS[candidate].tool === op)
   if (!name) throw new Error("usage: pi-subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|reply|handoff|scope-check|inspect|watch|campaign|owner}")

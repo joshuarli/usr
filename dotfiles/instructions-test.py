@@ -93,7 +93,9 @@ class InstructionTests(unittest.TestCase):
                 notice = context[len(lean):]
                 self.assertEqual(notice.count("`USR_DELEGATION=native`"), 1)
                 self.assertIn("tier-matched native subagents", notice)
-                self.assertIn("do not start the Pi bridge", notice)
+                self.assertIn("runtime blocks worker delegation and provider probes", notice)
+                self.assertIn("Use inspect/watch/cancel for existing work", notice)
+                self.assertIn("local scope bookkeeping also requires the global bridge switch", notice)
                 for other in ("", "bridge", "NATIVE"):
                     self.assert_contract(run_hook(harness, payload, delegation=other), event, CONTRACTS[harness]["lean"])
 

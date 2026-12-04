@@ -62,6 +62,43 @@ test("Devin parents cannot enter the bridge in either mode or global switch stat
   }
 })
 
+test("sticky native parent markers cannot enter the bridge, including scoped workers", () => {
+  const previous = process.env.USR_NATIVE_PARENT
+  const scoped = process.env.USR_SCOPED_WORKER
+  try {
+    for (const parent of ["opencode", "devin", "command-code", "antigravity", "copilot", "unknown-parent"])
+      for (const worker of [undefined, "1"]) {
+        process.env.USR_NATIVE_PARENT = parent
+        if (worker === undefined) delete process.env.USR_SCOPED_WORKER
+        else process.env.USR_SCOPED_WORKER = worker
+        for (const bridge of [false, true]) {
+          const switches = { ...HARNESS_SWITCHES, "pi-subagent-bridge": bridge }
+          assert.equal(bridgeEnabled(switches), bridge, "projections ignore the parent marker")
+          assert.throws(() => assertBridgeEnabled(switches), /sessions cannot use pi-subagent-bridge/, parent)
+        }
+      }
+  } finally {
+    if (previous === undefined) delete process.env.USR_NATIVE_PARENT
+    else process.env.USR_NATIVE_PARENT = previous
+    if (scoped === undefined) delete process.env.USR_SCOPED_WORKER
+    else process.env.USR_SCOPED_WORKER = scoped
+  }
+})
+
+test("explicit native delegation blocks bridge execution without changing policy projections", () => {
+  const previous = process.env.USR_DELEGATION
+  try {
+    process.env.USR_DELEGATION = "native"
+    const switches = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true }
+    assert.equal(bridgeEnabled(switches), true)
+    assert.throws(() => assertBridgeEnabled(switches), /USR_DELEGATION=native/)
+    assert.equal(piProviderEnabled("opencode-go", switches), true)
+  } finally {
+    if (previous === undefined) delete process.env.USR_DELEGATION
+    else process.env.USR_DELEGATION = previous
+  }
+})
+
 test("long-running server source snapshots detect a root switch change", () => {
   const root = mkdtempSync(join(tmpdir(), "usr-harness-source-"))
   const src = join(root, "tools/pi-subagent-bridge/src")

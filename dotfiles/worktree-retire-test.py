@@ -23,6 +23,8 @@ class WorktreeRetireTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name).resolve() / "repo"
         self.env = {**os.environ, **GIT_ENV, "HOME": self.tmp.name, "XDG_CONFIG_HOME": self.tmp.name}
+        for key in ("USR_NATIVE_PARENT", "USR_DEVIN_NATIVE", "DEVIN_SESSION_ID", "AI_AGENT", "USR_DELEGATION"):
+            self.env.pop(key, None)
         self.git(None, "init", "-q", "-b", "main", str(self.repo))
         (self.repo / ".gitignore").write_text("build/\n")
         self.commit(self.repo, "tracked", "base\n")
@@ -83,8 +85,10 @@ class WorktreeRetireTests(unittest.TestCase):
         managed.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$GIT_ARG_LOG"\nexec "$SYSTEM_GIT" "$@"\n')
         managed.chmod(0o755)
         log = self.repo.parent / "git-args"
+        system_git = shutil.which("git")
+        assert system_git is not None, "git is required by this fixture"
         env = {**self.env, "GIT_HOME": str(git_home), "GIT_ARG_LOG": str(log),
-               "SYSTEM_GIT": shutil.which("git")}
+               "SYSTEM_GIT": system_git}
         for name, uses_managed, expected_override in (
             ("default", True, True), ("opt-out", True, False), ("promisor", False, False),
         ):
@@ -436,6 +440,53 @@ class WorktreeRetireTests(unittest.TestCase):
         self.assertIn("standalone repository", result.stderr)
         self.assertTrue(path.exists())
         self.assertTrue(sub.exists())
+
+    def test_native_parent_keeps_lease_without_inspecting(self):
+        path = self.lane("native-lease")
+        digest = hashlib.sha256(os.fsencode(path)).hexdigest()
+        lease = self.repo / ".work/worker-bridge" / f".active-worktree-{digest}"
+        lease.mkdir(parents=True)
+        owner = lease / "owner.json"
+        owner.write_text(json.dumps({"session_id": "usrw_11111111-1111-1111-1111-111111111111"}))
+        bindir = Path(self.tmp.name) / "bin"
+        bindir.mkdir()
+        sentinel = Path(self.tmp.name) / "bridge-called"
+        stub = bindir / "pi-subagent-bridge"
+        stub.write_text("#!/bin/sh\ntouch \"$BRIDGE_SENTINEL\"\nrm -rf \"$BRIDGE_LEASE\"\necho '{\"execution_state\":\"succeeded\"}'\n")
+        stub.chmod(0o755)
+        env = {**self.env, "PATH": str(bindir) + os.pathsep + self.env.get("PATH", ""),
+               "BRIDGE_SENTINEL": str(sentinel), "BRIDGE_LEASE": str(lease)}
+        markers = ({"USR_NATIVE_PARENT": "unknown-harness"}, {"USR_DEVIN_NATIVE": "1"},
+                   {"DEVIN_SESSION_ID": "session"}, {"AI_AGENT": "devin_0.0.428_agent"})
+        for marker in markers:
+            with self.subTest(marker=marker):
+                result = subprocess.run([str(TOOL), str(path), "--into", "main"],
+                                        capture_output=True, text=True, env={**env, **marker})
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("bridge-capable session", result.stderr)
+                self.assertIn("retry", result.stderr)
+                self.assertFalse(sentinel.exists())
+                self.assertTrue(path.exists())
+                self.assertTrue(owner.is_file())
+        for marker in ({"USR_DELEGATION": "native"},
+                       {"USR_NATIVE_PARENT": "", "USR_DEVIN_NATIVE": "0", "DEVIN_SESSION_ID": "",
+                        "AI_AGENT": "devin__agent"}):
+            with self.subTest(marker=marker):
+                result = subprocess.run([str(TOOL), str(path), "--into", "main", "--dry-run"],
+                                        capture_output=True, text=True, env={**env, **marker})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(sentinel.exists())
+                self.assertFalse(lease.exists())
+                sentinel.unlink()
+                lease.mkdir()
+                owner.write_text(json.dumps({"session_id": "usrw_11111111-1111-1111-1111-111111111111"}))
+        owner.unlink()
+        lease.rmdir()
+        result = subprocess.run([str(TOOL), str(path), "--into", "main"],
+                                capture_output=True, text=True, env={**env, "USR_NATIVE_PARENT": "unknown-harness"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(path.exists())
+        self.assertFalse(sentinel.exists())
 
     def test_terminal_lease_settles_while_running_lease_blocks(self):
         term_lane = self.lane("term-lane")

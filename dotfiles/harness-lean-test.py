@@ -92,6 +92,35 @@ class HarnessLeanTests(unittest.TestCase):
         self.assertEqual(record["env"]["HARNESS_TEST_KEEP"], "ordinary inherited value")
         return record
 
+    def test_native_parent_markers_are_sticky_and_do_not_block_scoped_workers(self):
+        native = {"opencode": "opencode", "devin": "devin", "cmd": "command-code",
+                  "agy": "antigravity", "copilot": "copilot"}
+        self.env["HARNESS_TEST_ENV_KEYS"] = json.dumps(("HARNESS_TEST_KEEP", "USR_NATIVE_PARENT", "USR_SCOPED_WORKER"))
+        for name, marker in native.items():
+            for inherited in (None, "", *native.values(), "unknown-parent"):
+                with self.subTest(name=name, inherited=inherited):
+                    if inherited is None:
+                        self.env.pop("USR_NATIVE_PARENT", None)
+                    else:
+                        self.env["USR_NATIVE_PARENT"] = inherited
+                    record = self.invoke(name, ())
+                    self.assertEqual(record["env"]["USR_NATIVE_PARENT"], inherited or marker)
+                    self.assertEqual(self.env.get("USR_NATIVE_PARENT"), inherited)
+        self.env.pop("USR_NATIVE_PARENT", None)
+        self.env["USR_SCOPED_WORKER"] = "1"
+        record = self.invoke("cmd", ("-p", "worker prompt"))
+        self.assertEqual(record["argv"], ["-p", "worker prompt"])
+        self.assertEqual(record["env"]["USR_NATIVE_PARENT"], "command-code")
+        self.assertEqual(record["env"]["USR_SCOPED_WORKER"], "1")
+        self.assertNotIn("USR_NATIVE_PARENT", self.env)
+
+    def test_other_shims_preserve_inherited_native_parent(self):
+        self.env["USR_NATIVE_PARENT"] = "opencode"
+        self.env["HARNESS_TEST_ENV_KEYS"] = json.dumps(("HARNESS_TEST_KEEP", "USR_NATIVE_PARENT"))
+        for name in ("codex", "claude", "pi", "fx", "muse", "dsh"):
+            with self.subTest(name=name):
+                self.assertEqual(self.invoke(name, ())["env"]["USR_NATIVE_PARENT"], "opencode")
+
     def test_arguments_and_stdio_survive_symlinked_launch(self):
         args = ("two words", "", "line\nbreak", "'quoted'", "$(not executed)", "*", "--", "--remote")
         for name in NAMES:

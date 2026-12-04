@@ -1,4 +1,4 @@
-import { assertBridgeEnabled, bridgeEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { execFileSync } from "node:child_process"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
@@ -152,6 +152,7 @@ export function makeWorkerBridge(api: OpenCodePort, model = selectedModel(), swi
     if (!piProviderEnabled(model.providerID, switches)) throw new Error(`Pi provider ${model.providerID} is disabled in harnesses.json`)
   }
   async function ownedSession(sessionID: unknown, cwd: unknown): Promise<{ id: string; directory: string; info: Record<string, unknown> }> {
+    assertBridgeParent()
     const id = requiredText(sessionID, "session_id", 128)
     if (!/^ses_[a-zA-Z0-9_-]+$/.test(id)) throw new Error("Invalid OpenCode session ID")
     const directory = checkedWorktree(cwd)
@@ -183,7 +184,7 @@ export function makeWorkerBridge(api: OpenCodePort, model = selectedModel(), swi
   return {
     preflightResume,
     async modelCheck(cwd: unknown) {
-      if (!bridgeEnabled(switches) || !piProviderEnabled(model.providerID, switches)) return { model, available: false }
+      if (!bridgeDelegationEnabled(switches) || !piProviderEnabled(model.providerID, switches)) return { model, available: false }
       const directory = checkedWorktree(cwd)
       return { model, available: modelAvailable(await api.models({ location: { directory } }), model) }
     },
