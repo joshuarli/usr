@@ -52,7 +52,7 @@ of those harness switches.
 | `claude` | Sets `CLAUDE_CODE_ENABLE_CFC=0`, so native Chrome starts off and browser work uses `agent-browser`. | `claude --chrome` explicitly opts back in. |
 | `copilot` (pilot) | Disables automatic updates, client telemetry and session export. | Use `~/.local/bin/copilot` for the native launcher. |
 | `cmd` | Disables startup notices, the automatic updater and telemetry with `CMD_DISABLE_NOTICES`, `COMMANDCODE_SKIP_UPDATES` and `DO_NOT_TRACK`. | Use `~/.local/bin/cmd` for the native launcher. |
-| `devin` | Sets `DEVIN_MODEL` from `devin-free`; free mode clears refusal fallbacks and rejects conflicting model/config/cloud overrides. | `make toggle-devin-free` selects native Fusion or SWE-2.1 Max. Fusion mode permits explicit model overrides. |
+| `devin` | Sets `DEVIN_MODEL` from `devin-free` and `USR_DEVIN_NATIVE=1` for the unconditional bridge ban; free mode clears refusal fallbacks and rejects conflicting model/config/cloud overrides. | `make toggle-devin-free` selects native Fusion or SWE-2.1 Max. Fusion mode permits explicit model overrides. |
 
 `codex-or`, `claude-or` and `claude-ds` inherit these defaults when they
 resolve the underlying command through that PATH. Direct invocation of a

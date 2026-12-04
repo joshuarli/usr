@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { POLICY } from "./policy.ts"
-import { assertBridgeEnabled, bridgeEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeEnabled } from "./harnesses.ts"
 import type { InspectionDeps } from "./inspect.ts"
 
 const WATCH_USAGE = "usage: pi-subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]"
@@ -116,6 +116,7 @@ async function runCampaign(rest: string[]): Promise<void> {
 }
 
 async function main(args: string[]): Promise<void> {
+  assertBridgeParent()
   const [op, ...rest] = args
   if (!op) {
     process.stderr.write("usage: pi-subagent-bridge COMMAND [ARGS...]\n")

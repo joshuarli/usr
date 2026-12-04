@@ -20,6 +20,8 @@ the other harnesses remain usable. The runtime rereads the switch before
 provider probes, launches, resumes and fallback; an existing MCP process lists
 no worker tools while disabled. Help, policy export and inspection, watching
 or cancellation of existing work remain available for recovery.
+The Devin parent ban is stricter: it rejects every bridge CLI and MCP entry,
+including help and recovery, independently of this global switch.
 
 `make toggle-pi-subagent-bridge` flips only this boolean, regenerates policy and
 the visualization, and stages exactly those changes. It honors the policy

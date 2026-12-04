@@ -33,11 +33,12 @@ test("the bridge switch is independent of native harnesses and Pi providers", ()
 })
 
 test("Devin parents cannot enter the bridge in either mode or global switch state", () => {
-  const keys = ["AI_AGENT", "DEVIN_SESSION_ID"] as const
+  const keys = ["AI_AGENT", "DEVIN_SESSION_ID", "USR_DEVIN_NATIVE"] as const
   const previous = keys.map(key => [key, process.env[key]] as const)
   const parents: { marker: Record<string, string>; banned: boolean }[] = [
     { marker: { AI_AGENT: "devin_0.0.428_agent" }, banned: true },
     { marker: { DEVIN_SESSION_ID: "native-devin-session" }, banned: true },
+    { marker: { AI_AGENT: "codex_1.0_agent", USR_DEVIN_NATIVE: "1" }, banned: true },
     { marker: {}, banned: false },
     { marker: { AI_AGENT: "codex_1.0_agent" }, banned: false },
   ]

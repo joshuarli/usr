@@ -10,6 +10,8 @@ launch() {
 }
 devin_model=$("$HOME/.local/bin/harness-enabled" devin --launch "$@") || exit $?
 export DEVIN_MODEL="$devin_model"
+# Devin preserves an inherited AI_AGENT; keep our native-only guard independent.
+export USR_DEVIN_NATIVE=1
 if [ "$devin_model" = swe-2-1-max ]; then
 	unset DEVIN_REFUSAL_FALLBACK
 fi

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 import { COMMANDS, COMMAND_NAMES, decodeCommand, toolSchema, type Command } from "./commands.ts"
 import { isRecord } from "./scope.ts"
 import { snapshotSource, sourceChanged, type SourceSnapshot } from "./source-manifest.ts"
-import { assertBridgeEnabled, bridgeEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeEnabled } from "./harnesses.ts"
 
 const VERSION = "0.3.0"
 const PROTOCOL = "2025-06-18"
@@ -28,6 +28,7 @@ export type Bridge = ReturnType<typeof import("./hybrid.ts").makeHybridBridge>
 type Message = { jsonrpc: "2.0"; id?: string | number | null; method?: string; params?: unknown }
 
 export async function connect(options?: { recovery?: boolean }): Promise<Bridge> {
+  assertBridgeParent()
   if (!options?.recovery) assertBridgeEnabled()
   const paths = (process.env.PATH ?? "").split(":").filter(Boolean)
   for (const path of [join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/opt/homebrew/opt/rustup/bin"]) {
@@ -45,6 +46,7 @@ export async function connect(options?: { recovery?: boolean }): Promise<Bridge>
 }
 
 export function dispatch(worker: Bridge, command: Command): Promise<unknown> {
+  assertBridgeParent()
   if (command.name !== "cancel") assertBridgeEnabled()
   switch (command.name) {
     case "model_check": return worker.modelCheck(command.cwd, command.tier)
@@ -64,6 +66,7 @@ export type ServeOptions = {
 }
 
 export function serve(load: () => Promise<Bridge> = connect, options?: ServeOptions): void {
+  assertBridgeParent()
   const verifySource = load === connect
   const sourceAtStart: SourceSnapshot | undefined = verifySource ? snapshotSource() : undefined
   const manageOwner = load === connect || (options?.ownerRepos !== undefined && options.ownerRepos.length > 0)
@@ -200,4 +203,10 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
   })
 }
 
-if (process.argv[1] && /(?:^|\/)server\.ts$/.test(process.argv[1]) && !process.env.USR_OPENCODE_WORKER_TEST) serve()
+if (process.argv[1] && /(?:^|\/)server\.ts$/.test(process.argv[1]) && !process.env.USR_OPENCODE_WORKER_TEST) {
+  try { serve() }
+  catch (error) {
+    process.stderr.write("pi-subagent-bridge: " + String(error) + "\n")
+    process.exitCode = 1
+  }
+}

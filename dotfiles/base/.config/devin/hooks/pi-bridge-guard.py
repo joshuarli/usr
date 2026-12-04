@@ -15,7 +15,7 @@ import sys
 REASON = "Devin sessions delegate only through native run_subagent subagents; pi-subagent-bridge is banned by policy."
 
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-SEPARATORS = ";|&()\n"
+SEPARATORS = ";|&()`\n"
 SHELLS = {"sh", "bash", "zsh", "dash", "ash"}
 WRAPPERS = {
     "sudo", "doas", "env", "command", "exec", "nohup", "time", "nice",
@@ -65,6 +65,15 @@ def check_words(words: list[str], depth: int) -> bool:
             i += 1
             if option == "--":
                 break
+            if base == "env" and (option in {"-S", "--split-string"} or option.startswith(("-S", "--split-string="))):
+                if option in {"-S", "--split-string"}:
+                    if i >= len(words):
+                        return False
+                    split = words[i]
+                    i += 1
+                else:
+                    split = option[2:] if option.startswith("-S") else option.partition("=")[2]
+                return check("env " + split + " " + shlex.join(words[i:]), depth + 1)
             if option in OPTION_VALUES.get(base, set()):
                 i += 1
     return False

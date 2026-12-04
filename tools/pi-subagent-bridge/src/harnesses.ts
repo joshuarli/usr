@@ -48,9 +48,14 @@ export function bridgeEnabled(switches: HarnessSwitches = readHarnessSwitches())
   return switches["pi-subagent-bridge"]
 }
 
-export function assertBridgeEnabled(switches?: HarnessSwitches): void {
-  if (process.env.DEVIN_SESSION_ID || /^devin_.+_agent$/.test(process.env.AI_AGENT ?? ""))
+/** The native-only Devin policy has no global-switch or recovery exceptions. */
+export function assertBridgeParent(): void {
+  if (process.env.USR_DEVIN_NATIVE === "1" || process.env.DEVIN_SESSION_ID || /^devin_.+_agent$/.test(process.env.AI_AGENT ?? ""))
     throw new Error("Devin sessions cannot use pi-subagent-bridge; use Devin native subagents in both free and Fusion modes")
+}
+
+export function assertBridgeEnabled(switches?: HarnessSwitches): void {
+  assertBridgeParent()
   if (!bridgeEnabled(switches)) throw new Error(BRIDGE_DISABLED)
 }
 

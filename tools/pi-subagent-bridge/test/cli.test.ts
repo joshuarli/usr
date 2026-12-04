@@ -12,6 +12,27 @@ import { bridgeFixture } from "./bridge-fixture.ts"
 const runtime = bridgeFixture()
 after(() => runtime.close())
 
+test("Devin cannot use bridge CLI or MCP entrypoints, including global-switch recovery exceptions", () => {
+  for (const enabled of [false, true]) {
+    const fixture = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": enabled })
+    try {
+      const env = { ...process.env, AI_AGENT: "codex_1.0_agent", USR_DEVIN_NATIVE: "1" }
+      for (const args of [[], ["--help"], ["policy"], ["--bridge-schemas"], ["inspect"],
+        ["watch"], ["cancel"], ["worker_cancel"], ["mcp"], ["start"], ["--bridge-dispatch", "not json"]]) {
+        const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
+        assert.equal(result.status, 1, args.join(" "))
+        assert.match(result.stderr, /Devin sessions cannot use pi-subagent-bridge/, args.join(" "))
+        assert.equal(result.stdout, "")
+      }
+      const server = spawnSync(process.execPath, [fixture.server], { env, encoding: "utf8", timeout: 2000 })
+      assert.equal(server.status, 1, server.stderr)
+      assert.match(server.stderr, /Devin sessions cannot use pi-subagent-bridge/)
+      assert.doesNotMatch(server.stderr, /\n\s+at /)
+      assert.equal(server.stdout, "")
+    } finally { fixture.close() }
+  }
+})
+
 test("disabled bridge refuses active commands before argument reads or provider imports", () => {
   const disabled = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": false })
   try {

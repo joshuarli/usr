@@ -179,6 +179,17 @@ class HarnessLeanTests(unittest.TestCase):
                 self.assertEqual(record["env"]["DEVIN_MODEL"], "swe-2-1-max")
                 self.assertIsNone(record["env"]["DEVIN_REFUSAL_FALLBACK"])
 
+    def test_devin_marks_both_modes_even_when_another_agent_set_ai_agent(self):
+        self.env["AI_AGENT"] = "codex_1.0_agent"
+        self.env["HARNESS_TEST_ENV_KEYS"] = json.dumps(("HARNESS_TEST_KEEP", "AI_AGENT", "USR_DEVIN_NATIVE"))
+        for free in (True, False):
+            with self.subTest(free=free):
+                self.switches["devin-free"] = free
+                self.config.write_text(json.dumps(self.switches))
+                record = self.invoke("devin", ())
+                self.assertEqual(record["env"]["AI_AGENT"], "codex_1.0_agent")
+                self.assertEqual(record["env"]["USR_DEVIN_NATIVE"], "1")
+
     def test_devin_free_rejects_paid_and_unpinned_launches_before_the_client(self):
         for args in (("--model", "opus"), ("--model=fusion",),
                      ("--model", "opus", "--model", "swe-2-1-max"),
