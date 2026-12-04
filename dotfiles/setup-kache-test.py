@@ -4,6 +4,7 @@
 import hashlib
 import io
 import shutil
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -90,6 +91,119 @@ class SetupKacheRecord(unittest.TestCase):
             "FIXTURE": str(self.fixture),
         }
         self.cargo_bin = self.home / ".cargo/bin"
+
+    def run_script(self, *args):
+        return subprocess.run(["sh", str(SCRIPT), *args], env=self.env, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, check=False, timeout=10)
+
+    def fake(self, name, body):
+        path = Path(self.temp.name) / "bin" / name
+        path.write_text(body, encoding="utf-8")
+        path.chmod(0o755)
+
+    def test_failed_release_feed_is_not_accepted(self):
+        self.fake("curl", '#!/bin/sh\nprintf "<entry><updated>2026</updated><link href=\"x/releases/tag/release-a\" /></entry>\n"\nexit 47\n')
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("ready, verified", result.stdout)
+
+    def test_failed_installed_version_does_not_publish_record(self):
+        member = f"kache-{TRIPLE}"
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr(member, FAKE_KACHE.replace('echo "kache 9.9.9" ;;',
+                                                       'echo "kache 9.9.9"; exit 47 ;;'))
+        asset = self.fixture / "assets" / f"{member}.zip"
+        asset.write_bytes(buffer.getvalue())
+        sums = self.fixture / "assets/SHA256SUMS"
+        lines = sums.read_text(encoding="utf-8").splitlines()
+        lines[0] = f"{hashlib.sha256(buffer.getvalue()).hexdigest()}  {member}.zip"
+        sums.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        result = self.run_script("--version", TAG)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.cargo_bin / ".kache-release").exists())
+        self.assertNotIn("ready, verified", result.stdout)
+
+    def test_failed_later_version_calls_stop_setup(self):
+        for failing_call in (2, 3):
+            with self.subTest(failing_call=failing_call):
+                count = self.fixture / "version-count"
+                count.unlink(missing_ok=True)
+                member = f"kache-{TRIPLE}"
+                body = FAKE_KACHE.replace('echo "kache 9.9.9" ;;',
+                    f'case "$0" in */cargo) exit 0 ;; esac; '
+                    f'n=0; [ ! -f "$FIXTURE/version-count" ] || n=$(cat "$FIXTURE/version-count"); '
+                    f'n=$((n + 1)); echo "$n" > "$FIXTURE/version-count"; '
+                    f'echo "kache 9.9.9"; [ "$n" -ne {failing_call} ] ;;')
+                buffer = io.BytesIO()
+                with zipfile.ZipFile(buffer, "w") as archive:
+                    archive.writestr(member, body)
+                (self.fixture / "assets" / f"{member}.zip").write_bytes(buffer.getvalue())
+                sums = self.fixture / "assets/SHA256SUMS"
+                lines = sums.read_text(encoding="utf-8").splitlines()
+                lines[0] = f"{hashlib.sha256(buffer.getvalue()).hexdigest()}  {member}.zip"
+                sums.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                result = self.run_script("--version", TAG, "--force")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("ready, verified", result.stdout)
+                if failing_call == 2:
+                    self.assertFalse((self.cargo_bin / ".kache-release").exists())
+
+    def test_failed_key_insertion_stops_setup(self):
+        self.fake("awk", '#!/bin/sh\ncase "$2" in line=rustdoc*) exit 47 ;; esac\nexec /usr/bin/awk "$@"\n')
+        result = self.run_script("--version", TAG)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("ready, verified", result.stdout)
+
+    def test_failed_version_does_not_remove_binary(self):
+        self.cargo_bin.mkdir(parents=True)
+        for name in ("kache", "kache-engine"):
+            with self.subTest(name=name):
+                binary = self.cargo_bin / name
+                binary.write_text('#!/bin/sh\n[ "$1" != --version ] || { echo "kache fake"; exit 1; }\n', encoding="utf-8")
+                binary.chmod(0o755)
+                result = self.run_script("uninstall")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertTrue(binary.exists())
+                self.assertNotIn("uninstalled.", result.stdout)
+                binary.unlink()
+
+    def test_failed_checksum_does_not_publish_record(self):
+        checksum = shutil.which("sha256sum", path="/usr/bin:/bin:/usr/sbin:/sbin")
+        if checksum is None:
+            self.fail("sha256sum is required for the checksum fixture")
+        for name in ("sha256sum", "shasum"):
+            self.fake(name, '#!/bin/sh\ncase "$*" in *unpack*|*/bin/kache*) exit 1 ;; esac\n'
+                      f'exec {shlex.quote(checksum)} "$@"\n')
+        result = self.run_script("--version", TAG)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.cargo_bin / ".kache-release").exists())
+        self.assertNotIn("ready, verified", result.stdout)
+
+    def test_failed_strip_preserves_config_and_reports_failure(self):
+        cfg = self.home / ".cargo/config.toml"
+        cfg.parent.mkdir(parents=True)
+        original = '[profile.release]\nopt-level = 3\n[build]\nrustc-wrapper = "kache"\n'
+        cfg.write_text(original, encoding="utf-8")
+        self.fake("awk", "#!/bin/sh\nexit 2\n")
+        result = self.run_script("uninstall")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(cfg.read_text(encoding="utf-8"), original)
+        self.assertNotIn("uninstalled.", result.stdout)
+
+    def test_strip_preserves_unrelated_config(self):
+        for original, expected in (
+            ('[profile.release]\nopt-level = 3\n', '[profile.release]\nopt-level = 3\n'),
+            ('[build]\nrustc-wrapper = "kache"\n', ''),
+            ('[build]\nrustc-wrapper = "kache"\njobs = 4\n[env]\nHOST_CC = "kache cc"\n[profile.release]\nopt-level = 3\n',
+             '[build]\njobs = 4\n[profile.release]\nopt-level = 3\n'),
+        ):
+            cfg = self.home / ".cargo/config.toml"
+            cfg.parent.mkdir(parents=True, exist_ok=True)
+            cfg.write_text(original, encoding="utf-8")
+            result = self.run_script("uninstall")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(cfg.read_text(encoding="utf-8"), expected)
 
     def test_help_examples(self):
         for args in (["-h"], ["uninstall", "-h"]):

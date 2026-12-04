@@ -92,7 +92,8 @@ quiet() {
 repo=https://github.com/joshuarli/kache
 
 latest_tag() {
-    curl -fsSL "$repo/releases.atom" | awk '
+    atom=$(curl -fsSL "$repo/releases.atom") || die "cannot download release feed"
+    printf '%s\n' "$atom" | awk '
         /<entry>/ { in_entry = 1; updated = ""; tag = "" }
         in_entry && /<updated>/ {
             updated = $0
@@ -121,6 +122,11 @@ checksum_of() {
     printf '%s\n' "${sum%% *}"
 }
 
+is_kache() {
+    reported_version=$("$1" --version 2>/dev/null) || return 1
+    printf '%s\n' "$reported_version" | grep -q "kache "
+}
+
 # Ensure a `key = value` line exists under a [section] header in a TOML file.
 # Idempotent: does nothing when the key is already present anywhere in the
 # file, preserves comments and all other content, creates the file/section
@@ -139,7 +145,8 @@ ensure_toml_key() {
         awk -v line="$key = $value" '
             { print }
             !done && /^[[:space:]]*\['"$section"'\][[:space:]]*$/ { print line; done = 1 }
-        ' "$file" > "$tmp" && cat "$tmp" > "$file"
+        ' "$file" > "$tmp" || die "cannot update $file"
+        cat "$tmp" > "$file" || die "cannot write $file"
         rm -f "$tmp"
     else
         printf '\n[%s]\n%s = %s\n' "$section" "$key" "$value" >> "$file"
@@ -191,12 +198,12 @@ strip_cargo_config() {
     cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
     [ -f "$cfg" ] || { log "no cargo config, nothing to strip"; return 0; }
     tmp=$(mktemp "${TMPDIR:-/tmp}/setup-kache.toml.XXXXXX")
-    grep -Ev '^[[:space:]]*rustc-wrapper[[:space:]]*=[[:space:]]*"([^"]*/)?kache"' "$cfg" | \
-    grep -Ev '^[[:space:]]*rustdoc[[:space:]]*=[[:space:]]*"[^"]*kache' | \
-    grep -Ev '^[[:space:]]*HOST_CC[[:space:]]*=[[:space:]]*"([^"]*/)?kache' | \
-    grep -Ev '^[[:space:]]*HOST_CXX[[:space:]]*=[[:space:]]*"([^"]*/)?kache' | \
-    grep -Ev '^[[:space:]]*CC_KNOWN_WRAPPER_CUSTOM[[:space:]]*=[[:space:]]*"([^"]*/)?kache' | \
     awk '
+        /^[[:space:]]*rustc-wrapper[[:space:]]*=[[:space:]]*"([^"]*\/)?kache"/ { next }
+        /^[[:space:]]*rustdoc[[:space:]]*=[[:space:]]*"[^"]*kache/ { next }
+        /^[[:space:]]*HOST_CC[[:space:]]*=[[:space:]]*"([^"]*\/)?kache/ { next }
+        /^[[:space:]]*HOST_CXX[[:space:]]*=[[:space:]]*"([^"]*\/)?kache/ { next }
+        /^[[:space:]]*CC_KNOWN_WRAPPER_CUSTOM[[:space:]]*=[[:space:]]*"([^"]*\/)?kache/ { next }
         function flush() {
             if (!pending) return
             if (has_key) { print header; printf "%s", buf }
@@ -209,7 +216,8 @@ strip_cargo_config() {
         pending { if ($0 ~ /=/) has_key = 1; buf = buf $0 "\n"; next }
         { flush(); print }
         END { flush() }
-    ' > "$tmp" && cat "$tmp" > "$cfg"
+    ' "$cfg" > "$tmp" || die "cannot strip $cfg"
+    cat "$tmp" > "$cfg" || die "cannot write $cfg"
     rm -f "$tmp"
     if grep -Eq 'kache' "$cfg"; then
         log "warning: $cfg still mentions kache, left in place:"
@@ -267,7 +275,7 @@ if [ "$mode" = "uninstall" ]; then
     fi
     strip_cargo_config
     if [ -e "$dest" ]; then
-        if [ -x "$dest" ] && "$dest" --version 2>/dev/null | grep -q "kache "; then
+        if [ -x "$dest" ] && is_kache "$dest"; then
             rm -f "$dest"
             log "removed $dest"
         else
@@ -278,7 +286,7 @@ if [ "$mode" = "uninstall" ]; then
     fi
     engine="${cargo_bin}/kache-engine"
     if [ -e "$engine" ]; then
-        if [ -x "$engine" ] && "$engine" --version 2>/dev/null | grep -q "kache "; then
+        if [ -x "$engine" ] && is_kache "$engine"; then
             rm -f "$engine"
             log "removed $engine"
         else
@@ -356,17 +364,20 @@ engine="${cargo_bin}/kache-engine"
 tagfile="${cargo_bin}/.kache-release"
 
 release_record() {
-    printf '%s\n%s  kache\n%s  kache-engine\n' "$1" "$(checksum_of "$dest")" "$(checksum_of "$engine")"
+    dest_sum=$(checksum_of "$dest") || return 1
+    engine_sum=$(checksum_of "$engine") || return 1
+    printf '%s\n%s  kache\n%s  kache-engine\n' "$1" "$dest_sum" "$engine_sum"
 }
 
-# Skip re-download when the release record names this tag and both installed
-# binaries still match its digests and run.
-if [ "$force" -eq 0 ] && [ -f "$tagfile" ] && [ -x "$dest" ] && [ -x "$engine" ] \
-    && [ "$(cat "$tagfile")" = "$(release_record "$tag")" ] \
-    && "$dest" --version 2>/dev/null | grep -q "kache "; then
-    log "$dest already at $tag, continuing to setup"
-    asset=""
-    engine_asset=""
+# Check the record only after both digests have been calculated successfully.
+if [ "$force" -eq 0 ] && [ -f "$tagfile" ] && [ -x "$dest" ] && [ -x "$engine" ]; then
+    current_record=$(release_record "$tag") || die "cannot calculate installed binary digests"
+    saved_record=$(cat "$tagfile") || die "cannot read $tagfile"
+    if [ "$saved_record" = "$current_record" ] && is_kache "$dest"; then
+        log "$dest already at $tag, continuing to setup"
+        asset=""
+        engine_asset=""
+    fi
 fi
 
 if [ -n "$asset" ]; then
@@ -406,12 +417,13 @@ if [ -n "$asset" ]; then
     rm -rf "$tmpdir"
     trap - EXIT INT TERM
 
-    "$dest" --version 2>/dev/null | grep -q "kache " \
-        || die "installed binary does not report kache"
-    release_record "$tag" > "${tagfile}.tmp"
+    is_kache "$dest" || die "installed binary does not report kache"
+    installed_version=$("$dest" --version) || die "installed binary version failed"
+    record=$(release_record "$tag") || die "cannot calculate installed binary digests"
+    printf '%s\n' "$record" > "${tagfile}.tmp"
     install -m 644 "${tagfile}.tmp" "$tagfile"
     rm -f "${tagfile}.tmp"
-    log "installed $("$dest" --version) ($tag)"
+    log "installed $installed_version ($tag)"
 else
     command -v kache >/dev/null 2>&1 || [ -x "$dest" ] || die "kache not found"
 fi
@@ -498,4 +510,5 @@ case ":$PATH:" in
     *":$HOME/.local/lib/kache/shims:"*) ;;
     *) log "optional: add shims to PATH for C/C++ caching:"; log "  export PATH=\"\$HOME/.local/lib/kache/shims:\$PATH\"" ;;
 esac
-log "done: $("$dest" --version) ($tag) ready, verified under $nightly"
+installed_version=$("$dest" --version) || die "installed binary version failed"
+log "done: $installed_version ($tag) ready, verified under $nightly"

@@ -211,7 +211,7 @@ The configured harnesses allow unrestricted actions. Claude disables sandboxing 
 
 ### Codex API batch runs
 
-`codex-api` is the API-credit counterpart to `claude-api`: compose one job in
+`codex-api` is the API-billed counterpart to `claude-api`: compose one job in
 `$EDITOR`, or supply a prompt, then stream progress and keep a private JSONL log.
 It requires Python 3.11+, Codex 0.173.0+, `git`, and `vault` on `PATH`. Store the key once:
 
@@ -221,6 +221,20 @@ codex-api 'Review and fix the failing tests'
 codex-api --model gpt-6.2-sol --effort high 'Simplify the parser'
 codex-api
 ```
+
+The API organization must be eligible for Codex API-key usage. OpenAI's
+[ChatGPT subscription API-credit benefit](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)
+explicitly excludes Codex. An enrolled organization can be rejected with
+`codex_byok_restricted_by_api_credit_promo`; adding a different project key in
+that organization does not change its enrollment. Use regular ChatGPT sign-in
+for subscription-funded Codex, or an eligible organization with separate API
+billing for this launcher. The launcher explains this rejection once and retains
+the complete error events in its raw log.
+
+Canceling the benefit is a billing decision, not a launcher repair: according to
+the [benefit rules](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions),
+unlinking immediately revokes unused promotional credits and prevents relinking
+until the funded period ends. The launcher does not change benefit enrollment.
 
 It defaults to `gpt-6.2-sol` at `medium` effort and standard service tier, and
 rejects the repository's banned model families before accessing vault. Use

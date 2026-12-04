@@ -54,7 +54,8 @@ esac
 
 die () { >&2 printf 'gpu-gate-ready: %s\n' "$1"; exit 1; }
 
-[ "$(uname -s)" = Darwin ] || die 'macOS only: the GPU counters come from IOKit'
+host_os=$(uname -s) || die 'cannot determine operating system'
+[ "$host_os" = Darwin ] || die 'macOS only: the GPU counters come from IOKit'
 
 number () {
 	case $2 in ''|*[!0-9.]*|*.*.*|.) >&2 printf 'gpu-gate-ready: %s must be a nonnegative number\n' "$1"; exit 2 ;; esac
@@ -86,7 +87,8 @@ case $ignore in *[!0-9\ ]*) >&2 printf 'gpu-gate-ready: GPU_GATE_IGNORE_PIDS mus
 # One line per Metal client: "pid<TAB>name<TAB>accumulated GPU ns". The properties of a client
 # print in sorted order, so a client's AppUsage precedes its IOUserClientCreator.
 gpu_clients () {
-	ioreg -r -w 0 -l -c AGXDeviceUserClient 2>/dev/null | awk '
+	output="$(ioreg -r -w 0 -l -c AGXDeviceUserClient 2>/dev/null)" || return 1
+	printf '%s\n' "$output" | awk '
 		/"AppUsage" = / {
 			ns = 0
 			line = $0
@@ -107,13 +109,15 @@ gpu_clients () {
 }
 
 device_util () {
-	ioreg -r -d 1 -w 0 -c IOAccelerator 2>/dev/null | awk '
+	output="$(ioreg -r -d 1 -w 0 -c IOAccelerator 2>/dev/null)" || return 1
+	printf '%s\n' "$output" | awk '
 		match($0, /"Device Utilization %"=[0-9]+/) { print substr($0, RSTART + 23, RLENGTH - 23); exit }'
 }
 
 # "swapins swapouts compressions decompressions"
 vm_counters () {
-	vm_stat 2>/dev/null | awk '
+	output="$(vm_stat 2>/dev/null)" || return 1
+	printf '%s\n' "$output" | awk '
 		{ v = $NF; sub(/\.$/, "", v) }
 		/^Swapins:/ { si = v } /^Swapouts:/ { so = v }
 		/^Compressions:/ { c = v } /^Decompressions:/ { d = v }
@@ -125,13 +129,13 @@ pressure_level () { sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null; }
 # Samples one window and prints "verdict<TAB>summary<TAB>reasons<TAB>gpu users".
 check () {
 	clients0="$(gpu_clients)" || return 1
-	util0="$(device_util)"
+	util0="$(device_util)" || return 1
 	vm0="$(vm_counters)" || return 1
-	sleep "$sample_s"
+	sleep "$sample_s" || return 1
 	clients1="$(gpu_clients)" || return 1
-	util1="$(device_util)"
+	util1="$(device_util)" || return 1
 	vm1="$(vm_counters)" || return 1
-	level="$(pressure_level)"
+	level="$(pressure_level)" || return 1
 	[ -n "$util0" ] && [ -n "$util1" ] && [ -n "$level" ] || return 1
 	printf '%s\n--\n%s\n' "$clients0" "$clients1" | awk -F '\t' \
 		-v s="$sample_s" -v ignore=" $ignore " -v u0="$util0" -v u1="$util1" -v level="$level" \
@@ -186,5 +190,5 @@ while :; do
 	[ -n "$users" ] && >&2 printf '  GPU time users: %s\n' "$users"
 	[ "$i" -ge "$attempts" ] && exit 75
 	i=$((i + 1))
-	sleep "$wait_s"
+	sleep "$wait_s" || die 'cannot wait between checks'
 done

@@ -21,15 +21,21 @@ case "$*" in
         [ "$n" -ge 2 ] && cat "$GG/clients.after" || cat "$GG/clients.before" ;;
     *IOAccelerator*) printf '  "PerformanceStatistics" = {"Device Utilization %%"=%s,"Renderer Utilization %%"=0}\n' "$(cat "$GG/util")" ;;
 esac
+case "$*" in *AGXDeviceUserClient*) [ "${FAIL_CLIENT:-0}" = 0 ] ;; *IOAccelerator*) [ "${FAIL_UTIL:-0}" = 0 ] ;; esac
 STUB
 cat > "$bin/vm_stat" <<'STUB'
 #!/bin/sh
 n=$(cat "$GG/vm.n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$GG/vm.n"
 if [ "$n" -ge 2 ]; then set -- $(cat "$GG/vm.after"); else set -- $(cat "$GG/vm.before"); fi
 printf 'Mach Virtual Memory Statistics:\nDecompressions:  %s.\nCompressions:  %s.\nSwapins:  %s.\nSwapouts:  %s.\n' "$4" "$3" "$1" "$2"
+[ "${FAIL_VM:-0}" = 0 ]
 STUB
 # shellcheck disable=SC2016 # the stub expands $GG when it runs, not here
-printf '#!/bin/sh\ncat "$GG/pressure"\n' > "$bin/sysctl"
+printf '#!/bin/sh\ncat "$GG/pressure"\n[ "${FAIL_PRESSURE:-0}" = 0 ]\n' > "$bin/sysctl"
+cat > "$bin/sleep" <<'STUB'
+#!/bin/sh
+[ "${FAIL_SLEEP:-0}" = 0 ]
+STUB
 printf '#!/bin/sh\necho Darwin\n' > "$bin/uname"
 chmod +x "$bin"/*
 
@@ -80,6 +86,15 @@ expect 75 'heavy compressor activity is contended' 'compressor 8000 pages/s'
 state 0 0 0 1 "$quiet_vm" "$quiet_vm"
 expect 2 'a non-numeric setting is refused' 'GPU_GATE_MAX_GPU_PCT must be a nonnegative number' GPU_GATE_MAX_GPU_PCT=lots
 expect 2 'a non-pid ignore list is refused' 'GPU_GATE_IGNORE_PIDS must be pids' GPU_GATE_IGNORE_PIDS=self
+
+for failure in FAIL_CLIENT FAIL_UTIL FAIL_VM FAIL_PRESSURE FAIL_SLEEP; do
+    state 0 0 0 1 "$quiet_vm" "$quiet_vm"
+    expect 1 "$failure with partial output is unreadable" 'cannot read' "$failure=1"
+done
+state 0 0 0 1 "$quiet_vm" "$quiet_vm"
+: > "$scratch/clients.before"
+: > "$scratch/clients.after"
+expect 0 'no GPU clients is a valid quiet sample' ''
 
 out=$(env PATH="$bin:/usr/bin:/bin" GG="$scratch" sh "$script" --help 2>&1)
 case "$out" in *'usage: gpu-gate-ready'*Examples:*) printf 'ok: help\n' ;; *) printf 'FAIL: help (%s)\n' "$out"; nfailed=$((nfailed + 1)) ;; esac

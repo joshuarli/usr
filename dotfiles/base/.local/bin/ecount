@@ -21,4 +21,20 @@ Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/inst
 OWNED_HELP
         exit 0 ;;
 esac
-fd --color=never -tf | awk -F. 'NF > 1 {print tolower($NF)}' | sort | uniq -c | sort -n
+set -e
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/ecount.XXXXXX")
+trap 'rm -rf "$scratch"' 0
+interrupt() {
+    rm -rf "$scratch" || printf '%s\n' 'ecount: temporary-file cleanup failed' >&2
+    printf '%s\n' 'ecount: interrupted' >&2
+    trap - 0 "$1"
+    kill -s "$1" "$$"
+}
+trap 'interrupt HUP' HUP
+trap 'interrupt INT' INT
+trap 'interrupt TERM' TERM
+fd --color=never -tf >"$scratch/files"
+awk -F. 'NF > 1 {print tolower($NF)}' "$scratch/files" >"$scratch/extensions"
+sort "$scratch/extensions" >"$scratch/sorted"
+uniq -c "$scratch/sorted" >"$scratch/counts"
+sort -n "$scratch/counts"

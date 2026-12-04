@@ -90,10 +90,12 @@ git show-ref --verify --quiet "refs/remotes/$remote/$main" || {
 target="$remote/$main"
 current=$(git branch --show-current)
 local_candidates=
-for branch in $(git for-each-ref --format='%(refname:short)' --merged="$target" refs/heads); do
+merged_branches=$(git for-each-ref --format='%(refname:short)' --merged="$target" refs/heads)
+for branch in $merged_branches; do
   [ "$branch" = "$main" ] && continue
   [ "$branch" = "$current" ] && continue
-  if git worktree list --porcelain | grep -Fqx "branch refs/heads/$branch"; then
+  worktrees=$(git worktree list --porcelain)
+  if printf '%s\n' "$worktrees" | grep -Fqx "branch refs/heads/$branch"; then
     continue
   fi
   local_candidates="$local_candidates $branch"

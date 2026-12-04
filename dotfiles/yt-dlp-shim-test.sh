@@ -100,7 +100,9 @@ run_case() {
     case_n=$((case_n + 1))
     case_label=$1
     shift
-    if (set -e; "$@"); then
+    (set -e; "$@")
+    case_status=$?
+    if [ "$case_status" -eq 0 ]; then
         printf 'ok: %s\n' "$case_label"
     else
         printf 'FAIL case %d: %s\n' "$case_n" "$case_label" >&2
@@ -119,8 +121,10 @@ case_cold_install() {
     out=$(run_shim "$data" "$state" "$log" "$tag" "$asset" -f best https://example.test/v)
     [ "$out" = "mock-yt-dlp $tag [-f] [best] [https://example.test/v]" ]
     [ -x "$data/yt-dlp/yt-dlp" ]
-    [ "$(cat "$state/yt-dlp/version")" = "$tag" ]
-    [ "$(grep -c '/releases/latest' "$log")" -eq 1 ]
+    observed=$(cat "$state/yt-dlp/version")
+    [ "$observed" = "$tag" ]
+    observed=$(grep -c '/releases/latest' "$log")
+    [ "$observed" -eq 1 ]
 }
 
 case_skips_check_within_a_day() {
@@ -134,7 +138,8 @@ case_skips_check_within_a_day() {
     run_shim "$data" "$state" "$log" "$tag" "$asset" --version >/dev/null
     out=$(run_shim "$data" "$state" "$log" "$tag" "$asset" --version)
     [ "$out" = "mock-yt-dlp $tag [--version]" ]
-    [ "$(grep -c '/releases/latest' "$log")" -eq 1 ]
+    observed=$(grep -c '/releases/latest' "$log")
+    [ "$observed" -eq 1 ]
 }
 
 case_updates_after_a_day() {
@@ -151,8 +156,10 @@ case_updates_after_a_day() {
     printf '0\n' > "$state/yt-dlp/checked"
     out=$(run_shim "$data" "$state" "$log" "$second" "$second_asset" --version)
     [ "$out" = "mock-yt-dlp $second [--version]" ]
-    [ "$(cat "$state/yt-dlp/version")" = "$second" ]
-    [ "$(grep -c '/releases/latest' "$log")" -eq 2 ]
+    observed=$(cat "$state/yt-dlp/version")
+    [ "$observed" = "$second" ]
+    observed=$(grep -c '/releases/latest' "$log")
+    [ "$observed" -eq 2 ]
 }
 
 case_same_version_skips_download() {
@@ -167,8 +174,10 @@ case_same_version_skips_download() {
     printf '0\n' > "$state/yt-dlp/checked"
     out=$(run_shim "$data" "$state" "$log" "$tag" "$asset" --version)
     [ "$out" = "mock-yt-dlp $tag [--version]" ]
-    [ "$(grep -c '/releases/latest' "$log")" -eq 2 ]
-    [ "$(grep -c 'SHA2-256SUMS' "$log")" -eq 1 ]
+    observed=$(grep -c '/releases/latest' "$log")
+    [ "$observed" -eq 2 ]
+    observed=$(grep -c 'SHA2-256SUMS' "$log")
+    [ "$observed" -eq 1 ]
 }
 
 case_bad_checksum_keeps_installed_version() {
@@ -186,7 +195,8 @@ case_bad_checksum_keeps_installed_version() {
     bad_sum=true
     out=$(run_shim "$data" "$state" "$log" "$second" "$second_asset" --version 2>"$scratch/badsum.err")
     [ "$out" = "mock-yt-dlp $first [--version]" ]
-    [ "$(cat "$state/yt-dlp/version")" = "$first" ]
+    observed=$(cat "$state/yt-dlp/version")
+    [ "$observed" = "$first" ]
     grep -q 'checksum mismatch' "$scratch/badsum.err"
 }
 

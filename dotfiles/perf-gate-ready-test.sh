@@ -163,7 +163,67 @@ else
     nfailed=$((nfailed + 1))
 fi
 
-if [ "$(uname -s)" = Darwin ]; then
+# Required commands that emit plausible output and then fail must not produce a verdict.
+REAL_AWK=$(command -v awk) || exit 1
+export REAL_AWK
+fail_bin="$scratch/fail-bin"
+mkdir -p "$fail_bin" "$scratch/mac"
+cat > "$fail_bin/ps" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat > "$fail_bin/getconf" <<'EOF'
+#!/bin/sh
+echo 8
+EOF
+cat > "$fail_bin/sysctl" <<'EOF'
+#!/bin/sh
+case "$*" in
+    *vm.loadavg*) echo '{ 0.00 0.00 0.00 }' ;;
+    *hw.memsize*) echo 17179869184 ;;
+    *vm.swapusage*) echo 'total = 1024.00M  used = 0.00M  free = 1024.00M'; [ "${FAIL_SWAP:-0}" = 0 ] ;;
+esac
+EOF
+cat > "$fail_bin/memory_pressure" <<'EOF'
+#!/bin/sh
+echo 'System-wide memory free percentage: 100%'
+[ "${FAIL_MEM:-0}" = 0 ]
+EOF
+cat > "$fail_bin/df" <<'EOF'
+#!/bin/sh
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nfixture 999999999 1 999999998 1%% /\n'
+[ "${FAIL_DF:-0}" = 0 ]
+EOF
+cat > "$fail_bin/awk" <<'EOF'
+#!/bin/sh
+case "$*" in
+    *MemAvailable*) failure=${FAIL_MEMINFO:-0} ;;
+    *'l / c > m'*) failure=${FAIL_LOAD:-0} ;;
+    *'u > m'*) failure=${FAIL_BUSY:-0} ;;
+    *) failure=0 ;;
+esac
+if [ "$failure" != 0 ]; then
+    case "$*" in *MemAvailable*) echo '33554432 16777216 8388608 8388608' ;; *) echo 0 ;; esac
+    exit 47
+fi
+exec "$REAL_AWK" "$@"
+EOF
+cat > "$fail_bin/sleep" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+chmod +x "$fail_bin"/*
+expect 0 'valid macOS status output is accepted' mac 'perf-gate-ready: ok' PATH="$fail_bin:/usr/bin:/bin:/usr/sbin:/sbin" PERF_GATE_MIN_DISK_GIB=0
+for failure in FAIL_SWAP FAIL_MEM FAIL_DF; do
+    expect 1 "$failure with partial output is unreadable" mac 'cannot read' PATH="$fail_bin:/usr/bin:/bin:/usr/sbin:/sbin" "$failure=1" PERF_GATE_MIN_DISK_GIB=0
+done
+expect 1 'failed meminfo parsing with partial output is unreadable' roomy 'cannot read' PATH="$fail_bin:/usr/bin:/bin:/usr/sbin:/sbin" FAIL_MEMINFO=1
+for failure in FAIL_LOAD FAIL_BUSY; do
+    gate 1 "$failure with partial output is unreadable" idle-sampled PATH="$fail_bin:/usr/bin:/bin:/usr/sbin:/sbin" "$failure=1" PERF_GATE_MAX_LOAD=100
+done
+
+host_os=$(uname -s) || exit 1
+if [ "$host_os" = Darwin ]; then
     out=$(env PATH=/usr/bin:/bin PERF_GATE_MIN_MEM_PCT=0 PERF_GATE_MAX_SWAP_PCT=100 PERF_GATE_MIN_DISK_GIB=0 sh "$script" -s "$scratch" 2>&1)
     got=$?
     case "$out" in

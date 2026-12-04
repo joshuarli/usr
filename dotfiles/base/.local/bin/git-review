@@ -23,11 +23,22 @@ if [ -z "$commits" ]; then
     exit 0
 fi
 
-total=$(echo "$commits" | wc -l | tr -d ' ')
+total=$(awk 'END { print NR }' <<EOF
+$commits
+EOF
+)
 esc=$(printf '\033')
 cr=$(printf '\r')
 saved_tty=$(stty -g </dev/tty)
-trap 'stty "$saved_tty" </dev/tty' EXIT INT TERM
+trap 'stty "$saved_tty" </dev/tty' EXIT
+interrupt() {
+    stty "$saved_tty" </dev/tty || printf '%s\n' 'git-review: could not restore terminal' >&2
+    printf '%s\n' 'git-review: interrupted' >&2
+    trap - EXIT "$1"
+    kill -s "$1" "$$"
+}
+trap 'interrupt INT' INT
+trap 'interrupt TERM' TERM
 
 read_key() {
     stty -icanon -echo </dev/tty

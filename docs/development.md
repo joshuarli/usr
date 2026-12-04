@@ -44,6 +44,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
 | Codex API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-api-test.py` |
+| CLI failure propagation | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cli-status-test.py` |
 | Lean harness launchers and shell PATH | `python3 -I dotfiles/harness-lean-test.py` and `shellcheck -s sh FILE` for each changed match |
 | Devin native bridge guard | `python3 -I dotfiles/devin-guard-test.py` |
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |

@@ -60,8 +60,15 @@ now=$(date '+%Y-%m-%d %H:%M')
 
 case $platform in
     Darwin)
-        up=$(uptime | sed 's/^.* up //; s/, *[0-9][0-9]* user.*//; s/, *load average.*//')
-        load=$(uptime | sed 's/.*load averages*: *//; s/,//g')
+        uptime_sample=$(uptime)
+        up=$(sed 's/^.* up //; s/, *[0-9][0-9]* user.*//; s/, *load average.*//' <<EOF
+$uptime_sample
+EOF
+)
+        load=$(sed 's/.*load averages*: *//; s/,//g' <<EOF
+$uptime_sample
+EOF
+)
         procheader='processes by physical footprint'
         sample=$(top -l 1 -o mem -n 9999 -stats pid,mem,command 2>/dev/null || true)
         proctable=$(printf '%s\n' "$sample" | awk '
@@ -96,12 +103,19 @@ case $platform in
         ;;
 esac
 
-read -r procount procmb topmb toppid <<EOF
-$(printf '%s\n' "$proctable" | awk '
+summary=$(awk '
     NF >= 3 { n++; sum += $2; if ($2 > max) { max = $2; pid = $1 } }
-    END { print n+0, sum+0, max+0, pid+0 }')
+    END { print n+0, sum+0, max+0, pid+0 }' <<EOF
+$proctable
 EOF
-topname=$(printf '%s\n' "$proctable" | head -n 1 | cut -d' ' -f3-)
+)
+read -r procount procmb topmb toppid <<EOF
+$summary
+EOF
+topname=$(awk 'NR == 1 { print substr($0, index($0, $3)) }' <<EOF
+$proctable
+EOF
+)
 
 case $platform in
     Darwin)
@@ -109,7 +123,8 @@ case $platform in
         ram=$(sysctl -n hw.memsize)
         swap=$(sysctl -n vm.swapusage)
 
-        vm_stat | awk -v ps="$pagesize" -v ram="$ram" -v swap="$swap" \
+        vm_sample=$(vm_stat)
+        awk -v ps="$pagesize" -v ram="$ram" -v swap="$swap" \
             -v procount="$procount" -v procmb="$procmb" -v topmb="$topmb" \
             -v toppid="$toppid" -v topname="$topname" \
             -v host="$host" -v now="$now" -v up="$up" -v load="$load" '
@@ -191,7 +206,9 @@ case $platform in
             if (procount > 0)
                 printf "  %-11s %s (%d) %.1f MiB, %.0f%% of RAM\n", "largest", topname, toppid, topmb, 100 * topmb / 1024 / total
             printf "  %-11s %s\n", "verdict", hog
-        }'
+        }' <<EOF
+$vm_sample
+EOF
         ;;
     Linux)
         compressed=''
@@ -215,7 +232,7 @@ case $platform in
             fi
         fi
 
-        cat /proc/meminfo /proc/vmstat | awk \
+        awk \
             -v procount="$procount" -v procmb="$procmb" -v topmb="$topmb" \
             -v toppid="$toppid" -v topname="$topname" -v compressed="$compressed" \
             -v host="$host" -v now="$now" -v up="$up" -v load="$load" '
@@ -290,13 +307,15 @@ case $platform in
             if (procount > 0)
                 printf "  %-11s %s (%d) %.1f MiB, %.0f%% of RAM\n", "largest", topname, toppid, topmb, 100 * topmb / 1024 / total
             printf "  %-11s %s\n", "verdict", hog
-        }'
+        }' /proc/meminfo /proc/vmstat
         ;;
 esac
 
 if [ "$procount" -gt 0 ]; then
     printf '\n%s\n' "$procheader"
-    printf '%s\n' "$proctable" | head -n "$limit" | awk '
-        NF >= 3 { printf "  %7d  %9.1f MiB  %s\n", $1, $2, substr($0, index($0, $3)) }'
+    awk -v limit="$limit" '
+        NR <= limit && NF >= 3 { printf "  %7d  %9.1f MiB  %s\n", $1, $2, substr($0, index($0, $3)) }' <<EOF
+$proctable
+EOF
     [ "$procount" -le "$limit" ] || printf '  ... %d more\n' "$((procount - limit))"
 fi

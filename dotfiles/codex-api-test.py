@@ -416,6 +416,26 @@ class CodexApiTests(unittest.TestCase):
         self.assertIn("input_tokens=150", result.stdout)
         self.assertIn("output_tokens=9", result.stdout)
 
+    def test_subscription_credit_restriction_is_readable_and_not_repeated(self):
+        api_error = json.dumps({
+            "type": "error", "status": 400,
+            "error": {"message": "This organization cannot be used for Codex usage because it is enrolled "
+                       "in the monthly API Credits benefit with ChatGPT subscriptions.",
+                      "type": "invalid_request_error", "param": None,
+                      "code": "codex_byok_restricted_by_api_credit_promo"},
+        })
+        self.set_events([{"type": "error", "message": api_error},
+                         {"type": "turn.failed", "error": {"message": api_error}}])
+        result = self.invoke("test", FIXTURE_CODEX_EXIT="1")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stderr.count("codex_byok_restricted_by_api_credit_promo"), 1)
+        self.assertIn("excludes Codex", result.stderr)
+        self.assertIn("forfeits its unused promotional credits", result.stderr)
+        self.assertNotIn('\\"type\\"', result.stderr)
+        self.assertNotIn("\ncompleted |", result.stdout)
+        log = next((self.repo / ".work/logs").glob("*.jsonl"))
+        self.assertEqual(log.read_bytes(), self.events.read_bytes())
+
     def test_final_git_failure_is_reported_without_losing_codex_status(self):
         git = self.bin / "git"
         real_git = shutil.which("git", path=self.env["PATH"])

@@ -77,12 +77,20 @@ esac
 # ID only names the workspace and grants no access without the key.
 export ANTHROPIC_CUSTOM_HEADERS="anthropic-workspace-id: wrkspc_01AD5KAnLMgJB9A97WHG28DY"
 
-vault ls | grep -qx ANTHROPIC_API_KEY || {
+keys=$(vault ls) || {
+	echo "claude-api: vault key listing failed" >&2
+	exit 1
+}
+printf '%s\n' "$keys" | grep -qx ANTHROPIC_API_KEY || {
 	echo "claude-api: no ANTHROPIC_API_KEY in vault (vault set ANTHROPIC_API_KEY)" >&2
 	exit 1
 }
 root=$(git rev-parse --show-toplevel)
-if [ -n "$(git -C "$root" status --porcelain)" ]; then
+preflight=$(git -C "$root" status --porcelain) || {
+	echo "claude-api: unable to check working tree" >&2
+	exit 1
+}
+if [ -n "$preflight" ]; then
 	echo "claude-api: working tree is not clean; commit or stash first" >&2
 	exit 1
 fi
@@ -124,7 +132,7 @@ def cost($model; $u):
 def money: ((. * 100 | round) / 100);
 (if $budget == "" then "" else " / $\($budget)" end) as $budget_label
 | foreach inputs as $e ({seen: {}, total: 0, unknown: false};
-	if $e.type == "assistant" and $e.message.id != null then
+	if $e.type == "assistant" and $e.message.id != null and ($e.message.usage | type) == "object" then
 		cost($e.message.model; $e.message.usage // {}) as $c
 		| .total += (($c // 0) - (.seen[$e.message.id] // 0))
 		| .seen[$e.message.id] = ($c // 0)
@@ -150,25 +158,63 @@ else
 	set --
 fi
 
-start=$(date +%s)
-vault ANTHROPIC_API_KEY -- claude -p "$prompt" \
-	"$@" \
-	--dangerously-skip-permissions \
-	--model "$model" \
-	--effort "$effort" \
-	--output-format stream-json --verbose |
-	tee "$log" |
-	jsonq -nr --arg budget "$budget" "$filter" |
+# Each stage writes its exit status separately because POSIX pipelines only
+# return the last stage's status. Keep the stream live while collecting them.
+status_dir=$(mktemp -d "${TMPDIR:-/tmp}/claude-api-status.XXXXXX")
+trap 'rm -rf "$status_dir"' 0
+trap 'rm -rf "$status_dir"; trap - 0 INT; kill -s INT "$$"' INT
+trap 'rm -rf "$status_dir"; trap - 0 TERM; kill -s TERM "$$"' TERM
+stage() (
+	status_file=$1
+	shift
+	set +e
+	"$@"
+	stage_rc=$?
+	printf '%s\n' "$stage_rc" >"$status_dir/$status_file" || exit 1
+	exit "$stage_rc"
+)
+render_lines() {
 	while IFS= read -r line; do
 		case $line in
 		'> '*)
 			elapsed=$(($(date +%s) - start))
 			# shellcheck disable=SC2016 # backticks are markdown, not substitutions
-			printf '> `%02d:%02d` %s\n' $((elapsed / 60)) $((elapsed % 60)) "${line#> }"
+			printf '> `%02d:%02d` %s\n' $((elapsed / 60)) $((elapsed % 60)) "${line#> }" || return $?
 			;;
-		*) printf '%s\n' "$line" ;;
+		*) printf '%s\n' "$line" || return $? ;;
 		esac
 	done
+}
+start=$(date +%s)
+if stage provider vault ANTHROPIC_API_KEY -- claude -p "$prompt" \
+	"$@" \
+	--dangerously-skip-permissions \
+	--model "$model" \
+	--effort "$effort" \
+	--output-format stream-json --verbose |
+	stage log tee "$log" |
+	stage renderer jsonq -nr --arg budget "$budget" "$filter" |
+	(
+		set +e
+		render_lines
+		stage_rc=$?
+		printf '%s\n' "$stage_rc" >"$status_dir/output" || exit 1
+		exit "$stage_rc"
+	); then :; else :; fi
+
+rc=0
+for name in provider log renderer output; do
+	if [ -f "$status_dir/$name" ]; then
+		stage_rc=$(cat "$status_dir/$name") || stage_rc=1
+	else
+		stage_rc=1
+	fi
+	if [ "$stage_rc" -ne 0 ]; then
+		printf 'claude-api: %s stage failed (status %s)\n' "$name" "$stage_rc" >&2
+		[ "$rc" -ne 0 ] || rc=$stage_rc
+	fi
+done
+pipeline_rc=$rc
 
 # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
 summary=$(jsonq -rs '
@@ -176,19 +222,24 @@ summary=$(jsonq -rs '
 	 | group_by(.) | map("\(.[0])=\(length)") | join(" ")) as $tools
 	| (last(.[] | select(.type == "result")) // null) as $r
 	| if $r == null then "no result event"
-	  else "\($r.subtype) | \($r.num_turns) turns | \($r.duration_ms / 60000 | floor) min | $\($r.total_cost_usd) | \($tools)" end' "$log")
+	  else "\($r.subtype) | \($r.num_turns) turns | \($r.duration_ms / 60000 | floor) min | $\($r.total_cost_usd) | \($tools)" end' "$log") || { echo "claude-api: failed to summarize log" >&2; [ "$rc" -ne 0 ] || rc=1; exit "$rc"; }
 
-rc=1
-if jsonq -es 'any(.[]; .type == "result" and .subtype == "success" and .is_error == false)' "$log" >/dev/null; then
-	rc=0
+if ! jsonq -es '(last(.[] | select(.type == "result")) // {}) | .subtype == "success" and .is_error == false' "$log" >/dev/null; then
+	[ "$rc" -ne 0 ] || rc=1
 fi
 
+result=$(jsonq -rs 'last(.[] | select(.type == "result")) | .result // empty' "$log") || { echo "claude-api: failed to read result" >&2; [ "$rc" -ne 0 ] || rc=1; exit "$rc"; }
+status=$(git -C "$root" status --short) || { echo "claude-api: failed to summarize git status" >&2; [ "$rc" -ne 0 ] || rc=1; exit "$rc"; }
+diff=$(git -C "$root" diff --stat) || { echo "claude-api: failed to summarize git diff" >&2; [ "$rc" -ne 0 ] || rc=1; exit "$rc"; }
+
+# A successful result event cannot establish success after a stage failure.
+[ "$pipeline_rc" -eq 0 ] || exit "$rc"
+printf '%s\n' "$result"
 {
-	jsonq -rs 'last(.[] | select(.type == "result")) | .result // empty' "$log"
 	# shellcheck disable=SC2016 # backticks are markdown, not substitutions
 	printf '\n---\n\n`%s`\n\nlog: `%s`\n\n```\n' "$summary" "$log"
-	git -C "$root" status --short
-	git -C "$root" diff --stat
+	[ -z "$status" ] || printf '%s\n' "$status"
+	[ -z "$diff" ] || printf '%s\n' "$diff"
 	printf '```\n'
 }
 exit "$rc"

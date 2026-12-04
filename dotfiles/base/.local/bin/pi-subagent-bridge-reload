@@ -54,10 +54,19 @@ for arg in "$@"; do
   esac
 done
 
-servers=$(ps -axo pid=,ppid=,command= | awk '
+processes=$(ps -axo pid=,ppid=,command=) || {
+  status=$?
+  printf '%s: cannot inspect running servers (ps exit %s)\n' "$prog" "$status" >&2
+  exit "$status"
+}
+servers=$(printf '%s\n' "$processes" | awk '
   /pi-subagent-bridge\/src\/server\.ts/ || /pi-subagent-bridge\/src\/cli\.ts mcp/ {
     if ($0 !~ /awk/) print $1, $2
-  }')
+  }') || {
+  status=$?
+  printf '%s: cannot parse running servers (awk exit %s)\n' "$prog" "$status" >&2
+  exit "$status"
+}
 
 if [ -z "$servers" ]; then
   printf '%s: no pi-subagent-bridge server is running\n' "$prog"
@@ -66,11 +75,11 @@ fi
 
 targets=""
 if [ "$all" -eq 1 ]; then
-  targets=$(printf '%s\n' "$servers" | awk '{ print $1 }')
+  targets=$(printf '%s\n' "$servers" | awk '{ print $1 }') || exit "$?"
 else
   pid=$$
   while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
-    match=$(printf '%s\n' "$servers" | awk -v parent="$pid" '$2 == parent { print $1 }')
+    match=$(printf '%s\n' "$servers" | awk -v parent="$pid" '$2 == parent { print $1 }') || exit "$?"
     if [ -n "$match" ]; then
       targets=$match
       break
@@ -80,14 +89,16 @@ else
   if [ -z "$targets" ]; then
     printf '%s: no bridge server belongs to a client above this shell; use --all to stop every server\n' "$prog" >&2
     printf '%s\n' "$servers" | while read -r spid sppid; do
-      printf '  server %s (client %s: %s)\n' "$spid" "$sppid" "$(ps -o command= -p "$sppid" 2>/dev/null | cut -c1-60)" >&2
+      label=$(ps -o command= -p "$sppid" 2>/dev/null) || label='unavailable'
+      label=$(printf '%s\n' "$label" | cut -c1-60) || label='unavailable'
+      printf '  server %s (client %s: %s)\n' "$spid" "$sppid" "$label" >&2
     done
     exit 1
   fi
 fi
 
 for spid in $targets; do
-  client=$(printf '%s\n' "$servers" | awk -v p="$spid" '$1 == p { print $2 }')
+  client=$(printf '%s\n' "$servers" | awk -v p="$spid" '$1 == p { print $2 }') || exit "$?"
   label=$(ps -o command= -p "$client" 2>/dev/null | cut -c1-60)
   if [ "$dry" -eq 1 ]; then
     printf 'would stop server %s (client %s: %s)\n' "$spid" "$client" "$label"

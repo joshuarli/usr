@@ -15,7 +15,8 @@ fi
 
 set -e
 
-if [ "$(uname -s)" != Darwin ]; then
+host_os=$(uname -s)
+if [ "$host_os" != Darwin ]; then
     echo "Error: encode requires macOS (HEVC/VideoToolbox); ffmpeg here has no HEVC encoder" >&2
     exit 1
 fi
@@ -119,7 +120,7 @@ abs_path() {
     else
         d=$(dirname "$p")
         b=$(basename "$p")
-        (cd "$d" && printf '%s/%s\n' "$(pwd -P)" "$b")
+        (cd "$d" && parent=$(pwd -P) && printf '%s/%s\n' "$parent" "$b")
     fi
 }
 
@@ -154,20 +155,20 @@ encode_one() {
         return 1
     fi
 
-    src_size=$(wc -c < "$src")
-    out_size=$(wc -c < "$output")
+    src_size=$(wc -c < "$src") || return 1
+    out_size=$(wc -c < "$output") || return 1
     src_size=$((src_size))
     out_size=$((out_size))
     echo "Size before: ${src_size} bytes"
     echo "Size after:  ${out_size} bytes"
-    pct_change=$(awk -v s="$src_size" -v o="$out_size" 'BEGIN { if (s == 0) { print "0.00" } else { printf "%.2f", ((o - s) * 100.0) / s } }')
+    pct_change=$(awk -v s="$src_size" -v o="$out_size" 'BEGIN { if (s == 0) { print "0.00" } else { printf "%.2f", ((o - s) * 100.0) / s } }') || return 1
     echo "Size change: ${pct_change}%"
 
     if [ "$out_size" -lt "$src_size" ]; then
-        trash "$src"
+        trash "$src" || return 1
         echo "Trashed original (smaller output): $src"
     elif [ "$out_size" -gt "$src_size" ]; then
-        rm -f "$output"
+        rm -f "$output" || return 1
         echo "Deleted processed file (larger output): $output"
     else
         echo "Kept both files (same size): $src"

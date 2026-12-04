@@ -128,7 +128,12 @@ if [ -z "$run_ids" ]; then
     exit 0
 fi
 
+cancel_status=0
 for id in $run_ids; do
     echo "cancelling run $id..."
-    gh run cancel "$id" --repo "$repo"
+    gh run cancel "$id" --repo "$repo" || {
+        status=$?
+        [ "$cancel_status" -ne 0 ] || cancel_status=$status
+    }
 done
+exit "$cancel_status"

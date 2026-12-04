@@ -55,6 +55,9 @@ def parser() -> argparse.ArgumentParser:
         epilog="""With no prompt, opens $EDITOR (which may include arguments).
 Requires Codex 0.173.0+, vault, git, Python 3.11+, and a clean Git working tree.
 Setup: vault set CODEX_API_KEY
+Requires an API organization eligible for Codex API-key usage. The monthly API
+credits benefit from ChatGPT subscriptions excludes Codex. Canceling that
+benefit forfeits its unused promotional credits; ordinary API billing is separate.
 
 Examples:
   codex-api 'Review and fix the failing tests'
@@ -355,13 +358,46 @@ def progress(event: dict[str, object], start: float) -> None:
             print(f"> file_change: {json.dumps(item.get('changes', []), ensure_ascii=False)}", flush=True)
         elif kind == "item.completed" and (item.get("status") == "failed" or item.get("exit_code") not in (None, 0)):
             print(f"> tool failed: {item_type} (exit {item.get('exit_code', 'unknown')})", flush=True)
-    elif kind in ("error", "turn.failed"):
-        print(f"codex-api: {json.dumps(event.get('error', event.get('message', kind)), ensure_ascii=False)}", file=sys.stderr, flush=True)
+
+
+def failure_message(value: object) -> str:
+    # Codex may wrap the API error JSON inside a message string, then repeat it
+    # in turn.failed. Decode only the error envelope; the raw log stays intact.
+    for _ in range(8):
+        if isinstance(value, str):
+            try:
+                decoded = json.loads(value)
+            except ValueError:
+                return value
+            if not isinstance(decoded, dict):
+                return value
+            value = decoded
+        elif isinstance(value, dict):
+            if value.get("code") == "codex_byok_restricted_by_api_credit_promo":
+                return (
+                    "OpenAI rejected this organization for Codex API-key usage "
+                    "(codex_byok_restricted_by_api_credit_promo).\n"
+                    "The monthly API credits benefit from ChatGPT subscriptions excludes Codex.\n"
+                    "Use normal ChatGPT-signed-in Codex, or a key from an eligible API organization "
+                    "that is not enrolled in the benefit.\n"
+                    "Canceling the benefit forfeits its unused promotional credits. Details: "
+                    "https://help.openai.com/en/articles/20001626"
+                )
+            if "error" in value:
+                value = value.get("error")
+            elif "message" in value:
+                value = value.get("message")
+            else:
+                break
+        else:
+            break
+    return json.dumps(value, ensure_ascii=False)
 
 
 def run_job(argv: list[str], env: dict[str, str], log: Path, start: float) -> tuple[int, object]:
     terminal = None
     usage = None
+    last_error = None
     with log.open("wb") as stream:
         child = subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, start_new_session=True)
@@ -378,6 +414,11 @@ def run_job(argv: list[str], env: dict[str, str], log: Path, start: float) -> tu
                 if not isinstance(event, dict) or not isinstance(event.get("type"), str):
                     raise RuntimeError("invalid Codex event; raw event saved in log")
                 progress(event, start)
+                if event["type"] in ("error", "turn.failed"):
+                    message = failure_message(event.get("error", event.get("message", event["type"])))
+                    if message != last_error:
+                        print(f"codex-api: {message}", file=sys.stderr, flush=True)
+                        last_error = message
                 if event["type"] in ("turn.started", "turn.completed", "turn.failed", "error"):
                     terminal = event["type"]
                     if isinstance(event.get("usage"), dict):

@@ -21,15 +21,22 @@ DIR="$(mktemp -d "${TMPDIR:-/tmp}/optimize-epub.XXXXXX")"
 STAGE_DIR=
 
 cleanup() {
-  rm -rf "${DIR}"
+  cleanup_status=0
+  rm -rf "${DIR}" || cleanup_status=$?
   if [ -n "${STAGE_DIR}" ]; then
-    rm -rf "${STAGE_DIR}"
+    rm -rf "${STAGE_DIR}" || {
+      stage_cleanup_status=$?
+      [ "$cleanup_status" -ne 0 ] || cleanup_status=$stage_cleanup_status
+    }
   fi
+  return "$cleanup_status"
 }
 
 on_exit() {
   status=$?
-  cleanup || status=$?
+  cleanup_status=0
+  cleanup || cleanup_status=$?
+  [ "$status" -ne 0 ] || status=$cleanup_status
   exit "$status"
 }
 

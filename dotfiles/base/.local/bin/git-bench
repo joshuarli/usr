@@ -47,7 +47,18 @@ main() {
   # (no pipefail in POSIX sh), as the original pipeline did.
   hot_log=$("$GIT" log --pretty=format: --name-only -1000 2>/dev/null)
   hot_names=$(printf '%s\n' "$hot_log" | grep -v '^$')
-  hot_all=$(printf '%s\n' "$hot_names" | sort | uniq -c | sort -rn)
+  hot_sorted=$(sort <<EOF
+$hot_names
+EOF
+)
+  hot_counts=$(uniq -c <<EOF
+$hot_sorted
+EOF
+)
+  hot_all=$(sort -rn <<EOF
+$hot_counts
+EOF
+)
   hot_count=$(printf '%s\n' "$hot_all" | awk 'NR==1 {print $1}')
   hot_path=$(printf '%s\n' "$hot_all" | awk 'NR==1 {print $2}')
   [ -n "$hot_path" ] || die "could not find a frequently modified file"

@@ -69,11 +69,10 @@ awk '
 	line = $0
 	while (match(line, /href="[^"]+"/)) {
 		link = substr(line, RSTART + 6, RLENGTH - 7)
-		print link
+		if (tolower(link) !~ /(^|\/)\._/ && tolower(link) ~ /\.(avi|m2ts|m4v|mkv|mov|mp4|ts|webm|wmv)(\?.*)?$/) print link
 		line = substr(line, RSTART + RLENGTH)
 	}
-}' "$listing_file" |
-awk 'tolower($0) !~ /(^|\/)\._/ && tolower($0) ~ /\.(avi|m2ts|m4v|mkv|mov|mp4|ts|webm|wmv)(\?.*)?$/ { print }' >"$links_file"
+}' "$listing_file" >"$links_file"
 
 if [ ! -s "$links_file" ]; then
 	echo "stream: no movie files found at $listing_url" >&2
@@ -96,7 +95,8 @@ if command -v fz >/dev/null 2>&1; then
 	trap 'rm -f "$listing_file" "$links_file" "$choices_file"' EXIT HUP INT TERM
 	number=1
 	while IFS= read -r link; do
-		printf '%s\t%s\n' "$number" "$(display_name "$link")" >>"$choices_file"
+		name=$(display_name "$link")
+		printf '%s\t%s\n' "$number" "$name" >>"$choices_file"
 		number=$((number + 1))
 	done <"$links_file"
 
@@ -113,7 +113,8 @@ if command -v fz >/dev/null 2>&1; then
 else
 	number=1
 	while IFS= read -r link; do
-		printf '%s) %s\n' "$number" "$(display_name "$link")"
+		name=$(display_name "$link")
+		printf '%s) %s\n' "$number" "$name"
 		number=$((number + 1))
 	done <"$links_file"
 
