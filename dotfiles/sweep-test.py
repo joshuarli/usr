@@ -58,6 +58,32 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             self.assertTrue((home / "no-manifest/zig-cache").is_dir())
             self.assertTrue((home / "no-manifest/target").is_dir())
 
+    def test_recent_worktree_caches_are_removed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            tools = home / ".bin"
+            tools.mkdir()
+            lsof = tools / "lsof"
+            lsof.write_text("#!/bin/sh\nexit 0\n")
+            lsof.chmod(0o755)
+            caches = (".zig-cache", "zig-cache", "target")
+            lane = home / "repo/.work/wt/lane"
+            active = home / "repo/active"
+            for project in (lane, active):
+                project.mkdir(parents=True)
+                subprocess.run(["git", "init", "-q", project], check=True)
+                (project / ".gitignore").write_text(".zig-cache/\nzig-cache/\ntarget/\n")
+                (project / "build.zig").touch()
+                (project / "Cargo.toml").touch()
+                for cache in caches:
+                    (project / cache).mkdir()
+            env = dict(os.environ, HOME=str(home), PATH=f"{tools}:{os.environ['PATH']}", GOCACHE="off")
+            result = subprocess.run([sys.executable, SWEEP], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for cache in caches:
+                self.assertFalse((lane / cache).exists())
+                self.assertTrue((active / cache).is_dir())
+
     @unittest.skipUnless(shutil.which("go"), "Go unavailable")
     def test_go_build_cache_only(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

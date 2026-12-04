@@ -54,6 +54,10 @@ def untracked(path: Path) -> bool:
     return tracked.returncode == 0 and not tracked.stdout
 
 
+def scratch(home: Path, path: Path) -> bool:
+    return ".work" in path.relative_to(home).parts
+
+
 def regenerable(path: Path) -> bool:
     project = path.parent
     if path.name == "node_modules":
@@ -218,12 +222,13 @@ def parallel_batches(
 def sweep_projects(home: Path, device: int, cutoff: float, dry_run: bool, jobs: int) -> bool:
     def validate(candidate: Candidate) -> tuple[Candidate | None, bool]:
         path, info, origin = candidate
+        age_exempt = scratch(home, path)
         try:
-            if (origin is None and max(info.st_mtime, info.st_ctime) >= cutoff
+            if (origin is None and not age_exempt and max(info.st_mtime, info.st_ctime) >= cutoff
                     or not regenerable(origin or path)
                     or (origin is not None and not untracked(path))):
                 return None, False
-            if stale_tree(path, info, cutoff if origin is None else float("inf")):
+            if stale_tree(path, info, float("inf") if origin is not None or age_exempt else cutoff):
                 return candidate, False
         except FileNotFoundError:
             pass
@@ -404,6 +409,7 @@ def main() -> int:
         "Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, "
         ".ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). "
         "Project discovery skips hidden directories other than .work, ~/Library and other volumes. "
+        "Project caches under .work are removed regardless of age. "
         "uv and Go cache locations must resolve inside HOME. Project discovery requires fd.",
         epilog="Examples\n  sweep --dry-run\n  sweep\n\n"
         "Ctrl-C stops after any directory deletion in progress (shell status 130). "
@@ -411,7 +417,8 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("-n", "--dry-run", action="store_true", help="preview without deleting")
-    parser.add_argument("--days", type=int, default=7, help="minimum age of Go and project caches (default: 7)")
+    parser.add_argument("--days", type=int, default=7,
+                        help="minimum age of Go and project caches outside .work (default: 7)")
     parser.add_argument("-j", "--jobs", type=int, default=4, help="parallel project workers (default: 4)")
     args = parser.parse_args()
     if args.days < 1:
