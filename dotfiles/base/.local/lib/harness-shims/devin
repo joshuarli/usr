@@ -8,5 +8,9 @@ launch() {
 	fi
 	exec "$client" "$@"
 }
-"$HOME/.local/bin/harness-enabled" devin || exit $?
+devin_model=$("$HOME/.local/bin/harness-enabled" devin --launch "$@") || exit $?
+export DEVIN_MODEL="$devin_model"
+if [ "$devin_model" = swe-2-1-max ]; then
+	unset DEVIN_REFUSAL_FALLBACK
+fi
 launch "$@"

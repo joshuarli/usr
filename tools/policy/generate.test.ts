@@ -301,6 +301,7 @@ type MutablePolicy = {
   opencode: { models: Record<string, string>; efforts: Record<string, string> }
   commandNative: Record<string, { name: string; model: string; effort?: string }>
   devinNative: Record<string, { name: string; model: string; effort: string }>
+  devinSession: { mode: string; model: string; subagentModel: string | null }
   copilotNative: Record<string, { name: string; model: string; effort: string }>
   codexNative: Record<string, { model: string; effort: string }>
   nativeFallback: { tiers: string[]; claudeModels: Record<string, string>; codexModels: Record<string, string>; codexEfforts: Record<string, string> }
@@ -312,6 +313,9 @@ type Dimension = { name: string; mutate: (policy: MutablePolicy) => void; reject
 const FIXTURE_MODEL = "fixture-model"
 const otherEffort = (value: string) => (["low", "medium", "high", "xhigh", "max"] as const).find(effort => effort !== value)!
 const dimensions: Dimension[] = [
+  { name: "Devin session model", mutate: p => { p.devinSession.model = FIXTURE_MODEL }, rejects: /Devin session policy disagrees/ },
+  { name: "Devin session mode", mutate: p => { p.devinSession.mode = "fusion" }, rejects: /Devin session policy disagrees/ },
+  { name: "Devin subagent model", mutate: p => { p.devinSession.subagentModel = null }, rejects: /Devin session policy disagrees/ },
   { name: "command scout model", mutate: p => { p.rootRoutes.scout[0].model = FIXTURE_MODEL } },
   { name: "command scout effort", mutate: p => { p.rootRoutes.scout[0].effort = "low" } },
   { name: "command mechanic model", mutate: p => { p.rootRoutes.mechanic[0].model = FIXTURE_MODEL } },
@@ -577,7 +581,44 @@ test("native writer agents refuse unregistered lanes and scouts carry no lane gu
   assert.ok(agents.length >= 16)
   for (const agent of agents) {
     const scout = agent.path.includes("usr-scout")
-    assert.equal(agent.content.includes(POLICY.harnesses["pi-subagent-bridge"] ? LANE_GUARD : NATIVE_LANE_GUARD), !scout, agent.path)
+    const bridge = POLICY.harnesses["pi-subagent-bridge"] && !agent.path.includes("/.config/devin/")
+    assert.equal(agent.content.includes(bridge ? LANE_GUARD : NATIVE_LANE_GUARD), !scout, agent.path)
     assert.equal(agent.content.includes("policy:begin lane-guard"), !scout, agent.path)
   }
+})
+
+test("Devin free and Fusion modes stay native independently of the global bridge switch", () => {
+  const f = fixture()
+  try {
+    for (const bridge of [false, true]) {
+      for (const free of [false, true]) {
+        const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge, "devin-free": free })
+        const outputs = renderOutputs(f.root, policy)
+        const content = (path: string) => outputs.find(output => output.path === path)!.content
+        const config = JSON.parse(content("dotfiles/base/.config/devin/config.json"))
+        assert.equal(config.agent.model, free ? "swe-2-1-max" : "fusion")
+        assert.equal(config.agent.subagent_model, free ? "swe-2-1-max" : undefined)
+        assert.deepEqual(config.agent.pinned_models, free ? ["swe-2-1-max"] : [])
+        assert.equal(config.subagents_enabled, true)
+        assert.equal(config.read_config_from.agents_standard, true)
+        for (const source of ["claude", "cloud", "codex", "opencode", "cursor", "windsurf", "copilot", "kiro", "zed"])
+          assert.equal(config.read_config_from[source], false, source)
+        assert.match(config.hooks.PreToolUse[0].hooks[0].command, /pi-bridge-guard\.py/)
+
+        const instructions = content("dotfiles/base/.config/devin/AGENTS.md")
+        assert.match(instructions, /Do not load `orchestrate` or call `decide`/)
+        assert.doesNotMatch(instructions, /Before delegation, read `orchestrate`|Read `orchestrate` when you are about to assign work|decide route --guide/)
+        assert.match(instructions, /always banned in Devin, even when its global switch is enabled/)
+        assert.match(instructions, free ? /only SWE-2\.1 Max/ : /Fusion owns coordination/)
+        const skill = content("dotfiles/base/.agents/skills/orchestrate/SKILL.md")
+        assert.match(skill, /If this session is Devin, stop here/)
+        assert.match(skill, /Do not apply the rest of this skill/)
+        for (const pin of Object.values(policy.devinNative)) {
+          const profile = content(`dotfiles/base/.config/devin/agents/${pin.name}.md`)
+          assert.match(profile, /model: swe-2-1-max/)
+          assert.doesNotMatch(profile, /scope-check|missing lane registration/)
+        }
+      }
+    }
+  } finally { f.close() }
 })

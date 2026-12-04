@@ -112,8 +112,9 @@ CONTRACTS = ("dotfiles/base/.agents/instructions/", "dotfiles/base/.codex/AGENTS
              *CONTRACT_PROJECTIONS)
 GENERATED_POLICY = (*CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md", "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/skills/orchestrate/SKILL.md",
                     "dotfiles/base/.copilot/agents/", "dotfiles/base/.commandcode/agents/", "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/",
-                    "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md", "docs/agent-setup.md")
+                    "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md", "docs/agent-setup.md")
 HARNESS_SWITCHES = ("harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled")
+DEVIN_GUARD = Area("Devin native bridge guard")
 LINK_CODE = (*HARNESS_SWITCHES, "tools/sync/links.py", "tools/sync/link_plan.py", "tools/sync/link_apply.py", "tools/sync/link_recovery.py", "tools/sync/ownership.py")
 SYNC_CORE = ("sync", "tools/sync/main.py", "tools/sync/dag.py", "tools/sync/bootstrap.sh", "tools/sync/pi_auth.py")
 WORKER_REG = ("tools/sync/claude-worker.py", "tools/sync/pi-worker.py", "tools/sync/opencode-worker.py", "tools/pi/sync_bridge.py")
@@ -226,6 +227,8 @@ REGISTRY: tuple[Check, ...] = (
            "dotfiles/base/.config/sh/config.sh", "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/xshi/config.ini")),
     Check("harness-shims-shellcheck", (HARNESS_SHIMS,), ("shellcheck", "-s", "sh", "{file}"),
           ("dotfiles/base/.local/lib/harness-shims/*",), needs=("shellcheck",), per_file=True),
+    Check("devin-guard", (DEVIN_GUARD,), py("dotfiles/devin-guard-test.py"),
+          ("dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/devin/hooks/", "dotfiles/devin-guard-test.py")),
     Check("ghostty-fda", (GHOSTTY,), ("sh", "dotfiles/ghostty-fda-test.sh"), ("dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh")),
     Check("ghostty-fda-shellcheck", (GHOSTTY,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"), ("dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"), needs=("shellcheck",)),
     Check("skills", (SKILLS,), ("node", "tools/skills/skills.ts", "check"), SKILL_PATHS, needs=("node",)),
@@ -245,7 +248,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("orchestrate", (ORCHESTRATE,), py("dotfiles/orchestrate-test.py"),
           ("dotfiles/base/.agents/skills/orchestrate/", "dotfiles/orchestrate-test.py", *CONTRACTS, "tools/policy/policy.generated.json",
            "dotfiles/base/.copilot/", "dotfiles/base/.commandcode/agents/", "dotfiles/base/.codex/config.toml",
-           "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json")),
+           "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json", "dotfiles/base/.config/devin/")),
     Check("instructions", (INSTRUCTIONS,), py("dotfiles/instructions-test.py"), (*CONTRACTS, "dotfiles/base/.local/bin/agent-instructions.py", "dotfiles/instructions-test.py"), tmpdir=True),
     Check("reset-agents", (HOOKS,), ("sh", "dotfiles/reset-agents-test.sh"), ("dotfiles/base/.local/bin/reset-agents", "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/reset-agents-test.sh")),
     Check("pre-push", (HOOKS,), ("sh", "pre-push-test.sh"), ("dotfiles/base/.config/git/hooks/", "dotfiles/pre-push-test.sh"), cwd="dotfiles"),

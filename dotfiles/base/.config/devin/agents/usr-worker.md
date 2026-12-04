@@ -1,9 +1,9 @@
 ---
 name: usr-worker
-description: "Scoped SWE-2.1 High implementation and debugging. Use for substantial well-specified component-sized coding tasks."
+description: "Scoped SWE-2.1 Max implementation and debugging. Use for substantial well-specified component-sized coding tasks."
 # policy:begin native-agent
 # Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate.
-model: swe-2-1-high
+model: swe-2-1-max
 # policy:end native-agent
 allowed-tools:
   - read

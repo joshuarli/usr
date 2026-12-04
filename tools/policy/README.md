@@ -29,6 +29,14 @@ before a commit restore the original state. It does not commit or sync a home.
 After pulling the change on a host, normal `sh sync` reconciles registrations;
 start a fresh harness session to load the generated native instructions.
 
+`make toggle-devin-free` uses the same toggle transaction for the independent
+`devin-free` switch. True pins the Devin coordinator, default subagent and
+managed native profiles to SWE-2.1 Max; false selects the native `fusion`
+family and removes the default subagent override. Both modes bypass the shared
+`orchestrate`/`decide` router and always ban the Pi bridge, even when that bridge
+is enabled globally. This switch changes no other harness or Pi provider.
+See [Devin modes](../../docs/agent-setup.md#devin-free-and-fusion-modes).
+
 Root admission plans and native exceptions are authored in
 [`policy.ts`](../pi-subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
 `RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: Codex,
@@ -43,7 +51,7 @@ typed sources; it never imports generated JSON or parses Markdown.
 
 The [bridge safety contract](../pi-subagent-bridge/README.md#safety-and-durability)
 owns admitted model snapshots, legacy decoding, request validation and worktree
-leases. Policy changes preserve those contracts. Session defaults and
+leases. Policy changes preserve those contracts. Session defaults other than the Devin mode and
 instruction-profile selection remain outside the policy generator's ownership.
 
 From the repository root, with the supported Node runtime:
@@ -70,7 +78,7 @@ badges mark the fallback order, and tier pills mark the assignment tier.
 `check-generated` verifies it stays current.
 
 Edit the policy, run `make generate`, and review the generated diff. Session
-defaults, profile descriptions, unrelated harness settings and authored
+defaults other than the Devin mode, profile descriptions, unrelated harness settings and authored
 instructions remain outside generator ownership. Native Pi `expert` and the
 bridge's `expert` admission plan are separate allocations. `GO_TIER_MODELS` owns
 the former; `ROOT_PLANS.expert` and the Devin bridge restriction own the latter.

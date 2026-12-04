@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync, realpathSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { POLICY, isBannedModel, type Route } from "../pi-subagent-bridge/src/policy.ts"
+import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, type Route } from "../pi-subagent-bridge/src/policy.ts"
 import { isTier, PI_RUN_DEADLINE_MS, DEVIN_BRIDGE_DISABLED, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim.ts"
 import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
@@ -107,13 +107,26 @@ function openCode(policy: Policy): string {
 
 function devin(policy: Policy): string {
   if (!enabled(policy, "devin")) return ""
+  if (policy.devinSession.mode === "fusion") return "**Devin exception:** Fusion owns its native lead/sidekick coordination and model selection. " +
+    "Use Devin's built-in native subagents when useful. Skip this skill's tier ladder, `decide` routing, named `usr-*` assignments and bridge procedures. " +
+    "Never invoke `pi-subagent-bridge`, including probes, scope registration or fallback. The parent still reviews changes and verifies the result."
   const rows = Object.entries(policy.devinNative).map(([tier, pin]) =>
     `| ${tier} | ${code(pin.name)} | ${code(pin.model)} |`)
   return "**Devin exception:** A top-level Devin session never uses `pi-subagent-bridge`, at any tier or as a fallback. " +
-    "Delegate only through native `run_subagent` subagents. Use the named agents below for tiered work, never the unpinned built-in `subagent_explore` or parent-inherited `subagent_general`.\n\n" +
+    "Use native `run_subagent` subagents with SWE-2.1 Max only. Both the main model and default subagent model are pinned, so built-in `subagent_explore` and `subagent_general` are available. " +
+    "Skip the shared tier router and `decide`; the optional named profiles below also use the same model. Block unavailable capacity instead of choosing a paid model.\n\n" +
     ["| Tier | Native agent | Model |", "| --- | --- | --- |", ...rows].join("\n") +
     "\n\nThe parent supplies the native lane worktree, written scope, acceptance proof and independent review. Children are leaves. " +
     "Bridge pins, fallbacks, and nesting rules do not apply on this path."
+}
+
+function devinEntry(policy: Policy): string {
+  if (!enabled(policy, "devin")) return ""
+  return "**If this session is Devin, stop here.** " +
+    (policy.devinSession.mode === "fusion"
+      ? "Fusion owns its native lead/sidekick coordination; use the built-in native subagents without an extra tier ladder. "
+      : "Use native subagents with SWE-2.1 Max only; the coordinator, explore default and optional named profiles are pinned to that model. ") +
+    "Do not apply the rest of this skill, call `decide`, or invoke `pi-subagent-bridge` for any purpose. Return to the task using Devin's native harness."
 }
 
 function commandCode(policy: Policy): string {
@@ -177,6 +190,12 @@ function isNativeParent(parent: HarnessId): parent is typeof NATIVE_PARENTS[numb
 }
 
 function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
+  if (parent === "devin" && enabled(policy, parent)) return "- A top-level Devin session uses native subagents directly, without bridge probes, fallback or lane registration. " +
+    (policy.devinSession.mode === "fusion"
+      ? "Fusion owns coordination, lead/sidekick selection and delegation. Keep its built-in native workflow; do not impose the usr tier ladder or named usr agents. "
+      : "Free mode permits only SWE-2.1 Max for the coordinator and every native subagent. Use the built-in native profiles or the pinned usr profiles; if the model is unavailable, stop rather than substitute another model. ") +
+    "Do not load `orchestrate` or call `decide` for delegation. `pi-subagent-bridge` is always banned in Devin, even when its global switch is enabled. " +
+    "Review changes and verify the result. " + `Never route to ${policy.bannedModels.map(code).join(" or ")}.`
   const parts = ["- Before delegation, read `orchestrate`."]
   const claude = parent === "claude" && enabled(policy, "claude")
   if (!enabled(policy, parent)) parts.push(HARNESS_IDS.some(id => enabled(policy, id))
@@ -219,6 +238,7 @@ const NATIVE_SCOPE_WITHOUT_BRIDGE = "**Native lanes are scoped by the parent.** 
 
 const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
+const ROUTING_ADVICE = "- Read `orchestrate` when you are about to assign work to a coding subagent, not earlier. With already-verified, safe-to-share task evidence and meaningful tier uncertainty, use `decide route --guide` and one evidence-backed `decide route` advisory call before launch. Skip for direct work, trivial delegation, missing evidence, unsafe disclosure, high-risk work, or only one eligible tier. Clef-flash cannot override the deterministic tier, pinned model/provider, owner scope, permissions, or harness-specific restrictions; unavailable advice never blocks execution."
 export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
   codex: NORMAL_SOURCE,
   claude: "dotfiles/base/.agents/instructions/normal.claude.md",
@@ -414,7 +434,13 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
     validateModel(pin.model)
     code(pin.effort)
     if (pin.model !== `swe-2-1-${pin.effort}`) throw new Error(`Devin native ${tier} does not pin the matching SWE-2.1 variant`)
+    if (pin.model !== DEVIN_FREE_MODEL) throw new Error(`Devin native ${tier} must use SWE-2.1 Max`)
   }
+  const free = policy.harnesses["devin-free"]
+  if (policy.devinSession.mode !== (free ? "free" : "fusion") ||
+      policy.devinSession.model !== (free ? DEVIN_FREE_MODEL : DEVIN_FUSION_MODEL) ||
+      policy.devinSession.subagentModel !== (free ? DEVIN_FREE_MODEL : null))
+    throw new Error("Devin session policy disagrees with devin-free")
   for (const [tier, pin] of Object.entries(policy.copilotNative)) {
     if (pin.name !== `usr-${tier}`) throw new Error(`Invalid Copilot native agent name: ${pin.name}`)
     validateModel(pin.model.toLowerCase())
@@ -495,10 +521,10 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   function project(path: string, source: string, blocks: Blocks): void {
     emit(path, replaceBlocks(read(source), blocks), read(path))
   }
-  function nativeAgent(path: string, fields: readonly string[], tier: string): void {
+  function nativeAgent(path: string, fields: readonly string[], tier: string, bridge = bridgeSwitchEnabled(policy.harnesses)): void {
     const previous = read(path)
     const frontmatter = replaceBlocks(previous, { "native-agent": fields.join("\n") }, true)
-    emit(path, tier === "scout" ? frontmatter : replaceBlocks(frontmatter, { "lane-guard": bridgeSwitchEnabled(policy.harnesses) ? LANE_GUARD : NATIVE_LANE_GUARD }), previous)
+    emit(path, tier === "scout" ? frontmatter : replaceBlocks(frontmatter, { "lane-guard": bridge ? LANE_GUARD : NATIVE_LANE_GUARD }), previous)
   }
   function json(path: string, project: (data: JsonObject) => void, source = path): void {
     const previous = read(path)
@@ -548,6 +574,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   const table = routingTable(policy)
   const direct = directModels(policy)
   document("dotfiles/base/.agents/skills/orchestrate/SKILL.md", {
+    "devin-entry": devinEntry(policy),
     "routing-intro": routingIntro(policy),
     "native-parents": [...NATIVE_PARENTS.map(id => NATIVE_DESCRIPTIONS[id](policy)), nativeFallback(policy), codexNative(policy)].filter(Boolean).join("\n\n"),
     "go-boundary": goBoundary(policy),
@@ -564,7 +591,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   }, "yaml")
   for (const [parent, path] of Object.entries(NORMAL_CONTRACTS) as [HarnessId, string | null][]) {
     if (path === null) continue
-    const blocks = { delegation: delegation(policy, false, parent), "direct-models": parent === "antigravity" && direct ? "- " + direct : "" }
+    const blocks = { delegation: delegation(policy, false, parent), "routing-advice": parent === "devin" ? "" : ROUTING_ADVICE, "direct-models": parent === "antigravity" && direct ? "- " + direct : "" }
     project(path, NORMAL_SOURCE, blocks)
   }
   for (const [parent, path] of Object.entries(LEAN_CONTRACTS) as [HarnessId, string][])
@@ -598,8 +625,16 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
     nativeAgent(`dotfiles/base/.commandcode/agents/${pin.name}.md`, fields, tier)
   }
   for (const [tier, pin] of Object.entries(policy.devinNative)) {
-    nativeAgent(`dotfiles/base/.config/devin/agents/${pin.name}.md`, [`model: ${pin.model}`], tier)
+    nativeAgent(`dotfiles/base/.config/devin/agents/${pin.name}.md`, [`model: ${pin.model}`], tier, false)
   }
+  json("dotfiles/base/.config/devin/config.json", settings => {
+    const agent = object(settings.agent, "Devin agent")
+    agent.model = policy.devinSession.model
+    agent.pinned_models = policy.devinSession.mode === "free" ? [policy.devinSession.model] : []
+    if (policy.devinSession.subagentModel === null) delete agent.subagent_model
+    else agent.subagent_model = policy.devinSession.subagentModel
+    settings.subagents_enabled = true
+  })
   const activeProfiles = nativeProfiles.filter(profile => piProviderEnabled(profile.pin.providerID, policy.harnesses))
   const activeNames = new Set(activeProfiles.map(profile => profile.name))
   for (const profile of nativeProfiles) {

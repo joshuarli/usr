@@ -731,7 +731,7 @@ class LinkTests(unittest.TestCase):
     def test_63_disabled_harness_unlinks_only_managed_context_and_restores_it(self):
         switches = {name: True for name in (
             "claude", "codex", "command-code", "pi", "opencode", "opencode-go",
-            "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "pi-subagent-bridge")}
+            "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "pi-subagent-bridge", "devin-free")}
         config = self.root / "harnesses.json"
         config.write_text(json.dumps(switches))
         self.source(".commandcode/settings.json")
@@ -758,7 +758,7 @@ class LinkTests(unittest.TestCase):
     def test_64_pi_profiles_follow_provider_switches_and_shared_contract_survives(self):
         switches = {name: True for name in (
             "claude", "codex", "command-code", "pi", "opencode", "opencode-go",
-            "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "pi-subagent-bridge")}
+            "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "pi-subagent-bridge", "devin-free")}
         config = self.root / "harnesses.json"
         self.source(".pi/agent/agents/devin-worker.md")
         self.source(".pi/agent/agents/worker.md")

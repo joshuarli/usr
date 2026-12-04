@@ -4,7 +4,7 @@ SHELL := /bin/sh
 CF ?= cf
 NODE ?= node
 
-.PHONY: help deploy-setup.sh generate check-generated toggle-pi-subagent-bridge policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
+.PHONY: help deploy-setup.sh generate check-generated toggle-pi-subagent-bridge toggle-devin-free policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
 
 help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9.-]*:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
@@ -22,6 +22,9 @@ check-generated: ## Check policy projections without changing files
 
 toggle-pi-subagent-bridge: ## Flip the bridge switch, regenerate policy, and stage its changes
 	@$(NODE) tools/policy/toggle-pi-subagent-bridge.ts
+
+toggle-devin-free: ## Switch Devin between SWE-2.1 Max only and native Fusion; stage changes
+	@$(NODE) tools/policy/toggle-devin-free.ts
 
 policy: ## Export approved model policy as JSON without provider probes
 	@$(NODE) tools/policy/generate.ts --json

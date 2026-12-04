@@ -5,6 +5,11 @@ description: "Route coding subagents through native harness lanes or the shared 
 
 # Orchestrate
 
+<!-- policy:begin devin-entry -->
+<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+**If this session is Devin, stop here.** Use native subagents with SWE-2.1 Max only; the coordinator, explore default and optional named profiles are pinned to that model. Do not apply the rest of this skill, call `decide`, or invoke `pi-subagent-bridge` for any purpose. Return to the task using Devin's native harness.
+<!-- policy:end devin-entry -->
+
 <!-- policy:begin routing-intro -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 **Native subagents in every harness.** The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
@@ -23,13 +28,13 @@ description: "Route coding subagents through native harness lanes or the shared 
 
 Bridge pins, fallbacks, and nesting rules do not apply on this path.
 
-**Devin exception:** A top-level Devin session never uses `pi-subagent-bridge`, at any tier or as a fallback. Delegate only through native `run_subagent` subagents. Use the named agents below for tiered work, never the unpinned built-in `subagent_explore` or parent-inherited `subagent_general`.
+**Devin exception:** A top-level Devin session never uses `pi-subagent-bridge`, at any tier or as a fallback. Use native `run_subagent` subagents with SWE-2.1 Max only. Both the main model and default subagent model are pinned, so built-in `subagent_explore` and `subagent_general` are available. Skip the shared tier router and `decide`; the optional named profiles below also use the same model. Block unavailable capacity instead of choosing a paid model.
 
 | Tier | Native agent | Model |
 | --- | --- | --- |
-| scout | `usr-scout` | `swe-2-1-low` |
-| mechanic | `usr-mechanic` | `swe-2-1-medium` |
-| worker | `usr-worker` | `swe-2-1-high` |
+| scout | `usr-scout` | `swe-2-1-max` |
+| mechanic | `usr-mechanic` | `swe-2-1-max` |
+| worker | `usr-worker` | `swe-2-1-max` |
 | expert | `usr-expert` | `swe-2-1-max` |
 
 The parent supplies the native lane worktree, written scope, acceptance proof and independent review. Children are leaves. Bridge pins, fallbacks, and nesting rules do not apply on this path.

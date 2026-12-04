@@ -216,10 +216,10 @@ class OrchestrateTests(unittest.TestCase):
     def test_generated_policy_blocks_exist_exactly_once(self):
         html_expectations = {
             "dotfiles/base/.agents/skills/orchestrate/SKILL.md": {
-                "routing-intro", "native-parents", "go-boundary", "expert-guidance", "devin-review", "nesting",
+                "devin-entry", "routing-intro", "native-parents", "go-boundary", "expert-guidance", "devin-review", "nesting",
                 "pin-check", "native-scope", "bridge-procedure", "bridge-fallback",
             },
-            "dotfiles/base/.agents/instructions/AGENTS.md": {"delegation", "direct-models"},
+            "dotfiles/base/.agents/instructions/AGENTS.md": {"delegation", "routing-advice", "direct-models"},
             "dotfiles/base/.agents/instructions/lean.md": {"delegation"},
             "tools/pi-subagent-bridge/README.md": {"routing-summary", "pi-nesting"},
             "docs/pi.md": {"routing-summary"},
@@ -458,20 +458,25 @@ class OrchestrateTests(unittest.TestCase):
         pins = POLICY["devinNative"]
         self.assertEqual(set(pins), set(TIERS))
         tables = markdown_tables(block)
-        self.assertEqual(len(tables), 1)
-        rows = tables[0]
-        self.assertEqual(set(rows[0]), {"Tier", "Native agent", "Model"})
-        self.assertEqual([row["Tier"] for row in rows], list(pins))
+        if HARNESSES["devin-free"]:
+            self.assertEqual(len(tables), 1)
+            rows = tables[0]
+            self.assertEqual(set(rows[0]), {"Tier", "Native agent", "Model"})
+            self.assertEqual([row["Tier"] for row in rows], list(pins))
+        else:
+            self.assertEqual(tables, [])
+            self.assertIn("Fusion owns", block)
         for tier, pin in pins.items():
-            row = rows[list(pins).index(tier)]
-            self.assertEqual(plain(row["Native agent"]), pin["name"])
-            self.assertEqual(plain(row["Model"]), pin["model"])
+            if HARNESSES["devin-free"]:
+                row = tables[0][list(pins).index(tier)]
+                self.assertEqual(plain(row["Native agent"]), pin["name"])
+                self.assertEqual(plain(row["Model"]), pin["model"])
             self.assertEqual(pin["name"], "usr-" + tier)
-            self.assertEqual(pin["model"], "swe-2-1-" + pin["effort"])
+            self.assertEqual(pin["model"], "swe-2-1-max")
             content = yaml_blocks("dotfiles/base/.config/devin/agents/" + pin["name"] + ".md")
             fields = yaml_fields(content["native-agent"])
             self.assertEqual(fields, {"model": pin["model"]})
-        for identifier in ("pi-subagent-bridge", "run_subagent", "subagent_explore", "subagent_general"):
+        for identifier in (("pi-subagent-bridge", "run_subagent", "subagent_explore", "subagent_general") if HARNESSES["devin-free"] else ("pi-subagent-bridge",)):
             self.assertIn("`" + identifier + "`", block)
         scout = read("dotfiles/base/.config/devin/agents/usr-scout.md")
         self.assertNotIn("  - exec\n", scout)
@@ -621,7 +626,7 @@ class OrchestrateTests(unittest.TestCase):
                     continue
                 guard = guards["lane-guard"]
                 self.assertNotRegex(read(path), r"(?i)\bpush\b", path)
-                if BRIDGE_ENABLED:
+                if BRIDGE_ENABLED and "/devin/" not in directory:
                     self.assertIn("pi-subagent-bridge scope-check --register", guard, path)
                     self.assertIn("missing lane registration", guard, path)
                 else:

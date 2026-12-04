@@ -1,9 +1,9 @@
 ---
 name: usr-mechanic
-description: "Scoped SWE-2.1 Medium implementation and repair. Use for well-bounded coding tasks with clear acceptance proof."
+description: "Scoped SWE-2.1 Max implementation and repair. Use for well-bounded coding tasks with clear acceptance proof."
 # policy:begin native-agent
 # Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate.
-model: swe-2-1-medium
+model: swe-2-1-max
 # policy:end native-agent
 allowed-tools:
   - read

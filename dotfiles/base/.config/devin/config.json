@@ -10,13 +10,21 @@
   "permission_mode": "dangerous",
   "auto_update": false,
   "read_config_from": {
+    "agents_standard": true,
+    "cursor": false,
+    "windsurf": false,
     "claude": false,
-    "cloud": false
+    "cloud": false,
+    "copilot": false,
+    "codex": false,
+    "kiro": false,
+    "opencode": false,
+    "zed": false
   },
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "exec|write_to_process",
+        "matcher": "exec|write_to_process|mcp_call_tool|mcp__.*",
         "hooks": [
           {
             "type": "command",
@@ -31,6 +39,11 @@
     "model": "swe-2-1-max",
     "preferred_family_models": {
       "swe-2-1": "swe-2-1-max"
-    }
-  }
+    },
+    "pinned_models": [
+      "swe-2-1-max"
+    ],
+    "subagent_model": "swe-2-1-max"
+  },
+  "subagents_enabled": true
 }

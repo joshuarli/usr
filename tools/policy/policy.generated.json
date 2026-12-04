@@ -9,6 +9,7 @@
     "opencode": true,
     "opencode-go": true,
     "devin": true,
+    "devin-free": true,
     "antigravity": true,
     "copilot": true,
     "fx": true,
@@ -208,21 +209,26 @@
       "effort": "medium"
     }
   },
+  "devinSession": {
+    "mode": "free",
+    "model": "swe-2-1-max",
+    "subagentModel": "swe-2-1-max"
+  },
   "devinNative": {
     "scout": {
       "name": "usr-scout",
-      "model": "swe-2-1-low",
-      "effort": "low"
+      "model": "swe-2-1-max",
+      "effort": "max"
     },
     "mechanic": {
       "name": "usr-mechanic",
-      "model": "swe-2-1-medium",
-      "effort": "medium"
+      "model": "swe-2-1-max",
+      "effort": "max"
     },
     "worker": {
       "name": "usr-worker",
-      "model": "swe-2-1-high",
-      "effort": "high"
+      "model": "swe-2-1-max",
+      "effort": "max"
     },
     "expert": {
       "name": "usr-expert",

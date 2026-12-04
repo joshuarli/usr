@@ -1,9 +1,9 @@
 ---
 name: usr-scout
-description: "Read-only SWE-2.1 Low reconnaissance and evidence collection. Use for codebase research; never write or execute."
+description: "Read-only SWE-2.1 Max reconnaissance and evidence collection. Use for codebase research; never write or execute."
 # policy:begin native-agent
 # Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate.
-model: swe-2-1-low
+model: swe-2-1-max
 # policy:end native-agent
 allowed-tools:
   - read

@@ -52,6 +52,7 @@ of those harness switches.
 | `claude` | Sets `CLAUDE_CODE_ENABLE_CFC=0`, so native Chrome starts off and browser work uses `agent-browser`. | `claude --chrome` explicitly opts back in. |
 | `copilot` (pilot) | Disables automatic updates, client telemetry and session export. | Use `~/.local/bin/copilot` for the native launcher. |
 | `cmd` | Disables startup notices, the automatic updater and telemetry with `CMD_DISABLE_NOTICES`, `COMMANDCODE_SKIP_UPDATES` and `DO_NOT_TRACK`. | Use `~/.local/bin/cmd` for the native launcher. |
+| `devin` | Sets `DEVIN_MODEL` from `devin-free`; free mode clears refusal fallbacks and rejects conflicting model/config/cloud overrides. | `make toggle-devin-free` selects native Fusion or SWE-2.1 Max. Fusion mode permits explicit model overrides. |
 
 `codex-or`, `claude-or` and `claude-ds` inherit these defaults when they
 resolve the underlying command through that PATH. Direct invocation of a
@@ -66,7 +67,7 @@ in [Copilot setup](copilot-native.md); sync currently installs only its configur
 | Codex | Enables the native `browser@openai-bundled` plugin and its `node_repl` MCP companion. The plugin framework is on, with `[plugins._default].enabled=false` and other plugin entries explicitly off. Keeps `daemon_auto_start=false`, Apps/remote plugins off, full computer-use plugins and `cua_repl` off, and the Sky notification callback removed. Terminal BEL notifications remain. |
 | Claude Code | `disableBundledSkills=true` removes vendor-bundled skills and model-visible built-in commands while retaining personal/project/plugin skills. Existing Remote Control and Workflows opt-outs remain. Chrome stays off by default through the shim; web search/fetch remain available. |
 | OpenCode v2 | Native browser, web search/fetch, MCP and native subagents remain enabled under the existing permissions. |
-| Devin | `auto_update=false` stops automatic downloads/installation; update checks may still occur. Existing Claude/Cloud import opt-outs remain. |
+| Devin | `auto_update=false` stops automatic downloads/installation; update checks may still occur. Other harness imports are disabled. Both modes keep native subagents enabled and ban the Pi bridge; see [Devin modes](agent-setup.md#devin-free-and-fusion-modes). |
 | DeepSeek Harness | Its existing launcher sets `DSH_TELEMETRY_DISABLED=1` for both TUI and headless paths. This disables OTel delivery, not the separate session-log contribution plugin. |
 | Pi | Existing offline package policy, four core coding tools and explicit extensions remain. Its launch shim checks the central switch. |
 | Muse | Existing telemetry opt-out remains; the Notion and Sentry MCP servers were removed from the tracked settings. No browser/tool removal was verified. |

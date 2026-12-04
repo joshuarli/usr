@@ -75,15 +75,14 @@ export const COMMAND_NATIVE = {
 } as const
 
 
-function devinNativeModel(tier: keyof typeof DEVIN_TIER_MODELS): string {
-  const pin = DEVIN_TIER_MODELS[tier]
-  return `${pin.id.replace(".", "-")}-${pin.variant}`
-}
+export const DEVIN_FREE_MODEL = "swe-2-1-max"
+/** Native CLI family selector; Devin resolves its recommended lead/sidekick pairing. */
+export const DEVIN_FUSION_MODEL = "fusion"
 export const DEVIN_NATIVE = {
-  scout: { name: "usr-scout", model: devinNativeModel("scout"), effort: DEVIN_TIER_MODELS.scout.variant },
-  mechanic: { name: "usr-mechanic", model: devinNativeModel("mechanic"), effort: DEVIN_TIER_MODELS.mechanic.variant },
-  worker: { name: "usr-worker", model: devinNativeModel("worker"), effort: DEVIN_TIER_MODELS.worker.variant },
-  expert: { name: "usr-expert", model: devinNativeModel("expert"), effort: DEVIN_TIER_MODELS.expert.variant },
+  scout: { name: "usr-scout", model: DEVIN_FREE_MODEL, effort: "max" },
+  mechanic: { name: "usr-mechanic", model: DEVIN_FREE_MODEL, effort: "max" },
+  worker: { name: "usr-worker", model: DEVIN_FREE_MODEL, effort: "max" },
+  expert: { name: "usr-expert", model: DEVIN_FREE_MODEL, effort: "max" },
 } as const satisfies Record<Tier, CliPin & { name: string }>
 
 export const COPILOT_NATIVE = {
@@ -193,6 +192,9 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
     },
     opencode: OPENCODE_NATIVE,
     commandNative: COMMAND_NATIVE,
+    devinSession: harnesses["devin-free"]
+      ? { mode: "free", model: DEVIN_FREE_MODEL, subagentModel: DEVIN_FREE_MODEL } as const
+      : { mode: "fusion", model: DEVIN_FUSION_MODEL, subagentModel: null } as const,
     devinNative: DEVIN_NATIVE,
     copilotNative: COPILOT_NATIVE,
     codexNative: CODEX_NATIVE,

@@ -6,7 +6,7 @@ export const HARNESS_IDS = [
   "devin", "antigravity", "copilot", "fx", "muse", "deepseek",
 ] as const
 export type HarnessId = (typeof HARNESS_IDS)[number]
-export const SWITCH_IDS = [...HARNESS_IDS, "pi-subagent-bridge"] as const
+export const SWITCH_IDS = [...HARNESS_IDS, "pi-subagent-bridge", "devin-free"] as const
 export type SwitchId = (typeof SWITCH_IDS)[number]
 export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 
@@ -49,6 +49,8 @@ export function bridgeEnabled(switches: HarnessSwitches = readHarnessSwitches())
 }
 
 export function assertBridgeEnabled(switches?: HarnessSwitches): void {
+  if (process.env.DEVIN_SESSION_ID || /^devin_.+_agent$/.test(process.env.AI_AGENT ?? ""))
+    throw new Error("Devin sessions cannot use pi-subagent-bridge; use Devin native subagents in both free and Fusion modes")
   if (!bridgeEnabled(switches)) throw new Error(BRIDGE_DISABLED)
 }
 

@@ -9,7 +9,8 @@ import { policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { acquire } from "./claim.ts"
 import { renderOutputs } from "./generate.ts"
 import { html } from "./subagent-visualization.ts"
-import { main, toggle } from "./toggle-pi-subagent-bridge.ts"
+import { main as bridgeMain, toggle as bridgeToggle } from "./toggle-pi-subagent-bridge.ts"
+import { main as devinMain, toggle as devinToggle } from "./toggle-devin-free.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const CONFIG = "harnesses.json"
@@ -20,10 +21,10 @@ function git(root: string, ...args: string[]): string {
   }).trimEnd()
 }
 
-function fixture() {
+function createFixture(id: "pi-subagent-bridge" | "devin-free", initial: boolean) {
   mkdirSync(join(ROOT, ".work/tmp"), { recursive: true })
-  const root = mkdtempSync(join(ROOT, ".work/tmp/bridge-toggle-"))
-  const switches = parseHarnessSwitches({ ...JSON.parse(readFileSync(join(ROOT, CONFIG), "utf8")), "pi-subagent-bridge": false })
+  const root = mkdtempSync(join(ROOT, ".work/tmp/policy-toggle-"))
+  const switches = parseHarnessSwitches({ ...JSON.parse(readFileSync(join(ROOT, CONFIG), "utf8")), [id]: initial })
   const policy = policyForHarnesses(switches)
   const outputs = renderOutputs(ROOT, policy)
   for (const output of outputs) {
@@ -49,22 +50,28 @@ function snapshot(root: string, paths: string[]): string[] {
   return paths.map(path => readFileSync(join(root, path), "utf8"))
 }
 
-test("two toggles restore files and the index byte-for-byte without an intermediate commit", () => {
+for (const { id, initial, toggle, main, authoredPath } of [
+  { id: "pi-subagent-bridge", initial: false, toggle: bridgeToggle, main: bridgeMain, authoredPath: "tools/pi-subagent-bridge/README.md" },
+  { id: "devin-free", initial: true, toggle: devinToggle, main: devinMain, authoredPath: "dotfiles/base/.agents/skills/orchestrate/SKILL.md" },
+] as const) {
+const fixture = () => createFixture(id, initial)
+
+test(`${id}: two toggles restore files and the index byte-for-byte without an intermediate commit`, () => {
   const f = fixture()
   try {
     const before = snapshot(f.root, f.paths)
     const index = git(f.root, "write-tree")
     const originalConfig = readFileSync(join(f.root, CONFIG), "utf8")
     const on = toggle(f.root)
-    assert.equal(on.enabled, true)
-    assert.equal(readFileSync(join(f.root, CONFIG), "utf8"), originalConfig.replace('"pi-subagent-bridge": false', '"pi-subagent-bridge": true'))
+    assert.equal(on.enabled, !initial)
+    assert.equal(readFileSync(join(f.root, CONFIG), "utf8"), originalConfig.replace(`"${id}": ${initial}`, `"${id}": ${!initial}`))
     assert.ok(on.paths.includes(CONFIG))
     assert.ok(on.paths.includes("docs/subagents.html"))
     assert.ok(on.paths.includes("dotfiles/base/.agents/skills/orchestrate/SKILL.md"))
     assert.deepEqual(git(f.root, "diff", "--cached", "--name-only").split("\n").sort(), [...on.paths].sort())
     assert.equal(git(f.root, "diff", "--name-only"), "")
     const off = toggle(f.root)
-    assert.equal(off.enabled, false)
+    assert.equal(off.enabled, initial)
     assert.deepEqual(snapshot(f.root, f.paths), before)
     assert.equal(git(f.root, "write-tree"), index)
     assert.equal(git(f.root, "diff", "--cached", "--name-only"), "")
@@ -72,7 +79,7 @@ test("two toggles restore files and the index byte-for-byte without an intermedi
   } finally { f.close() }
 })
 
-test("unrelated staged, unstaged and untracked work is preserved", () => {
+test(`${id}: unrelated staged, unstaged and untracked work is preserved`, () => {
   const f = fixture()
   try {
     writeFileSync(join(f.root, "owner-staged.txt"), "owner staged change\n")
@@ -86,17 +93,17 @@ test("unrelated staged, unstaged and untracked work is preserved", () => {
     assert.equal(git(f.root, "diff", "--cached", "--", "owner-staged.txt"), staged)
     assert.equal(git(f.root, "diff", "--name-only"), "owner-unstaged.txt")
     assert.equal(git(f.root, "ls-files", "--others", "--exclude-standard"), "owner-untracked.txt")
-    assert.equal(toggle(f.root).enabled, false)
+    assert.equal(toggle(f.root).enabled, initial)
     assert.equal(git(f.root, "write-tree"), index)
     assert.equal(git(f.root, "diff", "--name-only"), "owner-unstaged.txt")
   } finally { f.close() }
 })
 
-test("unstaged or untracked affected files are refused before changing files or the index", () => {
+test(`${id}: unstaged or untracked affected files are refused before changing files or the index`, () => {
   for (const untracked of [false, true]) {
     const f = fixture()
     try {
-      const path = "tools/pi-subagent-bridge/README.md"
+      const path = authoredPath
       writeFileSync(join(f.root, path), readFileSync(join(f.root, path), "utf8") + "\nOwner-authored note.\n")
       if (untracked) git(f.root, "rm", "--cached", path)
       const before = snapshot(f.root, f.paths)
@@ -108,23 +115,23 @@ test("unstaged or untracked affected files are refused before changing files or 
   }
 })
 
-test("staged authored edits in affected projections survive both directions", () => {
+test(`${id}: staged authored edits in affected projections survive both directions`, () => {
   const f = fixture()
   try {
-    const path = "tools/pi-subagent-bridge/README.md"
+    const path = authoredPath
     const authored = readFileSync(join(f.root, path), "utf8") + "\nOwner-authored staged note.\n"
     writeFileSync(join(f.root, path), authored)
     git(f.root, "add", path)
     const index = git(f.root, "write-tree")
-    assert.equal(toggle(f.root).enabled, true)
+    assert.equal(toggle(f.root).enabled, !initial)
     assert.match(git(f.root, "show", `:${path}`), /Owner-authored staged note/)
-    assert.equal(toggle(f.root).enabled, false)
+    assert.equal(toggle(f.root).enabled, initial)
     assert.equal(readFileSync(join(f.root, path), "utf8"), authored)
     assert.equal(git(f.root, "write-tree"), index)
   } finally { f.close() }
 })
 
-test("stale projections and a conflicting policy claim refuse the toggle without writes", () => {
+test(`${id}: stale projections and a conflicting policy claim refuse the toggle without writes`, () => {
   const f = fixture()
   try {
     const visualization = join(f.root, "docs/subagents.html")
@@ -146,3 +153,4 @@ test("stale projections and a conflicting policy claim refuse the toggle without
     assert.throws(() => main(["unexpected"], f.root), /usage:/)
   } finally { f.close() }
 })
+}

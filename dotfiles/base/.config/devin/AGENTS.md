@@ -38,9 +38,10 @@
 - Use task-specific skills when useful. Do not load `do` solely because work is substantive, and never to answer a question you can answer directly; keep straightforward edits and one-step information requests on the short path.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-- Before delegation, read `orchestrate`. The shared bridge is disabled in harnesses.json; use this harness's native subagents directly, without bridge probes, fallback or lane registration. A top-level Devin session delegates only through Devin native subagents. The parent supplies scope, worktree isolation, acceptance proof and independent review. No `god` subagent tier exists in this harness. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
+- A top-level Devin session uses native subagents directly, without bridge probes, fallback or lane registration. Free mode permits only SWE-2.1 Max for the coordinator and every native subagent. Use the built-in native profiles or the pinned usr profiles; if the model is unavailable, stop rather than substitute another model. Do not load `orchestrate` or call `decide` for delegation. `pi-subagent-bridge` is always banned in Devin, even when its global switch is enabled. Review changes and verify the result. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `claude-fable` or `fable`.
 <!-- policy:end delegation -->
-- Read `orchestrate` when you are about to assign work to a coding subagent, not earlier. With already-verified, safe-to-share task evidence and meaningful tier uncertainty, use `decide route --guide` and one evidence-backed `decide route` advisory call before launch. Skip for direct work, trivial delegation, missing evidence, unsafe disclosure, high-risk work, or only one eligible tier. Clef-flash cannot override the deterministic tier, pinned model/provider, owner scope, permissions, or harness-specific restrictions; unavailable advice never blocks execution.
+<!-- policy:begin routing-advice -->
+<!-- policy:end routing-advice -->
 <!-- policy:begin direct-models -->
 <!-- policy:end direct-models -->
 

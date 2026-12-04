@@ -34,7 +34,7 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 
 **Native delegation:** when the root `harnesses.json` switch `pi-subagent-bridge` is false, all enabled harnesses use native subagents directly. `make toggle-pi-subagent-bridge` flips that one switch, regenerates instructions and MCP configuration, and stages the changes. When the bridge is enabled globally, `USR_DELEGATION=native` still selects native delegation for a host or session; it cannot reenable a globally disabled bridge. Claude and Codex retain their explicit native tier mappings. Native writers receive worktree, base revision, writable paths and acceptance proof in their brief, with no bridge registration prerequisite while disabled.
 
-**Routing coverage:** both instruction profiles and enabled harnesses share [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md). Its generated routes and native-parent rules define which tiers use the shared bridge or native subagents, including lower-tier quota and host-access exceptions. This is instruction policy, not an interception hook. `decide` is advisory only.
+**Routing coverage:** instruction profiles and enabled harnesses share [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md), except Devin, which uses its native orchestration in both free and Fusion modes. The skill exits early in Devin; its generated routes and native-parent rules govern the other harnesses. This is instruction policy, not an interception hook. `decide` is advisory only and is not part of Devin delegation.
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
@@ -203,11 +203,26 @@ The [lean harness defaults](harness-lean.md) use small launch shims alongside na
 
 Codex defaults to Astra 6.2 at medium effort in its tracked configuration. Its native child model and effort pins, including expert and god, follow the generated policy in `orchestrate`; the bridge's admitted tiers remain separate. Multi-agent V2 has eight resident-thread slots including the parent; `agents.max_depth` is a V1 setting and does not impose V2 nesting limits. The orchestration contract requires CLI workers to remain leaves.
 
-Devin's user config (`~/.config/devin/config.json`) and its `pi-bridge-guard` PreToolUse hook are dotfiles-managed links; the config disables Claude and Devin Cloud imports and selects bypass permissions. The tracked configs are under [`dotfiles/base`](../dotfiles/base/). Review changes after a harness writes its own config. Claude may rewrite `settings.json`, Codex may append trusted projects to `config.toml`. Antigravity CLI owns `~/.gemini/antigravity-cli/settings.json` outright, rewriting model selection and `trustedWorkspaces` on launch, so that file is untracked and left in place. Direct Antigravity model selection follows the approved policy in `orchestrate` and requires a successful `agy models` check. OpenCode restores its `cli.json` when missing, so install its tracked symlink while the client is stopped.
+The tracked configs are under [`dotfiles/base`](../dotfiles/base/). Review changes after a harness writes its own config. Claude may rewrite `settings.json`, Codex may append trusted projects to `config.toml`. Antigravity CLI owns `~/.gemini/antigravity-cli/settings.json` outright, rewriting model selection and `trustedWorkspaces` on launch, so that file is untracked and left in place. Direct Antigravity model selection follows the approved policy in `orchestrate` and requires a successful `agy models` check. OpenCode restores its `cli.json` when missing, so install its tracked symlink while the client is stopped.
 
 The configured harnesses allow unrestricted actions. Claude disables sandboxing and uses `bypassPermissions`; Codex sets `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; Muse uses `:unrestricted`; OpenCode has an allow-all permissions rule; Command Code defaults to `yolo`. fx uses `auto` permissions with the Contributor reviewer instead of the default higher-priced reviewer. See the tracked configs for hook and notification details.
 
 `reset-agents` clears Claude, Codex, Muse, and OpenCode state under `$HOME`; pass one harness name to reset only that harness. It keeps dotfiles-managed files and `.credentials.json`, `auth.json`, and `mcp_credentials.json`. It rejects paths outside the resolved home and paths with symlinked components. Run it only when you intend to reset state. See its [implementation](../dotfiles/base/.local/bin/reset-agents) for supported paths.
+
+### Devin free and Fusion modes
+
+`make toggle-devin-free` flips `devin-free` in [`harnesses.json`](../harnesses.json), regenerates the configuration and instructions, and stages its changes. It follows the same preservation and policy-claim checks as the bridge toggle; it does not commit, sync a home, or start a session. Free mode is the committed default. After pulling, use the normal sync workflow and start a fresh Devin session.
+
+| Switch | Coordinator | Native delegation |
+| --- | --- | --- |
+| `devin-free: true` | `swe-2-1-max` | The default explore model and all managed `usr-*` profiles also use SWE-2.1 Max. The general profile inherits the parent. No paid model fallback. |
+| `devin-free: false` | Native `fusion` family selector | Fusion owns its lead/sidekick pairing and coordination; the free-mode subagent override is removed. Native subagents remain enabled. |
+
+Both modes bypass `orchestrate` and `decide` routing. `pi-subagent-bridge` is always banned for Devin, regardless of the global bridge switch. The native `pi-bridge-guard` hook rejects bridge MCP calls and direct or wrapped bridge commands; the bridge runtime also refuses Devin parent sessions identified by `AI_AGENT` or `DEVIN_SESSION_ID`. Managed Devin writer profiles never request bridge lane registration. Devin reads shared AGENTS/skills but imports no other harness's configuration. Its user config and hook are dotfiles-managed links, and existing bypass permissions remain selected.
+
+The managed launcher exports the selected `DEVIN_MODEL`. Free mode clears inherited refusal fallbacks and rejects conflicting model, fallback, config and cloud overrides before starting Devin. These local policy checks are not a provider billing control: an absolute native-launcher path, interactive model changes or custom project profiles can bypass local defaults. Keep free sessions on the pinned model; use the toggle for Fusion. There is no date-based expiry gate.
+
+Fusion's native family selection avoids a fabricated pairing ID; verify the account's available pairings with `devin models list --format json` or `/fusion`. The documented CLI model-family interface was checked against Devin CLI 3000.16.16; local fixture tests do not establish authenticated Fusion availability. See Devin's [Fusion guide](https://docs.devin.ai/cli/fusion), [subagent model precedence](https://docs.devin.ai/cli/subagents#which-model-does-a-subagent-use), and [configuration reference](https://docs.devin.ai/cli/reference/configuration/config-file).
 
 ## Model policy, privacy and attestation
 

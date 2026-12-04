@@ -37,8 +37,8 @@ def load(policy_path: Path, switches_path: Path) -> tuple[list[dict[str, Any]], 
         raise InventoryError("policy snapshot has no capability inventory")
     if not isinstance(switches, dict) or not all(isinstance(value, bool) for value in switches.values()):
         raise InventoryError("harnesses.json must map every harness to a boolean")
-    # This feature switch is not a harness and has no per-harness capability row.
-    switches = {name: enabled for name, enabled in switches.items() if name != "pi-subagent-bridge"}
+    # Feature switches have no per-harness capability rows.
+    switches = {name: enabled for name, enabled in switches.items() if name not in {"pi-subagent-bridge", "devin-free"}}
     capabilities = policy["capabilities"]
     for capability in capabilities:
         if not isinstance(capability, dict):

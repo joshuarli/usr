@@ -47,7 +47,7 @@ class CapabilityTests(unittest.TestCase):
     def test_bridge_feature_switch_is_not_a_harness_capability(self) -> None:
         for enabled in (False, True):
             result = self.run_inventory(self.inventory({"claude": "manual"}),
-                                        {"claude": True, "pi-subagent-bridge": enabled}, "--doctor")
+                                        {"claude": True, "pi-subagent-bridge": enabled, "devin-free": enabled}, "--doctor")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, "")
 

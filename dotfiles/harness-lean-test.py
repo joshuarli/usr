@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHIMS = ROOT / "dotfiles/base/.local/lib/harness-shims"
 NAMES = ("codex", "claude", "cmd", "copilot", "pi", "opencode", "devin", "agy", "fx", "muse", "dsh")
 HARNESS_IDS = ("claude", "codex", "command-code", "pi", "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "muse", "deepseek")
-SWITCH_IDS = (*HARNESS_IDS, "pi-subagent-bridge")
+SWITCH_IDS = (*HARNESS_IDS, "pi-subagent-bridge", "devin-free")
 POLICY_ENV = ("CLAUDE_CODE_ENABLE_CFC", "CMD_DISABLE_NOTICES", "COMMANDCODE_SKIP_UPDATES", "DO_NOT_TRACK")
 HAS_SYSTEM_BASH = Path("/bin/bash").is_file()
 FAKE = """import json, os, sys
@@ -166,6 +166,87 @@ class HarnessLeanTests(unittest.TestCase):
                 self.assertEqual(record["env"]["CLAUDE_CODE_ENABLE_CFC"], "inherited")
                 for key in POLICY_ENV[1:]:
                     self.assertEqual(record["env"][key], "1")
+
+    def test_devin_free_forces_the_native_model_and_clears_inherited_fallbacks(self):
+        self.env.update({"DEVIN_MODEL": "opus", "DEVIN_REFUSAL_FALLBACK": "opus,fusion"})
+        self.env["HARNESS_TEST_ENV_KEYS"] = json.dumps((*POLICY_ENV, "HARNESS_TEST_KEEP", "DEVIN_MODEL", "DEVIN_REFUSAL_FALLBACK"))
+        for args in ((), ("--model", "swe-2-1-max"), ("--model=swe-2-1-max",),
+                     ("acp", "--model", "swe-2-1-max"), ("--continue",),
+                     ("--resume", "session-id"), ("--print", "repair this")):
+            with self.subTest(args=args):
+                record = self.invoke("devin", args)
+                self.assertEqual(record["argv"], list(args))
+                self.assertEqual(record["env"]["DEVIN_MODEL"], "swe-2-1-max")
+                self.assertIsNone(record["env"]["DEVIN_REFUSAL_FALLBACK"])
+
+    def test_devin_free_rejects_paid_and_unpinned_launches_before_the_client(self):
+        for args in (("--model", "opus"), ("--model=fusion",),
+                     ("--model", "opus", "--model", "swe-2-1-max"),
+                     ("--model", "swe-2-1-max", "--model=opus"),
+                     ("acp", "--model", "opus"), ("--cloud",), ("cloud",),
+                     ("--model=swe-2-1-max", "cloud"), ("acp", "--cloud"),
+                     ("--config", "alternate.json"), ("--config=alternate.json",),
+                     ("acp", "--refusal-fallback", "opus"),
+                     ("acp", "--refusal-fallback=swe-2-1-max,opus")):
+            with self.subTest(args=args):
+                result = subprocess.run(["devin", *args], env=self.env, capture_output=True, text=True, timeout=5)
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertIn("Devin free mode", result.stderr)
+                self.assertIn("toggle-devin-free", result.stderr)
+                self.assertFalse(self.capture.exists(), "blocked Devin client was launched")
+
+    def test_devin_launch_parser_preserves_prompt_values_and_option_boundaries(self):
+        for args in (("--", "--model", "opus", "--cloud"),
+                     ("--print", "explain --model opus and --cloud"),
+                     ("--print=--cloud",), ("--print", "cloud"),
+                     ("--prompt-file", "cloud"), ("--prompt-file", "--cloud"),
+                     ("--resume", "cloud"), ("--export", "cloud"),
+                     ("--permission-mode", "--model", "opus"),
+                     ("acp", "--refusal-fallback", "swe-2-1-max"),
+                     ("acp", "--refusal-fallback=swe-2-1-max,swe-2-1-max")):
+            with self.subTest(args=args):
+                self.assertEqual(self.invoke("devin", args)["argv"], list(args))
+
+    def test_devin_free_preserves_help_and_maintenance(self):
+        for args in (("--help",), ("--model=opus", "--help"), ("--help", "--model=opus", "task"), ("--version",),
+                     ("auth", "status"), ("models", "list", "--format", "json"),
+                     ("--config", "alternate.json", "models", "list"),
+                     ("mcp", "list"), ("doctor",), ("update",), ("help", "acp")):
+            with self.subTest(args=args):
+                self.assertEqual(self.invoke("devin", args)["argv"], list(args))
+        self.switches["devin"] = False
+        self.config.write_text(json.dumps(self.switches))
+        for args in (("--help",), ("auth", "status"), ("models", "list")):
+            with self.subTest(disabled=args):
+                self.capture.unlink(missing_ok=True)
+                result = subprocess.run(["devin", *args], env=self.env, capture_output=True, text=True, timeout=5)
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertIn("devin is disabled", result.stderr)
+                self.assertFalse(self.capture.exists())
+
+    def test_devin_fusion_defaults_to_native_family_and_preserves_explicit_choices(self):
+        self.switches["devin-free"] = False
+        self.config.write_text(json.dumps(self.switches))
+        self.env.update({"DEVIN_MODEL": "swe-2-1-max", "DEVIN_REFUSAL_FALLBACK": "opus"})
+        self.env["HARNESS_TEST_ENV_KEYS"] = json.dumps((*POLICY_ENV, "HARNESS_TEST_KEEP", "DEVIN_MODEL", "DEVIN_REFUSAL_FALLBACK"))
+        for args in ((), ("--model", "opus"), ("--model=opus",), ("--config", "alternate.json"),
+                     ("acp", "--refusal-fallback", "opus"), ("--cloud",)):
+            with self.subTest(args=args):
+                record = self.invoke("devin", args)
+                self.assertEqual(record["argv"], list(args))
+                self.assertEqual(record["env"]["DEVIN_MODEL"], "fusion")
+                self.assertEqual(record["env"]["DEVIN_REFUSAL_FALLBACK"], "opus")
+
+    def test_devin_launch_helper_prints_only_the_selected_model(self):
+        for free, model in ((True, "swe-2-1-max"), (False, "fusion")):
+            self.switches["devin-free"] = free
+            self.config.write_text(json.dumps(self.switches))
+            for args in ((), ("--", "--model", "opus"), ("--help",)):
+                with self.subTest(free=free, args=args):
+                    result = subprocess.run(["harness-enabled", "devin", "--launch", *args], env=self.env,
+                                            capture_output=True, text=True, timeout=5)
+                    self.assertEqual((result.returncode, result.stdout, result.stderr), (0, model + "\n", ""))
+        self.assertFalse(self.capture.exists(), "launch checks must never start a client")
 
     def test_missing_upstream_fails_without_path_fallback(self):
         for name in NAMES:

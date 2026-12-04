@@ -32,6 +32,35 @@ test("the bridge switch is independent of native harnesses and Pi providers", ()
   assert.doesNotThrow(() => assertBridgeEnabled({ ...off, "pi-subagent-bridge": true }))
 })
 
+test("Devin parents cannot enter the bridge in either mode or global switch state", () => {
+  const keys = ["AI_AGENT", "DEVIN_SESSION_ID"] as const
+  const previous = keys.map(key => [key, process.env[key]] as const)
+  const parents: { marker: Record<string, string>; banned: boolean }[] = [
+    { marker: { AI_AGENT: "devin_0.0.428_agent" }, banned: true },
+    { marker: { DEVIN_SESSION_ID: "native-devin-session" }, banned: true },
+    { marker: {}, banned: false },
+    { marker: { AI_AGENT: "codex_1.0_agent" }, banned: false },
+  ]
+  try {
+    for (const { marker, banned } of parents) {
+      for (const key of keys) delete process.env[key]
+      Object.assign(process.env, marker)
+      for (const bridge of [false, true]) for (const free of [false, true]) {
+        const switches = { ...HARNESS_SWITCHES, "pi-subagent-bridge": bridge, "devin-free": free }
+        assert.equal(bridgeEnabled(switches), bridge, "policy projections must remain independent of the parent environment")
+        if (banned) assert.throws(() => assertBridgeEnabled(switches), /Devin sessions cannot use pi-subagent-bridge/)
+        else if (bridge) assert.doesNotThrow(() => assertBridgeEnabled(switches))
+        else assert.throws(() => assertBridgeEnabled(switches), /is disabled in harnesses.json/)
+      }
+    }
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+})
+
 test("long-running server source snapshots detect a root switch change", () => {
   const root = mkdtempSync(join(tmpdir(), "usr-harness-source-"))
   const src = join(root, "tools/pi-subagent-bridge/src")

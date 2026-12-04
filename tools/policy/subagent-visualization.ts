@@ -281,7 +281,9 @@ function laneMap(policy: Policy): string {
     }
     switch (id) {
       case "opencode": return { kind: "native", title: "native tier agent", model: policy.opencode.models[tier], effort: policy.opencode.efforts[tier] }
-      case "devin": return { kind: "native", title: policy.devinNative[tier].name, model: policy.devinNative[tier].model, effort: policy.devinNative[tier].effort }
+      case "devin": return policy.devinSession.mode === "fusion"
+        ? { kind: "native", title: "Fusion", detail: "native lead/sidekick; no usr tier routing" }
+        : { kind: "native", title: "native subagent", model: policy.devinSession.model, effort: "max" }
       case "command-code": return { kind: "native", title: policy.commandNative[tier].name, model: policy.commandNative[tier].model, effort: commandEffort(policy, tier), detail: commandEffort(policy, tier) ? undefined : "model default" }
       case "antigravity": {
         const pin = policy.antigravityDirect.tiers[tier]
@@ -337,7 +339,10 @@ function hardRules(policy: Policy): string {
     bridgeEnabled(policy.harnesses) ? "The bridge admits `scout`, `mechanic`, `worker` and `expert`; it has no `god` tier." : "Use native subagents with their configured tier pins. No bridge probes, workers, fallback or lane registration.",
     "Use expert for exceptional architectural decisions and adversarial review, never as a size-based upgrade.",
     ...(policy.harnesses.codex ? ["Codex expert and god assignments always use their explicit native model and reasoning-effort pins. God is Codex-native only and never a bridge tier."] : []),
-    ...(native ? [`Top-level ${native} sessions use named native tier agents; never the bridge.`] : []),
+    ...(native ? [`Top-level ${native} sessions use their native subagents; never the bridge.`] : []),
+    ...(policy.harnesses.devin ? [policy.devinSession.mode === "fusion"
+      ? "Devin Fusion owns lead/sidekick coordination. Skip usr orchestrate and decide; native subagents remain enabled."
+      : "Devin free mode pins the coordinator and all managed native subagents to SWE-2.1 Max. Skip usr orchestrate and decide; no paid fallback."] : []),
     ...(policy.harnesses.opencode ? ["OpenCode tier agents are pinned rather than inherited from the top-level model."] : []),
     ...(policy.harnesses["command-code"] ? ["Command Code uses native `usr-*` agents; HY4-medium worker is an explicit pilot. Children are leaves. Model overrides and unsupported effort can bypass frontmatter pins; verify before dispatch."] : []),
     ...(policy.harnesses.antigravity ? ["Antigravity flash/pro selectors do not enforce exact model IDs or efforts: verify or block. God is a direct main-session mode."] : []),
