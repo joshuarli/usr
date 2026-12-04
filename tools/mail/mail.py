@@ -517,6 +517,23 @@ class MailParser(argparse.ArgumentParser):
         return result
 
 
+def tool_arguments(tool, arguments):
+    """Exactly the advertised inputSchema: known names, required fields present, JSON types matched."""
+    fields = TOOLS[tool]
+    if not isinstance(arguments, dict):
+        raise ValueError('arguments must be an object')
+    unknown = sorted(set(arguments) - set(fields))
+    if unknown:
+        raise ValueError('unknown argument: ' + ', '.join(unknown))
+    missing = sorted(name for name in fields if name != 'ack' and name not in arguments)
+    if missing:
+        raise ValueError('missing argument: ' + ', '.join(missing))
+    for name, value in arguments.items():
+        if not isinstance(value, {'string': str, 'boolean': bool}[fields[name]]):
+            raise ValueError(f'{name} must be a {fields[name]}')
+    return arguments
+
+
 def mcp(client):
     output_lock = threading.Lock()
     stopped = threading.Event()
@@ -558,7 +575,7 @@ def mcp(client):
                     tool = params['name']
                     if tool not in TOOLS:
                         raise ValueError('unknown tool')
-                    value = client.call(tool, **params.get('arguments', {}))
+                    value = client.call(tool, **tool_arguments(tool, params.get('arguments', {})))
                     result = {'content': [{'type': 'text', 'text': json.dumps(value)}]}
                 else:
                     emit({'jsonrpc': '2.0', 'id': request['id'], 'error': {'code': -32601, 'message': 'method not found'}})

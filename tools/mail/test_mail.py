@@ -431,6 +431,41 @@ int main(void) {
         proc.stdout.close()
         proc.stderr.close()
 
+    def test_mcp_rejects_arguments_outside_the_advertised_schema(self):
+        proc = subprocess.Popen([str(MAIL), 'mcp'], env={**self.env, 'AGENT_MAIL_SESSION': 'recipient'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        assert proc.stdin is not None and proc.stdout is not None
+        self.addCleanup(lambda: proc.poll() is None and proc.kill())
+        def call(number, name, arguments):
+            proc.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': number, 'method': 'tools/call', 'params': {'name': name, 'arguments': arguments}}) + '\n')
+            proc.stdin.flush()
+            while True:
+                message = json.loads(proc.stdout.readline())
+                if message.get('id') == number:
+                    return message
+        proc.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': 0, 'method': 'initialize', 'params': {}}) + '\n')
+        proc.stdin.flush()
+        json.loads(proc.stdout.readline())
+        incoming = self.result('ask', 'host/recipient', 'still open')
+        cases = [
+            ('whoami', {'op': 'cancel', 'id': incoming['id']}),
+            ('send', {'to': 'host/sender', 'text': 'spoofed', 'identity': 'host/other'}),
+            ('send', {'to': 5, 'text': 'typed'}),
+            ('send', {'to': 'host/sender'}),
+            ('pending', {'ack': 'yes'}),
+            ('pending', {'ack': 1}),
+            ('reply', {'id': incoming['id'], 'text': None}),
+        ]
+        for number, (name, arguments) in enumerate(cases, 1):
+            with self.subTest(name=name, arguments=arguments):
+                response = call(number, name, arguments)
+                self.assertEqual(response.get('error', {}).get('code'), -32602, response)
+        self.assertEqual([m['text'] for m in self.result('pending', session='sender')], [])
+        self.assertEqual(self.result('pending', session='recipient')[0]['text'], 'still open')
+        self.assertEqual(json.loads(call(99, 'pending', {'ack': False})['result']['content'][0]['text'])[0]['text'], 'still open')
+        proc.stdin.close()
+        proc.wait(timeout=5)
+        proc.stdout.close()
+
 
 if __name__ == '__main__':
     unittest.main()
