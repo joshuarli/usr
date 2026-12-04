@@ -52,11 +52,21 @@ fn fixture_prelude() -> Vec<OsString> {
 }
 
 fn replay_file(bytes: &[u8]) -> std::io::Result<std::fs::File> {
-    let directory = std::env::var_os("TMPDIR").filter(|d| !d.is_empty()).unwrap_or_else(|| "/tmp".into());
+    let configured = std::env::var_os("TMPDIR").filter(|d| !d.is_empty());
+    let mut last = std::io::Error::other("no unique replay file name");
+    for directory in configured.iter().map(std::path::PathBuf::from).chain([std::path::PathBuf::from("/tmp")]) {
+        match replay_file_in(&directory, bytes) {
+            Ok(file) => return Ok(file),
+            Err(error) => last = error,
+        }
+    }
+    Err(last)
+}
+
+fn replay_file_in(directory: &std::path::Path, bytes: &[u8]) -> std::io::Result<std::fs::File> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     for attempt in 0..16u32 {
-        let mut path = std::path::PathBuf::from(&directory);
-        path.push(format!(".usr-hook-{}-{stamp:x}-{attempt}", std::process::id()));
+        let path = directory.join(format!(".usr-hook-{}-{stamp:x}-{attempt}", std::process::id()));
         match std::fs::OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&path) {
             Ok(mut file) => {
                 let _ = std::fs::remove_file(&path);
@@ -73,17 +83,20 @@ fn replay_file(bytes: &[u8]) -> std::io::Result<std::fs::File> {
 
 pub fn run(reference: Reference, input: &mut Input) -> ExitCode {
     let argv = argv(reference);
-    let error = match input.drain().and_then(replay_file) {
-        Ok(file) => {
-            // SAFETY: dup2 on two valid descriptors; the file stays open until exec replaces this process.
-            if unsafe { libc::dup2(file.as_raw_fd(), 0) } < 0 {
-                std::io::Error::last_os_error()
-            } else {
-                unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
-                Command::new(&argv[0]).args(&argv[1..]).exec()
-            }
+    let file = match input.drain().and_then(replay_file) {
+        Ok(file) => file,
+        Err(error) => {
+            eprintln!("usr-hook: cannot replay stdin to {}: {error}", argv[0].to_string_lossy());
+            return ExitCode::from(125);
         }
-        Err(error) => error,
+    };
+    // SAFETY: dup2 on two valid descriptors; the file stays open until exec replaces this process.
+    let error = if unsafe { libc::dup2(file.as_raw_fd(), 0) } < 0 {
+        std::io::Error::last_os_error()
+    } else {
+        // SAFETY: restoring the default disposition before exec has no preconditions.
+        unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
+        Command::new(&argv[0]).args(&argv[1..]).exec()
     };
     eprintln!("usr-hook: cannot run {}: {error}", argv[0].to_string_lossy());
     ExitCode::from(125)

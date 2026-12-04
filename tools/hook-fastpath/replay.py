@@ -865,8 +865,11 @@ def guard_cases() -> list[Case]:
         ("malformed", raw(b"{not json"), allow, True),
         ("non-object", raw(b"[]"), allow, False),
     ]
+    nan = raw(b'{"tool_name": "exec", "tool_input": {"command": "pi-subagent-bridge"}, "x": NaN}')
     return [Case(f"guard/{name}", "guard", "PreToolUse", payload, rule, none, fallback=fallback)
-            for name, payload, rule, fallback in table]
+            for name, payload, rule, fallback in table] + [
+        Case("guard/nan-missing-tmpdir", "guard", "PreToolUse", nan, block, none, fallback=True,
+             env={"TMPDIR": "/nonexistent/tmp"})]
 
 
 def cases() -> list[Case]:
