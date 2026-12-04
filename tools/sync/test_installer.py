@@ -433,7 +433,7 @@ sys.exit(1)
                                     archive.addfile(info, io.BytesIO(data.encode()))
                     target = root / "extract"
                     target.mkdir()
-                    result = inst.extract_zip(archive_path, target) if fmt == "zip" else inst.extract_tar(archive_path, target)
+                    result = inst.extract_archive(archive_path, target)
                     self.assertEqual(result, case == "valid")
                     if case == "valid":
                         self.assertEqual((target / "link").read_text(), "data")
@@ -1357,7 +1357,7 @@ sys.exit(1)
                 target.chmod(0o755)
             return True
         with patch.object(retry, "sha256_file", return_value=installer.NODE_MIRROR_SHA256["darwin-arm64"]), \
-             patch.object(retry, "extract_tar", side_effect=extract):
+             patch.object(retry, "extract_archive", side_effect=extract):
             retry.install_nodejs()
         selected = Path(os.readlink(current))
         self.assertEqual(selected.name, "26.14.0-npm12.2.2-darwin-arm64")
@@ -1379,7 +1379,7 @@ sys.exit(1)
                 target.chmod(0o755)
             return True
         with patch.object(inst, "sha256_file", return_value=installer.NODE_MIRROR_SHA256["darwin-arm64"]), \
-             patch.object(inst, "extract_tar", side_effect=extract), self.assertRaises(SkipInstall) as ctx:
+             patch.object(inst, "extract_archive", side_effect=extract), self.assertRaises(SkipInstall) as ctx:
             inst.install_nodejs()
         self.assertIn("libatomic.so.1", str(ctx.exception))
         self.assertIn("install libatomic1", str(ctx.exception))

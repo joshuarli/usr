@@ -50,7 +50,7 @@ skills-generate: ## Refresh skill invocation adapters
 
 test: ## Run the repository and policy test suites
 	@sh sync check
-	@python3 -I tools/pi/test_release_install.py
+	@sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py
 	@sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py
 	@python3 -I tools/sync/opencode-worker-test.py
 	@sh -n dotfiles/base/.local/bin/pk
@@ -61,7 +61,7 @@ test: ## Run the repository and policy test suites
 	@$(NODE) --test tools/policy/subagent-visualization.test.ts
 	@$(NODE) --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts
 	@python3 -I tools/pi/test_runtime_profiles.py
-	@python3 -I tools/pi/test_offline.py
+	@sh bootstrap/buildlib-run -- -P -s tools/pi/test_offline.py
 
 lint: ## Run repository lint checks
 	@./lint

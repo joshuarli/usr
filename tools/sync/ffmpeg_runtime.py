@@ -13,8 +13,10 @@ import os
 from pathlib import Path
 import re
 import shutil
-import tarfile
+import tempfile
+from collections.abc import Sequence
 
+import buildlib.archive
 import buildlib.elf
 import buildlib.macho
 
@@ -51,48 +53,45 @@ def versioned_file_pattern(library: str, os_name: str) -> re.Pattern[str]:
     return re.compile(rf"^lib/{library}\.so\.(\d+)(?:\.\d+)*$")
 
 
-def plan_members(members: list[tarfile.TarInfo], top: str) -> None:
-    by_name: dict[str, tarfile.TarInfo] = {}
+def plan_members(members: Sequence[buildlib.archive.Member], top: str) -> None:
+    by_name: dict[str, buildlib.archive.Member] = {}
     total = 0
     for member in members:
         name = member.name
-        parts = name.split("/")
-        if name.startswith("/") or "\0" in name or any(part in ("", ".", "..") for part in parts):
-            raise RuntimeArchiveError(f"invalid member path {name!r}")
-        if parts[0] != top:
+        if name.split("/")[0] != top:
             raise RuntimeArchiveError(f"member {name!r} is outside {top}/")
         if name in by_name:
             raise RuntimeArchiveError(f"duplicate member {name!r}")
-        if not (member.isreg() or member.isdir() or member.issym()):
+        if member.kind == "hardlink":
             raise RuntimeArchiveError(f"member {name!r} is neither a file, a directory, nor a symlink")
-        if member.isreg():
-            total += member.size
+        total += member.size
         by_name[name] = member
     if total > MAX_EXTRACTED_BYTES:
         raise RuntimeArchiveError("archive expands beyond the size limit")
-    if top not in by_name and not any(name.startswith(top + "/") for name in by_name):
+    top_member = by_name.get(top)
+    if not by_name or (top_member is not None and top_member.kind != "directory"):
         raise RuntimeArchiveError(f"archive has no {top}/ directory")
     for name in by_name:
         parts = name.split("/")
         for depth in range(1, len(parts)):
             ancestor = by_name.get("/".join(parts[:depth]))
-            if ancestor is not None and not ancestor.isdir():
+            if ancestor is not None and ancestor.kind != "directory":
                 raise RuntimeArchiveError(f"member {name!r} lies below non-directory {ancestor.name!r}")
     for member in by_name.values():
-        if member.issym():
+        if member.kind == "symlink":
             _check_link(member, top, by_name)
 
 
-def _check_link(member: tarfile.TarInfo, top: str, by_name: dict[str, tarfile.TarInfo]) -> None:
+def _check_link(member: buildlib.archive.Member, top: str, by_name: dict[str, buildlib.archive.Member]) -> None:
     relative = member.name[len(top) + 1:]
     parts = relative.split("/")
     if len(parts) != 2 or parts[0] != "lib":
         raise RuntimeArchiveError(f"symlink {member.name!r} is not directly in lib/")
     seen = {member.name}
     current = member
-    while current.issym():
-        target = current.linkname
-        if not target or target in (".", "..") or "/" in target or "\0" in target:
+    while current.kind == "symlink":
+        target = current.link
+        if target in (".", "..") or "/" in target:
             raise RuntimeArchiveError(f"symlink {current.name!r} target {target!r} is not a sibling filename")
         resolved = f"{top}/lib/{target}"
         if resolved in seen:
@@ -102,40 +101,22 @@ def _check_link(member: tarfile.TarInfo, top: str, by_name: dict[str, tarfile.Ta
         if nxt is None:
             raise RuntimeArchiveError(f"symlink {current.name!r} is dangling")
         current = nxt
-    if not current.isreg():
+    if current.kind != "file":
         raise RuntimeArchiveError(f"symlink {member.name!r} does not resolve to a regular file")
 
 
 def extract(archive_path: Path, top: str, target: Path) -> None:
+    scratch = Path(tempfile.mkdtemp(prefix=".unpack-", dir=target.parent))
     try:
-        with tarfile.open(archive_path, "r:*") as archive:
-            members = archive.getmembers()
-            plan_members(members, top)
-            links: list[tuple[Path, str]] = []
-            for member in members:
-                if member.name == top:
-                    continue
-                destination = target / member.name[len(top) + 1:]
-                if member.isdir():
-                    destination.mkdir(parents=True, exist_ok=True)
-                elif member.issym():
-                    links.append((destination, member.linkname))
-                else:
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    executable = bool(member.mode & 0o111)
-                    descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                                         0o755 if executable else 0o644)
-                    with os.fdopen(descriptor, "wb") as out:
-                        source = archive.extractfile(member)
-                        if source is None:
-                            raise RuntimeArchiveError(f"cannot read member {member.name!r}")
-                        shutil.copyfileobj(source, out)
-                    destination.chmod(0o755 if executable else 0o644)
-            for destination, linkname in links:
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                os.symlink(linkname, destination)
-    except (tarfile.TarError, OSError) as exc:
+        buildlib.archive.extract(archive_path, scratch, accept=lambda members: plan_members(members, top))
+        for child in (scratch / top).iterdir():
+            os.replace(child, target / child.name)
+    except buildlib.archive.ArchiveError as exc:
+        raise RuntimeArchiveError(str(exc)) from exc
+    except OSError as exc:
         raise RuntimeArchiveError(f"cannot extract: {exc}") from exc
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def library_identity(path: Path, os_name: str) -> str:

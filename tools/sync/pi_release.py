@@ -6,9 +6,9 @@ import fcntl
 import json
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
 import re
 import shutil
-import tarfile
 import tempfile
 from uuid import uuid4
 from typing import TYPE_CHECKING, TypedDict, cast
@@ -17,7 +17,10 @@ import urllib.parse
 import urllib.request
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from typing import TypeGuard
+
+    import buildlib.archive
 
 import pi_offline
 
@@ -175,29 +178,20 @@ def acquire(pin: Pin, target: str, cache: Path) -> Path:
     return archive
 
 
-def safe_members(archive: tarfile.TarFile) -> list[tarfile.TarInfo]:
-    members = archive.getmembers()
-    names: dict[str, tarfile.TarInfo] = {}
+def check_layout(members: Sequence[buildlib.archive.Member]) -> None:
+    names: dict[str, buildlib.archive.Member] = {}
     for member in members:
-        path = PurePosixPath(member.name)
-        if (path.is_absolute() or ".." in path.parts or not path.parts
-                or member.name.rstrip("/") != path.as_posix()
-                or path.parts[0] != "node_modules" or member.name in names
-                or not (member.isdir() or member.isfile() or member.issym())):
+        if member.name.split("/")[0] != "node_modules" or member.name in names or member.kind == "hardlink":
             raise pi_offline.OfflinePiError(f"unsafe Pi release archive member: {member.name}")
-        member.mode &= 0o777
-        names[member.name.rstrip("/")] = member
+        names[member.name] = member
     for name, member in names.items():
-        if any(str(parent) in names and not names[str(parent)].isdir()
+        if any(str(parent) in names and names[str(parent)].kind != "directory"
                for parent in PurePosixPath(name).parents):
             raise pi_offline.OfflinePiError(f"Pi archive traverses a link: {name}")
-        if member.issym():
-            import posixpath
-            destination = posixpath.normpath(posixpath.join(posixpath.dirname(name), member.linkname))
-            resolved = names.get(destination)
-            if member.linkname.startswith("/") or resolved is None or not resolved.isfile():
+        if member.kind == "symlink":
+            resolved = names.get(posixpath.normpath(posixpath.join(posixpath.dirname(name), member.link)))
+            if resolved is None or resolved.kind != "file":
                 raise pi_offline.OfflinePiError(f"unsafe or chained Pi archive link: {name}")
-    return members
 
 
 def inventory(root: Path) -> dict[str, dict[str, str | int]]:
@@ -313,12 +307,12 @@ def install(prefix: Path, pin: Pin, target: str, cache: Path) -> Path:
         with tempfile.TemporaryDirectory(prefix=".stage-", dir=releases) as temporary:
             stage = Path(temporary) / "runtime"
             stage.mkdir()
-            with tarfile.open(archive, "r:xz") as stream:
-                members = safe_members(stream)
-                if hasattr(tarfile, "data_filter"):
-                    stream.extractall(stage, members, filter="data")
-                else:
-                    stream.extractall(stage, members)
+            import buildlib.archive  # the Pi and Claude workers import this module on the host python3
+
+            try:
+                buildlib.archive.extract(archive, stage, accept=check_layout)
+            except buildlib.archive.ArchiveError as error:
+                raise pi_offline.OfflinePiError(f"unsafe Pi release archive: {error}") from error
             if not pi_offline.version_matches(stage, pin["profile"]):
                 raise pi_offline.OfflinePiError("Pi release missing required runtime packages")
             (stage / "bin").mkdir()

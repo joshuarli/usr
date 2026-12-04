@@ -34,6 +34,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 import zipfile
 
+import buildlib.archive
 import buildlib.locks
 import buildlib.tools
 
@@ -566,49 +567,8 @@ class Installer:
     def zip_member(self, path: Path, member: str) -> bytes | None:
         return ctrs_release.zip_member(path, member)
 
-    @staticmethod
-    def archive_destination_safe(target: Path, name: str, link: str = "", *, hardlink: bool = False) -> bool:
-        root = Path(target).resolve()
-        destination = root / name
-        if any(part.is_symlink() for part in (destination, *destination.parents) if part != root and root in part.parents):
-            return False
-        if link:
-            if Path(link).is_absolute():
-                return False
-            resolved = ((root if hardlink else destination.parent) / link).resolve()
-            if resolved != root and root not in resolved.parents:
-                return False
-        return True
-
     def archive_member(self, path: Path, asset: str, member: str) -> bytes | None:
         return self.tar_member(path, member) if asset.endswith(".tar.xz") else self.zip_member(path, member)
-
-    def extract_zip(self, path: Path, target: Path) -> bool:
-        names = self.zip_names(path)
-        if names is None or self.archive_paths_bad(names):
-            return False
-        try:
-            with zipfile.ZipFile(path) as archive:
-                for info in archive.infolist():
-                    dest_path = Path(target) / info.filename
-                    mode = (info.external_attr >> 16) & 0o7777
-                    is_link = (info.external_attr >> 16) & 0o170000 == 0o120000
-                    link = archive.read(info).decode() if is_link else ""
-                    if not self.archive_destination_safe(target, info.filename, link):
-                        return False
-                    if info.is_dir():
-                        dest_path.mkdir(parents=True, exist_ok=True)
-                        continue
-                    dest_path.parent.mkdir(parents=True, exist_ok=True)
-                    if is_link:
-                        dest_path.symlink_to(link)
-                        continue
-                    dest_path.write_bytes(archive.read(info.filename))
-                    if mode:
-                        dest_path.chmod(mode)
-        except (zipfile.BadZipFile, OSError, RuntimeError, UnicodeError, ValueError):
-            return False
-        return True
 
     def tar_names(self, path: Path) -> list[str] | None:
         try:
@@ -632,24 +592,11 @@ class Installer:
         except (tarfile.TarError, OSError):
             return None
 
-    def extract_tar(self, path: Path, target: Path, *, strip: int = 0) -> bool:
-        names = self.tar_names(path)
-        if names is None or self.archive_paths_bad(names):
-            return False
+    @staticmethod
+    def extract_archive(path: Path, target: Path, *, strip: int = 0) -> bool:
         try:
-            with tarfile.open(path, "r:*") as archive:
-                for member in archive:
-                    if not self.archive_destination_safe(target, member.name,
-                                                         member.linkname if member.issym() or member.islnk() else "",
-                                                         hardlink=member.islnk()):
-                        return False
-                    if not (member.isfile() or member.isdir() or member.issym() or member.islnk()):
-                        return False
-                    if hasattr(tarfile, "data_filter"):
-                        archive.extract(member, target, filter="data")
-                    else:
-                        archive.extract(member, target)
-        except (tarfile.TarError, OSError):
+            buildlib.archive.extract(path, target)
+        except (buildlib.archive.ArchiveError, OSError):
             return False
         if strip:
             staged = Path(target)
@@ -1356,7 +1303,7 @@ class Installer:
         self.own_missing_dirs(root)
         root.mkdir(parents=True, exist_ok=True)
         staged_bundle = self.stage_dir(root, f".{tool}.")
-        if not self.extract_tar(archive_path, staged_bundle, strip=int(bool(strip_top))):
+        if not self.extract_archive(archive_path, staged_bundle, strip=int(bool(strip_top))):
             archive_path.unlink(missing_ok=True)
             shutil.rmtree(staged_bundle, ignore_errors=True)
             self.skip(tool, "archive could not be extracted")
@@ -1706,7 +1653,7 @@ class Installer:
             if self.sha256_file(archive) != expected:
                 self.skip("pnpm", f"{asset} checksum mismatch")
             unpacked = staged / "payload"
-            if not self.extract_tar(archive, unpacked):
+            if not self.extract_archive(archive, unpacked):
                 self.skip("pnpm", f"{asset} could not be extracted")
             archive.unlink()
             staged_binary = unpacked / "pnpm"
@@ -1986,7 +1933,7 @@ class Installer:
             payload = staged / "payload"
             payload.mkdir(mode=0o700)
             (payload / "bin").mkdir(mode=0o700)
-            if not self.extract_tar(archive, payload / "bin"):
+            if not self.extract_archive(archive, payload / "bin"):
                 self.skip("agent-desktop", f"{asset} could not be extracted")
             # Keep upstream code signatures intact. The helper rejects writable,
             # symlinked, or hardlinked files; both members stay real siblings.
@@ -2382,7 +2329,7 @@ class Installer:
                 if self.sha256_file(archive_path) != sha256:
                     archive_path.unlink(missing_ok=True)
                     self.skip("nodejs", f"{asset} checksum mismatch")
-                if not self.extract_tar(archive_path, staged_bundle):
+                if not self.extract_archive(archive_path, staged_bundle):
                     archive_path.unlink(missing_ok=True)
                     self.skip("nodejs", f"{asset} could not be extracted")
                 archive_path.unlink(missing_ok=True)
@@ -2581,7 +2528,7 @@ class Installer:
             archive_path.unlink(missing_ok=True)
             self.skip("codex", f"{asset} contains an invalid path")
         staged = self.stage_dir(releases, ".codex.")
-        if not self.extract_tar(archive_path, staged):
+        if not self.extract_archive(archive_path, staged):
             archive_path.unlink(missing_ok=True)
             self.skip("codex", f"{asset} could not be extracted")
         archive_path.unlink(missing_ok=True)
@@ -2664,7 +2611,7 @@ class Installer:
             self.own_missing_dirs(versions)
             versions.mkdir(parents=True, exist_ok=True)
             staged = self.stage_dir(versions, f".{version}.")
-            if not self.extract_tar(archive_path, staged) or not (staged / "bin/devin").is_file():
+            if not self.extract_archive(archive_path, staged) or not (staged / "bin/devin").is_file():
                 archive_path.unlink(missing_ok=True)
                 shutil.rmtree(staged, ignore_errors=True)
                 self.skip("devin", "release archive could not be extracted")
@@ -2822,7 +2769,7 @@ class Installer:
             archive_path.unlink(missing_ok=True)
             self.skip(tool, f"{asset} contains an invalid path")
         staged = self.stage_dir(releases, f".{tool}.")
-        if not (self.extract_tar(archive_path, staged) if tarball else self.extract_zip(archive_path, staged)):
+        if not self.extract_archive(archive_path, staged):
             archive_path.unlink(missing_ok=True)
             shutil.rmtree(staged, ignore_errors=True)
             self.skip(tool, f"{asset} could not be extracted")
@@ -3646,22 +3593,21 @@ class Installer:
         pinned_before = self.ffmpeg_pinned_tags(self.ffmpeg_home / "pins/player")
         try:
             if self.os_name == "darwin":
-                self.install_player_app(archive_path, asset_name, tag, record)
+                self.install_player_app(archive_path, tag, record)
             else:
                 self.install_player_tarball(archive_path, asset_name, tag, record, expected)
         except SkipInstall:
             self.write_ffmpeg_pin("player", pinned_before)
             raise
 
-    def install_player_app(self, archive_path: Path, asset_name: str, tag: str, record: str) -> None:
+    def install_player_app(self, archive_path: Path, tag: str, record: str) -> None:
         launcher = self.dest / "player"
         launcher_target = os.readlink(launcher) if launcher.is_symlink() else ""
         self.own_missing_dirs(self.player_apps)
         self.player_apps.mkdir(parents=True, exist_ok=True)
         staged = self.stage_dir(self.player_apps, ".player.")
         try:
-            extract = self.extract_tar if asset_name.endswith(".tar.xz") else self.extract_zip
-            if not extract(archive_path, staged):
+            if not self.extract_archive(archive_path, staged):
                 self.skip("player", "release archive is invalid")
             app = staged / "Player.app"
             executable = app / "Contents/MacOS/player"

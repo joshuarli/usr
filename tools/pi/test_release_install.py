@@ -117,6 +117,22 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(pi_offline.OfflinePiError, "not installed"):
                 pi_release.link_bridge(project, self.prefix, self.root / "legacy")
 
+    def test_install_refuses_archives_outside_the_release_layout(self):
+        cases = {
+            "unsafe Pi release archive member: etc/evil": {"etc/evil": b"x"},
+            "unsafe or chained Pi archive link: node_modules/l2": {
+                "node_modules/a": b"x", "node_modules/l1": ("a",), "node_modules/l2": ("l1",)},
+            "unsafe or chained Pi archive link: node_modules/gone": {"node_modules/gone": ("missing",)},
+            "Pi archive traverses a link: node_modules/d/f": {
+                "node_modules/t": b"x", "node_modules/d": ("t",), "node_modules/d/f": b"y"},
+            "unsafe Pi release archive: archive link escapes the root": {"node_modules/up": ("../../outside",)},
+        }
+        for message, extra in cases.items():
+            with self.subTest(message):
+                with self.assertRaisesRegex(pi_offline.OfflinePiError, message):
+                    self.install(self.publish(extra))
+                self.assertFalse(any((self.prefix / "releases").iterdir()))
+
     def test_install_noop_without_fetch_and_verified_cache_reuse(self):
         runtime = self.install()
         self.assertTrue((runtime / "bin/pi").is_file())
@@ -133,10 +149,10 @@ class ReleaseTests(unittest.TestCase):
         shutil.copyfile(self.assets / entry["archive"], self.cache / (entry["sha256"] + ".tar.xz"))
         with patch.object(pi_release, "fetch", side_effect=AssertionError("network access")):
             runtime = self.install()
-            other = {**self.pin, "targets": {**self.pin["targets"], "linux-x64": {
+            other: pi_release.Pin = {**self.pin, "targets": {**self.pin["targets"], "linux-x64": {
                 "archive": "pi-full-1.5.0-x86_64-unknown-linux-musl.tar.xz",
                 "sha256": "b" * 64, "bytes": 1}}}
-            metadata = {**other, "release_url": "https://example.org/releases",
+            metadata: pi_release.Pin = {**other, "release_url": "https://example.org/releases",
                         "builder_revision": "c" * 40, "provenance_sha256": "d" * 64}
             for pin in (other, metadata):
                 self.assertEqual(self.install(pin), runtime)
@@ -273,7 +289,7 @@ def crash(source, destination):
 os.replace = crash
 pi_release.install(Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text()), 'darwin-arm64', Path(sys.argv[4]))
 """
-        result = subprocess.run([sys.executable, "-I", "-c", code,
+        result = subprocess.run([sys.executable, "-P", "-s", "-c", code,
                                  str(Path(pi_release.__file__).parent), str(self.prefix),
                                  str(pin_file), str(self.cache)], timeout=15, check=False)
         self.assertEqual(result.returncode, 87)
