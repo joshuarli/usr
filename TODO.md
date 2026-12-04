@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 171
+Next: 172
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -352,6 +352,15 @@ Next: 171
 - **Fix with:** none
 - **Effort:** L
 
+### USR-145 · P3 · Real Muse host bootstrap test fails in its disposable home
+
+- **Area:** Tests · Pi runtime
+- **Where:** tools/pi/test_offline.py:148
+- **Problem:** On a host where Muse is installed through the harness shim, the scoped-workspace test fails instead of skipping: the shim at ~/.local/lib/harness-shims/muse runs .local/bin/harness-enabled from the disposable HOME, which the fixture does not provide ("Muse executable unavailable in disposable environment ... harness-enabled: No such file or directory"). The failure reproduces on origin/main before the buildlib 0.10.0 adoption, so `sync check` stays red for pi-offline on this Mac and the Muse host path is still unverified.
+- **Recommendation:** Make the fixture provide harness-enabled, or resolve the real Muse executable past the shim, then run the test against the installed Muse and investigate any remaining failure.
+- **Fix with:** none
+- **Effort:** S
+
 ### USR-149 · P3 · standards hook is unverified against live Codex apply_patch events
 
 - **Area:** Agent setup
@@ -413,6 +422,15 @@ Next: 171
 - **Problem:** Repeated `sh sync apply` runs on a converged Mac report about 40 'applied' tool tasks (ctrs, gh, rg, ...) while the installer prints that each is current and `sync plan` shows them up to date. A real install cannot be told from a no-op in the per-host summary, which hides what a fleet apply actually changed.
 - **Recommendation:** Have the installer report whether it changed the tool (state file or exit status) and label unchanged tool tasks current.
 - **Fix with:** main.py tool task status
+- **Effort:** S
+
+### USR-171 · P3 · buildlib 0.10.0 release PR is unmerged and v0.10.0 is untagged
+
+- **Area:** Sync · buildlib integration
+- **Where:** docs/sync.md:167; https://github.com/laputa-systems/buildlib/pull/79
+- **Problem:** usr pins the published buildlib 0.10.0 wheel (SHA-256 9265054b…), but buildlib PR 79, which bumps buildlib to 0.10.0 and pins that wheel in its own bootstrap, was not merged and v0.10.0 was not tagged. buildlib main still reports 0.9.0, and the docs/sync.md link to the v0.10.0 bootstrap docs is dead until the tag exists.
+- **Recommendation:** Once PR 79 CI is green, merge it with a merge commit and push an annotated v0.10.0 tag on the merge commit, as for v0.8.0. Then retire the build/release-0.10.0 worktree in ~/repos/laputa-systems/buildlib/.work/wt.
+- **Fix with:** none
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
@@ -531,15 +549,6 @@ Next: 171
 - **Recommendation:** Recheck current findings and trace consumers before removing confirmed dead code; retain dynamic entry points.
 - **Fix with:** dead-code-archaeology
 - **Effort:** L
-
-### USR-145 · P4 · Qualify the installed Muse host bootstrap
-
-- **Area:** Tests · Pi runtime
-- **Where:** tools/pi/test_offline.py:183
-- **Problem:** The real Muse host bootstrap test skips when the separately installed executable is unavailable, leaving that host path unverified.
-- **Recommendation:** Run the existing scoped-workspace test with an installed Muse executable and investigate any failure.
-- **Fix with:** none
-- **Effort:** S
 
 ### USR-146 · P4 · Measure test coverage and repeatability
 
