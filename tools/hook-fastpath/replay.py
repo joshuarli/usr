@@ -131,6 +131,12 @@ def as_object(value: object, what: str) -> dict[str, object]:
     return {str(key): item for key, item in value.items()}
 
 
+def objects(value: object, what: str) -> list[dict[str, object]]:
+    if not isinstance(value, list):
+        raise Invalid(f"{what} is not a list")
+    return [as_object(item, what) for item in value]
+
+
 def hook_groups(harness: str, hooks: object) -> list[Registration]:
     found = []
     for event, groups in as_object(hooks, f"{harness} hooks").items():
@@ -183,8 +189,8 @@ def codex_trust_hashes() -> dict[str, str]:
     for event, groups in hooks.items():
         if event == "state" or not isinstance(groups, list):
             continue
-        for g, group in enumerate(groups):
-            for i, hook in enumerate(group.get("hooks", [])):
+        for g, group in enumerate(objects(groups, f"codex hooks.{event}")):
+            for i, hook in enumerate(objects(group.get("hooks"), f"codex hooks.{event} group")):
                 found[f"{snake(event)}:{g}:{i}"] = codex_trust_hash(event, group, hook)
     return found
 
@@ -1064,6 +1070,7 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = (), 
     failures: list[Failure] = []
     selected = [c for c in cases() if not components or c.component in components]
     variants: tuple[Variant, ...] = NATIVE_VARIANTS if components else ("reference",)
+    rows: list[HarnessHooks] = []
     try:
         rows = inventory()
         drift = codex_trust_drift()
@@ -1072,7 +1079,6 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = (), 
         for component in components:
             cut_over(component)
     except Invalid as error:
-        rows = rows if "rows" in locals() else []
         failures.append(Failure("inventory", str(error)))
     covered = {c.component for c in cases()}
     for row in rows:

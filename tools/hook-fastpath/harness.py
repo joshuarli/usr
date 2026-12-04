@@ -34,7 +34,7 @@ class Model:
     requests: list[dict[str, object]] = field(default_factory=list)
 
     def reply(self, body: dict[str, object]) -> tuple[list[dict[str, object]], str]:
-        turns = sum(1 for m in body.get("messages", []) if isinstance(m, dict) and m.get("role") == "assistant")
+        turns = sum(1 for m in replay.objects(body.get("messages"), "messages") if m.get("role") == "assistant")
         if turns == 0:
             return [{"type": "tool_use", "id": "toolu_bash", "name": "Bash",
                      "input": {"command": "printf journey", "description": "print"}}], "tool_use"
@@ -112,8 +112,8 @@ class CodexModel:
     requests: list[dict[str, object]] = field(default_factory=list)
 
     def reply(self, body: dict[str, object]) -> dict[str, object]:
-        calls = sum(1 for item in body.get("input", []) if isinstance(item, dict)
-                    and item.get("type") in ("function_call_output", "custom_tool_call_output"))
+        calls = sum(1 for item in replay.objects(body.get("input"), "input")
+                    if item.get("type") in ("function_call_output", "custom_tool_call_output"))
         if calls == 0:
             return {"type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "exec_command",
                     "arguments": json.dumps({"cmd": "printf journey"})}
@@ -167,19 +167,19 @@ def codex_config(path: str, port: int) -> str:
              "request_max_retries = 0", "stream_max_retries = 0", ""]
     trust = []
     for event, groups in hooks.items():
-        if event == "state" or not isinstance(groups, list):
+        if event == "state":
             continue
         kept = 0
-        for group in groups:
-            entries = [h for h in group["hooks"] if replay.classify(h["command"], event) != "session"]
+        for group in replay.objects(groups, f"hooks.{event}"):
+            entries = [h for h in replay.objects(group.get("hooks"), f"hooks.{event} group") if replay.classify(str(h["command"]), event) != "session"]
             if not entries:
                 continue
             lines.append(f"[[hooks.{event}]]")
             if "matcher" in group:
                 lines.append(f"matcher = {json.dumps(group['matcher'])}")
             for index, hook in enumerate(entries):
-                if replay.classify(hook["command"], event) == "disk":
-                    hook = {**hook, "command": replay.counters_command(hook["command"])}
+                if replay.classify(str(hook["command"]), event) == "disk":
+                    hook = {**hook, "command": replay.counters_command(str(hook["command"]))}
                 lines.append(f"[[hooks.{event}.hooks]]")
                 lines.extend(f"{key} = {json.dumps(value)}" for key, value in hook.items())
                 digest = replay.codex_trust_hash(event, group, hook)
@@ -189,15 +189,15 @@ def codex_config(path: str, port: int) -> str:
     return "\n".join(lines + trust) + "\n"
 
 
-def tool_call_hooks(settings: dict[str, object]) -> dict[str, object]:
+def tool_call_hooks(settings: dict[str, object]) -> dict[str, list[object]]:
     """The production hook groups the campaign owns; session hooks (worktrees, instructions) are out of scope."""
     kept: dict[str, list[object]] = {}
     for event, groups in replay.as_object(settings.get("hooks"), "claude hooks").items():
-        assert isinstance(groups, list)
-        for group in groups:
-            hooks = [{**h, "command": replay.counters_command(h["command"])}
-                     if replay.classify(h["command"], event) == "disk" else h
-                     for h in group["hooks"] if replay.classify(h["command"], event) != "session"]
+        for group in replay.objects(groups, f"claude hooks.{event}"):
+            hooks = [{**h, "command": replay.counters_command(str(h["command"]))}
+                     if replay.classify(str(h["command"]), event) == "disk" else h
+                     for h in replay.objects(group.get("hooks"), f"claude hooks.{event} group")
+                     if replay.classify(str(h["command"]), event) != "session"]
             if hooks:
                 kept.setdefault(event, []).append({**group, "hooks": hooks})
     return kept
