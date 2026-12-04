@@ -44,6 +44,7 @@ HEALTHY = THRESHOLD
 GUARD_REASON = "Devin sessions delegate only through native run_subagent subagents; pi-subagent-bridge is banned by policy."
 MAIL_HOST = "fixture"
 HOOK_TIMEOUT = 30
+NATIVE_CRATE = os.path.join(ROOT, "tools/usr-hook")
 LINKS = {
     ".local/bin/agent-disk-pressure": "dotfiles/base/.local/bin/agent-disk-pressure",
     ".local/bin/standards": "dotfiles/base/.local/bin/standards",
@@ -73,12 +74,29 @@ class Registration:
     component: str
 
 
-TOOL_CALL_COMPONENTS = (
-    ("disk", re.compile(r'^python3 -I -S "\$HOME/\.local/bin/agent-disk-pressure" hook$')),
-    ("standards", re.compile(r'^python3 -I -S "\$HOME/\.local/bin/standards" hook$')),
-    ("mail", re.compile(r"^agent-mail hook (PostToolUse|UserPromptSubmit|Stop)$")),
-    ("guard", re.compile(r'^python3 "\$HOME/\.config/devin/hooks/pi-bridge-guard\.py"$')),
-)
+REFERENCE_COMMANDS = {
+    "disk": 'python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook',
+    "standards": 'python3 -I -S "$HOME/.local/bin/standards" hook',
+    "guard": 'python3 "$HOME/.config/devin/hooks/pi-bridge-guard.py"',
+}
+MAIL_EVENTS = ("PostToolUse", "UserPromptSubmit", "Stop")
+COMPONENTS = ("disk", "standards", "mail", "guard")
+
+
+def reference_command(component: str, event: str) -> str:
+    """The Python hook command each harness registered before the native fast path."""
+    return f"agent-mail hook {event}" if component == "mail" else REFERENCE_COMMANDS[component]
+
+
+def native_command(component: str, event: str) -> str:
+    """The production hook command: usr-hook when installed and executable, else the reference.
+
+    126 and 127 mean the binary could not start, so stdin is unread and the reference runs instead.
+    """
+    args = f"mail {event}" if component == "mail" else component
+    return (f'h="$HOME/.local/bin/usr-hook"; if [ -x "$h" ]; then "$h" {args}; s=$?; '
+            f'case $s in 126|127) ;; *) exit "$s" ;; esac; fi; exec {reference_command(component, event)}')
+
 SESSION_HOOKS = {
     "worktree-create", "worktree-remove",
     'python3 -I -S "$HOME/.local/bin/agent-instructions.py" claude',
@@ -89,8 +107,9 @@ SESSION_EVENTS = {"SessionStart", "SubagentStart", "WorktreeCreate", "WorktreeRe
 
 
 def classify(command: str, event: str) -> str:
-    for component, pattern in TOOL_CALL_COMPONENTS:
-        if pattern.match(command):
+    for component in COMPONENTS:
+        events = MAIL_EVENTS if component == "mail" else (event,)
+        if any(command in (reference_command(component, e), native_command(component, e)) for e in events if e == event):
             return component
     if command in SESSION_HOOKS and event in SESSION_EVENTS:
         return "session"
@@ -177,6 +196,29 @@ def production_command(component: str, event: str) -> str:
         if registration.component == component and (component != "mail" or registration.event == event):
             return registration.command
     raise Invalid(f"no production registration for {component} on {event}")
+
+
+def cut_over(component: str) -> list[Registration]:
+    """Every registration of the component, each of which must already run the native command."""
+    found = [r for row in inventory() for r in row.registrations if r.component == component]
+    stale = [f"{r.harness} {r.event}" for r in found if r.command != native_command(component, r.event)]
+    if not found or stale:
+        raise Invalid(f"{component} is not cut over to usr-hook: {', '.join(stale) or 'no registrations'}")
+    return found
+
+
+Variant = Literal["reference", "native", "missing-binary", "corrupt-binary"]
+
+
+def build_native(fixture: bool) -> str:
+    """Release-build usr-hook; fixture builds read controlled statvfs counters from the environment."""
+    target = os.path.join(WORK, "target-fixture" if fixture else "target")
+    command = ["cargo", "build", "--quiet", "--release", "--locked", "--manifest-path", os.path.join(NATIVE_CRATE, "Cargo.toml")]
+    result = subprocess.run(command + (["--features", "fixture"] if fixture else []),
+                            env={**os.environ, "CARGO_TARGET_DIR": target}, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise Invalid("usr-hook build failed:\n" + result.stderr[-4000:])
+    return os.path.join(target, "release/usr-hook")
 
 
 def counters_command(command: str) -> str:
@@ -300,7 +342,7 @@ def minimal_env(home: str) -> dict[str, str]:
 class World:
     """One scratch home with the hook entry points linked as sync links them."""
 
-    def __init__(self, root: str, hub: Hub | None) -> None:
+    def __init__(self, root: str, hub: Hub | None, native: str | None = None) -> None:
         self.root = root
         self.home = os.path.join(root, "home")
         self.repo = os.path.join(root, "repo")
@@ -312,6 +354,29 @@ class World:
         os.makedirs(os.path.join(self.home, "tmp"))
         os.makedirs(os.path.join(self.repo, ".git"))
         self.env = minimal_env(self.home)
+        self.python_log = os.path.join(root, "python-spawns.log")
+        if native:
+            os.symlink(native, os.path.join(self.home, ".local/bin/usr-hook"))
+            self.count_python()
+
+    def count_python(self) -> None:
+        """Put a python3 first on PATH that records each start, so native paths can prove they spawn none."""
+        real = shutil.which("python3")
+        if not real:
+            raise Invalid("python3 is not on PATH")
+        shim = os.path.join(self.root, "shim")
+        os.makedirs(shim)
+        with open(os.path.join(shim, "python3"), "w", encoding="utf-8") as stream:
+            stream.write(f'#!/bin/sh\necho x >> "{self.python_log}"\nexec "{real}" "$@"\n')
+        os.chmod(os.path.join(shim, "python3"), 0o755)
+        self.env["PATH"] = shim + os.pathsep + self.env["PATH"]
+
+    def python_spawns(self) -> int:
+        try:
+            with open(self.python_log, encoding="utf-8") as stream:
+                return len(stream.read().splitlines())
+        except FileNotFoundError:
+            return 0
 
     def enroll(self, url: str | None = None) -> None:
         assert self.hub is not None
@@ -464,9 +529,13 @@ class Case:
     env: dict[str, str] = field(default_factory=dict)
     mailbox: Literal["none", "hub", "unreachable"] = "none"
     session: str = ""
+    fallback: bool = False
 
-    def command(self) -> str:
-        command = production_command(self.component, self.event)
+    def command(self, variant: Variant = "reference") -> str:
+        if variant == "reference":
+            command = reference_command(self.component, self.event)
+        else:
+            command = production_command(self.component, self.event)
         return counters_command(command) if self.available is not None else command
 
     def environment(self, world: World) -> dict[str, str]:
@@ -550,7 +619,13 @@ def disk_cases() -> list[Case]:
              available=LOW, env={"USR_SCOPED_WORKER": "1"}),
         Case("disk/subagent", "disk", "PostToolUse", event("PostToolUse", agent_id="a1", **tool), silent, none, available=LOW),
         Case("disk/unknown-event", "disk", "PostToolUse", event("Stop"), silent, none, available=LOW),
-        Case("disk/malformed", "disk", "PostToolUse", raw(b"{not json"), silent, none, available=LOW),
+        Case("disk/malformed", "disk", "PostToolUse", raw(b"{not json"), silent, none, available=LOW, fallback=True),
+        Case("disk/nan-low", "disk", "PostToolUse", raw(b'{"hook_event_name": "PostToolUse", "x": NaN}'), notice, claimed,
+             notice_claimed(True), available=LOW, fallback=True),
+        Case("disk/agent-id-empty", "disk", "PostToolUse", event("PostToolUse", agent_id="", **tool), notice, claimed,
+             notice_claimed(True), available=LOW),
+        Case("disk/bom-claim", "disk", "PostToolUse", event("PostToolUse", **tool), silent, claimed, notice_claimed(False),
+             setup=write_notice("\ufeff" + json.dumps({"version": 1, "notified_at": time.time()})), available=LOW, fallback=True),
         Case("disk/oversized", "disk", "PostToolUse",
              raw(json.dumps({"hook_event_name": "PostToolUse", "pad": "x" * (1 << 20)}).encode()), silent, none, available=LOW),
     ]
@@ -725,8 +800,8 @@ def scratch_root() -> Generator[str, None, None]:
         shutil.rmtree(root, ignore_errors=True)
 
 
-def prepare(case: Case, root: str, hub: Hub) -> World:
-    world = World(os.path.join(root, case.name.replace("/", "-")), hub)
+def prepare(case: Case, root: str, hub: Hub, native: str | None = None, label: str = "") -> World:
+    world = World(os.path.join(root, case.name.replace("/", "-") + label), hub, native)
     if case.mailbox != "none":
         world.enroll(f"http://127.0.0.1:{free_port()}" if case.mailbox == "unreachable" else None)
     if case.setup:
@@ -749,15 +824,33 @@ def judge(case: Case, world: World, result: Outcome, before: dict[str, bytes], a
         raise Invalid(f"{requests} hub requests, expected {case.requests}")
 
 
-def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None) -> Outcome:
-    world = prepare(case, root, hub)
-    command = case.command()
+CORRUPT = b"\x7fELF\x02\x01\x01\x00truncated"
+
+
+def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: Variant = "reference",
+             native: str | None = None) -> Outcome:
+    if variant == "corrupt-binary":
+        native = os.path.join(root, "corrupt-usr-hook")
+        if not os.path.exists(native):
+            with open(native, "wb") as stream:
+                stream.write(CORRUPT)
+            os.chmod(native, 0o755)
+    world = prepare(case, root, hub, native if variant in ("native", "corrupt-binary") else None, "-" + variant)
+    command = case.command(variant)
     if mutate:
         command = mutate(case, command)
     before = world.files()
     requests = world.requests()
     result = execute(shell(command), case.payload(world), case.environment(world), world.repo)
+    if variant == "corrupt-binary":
+        if not result.stderr:
+            raise Invalid("a corrupt usr-hook ran without a diagnostic")
+        case = replace(case, stderr=lambda data: True)
     judge(case, world, result, before, world.files(), world.requests() - requests)
+    if variant == "native":
+        spawned = world.python_spawns()
+        if spawned != int(case.fallback):
+            raise Invalid(f"native path started python {spawned} times, expected {int(case.fallback)}")
     return result
 
 
@@ -811,9 +904,9 @@ class HookRun:
     wall_ms: float
 
 
-def journey(root: str, hub: Hub) -> list[HookRun]:
+def journey(root: str, hub: Hub, native: str | None = None) -> list[HookRun]:
     """Emulated harness dispatch: real tools and production hook commands, selected by the checked-in matchers."""
-    world = World(os.path.join(root, "journey"), hub)
+    world = World(os.path.join(root, "journey"), hub, native)
     world.enroll()
     world.mail("sender", "send", f"{MAIL_HOST}/journey-claude", "journey mail")
     low = disk_low(world)
@@ -868,37 +961,58 @@ class CheckReport:
     elapsed_s: float
     journey_dispatch: str = "emulated"
     mode: str = "reference"
-    schema: int = 1
+    variants: tuple[str, ...] = ("reference",)
+    schema: int = 2
 
 
-def run_check(mutate: Mutation | None = None) -> CheckReport:
+NATIVE_VARIANTS: tuple[Variant, ...] = ("native", "missing-binary")
+
+
+def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = ()) -> CheckReport:
+    """Reference mode when no components are named; otherwise judge their production commands natively and by fallback."""
     started = time.perf_counter()
     failures: list[Failure] = []
-    selected = cases()
+    selected = [c for c in cases() if not components or c.component in components]
+    variants: tuple[Variant, ...] = NATIVE_VARIANTS if components else ("reference",)
     try:
         rows = inventory()
+        for component in components:
+            cut_over(component)
     except Invalid as error:
-        rows = []
+        rows = rows if "rows" in locals() else []
         failures.append(Failure("inventory", str(error)))
-    covered = {c.component for c in selected}
+    covered = {c.component for c in cases()}
     for row in rows:
         failures.extend(Failure("inventory", f"no cases for {r.component} ({row.harness} {r.event})")
                         for r in row.registrations if r.component != "session" and r.component not in covered)
     records: list[HookRun] = []
+    runs = 0
+    native = build_native(fixture=True) if components else None
     with scratch_root() as root, mail_hub(root) as hub:
         for case in selected:
+            for variant in variants:
+                runs += 1
+                try:
+                    run_case(case, root, hub, mutate, variant, native)
+                except Invalid as error:
+                    failures.append(Failure(f"{case.name} [{variant}]" if components else case.name, str(error)))
+                except (subprocess.SubprocessError, OSError, KeyError, ValueError) as error:
+                    failures.append(Failure(case.name, f"{type(error).__name__}: {error}"))
+        for component in components:
+            probe = next(c for c in selected if c.component == component and not c.fallback)
+            runs += 1
             try:
-                run_case(case, root, hub, mutate)
+                run_case(probe, root, hub, mutate, "corrupt-binary")
             except Invalid as error:
-                failures.append(Failure(case.name, str(error)))
-            except (subprocess.SubprocessError, OSError, KeyError, ValueError) as error:
-                failures.append(Failure(case.name, f"{type(error).__name__}: {error}"))
+                failures.append(Failure(f"{probe.name} [corrupt-binary]", str(error)))
         if mutate is None:
             try:
-                records = journey(root, hub)
+                records = journey(root, hub, native)
             except (Invalid, subprocess.SubprocessError, OSError) as error:
                 failures.append(Failure("journey", str(error)))
-    return CheckReport(len(selected), failures, rows, records, round(time.perf_counter() - started, 3))
+    mode = "slice:" + ",".join(components) if components else "reference"
+    all_variants = variants + (("corrupt-binary",) if components else ())
+    return CheckReport(runs, failures, rows, records, round(time.perf_counter() - started, 3), mode=mode, variants=all_variants)
 
 
 @dataclass(frozen=True)
@@ -1165,7 +1279,11 @@ def main(argv: list[str] | None = None) -> int:
                                             "Nothing is saved; rerun from the start.")
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="offline conformance of the reference hooks; exit 1 on any mismatch")
-    check.add_argument("--reference", action="store_true", required=True, help="judge the reference (current) hooks")
+    target = check.add_mutually_exclusive_group(required=True)
+    target.add_argument("--reference", action="store_true", help="judge the Python reference hooks")
+    target.add_argument("--slice", choices=COMPONENTS, action="append",
+                        help="judge a component's production command with usr-hook installed and missing (repeatable)")
+    target.add_argument("--all", action="store_true", help="every component slice")
     bench = commands.add_parser("bench", help="validated timings; JSON on stdout, table on stderr")
     bench.add_argument("--reference", action="store_true", required=True, help="time the reference (current) hooks")
     bench.add_argument("--rounds", type=int, default=5, help="interleaved rounds (default: 5)")
@@ -1174,11 +1292,16 @@ def main(argv: list[str] | None = None) -> int:
     bench.add_argument("--only", default="", help="comma-separated arm names")
     options = parser.parse_args(argv)
     if options.command == "check":
-        checked = run_check()
+        components = COMPONENTS if options.all else tuple(options.slice or ())
+        try:
+            checked = run_check(components=components)
+        except Invalid as error:
+            print(f"check: {error}", file=sys.stderr)
+            return 1
         print(document(checked))
         for failure in checked.failures:
             print(f"FAIL {failure.case}: {failure.reason}", file=sys.stderr)
-        print(f"{checked.cases} cases, {len(checked.failures)} failures, {checked.elapsed_s} s", file=sys.stderr)
+        print(f"{checked.mode}: {checked.cases} runs, {len(checked.failures)} failures, {checked.elapsed_s} s", file=sys.stderr)
         return 1 if checked.failures else 0
     if options.rounds < 1 or options.per_round < 1:
         parser.error("--rounds and --per-round must be at least 1")

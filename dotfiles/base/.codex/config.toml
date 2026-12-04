@@ -299,7 +299,7 @@ additionalContextLimit = 0
 
 [[hooks.SessionStart.hooks]]
 type = "command"
-command = 'python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook'
+command = 'h="$HOME/.local/bin/usr-hook"; if [ -x "$h" ]; then "$h" disk; s=$?; case $s in 126|127) ;; *) exit "$s" ;; esac; fi; exec python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook'
 timeout = 5
 
 [[hooks.SubagentStart]]
@@ -315,7 +315,7 @@ matcher = "Bash|Edit|Write|apply_patch"
 
 [[hooks.PostToolUse.hooks]]
 type = "command"
-command = 'python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook'
+command = 'h="$HOME/.local/bin/usr-hook"; if [ -x "$h" ]; then "$h" disk; s=$?; case $s in 126|127) ;; *) exit "$s" ;; esac; fi; exec python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook'
 timeout = 5
 
 [[hooks.PostToolUse]]

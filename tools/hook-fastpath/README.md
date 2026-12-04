@@ -4,6 +4,8 @@
 
 ```sh
 python3 -I tools/hook-fastpath/replay.py check --reference   # offline conformance, about 6 s; exit 1 on any mismatch
+python3 -I tools/hook-fastpath/replay.py check --slice disk  # the production command, with usr-hook installed and without
+python3 -I tools/hook-fastpath/replay.py check --all         # every component slice
 python3 -I tools/hook-fastpath/replay.py bench --reference   # validated timings: JSON on stdout, table on stderr
 python3 -I tools/hook-fastpath/test_replay.py                # reference passes; broken hooks fail
 ```
@@ -13,6 +15,8 @@ python3 -I tools/hook-fastpath/test_replay.py                # reference passes;
 - **Inventory.** Reads every switch in `harnesses.json` and every hook registered in the Claude, Codex and Devin configs. An unknown harness, or a hook command not assigned to a component, fails the check. Session-lifecycle hooks (instructions, worktrees, Codex closeout) are listed as `session` and are not replayed.
 - **Cases.** Each case runs the exact production command string through `/bin/sh -c` with a scratch `HOME`, using the links that `sync` installs. The oracle checks the exit status, the parsed output, stderr, the exact set of files the hook leaves under the scratch home's state, cache and config directories, and the content of those files. For mail cases it also counts hub requests. Disk cases use controlled `statvfs` counters: a prelude replaces `os.statvfs`, then runs the unmodified tool. Mail cases talk to the real `agent-mail hub` on loopback through a counting relay.
 - **Journey.** A Claude-shaped and a Codex-shaped lifecycle each run an ordinary Bash command, an edit and a failed command, then dispatch the hooks the checked-in matchers select. The dispatch is **emulated**: hooks run sequentially, whereas Claude runs matching hooks in parallel.
+
+`--reference` runs the original Python commands (`reference_command()`). `--slice COMPONENT` and `--all` first require every registration of that component to use `native_command()`, then judge each case three ways: `native` (fixture build of [usr-hook](../usr-hook/README.md) linked, zero `python3` starts unless the case sets `fallback`), `missing-binary` (the command's own Python fallback), and once `corrupt-binary` (fallback plus a diagnostic). The journey runs with the native binary linked.
 
 ## bench
 
