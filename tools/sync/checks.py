@@ -316,6 +316,7 @@ REGISTRY: tuple[Check, ...] = (
           (".github/scripts/",), needs=("node",)),
     Check("usr-hook", (USR_HOOK,), ("env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked", "--manifest-path", "tools/usr-hook/Cargo.toml"),
           ("tools/usr-hook/",), needs=("cargo",)),
+    Check("usr-hook-notices", (USR_HOOK,), py("tools/usr-hook/test_notices.py"), ("tools/usr-hook/",), tmpdir=True, needs=("cargo",)),
     Check("usr-hook-standards", (USR_HOOK, STANDARDS), py("tools/standards/test_native.py"),
           ("tools/usr-hook/", "tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/"), tmpdir=True, needs=("cargo",)),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
