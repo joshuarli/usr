@@ -184,11 +184,12 @@ class InstallerTests(unittest.TestCase):
         inst = Installer(self.home, os_name="linux", arch="x86_64", env={"HOME": str(self.home), "GITHUB_TOKEN": "tok"})
         seen = {}
 
+        class Response(io.BytesIO):
+            headers: dict[str, str] = {}
+
         def urlopen(request, timeout=None):
             seen[request.full_url] = request.get_header("Authorization")
-            response = io.BytesIO(b"{}")
-            response.headers = {}
-            return response
+            return Response(b"{}")
 
         with patch.object(installer, "urlopen", urlopen):
             inst.fetch("https://api.github.com/repos/o/r/releases/latest")
