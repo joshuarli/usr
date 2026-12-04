@@ -14,6 +14,7 @@ import sys
 import time
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
 from types import FrameType
@@ -36,16 +37,32 @@ LOCKFILES = (
 )
 STAGED_CACHE_PATTERN = rf"\.({'|'.join(CACHE_ORIGINS)})-sweep-[0-9a-f]{{16}}"
 STAGED_CACHE = re.compile(STAGED_CACHE_PATTERN)
-Candidate = tuple[Path, os.stat_result, "Path | None"]
 Item = TypeVar("Item")
 Result = TypeVar("Result")
+
+
+@dataclass(frozen=True)
+class CacheCandidate:
+    path: Path
+    info: os.stat_result
+    origin: Path | None
+
+
+@dataclass(frozen=True)
+class Repository:
+    root: Path
+    common: Path
+
+
+def git_environment() -> dict[str, str]:
+    return {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
 
 
 def git(project: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
         ["git", "-c", "core.fsmonitor=false", "-C", project, *args],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
-        env={key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+        env=git_environment(),
     )
 
 
@@ -95,22 +112,24 @@ def staged_origin(path: Path, info: os.stat_result) -> Path | None:
     return path.with_name(CACHE_ORIGINS[match.group(1)])
 
 
-def project_caches(home: Path, device: int, jobs: int) -> Iterator[Candidate]:
+def scan_home(home: Path, device: int, jobs: int) -> tuple[list[CacheCandidate], list[Path]]:
     ignores = "\n".join([
-        ".*", "!.work/", "/Library/",
+        ".*", "!.work/", "!.git", "/Library/",
         *(f"!{name}/" for name in PROJECT_CACHES if name.startswith(".")),
         *(f"!.{stem}-sweep-*/" for stem in CACHE_ORIGINS),
         "",
     ])
     names = "|".join(re.escape(name) for name in PROJECT_CACHES)
     result = subprocess.run(
-        ["fd", "--hidden", "--no-ignore", "--type", "directory", "--case-sensitive",
-         "--one-file-system", "--prune", "--print0", "--threads", str(jobs),
-         "--ignore-file", "/dev/stdin", f"^({names}|{STAGED_CACHE_PATTERN})$"],
+        ["fd", "--hidden", "--no-ignore", "--case-sensitive", "--one-file-system",
+         "--prune", "--print0", "--threads", str(jobs), "--ignore-file", "/dev/stdin",
+         f"^({names}|{STAGED_CACHE_PATTERN}|\\.git|HEAD)$"],
         input=ignores.encode(), cwd=home, stdout=subprocess.PIPE, check=False,
     )
     if result.returncode != 0:
         raise RuntimeError(f"fd could not scan {home} (exit {result.returncode})")
+    caches: list[CacheCandidate] = []
+    repositories: list[Path] = []
     for raw_path in result.stdout.split(b"\0"):
         if not raw_path:
             continue
@@ -119,11 +138,17 @@ def project_caches(home: Path, device: int, jobs: int) -> Iterator[Candidate]:
             info = path.lstat()
         except FileNotFoundError:
             continue
-        if not stat.S_ISDIR(info.st_mode) or info.st_dev != device:
+        if info.st_dev != device:
+            continue
+        if path.name in {".git", "HEAD"}:
+            repositories.append(path)
+            continue
+        if not stat.S_ISDIR(info.st_mode):
             continue
         origin = staged_origin(path, info)
         if path.name in PROJECT_CACHES or origin is not None:
-            yield path, info, origin
+            caches.append(CacheCandidate(path, info, origin))
+    return caches, repositories
 
 
 def raise_walk_error(error: OSError) -> None:
@@ -219,9 +244,11 @@ def parallel_batches(
         yield from executor.map(function, batch)
 
 
-def sweep_projects(home: Path, device: int, cutoff: float, dry_run: bool, jobs: int) -> bool:
-    def validate(candidate: Candidate) -> tuple[Candidate | None, bool]:
-        path, info, origin = candidate
+def sweep_projects(
+    home: Path, candidates: list[CacheCandidate], cutoff: float, dry_run: bool, jobs: int,
+) -> bool:
+    def validate(candidate: CacheCandidate) -> tuple[CacheCandidate | None, bool]:
+        path, info, origin = candidate.path, candidate.info, candidate.origin
         age_exempt = scratch(home, path)
         try:
             if (origin is None and not age_exempt and max(info.st_mtime, info.st_ctime) >= cutoff
@@ -237,8 +264,8 @@ def sweep_projects(home: Path, device: int, cutoff: float, dry_run: bool, jobs: 
             return None, True
         return None, False
 
-    def apply(candidate: Candidate) -> bool:
-        path, original, origin = candidate
+    def apply(candidate: CacheCandidate) -> bool:
+        path, original, origin = candidate.path, candidate.info, candidate.origin
         try:
             if dry_run:
                 print(f"Would remove {path}")
@@ -250,35 +277,180 @@ def sweep_projects(home: Path, device: int, cutoff: float, dry_run: bool, jobs: 
             return True
         return False
 
-    candidates: list[Candidate] = []
+    eligible_candidates: list[CacheCandidate] = []
     failed = False
     with ThreadPoolExecutor(max_workers=jobs) as executor:
-        try:
-            discovered = project_caches(home, device, jobs)
-            for candidate, error in parallel_batches(executor, jobs, validate, discovered):
-                failed |= error
-                if candidate is not None:
-                    candidates.append(candidate)
-            if not candidates:
-                return failed
-        except (OSError, RuntimeError) as error:
-            print(f"Skip project directories: {error}", file=sys.stderr)
-            return True
-        for start in range(0, len(candidates), jobs):
+        for candidate, error in parallel_batches(executor, jobs, validate, candidates):
+            failed |= error
+            if candidate is not None:
+                eligible_candidates.append(candidate)
+        if not eligible_candidates:
+            return failed
+        for start in range(0, len(eligible_candidates), jobs):
             try:
                 active = active_directories(home)
             except (OSError, RuntimeError) as error:
                 print(f"Skip project directories: {error}", file=sys.stderr)
                 return True
             eligible = []
-            for candidate in candidates[start:start + jobs]:
-                path = candidate[0]
-                if path.parent in active:
-                    print(f"Skip active project: {path}")
+            for candidate in eligible_candidates[start:start + jobs]:
+                if candidate.path.parent in active:
+                    print(f"Skip active project: {candidate.path}")
                 else:
                     eligible.append(candidate)
             for error in executor.map(apply, eligible):
                 failed |= error
+    return failed
+
+
+def terminate_processes(processes: Iterable[subprocess.Popen[bytes]], signum: int) -> None:
+    running = list(processes)
+    for process in running:
+        try:
+            if process.poll() is None:
+                os.killpg(process.pid, signum)
+        except ProcessLookupError:
+            pass
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        if all(process.poll() is not None for process in running):
+            return
+        time.sleep(0.02)
+    for process in running:
+        try:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    deadline = time.monotonic() + 1
+    while time.monotonic() < deadline:
+        if all(process.poll() is not None for process in running):
+            return
+        time.sleep(0.02)
+
+
+def git_result_path(result: subprocess.CompletedProcess[bytes]) -> Path:
+    output = result.stdout[:-1] if result.stdout.endswith(b"\n") else result.stdout
+    return Path(os.fsdecode(output)).resolve()
+
+
+def inside_home(home: Path, path: Path) -> bool:
+    return path == home or home in path.parents
+
+
+def owned_home_path(home: Path, device: int, path: Path) -> bool:
+    if not inside_home(home, path):
+        return False
+    try:
+        info = path.stat()
+    except OSError:
+        return False
+    return info.st_dev == device and info.st_uid == os.getuid()
+
+
+def repository_for_marker(marker: Path, home: Path, device: int) -> Repository | None:
+    root = marker.parent
+    if (marker.name == "HEAD" and (not marker.is_file()
+            or not (root / "objects").is_dir() or not (root / "refs").is_dir())):
+        return None
+    try:
+        common_result = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        if common_result.returncode != 0:
+            return None
+        common = git_result_path(common_result)
+        if marker.name == "HEAD":
+            bare = git(root, "rev-parse", "--is-bare-repository")
+            if bare.returncode != 0 or bare.stdout.strip() != b"true":
+                return None
+            root = root.resolve(strict=True)
+            if common != root:
+                return None
+        else:
+            top_level = git(root, "rev-parse", "--path-format=absolute", "--show-toplevel")
+            if top_level.returncode != 0:
+                return None
+            root = git_result_path(top_level)
+    except OSError:
+        return None
+    if not owned_home_path(home, device, root) or not owned_home_path(home, device, common):
+        return None
+    return Repository(root, common)
+
+
+def sweep_git_repositories(
+    home: Path, device: int, markers: list[Path], dry_run: bool, jobs: int,
+) -> bool:
+    if not markers:
+        return False
+    if shutil.which("git") is None:
+        print("Skip Git repositories: git unavailable", file=sys.stderr)
+        return False
+
+    def validate(marker: Path) -> Repository | None:
+        return repository_for_marker(marker, home, device)
+
+    validated: list[Repository] = []
+    with ThreadPoolExecutor(max_workers=jobs) as executor:
+        for repository in parallel_batches(executor, jobs, validate, markers):
+            if repository is not None:
+                validated.append(repository)
+    repositories: dict[Path, Repository] = {}
+    for repository in validated:
+        existing = repositories.get(repository.common)
+        if (existing is None or scratch(home, existing.root)
+                and not scratch(home, repository.root)):
+            repositories[repository.common] = repository
+    ordered = sorted(repositories.values(), key=lambda repository: str(repository.root))
+    if dry_run:
+        for repository in ordered:
+            print(f"Would run git gc in {repository.root}")
+        return False
+
+    failed = False
+    next_repository = 0
+    running: dict[subprocess.Popen[bytes], Repository] = {}
+    try:
+        while next_repository < len(ordered) or running:
+            while next_repository < len(ordered) and len(running) < jobs:
+                repository = ordered[next_repository]
+                next_repository += 1
+                try:
+                    process = subprocess.Popen(
+                        ["git", "-c", "core.fsmonitor=false", "-C", repository.root, "gc", "--quiet"],
+                        stdout=subprocess.DEVNULL, env=git_environment(), start_new_session=True,
+                    )
+                except OSError as error:
+                    print(f"Skip {repository.root}: {error}", file=sys.stderr)
+                    failed = True
+                    continue
+                running[process] = repository
+            if not running:
+                continue
+            finished = [process for process in running if process.poll() is not None]
+            if not finished:
+                time.sleep(0.02)
+                continue
+            for process in finished:
+                repository = running.pop(process)
+                if process.returncode != 0:
+                    print(f"Skip {repository.root}: git gc failed", file=sys.stderr)
+                    failed = True
+                else:
+                    print(f"Ran git gc in {repository.root}")
+    except KeyboardInterrupt as error:
+        terminate_processes(running, error.args[0] if error.args else signal.SIGINT)
+        raise
+    return failed
+
+
+def sweep_home(home: Path, device: int, cutoff: float, dry_run: bool, jobs: int) -> bool:
+    try:
+        caches, markers = scan_home(home, device, jobs)
+    except (OSError, RuntimeError) as error:
+        print(f"Skip home scan: {error}", file=sys.stderr)
+        return True
+    failed = sweep_projects(home, caches, cutoff, dry_run, jobs)
+    failed |= sweep_git_repositories(home, device, markers, dry_run, jobs)
     return failed
 
 
@@ -405,21 +577,24 @@ def sweep_package_caches(home: Path, device: int, cutoff: float, dry_run: bool, 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Clean npm's download cache, prune uv and Go build caches, "
-        "and remove old Git-ignored project caches under HOME. "
+        "remove old Git-ignored project caches, and run git gc in Git repositories under HOME. "
         "Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, "
         ".ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). "
-        "Project discovery skips hidden directories other than .work, ~/Library and other volumes. "
+        "Discovery skips hidden directories other than .work, ~/Library and other volumes. "
         "Project caches under .work are removed regardless of age. "
-        "uv and Go cache locations must resolve inside HOME. Project discovery requires fd.",
+        "Bare repositories are included; linked worktrees sharing one object store are collected once. "
+        "uv, Go cache and Git repository locations must resolve inside HOME. Discovery requires fd.",
         epilog="Examples\n  sweep --dry-run\n  sweep\n\n"
-        "Ctrl-C stops after any directory deletion in progress (shell status 130). "
+        "Ctrl-C finishes any directory deletion in progress and stops git gc children "
+        "(shell status 130). "
         "Exit status: 0 completed, 1 cleanup failed, 2 invalid usage.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("-n", "--dry-run", action="store_true", help="preview without deleting")
+    parser.add_argument("-n", "--dry-run", action="store_true", help="preview without changing files")
     parser.add_argument("--days", type=int, default=7,
                         help="minimum age of Go and project caches outside .work (default: 7)")
-    parser.add_argument("-j", "--jobs", type=int, default=4, help="parallel project workers (default: 4)")
+    parser.add_argument("-j", "--jobs", type=int, default=4,
+                        help="parallel scan, project and Git workers (default: 4)")
     args = parser.parse_args()
     if args.days < 1:
         parser.error("--days must be at least 1")
@@ -439,8 +614,8 @@ def main() -> int:
             return 1
         cutoff = time.time() - args.days * 86400
         failed = sweep_package_caches(home, device, cutoff, args.dry_run, args.jobs)
-        print(f"Scanning {home} for stale project caches", file=sys.stderr)
-        failed |= sweep_projects(home, device, cutoff, args.dry_run, args.jobs)
+        print(f"Scanning {home} for stale project caches and Git repositories", file=sys.stderr)
+        failed |= sweep_home(home, device, cutoff, args.dry_run, args.jobs)
         return int(failed)
     finally:
         os.close(home_fd)

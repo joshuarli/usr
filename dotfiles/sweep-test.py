@@ -84,6 +84,78 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                 self.assertFalse((lane / cache).exists())
                 self.assertTrue((active / cache).is_dir())
 
+    def test_git_garbage_collection(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as external_directory:
+            home = Path(directory)
+            tools = home / ".bin"
+            tools.mkdir()
+            real_git = shutil.which("git")
+            if real_git is None:
+                self.fail("git unavailable")
+            wrapper = tools / "git"
+            wrapper.write_text("""#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+if "gc" in args:
+    root = args[args.index("-C") + 1]
+    with open(os.environ["GC_LOG"], "a") as log:
+        log.write(root + "\\n")
+    if root == os.environ.get("FAIL_GC"):
+        print("simulated gc failure", file=sys.stderr)
+        sys.exit(42)
+os.execv(os.environ["REAL_GIT"], [os.environ["REAL_GIT"], *args])
+""")
+            wrapper.chmod(0o755)
+            main = home / "main"
+            lane = home / "lane"
+            bare = home / "bare.git"
+            broken = home / "broken"
+            hidden = home / ".hidden/repo"
+            library = home / "Library/repo"
+            for repository in (main, broken, hidden, library):
+                repository.mkdir(parents=True)
+                subprocess.run([real_git, "init", "-q", repository], check=True)
+            subprocess.run([real_git, "init", "-q", "--bare", bare], check=True)
+            subprocess.run([real_git, "-C", main, "-c", "user.name=fixture",
+                            "-c", "user.email=fixture@example.com", "commit", "-q",
+                            "--allow-empty", "-m", "initial"], check=True)
+            subprocess.run([real_git, "-C", main, "worktree", "add", "-q", lane], check=True)
+            external = home / "external-object-store"
+            subprocess.run([real_git, "init", "-q", "--separate-git-dir",
+                            str(Path(external_directory) / "gitdir"), external], check=True)
+            not_a_repository = home / "not-a-repository"
+            not_a_repository.mkdir()
+            (not_a_repository / "HEAD").touch()
+            log = home / "gc-log"
+            env = dict(os.environ, HOME=str(home), PATH=f"{tools}:{os.environ['PATH']}",
+                       GOCACHE="off", REAL_GIT=real_git, GC_LOG=str(log))
+            preview = subprocess.run([sys.executable, SWEEP, "--dry-run"], env=env,
+                                     capture_output=True, text=True)
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            planned = [line.removeprefix("Would run git gc in ")
+                       for line in preview.stdout.splitlines()
+                       if line.startswith("Would run git gc in ")]
+            self.assertIn(str(bare), planned)
+            self.assertIn(str(broken), planned)
+            self.assertEqual(sum(path in {str(main), str(lane)} for path in planned), 1)
+            self.assertNotIn(str(external), planned)
+            self.assertFalse(log.exists())
+            result = subprocess.run([sys.executable, SWEEP], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            collected = log.read_text().splitlines()
+            self.assertEqual(len(collected), 3)
+            self.assertIn(str(bare), collected)
+            self.assertIn(str(broken), collected)
+            self.assertEqual(sum(path in {str(main), str(lane)} for path in collected), 1)
+            self.assertNotIn(str(hidden), collected)
+            self.assertNotIn(str(library), collected)
+            self.assertNotIn(str(external), collected)
+            failed = subprocess.run([sys.executable, SWEEP],
+                                    env=dict(env, FAIL_GC=str(broken)), capture_output=True, text=True)
+            self.assertEqual(failed.returncode, 1)
+            self.assertIn(f"Skip {broken}: git gc failed", failed.stderr)
+            self.assertIn("simulated gc failure", failed.stderr)
+
     @unittest.skipUnless(shutil.which("go"), "Go unavailable")
     def test_go_build_cache_only(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -134,6 +206,55 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             )
             npm.chmod(0o755)
             env = dict(os.environ, HOME=str(home), PATH=f"{home}:{os.environ['PATH']}")
+            with subprocess.Popen(
+                [sys.executable, SWEEP], env=env, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE, text=True,
+            ) as sweep:
+                try:
+                    deadline = time.monotonic() + 5
+                    while not (home / "ready").is_file() and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    self.assertTrue((home / "ready").is_file())
+                    sweep.send_signal(signal.SIGTERM)
+                    _, stderr = sweep.communicate(timeout=5)
+                    self.assertEqual(sweep.returncode, -signal.SIGTERM)
+                    self.assertIn("Sweep interrupted", stderr)
+                    self.assertTrue((home / "stopped").is_file())
+                finally:
+                    if sweep.poll() is None:
+                        sweep.terminate()
+                        sweep.wait(timeout=5)
+
+    def test_interrupt_stops_git_gc_child(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            tools = home / ".bin"
+            tools.mkdir()
+            real_git = shutil.which("git")
+            if real_git is None:
+                self.fail("git unavailable")
+            repository = home / "repository"
+            repository.mkdir()
+            subprocess.run([real_git, "init", "-q", repository], check=True)
+            wrapper = tools / "git"
+            wrapper.write_text("""#!/usr/bin/env python3
+import os, signal, sys, time
+args = sys.argv[1:]
+if "gc" in args:
+    def stopped(signum, frame):
+        open(os.environ["GC_STOPPED"], "w").close()
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, stopped)
+    signal.signal(signal.SIGINT, stopped)
+    open(os.environ["GC_READY"], "w").close()
+    while True:
+        time.sleep(1)
+os.execv(os.environ["REAL_GIT"], [os.environ["REAL_GIT"], *args])
+""")
+            wrapper.chmod(0o755)
+            env = dict(os.environ, HOME=str(home), PATH=f"{tools}:{os.environ['PATH']}",
+                       GOCACHE="off", REAL_GIT=real_git, GC_READY=str(home / "ready"),
+                       GC_STOPPED=str(home / "stopped"))
             with subprocess.Popen(
                 [sys.executable, SWEEP], env=env, stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE, text=True,
