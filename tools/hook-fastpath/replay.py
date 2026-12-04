@@ -14,6 +14,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 import hashlib
+import importlib.util
 import json
 import os
 import platform
@@ -398,7 +399,8 @@ class World:
             stream.write(json.dumps(data).encode())
 
     def mail(self, session: str, *args: str) -> None:
-        subprocess.run([MAIL, *args, "--json"], env={**self.env, "AGENT_MAIL_SESSION": session},
+        env = {**self.env, "PATH": minimal_env(self.home)["PATH"], "AGENT_MAIL_SESSION": session}
+        subprocess.run([MAIL, *args, "--json"], env=env,
                        capture_output=True, check=True)
 
     def write(self, relative: str, text: str) -> str:
@@ -1462,6 +1464,27 @@ def document(report: CheckReport | BenchReport) -> str:
     return json.dumps(data, indent=2)
 
 
+def run_harness(name: str, native: bool) -> int:
+    sys.modules.setdefault("replay", sys.modules[__name__])
+    spec = importlib.util.spec_from_file_location("harness", os.path.join(ROOT, "tools/hook-fastpath/harness.py"))
+    assert spec and spec.loader
+    harness = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(harness)
+    runs, failures = [], []
+    binary = build_native(fixture=True) if native else None
+    with scratch_root() as root, mail_hub(root) as hub:
+        for variant in (None, binary) if native else (None,):
+            try:
+                runs.append(asdict(harness.run(name, variant, root, hub)))
+            except (Invalid, subprocess.SubprocessError, OSError) as error:
+                failures.append(f"{name} [{'native' if variant else 'missing-binary'}]: {error}")
+    print(json.dumps({"mode": f"harness:{name}", "dispatch": "native harness", "runs": runs, "failures": failures}, indent=2))
+    for failure in failures:
+        print(f"FAIL {failure}", file=sys.stderr)
+    print(f"harness:{name}: {len(runs)} runs, {len(failures)} failures", file=sys.stderr)
+    return 1 if failures else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="replay.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog="Examples:\n  python3 -I tools/hook-fastpath/replay.py check --reference\n"
@@ -1475,6 +1498,9 @@ def main(argv: list[str] | None = None) -> int:
     target.add_argument("--slice", choices=COMPONENTS, action="append",
                         help="judge a component's production command with usr-hook installed and missing (repeatable)")
     target.add_argument("--all", action="store_true", help="every component slice")
+    target.add_argument("--harness", choices=("claude",),
+                        help="drive the installed harness against a scripted loopback model with the production hooks")
+    check.add_argument("--native", action="store_true", help="with --harness: also run with usr-hook installed (zero python3 starts)")
     bench = commands.add_parser("bench", help="validated timings; JSON on stdout, table on stderr")
     arms = bench.add_mutually_exclusive_group(required=True)
     arms.add_argument("--reference", action="store_true", help="time the reference hooks beside spawn, interpreter and import floors")
@@ -1489,6 +1515,10 @@ def main(argv: list[str] | None = None) -> int:
     bench.add_argument("--only", default="", help="comma-separated arm names")
     options = parser.parse_args(argv)
     if options.command == "check":
+        if options.native and not options.harness:
+            parser.error("--native needs --harness")
+        if options.harness:
+            return run_harness(options.harness, options.native)
         components = COMPONENTS if options.all else tuple(options.slice or ())
         try:
             checked = run_check(components=components)

@@ -18,6 +18,19 @@ python3 -I tools/hook-fastpath/test_replay.py                # reference passes;
 
 `--reference` runs the original Python commands (`reference_command()`). `--slice COMPONENT` and `--all` first require every registration of that component to use `native_command()`, then judge each case three ways: `native` (fixture build of [usr-hook](../usr-hook/README.md) linked, zero `python3` starts unless the case sets `fallback`), `missing-binary` (the command's own Python fallback), and once `corrupt-binary` (a loud failure: nonzero exit, a diagnostic, no output or state change). The journey runs with the native binary linked.
 
+## harness
+
+`check --harness claude` runs the installed Claude Code CLI (`~/.local/bin/claude`) in a scratch `HOME` and `CLAUDE_CONFIG_DIR`. The config holds the production tool-call hooks from `dotfiles/base/.claude/settings.json`, with the session hooks dropped. `ANTHROPIC_BASE_URL` points Claude Code at a loopback fake Messages API, which answers with a Bash call, then a Write call, then text. No request leaves the machine, and no credentials or provider credits are used.
+
+The check reads what Claude Code sends back to the model. Each hook's context must arrive exactly once, where the contract puts it:
+
+- the SessionStart disk notice (controlled low counters);
+- mail queued before the prompt (UserPromptSubmit);
+- mail sent while the model is "thinking" (the Bash PostToolUse);
+- the standards notice for the Write.
+
+`--native` adds a run with usr-hook installed, which must start no `python3` at all. Claude Code still reads `CLAUDE.md` files from the scratch directory's parents, so the run is loopback-only rather than fully hermetic.
+
 ## bench
 
 Each arm runs `--rounds` interleaved rounds of `--per-round` samples, so the defaults give 200 samples per arm. Arm order is shuffled with a fixed seed. Every reference sample is validated with the same oracle as `check`, so a hook that skips its work cannot be timed as a pass.
