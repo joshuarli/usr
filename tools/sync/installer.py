@@ -33,6 +33,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 import zipfile
 
+import buildlib.locks
 import buildlib.tools
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -391,6 +392,9 @@ class Installer:
         Path(target).write_bytes(body)
         return True
 
+    def fetch_pinned(self, item: buildlib.locks.Input, destination: Path) -> Path:
+        return buildlib.locks.fetch_input(item, destination, timeout=HTTP_TIMEOUT)
+
     def download_text(self, url: str, target: Path) -> bool:
         try:
             body, _ = self.fetch(url)
@@ -709,15 +713,16 @@ class Installer:
         value = pin.get("sha256", "") if isinstance(pin, dict) else ""
         return value if isinstance(value, str) else ""
 
-    def locked_asset(self, tool: str, triple: str) -> tuple[str, str, str] | None:
+    def locked_asset(self, tool: str, triple: str) -> tuple[str, str, str, int] | None:
         try:
             entry = json.loads(self.buildlib_lock_path().read_text())["tools"][tool]
             tag, asset = entry["tag"], entry["assets"][triple]
-            name, sha256 = asset["name"], asset["sha256"]
+            name, sha256, size = asset["name"], asset["sha256"], asset["size"]
         except (OSError, ValueError, KeyError, TypeError):
             return None
-        if isinstance(tag, str) and isinstance(name, str) and isinstance(sha256, str) and tag and name and sha256:
-            return tag, name, sha256
+        if isinstance(tag, str) and isinstance(name, str) and isinstance(sha256, str) and tag and name and sha256 \
+                and type(size) is int and size > 0:
+            return tag, name, sha256, size
         return None
 
     def buildlib_bins(self, tool: str, probe: str) -> tuple[Path, str] | None:
@@ -1213,7 +1218,7 @@ class Installer:
 
     def _install_python_build(self, tool: str, root: Path, triples: dict[tuple[str, str], str],
                               inner: str, links: list[tuple[str, str]],
-                              *, release: tuple[str, str, dict[str, tuple[str, str]]],
+                              *, release: tuple[str, str, dict[str, tuple[str, str, int | None]]],
                               run_staged: bool = False,
                               manifest: Callable[[], None] | None = None,
                               release_suffix: bool = False, strip_top: str = "",
@@ -1228,7 +1233,7 @@ class Installer:
         if not found or len(found[1]) != 64:
             self.unchecked(tool, f"{repo} {tag} has no {triple} artifact")
             return
-        asset_name, expected = found
+        asset_name, expected, size = found
         asset_url = f"https://github.com/{repo}/releases/download/{tag}/" + asset_name.replace("+", "%2B")
         record = expected
         if activate_bundle is None and self.is_current(tool, record):
@@ -1259,12 +1264,12 @@ class Installer:
         self.fetch_msg(f"Downloading {tool} {tag} ({triple}) ...")
         with tempfile.NamedTemporaryFile(delete=False) as stream:
             archive_path = Path(stream.name)
-        if not self.download(asset_url, archive_path):
+        try:
+            self.fetch_pinned(buildlib.locks.Input(
+                name=asset_name, version=tag, sha256=expected, urls=(asset_url,), size=size), archive_path)
+        except buildlib.locks.FetchError as error:
             archive_path.unlink(missing_ok=True)
-            self.skip(tool, "download failed")
-        if len(expected) != 64 or self.sha256_file(archive_path) != expected:
-            archive_path.unlink(missing_ok=True)
-            self.skip(tool, "checksum mismatch")
+            self.skip(tool, f"download failed: {error}")
         names = self.tar_names(archive_path)
         if names is None or self.archive_paths_bad(names) or (strip_top and any(
                 name.rstrip("/") != strip_top and not name.startswith(strip_top + "/") for name in names)):
@@ -1349,7 +1354,7 @@ class Installer:
         self._install_python_build(
             "node-build", self.node_build_root, triples, "node/bin/node",
             [("node-build", "node/bin/node")],
-            release=(tag, NODE_BUILD_REPO, {triple: (asset, expected)}), run_staged=True,
+            release=(tag, NODE_BUILD_REPO, {triple: (asset, expected, None)}), run_staged=True,
             manifest=lambda: self.check_release_manifest("node-build", base, tag, "node", triple, version, asset, sums))
 
     def install_zig(self) -> None:
@@ -1380,7 +1385,7 @@ class Installer:
         pin = self.locked_asset("zig", triple)
         if pin is None:
             self.skip("zig", f"tools.lock.json has no zig asset for {triple}")
-        tag, asset, pinned = pin
+        tag, asset, pinned, size = pin
         if not re.fullmatch(r"release-[0-9a-f]{40}", tag) or asset != f"zig-0.17.1-{triple}.tar.xz":
             self.skip("zig", "invalid release tag or asset in tools.lock.json")
         base = f"https://github.com/laputa-systems/zig-build/releases/download/{tag}"
@@ -1478,7 +1483,7 @@ class Installer:
             self.ok(f"Installed {launcher} ({tag})")
 
         self._install_python_build(
-            "zig", releases, triples, "bin/zig", [], release=(tag, "laputa-systems/zig-build", {triple: (asset, expected)}),
+            "zig", releases, triples, "bin/zig", [], release=(tag, "laputa-systems/zig-build", {triple: (asset, expected, size)}),
             manifest=lambda: self.check_release_manifest("zig", base, tag, "zig", triple, version, asset, sums),
             release_suffix=True, strip_top=f"zig-0.17.1-{triple}", validate_bundle=validate,
             activate_bundle=activate, cached_bundle=cached)

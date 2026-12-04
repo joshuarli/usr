@@ -4,10 +4,10 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-- **State:** active: **buildlib-powered sync** (below). Slices 1 and 2 landed; slice 3 is next.
+- **State:** active: **buildlib-powered sync** (below). Slices 1 to 3 landed; slice 4 is next.
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
-- **Next slice:** buildlib-powered sync, slice 3 (one installer on shared verified acquisition).
+- **Next slice:** buildlib-powered sync, slice 4 (one installed-tool observation for install, plan, and doctor).
 
 ## Charter
 
@@ -15,9 +15,8 @@ Each campaign follows the charter in `campaign-preflight`'s final shape. A campa
 
 ## Sequence
 
-1. Buildlib-powered sync, slice 3: one installer on shared verified acquisition.
-2. Buildlib-powered sync, slice 4: one installed-tool observation for install, plan, and doctor.
-3. Buildlib-powered sync, slice 5: shared archive and binary-identity primitives.
+1. Buildlib-powered sync, slice 4: one installed-tool observation for install, plan, and doctor.
+2. Buildlib-powered sync, slice 5: shared archive and binary-identity primitives.
 
 ## Campaign: Buildlib-powered sync
 
@@ -26,12 +25,12 @@ Each campaign follows the charter in `campaign-preflight`'s final shape. A campa
 - **Goal:** make `sync` a buildlib application. buildlib owns execution and artifact machinery (DAG, locks, verified acquisition, archives, binary inspection); usr keeps workstation declarations, home activation, ownership, migrations, uninstall, host setup, and harness configuration.
 - **Owner decision (2026-12-04):** the bootstrap requires only POSIX `sh` plus the download tools buildlib's bootstrap names. It fetches the pinned python-build CPython 3.15 and the buildlib wheel; there is no host-Python path and no vendored bootstrap subset of buildlib.
 - **Slice 1 (bootstrap):** `sync` and the Alpine provisioner run through a verbatim copy of buildlib `v0.7.0` `bootstrap/`. Deleted: `tools/sync/bootstrap.sh`, the vendored `dag.py`, the installer's wheel fetcher, and the host interpreter probe. `bootstrap/python.lock` is the only buildlib pin. Contract change: the first command on a host with an empty runner cache needs the network, including `plan`, `doctor`, and `links`.
+- **Slice 2 (musl only):** sync's runner is musl-linked, so the `uv python` fallback, the musl loader probe, and the musl-less default-tool filter were deleted. Existing `uv-python` installs stay claimed for uninstall and migration. The Alpine provisioner and `host/setup.sh` now treat a host as edge by its repositories, because edge reports `VERSION_ID=3.25.0` right after a stable release; the VM journey passes with that fix.
+- **Slice 3 (verified acquisition):** the release download shared by `zig` and `node-build` uses `buildlib.locks.fetch_input`: streamed, size and digest verified, atomically published. Zig now also enforces the locked archive size. No buildlib change was needed; `fetch_input` ships in `v0.7.0`. Measurement (2026-12-03, busy host, 5 interleaved pairs, real GitHub download into a fresh home): cold zig install peak RSS fell from 176 to 88 MB, because the 51 MB archive is no longer buffered whole; CPU time was unchanged at about 19 s (extraction and the compile smoke dominate); warm installs were unchanged at 65 MB and 4.9 s CPU; wall time stayed within network noise.
 - **Coordination:** another lane runs buildlib's offline mise performance campaign. Slices 3 to 5 add buildlib APIs; land each as a small buildlib PR with a demonstrated caller, and use usr's `make bench` journeys (under that campaign's controlled environment) as the consumer workload.
 
 ### Remaining sequence and acceptance
 
-- **Slice 2:** a host that can run sync always has the musl loader, so the `uv python` fallback for `python3`, `require_musl_loader`, and the musl-less default-tool filter are unreachable. Delete them with their tests. Keep recognizing existing `uv-python` launchers until no host records one, so uninstall and migration still claim them. Accept: installer, main, and doctor checks pass; README and `docs/sync.md` describe musl as a sync prerequisite.
-- **Slice 3:** move one real upstream installer from `fetch()`/`download()` to `buildlib.locks.Input` and `fetch_input()` (streaming, size and digest verified, atomic publication), delete its old path, and keep release selection, activation, and recovery unchanged. Accept: that installer's tests pass unchanged in intent, and a before/after measurement of its cold and warm install.
 - **Slice 4:** one typed observation per locked tool answering: requested artifact and target, cached installation usable, owned executables, launchers selecting it, current or only usable, and the repair needed. `installed()`, plan, and doctor consume it. Preserve "keep the previous installation and retry" as a distinct usable-not-current state.
 - **Slice 5:** public buildlib archive member validation and extraction (keeping usr's FFmpeg duplicate-member and expansion checks and Pi's layout rules as explicit consumer restrictions) and `elf.soname()` (second caller: ffmpeg-build's `readelf` parsing). Migrate `ffmpeg_runtime.py`'s ELF and Mach-O readers to buildlib.
 - **Not planned:** shared activation or recovery machinery. Revisit only after slices 3 to 5 expose a concrete common contract.

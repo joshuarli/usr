@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import buildlib.tools
 from urllib.error import URLError
+import urllib.request
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -86,6 +87,13 @@ class FakeInstaller(Installer):
 
     def effective_url(self, url):
         return self.routes.get(url + " ->", "")
+
+    def fetch_pinned(self, item, destination):
+        def urlopen(request, timeout=None):
+            return io.BytesIO(self.fetch(request.full_url)[0])
+
+        with patch.object(urllib.request, "urlopen", urlopen):
+            return super().fetch_pinned(item, destination)
 
 
 class FakeBuildlib:
@@ -1182,7 +1190,7 @@ sys.exit(1)
         self.assertEqual(os.readlink(current), str(release1))
         self.assertFalse(any(url.endswith(".tar.xz") for url in rollback.fetched))
         bad, _, _ = self._zig_routes(sha3, listed="0" * 64)
-        with self.assertRaisesRegex(SkipInstall, "checksum mismatch"):
+        with self.assertRaisesRegex(SkipInstall, "served sha256 [0-9a-f]{64}, pinned 0{64}"):
             self.make(bad).install("zig")
         self.assertEqual(os.readlink(current), str(release1))
         smoke, _, _ = self._zig_routes(sha3, fail="run")
@@ -1190,6 +1198,16 @@ sys.exit(1)
             self.make(smoke).install("zig")
         self.assertEqual(os.readlink(current), str(release1))
         self.assertEqual(json.loads(self.state("zig"))["release_tag"], f"release-{sha1}")
+
+    def test_zig_download_must_match_the_locked_size(self):
+        routes, payload, _ = self._zig_routes("5" * 40)
+        lock = json.loads(routes.lock.read_text())
+        lock["tools"]["zig"]["assets"]["x86_64-unknown-linux-musl"]["size"] = len(payload) - 1
+        routes.lock.write_text(json.dumps(lock))
+        with self.assertRaisesRegex(SkipInstall, f"served more than the pinned {len(payload) - 1} bytes"):
+            self.make(routes).install("zig")
+        self.assertFalse(self.dest_path("zig").exists())
+        self.assertEqual(list((self.home / ".local/share/zig").rglob("release-*")), [])
 
     def test_zig_refuses_foreign_launcher_and_invalid_identity(self):
         sha = "4" * 40
@@ -1284,9 +1302,8 @@ sys.exit(1)
         routes = self._build_routes("laputa-systems/node-build", "node", sha, payload, version="24.19.2",
                                     listed="0" * 64)
         inst = self.make(routes)
-        with self.assertRaises(SkipInstall) as ctx:
+        with self.assertRaisesRegex(SkipInstall, "served sha256 [0-9a-f]{64}, pinned 0{64}"):
             inst.install_nodebuild()
-        self.assertIn("checksum mismatch", str(ctx.exception))
 
     def test_nodejs_arm64_musl_uses_latest_available_upstream_build(self):
         self.assertEqual(installer.nodejs_version_for_target("linux-arm64-musl"), "26.13.1")
