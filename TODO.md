@@ -352,15 +352,6 @@ Next: 172
 - **Fix with:** none
 - **Effort:** L
 
-### USR-145 · P3 · Real Muse host bootstrap test fails in its disposable home
-
-- **Area:** Tests · Pi runtime
-- **Where:** tools/pi/test_offline.py:148
-- **Problem:** On a host where Muse is installed through the harness shim, the scoped-workspace test fails instead of skipping: the shim at ~/.local/lib/harness-shims/muse runs .local/bin/harness-enabled from the disposable HOME, which the fixture does not provide ("Muse executable unavailable in disposable environment ... harness-enabled: No such file or directory"). The failure reproduces on origin/main before the buildlib 0.10.0 adoption, so `sync check` stays red for pi-offline on this Mac and the Muse host path is still unverified.
-- **Recommendation:** Make the fixture provide harness-enabled, or resolve the real Muse executable past the shim, then run the test against the installed Muse and investigate any remaining failure.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-149 · P3 · standards hook is unverified against live Codex apply_patch events
 
 - **Area:** Agent setup
