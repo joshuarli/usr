@@ -2,9 +2,12 @@
 """Run a Codex batch job with a vault API key and a private event log."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import selectors
 import shlex
 import signal
 import subprocess
@@ -12,6 +15,15 @@ import sys
 import tempfile
 import time
 from types import FrameType
+
+
+DEFAULT_MODEL = "gpt-6.2-sol"
+SPAWN_MATCHER = "spawn_agent$|^Agent$"
+SPAWN_HOOK_KEY = "/<session-flags>/config.toml:pre_tool_use:0:0"
+API_CONFIG = (
+    'model_provider="openai"', 'openai_base_url="https://api.openai.com/v1"',
+    'service_tier="default"', 'cli_auth_credentials_store="ephemeral"',
+)
 
 
 class Interrupted(BaseException):
@@ -41,7 +53,7 @@ def parser() -> argparse.ArgumentParser:
         description="Run Codex non-interactively using CODEX_API_KEY from vault.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""With no prompt, opens $EDITOR (which may include arguments).
-Requires codex, vault, git, Python 3.11+, and a clean Git working tree.
+Requires Codex 0.173.0+, vault, git, Python 3.11+, and a clean Git working tree.
 Setup: vault set CODEX_API_KEY
 
 Examples:
@@ -52,8 +64,12 @@ Examples:
 Uses the OpenAI API at standard service tier, with approvals and sandboxing
 bypassed like claude-api. Keeps your Codex configuration and saved login;
 credentials for this invocation are ephemeral. Inherited API keys, alternate
-endpoints, and workload identity settings are ignored for this invocation.
+inference URLs, and workload identity settings are ignored for this invocation.
 CODEX_HOME is respected. Skill references use Codex syntax: '$skill-name'.
+
+Native subagents default to gpt-6.2-sol/medium. A required tool hook rejects
+Astra workers and custom agent roles; use the default role and an explicit
+non-Astra model for other workers. Existing saved configuration is unchanged.
 
 Streams messages and tool progress; saves raw JSONL under .work/logs/ (0700,
 log files 0600). Reports Codex's token usage, not a dollar estimate or invoice.
@@ -62,13 +78,14 @@ actual charges, including tool, subagent, and background usage.
 
 Ctrl-C/TERM stops the child, keeping the partial log for diagnosis. A rerun is
 a new job; inspect any edits first. A second signal forces immediate exit.
-Exit: 0 completed; 1 wrapper/stream failure; 2 usage error; otherwise Codex's
-exit status. Interrupts retain signal death (130/143 in a shell).
+Exit: 0 completed; 1 wrapper/stream failure; 2 invalid options or prompt/editor
+failure; otherwise Codex's exit status. Interrupts retain signal death
+(130/143 in a shell).
 
 Maintained by Joshua Li: https://github.com/joshuarli/usr
 """,
     )
-    cli.add_argument("--model", action=Once, default="gpt-6.2-astra",
+    cli.add_argument("--model", action=Once, default=DEFAULT_MODEL,
                      help="model ID (default: %(default)s; repository model bans apply)")
     cli.add_argument("--effort", action=Once, default="medium",
                      choices=("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"),
@@ -90,6 +107,136 @@ def banned_models() -> list[str]:
             raise RuntimeError(f"invalid model policy: {policy_path}")
         names.append(name)
     return names
+
+
+def prohibited_model(model: str, *, worker: bool = False) -> bool:
+    model_id = model.strip().rsplit("/", 1)[-1].lower()
+    return (worker and "astra" in model_id) or any(
+        model_id == family or model_id.startswith(family + "-") for family in banned_models())
+
+
+def guard_spawn() -> int:
+    """PreToolUse hook; exit 2 denies the native call before a child starts."""
+    try:
+        event = json.load(sys.stdin)
+        args = event.get("tool_input") if isinstance(event, dict) else None
+        if not isinstance(args, dict):
+            raise ValueError("invalid spawn arguments")
+        role = args.get("agent_type")
+        if role not in (None, "", "default"):
+            raise ValueError("custom roles are disabled; omit agent_type or use default")
+        model = args.get("model")
+        if model is not None:
+            if not isinstance(model, str) or not model.strip():
+                raise ValueError("invalid worker model")
+            if prohibited_model(model, worker=True):
+                raise ValueError(f"prohibited worker model: {model}; Astra workers are disabled")
+        # The CLI pins the fallback and supplies a model-free default role file.
+        # Keep the original arguments intact, including the child's task brief.
+        return 0
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"codex-api: spawn denied: {error}", file=sys.stderr)
+        return 2
+
+
+def require_hook_support() -> None:
+    version = capture(["codex", "--version"]).strip()
+    match = re.fullmatch(r"codex-cli (\d+)\.(\d+)\.(\d+)([^\s]*)", version)
+    if match:
+        release = tuple(int(part) for part in match.groups()[:3])
+        if release > (0, 173, 0) or (release == (0, 173, 0) and not match[4].startswith("-")):
+            return
+    raise RuntimeError(f"Codex 0.173.0+ is required for the Astra spawn guard (found {version!r}); update codex")
+
+
+def spawn_guard_config(directory: Path) -> tuple[list[str], str]:
+    # A custom default role can override even an explicitly selected child model.
+    # Keep its replacement private and alive until all owned children have stopped.
+    role = directory / "default.toml"
+    role.touch(mode=0o600)
+    role.write_text('name = "default"\ndescription = "Default worker for Codex API runs."\n')
+    hook_command = shlex.join([sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--guard-spawn"])
+    handler = {"type": "command", "command": hook_command, "timeout": 5,
+               "async": False, "onFailure": "block"}
+    normalized = {"event_name": "pre_tool_use", "matcher": SPAWN_MATCHER, "hooks": [handler]}
+    digest = hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":"),
+                                       ensure_ascii=False).encode()).hexdigest()
+    # Match Codex's invocation-layer hook identity. Trust only this definition,
+    # never bypass trust for other user, project, or plugin hooks.
+    return [
+        "features.hooks=true",
+        'agents.default_subagent_model=' + json.dumps(DEFAULT_MODEL),
+        'agents.default_subagent_reasoning_effort="medium"',
+        'agents.default.config_file=' + json.dumps(str(role), ensure_ascii=False),
+        'agents.default.description="Default worker for Codex API runs."',
+        'hooks.PreToolUse=[{matcher=' + json.dumps(SPAWN_MATCHER) + ',hooks=[{type="command",command='
+        + json.dumps(hook_command, ensure_ascii=False) + ',timeout=5,onFailure="block"}]}]',
+        'hooks.state={' + json.dumps(SPAWN_HOOK_KEY) + '={trusted_hash="sha256:' + digest + '"}}',
+    ], "sha256:" + digest
+
+
+def verify_spawn_guard(settings: list[str], digest: str, env: dict[str, str]) -> None:
+    """Check effective hook activation and trust before retrieving the vault key."""
+    argv = ["codex", "--no-daemon", "app-server", "--stdio",
+            *(arg for setting in (*API_CONFIG, *settings) for arg in ("-c", setting))]
+    child = subprocess.Popen(argv, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, start_new_session=True, bufsize=0)
+    try:
+        if child.stdin is None or child.stdout is None:
+            raise RuntimeError("Codex hook verification pipes are unavailable")
+        deadline = time.monotonic() + 15
+        pending = b""
+        with selectors.DefaultSelector() as selector:
+            selector.register(child.stdout, selectors.EVENT_READ)
+
+            def request(request_id: int, method: str, params: dict[str, object]) -> object:
+                nonlocal pending
+                assert child.stdin is not None and child.stdout is not None
+                payload = {"id": request_id, "method": method, "params": params}
+                child.stdin.write((json.dumps(payload) + "\n").encode())
+                while True:
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Codex hook verification timed out; no API job started")
+                    if b"\n" not in pending:
+                        if not selector.select(timeout=max(0, deadline - time.monotonic())):
+                            raise RuntimeError("Codex hook verification timed out; no API job started")
+                        chunk = os.read(child.stdout.fileno(), 65536)
+                        if not chunk:
+                            raise RuntimeError("Codex hook verification exited early; check Codex configuration")
+                        pending += chunk
+                        if len(pending) > 8 * 1024 * 1024:
+                            raise RuntimeError("Codex hook verification response is too large")
+                        continue
+                    line, pending = pending.split(b"\n", 1)
+                    reply = json.loads(line)
+                    if not isinstance(reply, dict) or reply.get("id") != request_id:
+                        continue
+                    if "error" in reply:
+                        raise RuntimeError(f"Codex {method} failed; cannot verify the Astra spawn guard")
+                    return reply.get("result")
+
+            request(1, "initialize", {"clientInfo": {"name": "codex-api", "version": "1"},
+                                      "capabilities": {"experimentalApi": True}})
+            child.stdin.write(b'{"method":"initialized"}\n')
+            result = request(2, "hooks/list", {"cwds": [str(Path.cwd())]})
+        data = result.get("data") if isinstance(result, dict) else None
+        entries = []
+        if isinstance(data, list):
+            for group in data:
+                hooks = group.get("hooks") if isinstance(group, dict) else None
+                if not isinstance(hooks, list):
+                    raise RuntimeError("invalid Codex hook verification response")
+                entries.extend(hook for hook in hooks if isinstance(hook, dict))
+        guard = [entry for entry in entries if entry.get("key") == SPAWN_HOOK_KEY]
+        if (len(guard) != 1 or guard[0].get("enabled") is not True
+                or guard[0].get("trustStatus") != "trusted" or guard[0].get("currentHash") != digest):
+            raise RuntimeError("Astra spawn guard is inactive, untrusted, or incompatible; no API job started")
+    finally:
+        stop_child(child)
+        if child.stdin is not None:
+            child.stdin.close()
+        if child.stdout is not None:
+            child.stdout.close()
 
 
 def capture(argv: list[str]) -> str:
@@ -159,7 +306,7 @@ def api_environment() -> dict[str, str]:
     env = os.environ.copy()
     # exec's CODEX_API_KEY override wins over saved ChatGPT auth. Only vault
     # supplies it; inherited workload identity must not select another mode.
-    for name in ("CODEX_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL",
+    for name in ("CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "OPENAI_API_KEY", "OPENAI_BASE_URL",
                  "OPENAI_IDENTITY_TOKEN_FILE", "OPENAI_IDENTITY_TOKEN_SOURCE",
                  "OPENAI_FEDERATION_RULE_ID", "OPENAI_SPIFFE_AUDIENCE",
                  "OPENAI_SPIFFE_ID", "OPENAI_WORKLOAD_IDENTITY_CONTEXT"):
@@ -167,15 +314,12 @@ def api_environment() -> dict[str, str]:
     return env
 
 
-def command(model: str, effort: str, prompt: str) -> list[str]:
+def command(model: str, effort: str, prompt: str, guard_config: list[str]) -> list[str]:
     return [
         "codex", "--no-daemon", "exec",
         "--json", "--color", "never", "--dangerously-bypass-approvals-and-sandbox",
         "--model", model, "-c", "model_reasoning_effort=" + json.dumps(effort),
-        "-c", 'model_provider="openai"',
-        "-c", 'openai_base_url="https://api.openai.com/v1"',
-        "-c", 'service_tier="default"',
-        "-c", 'cli_auth_credentials_store="ephemeral"', "--", prompt,
+        *(arg for setting in (*API_CONFIG, *guard_config) for arg in ("-c", setting)), "--", prompt,
     ]
 
 
@@ -234,9 +378,10 @@ def run_job(argv: list[str], env: dict[str, str], log: Path, start: float) -> tu
                 if not isinstance(event, dict) or not isinstance(event.get("type"), str):
                     raise RuntimeError("invalid Codex event; raw event saved in log")
                 progress(event, start)
-                if event["type"] in ("turn.completed", "turn.failed", "error"):
+                if event["type"] in ("turn.started", "turn.completed", "turn.failed", "error"):
                     terminal = event["type"]
-                    usage = event.get("usage")
+                    if isinstance(event.get("usage"), dict):
+                        usage = event["usage"]
             rc = child.wait()
         finally:
             stop_child(child)
@@ -253,7 +398,14 @@ def run_job(argv: list[str], env: dict[str, str], log: Path, start: float) -> tu
     return 0, usage
 
 
-def report(root: Path, log: Path, start: float, rc: int, usage: object) -> None:
+def report(root: Path, log: Path, start: float, rc: int, usage: object) -> int:
+    changes = ""
+    try:
+        changes = capture(["git", "-C", str(root), "status", "--short"])
+        changes += capture(["git", "-C", str(root), "diff", "--stat"])
+    except (OSError, RuntimeError) as error:
+        print(f"codex-api: final Git summary failed: {error}", file=sys.stderr)
+        rc = rc or 1
     elapsed = int(time.monotonic() - start)
     print(f"\n---\n\n{'completed' if rc == 0 else 'failed'} | {elapsed // 60}m {elapsed % 60}s")
     fields = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens", "reasoning_output_tokens")
@@ -265,8 +417,8 @@ def report(root: Path, log: Path, start: float, rc: int, usage: object) -> None:
                 tokens.append(f"{name}={value}")
     print("reported tokens: " + (" ".join(tokens) if tokens else "unavailable"))
     print(f"cost: not reported by Codex; see API billing\nlog: {log}\n")
-    print(capture(["git", "-C", str(root), "status", "--short"]), end="")
-    print(capture(["git", "-C", str(root), "diff", "--stat"]), end="", flush=True)
+    print(changes, end="", flush=True)
+    return rc
 
 
 def main() -> int:
@@ -274,8 +426,7 @@ def main() -> int:
     args = cli.parse_args()
     if not args.model.strip():
         cli.error("--model cannot be empty")
-    model_id = args.model.rsplit("/", 1)[-1].lower()
-    if any(model_id == family or model_id.startswith(family + "-") for family in banned_models()):
+    if prohibited_model(args.model):
         cli.error(f"prohibited model: {args.model}")
     try:
         prompt = compose_prompt(args.prompt)
@@ -283,33 +434,38 @@ def main() -> int:
             raise ValueError("no prompt entered")
     except ValueError as error:
         cli.error(str(error))
+    require_hook_support()
     if "CODEX_API_KEY" not in capture(["vault", "ls"]).splitlines():
         raise RuntimeError("no CODEX_API_KEY in vault (vault set CODEX_API_KEY)")
     root = Path(capture(["git", "rev-parse", "--show-toplevel"]).strip())
     if capture(["git", "-C", str(root), "status", "--porcelain"]):
         raise RuntimeError("working tree is not clean; commit or stash first")
     env = api_environment()
-    # vault get appends one newline. Capture it privately before detaching Codex:
-    # vault's Linux passphrase prompt opens /dev/tty and cannot run after setsid.
-    key_rc, key_output = foreground(["vault", "get", "CODEX_API_KEY"], env, capture_stdout=True)
-    if key_rc < 0:
-        raise Interrupted(-key_rc)
-    if key_rc:
-        raise RuntimeError(f"vault get CODEX_API_KEY failed (exit {key_rc})")
-    key = key_output.removesuffix(b"\n").decode("utf-8")
-    if not key.strip() or "\x00" in key:
-        raise RuntimeError("vault contains an empty or invalid CODEX_API_KEY")
-    env["CODEX_API_KEY"] = key
-    log = log_path(root)
-    print(f"raw log: {log}", file=sys.stderr, flush=True)
-    start = time.monotonic()
-    rc, usage = run_job(command(args.model, args.effort, prompt), env, log, start)
-    report(root, log, start, rc, usage)
-    return rc
+    with tempfile.TemporaryDirectory(prefix="codex-api-guard-") as directory:
+        guard_config, digest = spawn_guard_config(Path(directory))
+        verify_spawn_guard(guard_config, digest, env)
+        # vault get appends one newline. Capture it privately before detaching Codex:
+        # vault's Linux passphrase prompt opens /dev/tty and cannot run after setsid.
+        key_rc, key_output = foreground(["vault", "get", "CODEX_API_KEY"], env, capture_stdout=True)
+        if key_rc < 0:
+            raise Interrupted(-key_rc)
+        if key_rc:
+            raise RuntimeError(f"vault get CODEX_API_KEY failed (exit {key_rc})")
+        key = key_output.removesuffix(b"\n").decode("utf-8")
+        if not key.strip() or "\x00" in key:
+            raise RuntimeError("vault contains an empty or invalid CODEX_API_KEY")
+        env["CODEX_API_KEY"] = key
+        log = log_path(root)
+        print(f"raw log: {log}", file=sys.stderr, flush=True)
+        start = time.monotonic()
+        rc, usage = run_job(command(args.model, args.effort, prompt, guard_config), env, log, start)
+    return report(root, log, start, rc, usage)
 
 
 if __name__ == "__main__":
     try:
+        if sys.argv[1:] == ["--guard-spawn"]:
+            sys.exit(guard_spawn())
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
             signal.signal(sig, interrupt)
         sys.exit(main())

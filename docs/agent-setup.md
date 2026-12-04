@@ -213,7 +213,7 @@ The configured harnesses allow unrestricted actions. Claude disables sandboxing 
 
 `codex-api` is the API-credit counterpart to `claude-api`: compose one job in
 `$EDITOR`, or supply a prompt, then stream progress and keep a private JSONL log.
-It requires Python 3.11+, `codex`, `git`, and `vault` on `PATH`. Store the key once:
+It requires Python 3.11+, Codex 0.173.0+, `git`, and `vault` on `PATH`. Store the key once:
 
 ```sh
 vault set CODEX_API_KEY
@@ -222,7 +222,7 @@ codex-api --model gpt-6.2-sol --effort high 'Simplify the parser'
 codex-api
 ```
 
-It defaults to `gpt-6.2-astra` at `medium` effort and standard service tier, and
+It defaults to `gpt-6.2-sol` at `medium` effort and standard service tier, and
 rejects the repository's banned model families before accessing vault. Use
 Codex's `$skill-name` syntax in single-quoted prompts. The current Git worktree
 must be clean, including untracked files. Like `claude-api`, the job runs with
@@ -230,19 +230,39 @@ approvals and sandboxing bypassed. It retains the normal Codex configuration,
 instructions, native subagents, and session locations, including a custom
 `CODEX_HOME`.
 
-The vault key reaches only the child invocation through Codex's documented
-`CODEX_API_KEY` override. The launcher privately captures `vault get` while
+Native workers also default to `gpt-6.2-sol` at `medium` effort. An invocation-only
+`PreToolUse` hook rejects every Astra worker model, the repository's banned model
+families, and custom agent roles. Other workers can use an explicit non-Astra
+model and effort with `agent_type` omitted or set to `default`. The launcher
+supplies a private, model-free default role so an existing role file cannot
+silently select Astra. Those settings and the hook carry into native children.
+An explicit top-level `--model` still follows the repository's normal model bans;
+the additional Astra restriction applies to delegation.
+
+Before retrieving the vault key, the launcher uses Codex's local `hooks/list`
+interface to check that this exact hook is active and trusted. Only this
+invocation's hook definition is trusted; existing hooks keep their own trust
+settings. Codex 0.173.0 introduced `onFailure = "block"`, which also blocks the
+spawn if the hook fails. Older clients or failed activation checks stop before
+the API job starts. This guards native spawning; arbitrary commands, external
+agents, or other trusted hooks that rewrite calls are outside that boundary.
+It is not an account-level model or spending limit.
+
+The launcher passes the vault key through Codex's documented `CODEX_API_KEY`
+override for this invocation. The launcher privately captures `vault get` while
 preserving the caller's terminal for an uncached vault unlock, then passes the
-key in Codex's environment. It pins the built-in OpenAI provider and
-`https://api.openai.com/v1`, ignores inherited API keys, endpoint overrides and
-workload identity selectors, and selects ephemeral credential storage. It does
-not run login/logout or replace saved ChatGPT credentials. Admin-enforced
-authentication requirements still apply.
+key in Codex's environment; Codex's tools and hooks may inherit it. It pins the
+built-in OpenAI provider and inference URL `https://api.openai.com/v1`, ignores
+inherited API keys, inference URL overrides and workload identity selectors,
+and selects ephemeral credential storage. It does not run login/logout or
+replace saved ChatGPT credentials. Admin-enforced authentication requirements
+still apply.
 
 Progress and the final Git status/diff summary go to stdout; diagnostics and the
 raw-log path go to stderr. Logs live in `.work/logs/` (directory 0700, files 0600),
 and `.work/` is added to Git's local exclude file. A nonzero Codex exit, malformed
-stream, or missing successful final turn produces failure. Ctrl-C/TERM stops the
+stream, unfinished final turn, or failed Git summary produces failure. A Git
+summary failure preserves an already nonzero Codex exit status. Ctrl-C/TERM stops the
 owned child process group and keeps the partial log and any edits; a rerun starts
 a new job, so inspect the worktree first.
 
@@ -256,8 +276,14 @@ Authentication, configuration, and event contracts were checked against the
 official [non-interactive mode](https://developers.openai.com/codex/noninteractive/),
 [authentication](https://developers.openai.com/codex/auth/), and
 [configuration reference](https://developers.openai.com/codex/config-reference/)
-documentation on December 4, 2026. Local fixtures use a dummy vault and Codex;
-they do not prove API key validity, model access, or live billing.
+documentation on December 4, 2026. The spawn guard follows the official
+[hook contract](https://learn.chatgpt.com/docs/hooks),
+[0.173.0 release](https://github.com/openai/codex/releases/tag/rust-v0.173.0), and
+[child configuration implementation](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/agent/child_config.rs).
+Local fixtures use a dummy vault and Codex. An additional check with the official
+0.173.0 binary and a local dummy Responses server verified API-key precedence,
+unchanged saved authentication, native Astra denial, and hook failure blocking.
+Neither check proves API key validity, model access, or live billing.
 
 ### Devin free and Fusion modes
 

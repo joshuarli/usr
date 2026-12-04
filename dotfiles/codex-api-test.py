@@ -6,10 +6,12 @@ import os
 from pathlib import Path
 import pty
 import selectors
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 
 
@@ -51,6 +53,40 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import tomllib
+
+if sys.argv[1:] == ["--version"]:
+    print(os.environ.get("FIXTURE_CODEX_VERSION", "codex-cli 0.173.0"))
+    sys.exit(0)
+
+def settings():
+    args = sys.argv[1:]
+    return [args[i + 1] for i, value in enumerate(args[:-1]) if value == "-c"]
+
+if "app-server" in sys.argv:
+    configs = [tomllib.loads(setting) for setting in settings()]
+    state = next(config["hooks"]["state"] for config in configs if "state" in config.get("hooks", {}))
+    definition = next(config["hooks"]["PreToolUse"][0] for config in configs if "PreToolUse" in config.get("hooks", {}))
+    key, state_item = next(iter(state.items()))
+    assert key == "/<session-flags>/config.toml:pre_tool_use:0:0"
+    hook = {"key": key, "enabled": os.environ.get("FIXTURE_HOOK_DISABLED") != "1",
+            "trustStatus": "untrusted" if os.environ.get("FIXTURE_HOOK_UNTRUSTED") == "1" else "trusted",
+            "currentHash": "sha256:bad" if os.environ.get("FIXTURE_HOOK_BAD_HASH") == "1" else state_item["trusted_hash"],
+            "eventName": "preToolUse", "source": "sessionFlags",
+            "command": definition["hooks"][0]["command"], "matcher": definition["matcher"]}
+    for line in sys.stdin:
+        request = json.loads(line)
+        if request.get("method") == "initialize":
+            print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": {}}), flush=True)
+        elif request.get("method") == "hooks/list":
+            if os.environ.get("FIXTURE_HOOK_INVALID_JSON") == "1":
+                print("{", flush=True)
+                break
+            print(json.dumps({"jsonrpc": "2.0", "id": request["id"],
+                              "result": {"data": [{"cwd": os.getcwd(), "hooks": [] if
+                                         os.environ.get("FIXTURE_HOOK_MISSING") == "1" else [hook]}]}}), flush=True)
+            break
+    sys.exit(0)
 
 if sys.argv[1:] == ["fixture-descendant"]:
     def finish(signum, frame):
@@ -62,7 +98,10 @@ if sys.argv[1:] == ["fixture-descendant"]:
     signal.pause()
     sys.exit(0)
 
-capture = {"argv": sys.argv[1:], "env": dict(os.environ), "stdin": sys.stdin.read(), "pid": os.getpid()}
+role_setting = next(setting for setting in settings() if setting.startswith("agents.default.config_file="))
+role = Path(tomllib.loads(role_setting)["agents"]["default"]["config_file"])
+capture = {"argv": sys.argv[1:], "env": dict(os.environ), "stdin": sys.stdin.read(), "pid": os.getpid(),
+           "role_path": str(role), "role_contents": role.read_text(), "role_mode": role.stat().st_mode & 0o777}
 Path(os.environ["FIXTURE_CAPTURE"]).write_text(json.dumps(capture))
 if os.environ.get("FIXTURE_BLOCK") == "1":
     def finish(signum, frame):
@@ -151,7 +190,7 @@ class CodexApiTests(unittest.TestCase):
                 result = self.invoke(flag)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("vault set CODEX_API_KEY", result.stdout)
-                self.assertIn("gpt-6.2-astra", result.stdout)
+                self.assertIn("default: gpt-6.2-sol", result.stdout)
                 self.assertEqual(result.stderr, "")
         for args in (("--budget", "1", "test"), ("--effort", "bogus", "test"),
                      ("--model",), ("--model", "", "test"), ("--unknown", "test"),
@@ -167,7 +206,7 @@ class CodexApiTests(unittest.TestCase):
 
     def test_api_credentials_endpoint_and_private_log(self):
         inherited = {name: "inherited-do-not-use" for name in (
-            "CODEX_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IDENTITY_TOKEN_FILE",
+            "CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_IDENTITY_TOKEN_FILE",
             "OPENAI_IDENTITY_TOKEN_SOURCE", "OPENAI_FEDERATION_RULE_ID", "OPENAI_SPIFFE_AUDIENCE",
             "OPENAI_SPIFFE_ID", "OPENAI_WORKLOAD_IDENTITY_CONTEXT")}
         result = self.invoke("Review", "the", "parser", **inherited)
@@ -176,7 +215,7 @@ class CodexApiTests(unittest.TestCase):
         argv = captured["argv"]
         self.assertEqual(argv[:3], ["--no-daemon", "exec", "--json"])
         self.assertEqual(argv[-2:], ["--", "Review the parser"])
-        self.assertEqual(argv[argv.index("--model") + 1], "gpt-6.2-astra")
+        self.assertEqual(argv[argv.index("--model") + 1], "gpt-6.2-sol")
         for value in ('model_reasoning_effort="medium"', 'model_provider="openai"',
                       'openai_base_url="https://api.openai.com/v1"', 'service_tier="default"',
                       'cli_auth_credentials_store="ephemeral"'):
@@ -185,6 +224,13 @@ class CodexApiTests(unittest.TestCase):
         self.assertEqual(captured["env"]["CODEX_API_KEY"], SECRET)
         self.assertEqual(captured["env"]["CODEX_HOME"], str(self.home / ".codex"))
         self.assertEqual(captured["stdin"], "")
+        self.assertEqual(captured["role_mode"], 0o600)
+        role = tomllib.loads(captured["role_contents"])
+        self.assertEqual(role["name"], "default")
+        self.assertNotIn("model", role)
+        self.assertFalse(Path(captured["role_path"]).exists())
+        self.assertIn('agents.default_subagent_model="gpt-6.2-sol"', argv)
+        self.assertIn('agents.default_subagent_reasoning_effort="medium"', argv)
         for name in inherited.keys() - {"CODEX_API_KEY"}:
             self.assertNotIn(name, captured["env"])
         self.assertEqual(self.auth.read_bytes(), self.auth_before)
@@ -211,6 +257,60 @@ class CodexApiTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("--model") + 1], "gpt-6.2-sol")
         self.assertIn('model_reasoning_effort="high"', argv)
         self.assertEqual(argv[-1], "--help $skill literal ; $()")
+
+    def test_guard_role_supports_unicode_temporary_paths(self):
+        directory = self.work / "temporary-\U0001f9ea"
+        directory.mkdir()
+        result = self.invoke("test", TMPDIR=str(directory))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        captured = json.loads(self.capture.read_text())
+        self.assertTrue(Path(captured["role_path"]).is_relative_to(directory))
+        self.assertFalse(Path(captured["role_path"]).exists())
+
+    def test_spawn_guard_allows_safe_calls_and_denies_unsafe_calls(self):
+        allowed = ({}, {"agent_type": ""}, {"agent_type": "default"},
+                   {"model": "gpt-6.2-sol"}, {"agent_type": "default", "model": "provider/worker"})
+        denied = ({"model": "GPT-6.2-ASTRA"}, {"model": "provider/Gpt-6.2-Astra-high"},
+                  {"model": "claude-fable-latest"}, {"model": "provider/gemini-4-carbon-preview"},
+                  {"agent_type": "explorer"}, {"agent_type": []}, {"model": ""},
+                  {"model": 12}, {"model": []})
+        for args, expected in [(args, 0) for args in allowed] + [(args, 2) for args in denied]:
+            with self.subTest(args=args):
+                result = subprocess.run([sys.executable, "-I", str(LAUNCHER), "--guard-spawn"],
+                                        input=json.dumps({"tool_input": args}), cwd=self.repo,
+                                        env=self.env, capture_output=True, text=True, timeout=10, check=False)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                if expected:
+                    self.assertIn("spawn denied", result.stderr)
+        for invalid in ("", "{", "[]", '{}', '{"tool_input": []}'):
+            with self.subTest(invalid=invalid):
+                result = subprocess.run([sys.executable, "-I", str(LAUNCHER), "--guard-spawn"],
+                                        input=invalid, cwd=self.repo, env=self.env,
+                                        capture_output=True, text=True, timeout=10, check=False)
+                self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse(self.vault_calls.exists())
+        self.assert_no_provider()
+
+    def test_unsupported_codex_version_prevents_vault_and_provider(self):
+        for version in ("codex-cli 0.172.0", "codex-cli 0.173.0-beta", "unknown"):
+            with self.subTest(version=version):
+                result = self.invoke("test", FIXTURE_CODEX_VERSION=version)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("0.173.0+", result.stderr)
+                self.assertFalse(self.vault_calls.exists())
+                self.assert_no_provider()
+
+    def test_unverified_spawn_hook_prevents_key_and_provider(self):
+        for flag in ("FIXTURE_HOOK_BAD_HASH", "FIXTURE_HOOK_UNTRUSTED", "FIXTURE_HOOK_DISABLED",
+                     "FIXTURE_HOOK_MISSING", "FIXTURE_HOOK_INVALID_JSON"):
+            with self.subTest(flag=flag):
+                self.vault_calls.unlink(missing_ok=True)
+                result = self.invoke("test", **{flag: "1"})
+                self.assertEqual(result.returncode, 1, result.stderr)
+                if self.vault_calls.exists():
+                    calls = [json.loads(line) for line in self.vault_calls.read_text().splitlines()]
+                    self.assertNotIn(["get", "CODEX_API_KEY"], calls)
+                self.assert_no_provider()
 
     def test_editor_composition_and_cleanup(self):
         result = self.invoke(EDITOR=f"{self.bin / 'editor'} --wait", FIXTURE_EDITOR_PROMPT="First line\nSecond line")
@@ -286,6 +386,7 @@ class CodexApiTests(unittest.TestCase):
                  ('{"type":"turn.failed","error":{"message":"fixture failure"}}\n', "0", 1),
                  ('{"type":"thread.started","thread_id":"partial"}\n', "0", 1),
                  ('{"type":"turn.completed","usage":{}}\n{"type":"error","message":"late failure"}\n', "0", 1),
+                 ('{"type":"turn.completed","usage":{}}\n{"type":"turn.started"}\n', "0", 1),
                  ('not json\n', "0", 1), ('[]\n', "0", 1))
         for events, exit_code, expected in cases:
             with self.subTest(events=events, exit_code=exit_code):
@@ -304,6 +405,34 @@ class CodexApiTests(unittest.TestCase):
         self.assertNotIn("cached_input_tokens=0", result.stdout)
         log = next((self.repo / ".work/logs").glob("*.jsonl"))
         self.assertEqual(log.read_bytes(), self.events.read_bytes())
+
+    def test_late_error_preserves_last_usage_snapshot(self):
+        self.set_events([
+            {"type": "turn.completed", "usage": {"input_tokens": 150, "output_tokens": 9}},
+            {"type": "error", "message": "late failure"},
+        ])
+        result = self.invoke("test")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("input_tokens=150", result.stdout)
+        self.assertIn("output_tokens=9", result.stdout)
+
+    def test_final_git_failure_is_reported_without_losing_codex_status(self):
+        git = self.bin / "git"
+        real_git = shutil.which("git", path=self.env["PATH"])
+        self.assertIsNotNone(real_git)
+        git.write_text(
+            f"#!{sys.executable}\n"
+            "import os, sys\n"
+            "if sys.argv[-2:] == ['status', '--short']:\n    sys.exit(42)\n"
+            f"os.execv({real_git!r}, [{real_git!r}, *sys.argv[1:]])\n"
+        )
+        git.chmod(0o755)
+        for codex_status, expected in (("0", 1), ("23", 23)):
+            with self.subTest(codex_status=codex_status):
+                result = self.invoke("test", FIXTURE_CODEX_EXIT=codex_status)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertIn("status --short", result.stderr)
+                self.assertNotIn("\ncompleted |", result.stdout)
 
     def test_interrupt_stops_child_and_descendant_and_keeps_partial_log(self):
         for sig in (signal.SIGINT, signal.SIGTERM):
