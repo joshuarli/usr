@@ -13,8 +13,10 @@ import os
 from pathlib import Path
 import re
 import shutil
-import struct
 import tarfile
+
+import buildlib.elf
+import buildlib.macho
 
 LIBRARIES = ("libavcodec", "libavdevice", "libavfilter", "libavformat", "libavutil", "libswresample", "libswscale")
 # Linux runtimes from ffmpeg-build#88 on bundle libva; Player pins exact older runtimes that do not.
@@ -136,59 +138,14 @@ def extract(archive_path: Path, top: str, target: Path) -> None:
         raise RuntimeArchiveError(f"cannot extract: {exc}") from exc
 
 
-def elf_soname(path: Path) -> str:
-    data = path.read_bytes()
-    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
-        raise RuntimeArchiveError(f"{path.name} is not a little-endian ELF64 file")
-    phoff, = struct.unpack_from("<Q", data, 0x20)
-    phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
-    loads: list[tuple[int, int, int]] = []
-    dynamic: tuple[int, int] | None = None
-    for index in range(phnum):
-        p_type, _, offset, vaddr, _, filesz, _, _ = struct.unpack_from("<IIQQQQQQ", data, phoff + index * phentsize)
-        if p_type == 1:
-            loads.append((vaddr, offset, filesz))
-        elif p_type == 2:
-            dynamic = (int(offset), int(filesz))
-    if dynamic is None:
-        raise RuntimeArchiveError(f"{path.name} has no dynamic section")
-    strtab = soname_offset = None
-    start, size = dynamic
-    for position in range(start, start + size, 16):
-        tag, value = struct.unpack_from("<qQ", data, position)
-        if tag == 0:
-            break
-        if tag == 5:
-            strtab = value
-        elif tag == 14:
-            soname_offset = value
-    if strtab is None or soname_offset is None:
-        raise RuntimeArchiveError(f"{path.name} has no SONAME")
-    for vaddr, offset, filesz in loads:
-        if vaddr <= strtab < vaddr + filesz:
-            begin = offset + (strtab - vaddr) + soname_offset
-            return data[begin:data.index(b"\0", begin)].decode()
-    raise RuntimeArchiveError(f"{path.name} has an unmapped string table")
-
-
-def macho_install_name(path: Path) -> str:
-    data = path.read_bytes()
-    if len(data) < 32 or struct.unpack_from("<I", data, 0)[0] != 0xFEEDFACF:
-        raise RuntimeArchiveError(f"{path.name} is not a 64-bit little-endian Mach-O file")
-    ncmds, = struct.unpack_from("<I", data, 16)
-    position = 32
-    for _ in range(ncmds):
-        command, size = struct.unpack_from("<II", data, position)
-        if command == 0xD:
-            name_offset, = struct.unpack_from("<I", data, position + 8)
-            begin = position + name_offset
-            return data[begin:data.index(b"\0", begin)].decode()
-        position += size
-    raise RuntimeArchiveError(f"{path.name} has no install name")
-
-
 def library_identity(path: Path, os_name: str) -> str:
-    return macho_install_name(path) if os_name == "darwin" else elf_soname(path)
+    try:
+        identity = buildlib.macho.dylib_id(path) if os_name == "darwin" else buildlib.elf.soname(path)
+    except (buildlib.elf.ELFError, buildlib.macho.MachOError) as exc:
+        raise RuntimeArchiveError(f"{path.name}: {exc}") from exc
+    if identity is None:
+        raise RuntimeArchiveError(f"{path.name} declares no {identity_key(os_name)}")
+    return identity
 
 
 def sha256_file(path: Path) -> str:

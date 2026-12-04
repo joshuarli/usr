@@ -28,13 +28,13 @@ R1, R2, R3 = ("release-" + digit * 40 for digit in "123")
 def elf_library(soname: str) -> bytes:
     strtab = b"\0" + soname.encode() + b"\0"
     dynamic_offset = 64 + 2 * 56
-    strtab_offset = dynamic_offset + 48
+    strtab_offset = dynamic_offset + 64
     total = strtab_offset + len(strtab)
     header = b"\x7fELF" + bytes([2, 1, 1, 0]) + bytes(8)
     header += struct.pack("<HHIQQQIHHHHHH", 3, 0xB7, 1, 0, 64, 0, 0, 64, 56, 2, 0, 0, 0)
     load = struct.pack("<IIQQQQQQ", 1, 5, 0, 0, 0, total, total, 0x1000)
-    dyn = struct.pack("<IIQQQQQQ", 2, 6, dynamic_offset, dynamic_offset, dynamic_offset, 48, 48, 8)
-    entries = struct.pack("<qQqQqQ", 5, strtab_offset, 14, 1, 0, 0)
+    dyn = struct.pack("<IIQQQQQQ", 2, 6, dynamic_offset, dynamic_offset, dynamic_offset, 64, 64, 8)
+    entries = struct.pack("<qQqQqQqQ", 5, strtab_offset, 10, len(strtab), 14, 1, 0, 0)
     return header + load + dyn + entries + strtab
 
 
