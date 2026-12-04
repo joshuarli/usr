@@ -302,6 +302,11 @@ Neither check proves API key validity, model access, or live billing.
 
 ### pi-codex-api: direct API-credit runs
 
+For Pi's full terminal UI and resumable sessions, use
+[`pi-codex-api-interactive`](pi.md#interactive-api-credit-sessions). It defaults to
+Sol/medium, offers an OpenAI-only model picker without Astra, and uses guarded
+native Pi workers. The batch helper below remains useful for one-shot jobs.
+
 `pi-codex-api` runs a Pi SDK coding job on OpenAI's ordinary Responses API. It
 uses the same `CODEX_API_KEY` vault entry as `codex-api`, but this API route is
 covered by the [ChatGPT subscription API-credit benefit](https://developers.openai.com/api/docs/guides/chatgpt-api-credits).

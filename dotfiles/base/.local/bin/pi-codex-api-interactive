@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Launch the native Pi terminal UI with the vault-backed OpenAI API profile."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import resource
+import runpy
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+
+ROOT = Path(__file__).resolve().parents[4]
+# The batch launcher owns runtime verification, environment isolation and foreground vault access.
+COMMON = runpy.run_path(str(Path(__file__).resolve().with_name("pi-codex-api")))
+FOOTER = """Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"""
+
+
+class Once(argparse.Action):
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace,
+                 values: object, option_string: str | None = None) -> None:
+        marker = "_seen_" + self.dest
+        if getattr(namespace, marker, False):
+            parser.error(f"{option_string} may be supplied only once; see {parser.prog} --help")
+        setattr(namespace, marker, True)
+        setattr(namespace, self.dest, self.const if self.nargs == 0 else values)
+
+
+def parser() -> argparse.ArgumentParser:
+    cli = argparse.ArgumentParser(
+        prog="pi-codex-api-interactive", allow_abbrev=False,
+        description="Open the full Pi terminal UI using CODEX_API_KEY from vault and the OpenAI Responses API.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Examples:
+  pi-codex-api-interactive
+  pi-codex-api-interactive 'Review this project'
+  pi-codex-api-interactive --continue
+  pi-codex-api-interactive --resume
+  pi-codex-api-interactive --list-models
+
+Defaults to openai/gpt-6.2-sol with medium reasoning. /model and /settings
+can select other direct OpenAI Responses models and supported reasoning levels.
+Astra is excluded from the catalog and rejected at the request boundary.
+Native Pi scout, mechanic, worker and expert roles use Sol/medium. They run
+in the foreground; no remote/background workers,
+alternate harnesses, model overrides, or grandchildren are allowed.
+
+Uses Pi's native editor, tools, /new, /resume, /fork, /tree, /compact and skills.
+Sessions persist separately under $XDG_DATA_HOME/pi-codex-api/sessions
+(default ~/.local/share/pi-codex-api/sessions). Settings and authentication
+are isolated per launch; other Pi logins are unchanged. Resume with this command.
+No clean Git tree is required. Project instructions remain available; project
+settings, ambient extensions, MCP and package installation are disabled.
+
+Requires vault CODEX_API_KEY, node and usr's verified Pi 1.8.0 runtime.
+Install with sh sync tools pi. Runtime/policy preflight happens before vault.
+--help, --version and --list-models do not unlock vault or send API requests.
+The real key travels through a private pipe and stays out of tool environments.
+Uses ordinary OpenAI API billing, not ChatGPT/Codex subscription usage.
+There is no spending cap; paid API funds may be used after credits run out.
+Native model guards are not an OS sandbox for arbitrary shell commands.
+
+Typed Ctrl-C retains Pi's native interrupt/clear behavior; Ctrl-D exits.
+OS INT/TERM/HUP/QUIT stops the owned Pi process and removes temporary settings;
+saved history and edits remain. A second signal forces the process to stop.
+Resume with --continue or --resume. Exit: 0 normal exit; 1 launcher/runtime
+failure; 2 invalid arguments; otherwise Pi's status. OS interrupts retain
+signal death (130/143 for INT/TERM in a shell).
+
+""" + FOOTER,
+    )
+    sessions = cli.add_mutually_exclusive_group()
+    sessions.add_argument("-c", "--continue", dest="continue_session", action=Once, nargs=0, const=True, default=False, help="continue the most recent session in this directory")
+    sessions.add_argument("-r", "--resume", action=Once, nargs=0, const=True, default=False, help="open Pi's session picker")
+    sessions.add_argument("--session", action=Once, metavar="ID_OR_PATH", help="resume a saved session in this API profile")
+    sessions.add_argument("--no-session", action=Once, nargs=0, const=True, default=False, help="do not persist this session")
+    cli.add_argument("--name", action=Once, help="name the session")
+    cli.add_argument("--model", action=Once, help="direct OpenAI model ID; default gpt-6.2-sol")
+    cli.add_argument("--thinking", action=Once, choices=("off", "minimal", "low", "medium", "high", "xhigh", "max"), help="reasoning level; default medium")
+    cli.add_argument("--fullscreen", action=Once, nargs=0, const=True, default=False, help="use Pi's fullscreen terminal layout")
+    cli.add_argument("--list-models", action=Once, nargs=0, const=True, default=False, help="list this profile's allowed models offline")
+    cli.add_argument("--version", action=Once, nargs=0, const=True, default=False, help="show the verified Pi runtime version")
+    cli.add_argument("-p", "--print", dest="print_mode", action=Once, nargs=0, const=True, default=False, help="run the initial prompt without the terminal UI")
+    cli.add_argument("prompt", nargs="*", help="optional initial prompt; -- ends option parsing")
+    return cli
+
+
+def session_directory() -> Path:
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    if not data.is_absolute():
+        raise RuntimeError("XDG_DATA_HOME must be absolute")
+    root = data / "pi-codex-api"
+    sessions = root / "sessions"
+    for path in (root, sessions):
+        if path.is_symlink():
+            raise RuntimeError(f"refusing symlinked Pi API history directory: {path}")
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path.chmod(0o700)
+    return sessions
+
+
+def preflight(argv: list[str], env: dict[str, str]) -> None:
+    result = subprocess.run([*argv, "--check"], env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=False)
+    if result.returncode:
+        sys.stderr.buffer.write(result.stderr)
+        raise RuntimeError("Pi API policy preflight failed; vault was not opened")
+    try:
+        ready = json.loads(result.stdout)
+    except (ValueError, UnicodeError) as error:
+        raise RuntimeError("Pi API preflight returned an invalid response") from error
+    if ready != {"type": "pi_api.ready"}:
+        raise RuntimeError("Pi API preflight did not confirm readiness")
+
+
+def launch(argv: list[str], env: dict[str, str], key: str) -> int:
+    # Keep Pi in the terminal's foreground process group. Pi owns raw input, Ctrl-C,
+    # suspend/resume and terminal restoration; piping its output would break the TUI.
+    terminal = termios.tcgetattr(sys.stdin.fileno()) if sys.stdin.isatty() else None
+    key_read, key_write = os.pipe()
+    with os.fdopen(key_read, "rb") as source, os.fdopen(key_write, "wb") as sink:
+        child = subprocess.Popen(argv, env={**env, "PI_CODEX_API_KEY_FD": str(source.fileno())},
+                                 pass_fds=(source.fileno(),))
+        previous = {}
+        interrupted: int | None = None
+        deadline: float | None = None
+
+        def forward(signum: int, _frame: object) -> None:
+            nonlocal interrupted, deadline
+            repeated = interrupted is not None
+            interrupted = interrupted or signum
+            deadline = time.monotonic() + 5
+            if child.poll() is None:
+                if repeated:
+                    child.kill()
+                else:
+                    child.send_signal(signal.SIGTERM)
+
+        try:
+            source.close()
+            sink.write(key.encode("ascii"))
+            sink.close()
+            for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
+                previous[sig] = signal.signal(sig, forward)
+            while True:
+                try:
+                    status = child.wait(timeout=1)
+                    return -interrupted if interrupted is not None else status
+                except subprocess.TimeoutExpired:
+                    if deadline is not None and time.monotonic() >= deadline:
+                        child.kill()
+        finally:
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+            if terminal is not None:
+                termios.tcsetattr(sys.stdin.fileno(), termios.TCSANOW, terminal)
+                if child.returncode and sys.stdout.isatty():
+                    # Backstop if Pi was forcibly stopped before restoring its modes.
+                    sys.stdout.write("\x1b[?2004l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[<u\x1b[?25h\x1b[?1049l")
+                    sys.stdout.flush()
+
+
+def main() -> int:
+    cli = parser()
+    args = cli.parse_args()
+    if args.print_mode and not args.prompt:
+        cli.error("--print requires a prompt")
+    if args.resume and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        cli.error("--resume requires a terminal; use --continue or --session for pipes")
+    if not (args.print_mode or args.list_models or args.version) and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        cli.error("interactive mode requires a terminal; use --print with a prompt for pipes")
+    os.umask(0o077)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    runtime = COMMON["runtime"]()
+    if args.version:
+        pin_path = Path(os.environ.get("USR_PI_RUNTIME_PIN") or ROOT / "tools/pi/runtime.pin.json")
+        pin = json.loads(pin_path.read_text())
+        print(f"pi-codex-api-interactive (Pi 1.8.0; pi-build {pin['builder_revision']})")
+        if sys.stdout.isatty():
+            print(FOOTER)
+        return 0
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("node is not on PATH; run sh sync tools node")
+    options = {"continue": args.continue_session, "resume": args.resume, "session": args.session,
+               "noSession": args.no_session, "name": args.name, "model": args.model,
+               "thinking": args.thinking, "fullscreen": args.fullscreen,
+               "listModels": args.list_models, "print": args.print_mode, "prompt": " ".join(args.prompt)}
+    with tempfile.TemporaryDirectory(prefix="pi-codex-api-interactive-") as directory:
+        private = Path(directory)
+        env = COMMON["environment"](private)
+        sessions = session_directory()
+        argv = [node, str(ROOT / "tools/pi/codex-api-interactive.mjs"), str(runtime),
+                str(private), str(sessions), json.dumps(options)]
+        preflight(argv, env)
+        if args.list_models:
+            return subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, check=False).returncode
+        output = COMMON["foreground"](["vault", "get", "CODEX_API_KEY"], env, capture_stdout=True)
+        key = output.removesuffix(b"\n").decode("utf-8")
+        if len(key) > 4096 or not re.fullmatch(r"sk-[A-Za-z0-9_-]+", key):
+            raise RuntimeError("vault CODEX_API_KEY must be a nonempty sk- API key; run vault set CODEX_API_KEY")
+        status = launch(argv, env, key)
+    if not args.print_mode and not args.no_session:
+        print("Resume this API profile with: pi-codex-api-interactive --continue", file=sys.stderr)
+    return status
+
+
+if __name__ == "__main__":
+    try:
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
+            signal.signal(sig, COMMON["interrupt"])
+        status = main()
+        if status < 0:
+            print("pi-codex-api-interactive: interrupted; history and edits kept; resume with --continue", file=sys.stderr)
+            signal.signal(-status, signal.SIG_DFL)
+            os.kill(os.getpid(), -status)
+        sys.exit(status)
+    except KeyboardInterrupt:
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGINT)
+    except COMMON["Interrupted"] as error:
+        print("pi-codex-api-interactive: interrupted; history and edits kept", file=sys.stderr)
+        signal.signal(error.signum, signal.SIG_DFL)
+        os.kill(os.getpid(), error.signum)
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+        print(f"pi-codex-api-interactive: {error}", file=sys.stderr)
+        sys.exit(1)

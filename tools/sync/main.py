@@ -362,7 +362,7 @@ def is_alpine() -> bool:
     return file.is_file() and any(line.strip() == "ID=alpine" for line in file.read_text().splitlines())
 
 
-def graph(ctx: Context, names: list[str], *, setup: bool) -> Graph:
+def graph(ctx: Context, names: list[str], *, setup: bool, tools_only: bool = False) -> Graph:
     nodes: list[Task] = [Task("links", (), lambda: link_status(ctx),
                               lambda: apply_links(ctx), lambda: link_status(ctx),
                               frozenset({"home-links"}))]
@@ -420,7 +420,7 @@ def graph(ctx: Context, names: list[str], *, setup: bool) -> Graph:
     nodes.append(Task("pi-mcp", pi_bridge_deps,
                       lambda: pi_bridge_status(ctx), lambda: pi_bridge_apply(ctx),
                       lambda: pi_bridge_status(ctx), frozenset({"pi-config", "pi-sdk-install"})))
-    nodes.append(Task("pi-auth", ("links", "tool:pi"),
+    nodes.append(Task("pi-auth", ("tool:pi",) if tools_only else ("links", "tool:pi"),
                       lambda: pi_auth_status(ctx), lambda: pi_auth_apply(ctx),
                       lambda: pi_auth_status(ctx), frozenset({"pi-config"})))
     nodes.append(Task("opencode-mcp", ("links",),
@@ -436,6 +436,15 @@ def graph(ctx: Context, names: list[str], *, setup: bool) -> Graph:
                       lambda: kache_apply(ctx), lambda: kache_status(ctx),
                       frozenset({"toolchain"})))
     return Graph(nodes)
+
+
+def tools_goals(ctx: Context, chosen: list[str]) -> list[str]:
+    goals = ["tool:" + name for name in chosen]
+    switches = read_switches(ctx.root)
+    if ("pi" in chosen and switches["pi"] and switches["opencode-go"]
+            and not ctx.env.get("PI_CODING_AGENT_DIR")):
+        goals.append("pi-auth")
+    return goals
 
 
 def default_goals(ctx: Context) -> list[str]:
@@ -588,13 +597,14 @@ def main(argv: list[str]) -> int:
         disabled = [name for name in chosen if not install_enabled(name, switches)]
         if disabled:
             raise GraphError(f"disabled in harnesses.json: {', '.join(disabled)}")
-    full = graph(ctx, chosen, setup=command_name in {"apply", "plan", "doctor"})
+    full = graph(ctx, chosen, setup=command_name in {"apply", "plan", "doctor"},
+                 tools_only=command_name == "tools")
     if command_name == "links":
         selected = full.select(["links"])
     elif command_name == "bridge":
         selected = full.select(bridge_goals(ctx))
     elif command_name == "tools":
-        selected = full.select(["tool:" + name for name in chosen])
+        selected = full.select(tools_goals(ctx, chosen))
     elif command_name in {"apply", "plan", "doctor"}:
         goals = default_goals(ctx)
         if inspect_zig:

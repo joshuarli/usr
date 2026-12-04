@@ -1,8 +1,39 @@
+import { closeSync, fstatSync, readSync } from "node:fs";
+
 export const modelId = "gpt-6.2-sol";
 export const provider = "openai";
 export const effort = "medium";
 export const baseUrl = "https://api.openai.com/v1";
 export const credentialPlaceholder = "sk-pi-codex-api-placeholder";
+
+export function readCredential(checkOnly = false) {
+    const descriptor = process.env.PI_CODEX_API_KEY_FD;
+    delete process.env.PI_CODEX_API_KEY_FD;
+    if (checkOnly) return;
+    const fd = Number(descriptor);
+    if (!/^\d+$/.test(descriptor ?? "") || !Number.isSafeInteger(fd) || fd < 3 || fd > 0x7fffffff) {
+        throw new Error("Pi API job requires a vault credential pipe");
+    }
+    const buffer = Buffer.alloc(4097);
+    try {
+        const pipe = fstatSync(fd);
+        if (!pipe.isFIFO() && !pipe.isSocket()) throw new Error("Pi API job requires an anonymous vault credential pipe");
+        let length = 0;
+        while (length < buffer.length) {
+            const count = readSync(fd, buffer, length, buffer.length - length, null);
+            if (count === 0) break;
+            length += count;
+        }
+        const value = buffer.toString("utf8", 0, length);
+        if (length === buffer.length || !/^sk-[A-Za-z0-9_-]+$/.test(value) || value === credentialPlaceholder) {
+            throw new Error("The vault value must be an OpenAI API key");
+        }
+        return value;
+    } finally {
+        buffer.fill(0);
+        closeSync(fd);
+    }
+}
 
 export function assertDirectModel(model) {
     if (model?.id !== modelId || model.provider !== provider ||

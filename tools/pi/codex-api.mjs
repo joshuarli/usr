@@ -1,8 +1,8 @@
-import { closeSync, existsSync, fstatSync, mkdirSync, readFileSync, readSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { once } from "node:events";
-import guardModel, { assertDirectModel, assertSelection, credentialPlaceholder, effort, guardResponses, modelId, provider } from "./codex-api-guard.mjs";
+import guardModel, { assertDirectModel, assertSelection, credentialPlaceholder, effort, guardResponses, modelId, provider, readCredential } from "./codex-api-guard.mjs";
 
 const [runtime, agentDir, mode, ...extra] = process.argv.slice(2);
 const checkOnly = mode === "--check";
@@ -134,36 +134,6 @@ function parentGuard(registerRequiredChildExtensions, registerSubagentCapability
     };
 }
 
-function readCredential() {
-    const descriptor = process.env.PI_CODEX_API_KEY_FD;
-    delete process.env.PI_CODEX_API_KEY_FD;
-    if (checkOnly) return;
-
-    const fd = Number(descriptor);
-    if (!/^\d+$/.test(descriptor ?? "") || !Number.isSafeInteger(fd) || fd < 3 || fd > 0x7fffffff) {
-        throw new Error("Pi API job requires a vault credential pipe");
-    }
-    const pipe = fstatSync(fd);
-    const buffer = Buffer.alloc(4097);
-    try {
-        if (!pipe.isFIFO() && !pipe.isSocket()) throw new Error("Pi API job requires an anonymous vault credential pipe");
-        let length = 0;
-        while (length < buffer.length) {
-            const count = readSync(fd, buffer, length, buffer.length - length, null);
-            if (count === 0) break;
-            length += count;
-        }
-        const value = buffer.toString("utf8", 0, length);
-        if (length === buffer.length || !/^sk-[A-Za-z0-9_-]+$/.test(value) || value === credentialPlaceholder) {
-            throw new Error("The vault value must be an OpenAI API key");
-        }
-        return value;
-    } finally {
-        buffer.fill(0);
-        closeSync(fd);
-    }
-}
-
 async function readPrompt() {
     const chunks = [];
     for await (const chunk of process.stdin) chunks.push(chunk);
@@ -184,7 +154,7 @@ async function run() {
     if (!runtime?.startsWith("/") || !agentDir?.startsWith("/") || extra.length || (mode && !checkOnly)) {
         throw new Error("usage: codex-api.mjs RUNTIME_DIR AGENT_DIR [--check]");
     }
-    key = readCredential();
+    key = readCredential(checkOnly);
     const importFile = async path => {
         const url = pathToFileURL(path).href;
         if (!path.endsWith(".ts")) return import(url);

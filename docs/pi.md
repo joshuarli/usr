@@ -37,6 +37,58 @@ normal managed Pi profile and saved credentials are unchanged. The helper
 requires the verified Pi 1.8.0 release; it fails before reading vault when the
 installed runtime is older, missing, or modified.
 
+## Interactive API-credit sessions
+
+`pi-codex-api-interactive` opens Pi's native terminal UI on the same direct API
+route. It uses the existing Pi 1.8.0 release, including its editor, file and shell
+tools, skills, model picker, compaction, and session navigation. It does not require
+a clean Git tree.
+
+```sh
+pi-codex-api-interactive
+pi-codex-api-interactive 'Review the failing tests'
+pi-codex-api-interactive --continue
+pi-codex-api-interactive --resume
+pi-codex-api-interactive --list-models
+```
+
+The parent defaults to `openai/gpt-6.2-sol` with `medium` reasoning. `/model`,
+`--model`, and the normal thinking controls can select other direct OpenAI
+Responses models and supported reasoning levels. The model picker contains only
+eligible GPT models from the pinned runtime's catalog; every Astra model is
+excluded. The request guard independently checks the model, endpoint, API-key
+placeholder, and standard service tier before attaching the real vault key.
+`--list-models` lists that catalog without opening vault or making API requests.
+
+Native delegation exposes `pi-codex-api-scout`, `pi-codex-api-mechanic`,
+`pi-codex-api-worker`, and `pi-codex-api-expert`. All four use Sol/medium; the scout
+has only read/search/list tools. Children execute inside Pi in the foreground
+and share the guarded API transport. Background processes, remote runners,
+launch overrides, workflows and grandchildren are disabled. The subagent
+extension's launch slash commands are disabled so they cannot bypass this policy;
+ask the parent to delegate through its native `subagent` tool. Ordinary Pi
+commands such as `/new`, `/resume`, `/fork`, `/tree`, and `/compact` remain available.
+
+Parent sessions persist under `${XDG_DATA_HOME:-$HOME/.local/share}/pi-codex-api/sessions`
+with private permissions. Use this launcher to resume them: stock Pi's exit
+message can show a generic `pi` command referencing its temporary profile.
+The wrapper prints the correct continuation command afterward. Invocation
+settings and worker scratch state are removed on exit, while parent history and
+project edits remain. `--no-session` opts out of parent history.
+
+The launcher verifies the installed runtime and policy before unlocking vault,
+keeps the key in an anonymous pipe and process memory, and preserves the real
+terminal for both vault and Pi. It does not copy saved Pi logins into the API
+profile. `/login` cannot save credentials there; change the key with
+`vault set CODEX_API_KEY`. Ambient extensions, MCP and project configuration
+remain disabled across reload and session changes. Project instructions and
+skills still load. As with the batch helper, native model restrictions are not an
+OS sandbox or an account spending limit.
+
+After pulling a change that adds the command, run `sh sync links` and
+`sh sync tools pi`. Plain `pi` retains its existing OpenCode Go profile; this
+named command selects API billing explicitly.
+
 ## Retired Intercom companion installs
 
 Earlier releases pinned Claude, Codex and OpenCode Intercom adapters beside the Pi
@@ -63,7 +115,7 @@ Pi parent session defaults are authored in [`tools/policy/templates/pi-settings.
 
 Run `sh sync plan`, `sh sync`, and `sh sync doctor` from the `usr` checkout. The default tool set includes Node.js and the harnesses enabled in [`harnesses.json`](../harnesses.json); Command Code is currently disabled. The bridge uses the SHA-256-verified local Pi runtime. When the bridge is enabled, its MCP entry is registered for Claude and Pi, and Codex uses its tracked MCP entry; when disabled, sync removes owned bridge registrations and the generated Codex config omits the bridge. The `mail-mcp` task registers the `agent-mail` MCP server for Claude (`~/.claude.json`) and Pi (`~/.pi/agent/mcp.json`); Codex and OpenCode read their tracked entries, and the tracked Claude hooks call `agent-mail hook` ([details](mail.md#harness-registration)). OpenCode never registers the bridge (see `orchestrate`); sync removes an owned OpenCode registration. Sync migrates recognized legacy `usr-opencode-worker` registrations on the Claude and Pi paths without disturbing unrelated MCP connections.
 
-The normal managed Pi profile authenticates to OpenCode Go using the existing OpenCode login. `sh sync` seeds this automatically: the `pi-auth` task ensures `~/.pi/agent/auth.json` carries the `opencode-go` entry below. Tokens are never copied or stored — the key is a runtime command — and existing entries (a user-customised `opencode-go` or other providers such as Devin) are preserved. `sh sync uninstall` leaves the credential file untouched. In the **untracked and private** `~/.pi/agent/auth.json`:
+The normal managed Pi profile authenticates to OpenCode Go using the existing OpenCode login. `sh sync` and the targeted `sh sync tools pi` seed this automatically when Pi and OpenCode Go are enabled: the `pi-auth` task ensures `~/.pi/agent/auth.json` carries the `opencode-go` entry below. A targeted tools run skips this seeding when `PI_CODING_AGENT_DIR` selects a separate profile. Tokens are never copied or stored — the key is a runtime command — and existing entries (a user-customised `opencode-go` or other providers such as Devin) are preserved. `sh sync uninstall` leaves the credential file untouched. In the **untracked and private** `~/.pi/agent/auth.json`:
 
 ```json
 {
@@ -75,6 +127,13 @@ The normal managed Pi profile authenticates to OpenCode Go using the existing Op
 ```
 
 When the Pi Go provider is enabled, Pi resolves the credential command at runtime. The managed OpenCode CLI remains available for credential export even if native OpenCode sessions are disabled. Pi authenticates only to OpenCode Go with that credential (exported as `OPENCODE_API_KEY`); there is no Zen access from the Pi path. Other enabled executors use their own authentication. The [generated route table](../tools/pi-subagent-bridge/README.md) defines the current ordering. No credentials are committed.
+
+“No models available” can occur when this authentication entry was never seeded,
+even though Pi's offline catalog contains the configured models. Rerun
+`sh sync tools pi` to repair a missing entry. A valid existing OpenCode login,
+working credential export, and `jaq` are still required; seeding cannot repair
+an expired or missing login. The API launcher has its own vault authentication
+and does not depend on that OpenCode login.
 
 `sh sync` does **not** run `pi install`, `pi update`, or npm for Pi. The tracked package list is empty and a nonempty Pi package list is treated as a sync conflict; the CLI explicitly loads its locally vendored extensions. `sh sync plan` and `sh sync doctor` inspect local postconditions without writing. The bridge uses the single installed Pi runtime, and the tracked user profiles in `~/.pi/agent/agents/` enforce the same tier contract for interactive Pi.
 

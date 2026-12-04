@@ -171,6 +171,23 @@ class OfflineTests(unittest.TestCase):
         self.assertIn('PI_SKIP_VERSION_CHECK: "1"', port)
         self.assertIn('process.env.PI_OFFLINE = "1"', sdk)
 
+    def test_direct_api_profiles_with_fixture_transport(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node not available")
+        version = subprocess.check_output([node, "-p", "process.versions.node"], text=True)
+        if int(version.split(".")[0]) < 26:
+            self.skipTest("Node 26 required")
+        env = dict(os.environ, HOME=str(self.home), PI_OFFLINE="1")
+        for filename in ("test_codex_api_runtime.mjs", "test_codex_api_interactive_runtime.mjs"):
+            result = subprocess.run([node, str(ROOT / "tools/pi" / filename), str(self.root)],
+                                    env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for flags in ([], ["--sigint"]):
+            tui = subprocess.run([sys.executable, str(ROOT / "tools/pi/test_codex_api_interactive_tui.py"), str(self.root), *flags],
+                                 env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(tui.returncode, 0, tui.stdout + tui.stderr)
+
     def test_pi_update_cannot_invoke_online_package_manager(self):
         env = dict(os.environ, HOME=str(self.home),
                    npm_config_registry="http://127.0.0.1:9")

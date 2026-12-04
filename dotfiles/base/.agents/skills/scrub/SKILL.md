@@ -1,6 +1,6 @@
 ---
 name: scrub
-description: Audit a repository and its full Git history for private or real-life information (peoples names, handles, emails, captured datasets, local paths), classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures. Use before publishing a repo or when asked to scrub PII from history. Coordinate with git-history-trim when the concern also includes large obsolete artifacts. Skip live credential incidents: rotate the credential first.
+description: 'Audit a repository and its full Git history for private or real-life information (peoples names, handles, emails, captured datasets, local paths), classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures. Use before publishing a repo or when asked to scrub PII from history. Coordinate with git-history-trim when the concern also includes large obsolete artifacts. Skip live credential incidents: rotate the credential first.'
 ---
 
 # Scrub private information from a repository

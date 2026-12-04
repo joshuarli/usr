@@ -336,6 +336,42 @@ class MainTests(unittest.TestCase):
         dag = main.graph(self.ctx, [], setup=True).select(["pi-auth"])
         self.assertEqual({task.name for task in dag.order()}, {"links", "tool:nodejs", "tool:pi", "pi-auth"})
 
+    def test_tools_pi_seeds_default_auth_and_preserves_existing_entries(self):
+        auth = self.ctx.home / ".pi/agent/auth.json"
+        auth.parent.mkdir(parents=True)
+        original = {"devin": {"type": "api_key", "key": "synthetic"}}
+        auth.write_text(json.dumps(original))
+        with patch.object(main, "context", return_value=self.ctx), \
+                patch.object(main, "installed", return_value=main.Probe(True, "fixture")), \
+                patch.object(main, "apply_tool"), \
+                patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(main.main(["tools", "pi"]), 0)
+            seeded = json.loads(auth.read_text())
+            self.assertEqual(seeded["devin"], original["devin"])
+            self.assertEqual(seeded["opencode-go"], main.pi_auth.ENTRY)
+            self.assertEqual(main.main(["tools", "pi"]), 0)
+            self.assertEqual(json.loads(auth.read_text()), seeded)
+            custom = {"opencode-go": {"type": "api_key", "key": "custom-synthetic"}}
+            auth.write_text(json.dumps(custom))
+            self.assertEqual(main.main(["tools", "pi"]), 0)
+            self.assertEqual(json.loads(auth.read_text()), custom)
+            auth.unlink()
+            self.assertEqual(main.main(["tools", "pi"]), 0)
+            self.assertEqual(json.loads(auth.read_text()), {"opencode-go": main.pi_auth.ENTRY})
+
+    def test_tools_pi_auth_scope_and_switches(self):
+        self.assertIn("pi-auth", main.tools_goals(self.ctx, ["pi"]))
+        self.assertNotIn("pi-auth", main.tools_goals(self.ctx, ["nodejs"]))
+        scoped = main.Context(self.ctx.root, self.ctx.home, self.ctx.platform, self.ctx.profile,
+                              {**self.ctx.env, "PI_CODING_AGENT_DIR": str(self.ctx.home / "isolated")})
+        self.assertNotIn("pi-auth", main.tools_goals(scoped, ["pi"]))
+        for switch in ("pi", "opencode-go"):
+            switches = {**self.switches, switch: False}
+            (self.ctx.root / "harnesses.json").write_text(json.dumps(switches))
+            self.assertNotIn("pi-auth", main.tools_goals(self.ctx, ["pi"]))
+        dag = main.graph(self.ctx, ["pi"], setup=False, tools_only=True).select(["pi-auth"])
+        self.assertNotIn("links", {task.name for task in dag.order()})
+
     def test_desktop_default_goals_include_pi_auth(self):
         with patch.object(main, "tool_list", return_value=["python3"]):
             self.assertIn("pi-auth", main.default_goals(self.ctx))
