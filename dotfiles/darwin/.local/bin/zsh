@@ -13,24 +13,21 @@ case "$0" in
     */*) self="$PWD/$0" ;;
     *) self="$0" ;;
 esac
-find_real() {
-    rest="${PATH:-/usr/bin:/bin}:"
-    while [ -n "$rest" ]; do
-        dir=${rest%%:*}
-        rest=${rest#*:}
-        [ -n "$dir" ] || dir=.
-        candidate="$dir/$1"
-        case "$candidate" in
-            "${HOME:-}""/.local/bin/"*|"${self%/*}/"*) continue ;;
-        esac
-        if [ -x "$candidate" ] && [ ! -d "$candidate" ]; then
-            printf '%s\n' "$candidate"
-            return 0
-        fi
-    done
-    return 1
-}
-real=$(find_real "$name") || real=""
+real=""
+rest="${PATH:-/usr/bin:/bin}:"
+while [ -n "$rest" ]; do
+    dir=${rest%%:*}
+    rest=${rest#*:}
+    [ -n "$dir" ] || dir=.
+    candidate="$dir/$name"
+    case "$candidate" in
+        "${HOME:-}""/.local/bin/"*|"${self%/*}/"*) continue ;;
+    esac
+    if [ -x "$candidate" ] && [ ! -d "$candidate" ]; then
+        real=$candidate
+        break
+    fi
+done
 if [ -z "$real" ]; then
     echo "$name: no system shell found" >&2
     exit 127

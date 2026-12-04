@@ -1527,11 +1527,7 @@ def document(report: CheckReport | BenchReport) -> str:
 
 
 def run_harness(name: str, native: bool) -> int:
-    sys.modules.setdefault("replay", sys.modules[__name__])
-    spec = importlib.util.spec_from_file_location("harness", os.path.join(ROOT, "tools/hook-fastpath/harness.py"))
-    assert spec and spec.loader
-    harness = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(harness)
+    harness = load_sibling("harness")
     runs, failures = [], []
     binary = build_native(fixture=True) if native else None
     with scratch_root() as root, mail_hub(root) as hub:
@@ -1547,6 +1543,16 @@ def run_harness(name: str, native: bool) -> int:
     return 1 if failures else 0
 
 
+def load_sibling(name: str):
+    """Import a sibling module; `python3 -I` drops the script directory from sys.path."""
+    sys.modules.setdefault("replay", sys.modules[__name__])
+    spec = importlib.util.spec_from_file_location(f"hook_fastpath_{name}", os.path.join(ROOT, f"tools/hook-fastpath/{name}.py"))
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="replay.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog="Examples:\n  python3 -I tools/hook-fastpath/replay.py check --reference\n"
@@ -1559,8 +1565,8 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check", help="offline conformance of the reference hooks; exit 1 on any mismatch")
     target = check.add_mutually_exclusive_group(required=True)
     target.add_argument("--reference", action="store_true", help="judge the Python reference hooks")
-    target.add_argument("--slice", choices=COMPONENTS, action="append",
-                        help="judge a component's production command with usr-hook installed and missing (repeatable)")
+    target.add_argument("--slice", choices=(*COMPONENTS, "shell"), action="append",
+                        help="judge a component's production command with usr-hook installed and missing, or the shell shims (repeatable)")
     target.add_argument("--all", action="store_true", help="every component slice")
     target.add_argument("--harness", choices=("claude", "codex"),
                         help="drive the installed harness against a scripted loopback model with the production hooks")
@@ -1592,7 +1598,12 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--native needs --harness")
         if options.harness:
             return run_harness(options.harness, options.native)
-        components = COMPONENTS if options.all else tuple(options.slice or ())
+        components = COMPONENTS if options.all else tuple(c for c in options.slice or () if c != "shell")
+        shell_status = 0
+        if "shell" in (options.slice or ()):
+            shell_status = load_sibling("shell").main(["check"])
+            if not components:
+                return shell_status
         try:
             binary = os.path.abspath(options.native_binary) if options.native_binary else None
             checked = run_check(components=components, binary=binary)
@@ -1603,7 +1614,7 @@ def main(argv: list[str] | None = None) -> int:
         for failure in checked.failures:
             print(f"FAIL {failure.case}: {failure.reason}", file=sys.stderr)
         print(f"{checked.mode}: {checked.cases} runs, {len(checked.failures)} failures, {checked.elapsed_s} s", file=sys.stderr)
-        return 1 if checked.failures else 0
+        return 1 if checked.failures or shell_status else 0
     if options.rounds < 1 or options.per_round < 1:
         parser.error("--rounds and --per-round must be at least 1")
     if options.gate and not options.compare:
