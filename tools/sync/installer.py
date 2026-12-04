@@ -47,7 +47,6 @@ from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
 HTTP_TIMEOUT = 30
 NODE_MINIMUM = "26.12.0"
 PYTHON_SMOKE = 'import sqlite3, ssl, subprocess; subprocess.run(["/bin/sh", "-c", ":"], check=True)'
-PYTHON_VERSION = "3.15"
 CARGO_LLVM_COV_VERSION = "0.9.2"
 CARGO_LLVM_COV_REPO = "taiki-e/cargo-llvm-cov"
 CARGO_LLVM_COV_RELEASES = {
@@ -202,7 +201,6 @@ class Installer:
         self.env = dict(os.environ if env is None else env)
         self.env.setdefault("HOME", str(self.home))
         self.os_name, self.arch = _uname() if os_name is None else (os_name, arch or _uname()[1])
-        self.musl_loader = musl_loader_present(self.os_name, self.arch)
         self.data_home = Path(self.env.get("XDG_DATA_HOME") or self.home / ".local/share")
         self.state_home = Path(self.env.get("XDG_STATE_HOME") or self.home / ".local/state")
         self.dest = self.home / ".local/bin"
@@ -1305,22 +1303,7 @@ class Installer:
         self.changed = True
         self.ok(f"Installed {self.dest}/{tool}")
 
-    def require_musl_loader(self, tool: str) -> None:
-        if not self.musl_loader:
-            self.skip(tool, f"its Linux build links musl, and /lib/ld-musl-{self.arch}.so.1 is missing; "
-                            "install the distribution's musl package (1.2.5 or newer; python-build#19)")
-
-    def managed_uv(self) -> Path | None:
-        uv = self.dest / "uv"
-        if uv.is_file() and os.access(uv, os.X_OK):
-            return uv
-        found = self.which("uv")
-        return Path(found) if found else None
-
     def install_python3(self) -> None:
-        if self.os_name == "linux" and not self.musl_loader:
-            self.install_python3_with_uv()
-            return
         triple = self.buildlib_triple()
         if not triple:
             self.skip("python3", f"no python-build release for {self.os_name}/{self.arch}")
@@ -1350,46 +1333,6 @@ class Installer:
         self.own_dir(payload)
         self.changed = True
         self.ok(f"Installed {self.dest}/python3")
-
-    def install_python3_with_uv(self) -> None:
-        if self.arch not in ("x86_64", "aarch64"):
-            self.skip("python3", f"uv has no managed CPython for linux/{self.arch}")
-        uv = self.managed_uv()
-        if uv is None:
-            self.install_uv()
-            uv = self.managed_uv()
-        if uv is None:
-            self.skip("python3", "uv is required to install CPython without a musl loader")
-        uv_env = {"UV_PYTHON_INSTALL_DIR": str(self.uv_python_root), "UV_NO_CONFIG": "1"}
-        self.fetch_msg(f"Installing CPython {PYTHON_VERSION} with uv ...")
-        installed = self.run([str(uv), "python", "install", PYTHON_VERSION], capture=True, extra_env=uv_env)
-        if installed.returncode:
-            detail = (installed.stderr or installed.stdout).strip().splitlines()
-            self.unchecked("python3", f"uv python install failed ({detail[-1] if detail else installed.returncode})")
-        found = self.run([str(uv), "python", "find", "--managed-python", PYTHON_VERSION],
-                         capture=True, extra_env=uv_env)
-        interpreter = Path(found.stdout.strip())
-        if found.returncode or not interpreter.is_absolute() or not interpreter.is_file() \
-                or not interpreter.resolve().is_relative_to(self.uv_python_root.resolve()):
-            self.unchecked("python3", "uv did not report a managed CPython under its install directory")
-        if self.run([str(interpreter), "-c", PYTHON_SMOKE], capture=True).returncode:
-            self.unchecked("python3", "the uv-installed CPython failed its sqlite3/ssl/subprocess smoke test")
-        record = f"uv:{PYTHON_VERSION}:{interpreter}"
-        current = self._state_text("python3") == record and all(
-            (self.dest / name).is_symlink() and os.readlink(self.dest / name) == str(interpreter)
-            for name in ("python3", "python3.15"))
-        self.own_dir(self.uv_python_root)
-        if current:
-            for name in ("python3", "python3.15"):
-                self.own_file(self.dest / name)
-            self.own_file(self.state / "python3")
-            self.current(f"python3 is current ({interpreter})")
-            return
-        for name in ("python3", "python3.15"):
-            self.link_symlink(self.dest / name, str(interpreter))
-        self.write_state("python3", record)
-        self.changed = True
-        self.ok(f"Installed {self.dest}/python3 ({interpreter})")
 
     def install_nodebuild(self) -> None:
         triples = {("darwin", "aarch64"): "aarch64-apple-darwin",
@@ -3336,7 +3279,6 @@ class Installer:
 
     def install_ffmpeg(self) -> None:
         triple = self.ffmpeg_triple("ffmpeg")
-        self.require_musl_loader("ffmpeg")
         release = self.build_release(FFMPEG_REPO, "ffmpeg-runtime", triple)
         if release is None:
             self.unchecked("ffmpeg", "no release found")
@@ -4149,16 +4091,8 @@ class Installer:
                     self.warn(f"Its target is also untracked: {target}")
 
 
-MUSL_ONLY_TOOLS = ("ffmpeg", "player")
-
-
-def musl_loader_present(os_name: str, arch: str, root: Path = Path("/")) -> bool:
-    """Report whether musl-linked python-build and FFmpeg runtime binaries can start on this host."""
-    return os_name != "linux" or (root / f"lib/ld-musl-{arch}.so.1").exists()
-
-
 def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | None = None,
-                  *, musl_loader: bool | None = None, rustup: bool = False,
+                  *, rustup: bool = False,
                   harness_switches: dict[str, bool] | None = None) -> list[str]:
     tools = ["fd", "rg"]
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
@@ -4184,8 +4118,6 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
             raise InstallError(f"server tool profile is missing: {server_tools}")
         allowed = set(server_tools.read_text().split())
         tools = [tool for tool in tools if tool in allowed]
-    if not (musl_loader_present(os_name, arch) if musl_loader is None else musl_loader):
-        tools = [tool for tool in tools if tool not in MUSL_ONLY_TOOLS]
     switches = read_switches() if harness_switches is None else harness_switches
     return [tool for tool in tools if install_enabled(tool, switches)]
 

@@ -4,10 +4,10 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-- **State:** active: **buildlib-powered sync** (below). Slice 1, the POSIX-sh bootstrap, is landing; slice 2 is next.
+- **State:** active: **buildlib-powered sync** (below). Slices 1 and 2 landed; slice 3 is next.
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
-- **Next slice:** buildlib-powered sync, slice 2 (retire the musl-less Linux paths).
+- **Next slice:** buildlib-powered sync, slice 3 (one installer on shared verified acquisition).
 
 ## Charter
 
@@ -15,10 +15,9 @@ Each campaign follows the charter in `campaign-preflight`'s final shape. A campa
 
 ## Sequence
 
-1. Buildlib-powered sync, slice 2: retire the musl-less Linux paths.
-2. Buildlib-powered sync, slice 3: one installer on shared verified acquisition.
-3. Buildlib-powered sync, slice 4: one installed-tool observation for install, plan, and doctor.
-4. Buildlib-powered sync, slice 5: shared archive and binary-identity primitives.
+1. Buildlib-powered sync, slice 3: one installer on shared verified acquisition.
+2. Buildlib-powered sync, slice 4: one installed-tool observation for install, plan, and doctor.
+3. Buildlib-powered sync, slice 5: shared archive and binary-identity primitives.
 
 ## Campaign: Buildlib-powered sync
 

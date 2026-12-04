@@ -65,7 +65,7 @@ class Spec:
         self.omit = set()
         self.extra = []
         self.versions = {name: f"{major}.1.102" for name, major in MAJORS.items()}
-        self.bundled = ()
+        self.bundled: tuple[str, ...] = ()
         self.corrupt_after_manifest = set()
 
     def library_files(self, name):
@@ -232,7 +232,6 @@ class RuntimeFixture(unittest.TestCase):
                "MOCK_CODESIGN_STATUS": self.codesign_status}
         inst = FakeInstaller(self.home, os_name=os_name, arch="aarch64" if os_name == "darwin" else "x86_64",
                              env=env, routes=routes)
-        inst.musl_loader = True
         return inst
 
     def release(self, spec):

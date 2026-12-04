@@ -47,7 +47,7 @@ class SkipInstall(Exception):
         self.reason = reason
 
 
-def default_tools(os_name, arch, profile, server_tools=None, *, musl_loader=None, rustup=False, harness_switches=None):
+def default_tools(os_name, arch, profile, server_tools=None, *, rustup=False, harness_switches=None):
     return ["nodejs", "cmd", "parallel-a", "parallel-b"]
 
 
