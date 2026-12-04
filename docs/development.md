@@ -30,7 +30,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | Alpine provisioner (`host/alpine`) | `python3 -I host/alpine/tests/test_tuning.py` and `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s host/alpine/tests/test_provision.py`; run `sh host/alpine/tests/vm.sh` for behavior changes |
 | `cpu-guard` | `python3 -I dotfiles/cpu-guard-test.py` |
 | `cpu-slot` | on Linux `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cpu-slot-test.py` |
-| Private tool installer | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py` and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py` |
+| Private tool installer | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_usr_hook_release.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py` |
 | `sync uninstall` | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_uninstall.py` |
 | owned shell tool help | `sh dotfiles/owned-help-test.sh` |
 | `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/ctrs-docker-test.py` |

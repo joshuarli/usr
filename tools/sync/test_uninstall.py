@@ -1,4 +1,7 @@
 """Regression tests: uninstaller must not delete unverified or user-replaced objects."""
+import hashlib
+import json
+import os
 import tempfile
 from pathlib import Path
 import sys
@@ -7,7 +10,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import main
+import usr_hook_release
 from ownership import capture_new, records
+from test_installer import FakeInstaller, make_tar
 from uninstall import uninstall
 
 
@@ -130,6 +135,59 @@ class UninstallTests(unittest.TestCase):
         self.record("F", file)
         capture_new(self.ctx.state, records(self.ctx.state))
         self.assertFalse(Path(str(self.ctx.state) + ".verified.json").exists())
+
+    def usr_hook_context(self, version):
+        triple = "x86_64-unknown-linux-musl"
+        script = f'#!/bin/sh\nprintf "usr-hook {version}\\n"\n'.encode()
+        archive = make_tar({f"usr-hook-{triple}": script}, mode="w:xz")
+        tag = "usr-hook-release-" + version[-1] * 40
+        name = usr_hook_release.asset_name(triple)
+        pin = self.root / "usr-hook.pin.json"
+        pin.write_text(json.dumps({"schema": 1, "repository": usr_hook_release.REPOSITORY, "tag": tag, "assets": {
+            triple: {"name": name, "size": len(archive), "sha256": hashlib.sha256(archive).hexdigest()}}}))
+        routes = {usr_hook_release.release_url(tag, name): archive}
+        env = {"HOME": str(self.home), "USR_HOOK_PIN": str(pin)}
+
+        def factory(home, env=None):
+            return FakeInstaller(home, os_name="linux", arch="x86_64", env=env, routes=routes)
+
+        return main.Context(self.root, self.home, "linux", "desktop", env), factory
+
+    def test_usr_hook_install_upgrade_and_removed_pin_keep_ownership_exact(self):
+        launcher = self.home / ".local/bin/usr-hook"
+        ctx, factory = self.usr_hook_context("0.1.1")
+        with patch.object(main, "Installer", factory):
+            main.apply_tool(ctx, "usr-hook")
+            first = Path(os.readlink(launcher)).parent
+            self.assertIn(("D", first), records(ctx.state))
+            ctx, factory = self.usr_hook_context("0.2.2")
+            with patch.object(main, "Installer", factory):
+                main.apply_tool(ctx, "usr-hook")
+            second = Path(os.readlink(launcher)).parent
+            self.assertNotEqual(first, second)
+            Path(ctx.env["USR_HOOK_PIN"]).unlink()
+            main.apply_tool(ctx, "usr-hook")
+        self.assertFalse(os.path.lexists(launcher))
+        self.assertEqual({path for kind, path in records(ctx.state) if kind in ("F", "D")} & {first, second, launcher}, set())
+
+    def test_usr_hook_uninstall_removes_launcher_state_and_payload_and_refuses_a_swapped_binary(self):
+        launcher = self.home / ".local/bin/usr-hook"
+        ctx, factory = self.usr_hook_context("0.1.1")
+        with patch.object(main, "Installer", factory):
+            main.apply_tool(ctx, "usr-hook")
+        payload = Path(os.readlink(launcher)).parent
+        state = self.home / ".local/state/dl/usr-hook"
+        self.assertTrue(payload.is_dir() and state.is_file())
+        (payload / "usr-hook").write_text("#!/bin/sh\necho swapped\n")
+        with self.assertRaisesRegex(RuntimeError, "unverified or modified"):
+            uninstall(ctx)
+        self.assertTrue(payload.is_dir() and launcher.is_symlink())
+        (payload / "usr-hook").write_text('#!/bin/sh\nprintf "usr-hook 0.1.1\\n"\n')
+        os.chmod(payload / "usr-hook", 0o755)
+        uninstall(ctx)
+        self.assertFalse(os.path.lexists(launcher))
+        self.assertFalse(payload.exists())
+        self.assertFalse(state.exists())
 
 
 if __name__ == "__main__":

@@ -38,3 +38,13 @@ python3 -I tools/hook-fastpath/replay.py check --slice disk
 ```
 
 `check --slice` builds the fixture binary under `.work/hook-fastpath/` and runs every case with usr-hook installed and without it. One case per component also runs with a corrupt binary, which must fail loudly without output or state change. On the native run, a `python3` shim on `PATH` counts interpreter starts, which must be zero unless the case is a declared fallback.
+
+## Build and release
+
+`usr-hook --version` prints `usr-hook <crate version>` and exits 0 without reading stdin. `sync doctor` runs it to prove that an installed binary can start.
+
+`.github/workflows/usr-hook-release.yml` (dispatch only) builds the release binary for `aarch64-apple-darwin`, `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` with `--locked` and no features, so the `fixture` feature never ships. The Linux builds run in the pinned musl toolchain image and must pass its static-ELF verification. Each target is packaged as `usr-hook-<triple>.tar.xz` holding one executable `usr-hook-<triple>`, and the prerelease `usr-hook-release-<sha>` carries those archives and `SHA256SUMS`.
+
+To release: dispatch the workflow on a commit with green CI, run `python3 -I tools/sync/usr_hook_release.py pin usr-hook-release-<sha>`, and commit the updated `tools/sync/usr-hook.pin.json`. `sh sync tools usr-hook` then installs the pinned release into the buildlib cache and links `~/.local/bin/usr-hook`, after checking its size and SHA-256 and running `--version`. `tools/sync/test_usr_hook_release.py` fails when this directory or a reference hook source differs from the pinned release commit. Details, rollback and ownership are in [sync](../../docs/sync.md).
+
+Without a pin the hook command runs the Python references, so rolling back is reverting the pin commit and running `sh sync`.

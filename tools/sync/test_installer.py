@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import installer
 import pi_offline
 import pi_release
+import usr_hook_release
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pi"))
 import release_cache
 from installer import Installer, SkipInstall, default_tools
@@ -2437,6 +2438,189 @@ esac
         self.assertIn(f"F\t{launcher}", lines)
         self.assertIn(f"F\t{self.home}/.local/state/dl/cmd", lines)
         self.assertIn(f"D\t{self.home}/.local/share/command-code", lines)
+
+    USR_HOOK_TRIPLE = "x86_64-unknown-linux-musl"
+
+    def usr_hook_archive(self, version="0.1.0", status=0, member=None):
+        triple = self.USR_HOOK_TRIPLE
+        script = f'#!/bin/sh\n[ "$1" = --version ] || exit 2\nprintf "usr-hook {version}\\n"\nexit {status}\n'.encode()
+        return make_tar({member or f"usr-hook-{triple}": script}, mode="w:xz")
+
+    def usr_hook_install(self, archives, current=None, os_name="linux", arch="x86_64"):
+        """Installer serving every archive (tag -> bytes), pinned to `current`; returns (installer, assets by tag)."""
+        triple = self.BUILDLIB_TRIPLES[(os_name, arch)]
+        routes, assets = {}, {}
+        for tag, archive in archives.items():
+            name = f"usr-hook-{triple}.tar.xz"
+            routes[usr_hook_release.release_url(tag, name)] = archive
+            assets[tag] = {triple: {"name": name, "size": len(archive), "sha256": hashlib.sha256(archive).hexdigest()}}
+        inst = self.make(routes, os_name=os_name, arch=arch)
+        inst.env["USR_HOOK_PIN"] = str(self.root / "usr-hook.pin.json")
+        if current is not None:
+            self.usr_hook_pin(inst, current, assets[current])
+        return inst, assets
+
+    def usr_hook_pin(self, inst, tag, assets):
+        pin = {"schema": 1, "repository": usr_hook_release.REPOSITORY, "tag": tag, "assets": assets}
+        Path(inst.env["USR_HOOK_PIN"]).write_text(json.dumps(pin))
+
+    def usr_hook_tag(self, digit):
+        return "usr-hook-release-" + digit * 40
+
+    def fresh_installer(self, inst):
+        return FakeInstaller(self.home, os_name=inst.os_name, arch=inst.arch, env=inst.env, routes=inst.routes)
+
+    def test_usr_hook_without_a_pin_is_skipped_cleanly(self):
+        inst, _ = self.usr_hook_install({})
+        with patch("sys.stdout", new_callable=io.StringIO) as out:
+            inst.install("usr-hook")
+        self.assertIn("Skipping usr-hook: no release is pinned", out.getvalue())
+        self.assertEqual(inst.fetched, [])
+        self.assertFalse(self.dest_path("usr-hook").exists())
+        self.assertEqual([claim for claim in inst.claims if claim[0] != "E"], [])
+        observed = inst.observe_usr_hook()
+        self.assertEqual((observed.state, observed.detail),
+                         ("current", "no usr-hook release is pinned; hooks run the Python reference"))
+        self.assertEqual(inst.usr_hook_launchers(), ())
+
+    def test_usr_hook_malformed_pin_is_an_error(self):
+        inst, _ = self.usr_hook_install({})
+        Path(inst.env["USR_HOOK_PIN"]).write_text(json.dumps({"schema": 1}))
+        with self.assertRaisesRegex(SkipInstall, "the pin needs exactly"):
+            inst.install("usr-hook")
+
+    def test_usr_hook_fresh_install_then_unchanged_resync(self):
+        archive = self.usr_hook_archive()
+        tag = self.usr_hook_tag("a")
+        inst, assets = self.usr_hook_install({tag: archive}, tag)
+        inst.install("usr-hook")
+        sha = hashlib.sha256(archive).hexdigest()
+        program = inst.buildlib_cache / "usr-hook" / sha / "usr-hook"
+        self.assertEqual(os.readlink(self.dest_path("usr-hook")), str(program))
+        self.assertEqual(self.state("usr-hook"), sha)
+        self.assertTrue(inst.changed)
+        self.assertEqual(inst.usr_hook_launchers(), ("usr-hook",))
+        self.assertEqual(subprocess_run([str(self.dest_path("usr-hook")), "--version"]), "usr-hook 0.1.0")
+        self.assertEqual({claim for claim in inst.claims if claim[0] != "E"},
+                         {("D", program.parent), ("F", self.dest_path("usr-hook")),
+                          ("F", self.home / ".local/state/dl/usr-hook")})
+        self.assertEqual(inst.observe_usr_hook().state, "current")
+        again = self.fresh_installer(inst)
+        again.install("usr-hook")
+        self.assertEqual(again.fetched, [])
+        self.assertFalse(again.changed)
+        self.assertEqual({claim for claim in again.claims if claim[0] != "E"},
+                         {claim for claim in inst.claims if claim[0] != "E"})
+
+    def test_usr_hook_upgrade_and_rollback_switch_the_launcher(self):
+        old, new = self.usr_hook_archive("0.1.0"), self.usr_hook_archive("0.2.0")
+        tags = (self.usr_hook_tag("a"), self.usr_hook_tag("b"))
+        inst, assets = self.usr_hook_install({tags[0]: old, tags[1]: new}, tags[0])
+        inst.install("usr-hook")
+        self.usr_hook_pin(inst, tags[1], assets[tags[1]])
+        self.assertEqual(self.fresh_installer(inst).observe_usr_hook().state, "usable")
+        upgraded = self.fresh_installer(inst)
+        upgraded.install("usr-hook")
+        self.assertEqual(subprocess_run([str(self.dest_path("usr-hook")), "--version"]), "usr-hook 0.2.0")
+        self.assertEqual(self.state("usr-hook"), hashlib.sha256(new).hexdigest())
+        self.usr_hook_pin(inst, tags[0], assets[tags[0]])
+        rolled = self.fresh_installer(inst)
+        rolled.install("usr-hook")
+        self.assertEqual(rolled.fetched, [])
+        self.assertEqual(subprocess_run([str(self.dest_path("usr-hook")), "--version"]), "usr-hook 0.1.0")
+        self.assertEqual(self.state("usr-hook"), hashlib.sha256(old).hexdigest())
+
+    def test_usr_hook_failed_upgrade_keeps_the_installed_binary_and_retries(self):
+        old, new = self.usr_hook_archive("0.1.0"), self.usr_hook_archive("0.2.0")
+        tags = (self.usr_hook_tag("a"), self.usr_hook_tag("b"))
+        inst, assets = self.usr_hook_install({tags[0]: old, tags[1]: new}, tags[0])
+        inst.install("usr-hook")
+        self.usr_hook_pin(inst, tags[1], assets[tags[1]])
+        url = usr_hook_release.release_url(tags[1], f"usr-hook-{self.USR_HOOK_TRIPLE}.tar.xz")
+        bad = self.fresh_installer(inst)
+        bad.routes = {**inst.routes, url: new[:-1] + b"?"}
+        with patch("sys.stderr", new_callable=io.StringIO) as err:
+            bad.install("usr-hook")
+        self.assertIn("keeping installed usr-hook", err.getvalue())
+        self.assertFalse(bad.changed)
+        self.assertEqual(self.state("usr-hook"), hashlib.sha256(old).hexdigest())
+        self.assertFalse((bad.buildlib_cache / "usr-hook" / hashlib.sha256(new).hexdigest()).exists())
+        self.assertEqual(list((bad.buildlib_cache / "usr-hook").glob(".stage.*")), [])
+        retry = self.fresh_installer(inst)
+        retry.install("usr-hook")
+        self.assertEqual(self.state("usr-hook"), hashlib.sha256(new).hexdigest())
+        self.assertTrue(retry.changed)
+
+    def test_usr_hook_first_install_failures_leave_nothing_behind(self):
+        triple = self.USR_HOOK_TRIPLE
+        tag = self.usr_hook_tag("c")
+        cases = {
+            "checksum": (self.usr_hook_archive(), "download failed"),
+            "wrong member": (self.usr_hook_archive(member="usr-hook"), "must contain exactly"),
+            "cannot run": (self.usr_hook_archive(status=3), "does not run"),
+        }
+        for label, (archive, reason) in cases.items():
+            with self.subTest(label), tempfile.TemporaryDirectory(dir=self.root) as home:
+                self.home = Path(home)
+                inst, _ = self.usr_hook_install({tag: archive}, tag)
+                if label == "checksum":
+                    inst.routes[usr_hook_release.release_url(tag, f"usr-hook-{triple}.tar.xz")] = archive[:-1] + b"?"
+                with self.assertRaisesRegex(SkipInstall, reason):
+                    inst.install("usr-hook")
+                self.assertFalse(os.path.lexists(self.dest_path("usr-hook")))
+                self.assertFalse((self.home / ".local/state/dl/usr-hook").exists())
+                self.assertEqual(list((inst.buildlib_cache / "usr-hook").iterdir()), [])
+
+    def test_usr_hook_that_cannot_run_is_reported_not_current(self):
+        archive = self.usr_hook_archive()
+        tag = self.usr_hook_tag("a")
+        inst, _ = self.usr_hook_install({tag: archive}, tag)
+        inst.install("usr-hook")
+        program = inst.buildlib_cache / "usr-hook" / hashlib.sha256(archive).hexdigest() / "usr-hook"
+        program.write_text("#!/nonexistent/interpreter\n")
+        observed = self.fresh_installer(inst).observe_usr_hook()
+        self.assertEqual(observed.state, "missing")
+        self.assertIn("installed usr-hook cannot run", observed.detail)
+        program.write_text("#!/bin/sh\nprintf 'something else\\n'\n")
+        self.assertIn("printed", self.fresh_installer(inst).observe_usr_hook().detail)
+        repaired = self.fresh_installer(inst)
+        repaired.install("usr-hook")
+        self.assertEqual(repaired.observe_usr_hook().state, "current")
+        self.assertEqual(subprocess_run([str(self.dest_path("usr-hook")), "--version"]), "usr-hook 0.1.0")
+
+    def test_usr_hook_removed_pin_retires_the_install(self):
+        archive = self.usr_hook_archive()
+        tag = self.usr_hook_tag("a")
+        inst, _ = self.usr_hook_install({tag: archive}, tag)
+        inst.install("usr-hook")
+        Path(inst.env["USR_HOOK_PIN"]).unlink()
+        self.assertEqual(self.fresh_installer(inst).observe_usr_hook().state, "usable")
+        retired = self.fresh_installer(inst)
+        retired.install("usr-hook")
+        self.assertFalse(os.path.lexists(self.dest_path("usr-hook")))
+        self.assertFalse((self.home / ".local/state/dl/usr-hook").exists())
+        self.assertFalse((retired.buildlib_cache / "usr-hook").exists())
+        self.assertTrue(retired.changed)
+        self.assertIn(self.dest_path("usr-hook"), retired.removed)
+        self.assertEqual(retired.observe_usr_hook().state, "current")
+
+    def test_usr_hook_never_replaces_an_unmanaged_launcher(self):
+        archive = self.usr_hook_archive()
+        tag = self.usr_hook_tag("a")
+        inst, _ = self.usr_hook_install({tag: archive}, tag)
+        self.dest_path("usr-hook").write_text("#!/bin/sh\nprintf 'usr-hook mine\\n'\n")
+        self.dest_path("usr-hook").chmod(0o755)
+        with self.assertRaisesRegex(SkipInstall, "not a sync-managed symlink"):
+            inst.install("usr-hook")
+        self.assertIn("mine", self.dest_path("usr-hook").read_text())
+
+    def test_usr_hook_default_tools_follow_the_buildlib_targets(self):
+        for os_name, arch in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
+            self.assertIn("usr-hook", default_tools(os_name, arch, ""))
+        self.assertNotIn("usr-hook", default_tools("darwin", "x86_64", ""))
+        server = self.root / "server.txt"
+        server.write_text((Path(installer.__file__).parents[2] / "host/alpine/tools-server.txt").read_text())
+        self.assertIn("usr-hook", default_tools("linux", "x86_64", "server", server))
 
     def test_cli_list_and_single_tool_claims(self):
         import subprocess
