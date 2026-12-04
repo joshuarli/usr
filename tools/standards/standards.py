@@ -142,7 +142,7 @@ def glob_regex(pattern: str) -> str:
     return "".join(out)
 
 
-def compile_path(source: str) -> PathPattern:
+def path_parts(source: str) -> tuple[bool, bool, bool, str]:
     body = source
     negated = body.startswith("!")
     if negated:
@@ -153,6 +153,11 @@ def compile_path(source: str) -> PathPattern:
     body = body.lstrip("/")
     if not body:
         raise ValueError("empty pattern")
+    return negated, anchored, dir_only, body
+
+
+def compile_path(source: str) -> PathPattern:
+    negated, anchored, dir_only, body = path_parts(source)
     return PathPattern(source, negated, anchored, dir_only, re.compile(glob_regex(body)))
 
 
@@ -688,6 +693,158 @@ def hook(directory: Path) -> int:
     return 0
 
 
+MANIFEST = Path(__file__).resolve().parent / "hook-manifest.json"
+MANIFEST_VERSION = 1
+GLOB_BODY = re.compile(r"[A-Za-z0-9_./*?-]+")
+ESCAPED = frozenset("\\.^$*+?()[]{}|/-\"'#&~ntrfv")
+CLASS_ESCAPES = frozenset("sdwSDW")
+QUANTIFIER = re.compile(r"\{[0-9]{1,3}(?:,[0-9]{0,3})?\}")
+HEX = frozenset("0123456789abcdefABCDEF")
+PRINTABLE = frozenset(chr(code) for code in range(0x20, 0x7f))
+
+
+def literal_escape(pattern: str, i: int) -> int:
+    char, digits = pattern[i + 1:i + 2], pattern[i + 2:i + 4]
+    if char and char in ESCAPED:
+        return i + 2
+    if char == "x" and len(digits) == 2 and all(d in HEX for d in digits) and int(digits, 16) < 0x80:
+        return i + 4
+    return -1
+
+
+def class_atom(pattern: str, i: int) -> tuple[int, bool]:
+    """End of the class member at pattern[i] and whether it is one character, or (-1, False) when engines could differ."""
+    char = pattern[i]
+    if char == "\\":
+        if pattern[i + 1:i + 2] in CLASS_ESCAPES and i + 1 < len(pattern):
+            return i + 2, False
+        return literal_escape(pattern, i), True
+    if char in PRINTABLE and char not in "[]&~^-":
+        return i + 1, True
+    return -1, False
+
+
+def class_end(pattern: str, i: int) -> int:
+    n = len(pattern)
+    i += 1 + pattern.startswith("^", i + 1)
+    first = True
+    while i < n:
+        char = pattern[i]
+        if char == "]":
+            return -1 if first else i + 1
+        if char == "-":
+            if not first and pattern[i + 1:i + 2] != "]":
+                return -1
+            i, first = i + 1, False
+            continue
+        i, single = class_atom(pattern, i)
+        if i < 0:
+            return -1
+        first = False
+        if single and pattern[i:i + 1] == "-" and pattern[i + 1:i + 2] not in ("", "]"):
+            i, single = class_atom(pattern, i + 1)
+            if i < 0 or not single:
+                return -1
+    return -1
+
+
+def rust_exact(pattern: str) -> bool:
+    """True when the Rust regex crate with Unicode off matches this pattern as Python's re does on printable ASCII text."""
+    i, n = (4 if pattern.startswith("(?i)") else 0), len(pattern)
+    depth, prev = 0, "start"
+    while i < n:
+        char = pattern[i]
+        if char == "\\":
+            if pattern[i + 1:i + 2] and pattern[i + 1] in "bB":
+                i, prev = i + 2, "anchor"
+            elif pattern[i + 1:i + 2] and pattern[i + 1] in CLASS_ESCAPES:
+                i, prev = i + 2, "atom"
+            else:
+                i, prev = literal_escape(pattern, i), "atom"
+        elif char == "[":
+            i, prev = class_end(pattern, i), "atom"
+        elif char in "*+?{":
+            found = QUANTIFIER.match(pattern, i) if char == "{" else None
+            if char == "{" and not found:
+                return False
+            end = found.end() if found else i + 1
+            if prev not in ("atom", "group"):
+                return False
+            i = end + (pattern[end:end + 1] == "?")
+            if pattern[i:i + 1] in ("*", "+", "?", "{") and pattern[i:i + 1]:
+                return False
+            prev = "quantified"
+        elif char == "(":
+            if pattern.startswith("(?", i) and not pattern.startswith("(?:", i):
+                return False
+            i, depth, prev = i + (3 if pattern.startswith("(?:", i) else 1), depth + 1, "start"
+        elif char == ")":
+            if not depth:
+                return False
+            i, depth, prev = i + 1, depth - 1, "group"
+        elif char == "|":
+            i, prev = i + 1, "start"
+        elif char in "^$":
+            i, prev = i + 1, "anchor"
+        elif char == ".":
+            i, prev = i + 1, "atom"
+        elif char in "}]" or char not in PRINTABLE:
+            return False
+        else:
+            i, prev = i + 1, "atom"
+        if i < 0:
+            return False
+    return depth == 0
+
+
+def manifest_trigger(trigger: Trigger) -> tuple[dict[str, Any], bool]:
+    paths, bodies = [], []
+    for pattern in trigger.paths:
+        negated, anchored, dir_only, body = path_parts(pattern.source)
+        paths.append({"negated": negated, "anchored": anchored, "dir": dir_only, "body": body})
+        bodies.append(body)
+    shebang = [r.pattern for r in trigger.shebang]
+    content = [r.pattern for r in trigger.content]
+    exact = all(GLOB_BODY.fullmatch(body) for body in bodies) and all(rust_exact(p) for p in shebang + content)
+    return {"paths": paths, "shebang": shebang, "content": content}, exact
+
+
+def manifest_text(directory: Path) -> str:
+    before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(directory.glob("*.md"))}
+    standards = load(directory)
+    entries = []
+    for standard in standards:
+        triggers = [manifest_trigger(trigger) for trigger in standard.triggers]
+        entries.append({"name": standard.name, "sha256": before.get(standard.path.name), "exact": all(ok for _, ok in triggers),
+                        "triggers": [data for data, _ in triggers]})
+    after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(directory.glob("*.md"))}
+    if before != after:
+        raise Failure(f"{directory}: standards changed while the manifest was built")
+    body = ",\n".join(" " + json.dumps(entry, sort_keys=True, separators=(",", ":")) for entry in entries)
+    return f'{{"version":{MANIFEST_VERSION},"standards":[\n{body}\n]}}\n'
+
+
+def write_manifest(directory: Path, out: Path, check: bool) -> int:
+    try:
+        text = manifest_text(directory)
+        current = out.read_text(encoding="utf-8") if out.exists() else None
+    except (Failure, OSError) as error:
+        print(f"standards: {error}", file=sys.stderr)
+        return 2
+    if current == text:
+        return 0
+    if check:
+        print(f"standards: {out} is stale; run `standards manifest`", file=sys.stderr)
+        return 1
+    partial = out.with_name(f"{out.name}.{os.getpid()}.tmp")
+    try:
+        partial.write_text(text, encoding="utf-8")
+        os.replace(partial, out)
+    finally:
+        partial.unlink(missing_ok=True)
+    return 0
+
+
 EXAMPLES = {
     "select": ["standards select", "standards select --base origin/main --json", "standards select --tree", "standards select tools/cli.py"],
     "gate": ["standards gate --base origin/main", "standards gate --base @{upstream} --json"],
@@ -695,6 +852,7 @@ EXAMPLES = {
     "list": ["standards list --json"],
     "check": ["standards check"],
     "hook": ["standards hook < post-tool-use.json"],
+    "manifest": ["standards manifest", "standards manifest --check"],
 }
 
 
@@ -752,6 +910,9 @@ def parser() -> TopParser:
     listing = command("list", "Print every standard.")
     listing.add_argument("--json", action="store_true", help="print a JSON array")
     command("check", "Validate every standard and its examples.")
+    compiled = command("manifest", "Write the trigger manifest that usr-hook verifies by content digest before answering the hook natively.")
+    compiled.add_argument("--check", action="store_true", help="exit 1 instead of writing when the manifest is stale")
+    compiled.add_argument("--out", type=Path, default=MANIFEST, metavar="FILE", help=f"manifest file (default: {MANIFEST})")
     command("hook", "Read a Claude Code or Codex PostToolUse event on stdin and announce standards the edited files trigger, once per session.")
     return top
 
@@ -766,6 +927,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         cli.error("files cannot be combined with --base or --tree")
     if args.command == "hook":
         return hook(args.dir)
+    if args.command == "manifest":
+        return write_manifest(args.dir, args.out, args.check)
     try:
         if args.command == "check":
             try:

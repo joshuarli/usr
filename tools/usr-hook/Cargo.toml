@@ -8,6 +8,7 @@ description = "Native fast path for usr's per-tool-call agent hooks"
 
 [dependencies]
 libc = "0.2"
+regex = { version = "1", default-features = false, features = ["std", "perf-dfa"] }
 serde_json = "1"
 sha2 = { version = "0.11", default-features = false }
 

@@ -657,6 +657,51 @@ def files_in_repo(world: World) -> None:
     world.write("run.sh", "echo hi\n")
 
 
+def standards_notice_for(event: str, *pairs: tuple[str, str]) -> OutputRule:
+    """Exact attribution: each announced standard with the first edited file that triggered it, in selection order."""
+    listed = re.compile(r"`([a-z0-9-]+)` \([^)]*\.md, for ([^)]*)\)")
+
+    def rule(stdout: bytes) -> None:
+        text = context_text(stdout, event)
+        if listed.findall(text) != list(pairs):
+            raise Invalid(f"standards {listed.findall(text)}, expected {list(pairs)}")
+    return rule
+
+
+STANDARDS_RELATIVE = "dotfiles/base/.agents/standards"
+MINI = ("tools/standards/standards.py", "tools/standards/hook-manifest.json", "dotfiles/base/.local/bin/standards")
+
+
+def mini_repo(world: World, edit: Callable[[str], None] | None = None) -> str:
+    """Replace the installed standards link with a scratch copy of the tool and its standards, then let the case edit the copy."""
+    mini = os.path.join(world.root, "mini")
+    for relative in MINI:
+        os.makedirs(os.path.dirname(os.path.join(mini, relative)), exist_ok=True)
+        shutil.copyfile(os.path.join(ROOT, relative), os.path.join(mini, relative))
+        shutil.copymode(os.path.join(ROOT, relative), os.path.join(mini, relative))
+    shutil.copytree(os.path.join(ROOT, STANDARDS_RELATIVE), os.path.join(mini, STANDARDS_RELATIVE))
+    link = os.path.join(world.home, ".local/bin/standards")
+    os.unlink(link)
+    os.symlink(os.path.join(mini, "dotfiles/base/.local/bin/standards"), link)
+    if edit:
+        edit(mini)
+    return mini
+
+
+def edited_standards(edit: Callable[[str], None]) -> Callable[[World], None]:
+    def setup(world: World) -> None:
+        files_in_repo(world)
+        mini_repo(world, edit)
+    return setup
+
+
+def append_to(relative: str, text: str) -> Callable[[str], None]:
+    def edit(mini: str) -> None:
+        with open(os.path.join(mini, relative), "a", encoding="utf-8") as stream:
+            stream.write(text)
+    return edit
+
+
 def standards_cases() -> list[Case]:
     def absolute(name: str, **fields: object) -> Callable[[World], bytes]:
         return lambda world: event("PostToolUse", tool_name="Edit", tool_input={"file_path": os.path.join(world.repo, name)}, **fields)(world)
@@ -668,8 +713,69 @@ def standards_cases() -> list[Case]:
         with open(path, "w", encoding="utf-8") as stream:
             stream.write("python\n")
 
+    def with_files(**contents: str | bytes) -> Callable[[World], None]:
+        def setup(world: World) -> None:
+            files_in_repo(world)
+            for name, data in contents.items():
+                path = os.path.join(world.repo, name.replace("__", "/").replace("_dot_", "."))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "wb") as stream:
+                    stream.write(data if isinstance(data, bytes) else data.encode())
+        return setup
+
+    def aged(name: str, days: float) -> Callable[[World], None]:
+        def setup(world: World) -> None:
+            announce_python(world)
+            path = os.path.join(world.home, ".cache/standards-hook", name)
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write("old\n")
+            stamp = time.time() - days * 86400
+            os.utime(path, (stamp, stamp))
+        return setup
+
+    def multi(world: World) -> bytes:
+        patch = "*** Begin Patch\n*** Add File: new.rs\n+fn main() {}\n*** Update File: run.sh\n@@\n-echo hi\n+echo bye\n*** End Patch\n"
+        return event("PostToolUse", tool_name="apply_patch", tool_input={"file_path": "tool.py", "command": patch})(world)
+
+    def prunable(world: World) -> None:
+        aged("stale", 8)(world)
+        with open(os.path.join(world.home, ".cache/standards-hook/recent"), "w", encoding="utf-8"):
+            pass
+
+    def stale_state(world: World) -> None:
+        announce_python(world)
+        os.unlink(os.path.join(world.home, standards_dir("s1")))
+        os.makedirs(os.path.join(world.home, standards_dir("s1")))
+
+    def drop_manifest(mini: str) -> None:
+        os.unlink(os.path.join(mini, MINI[1]))
+
+    def add_standard(mini: str) -> None:
+        source = os.path.join(mini, STANDARDS_RELATIVE)
+        with open(os.path.join(source, "swift.md"), encoding="utf-8") as stream:
+            text = stream.read().replace('name = "swift"', 'name = "extra"').replace('paths = ["*.swift"]', 'paths = ["*.txt"]')
+        with open(os.path.join(source, "extra.md"), "w", encoding="utf-8") as stream:
+            stream.write(text.replace('"Sources/Bylaws/Rule.swift", "Package.swift", "Tests/BylawsTests/RuleTests.swift"', '"a.txt"')
+                         .replace('"README.md", "Sources/shim.c", "Package.resolved"', '"a.c"'))
+
+    def retarget_python(mini: str) -> None:
+        path = os.path.join(mini, STANDARDS_RELATIVE, "python.md")
+        with open(path, encoding="utf-8") as stream:
+            text = stream.read()
+        with open(path, "w", encoding="utf-8") as stream:
+            stream.write(text.replace('paths = ["*.py", "*.pyi"', 'paths = ["*.txt", "*.py", "*.pyi"', 1))
+
+    def symlinked(world: World) -> None:
+        files_in_repo(world)
+        os.makedirs(os.path.join(world.repo, "real"))
+        world.write("real/impl.py", "x = 1\n")
+        os.symlink("real/impl.py", os.path.join(world.repo, "link.txt"))
+
     patch = "*** Begin Patch\n*** Update File: run.sh\n@@\n-echo hi\n+echo bye\n*** End Patch\n"
     own, other = standards_dir("s1"), standards_dir("s1", "a1")
+    peer = standards_dir("s2")
+    stale = ".cache/standards-hook/stale"
+    recent = ".cache/standards-hook/recent"
     return [
         Case("standards/first-match", "standards", "PostToolUse", absolute("tool.py"),
              standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"), setup=files_in_repo),
@@ -680,10 +786,37 @@ def standards_cases() -> list[Case]:
              paths(own), unchanged, setup=announce_python),
         Case("standards/other-agent", "standards", "PostToolUse", absolute("tool.py", agent_id="a1"),
              standards_notice("PostToolUse", "python"), paths(own, other), announced(other, "python"), setup=announce_python),
+        Case("standards/other-session", "standards", "PostToolUse", absolute("tool.py", session_id="s2"),
+             standards_notice("PostToolUse", "python"), paths(own, peer), announced(peer, "python"), setup=announce_python),
         Case("standards/no-match", "standards", "PostToolUse", absolute("notes.txt"), silent, none, setup=files_in_repo),
         Case("standards/apply-patch", "standards", "PostToolUse",
              event("PostToolUse", tool_name="apply_patch", tool_input={"command": patch}),
              standards_notice("PostToolUse", "portability", "shell"), paths(own), announced(own, "portability", "shell"), setup=files_in_repo),
+        Case("standards/multiple-paths", "standards", "PostToolUse", multi,
+             standards_notice_for("PostToolUse", ("portability", "run.sh"), ("python", "tool.py"), ("rust", "new.rs"), ("shell", "run.sh")),
+             paths(own), announced(own, "portability", "python", "rust", "shell"), setup=with_files(new_dot_rs="fn main() {}\n")),
+        Case("standards/content-match", "standards", "PostToolUse", absolute("tool.py"),
+             standards_notice("PostToolUse", "cli-interrupt", "design-cli", "python"), paths(own),
+             announced(own, "cli-interrupt", "design-cli", "python"), setup=with_files(tool_dot_py="import argparse\n")),
+        Case("standards/content-no-match", "standards", "PostToolUse", absolute("tool.py"),
+             standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"),
+             setup=with_files(tool_dot_py="x = 'unsafely'\nargparser = 1\n")),
+        Case("standards/nul-reads-as-empty", "standards", "PostToolUse", absolute("tool.py"),
+             standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"),
+             setup=with_files(tool_dot_py=b"import argparse\n\0")),
+        Case("standards/non-ascii-path", "standards", "PostToolUse",
+             event("PostToolUse", tool_name="Write", tool_input={"file_path": "café.py"}),
+             standards_notice_for("PostToolUse", ("python", "café.py")), paths(own), announced(own, "python"),
+             setup=with_files(**{"café_dot_py": "x = 1\n"})),
+        Case("standards/non-ascii-text", "standards", "PostToolUse", absolute("tool.py"),
+             standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"),
+             setup=with_files(tool_dot_py="x = 'café'\n"), fallback=True),
+        Case("standards/oversized", "standards", "PostToolUse", absolute("tool.py"),
+             standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"),
+             setup=with_files(tool_dot_py="x = 1\n" * 200000), fallback=True),
+        Case("standards/symlinked-file", "standards", "PostToolUse",
+             event("PostToolUse", tool_name="Edit", tool_input={"file_path": "link.txt"}),
+             standards_notice_for("PostToolUse", ("python", "real/impl.py")), paths(own), announced(own, "python"), setup=symlinked),
         Case("standards/missing-file", "standards", "PostToolUse", absolute("gone.py"), silent, none, setup=files_in_repo),
         Case("standards/no-session", "standards", "PostToolUse",
              lambda world: json.dumps({"hook_event_name": "PostToolUse", "cwd": world.repo, "tool_name": "Edit",
@@ -692,7 +825,33 @@ def standards_cases() -> list[Case]:
         Case("standards/failure-event", "standards", "PostToolUse",
              lambda world: event("PostToolUseFailure", tool_name="Edit", tool_input={"file_path": os.path.join(world.repo, "tool.py")})(world),
              silent, none, setup=files_in_repo),
-        Case("standards/malformed", "standards", "PostToolUse", raw(b"{not json"), silent, none, setup=files_in_repo),
+        Case("standards/malformed", "standards", "PostToolUse", raw(b"{not json"), silent, none, setup=files_in_repo,
+             fallback=True),
+        Case("standards/null-agent", "standards", "PostToolUse", absolute("tool.py", agent_id=None),
+             standards_notice("PostToolUse", "python"), paths(standards_dir("s1", "None")),
+             announced(standards_dir("s1", "None"), "python"), setup=files_in_repo, fallback=True),
+        Case("standards/prunes-with-notice", "standards", "PostToolUse", absolute("tool.py", session_id="s2"),
+             standards_notice("PostToolUse", "python"), paths(own, peer, recent), announced(peer, "python"),
+             setup=prunable),
+        Case("standards/keeps-old-state-without-notice", "standards", "PostToolUse", absolute("tool.py"), silent,
+             paths(own, stale), unchanged, setup=aged("stale", 8)),
+        Case("standards/state-is-directory", "standards", "PostToolUse", absolute("tool.py"), silent, none,
+             setup=stale_state, fallback=True),
+        Case("standards/rules-edited-body", "standards", "PostToolUse", absolute("tool.py"),
+             standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"),
+             setup=edited_standards(append_to(f"{STANDARDS_RELATIVE}/python.md", "- an added rule\n")), fallback=True),
+        Case("standards/rules-edited-trigger", "standards", "PostToolUse", absolute("notes.txt"),
+             standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"),
+             setup=edited_standards(retarget_python), fallback=True),
+        Case("standards/rules-added", "standards", "PostToolUse", absolute("notes.txt"),
+             standards_notice("PostToolUse", "extra"), paths(own), announced(own, "extra"),
+             setup=edited_standards(add_standard), fallback=True),
+        Case("standards/rules-manifest-missing", "standards", "PostToolUse", absolute("tool.py"),
+             standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"),
+             setup=edited_standards(drop_manifest), fallback=True),
+        Case("standards/rules-manifest-current-copy", "standards", "PostToolUse", absolute("tool.py"),
+             standards_notice("PostToolUse", "python"), paths(own), announced(own, "python"),
+             setup=edited_standards(lambda mini: None)),
     ]
 
 
