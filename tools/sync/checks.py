@@ -111,6 +111,7 @@ EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `e
 CI_CAMPAIGN = Area("`ci-campaign` GitHub Actions evidence and experiment records")
 SESSION = Area("`tools/session` session inspector")
 STANDARDS = Area("coding standards or the `standards` selector")
+USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
 HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
                      "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
 MARKDOWN = Area("Markdown", "see below for `mdtool refs`, `router`, and `check`")
@@ -307,6 +308,10 @@ REGISTRY: tuple[Check, ...] = (
            "dotfiles/base/.config/devin/", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards",
            "dotfiles/base/.local/bin/agent-mail", "tools/mail/mail.py", "tools/standards/standards.py",
            "dotfiles/base/.agents/standards/"), tmpdir=True),
+    Check("usr-hook", (USR_HOOK,), ("env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked", "--manifest-path", "tools/usr-hook/Cargo.toml"),
+          ("tools/usr-hook/",), needs=("cargo",)),
+    Check("usr-hook-standards", (USR_HOOK, STANDARDS), py("tools/standards/test_native.py"),
+          ("tools/usr-hook/", "tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/"), tmpdir=True, needs=("cargo",)),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
     Check("experiment", (EXPERIMENT,), py("tools/experiment/tests/test_experiment.py"),
           ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment"), tmpdir=True),

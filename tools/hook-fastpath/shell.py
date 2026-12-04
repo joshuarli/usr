@@ -11,7 +11,7 @@ workloads, serially and across 1/4/16/64 parallel lanes.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterator
+from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import Any
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORK = os.path.join(ROOT, ".work/hook-fastpath")
@@ -90,7 +91,7 @@ def utilities() -> dict[str, str]:
 
 
 @contextmanager
-def scratch(shims: dict[str, str] | None = None) -> Iterator["Fixture"]:
+def scratch(shims: dict[str, str] | None = None) -> Generator["Fixture", None, None]:
     os.makedirs(WORK, exist_ok=True)
     root = tempfile.mkdtemp(prefix="shell-", dir=WORK)
     try:
@@ -102,7 +103,7 @@ def scratch(shims: dict[str, str] | None = None) -> Iterator["Fixture"]:
 class Fixture:
     def __init__(self, root: str, shims: dict[str, str]):
         self.root = root
-        self.effects: dict[tuple, dict[str, str]] = {}
+        self.effects: dict[tuple[str, tuple[tuple[str, str], ...]], dict[str, str]] = {}
         self.home = os.path.join(root, "home dir")
         self.bin = os.path.join(self.home, ".local/bin")
         self.work = os.path.join(root, "work dir")
@@ -177,10 +178,10 @@ def run(argv: list[str], env: dict[str, str], cwd: str, stdin: bytes | None = b"
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=prepare if ignore else None)
     try:
         out, err = process.communicate(stdin or None, timeout=timeout)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as error:
         process.kill()
         process.communicate()
-        raise Invalid(f"timed out: {argv}")
+        raise Invalid(f"timed out: {argv}") from error
     return Result(process.returncode, out, err)
 
 
@@ -225,8 +226,8 @@ def run_signalled(argv: list[str], env: dict[str, str], cwd: str, number: int) -
         os.kill(process.pid, number)
         try:
             process.wait(timeout=SHELL_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            raise Invalid(f"shell ignored signal {number}: {argv}")
+        except subprocess.TimeoutExpired as error:
+            raise Invalid(f"shell ignored signal {number}: {argv}") from error
         out = process.stdout.read()
         err = process.stderr.read() if process.stderr else b""
         return Result(process.returncode, out, err)
@@ -625,7 +626,7 @@ def summarise(samples: list[float]) -> dict[str, float]:
             "p99": round(percentile(samples, 0.99), 3), "min": round(min(samples), 3), "mean": round(statistics.fmean(samples), 3)}
 
 
-def run_bench(rounds: int, per_round: int, seed: int, lane_rounds: int, only: tuple[str, ...]) -> dict:
+def run_bench(rounds: int, per_round: int, seed: int, lane_rounds: int, only: tuple[str, ...]) -> dict[str, Any]:
     before = gate()
     random_state = random.Random(seed)
     with scratch() as fixture:
@@ -683,7 +684,7 @@ def run_bench(rounds: int, per_round: int, seed: int, lane_rounds: int, only: tu
     }
 
 
-def overhead_table(arms: list[Arm], by_round: dict[str, list[list[float]]]) -> list[dict]:
+def overhead_table(arms: list[Arm], by_round: dict[str, list[list[float]]]) -> list[dict[str, Any]]:
     rows = []
     seen = set()
     for arm in arms:
@@ -709,7 +710,14 @@ def overhead_table(arms: list[Arm], by_round: dict[str, list[list[float]]]) -> l
     return rows
 
 
-def lane_bench(fixture: Fixture, chains: list[Chain], rounds: int, random_state: random.Random) -> list[dict]:
+@dataclass
+class LaneCell:
+    latency: list[float] = field(default_factory=list)
+    throughput: list[float] = field(default_factory=list)
+    calls: int = 0
+
+
+def lane_bench(fixture: Fixture, chains: list[Chain], rounds: int, random_state: random.Random) -> list[dict[str, Any]]:
     cells = []
     for chain in chains:
         if chain.fallback:
@@ -717,8 +725,7 @@ def lane_bench(fixture: Fixture, chains: list[Chain], rounds: int, random_state:
         for lanes in (1, 4, 16, 64):
             for via_shim in (False, True):
                 cells.append((chain, lanes, via_shim))
-    collected: dict[tuple[str, int, bool], dict[str, list]] = {
-        (chain.name, lanes, via_shim): {"latency": [], "throughput": [], "calls": 0} for chain, lanes, via_shim in cells}
+    collected = {(chain.name, lanes, via_shim): LaneCell() for chain, lanes, via_shim in cells}
     for _ in range(rounds):
         order = list(cells)
         random_state.shuffle(order)
@@ -738,19 +745,19 @@ def lane_bench(fixture: Fixture, chains: list[Chain], rounds: int, random_state:
                 latencies = list(pool.map(one, range(calls)))
             wall = time.perf_counter() - began
             record = collected[(chain.name, lanes, via_shim)]
-            record["latency"].extend(latencies)
-            record["throughput"].append(calls / wall)
-            record["calls"] += calls
+            record.latency.extend(latencies)
+            record.throughput.append(calls / wall)
+            record.calls += calls
     rows = []
     for (chain_name, lanes, via_shim), record in collected.items():
-        summary = summarise(record["latency"])
+        summary = summarise(record.latency)
         rows.append({"chain": chain_name, "lanes": lanes, "arm": "shim" if via_shim else "direct",
-                     "calls": record["calls"], "calls_per_s": round(statistics.median(record["throughput"]), 1),
+                     "calls": record.calls, "calls_per_s": round(statistics.median(record.throughput), 1),
                      "latency_p50_ms": summary["p50"], "latency_p95_ms": summary["p95"], "latency_p99_ms": summary["p99"]})
     return rows
 
 
-def render(report: dict) -> str:
+def render(report: dict[str, Any]) -> str:
     host = report["host"]
     lines = [f"perf-gate-ready before={host['perf_gate_before']} after={host['perf_gate_after']} quiet={host['quiet']}",
              f"samples per arm {report['config']['samples_per_arm']} ({report['config']['rounds']} rounds x {report['config']['per_round']}); "

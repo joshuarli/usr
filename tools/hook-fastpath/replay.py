@@ -1890,7 +1890,8 @@ def lane_throughput(arms: list[Arm], native: str | None, lanes: tuple[int, ...],
                 lock = threading.Lock()
                 errors: list[str] = []
 
-                def worker(index: int) -> None:
+                def worker(index: int, chain: list[Arm], worlds: dict[str, World], walls: list[float],
+                           errors: list[str], lock: threading.Lock) -> None:
                     for call in range(calls):
                         arm = chain[(index + call) % len(chain)]
                         world, case = worlds[arm.name], arm.case
@@ -1906,7 +1907,7 @@ def lane_throughput(arms: list[Arm], native: str | None, lanes: tuple[int, ...],
                         with lock:
                             walls.append(result.wall)
 
-                threads = [threading.Thread(target=worker, args=(i,)) for i in range(count)]
+                threads = [threading.Thread(target=worker, args=(i, chain, worlds, walls, errors, lock)) for i in range(count)]
                 started = time.perf_counter()
                 for thread in threads:
                     thread.start()
@@ -2059,7 +2060,7 @@ def main(argv: list[str] | None = None) -> int:
         components = COMPONENTS if options.all else tuple(c for c in options.slice or () if c != "shell")
         shell_status = 0
         if "shell" in (options.slice or ()):
-            shell_status = load_sibling("shell").main(["check"])
+            shell_status = int(load_sibling("shell").main(["check"]))
             if not components:
                 return shell_status
         try:

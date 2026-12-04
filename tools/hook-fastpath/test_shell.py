@@ -34,7 +34,7 @@ class ShellCheckTests(unittest.TestCase):
         os.makedirs(scratch, exist_ok=True)
         directory = tempfile.mkdtemp(prefix=f"{name}-", dir=scratch)
         self.addCleanup(shutil.rmtree, directory, True)
-        shims = {}
+        shims: dict[str, str] = {}
         for chain, source in shell.SHIM_SOURCES.items():
             with open(source, encoding="utf-8") as handle:
                 text = handle.read()
