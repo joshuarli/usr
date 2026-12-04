@@ -357,7 +357,6 @@ class World:
         self.python_log = os.path.join(root, "python-spawns.log")
         if native:
             os.symlink(native, os.path.join(self.home, ".local/bin/usr-hook"))
-            self.count_python()
 
     def count_python(self) -> None:
         """Put a python3 first on PATH that records each start, so native paths can prove they spawn none."""
@@ -858,6 +857,8 @@ def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: 
                 stream.write(CORRUPT)
             os.chmod(native, 0o755)
     world = prepare(case, root, hub, native if variant in ("native", "corrupt-binary") else None, "-" + variant)
+    if variant == "native":
+        world.count_python()
     command = case.command(variant)
     if mutate:
         command = mutate(case, command)
@@ -1040,7 +1041,7 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = ()) 
 @dataclass(frozen=True)
 class Arm:
     name: str
-    kind: Literal["floor", "profile", "reference"]
+    kind: Literal["floor", "profile", "reference", "native", "hookc"]
     argv: Callable[[World], list[str]]
     case: Case | None = None
     fresh_session: bool = False
@@ -1152,7 +1153,10 @@ class BenchReport:
     process_count: str = "not measured"
     hub_cpu: str = "excluded: the hub is a separate process"
     mode: str = "reference"
-    schema: int = 1
+    comparator: dict[str, str] | None = None
+    lanes: list["LaneRun"] = field(default_factory=list)
+    gate: "GateResult | None" = None
+    schema: int = 2
 
 
 def summarize(arm: Arm, walls: list[float], cpus: list[float], input_bytes: int, requests: int | None) -> ArmSummary:
@@ -1175,9 +1179,43 @@ def revision() -> str:
     return result.stdout.strip() + ("+dirty" if dirty.stdout.strip() else "")
 
 
+HOOKC_REVISION = "07c7fc3f5470f5fb64ce4912ba4d57f8f92da812"
+HOOKC_CASES = ("guard/ordinary", "guard/wrapped-shell")
+# The narrowest sound hookc gate for the guard's command field: shlex can only remove quotes and backslashes.
+HOOKC_CONFIG = """[guard]
+event = "PreToolUse"
+tools = ["exec"]
+field = "command"
+contains = ["pi-subagent-bridge", "'", '"', '\\']
+"""
+COMPARE_CASES = ("disk/healthy", "standards/no-match", "standards/announced-repeat", "standards/first-match",
+                 "mail/unconfigured", "mail/empty", "guard/ordinary", "guard/wrapped-shell", "guard/mcp-tool-name")
+
+
+def hookc_command(hookc: str) -> str:
+    return f'"{hookc}" guard -- {reference_command("guard", "PreToolUse")}'
+
+
+def compare_arms(hookc: str | None) -> list[Arm]:
+    """Reference and production (native) command per case, hookc where it can do the same work, and spawn floors."""
+    by_name = {c.name: c for c in cases()}
+    arms = [floor_arm("floor/exec-true", [shutil.which("true") or "/usr/bin/true"]), floor_arm("floor/sh-c-true", shell("true"))]
+    for name in COMPARE_CASES:
+        case = by_name[name]
+        if case.component == "disk":
+            case = replace(case, available=None)
+        fresh = name == "standards/first-match"
+        arms.append(Arm(f"reference:{name}", "reference", lambda world, c=case: shell(c.command("reference")), case, fresh))
+        arms.append(Arm(f"native:{name}", "native", lambda world, c=case: shell(c.command("native")), case, fresh))
+        if name in HOOKC_CASES and hookc:
+            arms.append(Arm(f"hookc:{name}", "hookc", lambda world: shell(hookc_command(hookc)), case, fresh))
+    return arms
+
+
 def run_bench(rounds: int, per_round: int, seed: int, mutate: Mutation | None = None,
-              only: tuple[str, ...] = ()) -> BenchReport:
-    arms = [a for a in bench_arms() if not only or a.name in only]
+              only: tuple[str, ...] = (), arms: list[Arm] | None = None, native: str | None = None,
+              hookc: str | None = None, mode: str = "reference") -> BenchReport:
+    arms = [a for a in (arms if arms is not None else bench_arms()) if not only or a.name in only]
     walls: dict[str, list[float]] = {a.name: [] for a in arms}
     cpus: dict[str, list[float]] = {a.name: [] for a in arms}
     requests: dict[str, int] = {a.name: 0 for a in arms}
@@ -1189,9 +1227,15 @@ def run_bench(rounds: int, per_round: int, seed: int, mutate: Mutation | None = 
         worlds: dict[str, World] = {}
         for arm in arms:
             case = arm.case or Case(arm.name, "floor", "", raw(b""), silent, none)
-            worlds[arm.name] = prepare(replace(case, name="bench-" + arm.name), root, hub)
-        if any(a.name == "disk/healthy-production" for a in arms) and disk_low(worlds["disk/healthy-production"]):
-            unavailable["disk/healthy-production"] = "host disk is below the 16 GiB threshold"
+            world = prepare(replace(case, name="bench-" + arm.name.replace(":", "-")), root, hub,
+                            native if arm.kind == "native" else None)
+            if arm.kind == "hookc":
+                os.makedirs(os.path.join(world.home, ".claude"), exist_ok=True)
+                with open(os.path.join(world.home, ".claude/hookc.toml"), "w", encoding="utf-8") as stream:
+                    stream.write(HOOKC_CONFIG)
+            worlds[arm.name] = world
+            if case.component == "disk" and case.available is None and disk_low(world):
+                unavailable[arm.name] = "host disk is below the 16 GiB threshold"
         live = [a for a in arms if a.name not in unavailable]
         for round_index in range(rounds):
             order.shuffle(live)
@@ -1231,11 +1275,22 @@ def run_bench(rounds: int, per_round: int, seed: int, mutate: Mutation | None = 
         else:
             mail = arm.case is not None and arm.case.component == "mail"
             rows.append(summarize(arm, walls[arm.name], cpus[arm.name], inputs[arm.name], requests[arm.name] if mail else None))
-    rows.append(Unavailable("hookc/no-match", "comparator", "not built: third-party source needs a laputa-systems fork before local builds"))
+    if mode == "compare" and not hookc:
+        rows.append(Unavailable("hookc", "hookc", "no --hookc binary given"))
     host = Host(platform.machine(), platform.system(), platform.release(), "-".join(platform.libc_ver()) or "system",
                 os.cpu_count(), platform.python_version(), tuple(round(x, 2) for x in os.getloadavg()))
     summaries = [row for row in rows if isinstance(row, ArmSummary)]
-    return BenchReport(revision(), seed, rounds, per_round, host, PerfGate(quiet_before, quiet_after), rows, apportion(summaries))
+    return BenchReport(revision(), seed, rounds, per_round, host, PerfGate(quiet_before, quiet_after), rows, apportion(summaries),
+                       mode=mode, comparator=comparator(hookc))
+
+
+def comparator(hookc: str | None) -> dict[str, str] | None:
+    if not hookc:
+        return None
+    version = subprocess.run([hookc, "--version"], capture_output=True, text=True).stdout.strip()
+    with open(hookc, "rb") as stream:
+        digest = hashlib.sha256(stream.read()).hexdigest()
+    return {"version": version, "source": f"laputa-systems/hookc@{HOOKC_REVISION}", "sha256": digest, "config": HOOKC_CONFIG}
 
 
 def apportion(rows: list[ArmSummary]) -> list[Part]:
@@ -1271,6 +1326,101 @@ def regressions(baseline: ArmSummary, candidate: ArmSummary) -> list[str]:
             if cand - base > max(base * ratio, floor)]
 
 
+@dataclass(frozen=True)
+class LaneRun:
+    arm: str
+    lanes: int
+    completed: int
+    seconds: float
+    calls_per_s: float
+    wall_ms_p50: float
+    wall_ms_p95: float
+    wall_ms_p99: float
+
+
+# Hook chains of one ordinary Claude call, per the checked-in matchers (journey).
+MIX = {"Bash": ("disk/healthy", "mail/empty"), "Edit": ("disk/healthy", "standards/announced-repeat", "mail/empty")}
+
+
+def lane_throughput(arms: list[Arm], native: str | None, lanes: tuple[int, ...], calls: int) -> list[LaneRun]:
+    """Concurrent validated hook calls on the ordinary Bash+Edit mix, per arm kind and lane count."""
+    by_name = {a.name: a for a in arms}
+    runs: list[LaneRun] = []
+    with scratch_root() as root, mail_hub(root) as hub:
+        for kind in ("reference", "native"):
+            chain = [by_name[f"{kind}:{name}"] for tool in ("Bash", "Edit") for name in MIX[tool]]
+            worlds = {a.name: prepare(replace(a.case, name=f"lanes-{a.name.replace(':', '-')}"), root, hub,
+                                      native if kind == "native" else None) for a in {a.name: a for a in chain}.values() if a.case}
+            for count in lanes:
+                walls: list[float] = []
+                lock = threading.Lock()
+                errors: list[str] = []
+
+                def worker(index: int) -> None:
+                    for call in range(calls):
+                        arm = chain[(index + call) % len(chain)]
+                        world, case = worlds[arm.name], arm.case
+                        assert case is not None
+                        result = execute(arm.argv(world), case.payload(world), case.environment(world), world.repo)
+                        try:
+                            if result.exit_code != case.exit_code:
+                                raise Invalid(f"exit {result.exit_code}")
+                            case.output(result.stdout)
+                        except Invalid as error:
+                            errors.append(f"{arm.name}: {error}")
+                            return
+                        with lock:
+                            walls.append(result.wall)
+
+                threads = [threading.Thread(target=worker, args=(i,)) for i in range(count)]
+                started = time.perf_counter()
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join()
+                elapsed = time.perf_counter() - started
+                if errors:
+                    raise Invalid(f"{kind} x{count}: {errors[0]}")
+                ms = [w * 1000 for w in walls]
+                runs.append(LaneRun(kind, count, len(walls), round(elapsed, 3), round(len(walls) / elapsed, 1),
+                                    round(statistics.median(ms), 3), round(quantile(ms, 0.95), 3), round(quantile(ms, 0.99), 3)))
+    return runs
+
+
+@dataclass(frozen=True)
+class GateResult:
+    judged: bool
+    regressions: list[str]
+    hookc: list[str]
+    mix_ms_p50: dict[str, dict[str, float]]
+    reductions: dict[str, float]
+
+
+def gate(report: BenchReport) -> GateResult:
+    """Native must not regress any case against the reference, and must meet or beat hookc on equal work."""
+    rows = {row.arm: row for row in report.arms if isinstance(row, ArmSummary)}
+    found: list[str] = []
+    versus: list[str] = []
+    for name in COMPARE_CASES:
+        reference, native = rows.get(f"reference:{name}"), rows.get(f"native:{name}")
+        if reference and native:
+            found.extend(regressions(reference, native))
+        if f"hookc:{name}" in rows and native:
+            versus.extend(r for r in regressions(rows[f"hookc:{name}"], native) if not r.split(": ")[1].startswith("p99"))
+    mix: dict[str, dict[str, float]] = {}
+    reductions: dict[str, float] = {}
+    for tool, chain in MIX.items():
+        totals = {kind: sum(rows[f"{kind}:{n}"].wall_ms_p50 for n in chain) for kind in ("reference", "native")
+                  if all(f"{kind}:{n}" in rows for n in chain)}
+        cpu = {kind + "-cpu": sum(rows[f"{kind}:{n}"].cpu_ms_p50 for n in chain) for kind in ("reference", "native")
+               if all(f"{kind}:{n}" in rows for n in chain)}
+        mix[tool] = {**totals, **cpu}
+        if len(totals) == 2:
+            reductions[tool] = round(1 - totals["native"] / totals["reference"], 3)
+            reductions[tool + "-cpu"] = round(1 - cpu["native-cpu"] / cpu["reference-cpu"], 3)
+    return GateResult(report.perf_gate.quiet, found, versus, mix, reductions)
+
+
 def render(report: BenchReport) -> str:
     lines = [f"{'arm':<40} {'n':>5} {'p50 ms':>9} {'p95 ms':>9} {'p99 ms':>9} {'cpu ms':>8}"]
     for row in report.arms:
@@ -1281,8 +1431,15 @@ def render(report: BenchReport) -> str:
                          f"{row.wall_ms_p99:>9.2f} {row.cpu_ms_p50:>8.2f}")
     lines.append("apportionment (median differences, ms):")
     lines.extend(f"  {part.ms_p50:>8.2f}  {part.part}" for part in report.apportionment)
-    gate = report.perf_gate
-    lines.append(f"perf-gate-ready before={gate.before} after={gate.after} quiet={gate.quiet}")
+    for run in report.lanes:
+        lines.append(f"lanes {run.arm:<10} x{run.lanes:<3} {run.completed:>6} calls {run.calls_per_s:>8.1f}/s "
+                     f"p50 {run.wall_ms_p50:.2f} p95 {run.wall_ms_p95:.2f} p99 {run.wall_ms_p99:.2f} ms")
+    if report.gate:
+        lines.append(f"mix p50 ms: {report.gate.mix_ms_p50}; reductions {report.gate.reductions}")
+        lines.extend(f"REGRESSION {r}" for r in report.gate.regressions)
+        lines.extend(f"BEHIND HOOKC {r}" for r in report.gate.hookc)
+    perf = report.perf_gate
+    lines.append(f"perf-gate-ready before={perf.before} after={perf.after} quiet={perf.quiet}")
     return "\n".join(lines)
 
 
@@ -1307,7 +1464,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="judge a component's production command with usr-hook installed and missing (repeatable)")
     target.add_argument("--all", action="store_true", help="every component slice")
     bench = commands.add_parser("bench", help="validated timings; JSON on stdout, table on stderr")
-    bench.add_argument("--reference", action="store_true", required=True, help="time the reference (current) hooks")
+    arms = bench.add_mutually_exclusive_group(required=True)
+    arms.add_argument("--reference", action="store_true", help="time the reference hooks beside spawn, interpreter and import floors")
+    arms.add_argument("--compare", action="store_true", help="time reference vs production (usr-hook) commands per case, and hookc")
+    bench.add_argument("--gate", action="store_true", help="with --compare: exit 1 on a regression or a loss to hookc, 2 on a busy host")
+    bench.add_argument("--hookc", metavar="PATH", help=f"hookc built from laputa-systems/hookc@{HOOKC_REVISION[:12]}")
+    bench.add_argument("--lanes", default="1,4,16,64", help="with --compare: concurrent lane counts for the mix (default: 1,4,16,64)")
+    bench.add_argument("--lane-calls", type=int, default=50, help="validated calls per lane (default: 50)")
     bench.add_argument("--rounds", type=int, default=5, help="interleaved rounds (default: 5)")
     bench.add_argument("--per-round", type=int, default=40, help="samples per arm per round (default: 40)")
     bench.add_argument("--seed", type=int, default=1, help="arm order seed (default: 1)")
@@ -1327,17 +1490,36 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if checked.failures else 0
     if options.rounds < 1 or options.per_round < 1:
         parser.error("--rounds and --per-round must be at least 1")
+    if options.gate and not options.compare:
+        parser.error("--gate needs --compare")
+    hookc = os.path.abspath(options.hookc) if options.hookc else None
+    candidates = compare_arms(hookc) if options.compare else bench_arms()
     only = tuple(n for n in options.only.split(",") if n)
-    unknown = set(only) - {a.name for a in bench_arms()}
+    unknown = set(only) - {a.name for a in candidates}
     if unknown:
         parser.error(f"unknown arm: {', '.join(sorted(unknown))}")
     try:
-        report = run_bench(options.rounds, options.per_round, options.seed, only=only)
+        if options.compare:
+            native = build_native(fixture=False)
+            report = run_bench(options.rounds, options.per_round, options.seed, only=only, arms=candidates,
+                               native=native, hookc=hookc, mode="compare")
+            lanes = tuple(int(n) for n in options.lanes.split(",") if n)
+            if lanes:
+                report = replace(report, lanes=lane_throughput(candidates, native, lanes, options.lane_calls))
+            report = replace(report, gate=gate(report))
+        else:
+            report = run_bench(options.rounds, options.per_round, options.seed, only=only)
     except (Invalid, subprocess.SubprocessError, OSError) as error:
         print(f"bench: {error}", file=sys.stderr)
         return 1
     print(document(report))
     print(render(report), file=sys.stderr)
+    if options.gate and report.gate:
+        if report.gate.regressions or report.gate.hookc:
+            return 1
+        if not report.gate.judged:
+            print("bench: host was busy (perf-gate-ready); timings are observations, not a gate", file=sys.stderr)
+            return 2
     return 0
 
 
