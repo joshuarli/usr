@@ -52,6 +52,7 @@ class CacheCandidate:
 class Repository:
     root: Path
     common: Path
+    gitdir: Path
 
 
 def git_environment() -> dict[str, str]:
@@ -348,6 +349,49 @@ def owned_home_path(home: Path, device: int, path: Path) -> bool:
     return info.st_dev == device and info.st_uid == os.getuid()
 
 
+def enclosing_worktrees(path: Path) -> Iterator[Path]:
+    start = path.parent
+    seen: set[Path] = set()
+    while start != start.parent:
+        result = git(start, "rev-parse", "--path-format=absolute", "--show-toplevel")
+        if result.returncode == 0:
+            try:
+                enclosing = git_result_path(result)
+            except OSError:
+                return
+            if enclosing in seen:
+                return
+            seen.add(enclosing)
+            yield enclosing
+            start = enclosing.parent
+            continue
+        gitdir_result = git(start, "rev-parse", "--path-format=absolute", "--git-dir")
+        if gitdir_result.returncode != 0:
+            return
+        try:
+            gitdir = git_result_path(gitdir_result)
+        except OSError:
+            return
+        if gitdir in seen:
+            return
+        seen.add(gitdir)
+        start = gitdir.parent
+
+
+def tracked_nested_repository(path: Path) -> bool:
+    for enclosing in enclosing_worktrees(path):
+        try:
+            relative = path.relative_to(enclosing)
+        except ValueError:
+            continue
+        tracked = git(enclosing, "ls-files", "-z", "--stage", "--", f":(literal){relative}")
+        if tracked.returncode != 0:
+            return True
+        if any(entry.split(b" ", 1)[0] != b"160000" for entry in tracked.stdout.split(b"\0") if entry):
+            return True
+    return False
+
+
 def repository_for_marker(marker: Path, home: Path, device: int) -> Repository | None:
     root = marker.parent
     if (marker.name == "HEAD" and (not marker.is_file()
@@ -355,9 +399,11 @@ def repository_for_marker(marker: Path, home: Path, device: int) -> Repository |
         return None
     try:
         common_result = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-        if common_result.returncode != 0:
+        gitdir_result = git(root, "rev-parse", "--path-format=absolute", "--git-dir")
+        if common_result.returncode != 0 or gitdir_result.returncode != 0:
             return None
         common = git_result_path(common_result)
+        gitdir = git_result_path(gitdir_result)
         if marker.name == "HEAD":
             bare = git(root, "rev-parse", "--is-bare-repository")
             if bare.returncode != 0 or bare.stdout.strip() != b"true":
@@ -372,9 +418,12 @@ def repository_for_marker(marker: Path, home: Path, device: int) -> Repository |
             root = git_result_path(top_level)
     except OSError:
         return None
-    if not owned_home_path(home, device, root) or not owned_home_path(home, device, common):
+    if (not owned_home_path(home, device, root) or not owned_home_path(home, device, common)
+            or not owned_home_path(home, device, gitdir)):
         return None
-    return Repository(root, common)
+    if any(tracked_nested_repository(path) for path in {common, gitdir}):
+        return None
+    return Repository(root, common, gitdir)
 
 
 def sweep_git_repositories(
@@ -583,6 +632,7 @@ def main() -> int:
         "Discovery skips hidden directories other than .work, ~/Library and other volumes. "
         "Project caches under .work are removed regardless of age. "
         "Bare repositories are included; linked worktrees sharing one object store are collected once. "
+        "A nested repository whose files are tracked by an enclosing repository is skipped. "
         "uv, Go cache and Git repository locations must resolve inside HOME. Discovery requires fd.",
         epilog="Examples\n  sweep --dry-run\n  sweep\n\n"
         "Ctrl-C finishes any directory deletion in progress and stops git gc children "

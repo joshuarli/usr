@@ -126,6 +126,36 @@ os.execv(os.environ["REAL_GIT"], [os.environ["REAL_GIT"], *args])
             not_a_repository = home / "not-a-repository"
             not_a_repository.mkdir()
             (not_a_repository / "HEAD").touch()
+            outer = home / "outer"
+            fixture = outer / ":(top)fixture.git"
+            nested = outer / "nested"
+            separate = home / "separate"
+            tracked_gitdir = outer / "tracked-gitdir"
+            inner = outer / "inner"
+            deep_fixture = inner / "deep-fixture.git"
+            parent = outer / "parent.git"
+            interrupted = parent / "interrupted.git"
+            outer.mkdir()
+            inner.mkdir()
+            subprocess.run([real_git, "init", "-q", outer], check=True)
+            subprocess.run([real_git, "-C", outer, "config", "advice.addEmbeddedRepo", "false"],
+                           check=True)
+            subprocess.run([real_git, "init", "-q", "--bare", fixture], check=True)
+            subprocess.run([real_git, "init", "-q", "--bare", deep_fixture], check=True)
+            subprocess.run([real_git, "init", "-q", "--bare", parent], check=True)
+            subprocess.run([real_git, "init", "-q", "--bare", interrupted], check=True)
+            subprocess.run([real_git, "init", "-q", nested], check=True)
+            subprocess.run([real_git, "init", "-q", "--separate-git-dir", tracked_gitdir, separate],
+                           check=True)
+            subprocess.run([real_git, "-C", nested, "-c", "user.name=fixture",
+                            "-c", "user.email=fixture@example.com", "commit", "-q",
+                            "--allow-empty", "-m", "initial"], check=True)
+            subprocess.run([real_git, "-c", "advice.addEmbeddedRepo=false", "-C", outer,
+                            "add", ":(literal):(top)fixture.git", "tracked-gitdir",
+                            "inner/deep-fixture.git", "parent.git"], check=True)
+            subprocess.run([real_git, "-c", "advice.addEmbeddedRepo=false",
+                            "-C", outer, "add", "nested"], check=True)
+            subprocess.run([real_git, "init", "-q", inner], check=True)
             log = home / "gc-log"
             env = dict(os.environ, HOME=str(home), PATH=f"{tools}:{os.environ['PATH']}",
                        GOCACHE="off", REAL_GIT=real_git, GC_LOG=str(log))
@@ -137,16 +167,32 @@ os.execv(os.environ["REAL_GIT"], [os.environ["REAL_GIT"], *args])
                        if line.startswith("Would run git gc in ")]
             self.assertIn(str(bare), planned)
             self.assertIn(str(broken), planned)
+            self.assertIn(str(outer), planned)
+            self.assertIn(str(nested), planned)
+            self.assertIn(str(inner), planned)
             self.assertEqual(sum(path in {str(main), str(lane)} for path in planned), 1)
+            self.assertNotIn(str(fixture), planned)
+            self.assertNotIn(str(separate), planned)
+            self.assertNotIn(str(deep_fixture), planned)
+            self.assertNotIn(str(parent), planned)
+            self.assertNotIn(str(interrupted), planned)
             self.assertNotIn(str(external), planned)
             self.assertFalse(log.exists())
             result = subprocess.run([sys.executable, SWEEP], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             collected = log.read_text().splitlines()
-            self.assertEqual(len(collected), 3)
+            self.assertEqual(len(collected), 6)
             self.assertIn(str(bare), collected)
             self.assertIn(str(broken), collected)
+            self.assertIn(str(outer), collected)
+            self.assertIn(str(nested), collected)
+            self.assertIn(str(inner), collected)
             self.assertEqual(sum(path in {str(main), str(lane)} for path in collected), 1)
+            self.assertNotIn(str(fixture), collected)
+            self.assertNotIn(str(separate), collected)
+            self.assertNotIn(str(deep_fixture), collected)
+            self.assertNotIn(str(parent), collected)
+            self.assertNotIn(str(interrupted), collected)
             self.assertNotIn(str(hidden), collected)
             self.assertNotIn(str(library), collected)
             self.assertNotIn(str(external), collected)
