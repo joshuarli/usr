@@ -118,9 +118,9 @@ OPENCODE_SHIM = '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"'
 GIT_COMMANDS = ["git", "git-shell", "git-upload-archive", "git-upload-pack", "git-receive-pack"]
 FLAT_GIT_HELPERS = ["git-submodule", "git-submodule--helper", "git-sh-setup", "git-sh-i18n", "git-sh-i18n--envsubst"]
 FLAT_GIT_EXCLUDE_TEMPLATE = "# git ls-files --others --exclude-from=.git/info/exclude\n# Lines that start with '#' are comments."
-BUILDLIB_WHEEL_URL = "https://pypi.17166969.xyz/current/wheels/laputa_buildlib-0.4.0-py3-none-any.whl"
-BUILDLIB_WHEEL_SHA256 = "823f046a46b201ba2cb3fd01bbf0d64ea41c2749719553f1881b094b3fa10f7c"
-BUILDLIB_WHEEL_SIZE = 33589
+BUILDLIB_WHEEL_URL = "https://pypi.17166969.xyz/current/wheels/laputa_buildlib-0.7.0-py3-none-any.whl"
+BUILDLIB_WHEEL_SHA256 = "0a8b2e9424d94c77300e942468e242b7a603999c36fa832eacdcb01a29008a63"
+BUILDLIB_WHEEL_SIZE = 42527
 BUILDLIB_LOCK = Path(__file__).with_name("tools.lock.json")
 
 
@@ -231,7 +231,7 @@ class Installer:
         self.python_build_root = self.data_home / "python-build"
         self.buildlib_home = self.data_home / "buildlib"
         self.buildlib_cache = self.buildlib_home / "cache"
-        self.buildlib_wheel = self.buildlib_home / "laputa_buildlib-0.4.0-py3-none-any.whl"
+        self.buildlib_wheel = self.buildlib_home / "laputa_buildlib-0.7.0-py3-none-any.whl"
         self._buildlib_module = None
         self.uv_python_root = self.data_home / "uv-python"
         self.node_build_root = self.data_home / "node-build"
@@ -3976,6 +3976,7 @@ class Installer:
         handlers = {
             "fd": lambda: self.install_fd_or_rg("fd"), "rg": lambda: self.install_fd_or_rg("rg"),
             "ast-grep": lambda: self.install_buildlib_command("ast-grep", "ast-grep", "ast-grep"),
+            "bun": lambda: self.install_buildlib_command("bun", "bun", "bun"),
             "fx": self.install_fx, "dsh": self.install_dsh,
             "cmd": self.install_cmd, "pnpm": self.install_pnpm, "cf": self.install_cf,
             "agent-browser": self.install_agent_browser, "agent-desktop": self.install_agent_desktop, "pi": self.install_pi,
@@ -4042,7 +4043,7 @@ class Installer:
 
     def record_managed_installs(self) -> None:
         self.record_agent_desktop_install()
-        for prog in ("fd", "rg", "jaq", "ast-grep", "fastermod", "tm", "ish", "img", "stuff", "e", "fz",
+        for prog in ("fd", "rg", "jaq", "ast-grep", "bun", "fastermod", "tm", "ish", "img", "stuff", "e", "fz",
                      "srv", "mactop", "view", "vault", "gh", "bylaws", "mold", "cf", "player", "slsk",
                      "zzz", "uv", "uvx", "rage", "shellcheck", "less", "devin", "cargo-mutants", "cargo-llvm-cov"):
             self.record_managed_binary(prog)
@@ -4173,7 +4174,7 @@ class Installer:
                 if launcher.is_symlink() and os.readlink(launcher) == str(current / programs / command):
                     self.own_file(launcher)
         for state_name, tool in (("fd", "fd"), ("rg", "rg"), ("jaq", "jaq"),
-                                 ("ast-grep", "ast-grep"), ("mold", "mold"),
+                                 ("ast-grep", "ast-grep"), ("bun", "bun"), ("mold", "mold"),
                                  ("python3", "cpython")):
             record = self._state_text(state_name)
             if not record:
@@ -4227,7 +4228,7 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
                   harness_switches: dict[str, bool] | None = None) -> list[str]:
     tools = ["fd", "rg"]
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
-        tools += ["jaq", "ast-grep"]
+        tools += ["jaq", "ast-grep", "bun"]
     tools += "codex claude devin opencode pi agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split()
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
         tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz", "ctrs", "zig"]

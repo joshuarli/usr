@@ -24,6 +24,29 @@
       "tag": "release-ece6c9546dd52b2644d217c66bf107c08b83b87f",
       "version": ""
     },
+    "bun": {
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "bun-1.4.6-dev.eb788fcf-aarch64-apple-darwin.tar.xz",
+          "sha256": "27da21e2a79827dc8ce3f7301f7004ef48c7807886638cbe030eecec14a0d225",
+          "size": 42786720
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "bun-1.4.6-dev.eb788fcf-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "20a9c263dd7b97c5bfb109320e4e6cad87d6f89aaa1eb1d891cf4cd9cb629432",
+          "size": 47900772
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "bun-1.4.6-dev.eb788fcf-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "a5671e4cd438faecd141367c147c04d32ad02cff20a65ba2a5c0481ceec08ef8",
+          "size": 53570908
+        }
+      },
+      "product": "bun",
+      "repository": "laputa-systems/bun-build",
+      "tag": "release-a7a40e19efcfec692ea6f23f14633d55c84e92a2",
+      "version": "1.4.6-dev.eb788fcf"
+    },
     "cpython": {
       "assets": {
         "aarch64-apple-darwin": {

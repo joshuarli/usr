@@ -92,7 +92,7 @@ class FakeBuildlib:
 
     LAYOUTS = {
         "fd": ("", False), "rg": ("", False), "jaq": ("", False),
-        "ast-grep": ("", False), "gluon": ("", False),
+        "ast-grep": ("", False), "bun": ("bin", True), "gluon": ("", False),
         "git": ("bin", False), "cpython": ("bin", True), "mold": ("bin", True),
     }
 
@@ -1010,6 +1010,24 @@ sys.exit(1)
         module = inst._buildlib_module
         assert module is not None
         self.assertEqual(module.calls, [("ast-grep", triple)])
+
+    def test_bun_installs_from_bun_build_release(self):
+        triple = "aarch64-apple-darwin"
+        tag = "release-a7a40e19efcfec692ea6f23f14633d55c84e92a2"
+        version = "1.4.6-dev.eb788fcf"
+        payload = make_tar({"bun/bin/bun": b"binary", "bun/LICENSE.md": b"license"})
+        inst = self.buildlib_make([("bun", "laputa-systems/bun-build", tag, "bun", version,
+                                    payload, f"bun-{version}-{triple}.tar.xz")],
+                                  os_name="darwin", arch="aarch64")
+        inst.install("bun")
+        sha = hashlib.sha256(payload).hexdigest()
+        target = inst.buildlib_cache / "bun" / sha / "bin" / "bun"
+        self.assertEqual(os.readlink(self.dest_path("bun")), str(target))
+        self.assertEqual(target.read_bytes(), b"binary")
+        self.assertEqual(self.state("bun"), sha)
+        module = inst._buildlib_module
+        assert module is not None
+        self.assertEqual(module.calls, [("bun", triple)])
 
     def test_concurrent_buildlib_wheel_fetches_download_once(self):
         calls = []
@@ -2333,17 +2351,20 @@ esac
         self.assertNotIn("lz", default_tools("darwin", "x86_64", ""))
         self.assertNotIn("ctrs", default_tools("darwin", "x86_64", ""))
         self.assertNotIn("ast-grep", default_tools("darwin", "x86_64", ""))
+        self.assertNotIn("bun", default_tools("darwin", "x86_64", ""))
         self.assertIn("ghostty-custom", darwin)
         self.assertIn("jaq", darwin)
         for os_name, arch in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
             self.assertIn("zig", default_tools(os_name, arch, ""))
         self.assertNotIn("zig", default_tools("darwin", "x86_64", ""))
         self.assertIn("ast-grep", darwin)
+        self.assertIn("bun", darwin)
         self.assertIn("vault", darwin)
         self.assertEqual(darwin.count("vault"), 1)
         linux_arm = default_tools("linux", "aarch64", "")
         self.assertIn("jaq", linux_arm)
         self.assertIn("ast-grep", linux_arm)
+        self.assertIn("bun", linux_arm)
         self.assertIn("vault", linux_arm)
         self.assertIn("vault", default_tools("linux", "x86_64", ""))
         self.assertIn("ctrs", default_tools("linux", "x86_64", ""))
