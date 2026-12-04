@@ -27,7 +27,7 @@ This is the single plan for this repository: all current and future work, and th
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
 - **Next slice (unattended resume of Tool Call Fast Path):** run with `TMPDIR=$PWD/.work/tmp`, campaign base `49a0e37a`. Repository-only throughout: no real-home sync and no provider spend.
-  1. `python3 -I tools/hook-fastpath/replay.py check --harness codex --native` must report 0 python starts natively. It was interrupted at handoff; Claude already passed.
+  1. **Waived (owner, 2026-12-04):** the owner is out of Codex quota, so Codex work is waived until they say it is restored. Skip `check --harness codex --native` and any other Codex runs. Closeout records it as unverified: it was interrupted at handoff, while Claude passed. Codex config and trust hashes still get checked offline through `check --all` and `codex-trust`.
   2. Register `cargo test --release --locked --manifest-path tools/usr-hook/Cargo.toml` (with `CARGO_TARGET_DIR` under `.work/`) and `tools/standards/test_native.py` as checks in `tools/sync/checks.py`, covering `tools/usr-hook/`. Add a `/target/` ignore so lane build output cannot be committed again.
   3. Run `sh sync check --changed --base 49a0e37a`; everything must be green except the pre-existing `test_installer.py` `ty` error. Then push main.
   4. Release:
