@@ -3,6 +3,8 @@ set -eu
 
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 sh "$repo/sync" list | grep -qx rg
+runner_python=$(sh "$repo/bootstrap/buildlib-run" -- -c 'import sys; print(sys.executable)')
+runner_path=$(sh "$repo/bootstrap/buildlib-run" -- -c 'import os; print(os.environ["PYTHONPATH"])')
 mkdir -p "$repo/.work/tmp"
 fixture=$(mktemp -d "$repo/.work/tmp/doctor-test.XXXXXX")
 trap 'rm -rf "$fixture"' EXIT
@@ -12,11 +14,17 @@ mkdir -p "$fixture/dotfiles/base/.config" "$fixture/dotfiles/base/.agents/instru
     "$fixture/dotfiles/base/.agents/skills/example" "$fixture/dotfiles/linux/.config" \
     "$fixture/dotfiles" "$fixture/home/.local/bin" "$fixture/tmp" "$fixture/mock" "$fixture/tools/sync"
 cp "$repo/sync" "$fixture/sync"
+mkdir -p "$fixture/bootstrap"
+cat > "$fixture/bootstrap/buildlib-run" <<EOF
+#!/bin/sh
+[ "\$1" != -- ] || shift
+PYTHONPATH='$runner_path' exec '$runner_python' "\$@"
+EOF
 cp "$repo/harnesses.json" "$fixture/harnesses.json"
 mkdir -p "$fixture/tools/policy"
 cp "$repo/tools/sync/capabilities.py" "$fixture/tools/sync/"
 cp "$repo/tools/policy/policy.generated.json" "$fixture/tools/policy/"
-cp "$repo/tools/sync/main.py" "$repo/tools/sync/dag.py" "$repo/tools/sync/uninstall.py" \
+cp "$repo/tools/sync/main.py" "$repo/tools/sync/uninstall.py" \
    "$repo/tools/sync/ownership.py" "$repo/tools/sync/links.py" \
    "$repo/tools/sync/link_plan.py" "$repo/tools/sync/link_apply.py" "$repo/tools/sync/link_recovery.py" "$repo/tools/sync/report.py" \
    "$repo/tools/sync/harnesses.py" "$repo/tools/sync/pi_extensions.py" "$repo/tools/sync/pi_auth.py" "$repo/tools/sync/auth.py" "$fixture/tools/sync/"

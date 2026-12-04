@@ -12,7 +12,7 @@ for script in $scripts $services $carried; do
 done
 sh tests/profile-test.sh
 python3 -I tests/test_tuning.py
-python3 -I tests/test_provision.py
+sh ../../bootstrap/buildlib-run -- -P -s tests/test_provision.py
 if command -v shellcheck >/dev/null; then
 	for script in $scripts; do
 		shellcheck -s sh -S warning "$script"

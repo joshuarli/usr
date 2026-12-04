@@ -10,9 +10,10 @@ import sys
 import subprocess
 import tarfile
 import tempfile
-import threading
 import unittest
 from unittest.mock import patch
+
+import buildlib.tools
 from urllib.error import URLError
 import zipfile
 
@@ -64,7 +65,7 @@ def sums(assets):
     return "".join(f"{'a' * 64}  {name}\n" for name in assets).encode()
 
 
-class LockedRoutes(dict):
+class LockedRoutes(dict[str, object]):
     lock: Path
 
 
@@ -279,7 +280,9 @@ sys.exit(1)
         lock = self.root / "tools.lock.json"
         lock.write_text(json.dumps({"schema": 1, "tools": tools}))
         inst = self.make(routes, os_name=os_name, arch=arch)
-        inst._buildlib_module = FakeBuildlib(inst.routes)
+        self.buildlib = FakeBuildlib(inst.routes)
+        self.enterContext(patch.object(buildlib.tools, "load_lock", self.buildlib.load_lock))
+        self.enterContext(patch.object(buildlib.tools, "install", self.buildlib.install))
         inst.env["USR_BUILDLIB_LOCK"] = str(lock)
         return inst
 
@@ -1007,8 +1010,7 @@ sys.exit(1)
         self.assertEqual(os.readlink(self.dest_path("ast-grep")), str(target))
         self.assertEqual(target.read_bytes(), b"binary")
         self.assertEqual(self.state("ast-grep"), sha)
-        module = inst._buildlib_module
-        assert module is not None
+        module = self.buildlib
         self.assertEqual(module.calls, [("ast-grep", triple)])
 
     def test_bun_installs_from_bun_build_release(self):
@@ -1025,78 +1027,8 @@ sys.exit(1)
         self.assertEqual(os.readlink(self.dest_path("bun")), str(target))
         self.assertEqual(target.read_bytes(), b"binary")
         self.assertEqual(self.state("bun"), sha)
-        module = inst._buildlib_module
-        assert module is not None
+        module = self.buildlib
         self.assertEqual(module.calls, [("bun", triple)])
-
-    def test_concurrent_buildlib_wheel_fetches_download_once(self):
-        calls = []
-        gate = threading.Barrier(8)
-
-        def fake_download(inst, url, target):
-            calls.append(url)
-            Path(target).write_bytes(b"wheel")
-            return True
-
-        with patch.object(installer, "BUILDLIB_WHEEL_SIZE", 5), \
-             patch.object(installer, "BUILDLIB_WHEEL_SHA256", hashlib.sha256(b"wheel").hexdigest()), \
-             patch.object(Installer, "download", fake_download):
-            results = []
-
-            def run():
-                try:
-                    inst = self.make()
-                    gate.wait(timeout=10)
-                    inst.fetch_buildlib_wheel(inst.buildlib_wheel)
-                    results.append(None)
-                except BaseException as exc:
-                    results.append(exc)
-
-            threads = [threading.Thread(target=run) for _ in range(8)]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join()
-
-        self.assertEqual(results, [None] * 8)
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(self.make().buildlib_wheel.read_bytes(), b"wheel")
-
-    def test_failed_buildlib_wheel_fetch_does_not_fail_waiters(self):
-        calls = []
-        gate = threading.Barrier(8)
-
-        def flaky_download(inst, url, target):
-            calls.append(url)
-            if len(calls) == 1:
-                return False
-            Path(target).write_bytes(b"wheel")
-            return True
-
-        with patch.object(installer, "BUILDLIB_WHEEL_SIZE", 5), \
-             patch.object(installer, "BUILDLIB_WHEEL_SHA256", hashlib.sha256(b"wheel").hexdigest()), \
-             patch.object(Installer, "download", flaky_download):
-            results = []
-
-            def run():
-                try:
-                    inst = self.make()
-                    gate.wait(timeout=10)
-                    inst.fetch_buildlib_wheel(inst.buildlib_wheel)
-                    results.append(None)
-                except BaseException as exc:
-                    results.append(exc)
-
-            threads = [threading.Thread(target=run) for _ in range(8)]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join()
-
-        self.assertEqual(sum(result is None for result in results), 7)
-        self.assertEqual(sum(isinstance(result, installer.InstallError) for result in results), 1)
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(self.make().buildlib_wheel.read_bytes(), b"wheel")
 
     def _cpython_entries(self, payload, version="3.15.1", name=None, triple="x86_64-unknown-linux-musl"):
         name = name or f"cpython-{version}-{triple}.tar.xz"
@@ -1122,8 +1054,7 @@ sys.exit(1)
             self.home = Path(home)
             try:
                 bad = self.buildlib_make(self._cpython_entries(payload))
-                bad_module = bad._buildlib_module
-                assert bad_module is not None
+                bad_module = self.buildlib
                 bad_module.routes[
                     "https://github.com/laputa-systems/python-build/releases/download/release-cpython/"
                     "cpython-3.15.1-x86_64-unknown-linux-musl.tar.xz"] = b"tampered"
@@ -1902,8 +1833,7 @@ sys.exit(1)
     def test_git_rejects_archive_digest_mismatch(self):
         payload = self._git_tar()
         inst = self.buildlib_make(self._git_entries(payload))
-        module = inst._buildlib_module
-        assert module is not None
+        module = self.buildlib
         url = ("https://github.com/laputa-systems/git-build/releases/download/release-git/"
                "git-2.56.0-x86_64-unknown-linux-musl.tar.xz")
         module.routes[url] = payload + b"tampered"
@@ -2500,7 +2430,7 @@ esac
     def test_cli_list_and_single_tool_claims(self):
         import subprocess
         env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:/usr/bin:/bin")
-        result = subprocess.run([sys.executable, "-I", str(Path(__file__).parent / "installer.py"), "--list"],
+        result = subprocess.run([sys.executable, "-P", "-s", str(Path(__file__).parent / "installer.py"), "--list"],
                                 env=env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("fd", result.stdout.splitlines())

@@ -26,7 +26,7 @@ USR = HERE.parent.parent
 sys.path.insert(0, str(USR / "tools" / "sync"))
 sys.path.insert(0, str(HERE))
 
-from dag import Graph, Probe, Result, Task  # noqa: E402
+from buildlib.dag import Graph, Probe, Result, Task  # noqa: E402
 import ctrs_release  # noqa: E402
 import report  # noqa: E402
 import tuning  # noqa: E402
@@ -590,7 +590,7 @@ def missing_tools(ctx: Context) -> list[str]:
     tools = as_user(ctx.user, sync_cmd(ctx, "list", profile=True)).stdout.split()
     if not tools:
         raise RuntimeError(f"sh {USR}/sync list printed no tools for {ctx.user.name}")
-    launchers = as_user(ctx.user, f"python3 -I '{USR}/tools/sync/main.py' launchers {' '.join(tools)}").stdout
+    launchers = as_user(ctx.user, sync_cmd(ctx, f"launchers {' '.join(tools)}")).stdout
     if len(launchers.splitlines()) != len(tools):
         raise RuntimeError(f"sync launchers mapped {len(launchers.splitlines())} of {len(tools)} tools")
     missing = []
@@ -1161,7 +1161,7 @@ def ensure_reflink(home: Path) -> None:
             try:
                 fcntl.ioctl(dst.fileno(), FICLONE, src.fileno())
             except OSError as error:
-                raise Refusal(f"the filesystem holding {home} cannot share file extents ({os.strerror(error.errno)}); "
+                raise Refusal(f"the filesystem holding {home} cannot share file extents ({error.strerror or error}); "
                               "reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see README)") from None
 
 

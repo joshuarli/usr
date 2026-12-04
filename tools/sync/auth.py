@@ -17,7 +17,7 @@ from typing import Callable
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dag import Probe
+from buildlib.dag import Probe
 from report import TaskLine
 from harnesses import read_switches, tool_enabled
 

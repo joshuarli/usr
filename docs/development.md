@@ -15,26 +15,26 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | --- | --- |
 | `sync check` planner and check registry | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_checks.py` |
 | `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py` and on macOS `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py --live` |
-| Python link discovery, planning or apply | `python3 -I tools/sync/test_links.py`, `python3 -I tools/sync/test_main.py`, and `python3 -I tools/sync/test_integration.py` |
-| `sync` DAG/bootstrap | `python3 -I tools/sync/test_main.py`, `python3 -I tools/sync/test_integration.py`, `sh dotfiles/doctor-test.sh`, `python3 -I tools/sync/test_auth.py`, `python3 -I tools/sync/test_dag.py`, `python3 -I tools/sync/test_fleet.py`, `sh -n sync`, and `python3 -I tools/sync/test_launcher.py` |
+| Python link discovery, planning or apply | `python3 -I tools/sync/test_links.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_main.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py` |
+| `sync` DAG/bootstrap | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_main.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py`, `sh dotfiles/doctor-test.sh`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_auth.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_dag.py`, `python3 -I tools/sync/test_fleet.py`, `sh -n sync`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_launcher.py` |
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py` and `uvx ruff check tools/decide/src/decide.py tools/decide/tests/test_decide.py` |
 | `sync doctor` and default tool inventory | `sh dotfiles/doctor-test.sh`, `sh -n dotfiles/doctor`, `sh -n dotfiles/doctor-test.sh`, `dash -n dotfiles/doctor`, `dash -n dotfiles/doctor-test.sh`, and `python3 -I tools/sync/test_capabilities.py` |
 | Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |
 | Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pi/test_release_install.py` and `TMPDIR="$PWD/.work/tmp" python3 -I tools/pi/test_offline.py` |
-| Pi bridge installation or MCP registration | `python3 -I tools/pi/test_sync_bridge_offline.py` (in a disposable checkout), `python3 -I tools/sync/claude-worker-test.py`, `python3 -I tools/sync/pi-worker-test.py`, and `python3 -I tools/sync/opencode-worker-test.py` |
+| Pi bridge installation or MCP registration | `sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py` (in a disposable checkout), `python3 -I tools/sync/claude-worker-test.py`, `python3 -I tools/sync/pi-worker-test.py`, and `python3 -I tools/sync/opencode-worker-test.py` |
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` |
 | agent-mail MCP registration or Intercom retirement | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_mail_mcp.py` |
 | `tools/pi-subagent-bridge` | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` and `(export TMPDIR="$PWD/.work/tmp"; cd tools/pi-subagent-bridge && npm test)`; run `./dev-install.sh` once first |
-| Pi profile and extensions | `python3 -I dotfiles/pi-test.py`, `python3 -I tools/sync/test_pi_extensions.py`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
-| `sync` Pi auth wiring | `python3 -I tools/sync/test_pi_auth.py` |
-| Alpine provisioner (`host/alpine`) | `python3 -I host/alpine/tests/test_tuning.py` and `TMPDIR="$PWD/.work/tmp" python3 -I host/alpine/tests/test_provision.py`; run `sh host/alpine/tests/vm.sh` for behavior changes |
+| Pi profile and extensions | `sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_pi_extensions.py`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
+| `sync` Pi auth wiring | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_pi_auth.py` |
+| Alpine provisioner (`host/alpine`) | `python3 -I host/alpine/tests/test_tuning.py` and `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s host/alpine/tests/test_provision.py`; run `sh host/alpine/tests/vm.sh` for behavior changes |
 | `cpu-guard` | `python3 -I dotfiles/cpu-guard-test.py` |
 | `cpu-slot` | on Linux `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cpu-slot-test.py` |
-| Private tool installer | `python3 -I tools/sync/test_installer.py`, `python3 -I tools/sync/test_ffmpeg_runtime.py`, `sh tools/sync/bootstrap-test.sh`, `sh -n tools/sync/bootstrap.sh`, and `shellcheck -s sh tools/sync/bootstrap.sh` |
-| `sync uninstall` | `python3 -I tools/sync/test_uninstall.py` |
+| Private tool installer | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py` and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py` |
+| `sync uninstall` | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_uninstall.py` |
 | owned shell tool help | `sh dotfiles/owned-help-test.sh` |
 | `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/ctrs-docker-test.py` |
-| `kache` setup | `python3 -I tools/sync/test_kache.py`, `python3 -I dotfiles/setup-kache-test.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
+| `kache` setup | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_kache.py`, `python3 -I dotfiles/setup-kache-test.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
 | `pinact` and workflow pins | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_yaml.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_lint_rules.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_expressions.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py`, and `python3 -I dotfiles/base/.local/bin/pinact --check` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cleanup-sessions-test.py` |

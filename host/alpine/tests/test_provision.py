@@ -21,10 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import provision  # noqa: E402
 import ctrs_release  # noqa: E402
 import tuning  # noqa: E402
-from dag import Graph, Probe, Task  # noqa: E402
+from buildlib.dag import Graph, Probe, Task  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRATCH = ROOT / ".work" / "tmp"
+RUNNER_CACHE = os.environ.get("BUILDLIB_CACHE") or str(
+    Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "laputa-buildlib")
 
 
 def scratch() -> Path:
@@ -192,7 +194,9 @@ class ToolLaunchers(unittest.TestCase):
         (self.home / ".local/bin").mkdir(parents=True)
         user = provision.User("fixture", os.getuid(), os.getgid(), self.home)
         self.ctx = provision.Context("server", user, "x86_64", context("server").cpu, "")
-        env = {**os.environ, "HOME": str(self.home), "XDG_STATE_HOME": str(self.dir / "state")}
+        env = {**os.environ, "HOME": str(self.home), "XDG_STATE_HOME": str(self.dir / "state"),
+               "BUILDLIB_CACHE": RUNNER_CACHE}
+        self.env = env
 
         def as_user(_user: provision.User, script: str, *, check: bool = True) -> subprocess.CompletedProcess[str]:
             return subprocess.run(["/bin/sh", "-c", script], env=env, cwd=self.home, text=True, capture_output=True, check=check)
@@ -201,7 +205,7 @@ class ToolLaunchers(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         tools = as_user(user, provision.sync_cmd(self.ctx, "list", profile=True)).stdout.split()
-        out = as_user(user, f"python3 -I '{ROOT}/tools/sync/main.py' launchers {' '.join(tools)}").stdout
+        out = as_user(user, provision.sync_cmd(self.ctx, f"launchers {' '.join(tools)}")).stdout
         self.launchers = {line.split()[0]: line.split()[1:] for line in out.splitlines() if line.strip()}
         self.launchers.pop("agy", None)
         for names in self.launchers.values():
@@ -214,9 +218,11 @@ class ToolLaunchers(unittest.TestCase):
                 path.chmod(0o755)
 
     def test_unusable_sync_is_an_error_not_an_empty_profile(self) -> None:
-        (self.home / ".local/bin/python3").unlink()
-        (self.home / ".local/bin/python3").write_text("#!/bin/sh\nexit 0\n")
-        (self.home / ".local/bin/python3").chmod(0o755)
+        silent = self.dir / "silent-sh"
+        silent.mkdir()
+        (silent / "sh").write_text("#!/bin/sh\nexit 0\n")
+        (silent / "sh").chmod(0o755)
+        self.env["PATH"] = f"{silent}{os.pathsep}{self.env['PATH']}"
         with self.assertRaisesRegex(RuntimeError, "printed no tools"):
             provision.missing_tools(self.ctx)
 

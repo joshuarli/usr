@@ -119,6 +119,7 @@ class PiTests(unittest.TestCase):
         self.bin.mkdir()
         self.env = {
             "HOME": str(self.home),
+            "PYTHONPATH": os.environ["PYTHONPATH"],
             "PATH": f"{self.bin}:/usr/bin:/bin",
             "TMPDIR": str(self.root),
             "DL_OWNED_FILE": str(self.root / "owned"),
@@ -137,7 +138,7 @@ class PiTests(unittest.TestCase):
 
     def sync_tools(self, success: bool = True) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(
-            [sys.executable, "-I", str(ROOT / "tools/sync/installer.py"), "pi"],
+            [sys.executable, "-P", "-s", str(ROOT / "tools/sync/installer.py"), "pi"],
             cwd=ROOT, env=self.env, text=True, capture_output=True, timeout=90
         )
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)

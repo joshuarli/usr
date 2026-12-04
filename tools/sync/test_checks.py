@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -151,16 +152,15 @@ class SuiteAndDocsTests(unittest.TestCase):
             "python3 -I tools/sync/pi-worker-test.py",
             'TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_mail_mcp.py',
-            "python3 -I tools/sync/test_dag.py",
-            "python3 -I tools/sync/test_main.py",
-            "python3 -I tools/sync/test_pi_extensions.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_dag.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_main.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_pi_extensions.py",
             "python3 -I tools/sync/test_links.py",
-            "python3 -I tools/sync/test_uninstall.py",
-            "python3 -I tools/sync/test_kache.py",
-            "python3 -I tools/sync/test_installer.py",
-            "python3 -I tools/sync/test_ffmpeg_runtime.py",
-            "sh tools/sync/bootstrap-test.sh",
-            "python3 -I tools/sync/test_integration.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_uninstall.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_kache.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py",
             "sh dotfiles/doctor-test.sh",
             "node dotfiles/pi-git-guard-test.mjs",
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py',
@@ -170,7 +170,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py',
             "python3 -I dotfiles/base/.local/bin/pinact --check",
-            "python3 -I dotfiles/pi-test.py",
+            "sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py",
             "node tools/policy/generate.ts --check",
             "node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts",
             "python3 -I dotfiles/orchestrate-test.py",
@@ -334,6 +334,37 @@ class RunnerTests(unittest.TestCase):
         doctor = next(c for c in out["checks"] if c["id"] == "doctor")
         self.assertEqual({"id", "argv", "cwd", "why", "runnable", "skip_reason"}, set(doctor))
 
+
+
+class BuildlibTypesTests(unittest.TestCase):
+    def setUp(self):
+        base = ROOT / ".work/tmp"
+        base.mkdir(parents=True, exist_ok=True)
+        self.root = Path(tempfile.mkdtemp(dir=base))
+        self.addCleanup(shutil.rmtree, self.root)
+
+    def wheel(self, name: str, source: str) -> Path:
+        path = self.root / name
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("buildlib/__init__.py", "")
+            archive.writestr("buildlib/dag.py", source)
+        return path
+
+    def test_unpacked_wheel_is_selected_reused_and_replaced(self):
+        old = self.wheel("old.whl", "VERSION = 1\n")
+        first = checks.unpack_wheel(old, self.root)
+        link = self.root / checks.BUILDLIB_TYPES
+        self.assertEqual((link / "buildlib/dag.py").read_text(), "VERSION = 1\n")
+        marker = first / "buildlib/marker"
+        marker.write_text("kept")
+        self.assertEqual(checks.unpack_wheel(old, self.root), first)
+        self.assertEqual(marker.read_text(), "kept")
+        second = checks.unpack_wheel(self.wheel("new.whl", "VERSION = 2\n"), self.root)
+        self.assertNotEqual(second, first)
+        self.assertEqual((link / "buildlib/dag.py").read_text(), "VERSION = 2\n")
+        self.assertEqual((first / "buildlib/dag.py").read_text(), "VERSION = 1\n")
+        self.assertEqual(sorted(p.name for p in (self.root / ".work/buildlib-wheels").iterdir()),
+                         sorted([first.name, second.name]))
 
 if __name__ == "__main__":
     unittest.main()

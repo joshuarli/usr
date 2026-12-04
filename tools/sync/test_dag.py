@@ -7,7 +7,7 @@ import threading
 import time
 import unittest
 
-from dag import Graph, GraphError, Probe, Task, default_jobs
+from buildlib.dag import Graph, GraphError, Probe, Task, default_jobs
 
 
 class DagTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class DagTests(unittest.TestCase):
 
     def test_default_jobs_is_the_cpu_count(self):
         from unittest.mock import patch
-        import dag
+        import buildlib.dag as dag
         with patch.object(dag.os, "cpu_count", return_value=7):
             self.assertEqual(default_jobs(), 7)
         with patch.object(dag.os, "cpu_count", return_value=None):

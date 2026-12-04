@@ -181,7 +181,7 @@ login
 must 'awk '\''$2 == "/" && $3 == "xfs" { found = 1 } END { exit !found }'\'' /proc/mounts'
 must "layout=\$(blkid) && printf '%s\n' \"\$layout\" && case \"\$layout\" in *'TYPE=\"ext4\"'*) false ;; esac"
 must 'mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share'
-must 'apk add -q git python3' 600
+must 'apk add -q git curl' 600
 must "su josh -c 'cd ~ && git clone -q /media/share/usr.bundle usr && git -C usr remote set-url origin https://github.com/joshuarli/usr'"
 must 'cp /etc/apk/world /root/world.before'
 
@@ -208,7 +208,7 @@ must '! find /home/josh/usr -user root | grep .'
 must "find /etc/sysctl.d/90-home.conf /etc/modules /etc/default/grub /boot /etc/profile.d/home-session.sh /etc/doas.d /etc/clang*/ -type f 2>/dev/null | sort | xargs sha256sum > /root/server.sums"
 must 'INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/server-rerun.log 2>&1 || { cat /root/server-rerun.log; false; }' 600
 must "! grep -E '^home: (added|regenerated|generated)' /root/server-rerun.log && sha256sum -c -s /root/server.sums && cmp /etc/apk/world /root/world.server"
-must "python3 -I -B /home/josh/usr/host/alpine/provision.py plan server > /root/plan-server.log; cat /root/plan-server.log; ! grep -E '^  (apply|conflict) ' /root/plan-server.log | grep -v -E ' (apk-index|tailscale) '" 300
+must "sh /home/josh/usr/bootstrap/buildlib-run -- -P -s -B /home/josh/usr/host/alpine/provision.py plan server > /root/plan-server.log; cat /root/plan-server.log; ! grep -E '^  (apply|conflict) ' /root/plan-server.log | grep -v -E ' (apk-index|tailscale) '" 300
 must 'cmp /home/josh/usr/host/alpine/config/sysctl.conf /etc/sysctl.d/90-home.conf'
 # shellcheck disable=SC2016
 must 'test "$(cat /proc/sys/net/ipv4/tcp_congestion_control)" = bbr && test "$(cat /proc/sys/vm/swappiness)" = 10 && test "$(cat /proc/sys/net/core/rmem_max)" = 7500000'
@@ -256,7 +256,7 @@ must 'USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh' 120
 must "stat -c '%n %Y %a' $managed > /root/mtimes && cp /etc/apk/world /root/world.first"
 must 'INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }' 600
 must "! grep -E '^home: (added|regenerated|generated)' /root/rerun.log"
-must "python3 -I -B /home/josh/usr/host/alpine/provision.py plan desktop > /root/plan.log; cat /root/plan.log; ! grep -E '^  (apply|conflict) ' /root/plan.log | grep -v -E ' (apk-index|tailscale) '" 300
+must "sh /home/josh/usr/bootstrap/buildlib-run -- -P -s -B /home/josh/usr/host/alpine/provision.py plan desktop > /root/plan.log; cat /root/plan.log; ! grep -E '^  (apply|conflict) ' /root/plan.log | grep -v -E ' (apk-index|tailscale) '" 300
 must "stat -c '%n %Y %a' $managed | cmp - /root/mtimes && cmp /etc/apk/world /root/world.first"
 must 'sha256sum -c -s /root/baseline'
 poweroff

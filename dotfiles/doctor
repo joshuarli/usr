@@ -62,7 +62,7 @@ printf 'default tools:\n'
 if sh "$root/sync" list > "$scratch/tools" 2> "$scratch/tool-errors"; then
     tool_missing=0
     # shellcheck disable=SC2046
-    if ! python3 -I "$root/tools/sync/main.py" launchers $(cat "$scratch/tools") > "$scratch/launchers"; then
+    if ! sh "$root/sync" launchers $(cat "$scratch/tools") > "$scratch/launchers"; then
         problem 'could not read sync tool launchers'
     fi
     while read -r tool launchers; do

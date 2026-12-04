@@ -15,7 +15,7 @@ content = ['/proc/', '/sys/(class|fs|devices|kernel)', '/dev/shm', '\b(sched_get
 
 [examples]
 match = [
-  "tools/sync/bootstrap.sh",
+  "dotfiles/doctor-test.sh",
   "pkg/Makefile",
   { path = "dotfiles/base/.local/bin/encode", text = "#!/bin/sh\nset -eu\n" },
   { path = "tools/cpu.py", text = "cpus = len(os.sched_getaffinity(0))\n" },

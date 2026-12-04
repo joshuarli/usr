@@ -115,14 +115,16 @@ Set `USER_NAME` explicitly for the bootstrap: it passes an empty value when unse
 A direct `install.sh` invocation defaults to `josh` when `USER_NAME` is unset;
 use `doas env USER_NAME=other sh usr/host/alpine/install.sh` to override it.
 
-`install.sh` installs Alpine's `python3` if it is missing and hands off to
-`provision.py`, which builds a task graph for the chosen mode and runs it with
-the same dependency executor as `sync` (`tools/sync/dag.py`). Each task probes
+`install.sh` installs `curl` if it is missing and hands off to `provision.py`
+through `bootstrap/buildlib-run`, which fetches the pinned Python and buildlib.
+The provisioner builds a task graph for the chosen mode and runs it with the
+same dependency executor as `sync` (`buildlib.dag`). Each task probes
 its current state, applies only when the probe shows a change, and then checks
 its postcondition. All probes run before the first change; any conflict stops
 the run with an explanation and nothing changed. A failed task blocks the tasks
 that depend on it. Preview a rerun without changing anything with
-`doas python3 -I usr/host/alpine/provision.py plan server` (or `desktop`).
+`doas sh usr/bootstrap/buildlib-run -- -P -s usr/host/alpine/provision.py plan server`
+(or `desktop`).
 
 The server install:
 

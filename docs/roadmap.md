@@ -4,10 +4,10 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-- **State:** idle. No campaign is active and no slice is in progress.
+- **State:** active: **buildlib-powered sync** (below). Slice 1, the POSIX-sh bootstrap, is landing; slice 2 is next.
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
-- **Next slice:** none ready. New work enters **Sequence** only through `campaign-plan` and `campaign-preflight`, starting from a **Later** entry or a new goal.
+- **Next slice:** buildlib-powered sync, slice 2 (retire the musl-less Linux paths).
 
 ## Charter
 
@@ -15,7 +15,28 @@ Each campaign follows the charter in `campaign-preflight`'s final shape. A campa
 
 ## Sequence
 
-None ready.
+1. Buildlib-powered sync, slice 2: retire the musl-less Linux paths.
+2. Buildlib-powered sync, slice 3: one installer on shared verified acquisition.
+3. Buildlib-powered sync, slice 4: one installed-tool observation for install, plan, and doctor.
+4. Buildlib-powered sync, slice 5: shared archive and binary-identity primitives.
+
+## Campaign: Buildlib-powered sync
+
+### State
+
+- **Goal:** make `sync` a buildlib application. buildlib owns execution and artifact machinery (DAG, locks, verified acquisition, archives, binary inspection); usr keeps workstation declarations, home activation, ownership, migrations, uninstall, host setup, and harness configuration.
+- **Owner decision (2026-12-04):** the bootstrap requires only POSIX `sh` plus the download tools buildlib's bootstrap names. It fetches the pinned python-build CPython 3.15 and the buildlib wheel; there is no host-Python path and no vendored bootstrap subset of buildlib.
+- **Slice 1 (bootstrap):** `sync` and the Alpine provisioner run through a verbatim copy of buildlib `v0.7.0` `bootstrap/`. Deleted: `tools/sync/bootstrap.sh`, the vendored `dag.py`, the installer's wheel fetcher, and the host interpreter probe. `bootstrap/python.lock` is the only buildlib pin. Contract change: the first command on a host with an empty runner cache needs the network, including `plan`, `doctor`, and `links`.
+- **Coordination:** another lane runs buildlib's offline mise performance campaign. Slices 3 to 5 add buildlib APIs; land each as a small buildlib PR with a demonstrated caller, and use usr's `make bench` journeys (under that campaign's controlled environment) as the consumer workload.
+
+### Remaining sequence and acceptance
+
+- **Slice 2:** a host that can run sync always has the musl loader, so the `uv python` fallback for `python3`, `require_musl_loader`, and the musl-less default-tool filter are unreachable. Delete them with their tests. Keep recognizing existing `uv-python` launchers until no host records one, so uninstall and migration still claim them. Accept: installer, main, and doctor checks pass; README and `docs/sync.md` describe musl as a sync prerequisite.
+- **Slice 3:** move one real upstream installer from `fetch()`/`download()` to `buildlib.locks.Input` and `fetch_input()` (streaming, size and digest verified, atomic publication), delete its old path, and keep release selection, activation, and recovery unchanged. Accept: that installer's tests pass unchanged in intent, and a before/after measurement of its cold and warm install.
+- **Slice 4:** one typed observation per locked tool answering: requested artifact and target, cached installation usable, owned executables, launchers selecting it, current or only usable, and the repair needed. `installed()`, plan, and doctor consume it. Preserve "keep the previous installation and retry" as a distinct usable-not-current state.
+- **Slice 5:** public buildlib archive member validation and extraction (keeping usr's FFmpeg duplicate-member and expansion checks and Pi's layout rules as explicit consumer restrictions) and `elf.soname()` (second caller: ffmpeg-build's `readelf` parsing). Migrate `ffmpeg_runtime.py`'s ELF and Mach-O readers to buildlib.
+- **Not planned:** shared activation or recovery machinery. Revisit only after slices 3 to 5 expose a concrete common contract.
+
 
 ## Campaign: Pi build
 

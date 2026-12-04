@@ -9,7 +9,9 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Literal, Optional, Sequence
@@ -46,6 +48,10 @@ class Check:
 
 def py(*args: str) -> tuple[str, ...]:
     return ("python3", "-I", *args)
+
+
+def bl(*args: str) -> tuple[str, ...]:
+    return ("sh", "bootstrap/buildlib-run", "--", "-P", "-s", *args)
 
 
 SBX = Area("`dotfiles/base/.local/bin/sbx` or its policy spec")
@@ -116,7 +122,8 @@ GENERATED_POLICY = (*CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/l
 HARNESS_SWITCHES = ("harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled")
 DEVIN_GUARD = Area("Devin native bridge guard")
 LINK_CODE = (*HARNESS_SWITCHES, "tools/sync/links.py", "tools/sync/link_plan.py", "tools/sync/link_apply.py", "tools/sync/link_recovery.py", "tools/sync/ownership.py")
-SYNC_CORE = ("sync", "tools/sync/main.py", "tools/sync/dag.py", "tools/sync/bootstrap.sh", "tools/sync/pi_auth.py")
+BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
+SYNC_CORE = ("sync", "tools/sync/main.py", *BOOTSTRAP, "tools/sync/pi_auth.py")
 WORKER_REG = ("tools/sync/claude-worker.py", "tools/sync/pi-worker.py", "tools/sync/opencode-worker.py", "tools/pi/sync_bridge.py")
 
 REGISTRY: tuple[Check, ...] = (
@@ -124,8 +131,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("sbx", (SBX,), py("dotfiles/sbx-test.py"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True),
     Check("sbx-live", (SBX,), py("dotfiles/sbx-test.py", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
     Check("sync-links", (LINKS,), py("tools/sync/test_links.py"), (*LINK_CODE, "tools/sync/test_links.py")),
-    Check("sync-main", (LINKS, DAG), py("tools/sync/test_main.py"), (*LINK_CODE, *SYNC_CORE, "tools/sync/test_main.py")),
-    Check("sync-integration", (LINKS, DAG), py("tools/sync/test_integration.py"), (*LINK_CODE, *SYNC_CORE, "tools/sync/test_integration.py")),
+    Check("sync-main", (LINKS, DAG), bl("tools/sync/test_main.py"), (*LINK_CODE, *SYNC_CORE, "tools/sync/test_main.py")),
+    Check("sync-integration", (LINKS, DAG), bl("tools/sync/test_integration.py"), (*LINK_CODE, *SYNC_CORE, "tools/sync/test_integration.py")),
     Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
     Check("decide-ruff", (DECIDE,), ("uvx", "ruff", "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
     Check("doctor", (DOCTOR, DAG), ("sh", "dotfiles/doctor-test.sh"), ("dotfiles/doctor", "dotfiles/doctor-test.sh", "tools/sync/installer.py", "tools/sync/main.py", "sync")),
@@ -136,7 +143,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("pi-git-guard", (GUARD,), ("node", "dotfiles/pi-git-guard-test.mjs"), ("dotfiles/pi-git-guard-test.mjs", "dotfiles/base/.pi/agent/extensions/git-guard"), needs=("node",), note="no Pi login or network"),
     Check("pi-release-install", (PI_RELEASE,), py("tools/pi/test_release_install.py"), ("tools/pi/",), tmpdir=True),
     Check("pi-offline", (PI_RELEASE,), py("tools/pi/test_offline.py"), ("tools/pi/",), tmpdir=True),
-    Check("pi-sync-bridge-offline", (PI_BRIDGE_INSTALL,), py("tools/pi/test_sync_bridge_offline.py"), (*WORKER_REG, "tools/pi/test_sync_bridge_offline.py"), note="in a disposable checkout"),
+    Check("pi-sync-bridge-offline", (PI_BRIDGE_INSTALL,), bl("tools/pi/test_sync_bridge_offline.py"), (*WORKER_REG, "tools/pi/test_sync_bridge_offline.py"), note="in a disposable checkout"),
     Check("claude-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/claude-worker-test.py"), ("tools/sync/claude-worker.py", "tools/sync/claude-worker-test.py")),
     Check("pi-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/pi-worker-test.py"), ("tools/sync/pi-worker.py", "tools/sync/pi-worker-test.py")),
     Check("opencode-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/opencode-worker-test.py"), ("tools/sync/opencode-worker.py", "tools/sync/opencode-worker-test.py")),
@@ -151,29 +158,26 @@ REGISTRY: tuple[Check, ...] = (
            "tools/pi-subagent-bridge/src/codex.ts", "tools/pi-subagent-bridge/src/command.ts",
            "tools/pi-subagent-bridge/test/worker-env.test.ts"), needs=("node",)),
     Check("bridge", (BRIDGE,), ("npm", "test"), ("tools/pi-subagent-bridge/", "harnesses.json"), cwd="tools/pi-subagent-bridge", tmpdir=True, needs=("npm",)),
-    Check("pi-profile", (PI_PROFILE,), py("dotfiles/pi-test.py"), ("dotfiles/base/.pi/", "dotfiles/pi-test.py", "tools/policy/policy.generated.json", "dotfiles/base/.agents/skills/orchestrate/")),
-    Check("pi-extensions", (PI_PROFILE,), py("tools/sync/test_pi_extensions.py"), ("tools/sync/pi_extensions.py", "tools/sync/test_pi_extensions.py", "dotfiles/base/.pi/")),
+    Check("pi-profile", (PI_PROFILE,), bl("dotfiles/pi-test.py"), ("dotfiles/base/.pi/", "dotfiles/pi-test.py", "tools/policy/policy.generated.json", "dotfiles/base/.agents/skills/orchestrate/")),
+    Check("pi-extensions", (PI_PROFILE,), bl("tools/sync/test_pi_extensions.py"), ("tools/sync/pi_extensions.py", "tools/sync/test_pi_extensions.py", "dotfiles/base/.pi/")),
     Check("pi-provider-switches", (PI_PROFILE,), ("node", "dotfiles/pi-provider-switches-test.mjs"),
           (*HARNESS_SWITCHES, "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "dotfiles/pi-provider-switches-test.mjs"), needs=("node",)),
     Check("pi-provider-switches-sdk", (PI_PROFILE,), ("node", "tools/pi/test_provider_switches.mjs"),
           (*HARNESS_SWITCHES, "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/test_provider_switches.mjs"),
           needs=("node",), note="requires bridge development install; no provider requests"),
-    Check("sync-auth", (DAG,), py("tools/sync/test_auth.py"), (*HARNESS_SWITCHES, "tools/sync/auth.py", "tools/sync/report.py", "tools/sync/test_auth.py")),
-    Check("sync-pi-auth", (PI_AUTH,), py("tools/sync/test_pi_auth.py"), ("tools/sync/pi_auth.py", "tools/sync/test_pi_auth.py", "tools/sync/main.py", "tools/sync/test_main.py")),
+    Check("sync-auth", (DAG,), bl("tools/sync/test_auth.py"), (*HARNESS_SWITCHES, "tools/sync/auth.py", "tools/sync/report.py", "tools/sync/test_auth.py")),
+    Check("sync-pi-auth", (PI_AUTH,), bl("tools/sync/test_pi_auth.py"), ("tools/sync/pi_auth.py", "tools/sync/test_pi_auth.py", "tools/sync/main.py", "tools/sync/test_main.py")),
     Check("alpine-tuning", (ALPINE,), py("host/alpine/tests/test_tuning.py"), ("host/alpine/tuning.py", "host/alpine/config/sysctl.conf", "host/alpine/tests/test_tuning.py")),
-    Check("alpine-provision", (ALPINE,), py("host/alpine/tests/test_provision.py"), ("host/alpine/*.py", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs_release.py", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "tools/sync/dag.py", "tools/sync/report.py", "host/alpine/tests/test_provision.py"), tmpdir=True),
+    Check("alpine-provision", (ALPINE,), bl("host/alpine/tests/test_provision.py"), ("host/alpine/*.py", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs_release.py", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", *BOOTSTRAP, "tools/sync/report.py", "host/alpine/tests/test_provision.py"), tmpdir=True),
     Check("cpu-guard", (CPUGUARD,), py("dotfiles/cpu-guard-test.py"), ("dotfiles/base/.local/bin/cpu-guard", "dotfiles/cpu-guard-test.py")),
     Check("cpu-slot", (CPUSLOT,), py("dotfiles/cpu-slot-test.py"), ("dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.py", "docs/cpu-slot.md"), tmpdir=True, platform="linux"),
-    Check("sync-dag", (DAG,), py("tools/sync/test_dag.py"), ("tools/sync/dag.py", "tools/sync/test_dag.py")),
+    Check("sync-dag", (DAG,), bl("tools/sync/test_dag.py"), (*BOOTSTRAP, "tools/sync/test_dag.py")),
     Check("sync-hosts", (DAG,), py("tools/sync/test_fleet.py"), ("tools/sync/fleet.py", "tools/sync/report.py", "tools/sync/test_fleet.py", "tailscale/policy.json")),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
-    Check("sync-launcher", (DAG,), py("tools/sync/test_launcher.py"), (*SYNC_CORE, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
-    Check("installer", (INSTALLER,), py("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py")),
-    Check("ffmpeg-runtime", (INSTALLER,), py("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py")),
-    Check("bootstrap", (INSTALLER,), ("sh", "tools/sync/bootstrap-test.sh"), ("tools/sync/bootstrap.sh", "tools/sync/bootstrap-test.sh")),
-    Check("bootstrap-sh-syntax", (INSTALLER,), ("sh", "-n", "tools/sync/bootstrap.sh"), ("tools/sync/bootstrap.sh",)),
-    Check("bootstrap-shellcheck", (INSTALLER,), ("shellcheck", "-s", "sh", "tools/sync/bootstrap.sh"), ("tools/sync/bootstrap.sh",), needs=("shellcheck",)),
-    Check("uninstall", (UNINSTALL,), py("tools/sync/test_uninstall.py"), ("tools/sync/uninstall.py", "tools/sync/test_uninstall.py")),
+    Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), (*SYNC_CORE, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
+    Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py")),
+    Check("ffmpeg-runtime", (INSTALLER,), bl("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py")),
+    Check("uninstall", (UNINSTALL,), bl("tools/sync/test_uninstall.py"), ("tools/sync/uninstall.py", "tools/sync/test_uninstall.py")),
     Check("owned-help", (OWNED_HELP,), ("sh", "dotfiles/owned-help-test.sh"), (
         "dotfiles/base/.local/bin/pk",
         "dotfiles/base/.local/bin/memtop",
@@ -198,7 +202,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("ctrs-docker", (CTRS,), py("dotfiles/ctrs-docker-test.py"),
           ("dotfiles/base/.local/bin/docker", "dotfiles/darwin/.local/bin/docker", "dotfiles/ctrs-docker-test.py",
            "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/sh/config.sh"), tmpdir=True),
-    Check("kache", (KACHE,), py("tools/sync/test_kache.py"), ("tools/sync/test_kache.py", "tools/sync/main.py", "dotfiles/base/.local/bin/setup-kache")),
+    Check("kache", (KACHE,), bl("tools/sync/test_kache.py"), ("tools/sync/test_kache.py", "tools/sync/main.py", "dotfiles/base/.local/bin/setup-kache")),
     Check("setup-kache", (KACHE,), py("dotfiles/setup-kache-test.py"), ("dotfiles/base/.local/bin/setup-kache", "dotfiles/setup-kache-test.py")),
     Check("cargo-wrappers", (KACHE,), ("sh", "dotfiles/cargo-wrappers-test.sh"),
           ("dotfiles/cargo-wrappers-test.sh", "dotfiles/base/.cargo/config.toml")),
@@ -295,7 +299,7 @@ REGISTRY: tuple[Check, ...] = (
 
 SUITE: tuple[str, ...] = (
     "macos-sync", "claude-worker", "pi-worker", "mail", "mail-mcp", "sync-dag", "sync-main", "pi-extensions", "sync-links",
-    "uninstall", "kache", "installer", "ffmpeg-runtime", "bootstrap", "sync-integration", "doctor",
+    "uninstall", "kache", "installer", "ffmpeg-runtime", "sync-integration", "doctor",
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
     "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "sbx",
     "reset-agents", "pre-push", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
@@ -492,6 +496,43 @@ def iso(seconds: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
 
 
+BUILDLIB_TYPES = Path(".work/buildlib")
+
+
+def unpack_wheel(wheel: Path, root: Path) -> Path:
+    """Point root/BUILDLIB_TYPES at an unpacked copy of `wheel`, which ty can read; return the copy."""
+    identity = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    store = root / ".work/buildlib-wheels"
+    unpacked = store / identity
+    store.mkdir(parents=True, exist_ok=True)
+    if not unpacked.is_dir():
+        staging = Path(tempfile.mkdtemp(dir=store, prefix=".unpack."))
+        try:
+            with zipfile.ZipFile(wheel) as archive:
+                archive.extractall(staging)
+            try:
+                os.rename(staging, unpacked)
+            except OSError:
+                if not unpacked.is_dir():
+                    raise
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+    link = root / BUILDLIB_TYPES
+    if not (link.is_symlink() and Path(os.readlink(link)) == unpacked):
+        staged_link = store / f".link.{os.getpid()}"
+        staged_link.unlink(missing_ok=True)
+        staged_link.symlink_to(unpacked)
+        os.replace(staged_link, link)
+    return unpacked
+
+
+def unpack_buildlib(root: Path) -> None:
+    import buildlib
+    wheel = Path(buildlib.__file__).parents[1]
+    if wheel.suffix == ".whl":
+        unpack_wheel(wheel, root)
+
+
 def run_suite(root: Path) -> int:
     for check_id in SUITE:
         check = BY_ID[check_id]
@@ -503,6 +544,8 @@ def run_suite(root: Path) -> int:
 
 def run_changed(root: Path, base: Optional[str], as_json: bool) -> int:
     result = plan(changed(root, base), host_facts(), first_line_of(root), index_differs=index_differs(root))
+    if any(p.check.id == "ty" and not p.skip for p in result.checks):
+        unpack_buildlib(root)
     records: list[dict[str, object]] = []
     for p in result.checks:
         if p.skip:

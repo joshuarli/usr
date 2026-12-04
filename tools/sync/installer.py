@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-from concurrent.futures import Future
 import hashlib
 import json
 import os
@@ -33,6 +32,8 @@ from typing import Any, Callable, NoReturn, cast
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 import zipfile
+
+import buildlib.tools
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ctrs_release  # noqa: E402
@@ -61,8 +62,6 @@ CARGO_MUTANTS_PLATFORMS = (
     ("linux", "x86_64"), ("linux", "aarch64"),
 )
 _UV_INSTALL_LOCK = threading.Lock()
-_BUILDLIB_WHEEL_LOCK = threading.Lock()
-_buildlib_wheel_futures: dict[str, Future[None]] = {}
 NODEJS_VERSION = "26.14.0"
 NODEJS_VERSION_OVERRIDES = {"linux-arm64-musl": "26.13.1"}
 
@@ -118,9 +117,6 @@ OPENCODE_SHIM = '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"'
 GIT_COMMANDS = ["git", "git-shell", "git-upload-archive", "git-upload-pack", "git-receive-pack"]
 FLAT_GIT_HELPERS = ["git-submodule", "git-submodule--helper", "git-sh-setup", "git-sh-i18n", "git-sh-i18n--envsubst"]
 FLAT_GIT_EXCLUDE_TEMPLATE = "# git ls-files --others --exclude-from=.git/info/exclude\n# Lines that start with '#' are comments."
-BUILDLIB_WHEEL_URL = "https://pypi.17166969.xyz/current/wheels/laputa_buildlib-0.7.0-py3-none-any.whl"
-BUILDLIB_WHEEL_SHA256 = "0a8b2e9424d94c77300e942468e242b7a603999c36fa832eacdcb01a29008a63"
-BUILDLIB_WHEEL_SIZE = 42527
 BUILDLIB_LOCK = Path(__file__).with_name("tools.lock.json")
 
 
@@ -231,8 +227,6 @@ class Installer:
         self.python_build_root = self.data_home / "python-build"
         self.buildlib_home = self.data_home / "buildlib"
         self.buildlib_cache = self.buildlib_home / "cache"
-        self.buildlib_wheel = self.buildlib_home / "laputa_buildlib-0.7.0-py3-none-any.whl"
-        self._buildlib_module = None
         self.uv_python_root = self.data_home / "uv-python"
         self.node_build_root = self.data_home / "node-build"
         self.zig_home = self.data_home / "zig"
@@ -721,71 +715,12 @@ class Installer:
         try:
             entry = json.loads(self.buildlib_lock_path().read_text())["tools"][tool]
             tag, asset = entry["tag"], entry["assets"][triple]
-            fields = (tag, asset["name"], asset["sha256"])
+            name, sha256 = asset["name"], asset["sha256"]
         except (OSError, ValueError, KeyError, TypeError):
             return None
-        return fields if all(isinstance(field, str) and field for field in fields) else None
-
-    def fetch_buildlib_wheel(self, wheel: Path) -> None:
-        key = str(wheel)
-        while True:
-            with _BUILDLIB_WHEEL_LOCK:
-                pending = _buildlib_wheel_futures.get(key)
-                if pending is None:
-                    pending = Future()
-                    _buildlib_wheel_futures[key] = pending
-                    owner = True
-                else:
-                    owner = False
-            if not owner:
-                try:
-                    pending.result()
-                except Exception:
-                    continue
-                self.own_file(wheel)
-                return
-            try:
-                self._fetch_buildlib_wheel(wheel)
-            except Exception as exc:
-                with _BUILDLIB_WHEEL_LOCK:
-                    del _buildlib_wheel_futures[key]
-                pending.set_exception(exc)
-                raise
-            with _BUILDLIB_WHEEL_LOCK:
-                del _buildlib_wheel_futures[key]
-            pending.set_result(None)
-            self.own_file(wheel)
-            return
-
-    def _fetch_buildlib_wheel(self, wheel: Path) -> None:
-        if Path(wheel).exists():
-            self.own_file(wheel)
-            return
-        self.own_missing_dirs(self.buildlib_home)
-        self.buildlib_home.mkdir(parents=True, exist_ok=True)
-        staged = self.stage_file(self.buildlib_home, ".buildlib-wheel.")
-        try:
-            if not self.download(BUILDLIB_WHEEL_URL, staged):
-                raise InstallError("the pinned buildlib wheel download failed")
-            if staged.stat().st_size != BUILDLIB_WHEEL_SIZE \
-                    or self.sha256_file(staged) != BUILDLIB_WHEEL_SHA256:
-                raise InstallError("the pinned buildlib wheel checksum mismatch")
-            os.replace(staged, wheel)
-        finally:
-            staged.unlink(missing_ok=True)
-        self.own_file(wheel)
-
-    def load_buildlib(self):
-        if self._buildlib_module is not None:
-            return self._buildlib_module
-        wheel = Path(self.env.get("USR_BUILDLIB_WHEEL") or self.buildlib_wheel)
-        if not wheel.exists():
-            self.fetch_buildlib_wheel(wheel)
-        if str(wheel) not in sys.path:
-            sys.path.insert(0, str(wheel))
-        import buildlib.tools  # ty: ignore[import-not-found]
-        self._buildlib_module = buildlib.tools
-        return buildlib.tools
+        if isinstance(tag, str) and isinstance(name, str) and isinstance(sha256, str) and tag and name and sha256:
+            return tag, name, sha256
+        return None
 
     def buildlib_bins(self, tool: str, probe: str) -> tuple[Path, str] | None:
         """Install `tool` from tools.lock.json through buildlib; return (bin dir, record)."""
@@ -796,9 +731,8 @@ class Installer:
         if not record:
             self.skip(tool, f"tools.lock.json has no {tool} asset for {triple}")
         try:
-            module = self.load_buildlib()
-            lock = module.load_lock(self.buildlib_lock_path())
-            bindir = Path(module.install(lock, tool, self.buildlib_cache, target=triple))
+            lock = buildlib.tools.load_lock(self.buildlib_lock_path())
+            bindir = Path(buildlib.tools.install(lock, tool, self.buildlib_cache, target=triple))
         except Exception as exc:
             reason = str(exc) or type(exc).__name__
             if self.installed(probe):
