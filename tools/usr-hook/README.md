@@ -2,7 +2,7 @@
 
 `usr-hook` is the native fast path for usr's per-tool-call agent hooks. It is one release-mode Rust binary with one subcommand per component. Each subcommand reads the hook event on stdin and does one of two things:
 
-- answers natively, with the same stdout, exit status and state files as the Python reference hook;
+- answers natively, with the same stdout, exit status and state files as the Python reference hook (the guard ports its `shlex` lexer exactly, checked by a 30,000-command differential test against the Python `check()`);
 - or runs the reference with the identical stdin bytes. It does this whenever it cannot prove that its answer would match: JSON that `serde_json` rejects but Python accepts, undecodable state, a missing `HOME`, and so on.
 
 | Subcommand | Reference |
