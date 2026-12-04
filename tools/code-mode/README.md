@@ -27,7 +27,7 @@ On an unsupported path Claude Code prints why and runs with the ordinary tools; 
 
 ```sh
 python3 -I tools/code-mode/probe.py inventory                 # read-only facts as JSON
-python3 -I tools/code-mode/probe.py check --all               # toggle, startup classifier, agent-mail MCP pilot
+python3 -I tools/code-mode/probe.py check --all               # toggle, startup classifier, agent-mail and todo pilots
 python3 -I tools/code-mode/probe.py check --claude --native   # real interactive startup
 ```
 
@@ -38,3 +38,5 @@ python3 -I tools/code-mode/probe.py check --claude --native   # real interactive
 2026-12-04, macOS arm64, Claude Code 2.1.337 (native build), Opus 5.5 at medium effort on a Claude Max subscription, telemetry disabled, bypass-permissions default: the CLI reached the first-use confirmation in 2.4 s. The model, account, version and settings meet the documented requirements. Admission waits on the owner answering that dialog once.
 
 The agent-mail MCP pilot (`check --tools`) found that `tools/call` did not enforce the schema it advertised. An extra `identity` argument sent mail as another session on the host, and wrongly typed values reached the hub. The server now rejects anything outside the advertised names, required fields and JSON types with `-32602`. Results are still JSON text in one `text` content block, and errors still come back as JSON-RPC errors rather than `isError` results. Neither encoding changes until a native Code Mode session shows the value shape a script receives.
+
+The `todo` CLI pilot (`test_tools.py`) is the second candidate: it had the most calls of the five candidates in local Claude transcripts. It already composes. `add --json` returns the record whose `id` feeds `edit`, `show` and `close`, and invalid input exits 1 with a `todo:` message on stderr and no write. Two gaps remain. Errors are not machine-readable under `--json`, and "not found" and "invalid" share exit status 1. Neither changes without a measured Code Mode task that needs the distinction.

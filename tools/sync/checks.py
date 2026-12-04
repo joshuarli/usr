@@ -324,6 +324,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("code-mode-toggle", (CODE_MODE,), py("tools/code-mode/test_toggle.py"),
           ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude"), tmpdir=True),
     Check("code-mode-admission", (CODE_MODE,), py("tools/code-mode/test_admission.py"), ("tools/code-mode/",), tmpdir=True),
+    Check("code-mode-tools", (CODE_MODE,), py("tools/code-mode/test_tools.py"),
+          ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
     Check("experiment", (EXPERIMENT,), py("tools/experiment/tests/test_experiment.py"),
           ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment"), tmpdir=True),

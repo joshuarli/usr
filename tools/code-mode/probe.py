@@ -4,7 +4,7 @@
     python3 -I tools/code-mode/probe.py check --toggle      # toggle and launch-path behavior
     python3 -I tools/code-mode/probe.py check --claude      # offline startup classification
     python3 -I tools/code-mode/probe.py check --claude --native  # real interactive startup, no prompt sent
-    python3 -I tools/code-mode/probe.py check --tools       # agent-mail MCP pilot against a loopback hub
+    python3 -I tools/code-mode/probe.py check --tools       # agent-mail MCP and todo CLI pilots, loopback only
     python3 -I tools/code-mode/probe.py check --all         # every offline check
 
 Exit status: 0 passed, 1 failed, 2 usage, 3 blocked on an environment or owner gate (the JSON
@@ -71,8 +71,10 @@ def check_tools() -> tuple[bool, str]:
                           capture_output=True, text=True, env=env, timeout=600)
     registration = subprocess.run([sys.executable, "-I", str(ROOT / "tools/sync/test_mail_mcp.py")],
                                   capture_output=True, text=True, env=env, timeout=600)
-    ok = mail.returncode == 0 and registration.returncode == 0
-    return ok, f"agent-mail MCP {mail.stderr.strip().splitlines()[-1]}; registration {registration.stderr.strip().splitlines()[-1]}"
+    todo_ok, todo_detail = unittest_file(HERE / "test_tools.py")
+    ok = mail.returncode == 0 and registration.returncode == 0 and todo_ok
+    return ok, (f"agent-mail MCP {mail.stderr.strip().splitlines()[-1]}; registration "
+                f"{registration.stderr.strip().splitlines()[-1]}; todo journey {todo_detail}")
 
 
 def check_native() -> tuple[int, dict[str, object]]:
