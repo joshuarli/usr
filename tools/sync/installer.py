@@ -1137,16 +1137,39 @@ class Installer:
         launcher.unlink()
         state.unlink(missing_ok=True)
         self.removed.update({launcher, state})
-        if not cache.is_symlink() and not program.parent.is_symlink() and program.is_file():
-            program.unlink()
-            for directory in (program.parent, cache):
-                try:
-                    directory.rmdir()
-                except OSError:
-                    break  # Older payloads and foreign entries do not belong to this rollback.
-                self.removed.add(directory)
+        if cache.is_dir() and not cache.is_symlink():
+            self.retire_usr_hook_payloads(cache, program.parent)
         self.changed = True
         self.ok(f"Removed {launcher}")
+
+    def retire_usr_hook_payloads(self, cache: Path, active: Path) -> None:
+        ownership = Path(self.env.get("DL_OWNED_FILE") or self.state_home / "sync/dl-owned")
+        try:
+            proofs = read_manifest(ownership)
+        except (OSError, ValueError) as error:
+            self.warn(f"Warning: keeping usr-hook cache; cannot read ownership: {error}")
+            return
+        for payload in cache.iterdir():
+            if not usr_hook_release.SHA256.fullmatch(payload.name) or payload.is_symlink() or not payload.is_dir():
+                continue
+            try:
+                program = payload / "usr-hook"
+                if set(payload.iterdir()) != {program} or program.is_symlink() or not program.is_file():
+                    continue
+                proof = proofs.get(str(payload))
+                if proof is not None:
+                    if proof != {"kind": "D", "fingerprint": fingerprint(payload, "D")}:
+                        continue
+                elif payload != active:
+                    continue
+                program.unlink()
+                payload.rmdir()
+            except (OSError, ValueError) as error:
+                self.warn(f"Warning: cannot retire {payload}: {error}")
+                continue
+            self.removed.add(payload)
+        if not any(cache.iterdir()):
+            cache.rmdir()
 
     def usr_hook_stage(self, pin: dict[str, Any], triple: str, record: str) -> Path:
         asset = pin["assets"][triple]
