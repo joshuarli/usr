@@ -41,12 +41,16 @@ class MainTests(unittest.TestCase):
         self.assertIn("hooks run the Python reference", probe.detail)
         launcher = ctx.home / ".local/bin/usr-hook"
         launcher.parent.mkdir(parents=True, exist_ok=True)
-        launcher.write_text("#!/bin/sh\nexit 126\n")
-        launcher.chmod(0o755)
+        payload = main.Installer(ctx.home, env=env).usr_hook_payload("a" * 64)
+        payload.mkdir(parents=True)
+        binary = payload / "usr-hook"
+        binary.write_text("#!/bin/sh\nexit 126\n")
+        binary.chmod(0o755)
+        launcher.symlink_to(binary)
         probe = main.installed(ctx, "usr-hook")
         self.assertFalse(probe.current)
         self.assertIn("installed usr-hook cannot run", probe.detail)
-        launcher.write_text("#!/nonexistent/interpreter\n")
+        binary.write_text("#!/nonexistent/interpreter\n")
         self.assertIn("installed usr-hook cannot run", main.installed(ctx, "usr-hook").detail)
 
     def test_launchers_lists_usr_hook_only_while_a_release_is_pinned(self):

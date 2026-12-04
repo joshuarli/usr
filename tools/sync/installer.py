@@ -1083,11 +1083,22 @@ class Installer:
             return f"{program} --version printed {result.stdout[:60]!r}"
         return ""
 
+    def owns_usr_hook_launcher(self, launcher: Path) -> bool:
+        try:
+            target = launcher.readlink()
+        except OSError:
+            return False
+        record = target.parent.name
+        return bool(usr_hook_release.SHA256.fullmatch(record)
+                    and target == self.usr_hook_payload(record) / "usr-hook")
+
     def observe_usr_hook(self) -> LockedObservation:
         """What sync finds for usr-hook, without network access; a binary that cannot run is never current."""
         launcher = self.dest / "usr-hook"
         pin, problem = usr_hook_release.read_pin(usr_hook_release.pin_path(self.env))
         if os.path.lexists(launcher):
+            if not self.owns_usr_hook_launcher(launcher):
+                return LockedObservation("usr-hook", "missing", f"{launcher} is not a sync-managed symlink")
             broken = self.usr_hook_problem(launcher)
             if broken:
                 return LockedObservation("usr-hook", "missing", f"installed usr-hook cannot run ({broken}); hooks fail until it is repaired or removed")
@@ -1095,7 +1106,7 @@ class Installer:
         if problem:
             return LockedObservation("usr-hook", kept, f"invalid usr-hook pin: {problem}")
         if pin is None:
-            if self._state_text("usr-hook"):
+            if kept == "usable" or self._state_text("usr-hook"):
                 return LockedObservation("usr-hook", kept, "a usr-hook release is installed but none is pinned; sync apply removes it")
             return LockedObservation("usr-hook", "current", "no usr-hook release is pinned; hooks run the Python reference")
         triple = self.buildlib_triple()
@@ -1120,15 +1131,20 @@ class Installer:
         launcher = self.dest / "usr-hook"
         state = self.state / "usr-hook"
         cache = self.buildlib_cache / "usr-hook"
-        if not state.is_file() or not launcher.is_symlink() or not os.readlink(launcher).startswith(str(cache) + os.sep):
+        if not self.owns_usr_hook_launcher(launcher):
             return
+        program = launcher.readlink()
         launcher.unlink()
-        state.unlink()
+        state.unlink(missing_ok=True)
         self.removed.update({launcher, state})
-        if cache.is_dir() and not cache.is_symlink():
-            for payload in cache.iterdir():
-                self.removed.add(payload)
-            shutil.rmtree(cache)
+        if not cache.is_symlink() and not program.parent.is_symlink() and program.is_file():
+            program.unlink()
+            for directory in (program.parent, cache):
+                try:
+                    directory.rmdir()
+                except OSError:
+                    break  # Older payloads and foreign entries do not belong to this rollback.
+                self.removed.add(directory)
         self.changed = True
         self.ok(f"Removed {launcher}")
 
@@ -1175,6 +1191,9 @@ class Installer:
         pin, problem = usr_hook_release.read_pin(usr_hook_release.pin_path(self.env))
         if problem:
             self.skip("usr-hook", problem)
+        launcher = self.dest / "usr-hook"
+        if os.path.lexists(launcher) and not self.owns_usr_hook_launcher(launcher):
+            self.skip("usr-hook", f"{launcher} is not a sync-managed symlink")
         if pin is None:
             self.retire_usr_hook()
             self.note("Skipping usr-hook: no release is pinned in tools/sync/usr-hook.pin.json; hooks run the Python reference")
@@ -1183,7 +1202,6 @@ class Installer:
         if triple not in pin["assets"]:
             self.skip("usr-hook", f"{pin['tag']} pins no asset for {triple or f'{self.os_name}/{self.arch}'}")
         record = pin["assets"][triple]["sha256"]
-        launcher = self.dest / "usr-hook"
         observed = self.observe_usr_hook()
         payload = self.usr_hook_payload(record)
         if observed.state == "current":
@@ -1192,8 +1210,6 @@ class Installer:
             self.own_file(self.state / "usr-hook")
             self.current(f"usr-hook is current ({pin['tag']})")
             return
-        if os.path.lexists(launcher) and not launcher.is_symlink():
-            self.skip("usr-hook", f"{launcher} is not a sync-managed symlink")
         try:
             if not (payload / "usr-hook").is_file() or self.usr_hook_problem(payload / "usr-hook"):
                 payload = self.usr_hook_stage(pin, triple, record)

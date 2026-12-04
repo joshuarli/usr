@@ -2604,6 +2604,19 @@ esac
         self.assertIn(self.dest_path("usr-hook"), retired.removed)
         self.assertEqual(retired.observe_usr_hook().state, "current")
 
+    def test_usr_hook_rollback_keeps_other_cache_entries(self):
+        tag = self.usr_hook_tag("a")
+        inst, _ = self.usr_hook_install({tag: self.usr_hook_archive()}, tag)
+        inst.install("usr-hook")
+        notes = inst.buildlib_cache / "usr-hook" / "keep.txt"
+        notes.write_text("unrelated")
+        Path(inst.env["USR_HOOK_PIN"]).unlink()
+
+        retired = self.fresh_installer(inst)
+        retired.install("usr-hook")
+        self.assertFalse(os.path.lexists(self.dest_path("usr-hook")))
+        self.assertEqual(notes.read_text(), "unrelated")
+
     def test_usr_hook_never_replaces_an_unmanaged_launcher(self):
         archive = self.usr_hook_archive()
         tag = self.usr_hook_tag("a")
@@ -2613,6 +2626,32 @@ esac
         with self.assertRaisesRegex(SkipInstall, "not a sync-managed symlink"):
             inst.install("usr-hook")
         self.assertIn("mine", self.dest_path("usr-hook").read_text())
+
+    def test_usr_hook_preserves_an_unmanaged_symlink(self):
+        tag = self.usr_hook_tag("a")
+        inst, _ = self.usr_hook_install({tag: self.usr_hook_archive()}, tag)
+        launcher = self.dest_path("usr-hook")
+        target = self.home / "my-usr-hook"
+        target.write_text("#!/bin/sh\nprintf 'usr-hook mine\\n'\n")
+        target.chmod(0o755)
+        launcher.symlink_to(target)
+
+        with self.assertRaisesRegex(SkipInstall, "not a sync-managed symlink"):
+            inst.install("usr-hook")
+        self.assertEqual(launcher.readlink(), target)
+        with patch.object(inst, "usr_hook_problem") as probe:
+            self.assertIn("not a sync-managed symlink", inst.observe_usr_hook().detail)
+        probe.assert_not_called()
+
+    def test_usr_hook_recovers_if_activation_was_interrupted_before_state_write(self):
+        archive = self.usr_hook_archive()
+        tag = self.usr_hook_tag("a")
+        inst, _ = self.usr_hook_install({tag: archive}, tag)
+        inst.install("usr-hook")
+        (inst.state / "usr-hook").unlink()
+        retry = self.fresh_installer(inst)
+        retry.install("usr-hook")
+        self.assertEqual(retry.observe_usr_hook().state, "current")
 
     def test_usr_hook_default_tools_follow_the_buildlib_targets(self):
         for os_name, arch in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
