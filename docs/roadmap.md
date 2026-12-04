@@ -11,11 +11,36 @@ This is the single plan for this repository: all current and future work, and th
   (Pi 1.8.0; provenance `26bedec1…`; all `SHA256SUMS` entries matched on
   independent download). Activation on a host is `sh sync tools pi`. Rollback is
   a revert of the pin commit. The shared bridge stays disabled.
-- **State:** active: **Tool Call Fast Path** (below). Landed: TFP-0, TFP-1 (usr-hook + disk), TFP-3 (guard, exact shlex port), the TFP-7 bench (`bench --compare --gate`, hookc fork `laputa-systems/hookc`), real-harness protocol checks for Claude Code and Codex (`check --harness`), and Codex hook trust (`codex-trust`). In flight on lane branches: TFP-2 standards (`tfp/standards`), TFP-4 mail (`tfp/mail`), TFP-5 shell (`tfp/shell`), TFP-6 acquisition (`tfp/acquire`).
+- **State:** active: **Tool Call Fast Path** (below). Landed on main through `737d2909`: TFP-0 through TFP-6. That covers `usr-hook` with native disk, standards (verified manifest `tools/standards/hook-manifest.json`), guard (exact shlex port) and mail, every hook registered in the exec form `native_command()`, the shell-shim check and bench with one fork removed from the bash and zsh shims, pinned release acquisition through sync, the `bench --compare --gate` harness against the hookc fork `laputa-systems/hookc` (`~/repos/laputa-systems/hookc`, built with `make`), real-harness checks, and Codex hook trust. Lane branches are merged and retired.
+  - **Integration evidence (busy host):** `check --all` 236 runs, 0 failures; `check --reference` 116 runs, 0 failures; `check --harness claude --native` 0 python starts natively and 8 with the binary missing.
+  - **Informal timings (busy host, medians, native vs Python):** disk 5.0 vs 40.3 ms, guard 5 vs 22 ms, standards 9.3 vs 60.1 ms, mail (enrolled, empty) 19.1 vs 122.6 ms.
+  - **Shell shims:** add about 9 to 10 ms per call, nearly all shebang hop plus `/bin/sh` start. Removing that needs a native shim or a harness shell change and is not in scope; record it as a TFP-7 hypothesis, not a defect.
+  - **Gaps to record at closeout:**
+    - Devin has no custom provider, so the guard is protocol-unverified there.
+    - Codex shell-intercepted `apply_patch` fires no PostToolUse; this is Codex's own behavior.
+    - Linux unset-session mail lookup falls back to Python and is unverified.
+    - Alpine timing is unavailable; the check there is functional only.
+    - Claude reads parent `CLAUDE.md` files, so its harness run is loopback-only, not hermetic.
+  - **Pre-existing `ty` error:** `tools/sync/test_installer.py:190` (`BytesIO.headers`) predates the campaign base `49a0e37a`.
+  - **Owner decision parked, not needed for closeout:** zero-request mail delivery from the MCP poller's inbox would change the "synchronous, nothing cached" contract.
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
-- **Next slice:** integrate the four lane branches, re-trust Codex hooks, cut the first usr-hook release, then the quiet-host TFP-7 gate run. `python3 -I tools/hook-fastpath/replay.py check --all` must stay green.
+- **Next slice (unattended resume of Tool Call Fast Path):** run with `TMPDIR=$PWD/.work/tmp`, campaign base `49a0e37a`. Repository-only throughout: no real-home sync and no provider spend.
+  1. `python3 -I tools/hook-fastpath/replay.py check --harness codex --native` must report 0 python starts natively. It was interrupted at handoff; Claude already passed.
+  2. Register `cargo test --release --locked --manifest-path tools/usr-hook/Cargo.toml` (with `CARGO_TARGET_DIR` under `.work/`) and `tools/standards/test_native.py` as checks in `tools/sync/checks.py`, covering `tools/usr-hook/`. Add a `/target/` ignore so lane build output cannot be committed again.
+  3. Run `sh sync check --changed --base 49a0e37a`; everything must be green except the pre-existing `test_installer.py` `ty` error. Then push main.
+  4. Release:
+     - Run `gh workflow run usr-hook-release.yml --ref main` and wait for it.
+     - Verify the three `usr-hook-<triple>.tar.xz` archives against `SHA256SUMS`.
+     - Run `python3 -I tools/sync/usr_hook_release.py pin usr-hook-release-<sha>`, commit `tools/sync/usr-hook.pin.json`, and push.
+     - Prove the install with `HOME=$PWD/.work/home sh sync tools usr-hook` followed by `usr-hook --version`.
+  5. TFP-7: `python3 -I tools/hook-fastpath/replay.py bench --compare --gate --hookc ~/repos/laputa-systems/hookc/hookc --rounds 5 --per-round 200` at lanes 1/4/16/64.
+     - Run it only when `perf-gate-ready` passes. Exit 2 means a busy host: retry later, and do not record the numbers as gate evidence.
+     - On exit 1, make one attributable change per candidate and re-run `check --all`.
+  6. TFP-8 closeout:
+     - Run `check --all`, `make check-generated`, `make lint` and `make test`, then `standards select --base 49a0e37a` with its gate.
+     - Rewrite this campaign's State with the evidence, the rollout command (`sh sync tools usr-hook`), the rollback (revert the pin commit, then `sh sync`), and the gaps above. Mark the campaign done.
 
 ## Charter
 
