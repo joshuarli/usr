@@ -68,6 +68,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | a Python script | `uvx ruff check FILE` for each changed match and `uvx ty check FILE` for each changed match; both read `ruff.toml` and `ty.toml` |
 | Markdown | `python3 -I dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/hook-fastpath/test_replay.py`; run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run |
+| `actions/github-script` modules (`.github/scripts`) | `node --test .github/scripts/pnpm-release.test.mts .github/scripts/require-green-ci.test.mts` |
 | `usr-hook` native hooks (`tools/usr-hook`) | `env CARGO_TARGET_DIR=.work/target-usr-hook-test cargo test --quiet --release --locked --manifest-path tools/usr-hook/Cargo.toml` and `TMPDIR="$PWD/.work/tmp" python3 -I tools/standards/test_native.py` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/bench/test_bench.py`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |

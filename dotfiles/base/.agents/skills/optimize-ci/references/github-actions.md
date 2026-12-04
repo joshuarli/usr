@@ -1,7 +1,7 @@
 # Verify GitHub Actions changes
 
 - **Timing.** The jobs API is the source of per-step truth; `gh run view --job <id> --log` needs `-R <owner>/<repo>` outside the repo.
-- **Dispatch gating.** A release workflow may require green CI for the exact SHA (a `require-green-ci.sh` step). Wait for every non-release run on that SHA to complete before dispatching; a merge after that check moves the SHA and aborts the dispatch.
+- **Dispatch gating.** A release workflow may require green CI for the exact SHA (a `require-green-ci` step). Wait for every non-release run on that SHA to complete before dispatching; a merge after that check moves the SHA and aborts the dispatch.
 - **Prove the cache entry exists.** `gh api repos/OWNER/REPO/actions/caches --jq '.actions_caches[]|[.key,.size_in_bytes]'` must list the new key at a plausible size after the first green run; a restore step taking about a second means it restored nothing. Common silent failures:
   - **Save needs a green job.** `actions/cache` saves only when the job succeeds, so a cold run that fails, even in an unrelated final step, never fills the cache.
   - **Files written inside a container.** Files the container writes as another user, or with mode `0600`, make the post-job `tar` fail with "Permission denied", and nothing is saved. Hand the cache directories back with `sudo chown -R "$(id -u):$(id -g)"` after the container exits.

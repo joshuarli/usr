@@ -26,12 +26,19 @@ jobs:
       contents: read
       actions: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
       - name: Require green CI for this commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
           WORKFLOW: ${{ github.workflow }}
-        run: sh .github/workflows/scripts/require-green-ci.sh
+        with:
+          script: |
+            const { requireGreenCi } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/require-green-ci.mts`);
+            return await requireGreenCi({ github, repository: process.env.GITHUB_REPOSITORY, sha: process.env.SHA, workflow: process.env.WORKFLOW });
   build:
     needs: preflight
     name: Build (${{ matrix.target }})

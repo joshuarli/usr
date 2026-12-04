@@ -111,6 +111,7 @@ EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `e
 CI_CAMPAIGN = Area("`ci-campaign` GitHub Actions evidence and experiment records")
 SESSION = Area("`tools/session` session inspector")
 STANDARDS = Area("coding standards or the `standards` selector")
+WORKFLOW_SCRIPTS = Area("`actions/github-script` modules (`.github/scripts`)")
 USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
 HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
                      "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
@@ -184,7 +185,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
     Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), (*SYNC_CORE, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
     Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py", "tools/sync/usr_hook_release.py", "tools/sync/usr-hook.pin.json", "host/alpine/tools-server.txt")),
-    Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/workflows/scripts/require-green-ci.sh", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),
+    Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/scripts/require-green-ci.mts", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),
     Check("ffmpeg-runtime", (INSTALLER,), bl("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py")),
     Check("uninstall", (UNINSTALL,), bl("tools/sync/test_uninstall.py"), ("tools/sync/uninstall.py", "tools/sync/test_uninstall.py", "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/usr_hook_release.py")),
     Check("owned-help", (OWNED_HELP,), ("sh", "dotfiles/owned-help-test.sh"), (
@@ -308,6 +309,8 @@ REGISTRY: tuple[Check, ...] = (
            "dotfiles/base/.config/devin/", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards",
            "dotfiles/base/.local/bin/agent-mail", "tools/mail/mail.py", "tools/standards/standards.py",
            "dotfiles/base/.agents/standards/"), tmpdir=True),
+    Check("workflow-scripts", (WORKFLOW_SCRIPTS,), ("node", "--test", ".github/scripts/pnpm-release.test.mts", ".github/scripts/require-green-ci.test.mts"),
+          (".github/scripts/",), needs=("node",)),
     Check("usr-hook", (USR_HOOK,), ("env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked", "--manifest-path", "tools/usr-hook/Cargo.toml"),
           ("tools/usr-hook/",), needs=("cargo",)),
     Check("usr-hook-standards", (USR_HOOK, STANDARDS), py("tools/standards/test_native.py"),
