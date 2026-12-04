@@ -1055,7 +1055,7 @@ class CheckReport:
 NATIVE_VARIANTS: tuple[Variant, ...] = ("native", "missing-binary")
 
 
-def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = ()) -> CheckReport:
+def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = (), binary: str | None = None) -> CheckReport:
     """Reference mode when no components are named; otherwise judge their production commands natively and by fallback."""
     started = time.perf_counter()
     failures: list[Failure] = []
@@ -1077,7 +1077,7 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = ()) 
                         for r in row.registrations if r.component != "session" and r.component not in covered)
     records: list[HookRun] = []
     runs = 0
-    native = build_native(fixture=True) if components else None
+    native = (binary or build_native(fixture=True)) if components else None
     with scratch_root() as root, mail_hub(root) as hub:
         for case in selected:
             for variant in variants:
@@ -1556,6 +1556,8 @@ def main(argv: list[str] | None = None) -> int:
     target.add_argument("--harness", choices=("claude", "codex"),
                         help="drive the installed harness against a scripted loopback model with the production hooks")
     check.add_argument("--native", action="store_true", help="with --harness: also run with usr-hook installed (zero python3 starts)")
+    check.add_argument("--native-binary", metavar="PATH",
+                       help="with --slice/--all: a prebuilt fixture usr-hook (cargo build --release --features fixture) instead of building")
     bench = commands.add_parser("bench", help="validated timings; JSON on stdout, table on stderr")
     arms = bench.add_mutually_exclusive_group(required=True)
     arms.add_argument("--reference", action="store_true", help="time the reference hooks beside spawn, interpreter and import floors")
@@ -1583,7 +1585,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_harness(options.harness, options.native)
         components = COMPONENTS if options.all else tuple(options.slice or ())
         try:
-            checked = run_check(components=components)
+            binary = os.path.abspath(options.native_binary) if options.native_binary else None
+            checked = run_check(components=components, binary=binary)
         except Invalid as error:
             print(f"check: {error}", file=sys.stderr)
             return 1
