@@ -1,15 +1,20 @@
-/** Bridge-only procedure templates; disabled projections never install these instructions. */
+/** Shared bridge-enabled templates; native-only parents keep their own scope procedure. */
 import { LANE_PUSH_PERMISSION } from "../pi-subagent-bridge/src/lane-contract.ts"
 
 export const PIN_CHECK = `On the bridge path, call \`worker_model_check\` for the tier you are about to assign: it returns the exact pins, efforts, fallback order and availability. The full table is in \`tools/pi-subagent-bridge/README.md\`.`
 
-export const NATIVE_SCOPE = `**Native expert lanes get the bridge's guarantees by hand.** On native-only parents, nothing enforces scope on a native subagent, so the parent supplies what admission would:
+export const NATIVE_SCOPE = `**Native lanes are scoped by the parent.** Every native writer needs a worktree, written scope and independent review:
 
-- Create its worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Write the scope as a bridge scope JSON (\`base_revision\`, \`writable_paths\`, \`acceptance_proof\`, \`stop_on\`).
-- Put the bridge's worker contract in the brief: commit only on the lane branch and ${LANE_PUSH_PERMISSION}; never amend pre-existing commits, merge, rebase, or switch branches; keep working until the acceptance proof is met or a listed stop condition applies; end with a proof record of exact commands, exit codes and decisive output, and a final \`ACCEPTANCE: met\` or \`ACCEPTANCE: not met\` line.
-- Register it with \`pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE\` and name the returned lane ID and the worktree in the brief; native writer agents refuse a brief without them. When it finishes, from the repository run \`pi-subagent-bridge scope-check --lane ID\`. It reports changed and out-of-scope paths since \`base_revision\` and whether HEAD stayed on the lane, and exits 1 when either fails. Then review the diff as for any worker.`
+- Create its worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief.
+- Put the worker contract in the brief: commit only on the lane branch and ${LANE_PUSH_PERMISSION}; never amend pre-existing commits, merge, rebase, or switch branches; keep working until the acceptance proof is met or a listed stop condition applies; end with a proof record of exact commands, exit codes and decisive output, and a final \`ACCEPTANCE: met\` or \`ACCEPTANCE: not met\` line.
+
+**Native-only parents:** Follow the permanent harness exceptions above; do not register bridge lanes or invoke its scope checker. The parent checks \`git diff --check\`, the complete diff against the base revision (including committed changes), untracked paths and the final branch, then verifies the acceptance proof before integrating. Native subagents have no bridge containment.
+
+**Bridge-capable parents:** Native expert and capacity-fallback lanes retain bridge scope registration. Write the scope as a bridge scope JSON (\`base_revision\`, \`writable_paths\`, \`acceptance_proof\`, \`stop_on\`). Register it with \`pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE\` and name the returned lane ID and the worktree in the brief. When it finishes, from the repository run \`pi-subagent-bridge scope-check --lane ID\`. It reports changed and out-of-scope paths since \`base_revision\` and whether HEAD stayed on the lane, and exits 1 when either fails. Then review the diff as for any worker.`
 
 export const BRIDGE_PROCEDURE = `## The bridge
+
+**Bridge-path parents only.** Native-only parents skip this section.
 
 Use the MCP tools \`worker_model_check\`, \`worker_start\`, \`worker_status\`, \`worker_resume\`, \`worker_steer\`, \`worker_reply\`, \`worker_handoff\`, \`worker_cancel\`, or the \`pi-subagent-bridge\` CLI shim where a harness has no MCP (see \`tools/pi-subagent-bridge/README.md\`). A worker that asks a question appears in \`worker_status.pending_questions\` with an ID, reason and body; answer it with \`worker_reply\` using that ID. Do not cancel a worker to avoid a question, and do not grep its transcript. \`worker_status.tool\` names a live descendant command and its age; a long tool call is activity, not a stall. If the owning MCP client restarted, \`worker_handoff\` rebinds the persisted job only after verifying the recorded owner process is gone.
 

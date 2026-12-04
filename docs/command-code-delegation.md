@@ -59,10 +59,11 @@ Sources:
    or effort levels on quota exhaustion.
 3. The parent must isolate writers in scoped worktrees, assign disjoint
    paths to parallel writers, specify proof and stop conditions, and
-   independently review diff, untracked files, and relevant tests.
+   independently review the complete diff against the base revision (including
+   committed changes), untracked files, final branch and relevant tests.
    Native children do not get the bridge's admission lease or Git
-   scope containment. Optional `scope-check --register` / `--lane`
-   checks Git scope, not ignored files or host writes.
+   scope containment. Check scope directly without bridge registration;
+   these checks do not contain ignored files or host writes.
 4. Compare `usr-worker` versus `usr-worker-hy4` on 8–12 identical
    reproducible tasks across bugs, features and terminal workflows.
    Use separate clean worktrees, matching harness revisions/tools,

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { HARNESS_IDS, SWITCH_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
-import { main, renderOutputs, replaceBlocks, writeOutputs, LANE_GUARD, NATIVE_LANE_GUARD, TEMPLATE_PATHS, type Policy } from "./generate.ts"
+import { main, renderOutputs, replaceBlocks, writeOutputs, NATIVE_LANE_GUARD, TEMPLATE_PATHS, type Policy } from "./generate.ts"
 import { HISTORICAL_SOURCES } from "./harness-context.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
@@ -576,14 +576,45 @@ test("disabled Pi providers leave no missing-profile settings and preserve autho
   } finally { f.close() }
 })
 
-test("native writer agents refuse unregistered lanes and scouts carry no lane guard", () => {
-  const agents = renderOutputs(ROOT).filter(output => /\/agents\/usr-[a-z0-9-]+(\.agent)?\.md$/.test(output.path) && !output.path.includes(".pi/"))
-  assert.ok(agents.length >= 16)
-  for (const agent of agents) {
-    const scout = agent.path.includes("usr-scout")
-    const bridge = POLICY.harnesses["pi-subagent-bridge"] && !agent.path.includes("/.config/devin/")
-    assert.equal(agent.content.includes(bridge ? LANE_GUARD : NATIVE_LANE_GUARD), !scout, agent.path)
-    assert.equal(agent.content.includes("policy:begin lane-guard"), !scout, agent.path)
+test("native-only writer profiles keep native scope guards in either bridge mode", () => {
+  for (const bridge of [false, true]) {
+    const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+    const agents = renderOutputs(ROOT, policy).filter(output => /\/agents\/usr-[a-z0-9-]+(\.agent)?\.md$/.test(output.path) && !output.path.includes(".pi/"))
+    assert.ok(agents.length >= 16)
+    for (const agent of agents) {
+      const scout = agent.path.includes("usr-scout")
+      assert.equal(agent.content.includes(NATIVE_LANE_GUARD), !scout, agent.path)
+      assert.equal(agent.content.includes("policy:begin lane-guard"), !scout, agent.path)
+      assert.doesNotMatch(agent.content, /scope-check|missing lane registration/, agent.path)
+    }
+  }
+})
+
+test("native-only parents keep direct scope checks when bridge procedures are available", () => {
+  for (const bridge of [false, true]) {
+    const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+    const skill = renderOutputs(ROOT, policy).find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
+    const block = (name: string) => skill.split(`<!-- policy:begin ${name} -->`)[1]!.split(`<!-- policy:end ${name} -->`)[0]!
+    const command = block("native-parents").split("**Command Code exception:**")[1]!.split("\n\n**")[0]!
+    assert.match(command, /parent checks each writer's branch, changed paths and acceptance proof directly/)
+    assert.doesNotMatch(command, /scope-check/)
+    const scope = block("native-scope")
+    const native = scope.split("**Bridge-capable parents:**")[0]!
+    for (const field of ["assigned worktree", "base revision", "writable paths", "acceptance proof", "stop conditions"])
+      assert.ok(native.includes(field), field)
+    assert.match(native, /git diff --check/)
+    assert.match(native, /including committed changes/)
+    assert.match(native, /untracked paths and the final branch/)
+    assert.doesNotMatch(native, /`pi-subagent-bridge/)
+    if (bridge) {
+      assert.match(native, /\*\*Native-only parents:\*\*/)
+      assert.match(scope.split("**Bridge-capable parents:**")[1]!, /pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE/)
+      assert.match(scope.split("**Bridge-capable parents:**")[1]!, /pi-subagent-bridge scope-check --lane ID/)
+      assert.match(block("bridge-procedure"), /Bridge-path parents only/)
+    } else {
+      assert.doesNotMatch(scope, /`pi-subagent-bridge/)
+      assert.equal(block("bridge-procedure").trim(), "")
+    }
   }
 })
 

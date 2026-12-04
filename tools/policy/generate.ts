@@ -139,7 +139,7 @@ function commandCode(policy: Policy): string {
     "\n\nNative agents have separate contexts and cannot spawn another agent. They do not provide bridge admission or Git worktree containment: the parent owns isolation, scope, review, tests and integration. " +
     "Agent frontmatter pins are not hard enforcement: a per-call model override takes precedence, and unsupported effort silently reverts to model default. " +
     "Check `cmd --list-models` and the `/model` effort picker on each host before trusting a lane; block it rather than silently substituting. " +
-    "Collect detached results with `agent_output`. " + (bridgeSwitchEnabled(policy.harnesses) ? "Run `scope-check --lane` on native writer lanes." : "The parent checks each writer's branch, changed paths and acceptance proof directly.")
+    "Collect detached results with `agent_output`. The parent checks each writer's branch, changed paths and acceptance proof directly."
 }
 
 function copilot(policy: Policy): string {
@@ -231,7 +231,6 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
   return parts.join(" ")
 }
 
-export const LANE_GUARD = "Before your first edit, confirm the brief names your assigned worktree and the lane ID that `pi-subagent-bridge scope-check --register` returned for it. If either is missing, change nothing and reply `missing lane registration` and `ACCEPTANCE: not met`."
 export const NATIVE_LANE_GUARD = "Before your first edit, confirm the brief names your assigned worktree, base revision, writable paths and acceptance proof. If any is missing, change nothing and reply `missing native scope` and `ACCEPTANCE: not met`. Stay within that worktree and scope; the parent verifies the resulting diff and proof."
 const NATIVE_SCOPE_WITHOUT_BRIDGE = "**Native lanes are scoped by the parent.** Create the writer's worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief. No bridge lane ID or scope-check command is required.\n\n" +
   `Workers commit only on their assigned branch and ${LANE_PUSH_PERMISSION}. They never amend pre-existing commits, merge, rebase, or switch branches. End with exact proof commands, exit codes and decisive output, plus \`ACCEPTANCE: met\` or \`ACCEPTANCE: not met\`. The parent checks \`git diff --check\`, the complete diff against the base revision (including committed changes), untracked paths and the final branch before integrating. A native subagent has no bridge containment; verify its scope independently.`
@@ -521,10 +520,10 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
   function project(path: string, source: string, blocks: Blocks): void {
     emit(path, replaceBlocks(read(source), blocks), read(path))
   }
-  function nativeAgent(path: string, fields: readonly string[], tier: string, bridge = bridgeSwitchEnabled(policy.harnesses)): void {
+  function nativeAgent(path: string, fields: readonly string[], tier: string): void {
     const previous = read(path)
     const frontmatter = replaceBlocks(previous, { "native-agent": fields.join("\n") }, true)
-    emit(path, tier === "scout" ? frontmatter : replaceBlocks(frontmatter, { "lane-guard": bridge ? LANE_GUARD : NATIVE_LANE_GUARD }), previous)
+    emit(path, tier === "scout" ? frontmatter : replaceBlocks(frontmatter, { "lane-guard": NATIVE_LANE_GUARD }), previous)
   }
   function json(path: string, project: (data: JsonObject) => void, source = path): void {
     const previous = read(path)
@@ -625,7 +624,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
     nativeAgent(`dotfiles/base/.commandcode/agents/${pin.name}.md`, fields, tier)
   }
   for (const [tier, pin] of Object.entries(policy.devinNative)) {
-    nativeAgent(`dotfiles/base/.config/devin/agents/${pin.name}.md`, [`model: ${pin.model}`], tier, false)
+    nativeAgent(`dotfiles/base/.config/devin/agents/${pin.name}.md`, [`model: ${pin.model}`], tier)
   }
   json("dotfiles/base/.config/devin/config.json", settings => {
     const agent = object(settings.agent, "Devin agent")

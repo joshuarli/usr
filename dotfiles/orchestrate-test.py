@@ -610,7 +610,7 @@ class OrchestrateTests(unittest.TestCase):
             self.assertIn("blocked", generated)
 
 
-    def test_native_writer_scope_guards_match_the_active_path(self):
+    def test_native_only_writer_scope_guards_ignore_the_bridge_switch(self):
         groups = (
             ("dotfiles/base/.gemini/config/agents", POLICY["antigravityDirect"]["tiers"], ".md"),
             ("dotfiles/base/.copilot/agents", POLICY["copilotNative"], ".agent.md"),
@@ -626,15 +626,11 @@ class OrchestrateTests(unittest.TestCase):
                     continue
                 guard = guards["lane-guard"]
                 self.assertNotRegex(read(path), r"(?i)\bpush\b", path)
-                if BRIDGE_ENABLED and "/devin/" not in directory:
-                    self.assertIn("pi-subagent-bridge scope-check --register", guard, path)
-                    self.assertIn("missing lane registration", guard, path)
-                else:
-                    for field in ("assigned worktree", "base revision", "writable paths", "acceptance proof"):
-                        self.assertIn(field, guard, path)
-                    self.assertIn("missing native scope", guard, path)
-                    self.assertNotIn("`pi-subagent-bridge", guard, path)
-                    self.assertNotIn("scope-check", guard, path)
+                for field in ("assigned worktree", "base revision", "writable paths", "acceptance proof"):
+                    self.assertIn(field, guard, path)
+                self.assertIn("missing native scope", guard, path)
+                self.assertNotIn("`pi-subagent-bridge", guard, path)
+                self.assertNotIn("scope-check", guard, path)
                 self.assertIn("ACCEPTANCE: not met", guard, path)
         scope = self.block("native-scope")
         self.assertIn("may push that branch after the acceptance proof passes", scope)
