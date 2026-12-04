@@ -31,6 +31,7 @@ import threading
 from dataclasses import dataclass
 from typing import Any, Callable, Literal, NoReturn, cast
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 import zipfile
 
@@ -398,6 +399,9 @@ class Installer:
 
     def fetch(self, url: str, *, ranged: bool = False) -> tuple[bytes, dict[str, str]]:
         headers = {"User-Agent": "usr-sync"}
+        token = self.env.get("GITHUB_TOKEN") or self.env.get("GH_TOKEN")
+        if token and urlsplit(url).hostname == "api.github.com":
+            headers["Authorization"] = f"Bearer {token}"
         if ranged:
             headers["Range"] = "bytes=0-0"
         request = Request(url, headers=headers)
