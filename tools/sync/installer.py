@@ -1131,16 +1131,24 @@ class Installer:
         launcher = self.dest / "usr-hook"
         state = self.state / "usr-hook"
         cache = self.buildlib_cache / "usr-hook"
-        if not self.owns_usr_hook_launcher(launcher):
-            return
-        program = launcher.readlink()
-        launcher.unlink()
+        if os.path.lexists(launcher):
+            if not self.owns_usr_hook_launcher(launcher):
+                return
+            active = launcher.readlink().parent
+            launcher.unlink()
+            self.removed.add(launcher)
+            self.ok(f"Removed {launcher}")
+        else:
+            record = self._state_text("usr-hook")
+            if not record:
+                return
+            active = self.usr_hook_payload(record)
+            self.ok(f"Removed the usr-hook record {state}")
         state.unlink(missing_ok=True)
-        self.removed.update({launcher, state})
+        self.removed.add(state)
         if cache.is_dir() and not cache.is_symlink():
-            self.retire_usr_hook_payloads(cache, program.parent)
+            self.retire_usr_hook_payloads(cache, active)
         self.changed = True
-        self.ok(f"Removed {launcher}")
 
     def retire_usr_hook_payloads(self, cache: Path, active: Path) -> None:
         ownership = Path(self.env.get("DL_OWNED_FILE") or self.state_home / "sync/dl-owned")

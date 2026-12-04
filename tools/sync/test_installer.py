@@ -2605,6 +2605,20 @@ esac
         self.assertIn(self.dest_path("usr-hook"), retired.removed)
         self.assertEqual(retired.observe_usr_hook().state, "current")
 
+    def test_usr_hook_removed_pin_retires_a_record_whose_launcher_was_deleted(self):
+        archive = self.usr_hook_archive()
+        tag = self.usr_hook_tag("a")
+        inst, _ = self.usr_hook_install({tag: archive}, tag)
+        inst.install("usr-hook")
+        self.dest_path("usr-hook").unlink()
+        Path(inst.env["USR_HOOK_PIN"]).unlink()
+        retired = self.fresh_installer(inst)
+        retired.install("usr-hook")
+        self.assertTrue(retired.changed)
+        self.assertFalse((self.home / ".local/state/dl/usr-hook").exists())
+        self.assertFalse((retired.buildlib_cache / "usr-hook").exists())
+        self.assertEqual(self.fresh_installer(inst).observe_usr_hook().state, "current")
+
     def test_usr_hook_rollback_keeps_other_cache_entries(self):
         tag = self.usr_hook_tag("a")
         inst, _ = self.usr_hook_install({tag: self.usr_hook_archive()}, tag)
