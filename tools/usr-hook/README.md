@@ -8,6 +8,9 @@
 | Subcommand | Reference |
 | --- | --- |
 | `usr-hook disk` | `python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook` |
+| `usr-hook standards` | `python3 -I -S "$HOME/.local/bin/standards" hook` |
+| `usr-hook guard` | `python3 "$HOME/.config/devin/hooks/pi-bridge-guard.py"` |
+| `usr-hook mail EVENT` | `agent-mail hook EVENT` (`PostToolUse`, `UserPromptSubmit`, `Stop`) |
 
 ## Hook command
 

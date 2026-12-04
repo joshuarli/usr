@@ -7,14 +7,19 @@
 
 mod disk;
 mod fallback;
+mod guard;
 mod input;
+mod mail;
 mod pyjson;
+mod standards;
 
 use std::io::Write;
 use std::process::ExitCode;
 
 use fallback::Reference;
 use input::Input;
+
+const MAIL_EVENTS: [&str; 3] = ["PostToolUse", "UserPromptSubmit", "Stop"];
 
 pub enum Outcome {
     Exit { stdout: Vec<u8>, code: u8 },
@@ -32,8 +37,13 @@ fn main() -> ExitCode {
     let mut input = Input::stdin();
     let (reference, outcome) = match args.as_slice() {
         [component] if component == "disk" => (Reference::Disk, disk::hook(&mut input)),
+        [component] if component == "standards" => (Reference::Standards, standards::hook(&mut input)),
+        [component] if component == "guard" => (Reference::Guard, guard::hook(&mut input)),
+        [component, event] if component == "mail" && MAIL_EVENTS.contains(&event.as_str()) => {
+            (Reference::Mail(event.clone()), mail::hook(&mut input, event))
+        }
         _ => {
-            eprintln!("usage: usr-hook disk < event.json");
+            eprintln!("usage: usr-hook disk|standards|guard|mail EVENT < event.json");
             return ExitCode::from(2);
         }
     };

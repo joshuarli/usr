@@ -9,22 +9,29 @@ use std::process::{Command, ExitCode};
 
 use crate::input::Input;
 
-#[derive(Clone, Copy)]
 pub enum Reference {
     Disk,
+    Standards,
+    Guard,
+    Mail(String),
 }
 
 /// The reference hook command line, as the `sh -c` hook command would run it.
 fn argv(reference: Reference) -> Vec<OsString> {
     let home = std::env::var_os("HOME").unwrap_or_default();
     let mut path = home;
-    let (program, flags, script, rest): (&str, &[&str], &str, &[&str]) = match reference {
+    let (program, flags, script, rest): (&str, &[&str], &str, &[&str]) = match &reference {
         Reference::Disk => ("python3", &["-I", "-S"], "/.local/bin/agent-disk-pressure", &["hook"]),
+        Reference::Standards => ("python3", &["-I", "-S"], "/.local/bin/standards", &["hook"]),
+        Reference::Guard => ("python3", &[], "/.config/devin/hooks/pi-bridge-guard.py", &[]),
+        Reference::Mail(event) => return vec!["agent-mail".into(), "hook".into(), event.into()],
     };
     path.push(script);
     let mut argv: Vec<OsString> = vec![program.into()];
     argv.extend(flags.iter().map(OsString::from));
-    argv.extend(fixture_prelude());
+    if matches!(reference, Reference::Disk) {
+        argv.extend(fixture_prelude());
+    }
     argv.push(path);
     argv.extend(rest.iter().map(OsString::from));
     argv
