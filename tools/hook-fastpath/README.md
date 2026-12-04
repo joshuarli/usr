@@ -39,6 +39,8 @@ The check reads what Claude Code sends back to the model. Each hook's context mu
 - mail sent while the model is "thinking" (the Bash PostToolUse);
 - the standards notice for the Write.
 
+`check --harness codex` does the same with the installed Codex CLI (`codex exec`). It uses a loopback OpenAI Responses provider: `exec_command`, then the native `apply_patch` custom tool (the model slug `gpt-6.1-terra` enables it; nothing is sent upstream), then a message. Each production tool-call hook is trusted under the scratch config path, and the check asserts the SessionStart disk notice and the standards notice for the patch. Codex 0.173 fires no PostToolUse for an `apply_patch` heredoc run through `exec_command`, so standards never sees those edits; that gap is Codex's.
+
 `--native` adds a run with usr-hook installed, which must start no `python3` at all. Claude Code still reads `CLAUDE.md` files from the scratch directory's parents, so the run is loopback-only rather than fully hermetic.
 
 ## bench

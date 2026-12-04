@@ -185,12 +185,15 @@ def codex_trust_hashes() -> dict[str, str]:
             continue
         for g, group in enumerate(groups):
             for i, hook in enumerate(group.get("hooks", [])):
-                normalized: dict[str, object] = {"event_name": snake(event), "hooks": [{"async": False, **hook}]}
-                if "matcher" in group:
-                    normalized["matcher"] = group["matcher"]
-                digest = hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode())
-                found[f"{snake(event)}:{g}:{i}"] = digest.hexdigest()
+                found[f"{snake(event)}:{g}:{i}"] = codex_trust_hash(event, group, hook)
     return found
+
+
+def codex_trust_hash(event: str, group: dict[str, object], hook: dict[str, object]) -> str:
+    normalized: dict[str, object] = {"event_name": snake(event), "hooks": [{"async": False, **hook}]}
+    if "matcher" in group:
+        normalized["matcher"] = group["matcher"]
+    return hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
 
 
 def codex_trust_drift() -> list[str]:
@@ -1550,7 +1553,7 @@ def main(argv: list[str] | None = None) -> int:
     target.add_argument("--slice", choices=COMPONENTS, action="append",
                         help="judge a component's production command with usr-hook installed and missing (repeatable)")
     target.add_argument("--all", action="store_true", help="every component slice")
-    target.add_argument("--harness", choices=("claude",),
+    target.add_argument("--harness", choices=("claude", "codex"),
                         help="drive the installed harness against a scripted loopback model with the production hooks")
     check.add_argument("--native", action="store_true", help="with --harness: also run with usr-hook installed (zero python3 starts)")
     bench = commands.add_parser("bench", help="validated timings; JSON on stdout, table on stderr")
