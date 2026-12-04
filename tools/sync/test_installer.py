@@ -118,6 +118,13 @@ class FakeBuildlib:
     def load_lock(self, path):
         return json.loads(Path(path).read_text())
 
+    def cached(self, lock, tool, cache_dir, target=None):
+        final = Path(cache_dir) / tool / lock["tools"][tool]["assets"][target]["sha256"]
+        program_dir = final / self.LAYOUTS[tool][0]
+        if final.is_symlink() or not program_dir.is_dir():
+            raise buildlib.tools.ToolError(f"{tool}: locked tool is not installed")
+        return program_dir
+
     def install(self, lock, tool, cache_dir, target=None):
         self.calls.append((tool, target))
         entry = lock["tools"][tool]
@@ -290,6 +297,7 @@ sys.exit(1)
         self.buildlib = FakeBuildlib(inst.routes)
         self.enterContext(patch.object(buildlib.tools, "load_lock", self.buildlib.load_lock))
         self.enterContext(patch.object(buildlib.tools, "install", self.buildlib.install))
+        self.enterContext(patch.object(buildlib.tools, "cached", self.buildlib.cached))
         inst.env["USR_BUILDLIB_LOCK"] = str(lock)
         return inst
 
@@ -1928,6 +1936,42 @@ sys.exit(1)
             inst.install_gluon()
         self.assertEqual(self.dest_path("meson").read_text(), "foreign")
         self.assertFalse((inst.gluon_home / "current").exists())
+
+    def test_locked_observation_tracks_the_lock_cache_and_launchers(self):
+        def observe(inst):
+            observed = inst.observe_locked("gluon")
+            assert observed is not None
+            return observed
+
+        first = make_tar({"meson": b"m", "ninja": b"n", "gluon-build": b"b"}, mode="w:xz")
+        inst = self.buildlib_make(self._gluon_entries(first))
+        inst.install_gluon()
+        observed = observe(inst)
+        self.assertEqual((observed.state, observed.bindir), ("current", inst.buildlib_cache / "gluon" / hashlib.sha256(first).hexdigest()))
+        second = make_tar({"meson": b"m2", "ninja": b"n2", "gluon-build": b"b2"}, mode="w:xz")
+        bumped = self.buildlib_make(self._gluon_entries(second))
+        observed = observe(bumped)
+        self.assertEqual((observed.state, observed.bindir, observed.record), ("usable", None, hashlib.sha256(second).hexdigest()))
+        self.assertIn("keeps the installed gluon", observed.detail)
+        self.dest_path("gluon-build").unlink()
+        observed = observe(bumped)
+        self.assertEqual((observed.state, observed.detail), ("missing", "missing gluon-build"))
+        self.assertIsNone(bumped.observe_locked("claude"))
+
+    def test_a_failed_locked_install_keeps_the_usable_installation(self):
+        first = make_tar({"meson": b"m", "ninja": b"n", "gluon-build": b"b"}, mode="w:xz")
+        self.buildlib_make(self._gluon_entries(first)).install_gluon()
+        selected = os.readlink(self.dest_path("gluon-build"))
+        second = make_tar({"meson": b"m2", "ninja": b"n2", "gluon-build": b"b2"}, mode="w:xz")
+        bumped = self.buildlib_make(self._gluon_entries(second))
+        bumped.routes.clear()
+        with patch.object(bumped, "warn") as warn:
+            bumped.install_gluon()
+        self.assertIn("keeping installed gluon", warn.call_args.args[0])
+        self.assertEqual(os.readlink(self.dest_path("gluon-build")), selected)
+        self.dest_path("gluon-build").unlink()
+        with self.assertRaisesRegex(SkipInstall, "buildlib install failed"):
+            bumped.install_gluon()
 
     def test_available_archive_prefers_tar_xz_then_legacy(self):
         base = "https://x/releases/download/t"

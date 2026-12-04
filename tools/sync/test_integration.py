@@ -70,6 +70,9 @@ class Installer:
         path.chmod(0o755)
         return path
 
+    def observe_locked(self, tool):
+        return None
+
     def install(self, tool):
         home = self.home
         if tool == "lease-tool":

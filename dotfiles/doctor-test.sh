@@ -30,7 +30,7 @@ cp "$repo/tools/sync/main.py" "$repo/tools/sync/uninstall.py" \
    "$repo/tools/sync/harnesses.py" "$repo/tools/sync/pi_extensions.py" "$repo/tools/sync/pi_auth.py" "$repo/tools/sync/auth.py" "$fixture/tools/sync/"
 cp "$repo/dotfiles/doctor" "$fixture/dotfiles/doctor"
 printf '#!/bin/sh\nexit 0\n' > "$fixture/dotfiles/migrate-pinact.sh"
-printf '%s\n' 'def default_tools(os_name, arch, profile, server_tools=None, *, rustup=False, harness_switches=None):' '    return ["testtool"]' '' 'def agent_desktop_bundle_problem(binary):' '    raise AssertionError("unexpected desktop probe")' '' 'CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")' '' 'class SkipInstall(Exception):' '    pass' '' 'class Installer:' '    def __init__(self, home, env=None):' '        self.claims = []' '        self.removed = set()' '        self.changed = False' '    def install(self, tool):' '        raise SkipInstall(tool, "fixture")' > "$fixture/tools/sync/installer.py"
+printf '%s\n' 'def default_tools(os_name, arch, profile, server_tools=None, *, rustup=False, harness_switches=None):' '    return ["testtool"]' '' 'def agent_desktop_bundle_problem(binary):' '    raise AssertionError("unexpected desktop probe")' '' 'CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")' '' 'class SkipInstall(Exception):' '    pass' '' 'class Installer:' '    def __init__(self, home, env=None):' '        self.claims = []' '        self.removed = set()' '        self.changed = False' '    def observe_locked(self, tool):' '        return None' '    def install(self, tool):' '        raise SkipInstall(tool, "fixture")' > "$fixture/tools/sync/installer.py"
 printf '#!/bin/sh\nprintf "Linux\\n"\n' > "$fixture/mock/uname"
 printf '#!/bin/sh\nexit 0\n' > "$fixture/home/.local/bin/testtool"
 printf '#!/bin/sh\nexit 0\n' > "$fixture/home/.local/bin/uv"
@@ -85,7 +85,7 @@ fi
 grep -q 'canonical agent instructions are unavailable' "$fixture/missing-agent"
 
 sh "$fixture/sync" links > "$fixture/relink-agents"
-printf '%s\n' 'def default_tools(os_name, arch, profile, server_tools=None, *, rustup=False, harness_switches=None):' '    return ["ffmpeg"]' '' 'def agent_desktop_bundle_problem(binary):' '    raise AssertionError("unexpected desktop probe")' '' 'CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")' '' 'class SkipInstall(Exception):' '    pass' '' 'class Installer:' '    def __init__(self, home, env=None):' '        self.claims = []' '        self.removed = set()' '        self.changed = False' '    def install(self, tool):' '        raise SkipInstall(tool, "fixture")' > "$fixture/tools/sync/installer.py"
+printf '%s\n' 'def default_tools(os_name, arch, profile, server_tools=None, *, rustup=False, harness_switches=None):' '    return ["ffmpeg"]' '' 'def agent_desktop_bundle_problem(binary):' '    raise AssertionError("unexpected desktop probe")' '' 'CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")' '' 'class SkipInstall(Exception):' '    pass' '' 'class Installer:' '    def __init__(self, home, env=None):' '        self.claims = []' '        self.removed = set()' '        self.changed = False' '    def observe_locked(self, tool):' '        return None' '    def install(self, tool):' '        raise SkipInstall(tool, "fixture")' > "$fixture/tools/sync/installer.py"
 printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/ffmpeg"
 chmod +x "$HOME/.local/bin/ffmpeg"
 if sh "$fixture/sync" doctor > "$fixture/half-pair"; then
@@ -100,23 +100,21 @@ chmod +x "$HOME/.local/bin/ffprobe"
 sh "$fixture/sync" doctor > "$fixture/full-pair"
 grep -q 'ok: doctor passed' "$fixture/full-pair"
 
-printf '%s\n' 'def default_tools(os_name, arch, profile, server_tools=None, *, rustup=False, harness_switches=None):' '    return ["gluon", "lz"]' '' 'def agent_desktop_bundle_problem(binary):' '    raise AssertionError("unexpected desktop probe")' '' 'CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")' '' 'class SkipInstall(Exception):' '    pass' '' 'class Installer:' '    def __init__(self, home, env=None):' '        self.claims = []' '        self.removed = set()' '        self.changed = False' '    def install(self, tool):' '        raise SkipInstall(tool, "fixture")' > "$fixture/tools/sync/installer.py"
-for launcher in meson ninja gluon-build less; do
-    printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/$launcher"
-    chmod +x "$HOME/.local/bin/$launcher"
-done
+printf '%s\n' 'def default_tools(os_name, arch, profile, server_tools=None, *, rustup=False, harness_switches=None):' '    return ["lz"]' '' 'def agent_desktop_bundle_problem(binary):' '    raise AssertionError("unexpected desktop probe")' '' 'CTRS_GUEST_FILES = ("Image", "initramfs.cpio", "data.img")' '' 'class SkipInstall(Exception):' '    pass' '' 'class Installer:' '    def __init__(self, home, env=None):' '        self.claims = []' '        self.removed = set()' '        self.changed = False' '    def observe_locked(self, tool):' '        return None' '    def install(self, tool):' '        raise SkipInstall(tool, "fixture")' > "$fixture/tools/sync/installer.py"
+printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/less"
+chmod +x "$HOME/.local/bin/less"
 sh "$fixture/sync" doctor > "$fixture/renamed-launchers"
 if ! grep -q 'ok: doctor passed' "$fixture/renamed-launchers"; then
-    echo 'doctor rejected the launchers gluon and lz actually install' >&2; cat "$fixture/renamed-launchers" >&2; exit 1
+    echo 'doctor rejected the launcher lz actually installs' >&2; cat "$fixture/renamed-launchers" >&2; exit 1
 fi
-rm "$HOME/.local/bin/gluon-build"
-if sh "$fixture/sync" doctor > "$fixture/missing-gluon-build"; then
-    echo 'doctor accepted gluon without gluon-build' >&2; exit 1
+rm "$HOME/.local/bin/less"
+if sh "$fixture/sync" doctor > "$fixture/missing-less"; then
+    echo 'doctor accepted lz without less' >&2; exit 1
 fi
-grep -q 'missing: gluon (~/.local/bin/gluon-build)' "$fixture/missing-gluon-build"
+grep -q 'missing: lz (~/.local/bin/less)' "$fixture/missing-less"
 
-printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/gluon-build"
-chmod +x "$HOME/.local/bin/gluon-build"
+printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/less"
+chmod +x "$HOME/.local/bin/less"
 mkdir -p "$HOME/.codex"
 printf '[mcp_servers.agent-mail]\ncommand = "agent-mail"\n' > "$HOME/.codex/config.toml"
 python3 - "$fixture/harnesses.json" <<'PY'

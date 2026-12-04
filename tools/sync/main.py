@@ -36,8 +36,8 @@ TOOL_EXECUTABLES = {
     "nodejs": ("node", "npm"), "ffmpeg": ("ffmpeg", "ffprobe"),
     "shuck": ("shellcheck",), "opencode": ("opencode",), "lz": ("less",),
     "ghostty": ("ghostty-custom",), "ghostty-custom": ("ghostty-custom",),
-    "player": ("player",), "antigravity": ("agy",), "gluon": ("meson", "ninja", "gluon-build"), "bctl": ("bctl",),
-    "python3": ("python3",), "ssh": ("ssh",),
+    "player": ("player",), "antigravity": ("agy",), "bctl": ("bctl",),
+    "ssh": ("ssh",),
 }
 
 
@@ -123,6 +123,9 @@ def apply_links(ctx: Context) -> None:
 
 
 def installed(ctx: Context, tool: str) -> Probe:
+    observed = Installer(ctx.home, env=ctx.env).observe_locked(tool)
+    if observed is not None:
+        return Probe(observed.state == "current", observed.detail)
     names = TOOL_EXECUTABLES.get(tool, (tool,))
     missing = [name for name in names if not os.access(ctx.home / ".local/bin" / name, os.X_OK)]
     if tool == "agent-desktop" and ctx.platform == "darwin" and not missing:

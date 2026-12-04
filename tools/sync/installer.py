@@ -28,7 +28,8 @@ import sys
 import tarfile
 import tempfile
 import threading
-from typing import Any, Callable, NoReturn, cast
+from dataclasses import dataclass
+from typing import Any, Callable, Literal, NoReturn, cast
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 import zipfile
@@ -193,6 +194,38 @@ BUILD_RELEASE_CANDIDATES = 5
 _FFMPEG_LEGACY_TAG = re.compile(r"^\d{8}(?:-r\d+)?$")
 _FFMPEG_BUILD_TAG = re.compile(r"^release-[0-9a-f]{40}$")
 _FFMPEG_TAG = re.compile(r"^(?:\d{8}(?:-r\d+)?|release-[0-9a-f]{40})$")
+
+
+@dataclass(frozen=True)
+class LockedActivation:
+    """How sync selects a tool installed from tools.lock.json through buildlib."""
+
+    lock_tool: str
+    state: str
+    launchers: tuple[str, ...]
+    program: str
+    home: Path | None = None
+
+    def targets(self, bindir: Path) -> dict[str, str]:
+        if self.home is None:
+            return {name: str(bindir / (self.program or name)) for name in self.launchers}
+        programs = bindir.relative_to(bindir.parent if bindir.name == "bin" else bindir)
+        return {name: str(self.home / "current" / programs / name) for name in self.launchers}
+
+
+@dataclass(frozen=True)
+class LockedObservation:
+    """What sync finds for one locked tool, without network access.
+
+    `current`: the locked release is cached and selected. `usable`: the launchers run a
+    different installation, kept until the locked one installs. `missing`: no launcher runs.
+    """
+
+    tool: str
+    state: Literal["current", "usable", "missing"]
+    detail: str
+    record: str = ""
+    bindir: Path | None = None
 
 
 class Installer:
@@ -725,39 +758,86 @@ class Installer:
             return tag, name, sha256, size
         return None
 
-    def buildlib_bins(self, tool: str, probe: str) -> tuple[Path, str] | None:
-        """Install `tool` from tools.lock.json through buildlib; return (bin dir, record)."""
+    def locked_activation(self, tool: str) -> LockedActivation | None:
+        commands = {name: LockedActivation(name, name, (name,), "") for name in ("fd", "rg", "ast-grep", "bun", "jaq", "mold")}
+        return {
+            **commands,
+            "python3": LockedActivation("cpython", "python3", ("python3", "python3.15"), "python3.15"),
+            "git": LockedActivation("git", "git", tuple(GIT_COMMANDS), "", self.git_home),
+            "gluon": LockedActivation("gluon", "gluon", tuple(GLUON_COMMANDS), "", self.gluon_home),
+        }.get(tool)
+
+    def observe_locked(self, tool: str) -> LockedObservation | None:
+        activation = self.locked_activation(tool)
+        if activation is None:
+            return None
+        runnable = all(os.access(self.dest / name, os.X_OK) for name in activation.launchers)
+        kept = "usable" if runnable else "missing"
+        triple = self.buildlib_triple()
+        record = self.buildlib_record(activation.lock_tool, triple) if triple else ""
+        if not record:
+            where = triple or f"{self.os_name}/{self.arch}"
+            return LockedObservation(tool, kept, f"tools.lock.json has no {activation.lock_tool} asset for {where}")
+        try:
+            lock = buildlib.tools.load_lock(self.buildlib_lock_path())
+        except buildlib.locks.LockError as error:
+            return LockedObservation(tool, kept, f"invalid tools.lock.json: {error}", record)
+        try:
+            bindir: Path | None = Path(buildlib.tools.cached(lock, activation.lock_tool, self.buildlib_cache, target=triple))
+        except buildlib.tools.ToolError:
+            bindir = None
+        if bindir is not None and self._state_text(activation.state) == record and all(
+                (self.dest / name).is_symlink() and os.readlink(self.dest / name) == want
+                for name, want in activation.targets(bindir).items()) and (
+                activation.home is None or (activation.home / "current").is_symlink()
+                and os.readlink(activation.home / "current") == str(self.buildlib_payload(bindir))):
+            return LockedObservation(tool, "current", f"{tool} {record[:12]} is current", record, bindir)
+        if runnable:
+            detail = f"keeps the installed {tool}; the locked {record[:12]} is not selected yet"
+        else:
+            detail = "missing " + ", ".join(name for name in activation.launchers if not os.access(self.dest / name, os.X_OK))
+        return LockedObservation(tool, kept, detail, record, bindir)
+
+    def buildlib_bins(self, tool: str) -> tuple[Path, str] | None:
+        """Install the locked release behind sync tool `tool` through buildlib; return (bin dir, record)."""
+        activation = self.locked_activation(tool)
+        assert activation is not None, tool
+        lock_tool = activation.lock_tool
         triple = self.buildlib_triple()
         if not triple:
             self.skip(tool, f"no buildlib target for {self.os_name}/{self.arch}")
-        record = self.buildlib_record(tool, triple)
+        record = self.buildlib_record(lock_tool, triple)
         if not record:
-            self.skip(tool, f"tools.lock.json has no {tool} asset for {triple}")
+            self.skip(tool, f"tools.lock.json has no {lock_tool} asset for {triple}")
         try:
             lock = buildlib.tools.load_lock(self.buildlib_lock_path())
-            bindir = Path(buildlib.tools.install(lock, tool, self.buildlib_cache, target=triple))
+            bindir = Path(buildlib.tools.install(lock, lock_tool, self.buildlib_cache, target=triple))
         except Exception as exc:
             reason = str(exc) or type(exc).__name__
-            if self.installed(probe):
-                self.warn(f"Warning: keeping installed {tool} ({reason}; will retry next run)")
+            observed = self.observe_locked(tool)
+            if observed is not None and observed.state != "missing":
+                self.warn(f"Warning: keeping installed {lock_tool} ({reason}; will retry next run)")
                 return None
-            self.skip(tool, f"buildlib install failed: {reason}")
+            self.skip(lock_tool, f"buildlib install failed: {reason}")
         return bindir, record
 
     @staticmethod
     def buildlib_payload(bindir: Path) -> Path:
         return bindir.parent if bindir.name == "bin" else bindir
 
-    def install_buildlib_command(self, tool: str, command: str, state: str) -> None:
-        got = self.buildlib_bins(tool, command)
+    def install_buildlib_command(self, tool: str) -> None:
+        got = self.buildlib_bins(tool)
         if got is None:
             return
+        activation = self.locked_activation(tool)
+        assert activation is not None, tool
+        command, state = activation.launchers[0], activation.state
         bindir, record = got
         payload = self.buildlib_payload(bindir)
         target = bindir / command
         launcher = self.dest / command
-        if self._state_text(state) == record and launcher.is_symlink() \
-                and os.readlink(launcher) == str(target) and target.is_file():
+        observed = self.observe_locked(tool)
+        if observed is not None and observed.state == "current" and target.is_file():
             self.own_dir(payload)
             self.own_file(launcher)
             self.own_file(self.state / state)
@@ -771,20 +851,21 @@ class Installer:
         self.changed = True
         self.ok(f"Installed {launcher}")
 
-    def install_buildlib_bundle(self, tool: str, home: Path, commands: list[str], state: str, *,
-                                ok_message: str = "", install_message: str = "",
+    def install_buildlib_bundle(self, tool: str, *, ok_message: str = "", install_message: str = "",
                                 on_current: Callable[[], object] | None = None) -> None:
-        got = self.buildlib_bins(tool, commands[0])
+        got = self.buildlib_bins(tool)
         if got is None:
             return
+        activation = self.locked_activation(tool)
+        assert activation is not None and activation.home is not None, tool
+        home, commands, state = activation.home, activation.launchers, activation.state
         bindir, record = got
         payload = self.buildlib_payload(bindir)
-        programs = bindir.relative_to(payload)
         if not all((bindir / command).exists() or (bindir / command).is_symlink()
                    for command in commands):
             self.skip(tool, f"the buildlib payload is missing the {tool} bundle")
         current = home / "current"
-        wants = {command: str(current / programs / command) for command in commands}
+        wants = activation.targets(bindir)
         for command in commands:
             launcher = self.dest / command
             if launcher.exists() or launcher.is_symlink():
@@ -792,11 +873,8 @@ class Installer:
                 if not have.startswith(str(current) + os.sep) \
                         and not have.startswith(str(home / "releases") + os.sep):
                     self.skip(tool, f"{launcher} is not a dl-managed symlink")
-        if self._state_text(state) == record and current.is_symlink() \
-                and os.readlink(current) == str(payload) \
-                and all((self.dest / command).is_symlink()
-                        and os.readlink(self.dest / command) == wants[command]
-                        for command in commands):
+        observed = self.observe_locked(tool)
+        if observed is not None and observed.state == "current":
             self.own_dir(payload)
             self.own_file(current)
             self.own_file(self.state / state)
@@ -1017,12 +1095,12 @@ class Installer:
         self.install_binary("zzz", staged, record)
 
     def install_fd_or_rg(self, prog: str) -> None:
-        self.install_buildlib_command(prog, prog, prog)
+        self.install_buildlib_command(prog)
 
     def install_mold(self) -> None:
         if (self.os_name, self.arch) not in (("linux", "x86_64"), ("linux", "aarch64")):
             self.skip("mold", "only x86_64 and aarch64 Linux are published")
-        self.install_buildlib_command("mold", "mold", "mold")
+        self.install_buildlib_command("mold")
         if not (self.dest / "mold").is_symlink():
             return
         ld_mold = self.dest / "ld.mold"
@@ -1033,7 +1111,7 @@ class Installer:
         self.changed = True
 
     def install_jaq(self) -> None:
-        self.install_buildlib_command("jaq", "jaq", "jaq")
+        self.install_buildlib_command("jaq")
 
     def install_cargo_llvm_cov(self) -> None:
         name = "cargo-llvm-cov"
@@ -1312,7 +1390,7 @@ class Installer:
         triple = self.buildlib_triple()
         if not triple:
             self.skip("python3", f"no python-build release for {self.os_name}/{self.arch}")
-        got = self.buildlib_bins("cpython", "python3")
+        got = self.buildlib_bins("python3")
         if got is None:
             return
         bindir, record = got
@@ -1323,9 +1401,8 @@ class Installer:
         if self.run([str(interpreter), "-c", PYTHON_SMOKE], capture=True).returncode:
             self.skip("python3", "the cpython interpreter failed its sqlite3/ssl/subprocess smoke test (built for a newer OS?)")
         links = {name: str(interpreter) for name in ("python3", "python3.15")}
-        if self._state_text("python3") == record \
-                and all((self.dest / name).is_symlink() and os.readlink(self.dest / name) == links[name]
-                        for name in links):
+        observed = self.observe_locked("python3")
+        if observed is not None and observed.state == "current":
             self.own_dir(payload)
             for name in links:
                 self.own_file(self.dest / name)
@@ -2791,8 +2868,7 @@ class Installer:
 
     def install_git(self) -> None:
         self.install_buildlib_bundle(
-            "git", self.git_home, GIT_COMMANDS, "git",
-            ok_message="git is current", install_message=f"Installed {self.dest}/git")
+            "git", ok_message="git is current", install_message=f"Installed {self.dest}/git")
         self.retire_flat_git()
 
     def install_ssh(self) -> None:
@@ -3094,8 +3170,7 @@ class Installer:
 
     def install_gluon(self) -> None:
         self.install_buildlib_bundle(
-            "gluon", self.gluon_home, GLUON_COMMANDS, "gluon",
-            ok_message="gluon is current",
+            "gluon", ok_message="gluon is current",
             install_message="Installed meson, ninja, and gluon-build")
 
     def install_oxish(self) -> None:
@@ -3856,8 +3931,8 @@ class Installer:
             self.skip(tool, "disabled in harnesses.json")
         handlers = {
             "fd": lambda: self.install_fd_or_rg("fd"), "rg": lambda: self.install_fd_or_rg("rg"),
-            "ast-grep": lambda: self.install_buildlib_command("ast-grep", "ast-grep", "ast-grep"),
-            "bun": lambda: self.install_buildlib_command("bun", "bun", "bun"),
+            "ast-grep": lambda: self.install_buildlib_command("ast-grep"),
+            "bun": lambda: self.install_buildlib_command("bun"),
             "fx": self.install_fx, "dsh": self.install_dsh,
             "cmd": self.install_cmd, "pnpm": self.install_pnpm, "cf": self.install_cf,
             "agent-browser": self.install_agent_browser, "agent-desktop": self.install_agent_desktop, "pi": self.install_pi,

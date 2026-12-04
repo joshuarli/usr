@@ -21,6 +21,17 @@ class MainTests(unittest.TestCase):
         self.ctx = main.Context(root, root / "home", "darwin", "desktop", {"HOME": str(root / "home")})
         self.ctx.home.mkdir()
 
+    def test_plan_reports_a_locked_tool_that_is_not_the_locked_release(self):
+        launcher = self.ctx.home / ".local/bin/jaq"
+        launcher.parent.mkdir(parents=True)
+        launcher.write_text("#!/bin/sh\nexit 0\n")
+        launcher.chmod(0o755)
+        probe = main.installed(self.ctx, "jaq")
+        self.assertFalse(probe.current)
+        self.assertIn("keeps the installed jaq; the locked", probe.detail)
+        launcher.unlink()
+        self.assertEqual(main.installed(self.ctx, "jaq").detail, "missing jaq")
+
     def test_explicit_npm_tool_fetches_node_first_without_host_steps(self):
         dag = main.graph(self.ctx, ["cmd"], setup=False).select(["tool:cmd"])
         names = [task.name for task in dag.order()]

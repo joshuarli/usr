@@ -4,10 +4,10 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-- **State:** active: **buildlib-powered sync** (below). Slices 1 to 3 landed; slice 4 is next.
+- **State:** active: **buildlib-powered sync** (below). Slices 1 to 4 landed; slice 5 is next.
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
-- **Next slice:** buildlib-powered sync, slice 4 (one installed-tool observation for install, plan, and doctor).
+- **Next slice:** buildlib-powered sync, slice 5 (shared archive and binary-identity primitives).
 
 ## Charter
 
@@ -15,8 +15,7 @@ Each campaign follows the charter in `campaign-preflight`'s final shape. A campa
 
 ## Sequence
 
-1. Buildlib-powered sync, slice 4: one installed-tool observation for install, plan, and doctor.
-2. Buildlib-powered sync, slice 5: shared archive and binary-identity primitives.
+1. Buildlib-powered sync, slice 5: shared archive and binary-identity primitives.
 
 ## Campaign: Buildlib-powered sync
 
@@ -27,11 +26,11 @@ Each campaign follows the charter in `campaign-preflight`'s final shape. A campa
 - **Slice 1 (bootstrap):** `sync` and the Alpine provisioner run through a verbatim copy of buildlib `v0.7.0` `bootstrap/`. Deleted: `tools/sync/bootstrap.sh`, the vendored `dag.py`, the installer's wheel fetcher, and the host interpreter probe. `bootstrap/python.lock` is the only buildlib pin. Contract change: the first command on a host with an empty runner cache needs the network, including `plan`, `doctor`, and `links`.
 - **Slice 2 (musl only):** sync's runner is musl-linked, so the `uv python` fallback, the musl loader probe, and the musl-less default-tool filter were deleted. Existing `uv-python` installs stay claimed for uninstall and migration. The Alpine provisioner and `host/setup.sh` now treat a host as edge by its repositories, because edge reports `VERSION_ID=3.25.0` right after a stable release; the VM journey passes with that fix.
 - **Slice 3 (verified acquisition):** the release download shared by `zig` and `node-build` uses `buildlib.locks.fetch_input`: streamed, size and digest verified, atomically published. Zig now also enforces the locked archive size. No buildlib change was needed; `fetch_input` ships in `v0.7.0`. Measurement (2026-12-03, busy host, 5 interleaved pairs, real GitHub download into a fresh home): cold zig install peak RSS fell from 176 to 88 MB, because the 51 MB archive is no longer buffered whole; CPU time was unchanged at about 19 s (extraction and the compile smoke dominate); warm installs were unchanged at 65 MB and 4.9 s CPU; wall time stayed within network noise.
+- **Slice 4 (observation):** `Installer.observe_locked` returns one `LockedObservation` per buildlib-locked tool: target, locked record, the cached program directory from `buildlib.tools.cached` (no network), and a state of `current`, `usable` (another installation still runs; kept until the locked one installs), or `missing`, with the repair. The install paths' current check, the keep-and-retry fallback, and the plan/doctor probe in `main.installed` all read it; a `LockedActivation` table is the one place that names each tool's launchers, state record, and `current` home. Plan previously judged these tools by an executable launcher alone, so a lock bump stayed "installed" until apply; it now reports the tool to apply and doctor fails. On this Mac every locked tool observed current, and `sync plan` CPU time was unchanged within noise (5 interleaved pairs). Zig keeps its own release-tree activation and is not in the table.
 - **Coordination:** another lane runs buildlib's offline mise performance campaign. Slices 3 to 5 add buildlib APIs; land each as a small buildlib PR with a demonstrated caller, and use usr's `make bench` journeys (under that campaign's controlled environment) as the consumer workload.
 
 ### Remaining sequence and acceptance
 
-- **Slice 4:** one typed observation per locked tool answering: requested artifact and target, cached installation usable, owned executables, launchers selecting it, current or only usable, and the repair needed. `installed()`, plan, and doctor consume it. Preserve "keep the previous installation and retry" as a distinct usable-not-current state.
 - **Slice 5:** public buildlib archive member validation and extraction (keeping usr's FFmpeg duplicate-member and expansion checks and Pi's layout rules as explicit consumer restrictions) and `elf.soname()` (second caller: ffmpeg-build's `readelf` parsing). Migrate `ffmpeg_runtime.py`'s ELF and Mach-O readers to buildlib.
 - **Not planned:** shared activation or recovery machinery. Revisit only after slices 3 to 5 expose a concrete common contract.
 
