@@ -34,8 +34,9 @@ class ReplayTests(unittest.TestCase):
 
     def test_wrong_decision_fails_allow_cases(self):
         report = replay.run_check(only("guard", lambda command: f"printf '%s' '{BLOCK}'"))
-        self.assertEqual(failed(report), {f"guard/{name}" for name in (
-            "ordinary", "argument-mention", "echo-mention", "mcp-other-server", "malformed", "non-object")})
+        allowed = {case.name for case in replay.guard_cases() if case.output is replay.silent}
+        self.assertGreater(len(allowed), 10)
+        self.assertEqual(failed(report), allowed)
 
     def test_missing_notice_claim_fails(self):
         drop = 'rm -f "$XDG_STATE_HOME"/usr-disk-pressure/*/notice.json'
@@ -55,6 +56,11 @@ class ReplayTests(unittest.TestCase):
         delayed = replay.run_bench(1, 5, 1, only("guard", lambda command: f"sleep 0.25; {command}"), only=arms).arms[0]
         self.assertTrue(replay.regressions(baseline, delayed))
         self.assertFalse(replay.regressions(baseline, baseline))
+
+    def test_codex_trust_matches_hook_definitions(self):
+        self.assertEqual(replay.codex_trust_drift(), [])
+        # Codex 0.173 hooks/list reported this hash for the unchanged campaign-closeout Stop hook.
+        self.assertEqual(replay.codex_trust_hashes()["stop:0:0"], "0d0564abe1b14925cf07bc041fb4dc0ebec5a0d659f1b51b3aa91523be13e37e")
 
     def test_unaccounted_hook_command_fails_inventory(self):
         with self.assertRaises(replay.Invalid):

@@ -168,6 +168,53 @@ IN_PROCESS = {"pi": ("dotfiles/base/.pi/agent/extensions/git-execution-guard.js"
 NO_HOOKS = {"opencode", "opencode-go", "antigravity", "copilot", "fx", "muse"}
 
 
+CODEX_CONFIG = "dotfiles/base/.codex/config.toml"
+CODEX_STATE = re.compile(r'(\[hooks\.state\."[^"]*:([a-z_]+:\d+:\d+)"\]\ntrusted_hash = ")sha256:([0-9a-f]{64})(")')
+
+
+def snake(event: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", event).lower()
+
+
+def codex_trust_hashes() -> dict[str, str]:
+    """Codex's trust hash for each configured hook, keyed by `event:group:hook` (verified against Codex 0.173 hooks/list)."""
+    hooks = as_object(read_table(CODEX_CONFIG).get("hooks"), "codex hooks")
+    found = {}
+    for event, groups in hooks.items():
+        if event == "state" or not isinstance(groups, list):
+            continue
+        for g, group in enumerate(groups):
+            for i, hook in enumerate(group.get("hooks", [])):
+                normalized: dict[str, object] = {"event_name": snake(event), "hooks": [{"async": False, **hook}]}
+                if "matcher" in group:
+                    normalized["matcher"] = group["matcher"]
+                digest = hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode())
+                found[f"{snake(event)}:{g}:{i}"] = digest.hexdigest()
+    return found
+
+
+def codex_trust_drift() -> list[str]:
+    """Trusted Codex hooks whose definition changed: Codex silently skips them until re-trusted."""
+    expected = codex_trust_hashes()
+    with open(os.path.join(ROOT, CODEX_CONFIG), encoding="utf-8") as stream:
+        text = stream.read()
+    trusted = {match[2] for match in CODEX_STATE.finditer(text)}
+    drift = [f"{match[2]} trusts sha256:{match[3][:12]}, definition is sha256:{expected.get(match[2], 'missing')[:12]}"
+             for match in CODEX_STATE.finditer(text) if expected.get(match[2]) != match[3]]
+    return drift + [f"{key} has no trust entry" for key in expected if key not in trusted]
+
+
+def write_codex_trust() -> int:
+    expected = codex_trust_hashes()
+    path = os.path.join(ROOT, CODEX_CONFIG)
+    with open(path, encoding="utf-8") as stream:
+        text = stream.read()
+    updated = CODEX_STATE.sub(lambda m: m[1] + "sha256:" + expected.get(m[2], m[3]) + m[4], text)
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write(updated)
+    return sum(a != b for a, b in zip(text.splitlines(), updated.splitlines()))
+
+
 def subprocess_hooks(harness: str) -> list[Registration]:
     return hook_groups(harness, read_table(HOOK_CONFIGS[harness]).get("hooks"))
 
@@ -1013,6 +1060,9 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = ()) 
     variants: tuple[Variant, ...] = NATIVE_VARIANTS if components else ("reference",)
     try:
         rows = inventory()
+        drift = codex_trust_drift()
+        if drift:
+            raise Invalid("Codex hook trust is stale (run replay.py codex-trust --write): " + "; ".join(drift))
         for component in components:
             cut_over(component)
     except Invalid as error:
@@ -1492,6 +1542,8 @@ def main(argv: list[str] | None = None) -> int:
                                             "Ctrl-C stops the run, removes its scratch home and hub, and exits by SIGINT (130 in a shell).\n"
                                             "Nothing is saved; rerun from the start.")
     commands = parser.add_subparsers(dest="command", required=True)
+    trust = commands.add_parser("codex-trust", help="list Codex hook trust drift; --write re-trusts the checked-in hook definitions")
+    trust.add_argument("--write", action="store_true", help="rewrite stale trusted_hash entries in the Codex config")
     check = commands.add_parser("check", help="offline conformance of the reference hooks; exit 1 on any mismatch")
     target = check.add_mutually_exclusive_group(required=True)
     target.add_argument("--reference", action="store_true", help="judge the Python reference hooks")
@@ -1514,6 +1566,13 @@ def main(argv: list[str] | None = None) -> int:
     bench.add_argument("--seed", type=int, default=1, help="arm order seed (default: 1)")
     bench.add_argument("--only", default="", help="comma-separated arm names")
     options = parser.parse_args(argv)
+    if options.command == "codex-trust":
+        if options.write:
+            print(f"rewrote {write_codex_trust()} trusted_hash lines", file=sys.stderr)
+        drift = codex_trust_drift()
+        for line in drift:
+            print(line)
+        return 1 if drift else 0
     if options.command == "check":
         if options.native and not options.harness:
             parser.error("--native needs --harness")

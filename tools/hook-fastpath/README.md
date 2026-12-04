@@ -18,6 +18,16 @@ python3 -I tools/hook-fastpath/test_replay.py                # reference passes;
 
 `--reference` runs the original Python commands (`reference_command()`). `--slice COMPONENT` and `--all` first require every registration of that component to use `native_command()`, then judge each case three ways: `native` (fixture build of [usr-hook](../usr-hook/README.md) linked, zero `python3` starts unless the case sets `fallback`), `missing-binary` (the command's own Python fallback), and once `corrupt-binary` (a loud failure: nonzero exit, a diagnostic, no output or state change). The journey runs with the native binary linked.
 
+## Codex hook trust
+
+Codex 0.173 runs a configured hook only if `hooks.state` holds a `trusted_hash` matching its definition: SHA-256 of the canonical JSON of `{event_name, matcher, hooks: [{async: false, ...hook}]}`. The live `~/.codex/config.toml` is a link to `dotfiles/base/.codex/config.toml`, so changing a hook command there silently disables that hook until it is re-trusted. `check` fails on any drift. After a cut-over, run:
+
+```sh
+python3 -I tools/hook-fastpath/replay.py codex-trust --write
+```
+
+Codex's own app-server `hooks/list` confirmed the computed hashes for every hook in the config.
+
 ## harness
 
 `check --harness claude` runs the installed Claude Code CLI (`~/.local/bin/claude`) in a scratch `HOME` and `CLAUDE_CONFIG_DIR`. The config holds the production tool-call hooks from `dotfiles/base/.claude/settings.json`, with the session hooks dropped. `ANTHROPIC_BASE_URL` points Claude Code at a loopback fake Messages API, which answers with a Bash call, then a Write call, then text. No request leaves the machine, and no credentials or provider credits are used.
