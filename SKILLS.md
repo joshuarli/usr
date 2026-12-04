@@ -103,6 +103,7 @@ Repo upkeep and getting work merged.
 | `upgrade` | Explicit | Bump dependencies and pins to the newest stable versions, then run focused checks. |
 | `standardize [standard...] [path...]` | Explicit | Bring a repo or paths up to every applicable coding standard in `~/.agents/standards/`; a whole-repo run also does each standard's adoption work (tool pins, floors, stack migrations). |
 | `gardening` | Auto | Clear small mechanical chores around paused or future campaign work: green automated PRs, easy P3/P4 tickets, lint chores, and tiny simplifications. It never resumes a campaign or touches load-bearing work. |
+| `stabilize` | Auto | Repair existing defects and unreliable gates before feature or performance work resumes, including consequential campaign prerequisites. Finish at a verified repair checkpoint with explicit blockers. |
 | `docs-refresh` | Explicit | Refresh and shorten docs, replace enforceable agent prose with code or checks, and run a preregistered blinded ablation of remaining instructions. Honors a caller's narrower docs-only scope. |
 | `git-history-trim` | Auto | Audit Git storage, verify a restorable backup, and preview a measured history rewrite before asking to publish it. |
 | `scrub` | Auto | Audit a repo and its full history for private information, classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures before publication. |
