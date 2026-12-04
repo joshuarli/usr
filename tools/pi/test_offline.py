@@ -120,7 +120,7 @@ class OfflineTests(unittest.TestCase):
             p = subprocess.run([str(self.root/"bin/pi"), "--version"],
                                env=env, capture_output=True, text=True, timeout=25)
             self.assertEqual(p.returncode, 0, p.stdout+p.stderr)
-            self.assertIn("1.5.0", p.stdout)
+            self.assertIn(self.pin["version"], p.stdout)
             self.assertFalse(marker.exists(), "Pi launcher invoked npm")
 
     def test_bundled_cli_and_subagent_extension_import_without_npm(self):
@@ -132,7 +132,7 @@ class OfflineTests(unittest.TestCase):
         cli=self.root/"node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"
         p=subprocess.run([node,str(cli),"--version"],env=env,capture_output=True,text=True,timeout=25)
         self.assertEqual(p.returncode,0,p.stdout+p.stderr)
-        self.assertIn("1.5.0",p.stdout)
+        self.assertIn(self.pin["version"],p.stdout)
         if self.profile == "headless-usr":
             extension=self.root/"node_modules/pi-subagents/index.js"
             command=[node,"--input-type=module","-e"]

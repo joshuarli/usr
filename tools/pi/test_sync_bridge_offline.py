@@ -21,6 +21,7 @@ BRIDGE_LINK = ROOT / "tools/pi-subagent-bridge/node_modules"
 sys.path.insert(0, str(ROOT / "tools/sync"))
 from installer import NODEJS_VERSION  # noqa: E402
 from harnesses import bridge_enabled, read_switches  # noqa: E402
+from pi_offline import PACKAGES  # noqa: E402
 
 
 def node_release_matches(version: str) -> bool:
@@ -187,7 +188,7 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                                       cwd=base, env=env,
                                       capture_output=True, text=True, timeout=30)
                 self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-                self.assertIn("1.5.0", proc.stdout)
+                self.assertIn(PACKAGES["@earendil-works/pi-coding-agent"], proc.stdout)
                 for subcommand in ("update", "install"):
                     refused = subprocess.run([str(pi), subcommand, "npm:bad@latest"],
                                              cwd=base, env=env, capture_output=True,

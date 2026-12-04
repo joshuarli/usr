@@ -51,7 +51,7 @@ Parents with native-only delegation use their prescribed native agents and check
 
 ## Setup
 
-Installation and MCP registration follow [`harnesses.json`](../../harnesses.json). `sh sync` installs Node.js and the enabled tools. When Pi is enabled, its 1.5.0 CLI/SDK plus the pinned subagents dependency comes **exclusively from the pinned, SHA-256-verified `pi-build` release archive** named in `tools/pi/runtime.pin.json`. The bridge links to the same selected dependency closure (no npm install). For enabled parents, sync registers the bridge MCP for Claude and Pi, while Codex uses tracked config. OpenCode never registers it (`sh sync` removes an owned OpenCode registration instead). `sh sync bridge` reconciles MCP registrations; foreign servers are preserved.
+Installation and MCP registration follow [`harnesses.json`](../../harnesses.json). `sh sync` installs Node.js and the enabled tools. When Pi is enabled, its 1.8.0 CLI/SDK plus the pinned subagents dependency comes **exclusively from the pinned, SHA-256-verified `pi-build` release archive** named in `tools/pi/runtime.pin.json`. The bridge links to the same selected dependency closure (no npm install). For enabled parents, sync registers the bridge MCP for Claude and Pi, while Codex uses tracked config. OpenCode never registers it (`sh sync` removes an owned OpenCode registration instead). `sh sync bridge` reconciles MCP registrations; foreign servers are preserved.
 
 `sh sync plan`
 `sh sync doctor`

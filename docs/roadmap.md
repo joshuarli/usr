@@ -6,14 +6,11 @@ This is the single plan for this repository: all current and future work, and th
 
 - **Pi API credits (2026-12-04):** `pi-codex-api` is implemented and reviewed with
   Sol 6.2 / medium for the parent and native worker, private credential-pipe
-  delivery, and offline fixtures against Pi 1.8.0. Activation is pending the
-  three-target runtime release in `pi-build` on `work/pi-codex-api`
-  (`e739065b3e6a8978495829ece7a042ef6dcd7b75`). Its roadmap records the remaining
-  native lock, candidate, publication, and independent-download gates. The
-  `usr` pin remains 1.5.0; the new helper refuses it before unlocking vault.
-  Resume with authenticated GitHub Actions access, then update the pin, package
-  version surfaces, runtime fixture registration, and applicable offline
-  installer probes together. The shared bridge stays disabled.
+  delivery, and offline fixtures against Pi 1.8.0. The `usr` pin now names
+  `pi-build` `release-headless-usr-8db13c1f71cb383aa61d5aa41543225e098913b7`
+  (Pi 1.8.0; provenance `26bedec1…`; all `SHA256SUMS` entries matched on
+  independent download). Activation on a host is `sh sync tools pi`. Rollback is
+  a revert of the pin commit. The shared bridge stays disabled.
 - **State:** active: **buildlib-powered sync** (below). Slices 1 to 4 landed; slice 5 is in progress (see its record).
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.

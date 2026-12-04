@@ -15,7 +15,7 @@ SCRIPT = REPO / "tools/sync/claude-worker.py"
 OFFLINE = REPO / "tools/sync/pi_offline.py"
 RELEASE = REPO / "tools/sync/pi_release.py"
 PACKAGES = {
-    "@earendil-works/pi-coding-agent": "1.5.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
     "pi-subagents": "0.87.0",
     "pi-muse-subscription": "0.1.0",
 }
