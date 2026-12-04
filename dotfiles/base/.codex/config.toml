@@ -323,7 +323,7 @@ matcher = "Edit|Write|apply_patch"
 
 [[hooks.PostToolUse.hooks]]
 type = "command"
-command = 'h="$HOME/.local/bin/usr-hook"; if [ -x "$h" ]; then "$h" standards; s=$?; case $s in 126|127) ;; *) exit "$s" ;; esac; fi; exec python3 -I -S "$HOME/.local/bin/standards" hook'
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" standards; exec python3 -I -S "$HOME/.local/bin/standards" hook'
 timeout = 5
 
 [[hooks.Stop]]
@@ -355,13 +355,13 @@ trusted_hash = "sha256:e13431ec5620453e249bcf29e1026309402021a340655e7faac513672
 trusted_hash = "sha256:dfbf6ca696f412402ee1feba7135806b8f341cacc6eb3760e6a19172c6495ed1"
 
 [hooks.state."/Users/josh/.codex/config.toml:post_tool_use:1:0"]
-trusted_hash = "sha256:9e356b83f1200356892231eedaaf31b3dda3a7666b7cd22f16f4929e4aa1239c"
+trusted_hash = "sha256:8e81aa5134e3d71488f75ca170217c3b5c84e8cdd18b1faebfa67ef9edee3b22"
 
 [hooks.state."/home/josh/.codex/config.toml:post_tool_use:0:0"]
 trusted_hash = "sha256:e13431ec5620453e249bcf29e1026309402021a340655e7faac51367244c4158"
 
 [hooks.state."/home/josh/.codex/config.toml:post_tool_use:1:0"]
-trusted_hash = "sha256:9e356b83f1200356892231eedaaf31b3dda3a7666b7cd22f16f4929e4aa1239c"
+trusted_hash = "sha256:8e81aa5134e3d71488f75ca170217c3b5c84e8cdd18b1faebfa67ef9edee3b22"
 
 [hooks.state."/home/josh/.codex/config.toml:session_start:0:0"]
 trusted_hash = "sha256:4aeeadc7be8a7a6004290c2fd1a324665b307ca52cb3aa034c47d75b7aa985a8"

@@ -100,13 +100,6 @@ def native_command(component: str, event: str) -> str:
     return f'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" {args}; exec {reference_command(component, event)}'
 
 
-def fork_check_command(component: str, event: str) -> str:
-    """The TFP-1 command, which forked usr-hook to fall back on 126/127; recognized so old configs can be rewritten."""
-    args = f"mail {event}" if component == "mail" else component
-    return (f'h="$HOME/.local/bin/usr-hook"; if [ -x "$h" ]; then "$h" {args}; s=$?; '
-            f'case $s in 126|127) ;; *) exit "$s" ;; esac; fi; exec {reference_command(component, event)}')
-
-
 SESSION_HOOKS = {
     "worktree-create", "worktree-remove",
     'python3 -I -S "$HOME/.local/bin/agent-instructions.py" claude',
