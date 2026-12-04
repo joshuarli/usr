@@ -58,6 +58,7 @@ Setup: vault set CODEX_API_KEY
 Requires an API organization eligible for Codex API-key usage. The monthly API
 credits benefit from ChatGPT subscriptions excludes Codex. Canceling that
 benefit forfeits its unused promotional credits; ordinary API billing is separate.
+Use pi-codex-api with this vault key for direct Responses API coding jobs.
 
 Examples:
   codex-api 'Review and fix the failing tests'
@@ -378,6 +379,7 @@ def failure_message(value: object) -> str:
                     "OpenAI rejected this organization for Codex API-key usage "
                     "(codex_byok_restricted_by_api_credit_promo).\n"
                     "The monthly API credits benefit from ChatGPT subscriptions excludes Codex.\n"
+                    "Use pi-codex-api with this key for coding jobs on the ordinary Responses API.\n"
                     "Use normal ChatGPT-signed-in Codex, or a key from an eligible API organization "
                     "that is not enrolled in the benefit.\n"
                     "Canceling the benefit forfeits its unused promotional credits. Details: "

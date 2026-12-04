@@ -6,7 +6,9 @@ import hashlib
 import io
 import json
 import os
+import selectors
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -295,6 +297,81 @@ class DesktopChecks(unittest.TestCase):
         self.assertNotIn("player reports version", self.names("ffmpeg ghostty"))
         self.assertNotIn("player shared libraries resolve", self.names("ffmpeg ghostty"))
         self.assertLessEqual({"player reports version", "player shared libraries resolve"}, self.names("ffmpeg player"))
+
+
+class BuildVersionCommands(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = scratch()
+        self.addCleanup(shutil.rmtree, self.directory)
+        self.build = self.directory / "build"
+        self.build.mkdir()
+        self.bin = self.directory / "bin"
+        self.bin.mkdir()
+        self.home = self.directory / "home"
+        self.home.mkdir()
+        self.env = {**os.environ, "HOME": str(self.home), "TMPDIR": str(self.directory),
+                    "PATH": f"{self.bin}:{os.environ.get('PATH', '/usr/bin:/bin')}"}
+        self.stub("apk", "printf '%s\\n' x86_64\n")
+
+    def stub(self, name: str, body: str) -> None:
+        path = self.bin / name
+        path.write_text("#!/bin/sh\n" + body)
+        path.chmod(0o755)
+
+    def run_version(self, name: str) -> subprocess.CompletedProcess[str]:
+        script = self.build / f"{name}.sh"
+        shutil.copy(ROOT / "host" / "alpine" / "build" / script.name, script)
+        return subprocess.run(["sh", str(script), "--version"], env=self.env, text=True, capture_output=True)
+
+    def test_release_feed_failure_does_not_return_partial_tag(self) -> None:
+        for name, tag in (("ghostty", "release-abc"), ("helium", "helium-123")):
+            with self.subTest(name=name):
+                feed = f'<entry>\n<updated>2026-01-01</updated>\n<link href="https://example/releases/tag/{tag}"\n</entry>\n'
+                self.stub("curl", f"cat <<'EOF'\n{feed}EOF\nexit 7\n")
+                result = self.run_version(name)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertNotIn(tag, result.stdout)
+                self.stub("curl", f"cat <<'EOF'\n{feed}EOF\n")
+                result = self.run_version(name)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), tag)
+
+    def test_dwl_version_requires_all_build_inputs(self) -> None:
+        config = self.directory / "config"
+        config.mkdir()
+        (config / "dwl.h").write_text("configuration\n")
+        missing = self.run_version("dwl")
+        self.assertNotEqual(missing.returncode, 0, missing.stdout)
+        (config / "dwl-relative-tags.patch").write_text("patch\n")
+        result = self.run_version("dwl")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        inputs = (self.build / "dwl.sh").read_bytes() + (config / "dwl.h").read_bytes() + (config / "dwl-relative-tags.patch").read_bytes()
+        self.assertEqual(result.stdout.strip(), f"dwl 0.9-home.{hashlib.sha256(inputs).hexdigest()[:12]}")
+
+    def test_dwl_interrupt_removes_staged_inputs_and_retains_signal(self) -> None:
+        script = self.build / "dwl.sh"
+        shutil.copy(ROOT / "host/alpine/build/dwl.sh", script)
+        self.stub("cat", "printf 'ready\\n' >&2\nread held\n")
+        child = subprocess.Popen(["sh", str(script), "--version"], env=self.env, stdin=subprocess.PIPE,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+        try:
+            if child.stderr is None:
+                raise AssertionError("fixture stderr unavailable")
+            with selectors.DefaultSelector() as selector:
+                selector.register(child.stderr, selectors.EVENT_READ)
+                self.assertTrue(selector.select(timeout=5), "fixture did not reach the input read")
+            self.assertEqual(child.stderr.readline(), b"ready\n")
+            os.killpg(child.pid, signal.SIGTERM)
+            self.assertEqual(child.wait(timeout=5), -signal.SIGTERM)
+            self.assertEqual(list(self.directory.glob("tmp.*")), [])
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+            if child.stdin is not None:
+                child.stdin.close()
+            if child.stderr is not None:
+                child.stderr.close()
 
 
 class EdgeRepositories(unittest.TestCase):

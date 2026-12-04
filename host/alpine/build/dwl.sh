@@ -3,7 +3,17 @@ set -eu
 cd "$(dirname "$0")/.."
 version=0.9
 sha=9ba8eed891e096aa4420aa84055e8fc89f7bc85712dc168a6a62238908dd2ff7
-build_id=$(cat build/dwl.sh config/dwl.h config/dwl-relative-tags.patch | sha256sum | cut -c1-12)
+build_inputs=$(mktemp)
+trap 'rm -f "$build_inputs"' 0
+trap 'rm -f "$build_inputs" || :; trap - HUP; kill -s HUP "$$"' HUP
+trap 'rm -f "$build_inputs" || :; trap - INT; kill -s INT "$$"' INT
+trap 'rm -f "$build_inputs" || :; trap - TERM; kill -s TERM "$$"' TERM
+trap 'rm -f "$build_inputs" || :; trap - QUIT; kill -s QUIT "$$"' QUIT
+cat build/dwl.sh config/dwl.h config/dwl-relative-tags.patch > "$build_inputs"
+digest=$(sha256sum < "$build_inputs")
+build_id=$(printf '%s\n' "$digest" | cut -c1-12)
+rm -f "$build_inputs"
+trap - 0 HUP INT TERM QUIT
 build_version=$version-home.$build_id
 target=/usr/local/bin/dwl
 

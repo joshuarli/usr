@@ -27,6 +27,16 @@ The first-party bridge, harness configuration, the consumer pin, installation an
 
 **Scope:** unrelated `usr` tools may still install or update themselves with npm. This guarantee is about the Pi executable, SDK, bridge dependencies, and Pi extension setup, not every tool in full `sh sync`.
 
+## API-credit batch jobs
+
+[`pi-codex-api`](agent-setup.md#pi-codex-api-direct-api-credit-runs) uses the pinned
+SDK with a private invocation profile and `CODEX_API_KEY` from vault. It selects
+OpenAI's ordinary Responses API, fixes the parent and native worker to
+`gpt-6.2-sol` at medium, and rejects Astra and alternate billing routes. The
+normal managed Pi profile and saved credentials are unchanged. The helper
+requires the verified Pi 1.8.0 release; it fails before reading vault when the
+installed runtime is older, missing, or modified.
+
 ## Retired Intercom companion installs
 
 Earlier releases pinned Claude, Codex and OpenCode Intercom adapters beside the Pi
@@ -53,7 +63,7 @@ Pi parent session defaults are authored in [`tools/policy/templates/pi-settings.
 
 Run `sh sync plan`, `sh sync`, and `sh sync doctor` from the `usr` checkout. The default tool set includes Node.js and the harnesses enabled in [`harnesses.json`](../harnesses.json); Command Code is currently disabled. The bridge uses the SHA-256-verified local Pi runtime. When the bridge is enabled, its MCP entry is registered for Claude and Pi, and Codex uses its tracked MCP entry; when disabled, sync removes owned bridge registrations and the generated Codex config omits the bridge. The `mail-mcp` task registers the `agent-mail` MCP server for Claude (`~/.claude.json`) and Pi (`~/.pi/agent/mcp.json`); Codex and OpenCode read their tracked entries, and the tracked Claude hooks call `agent-mail hook` ([details](mail.md#harness-registration)). OpenCode never registers the bridge (see `orchestrate`); sync removes an owned OpenCode registration. Sync migrates recognized legacy `usr-opencode-worker` registrations on the Claude and Pi paths without disturbing unrelated MCP connections.
 
-Pi authenticates only to OpenCode Go using the existing OpenCode login. `sh sync` seeds this automatically: the `pi-auth` task ensures `~/.pi/agent/auth.json` carries the `opencode-go` entry below. Tokens are never copied or stored — the key is a runtime command — and existing entries (a user-customised `opencode-go` or other providers such as Devin) are preserved. `sh sync uninstall` leaves the credential file untouched. In the **untracked and private** `~/.pi/agent/auth.json`:
+The normal managed Pi profile authenticates to OpenCode Go using the existing OpenCode login. `sh sync` seeds this automatically: the `pi-auth` task ensures `~/.pi/agent/auth.json` carries the `opencode-go` entry below. Tokens are never copied or stored — the key is a runtime command — and existing entries (a user-customised `opencode-go` or other providers such as Devin) are preserved. `sh sync uninstall` leaves the credential file untouched. In the **untracked and private** `~/.pi/agent/auth.json`:
 
 ```json
 {

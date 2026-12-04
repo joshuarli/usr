@@ -228,7 +228,8 @@ explicitly excludes Codex. An enrolled organization can be rejected with
 `codex_byok_restricted_by_api_credit_promo`; adding a different project key in
 that organization does not change its enrollment. Use regular ChatGPT sign-in
 for subscription-funded Codex, or an eligible organization with separate API
-billing for this launcher. The launcher explains this rejection once and retains
+billing for this launcher. To spend the grant on coding work, use
+[`pi-codex-api`](#pi-codex-api-direct-api-credit-runs) below. The launcher explains this rejection once and retains
 the complete error events in its raw log.
 
 Canceling the benefit is a billing decision, not a launcher repair: according to
@@ -298,6 +299,73 @@ Local fixtures use a dummy vault and Codex. An additional check with the officia
 0.173.0 binary and a local dummy Responses server verified API-key precedence,
 unchanged saved authentication, native Astra denial, and hook failure blocking.
 Neither check proves API key validity, model access, or live billing.
+
+### pi-codex-api: direct API-credit runs
+
+`pi-codex-api` runs a Pi SDK coding job on OpenAI's ordinary Responses API. It
+uses the same `CODEX_API_KEY` vault entry as `codex-api`, but this API route is
+covered by the [ChatGPT subscription API-credit benefit](https://developers.openai.com/api/docs/guides/chatgpt-api-credits).
+The key must belong to the organization linked to the benefit. A ChatGPT login,
+including Devin's [ChatGPT connection](https://docs.devin.ai/admin/billing/chatgpt),
+uses the subscription's Codex allowance rather than the API grant.
+
+```sh
+vault set CODEX_API_KEY
+pi-codex-api 'Review and fix the failing tests'
+pi-codex-api
+```
+
+The bare invocation opens `$EDITOR`; an argument supplies the prompt directly.
+The Git worktree must be clean. The launcher requires Python 3.11+, Node, Git,
+vault, and the verified Pi 1.8.0 runtime installed by `sh sync tools pi`. It checks
+the installed generation's complete inventory against its release receipt and
+performs an offline SDK/policy preflight before unlocking vault. It never
+installs packages or accepts a mutable runtime selector.
+
+The parent and native workers use `openai/gpt-6.2-sol` at `medium` effort. This
+initial profile fixes both settings and rejects `--model` and `--effort`.
+Use `--` before literal dash-prefixed prompt words, such as
+`pi-codex-api -- 'Explain --help'`.
+Delegation uses one native `pi-codex-api-worker` role, runs in the foreground,
+and cannot spawn grandchildren. Required child extensions, a strict model
+scope, a capability ceiling, and request checks enforce the same provider,
+model, effort, and `https://api.openai.com/v1/responses` endpoint. Astra, custom
+roles, model overrides, remote runners, and background workflows are rejected
+before child requests.
+
+Every invocation gets private settings and session storage. Saved Pi credentials,
+custom provider catalogs, project settings, user extensions, and MCP servers
+cannot choose a different billing route. The launcher strips inherited OpenAI,
+Codex, Pi and Node preload variables, then passes the vault key through an
+anonymous pipe that the SDK reads and closes before loading tools. The SDK uses
+a nonsecret placeholder for credential discovery and adds the real key only to
+validated OpenAI requests. Tool environments contain no vault key. It requires
+an API key with the `sk-` prefix so a ChatGPT OAuth token cannot silently select
+the subscription route. Project instructions and
+standard skills remain available. Temporary session state is removed at exit;
+normal Pi and Codex login files remain unchanged.
+
+The job has ordinary shell access without an OS sandbox. The native delegation
+rules do not prevent arbitrary shell commands from starting unrelated clients,
+and they are not an account-level model or spending limit. The key remains in
+the launcher and SDK processes' memory; this is not isolation from arbitrary
+code running as the same user. Use API project permissions and budgets for
+account controls.
+
+Progress and the required final Git summary appear on stdout. The private JSONL
+log under `.work/logs/` retains SDK events and stderr records with the exact
+API key redacted. The footer reports token categories and Pi's model-cost
+estimate, including reported native worker usage. It is not a billing receipt;
+there is no `--budget` cap. Paid API funds may be used after the grant is exhausted.
+A nonzero SDK status, error event, missing final completion, malformed stream,
+or failed Git summary fails the command. Interrupts stop the owned process group,
+preserve the log and edits, remove private session state, and retain signal death.
+
+Offline verification covers the vault/editor terminal boundary, credential and
+prompt isolation, private file permissions, failure propagation and real signals.
+The actual Pi SDK fixture supplies synthetic Responses SSE for a parent/native
+worker/parent sequence and checks forbidden delegation before any worker
+request. It does not verify the API key, account entitlement, or real credit use.
 
 ### Devin free and Fusion modes
 

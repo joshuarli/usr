@@ -83,6 +83,7 @@ SPKILL = Area("`spkill` safe pkill")
 DSH = Area("DeepSeek launcher")
 CLAUDE_API = Area("Claude API launcher")
 CODEX_API = Area("Codex API launcher")
+PI_CODEX_API = Area("Pi direct OpenAI API launcher")
 CLI_STATUS = Area("CLI failure propagation")
 HARNESS_SHIMS = Area("Lean harness launchers and shell PATH")
 GHOSTTY = Area("`ghostty-fda-check`")
@@ -230,6 +231,9 @@ REGISTRY: tuple[Check, ...] = (
     Check("claude-api-shellcheck", (CLAUDE_API,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"), ("dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"), needs=("shellcheck",)),
     Check("codex-api", (CODEX_API,), py("dotfiles/codex-api-test.py"),
           ("dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.py", "tools/policy/policy.generated.json"), tmpdir=True),
+    Check("pi-codex-api", (PI_CODEX_API,), py("dotfiles/pi-codex-api-test.py"),
+          ("dotfiles/base/.local/bin/pi-codex-api", "dotfiles/pi-codex-api-test.py", "tools/pi/codex-api*.mjs",
+           "tools/sync/pi_offline.py", "tools/sync/pi_release.py", "harnesses.json"), tmpdir=True),
     Check("cli-status", (CLI_STATUS,), py("dotfiles/cli-status-test.py"),
           ("dotfiles/cli-status-test.py", "dotfiles/base/.local/bin/ecount", "dotfiles/base/.local/bin/encode",
            "dotfiles/base/.local/bin/stream", "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/git-bench",

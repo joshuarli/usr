@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Run one Pi SDK job on the direct OpenAI API using a temporary vault key."""
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import re
+import selectors
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from types import FrameType
+from typing import TypeGuard
+
+
+ROOT = Path(__file__).resolve().parents[4]
+MODEL = "gpt-6.2-sol"
+EFFORT = "medium"
+MAX_LINE = 16 * 1024 * 1024
+
+
+def event_object(value: object) -> TypeGuard[dict[str, object]]:
+    return isinstance(value, dict) and all(isinstance(key, str) for key in value)
+
+
+class Interrupted(BaseException):
+    def __init__(self, signum: int):
+        self.signum = signum
+
+
+def interrupt(signum: int, _frame: FrameType | None) -> None:
+    signal.signal(signum, signal.SIG_DFL)
+    raise Interrupted(signum)
+
+
+def parser() -> argparse.ArgumentParser:
+    cli = argparse.ArgumentParser(
+        prog="pi-codex-api", allow_abbrev=False,
+        description="Run a Pi coding job using CODEX_API_KEY from vault on the OpenAI Responses API.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""With no prompt, opens $EDITOR (which may include arguments).
+Requires Python 3.11+, node, git, vault, usr's verified Pi 1.8.0 runtime,
+and a clean Git working tree. Install the pinned runtime with sh sync tools pi.
+
+Setup and examples:
+  vault set CODEX_API_KEY
+  pi-codex-api 'Review and fix the failing tests'
+  pi-codex-api -- 'Explain why --help is not a prompt option here'
+  pi-codex-api
+
+Uses openai/gpt-6.2-sol with medium reasoning for the parent and native workers.
+This profile fixes both settings; --model and --effort overrides are rejected.
+Use -- to end option parsing when the prompt contains literal option words.
+Native delegation is limited to a foreground Sol worker with no grandchildren.
+Astra, alternate providers, custom worker roles, and background jobs are denied.
+
+The key must belong to the API organization linked to your ChatGPT API-credit
+benefit. Direct Responses API usage can consume that grant; Codex API-key usage
+cannot. This launcher uses Pi, not the Codex service or ChatGPT login. It reuses
+the CODEX_API_KEY vault entry; an inherited key or saved login cannot select auth.
+The vault key travels over a private pipe and stays out of tool environments.
+
+Runs without an OS sandbox, like claude-api. Reads project instructions and
+standard skills, but starts with private settings and no ambient extensions,
+MCP servers, custom providers, or package installation. Native spawn restrictions
+are not an account spending limit or a sandbox for arbitrary shell commands.
+
+Environment: EDITOR, PATH, HOME, and absolute XDG_DATA_HOME select local tools
+and the installed Pi runtime. An absolute USR_PI_RUNTIME_PIN selects a reviewed
+release pin, as in sync. The runtime is verified before unlocking vault; there
+is no automatic install. Inherited OpenAI/Codex credentials, provider settings,
+Pi profile/subagent variables, and Node preload options are ignored.
+
+Streams messages and tool progress. Keeps a private JSONL log in .work/logs/
+(directory 0700, file 0600) and reports usage and Pi's estimated model cost.
+The log and any edits survive failure; temporary auth/session state is removed.
+The estimate is not an invoice. There is no dollar cap or --budget option;
+requests can use paid API funds once credits run out. Check API billing.
+
+Ctrl-C/TERM stops the owned process group and preserves the partial log and edits.
+A second signal exits immediately. Each rerun starts a new job; inspect edits first.
+Exit: 0 completed; 1 runtime/protocol failure; 2 invalid options or prompt/editor
+failure; otherwise the SDK process status. Interrupts retain signal death
+(130/143 in a shell).
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+""",
+    )
+    cli.add_argument("prompt", nargs="*",
+                     help="prompt words; use -- before literal dash-prefixed words")
+    return cli
+
+
+def capture(argv: list[str]) -> str:
+    result = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, check=False)
+    if result.returncode < 0:
+        raise Interrupted(-result.returncode)
+    if result.returncode:
+        raise RuntimeError(f"{shlex.join(argv)} failed (exit {result.returncode})")
+    return result.stdout
+
+
+def foreground(argv: list[str], env: dict[str, str] | None = None,
+               capture_stdout: bool = False) -> bytes:
+    # vault unlock and the editor retain the controlling terminal.
+    child = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE if capture_stdout else None)
+    try:
+        output, _ = child.communicate()
+        rc = child.wait()
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        if child.stdout is not None:
+            child.stdout.close()
+    if rc < 0:
+        raise Interrupted(-rc)
+    if rc:
+        raise RuntimeError(f"{shlex.join(argv)} failed (exit {rc})")
+    return output or b""
+
+
+def compose_prompt(words: list[str]) -> str:
+    if words:
+        return " ".join(words)
+    editor = shlex.split(os.environ.get("EDITOR", ""))
+    if not editor:
+        raise ValueError("EDITOR is not set; set EDITOR to compose a prompt")
+    with tempfile.TemporaryDirectory(prefix="pi-codex-api-prompt-") as directory:
+        path = Path(directory) / "prompt.txt"
+        path.touch(mode=0o600)
+        try:
+            foreground([*editor, str(path)])
+        except (OSError, RuntimeError) as error:
+            raise ValueError("editor failed; no prompt was sent") from error
+        return path.read_text()
+
+
+def runtime() -> Path:
+    # Share the installer's pin, inventory, and platform validation; never install.
+    sys.path.insert(0, str(ROOT / "tools/sync"))
+    import harnesses
+    import pi_offline
+    import pi_release
+
+    if not harnesses.read_switches(ROOT)["pi"]:
+        raise RuntimeError("Pi is disabled in usr/harnesses.json")
+    pin_path = Path(os.environ.get("USR_PI_RUNTIME_PIN") or pi_release.PIN)
+    if not pin_path.is_absolute():
+        raise RuntimeError("USR_PI_RUNTIME_PIN must be absolute")
+    pin = pi_release.load_pin(pin_path)
+    if pin["version"] != "1.8.0":
+        raise RuntimeError("pi-codex-api requires the verified Pi 1.8.0 release; complete /pi-update first")
+    prefix = pi_offline.runtime_dir(Path.home())
+    if (prefix / "releases").is_symlink():
+        raise RuntimeError("refusing symlinked Pi releases directory")
+    selected = pi_release.current(prefix, pin, pi_offline.platform_key())
+    if selected is None:
+        raise RuntimeError("pinned Pi runtime is missing or modified; run sh sync tools pi")
+    return selected.resolve(strict=True)
+
+
+def environment(agent_dir: Path) -> dict[str, str]:
+    env = {name: value for name, value in os.environ.items()
+           if not name.startswith(("OPENAI_", "CODEX_", "PI_", "AZURE_OPENAI_"))
+           and name not in {"NODE_OPTIONS", "NODE_PATH"}}
+    env.update(PI_CODING_AGENT_DIR=str(agent_dir), PI_OFFLINE="1", PI_SKIP_VERSION_CHECK="1")
+    return env
+
+
+def stop_child(child: subprocess.Popen[bytes]) -> None:
+    # All Pi tools belong to this invocation's session/process group.
+    try:
+        os.killpg(child.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(child.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    child.wait()
+
+
+def check_runtime(argv: list[str], env: dict[str, str]) -> None:
+    child = subprocess.Popen([*argv, "--check"], env=env, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        try:
+            output, errors = child.communicate(timeout=30)
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError("Pi policy preflight timed out; no API job started") from error
+        if child.returncode is not None and child.returncode < 0:
+            raise Interrupted(-child.returncode)
+        if errors:
+            sys.stderr.write(errors.decode("utf-8", errors="replace"))
+        expected = {"type": "pi_api.ready", "provider": "openai", "model": MODEL, "effort": EFFORT}
+        if child.returncode or [json.loads(line) for line in output.splitlines()] != [expected]:
+            raise RuntimeError("Pi policy preflight failed; no API job started")
+    finally:
+        stop_child(child)
+        if child.stdout is not None:
+            child.stdout.close()
+        if child.stderr is not None:
+            child.stderr.close()
+
+
+def log_path(root: Path) -> Path:
+    for directory in (root / ".work", root / ".work/logs"):
+        if directory.is_symlink():
+            raise RuntimeError(f"refusing symlinked log directory: {directory}")
+        directory.mkdir(mode=0o700, exist_ok=True)
+    (root / ".work/logs").chmod(0o700)
+    exclude = Path(capture(["git", "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).strip())
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    with exclude.open("a+", encoding="utf-8") as stream:
+        stream.seek(0)
+        contents = stream.read()
+        if ".work/" not in contents.splitlines():
+            stream.write(("\n" if contents and not contents.endswith("\n") else "") + ".work/\n")
+    descriptor, name = tempfile.mkstemp(prefix=time.strftime("pi-codex-api-%Y%m%dT%H%M%S-"),
+                                        suffix=".jsonl", dir=root / ".work/logs")
+    os.close(descriptor)
+    return Path(name)
+
+
+def progress(event: dict[str, object], start: float) -> None:
+    if event["type"] == "message_end":
+        message = event.get("message")
+        if isinstance(message, dict) and message.get("role") == "assistant":
+            content = message.get("content")
+            if isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and part.get("type") == "text":
+                        text = part.get("text")
+                        if isinstance(text, str):
+                            print(text, flush=True)
+    elif event["type"] == "tool_execution_start":
+        elapsed = int(time.monotonic() - start)
+        args = json.dumps(event.get("args", {}), ensure_ascii=False)
+        print(f"> {elapsed // 60:02}:{elapsed % 60:02} {event.get('toolName', 'tool')}: {args[:240]}", flush=True)
+    elif event["type"] == "pi_api.error":
+        print(f"pi-codex-api: {event.get('message', 'SDK failure')}", file=sys.stderr, flush=True)
+
+
+def run_job(argv: list[str], env: dict[str, str], prompt: Path, log: Path,
+            key: str, start: float) -> tuple[int, dict[str, object] | None]:
+    result: dict[str, object] | None = None
+    failed = False
+    with prompt.open("rb") as source, log.open("wb") as destination:
+        key_read, key_write = os.pipe()
+        with os.fdopen(key_read, "rb") as key_source, os.fdopen(key_write, "wb") as key_sink:
+            child = subprocess.Popen(
+                argv, env={**env, "PI_CODEX_API_KEY_FD": str(key_source.fileno())},
+                stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True, bufsize=0, pass_fds=(key_source.fileno(),))
+            try:
+                key_source.close()
+                key_sink.write(key.encode("ascii"))
+                key_sink.close()
+                if child.stdout is None or child.stderr is None:
+                    raise RuntimeError("Pi output pipes are unavailable")
+                with selectors.DefaultSelector() as selector:
+                    selector.register(child.stdout, selectors.EVENT_READ, "stdout")
+                    selector.register(child.stderr, selectors.EVENT_READ, "stderr")
+                    pending = {"stdout": b"", "stderr": b""}
+                    while selector.get_map():
+                        for selected, _ in selector.select():
+                            channel = selected.data
+                            data = os.read(selected.fd, 65536)
+                            if not data:
+                                selector.unregister(selected.fileobj)
+                                if pending[channel]:
+                                    data = b"\n"
+                            pending[channel] += data
+                            if len(pending[channel]) > MAX_LINE:
+                                raise RuntimeError("Pi output line exceeds 16 MiB")
+                            while b"\n" in pending[channel]:
+                                line, pending[channel] = pending[channel].split(b"\n", 1)
+                                # Redact before writing either stream to a log or terminal.
+                                line = line.replace(key.encode(), b"[REDACTED]")
+                                if channel == "stderr":
+                                    text = line.decode("utf-8", errors="replace")
+                                    destination.write((json.dumps({"type": "pi_api.stderr", "text": text}) + "\n").encode())
+                                    print(text, file=sys.stderr, flush=True)
+                                else:
+                                    destination.write(line + b"\n")
+                                    destination.flush()
+                                    event: object = json.loads(line)
+                                    if not event_object(event) or not isinstance(event.get("type"), str):
+                                        raise RuntimeError("invalid Pi event; inspect the private log")
+                                    if result is not None:
+                                        raise RuntimeError("Pi emitted events after its final result")
+                                    progress(event, start)
+                                    failed = failed or event["type"] == "pi_api.error"
+                                    if event["type"] == "pi_api.result":
+                                        result = event
+                                destination.flush()
+                rc = child.wait()
+            finally:
+                stop_child(child)
+                if child.stdout is not None:
+                    child.stdout.close()
+                if child.stderr is not None:
+                    child.stderr.close()
+    if rc < 0:
+        raise Interrupted(-rc)
+    if rc:
+        print(f"pi-codex-api: SDK exited with status {rc}", file=sys.stderr)
+        return rc, result
+    if failed or result is None or result.get("success") is not True:
+        print("pi-codex-api: no successful final result; inspect the log", file=sys.stderr)
+        return 1, result
+    return 0, result
+
+
+def report(root: Path, log: Path, start: float, rc: int, result: dict[str, object] | None) -> int:
+    changes = ""
+    try:
+        changes = capture(["git", "-C", str(root), "status", "--short"])
+        changes += capture(["git", "-C", str(root), "diff", "--stat"])
+    except (OSError, RuntimeError) as error:
+        print(f"pi-codex-api: final Git summary failed: {error}", file=sys.stderr)
+        rc = rc or 1
+    elapsed = int(time.monotonic() - start)
+    print(f"\n---\n\n{'completed' if rc == 0 else 'failed'} | {elapsed // 60}m {elapsed % 60}s")
+    usage = result.get("usage") if result is not None else None
+    tokens = []
+    if isinstance(usage, dict):
+        for name in ("input", "output", "cacheRead", "cacheWrite"):
+            value = usage.get(name)
+            if type(value) is int and value >= 0:
+                tokens.append(f"{name}={value}")
+    print("reported tokens: " + (" ".join(tokens) if tokens else "unavailable"))
+    cost = result.get("cost") if result is not None else None
+    estimate = (f"${cost:.6f}" if isinstance(cost, (int, float)) and not isinstance(cost, bool)
+                and math.isfinite(cost) and cost >= 0 else "unavailable")
+    print(f"Pi model-cost estimate: {estimate}; actual charges: see API billing\nlog: {log}\n")
+    print(changes, end="", flush=True)
+    return rc
+
+
+def main() -> int:
+    cli = parser()
+    args = cli.parse_args()
+    os.umask(0o077)
+    try:
+        prompt = compose_prompt(args.prompt)
+        if not prompt.strip():
+            raise ValueError("no prompt entered")
+        prompt.encode("utf-8")
+    except (ValueError, UnicodeError) as error:
+        cli.error(str(error))
+    selected_runtime = runtime()
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("node is not on PATH; run sh sync tools node")
+    root = Path(capture(["git", "rev-parse", "--show-toplevel"]).strip())
+    if capture(["git", "-C", str(root), "status", "--porcelain"]):
+        raise RuntimeError("working tree is not clean; commit or stash first")
+    with tempfile.TemporaryDirectory(prefix="pi-codex-api-") as directory:
+        private = Path(directory)
+        env = environment(private)
+        argv = [node, str(ROOT / "tools/pi/codex-api.mjs"), str(selected_runtime), str(private)]
+        check_runtime(argv, env)
+        key_output = foreground(["vault", "get", "CODEX_API_KEY"], env, capture_stdout=True)
+        key = key_output.removesuffix(b"\n").decode("utf-8")
+        if len(key) > 4096 or not re.fullmatch(r"sk-[A-Za-z0-9_-]+", key):
+            raise RuntimeError("vault CODEX_API_KEY must be a nonempty sk- API key; run vault set CODEX_API_KEY")
+        prompt_file = private / "prompt.json"
+        prompt_file.write_text(json.dumps({"prompt": prompt}), encoding="utf-8")
+        log = log_path(root)
+        print(f"raw log: {log}", file=sys.stderr, flush=True)
+        start = time.monotonic()
+        rc, result = run_job(argv, env, prompt_file, log, key, start)
+    return report(root, log, start, rc, result)
+
+
+if __name__ == "__main__":
+    try:
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
+            signal.signal(sig, interrupt)
+        sys.exit(main())
+    except Interrupted as error:
+        print("pi-codex-api: interrupted; partial log and any edits kept", file=sys.stderr)
+        signal.signal(error.signum, signal.SIG_DFL)
+        os.kill(os.getpid(), error.signum)
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"pi-codex-api: {error}", file=sys.stderr)
+        sys.exit(1)

@@ -21,7 +21,8 @@ case $arch in
 esac
 
 latest_tag() {
-	curl -fsSL "$repo/releases.atom" | awk '
+	feed=$(curl -fsSL "$repo/releases.atom") || return
+	printf '%s\n' "$feed" | awk '
 		/<entry>/ { in_entry = 1; updated = ""; tag = "" }
 		in_entry && /<updated>/ {
 			updated = $0
