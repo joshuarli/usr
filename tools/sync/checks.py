@@ -82,6 +82,7 @@ PK = Area("`pk` process picker")
 SPKILL = Area("`spkill` safe pkill")
 DSH = Area("DeepSeek launcher")
 CLAUDE_API = Area("Claude API launcher")
+CODEX_API = Area("Codex API launcher")
 HARNESS_SHIMS = Area("Lean harness launchers and shell PATH")
 GHOSTTY = Area("`ghostty-fda-check`")
 CLEANUP_SESSIONS = Area("`cleanup-sessions`")
@@ -226,6 +227,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("dsh-shellcheck", (DSH,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"), ("dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"), needs=("shellcheck",)),
     Check("claude-api", (CLAUDE_API,), ("sh", "dotfiles/claude-api-test.sh"), ("dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh")),
     Check("claude-api-shellcheck", (CLAUDE_API,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"), ("dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"), needs=("shellcheck",)),
+    Check("codex-api", (CODEX_API,), py("dotfiles/codex-api-test.py"),
+          ("dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.py", "tools/policy/policy.generated.json"), tmpdir=True),
     Check("harness-lean", (HARNESS_SHIMS,), py("dotfiles/harness-lean-test.py"),
           (*HARNESS_SWITCHES, "dotfiles/base/.local/lib/harness-shims/", "dotfiles/harness-lean-test.py",
            "dotfiles/base/.config/sh/config.sh", "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/xshi/config.ini")),

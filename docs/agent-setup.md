@@ -209,6 +209,56 @@ The configured harnesses allow unrestricted actions. Claude disables sandboxing 
 
 `reset-agents` clears Claude, Codex, Muse, and OpenCode state under `$HOME`; pass one harness name to reset only that harness. It keeps dotfiles-managed files and `.credentials.json`, `auth.json`, and `mcp_credentials.json`. It rejects paths outside the resolved home and paths with symlinked components. Run it only when you intend to reset state. See its [implementation](../dotfiles/base/.local/bin/reset-agents) for supported paths.
 
+### Codex API batch runs
+
+`codex-api` is the API-credit counterpart to `claude-api`: compose one job in
+`$EDITOR`, or supply a prompt, then stream progress and keep a private JSONL log.
+It requires Python 3.11+, `codex`, `git`, and `vault` on `PATH`. Store the key once:
+
+```sh
+vault set CODEX_API_KEY
+codex-api 'Review and fix the failing tests'
+codex-api --model gpt-6.2-sol --effort high 'Simplify the parser'
+codex-api
+```
+
+It defaults to `gpt-6.2-astra` at `medium` effort and standard service tier, and
+rejects the repository's banned model families before accessing vault. Use
+Codex's `$skill-name` syntax in single-quoted prompts. The current Git worktree
+must be clean, including untracked files. Like `claude-api`, the job runs with
+approvals and sandboxing bypassed. It retains the normal Codex configuration,
+instructions, native subagents, and session locations, including a custom
+`CODEX_HOME`.
+
+The vault key reaches only the child invocation through Codex's documented
+`CODEX_API_KEY` override. The launcher privately captures `vault get` while
+preserving the caller's terminal for an uncached vault unlock, then passes the
+key in Codex's environment. It pins the built-in OpenAI provider and
+`https://api.openai.com/v1`, ignores inherited API keys, endpoint overrides and
+workload identity selectors, and selects ephemeral credential storage. It does
+not run login/logout or replace saved ChatGPT credentials. Admin-enforced
+authentication requirements still apply.
+
+Progress and the final Git status/diff summary go to stdout; diagnostics and the
+raw-log path go to stderr. Logs live in `.work/logs/` (directory 0700, files 0600),
+and `.work/` is added to Git's local exclude file. A nonzero Codex exit, malformed
+stream, or missing successful final turn produces failure. Ctrl-C/TERM stops the
+owned child process group and keeps the partial log and any edits; a rerun starts
+a new job, so inspect the worktree first.
+
+Codex reports cumulative token snapshots, not billed dollars. The launcher shows
+the last reported snapshot, including cache-write and reasoning counts when
+available; it does not sum snapshots or double-count their components. It does
+not estimate the invoice or impose a dollar cap. `--budget` is rejected. Use API
+billing for actual charges, including tools, subagents, and background work.
+
+Authentication, configuration, and event contracts were checked against the
+official [non-interactive mode](https://developers.openai.com/codex/noninteractive/),
+[authentication](https://developers.openai.com/codex/auth/), and
+[configuration reference](https://developers.openai.com/codex/config-reference/)
+documentation on December 4, 2026. Local fixtures use a dummy vault and Codex;
+they do not prove API key validity, model access, or live billing.
+
 ### Devin free and Fusion modes
 
 `make toggle-devin-free` flips `devin-free` in [`harnesses.json`](../harnesses.json), regenerates the configuration and instructions, and stages its changes. It follows the same preservation and policy-claim checks as the bridge toggle; it does not commit, sync a home, or start a session. Free mode is the committed default. After pulling, use the normal sync workflow and start a fresh Devin session.

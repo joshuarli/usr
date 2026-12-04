@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Run a Codex batch job with a vault API key and a private event log."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shlex
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from types import FrameType
+
+
+class Interrupted(BaseException):
+    def __init__(self, signum: int):
+        self.signum = signum
+
+
+def interrupt(signum: int, _frame: FrameType | None) -> None:
+    # A second signal is an immediate escape hatch during cleanup.
+    signal.signal(signum, signal.SIG_DFL)
+    raise Interrupted(signum)
+
+
+class Once(argparse.Action):
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace,
+                 values: object, option_string: str | None = None) -> None:
+        seen = vars(namespace).setdefault("_specified", set())
+        if self.dest in seen:
+            parser.error(f"{option_string} may only be given once; see codex-api --help")
+        seen.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
+def parser() -> argparse.ArgumentParser:
+    cli = argparse.ArgumentParser(
+        prog="codex-api", allow_abbrev=False,
+        description="Run Codex non-interactively using CODEX_API_KEY from vault.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""With no prompt, opens $EDITOR (which may include arguments).
+Requires codex, vault, git, Python 3.11+, and a clean Git working tree.
+Setup: vault set CODEX_API_KEY
+
+Examples:
+  codex-api 'Review and fix the failing tests'
+  codex-api --model gpt-6.2-sol --effort high 'Simplify the parser'
+  codex-api
+
+Uses the OpenAI API at standard service tier, with approvals and sandboxing
+bypassed like claude-api. Keeps your Codex configuration and saved login;
+credentials for this invocation are ephemeral. Inherited API keys, alternate
+endpoints, and workload identity settings are ignored for this invocation.
+CODEX_HOME is respected. Skill references use Codex syntax: '$skill-name'.
+
+Streams messages and tool progress; saves raw JSONL under .work/logs/ (0700,
+log files 0600). Reports Codex's token usage, not a dollar estimate or invoice.
+There is no dollar budget limit; --budget is rejected. Check API billing for
+actual charges, including tool, subagent, and background usage.
+
+Ctrl-C/TERM stops the child, keeping the partial log for diagnosis. A rerun is
+a new job; inspect any edits first. A second signal forces immediate exit.
+Exit: 0 completed; 1 wrapper/stream failure; 2 usage error; otherwise Codex's
+exit status. Interrupts retain signal death (130/143 in a shell).
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+""",
+    )
+    cli.add_argument("--model", action=Once, default="gpt-6.2-astra",
+                     help="model ID (default: %(default)s; repository model bans apply)")
+    cli.add_argument("--effort", action=Once, default="medium",
+                     choices=("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"),
+                     help="reasoning effort (default: %(default)s; model must support it)")
+    cli.add_argument("prompt", nargs=argparse.REMAINDER,
+                     help="prompt words; options precede the prompt; -- ends options")
+    return cli
+
+
+def banned_models() -> list[str]:
+    policy_path = Path(__file__).resolve().parents[4] / "tools/policy/policy.generated.json"
+    policy = json.loads(policy_path.read_text())
+    families = policy.get("bannedModels") if isinstance(policy, dict) else None
+    if not isinstance(families, list):
+        raise RuntimeError(f"invalid model policy: {policy_path}")
+    names: list[str] = []
+    for name in families:
+        if not isinstance(name, str):
+            raise RuntimeError(f"invalid model policy: {policy_path}")
+        names.append(name)
+    return names
+
+
+def capture(argv: list[str]) -> str:
+    result = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, check=False)
+    if result.returncode:
+        raise RuntimeError(f"{shlex.join(argv)} failed (exit {result.returncode})")
+    return result.stdout
+
+
+def foreground(argv: list[str], env: dict[str, str] | None = None,
+               capture_stdout: bool = False) -> tuple[int, bytes]:
+    # Keep the controlling terminal for vault unlock and the prompt editor.
+    child = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE if capture_stdout else None)
+    try:
+        output, _ = child.communicate()
+        return child.wait(), output or b""
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        if child.stdout is not None:
+            child.stdout.close()
+
+
+def compose_prompt(words: list[str]) -> str:
+    if words[:1] == ["--"]:
+        words = words[1:]
+    if words:
+        return " ".join(words)
+    editor = shlex.split(os.environ.get("EDITOR", ""))
+    if not editor:
+        raise ValueError("EDITOR is not set; set EDITOR to compose a prompt")
+    with tempfile.TemporaryDirectory(prefix="codex-api-prompt-") as directory:
+        path = Path(directory) / "prompt.txt"
+        path.touch(mode=0o600)
+        rc, _ = foreground([*editor, str(path)])
+        if rc:
+            raise ValueError("editor failed; no prompt was sent")
+        return path.read_text()
+
+
+def log_path(root: Path) -> Path:
+    for directory in (root / ".work", root / ".work/logs"):
+        if directory.is_symlink():
+            raise RuntimeError(f"refusing symlinked log directory: {directory}")
+        directory.mkdir(mode=0o700, exist_ok=True)
+    (root / ".work/logs").chmod(0o700)
+    exclude = Path(capture(["git", "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).strip())
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    with exclude.open("a+", encoding="utf-8") as stream:
+        stream.seek(0)
+        contents = stream.read()
+        if ".work/" not in contents.splitlines():
+            stream.write(("\n" if contents and not contents.endswith("\n") else "") + ".work/\n")
+    descriptor, name = tempfile.mkstemp(prefix=time.strftime("codex-api-%Y%m%dT%H%M%S-"),
+                                        suffix=".jsonl", dir=root / ".work/logs")
+    os.close(descriptor)
+    return Path(name)
+
+
+def api_environment() -> dict[str, str]:
+    env = os.environ.copy()
+    # exec's CODEX_API_KEY override wins over saved ChatGPT auth. Only vault
+    # supplies it; inherited workload identity must not select another mode.
+    for name in ("CODEX_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL",
+                 "OPENAI_IDENTITY_TOKEN_FILE", "OPENAI_IDENTITY_TOKEN_SOURCE",
+                 "OPENAI_FEDERATION_RULE_ID", "OPENAI_SPIFFE_AUDIENCE",
+                 "OPENAI_SPIFFE_ID", "OPENAI_WORKLOAD_IDENTITY_CONTEXT"):
+        env.pop(name, None)
+    return env
+
+
+def command(model: str, effort: str, prompt: str) -> list[str]:
+    return [
+        "codex", "--no-daemon", "exec",
+        "--json", "--color", "never", "--dangerously-bypass-approvals-and-sandbox",
+        "--model", model, "-c", "model_reasoning_effort=" + json.dumps(effort),
+        "-c", 'model_provider="openai"',
+        "-c", 'openai_base_url="https://api.openai.com/v1"',
+        "-c", 'service_tier="default"',
+        "-c", 'cli_auth_credentials_store="ephemeral"', "--", prompt,
+    ]
+
+
+def stop_child(child: subprocess.Popen[bytes]) -> None:
+    # The Codex process group belongs to this invocation, including its tools.
+    try:
+        os.killpg(child.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(child.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    child.wait()
+
+
+def progress(event: dict[str, object], start: float) -> None:
+    kind = event["type"]
+    item = event.get("item")
+    if isinstance(item, dict):
+        item_type = item.get("type")
+        if kind == "item.completed" and item_type == "agent_message":
+            print(str(item.get("text", "")), flush=True)
+        elif kind == "item.started" and item_type in ("command_execution", "mcp_tool_call", "web_search", "collab_tool_call"):
+            detail = item.get("command", item.get("tool", item.get("query", "")))
+            elapsed = int(time.monotonic() - start)
+            print(f"> {elapsed // 60:02}:{elapsed % 60:02} {item_type}: {json.dumps(detail, ensure_ascii=False)[:240]}", flush=True)
+        elif kind == "item.completed" and item_type == "file_change":
+            print(f"> file_change: {json.dumps(item.get('changes', []), ensure_ascii=False)}", flush=True)
+        elif kind == "item.completed" and (item.get("status") == "failed" or item.get("exit_code") not in (None, 0)):
+            print(f"> tool failed: {item_type} (exit {item.get('exit_code', 'unknown')})", flush=True)
+    elif kind in ("error", "turn.failed"):
+        print(f"codex-api: {json.dumps(event.get('error', event.get('message', kind)), ensure_ascii=False)}", file=sys.stderr, flush=True)
+
+
+def run_job(argv: list[str], env: dict[str, str], log: Path, start: float) -> tuple[int, object]:
+    terminal = None
+    usage = None
+    with log.open("wb") as stream:
+        child = subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, start_new_session=True)
+        try:
+            if child.stdout is None:
+                raise RuntimeError("Codex stdout is unavailable")
+            for line in child.stdout:
+                stream.write(line)
+                stream.flush()
+                try:
+                    event = json.loads(line)
+                except (ValueError, UnicodeError) as error:
+                    raise RuntimeError("invalid Codex JSONL; raw event saved in log") from error
+                if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+                    raise RuntimeError("invalid Codex event; raw event saved in log")
+                progress(event, start)
+                if event["type"] in ("turn.completed", "turn.failed", "error"):
+                    terminal = event["type"]
+                    usage = event.get("usage")
+            rc = child.wait()
+        finally:
+            stop_child(child)
+            if child.stdout is not None:
+                child.stdout.close()
+    if rc < 0:
+        raise Interrupted(-rc)
+    if rc:
+        print(f"codex-api: Codex exited with status {rc}", file=sys.stderr)
+        return rc, usage
+    if terminal != "turn.completed":
+        print("codex-api: no successful final turn event; inspect the log", file=sys.stderr)
+        return 1, usage
+    return 0, usage
+
+
+def report(root: Path, log: Path, start: float, rc: int, usage: object) -> None:
+    elapsed = int(time.monotonic() - start)
+    print(f"\n---\n\n{'completed' if rc == 0 else 'failed'} | {elapsed // 60}m {elapsed % 60}s")
+    fields = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens", "reasoning_output_tokens")
+    tokens = []
+    if isinstance(usage, dict):
+        for name in fields:
+            value = usage.get(name)
+            if type(value) is int and value >= 0:
+                tokens.append(f"{name}={value}")
+    print("reported tokens: " + (" ".join(tokens) if tokens else "unavailable"))
+    print(f"cost: not reported by Codex; see API billing\nlog: {log}\n")
+    print(capture(["git", "-C", str(root), "status", "--short"]), end="")
+    print(capture(["git", "-C", str(root), "diff", "--stat"]), end="", flush=True)
+
+
+def main() -> int:
+    cli = parser()
+    args = cli.parse_args()
+    if not args.model.strip():
+        cli.error("--model cannot be empty")
+    model_id = args.model.rsplit("/", 1)[-1].lower()
+    if any(model_id == family or model_id.startswith(family + "-") for family in banned_models()):
+        cli.error(f"prohibited model: {args.model}")
+    try:
+        prompt = compose_prompt(args.prompt)
+        if not prompt.strip():
+            raise ValueError("no prompt entered")
+    except ValueError as error:
+        cli.error(str(error))
+    if "CODEX_API_KEY" not in capture(["vault", "ls"]).splitlines():
+        raise RuntimeError("no CODEX_API_KEY in vault (vault set CODEX_API_KEY)")
+    root = Path(capture(["git", "rev-parse", "--show-toplevel"]).strip())
+    if capture(["git", "-C", str(root), "status", "--porcelain"]):
+        raise RuntimeError("working tree is not clean; commit or stash first")
+    env = api_environment()
+    # vault get appends one newline. Capture it privately before detaching Codex:
+    # vault's Linux passphrase prompt opens /dev/tty and cannot run after setsid.
+    key_rc, key_output = foreground(["vault", "get", "CODEX_API_KEY"], env, capture_stdout=True)
+    if key_rc < 0:
+        raise Interrupted(-key_rc)
+    if key_rc:
+        raise RuntimeError(f"vault get CODEX_API_KEY failed (exit {key_rc})")
+    key = key_output.removesuffix(b"\n").decode("utf-8")
+    if not key.strip() or "\x00" in key:
+        raise RuntimeError("vault contains an empty or invalid CODEX_API_KEY")
+    env["CODEX_API_KEY"] = key
+    log = log_path(root)
+    print(f"raw log: {log}", file=sys.stderr, flush=True)
+    start = time.monotonic()
+    rc, usage = run_job(command(args.model, args.effort, prompt), env, log, start)
+    report(root, log, start, rc, usage)
+    return rc
+
+
+if __name__ == "__main__":
+    try:
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
+            signal.signal(sig, interrupt)
+        sys.exit(main())
+    except Interrupted as error:
+        print("codex-api: interrupted; partial log and any edits kept", file=sys.stderr)
+        signal.signal(error.signum, signal.SIG_DFL)
+        os.kill(os.getpid(), error.signum)
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"codex-api: {error}", file=sys.stderr)
+        sys.exit(1)
