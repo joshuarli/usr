@@ -123,7 +123,8 @@ def apply_links(ctx: Context) -> None:
 
 
 def installed(ctx: Context, tool: str) -> Probe:
-    observed = Installer(ctx.home, env=ctx.env).observe_locked(tool)
+    leaf = Installer(ctx.home, env=ctx.env)
+    observed = leaf.observe_usr_hook() if tool == "usr-hook" else leaf.observe_locked(tool)
     if observed is not None:
         return Probe(observed.state == "current", observed.detail)
     names = TOOL_EXECUTABLES.get(tool, (tool,))
@@ -510,7 +511,9 @@ def main(argv: list[str]) -> int:
         return fleet_main(fleet_argv)
     if command_name == "launchers":
         for tool in argv:
-            print(tool, *TOOL_EXECUTABLES.get(tool, (tool,)))
+            names = Installer(Path.home(), env=dict(os.environ)).usr_hook_launchers() if tool == "usr-hook" \
+                else TOOL_EXECUTABLES.get(tool, (tool,))
+            print(tool, *names)
         return 0
     ctx = context()
     if ctx.link_target.resolve() != ctx.home.resolve() and command_name in {"apply", "tools", "bridge", "uninstall"}:

@@ -44,6 +44,7 @@ import ctrs_release  # noqa: E402
 import ffmpeg_runtime  # noqa: E402
 import pi_offline  # noqa: E402
 import pi_release  # noqa: E402
+import usr_hook_release  # noqa: E402
 from ctrs_release import CTRS_PIN, CTRS_TARGETS, CtrsAsset, CtrsPin, ctrs_pin_problem  # noqa: E402
 from ownership import fingerprint, manifest_path, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
@@ -317,6 +318,9 @@ class Installer:
     def current(self, message: str) -> None:
         if self.verbose:
             print(f"\033[2m· {message}\033[0m" if self.color else f"· {message}")
+
+    def note(self, message: str) -> None:
+        print(f"\033[2m· {message}\033[0m" if self.color else f"· {message}")
 
     def fetch_msg(self, message: str) -> None:
         print(f"\033[34m↓ {message}\033[0m" if self.color else f"↓ {message}")
@@ -1063,6 +1067,146 @@ class Installer:
 
     def install_jaq(self) -> None:
         self.install_buildlib_command("jaq")
+
+    def usr_hook_payload(self, record: str) -> Path:
+        return self.buildlib_cache / "usr-hook" / record
+
+    def usr_hook_problem(self, program: Path) -> str:
+        try:
+            result = subprocess.run([str(program), "--version"], capture_output=True, text=True, timeout=10,
+                                    stdin=subprocess.DEVNULL, env={"PATH": self._path, "HOME": str(self.home)})
+        except (OSError, subprocess.SubprocessError) as error:
+            return f"cannot run {program}: {type(error).__name__}: {error}"
+        if result.returncode != 0:
+            return f"{program} --version exited {result.returncode}"
+        if re.fullmatch(r"usr-hook \S+\n", result.stdout) is None:
+            return f"{program} --version printed {result.stdout[:60]!r}"
+        return ""
+
+    def observe_usr_hook(self) -> LockedObservation:
+        """What sync finds for usr-hook, without network access; a binary that cannot run is never current."""
+        launcher = self.dest / "usr-hook"
+        pin, problem = usr_hook_release.read_pin(usr_hook_release.pin_path(self.env))
+        if os.path.lexists(launcher):
+            broken = self.usr_hook_problem(launcher)
+            if broken:
+                return LockedObservation("usr-hook", "missing", f"installed usr-hook cannot run ({broken}); hooks fail until it is repaired or removed")
+        kept = "usable" if os.path.lexists(launcher) else "missing"
+        if problem:
+            return LockedObservation("usr-hook", kept, f"invalid usr-hook pin: {problem}")
+        if pin is None:
+            if self._state_text("usr-hook"):
+                return LockedObservation("usr-hook", kept, "a usr-hook release is installed but none is pinned; sync apply removes it")
+            return LockedObservation("usr-hook", "current", "no usr-hook release is pinned; hooks run the Python reference")
+        triple = self.buildlib_triple()
+        asset = pin["assets"].get(triple)
+        if asset is None:
+            return LockedObservation("usr-hook", kept, f"the usr-hook pin has no asset for {triple or f'{self.os_name}/{self.arch}'}")
+        record = asset["sha256"]
+        target = self.usr_hook_payload(record) / "usr-hook"
+        if self._state_text("usr-hook") == record and target.is_file() and launcher.is_symlink() \
+                and os.readlink(launcher) == str(target):
+            return LockedObservation("usr-hook", "current", f"usr-hook {record[:12]} is current", record, target.parent)
+        detail = (f"keeps the installed usr-hook; the pinned {record[:12]} is not selected yet" if kept == "usable"
+                  else "missing usr-hook")
+        return LockedObservation("usr-hook", kept, detail, record)
+
+    def usr_hook_launchers(self) -> tuple[str, ...]:
+        pin, _ = usr_hook_release.read_pin(usr_hook_release.pin_path(self.env))
+        return ("usr-hook",) if pin is not None else ()
+
+    def retire_usr_hook(self) -> None:
+        """Remove an earlier pinned install once the pin is gone, so hooks fall back to the reference."""
+        launcher = self.dest / "usr-hook"
+        state = self.state / "usr-hook"
+        cache = self.buildlib_cache / "usr-hook"
+        if not state.is_file() or not launcher.is_symlink() or not os.readlink(launcher).startswith(str(cache) + os.sep):
+            return
+        launcher.unlink()
+        state.unlink()
+        self.removed.update({launcher, state})
+        if cache.is_dir() and not cache.is_symlink():
+            for payload in cache.iterdir():
+                self.removed.add(payload)
+            shutil.rmtree(cache)
+        self.changed = True
+        self.ok(f"Removed {launcher}")
+
+    def usr_hook_stage(self, pin: dict[str, Any], triple: str, record: str) -> Path:
+        asset = pin["assets"][triple]
+        cache = self.buildlib_cache / "usr-hook"
+        cache.mkdir(parents=True, exist_ok=True)
+        staging = self.stage_dir(cache, ".stage.")
+        try:
+            archive = staging / asset["name"]
+            self.fetch_msg(f"Downloading {asset['name']} ({pin['tag']}) ...")
+            try:
+                self.fetch_pinned(buildlib.locks.Input(
+                    name=asset["name"], version=pin["tag"], sha256=record,
+                    urls=(usr_hook_release.release_url(pin["tag"], asset["name"]),), size=asset["size"]), archive)
+            except buildlib.locks.FetchError as error:
+                raise InstallError(f"download failed: {error}") from error
+            member = asset["name"].removesuffix(".tar.xz")
+            if self.tar_names(archive) != [member]:
+                raise InstallError(f"{asset['name']} must contain exactly {member}")
+            tree = staging / "tree"
+            tree.mkdir()
+            if not self.extract_archive(archive, tree):
+                raise InstallError(f"{asset['name']} could not be extracted")
+            program = tree / member
+            if program.is_symlink() or not program.is_file():
+                raise InstallError(f"{asset['name']} does not hold a regular file {member}")
+            program = program.replace(tree / "usr-hook")
+            program.chmod(0o755)
+            problem = self.usr_hook_problem(program)
+            if problem:
+                raise InstallError(f"the release binary does not run: {problem}")
+            final = cache / record
+            if final.is_dir() and not final.is_symlink():
+                shutil.rmtree(final)
+            elif os.path.lexists(final):
+                final.unlink()
+            os.replace(tree, final)
+            return final
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+
+    def install_usr_hook(self) -> None:
+        pin, problem = usr_hook_release.read_pin(usr_hook_release.pin_path(self.env))
+        if problem:
+            self.skip("usr-hook", problem)
+        if pin is None:
+            self.retire_usr_hook()
+            self.note("Skipping usr-hook: no release is pinned in tools/sync/usr-hook.pin.json; hooks run the Python reference")
+            return
+        triple = self.buildlib_triple()
+        if triple not in pin["assets"]:
+            self.skip("usr-hook", f"{pin['tag']} pins no asset for {triple or f'{self.os_name}/{self.arch}'}")
+        record = pin["assets"][triple]["sha256"]
+        launcher = self.dest / "usr-hook"
+        observed = self.observe_usr_hook()
+        payload = self.usr_hook_payload(record)
+        if observed.state == "current":
+            self.own_dir(payload)
+            self.own_file(launcher)
+            self.own_file(self.state / "usr-hook")
+            self.current(f"usr-hook is current ({pin['tag']})")
+            return
+        if os.path.lexists(launcher) and not launcher.is_symlink():
+            self.skip("usr-hook", f"{launcher} is not a sync-managed symlink")
+        try:
+            if not (payload / "usr-hook").is_file() or self.usr_hook_problem(payload / "usr-hook"):
+                payload = self.usr_hook_stage(pin, triple, record)
+        except InstallError as error:
+            if observed.state == "usable":
+                self.warn(f"Warning: keeping installed usr-hook ({error}; will retry next run)")
+                return
+            self.skip("usr-hook", str(error))
+        self.link_symlink(launcher, str(payload / "usr-hook"))
+        self.write_state("usr-hook", record)
+        self.own_dir(payload)
+        self.changed = True
+        self.ok(f"Installed {launcher} ({pin['tag']})")
 
     def install_cargo_llvm_cov(self) -> None:
         name = "cargo-llvm-cov"
@@ -3892,7 +4036,7 @@ class Installer:
             "opencode": self.install_opencode,
             "ghostty": self.install_ghostty_custom, "ghostty-custom": self.install_ghostty_custom,
             "play": self.install_player, "player": self.install_player,
-            "jaq": self.install_jaq, "mold": self.install_mold, "nodejs": self.install_nodejs,
+            "jaq": self.install_jaq, "usr-hook": self.install_usr_hook, "mold": self.install_mold, "nodejs": self.install_nodejs,
             "python3": self.install_python3, "uv": self.install_uv, "node-build": self.install_nodebuild, "zig": self.install_zig,
             "cargo-mutants": lambda: self.install_sha_prerelease(
                 "cargo-mutants", CARGO_MUTANTS_REPO, "cargo-mutants", CARGO_MUTANTS_PLATFORMS),
@@ -3949,7 +4093,7 @@ class Installer:
 
     def record_managed_installs(self) -> None:
         self.record_agent_desktop_install()
-        for prog in ("fd", "rg", "jaq", "ast-grep", "bun", "fastermod", "tm", "ish", "img", "stuff", "e", "fz",
+        for prog in ("fd", "rg", "jaq", "usr-hook", "ast-grep", "bun", "fastermod", "tm", "ish", "img", "stuff", "e", "fz",
                      "srv", "mactop", "view", "vault", "gh", "bylaws", "mold", "cf", "player", "slsk",
                      "zzz", "uv", "uvx", "rage", "shellcheck", "less", "devin", "cargo-mutants", "cargo-llvm-cov"):
             self.record_managed_binary(prog)
@@ -4079,7 +4223,7 @@ class Installer:
                 launcher = self.dest / command
                 if launcher.is_symlink() and os.readlink(launcher) == str(current / programs / command):
                     self.own_file(launcher)
-        for state_name, tool in (("fd", "fd"), ("rg", "rg"), ("jaq", "jaq"),
+        for state_name, tool in (("fd", "fd"), ("rg", "rg"), ("jaq", "jaq"), ("usr-hook", "usr-hook"),
                                  ("ast-grep", "ast-grep"), ("bun", "bun"), ("mold", "mold"),
                                  ("python3", "cpython")):
             record = self._state_text(state_name)
@@ -4126,7 +4270,7 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
                   harness_switches: dict[str, bool] | None = None) -> list[str]:
     tools = ["fd", "rg"]
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
-        tools += ["jaq", "ast-grep", "bun"]
+        tools += ["jaq", "usr-hook", "ast-grep", "bun"]
     tools += "codex claude devin opencode pi agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split()
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
         tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz", "ctrs", "zig"]

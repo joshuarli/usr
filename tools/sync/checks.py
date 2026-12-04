@@ -127,6 +127,8 @@ GENERATED_POLICY = (*CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/l
 HARNESS_SWITCHES = ("harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled")
 DEVIN_GUARD = Area("Devin native bridge guard")
 LINK_CODE = (*HARNESS_SWITCHES, "tools/sync/links.py", "tools/sync/link_plan.py", "tools/sync/link_apply.py", "tools/sync/link_recovery.py", "tools/sync/ownership.py")
+USR_HOOK_RELEASE_INPUTS = ("tools/usr-hook/", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.config/devin/hooks/pi-bridge-guard.py",
+                           "tools/mail/mail.py", "tools/standards/standards.py", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail")
 BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
 SYNC_CORE = ("sync", "tools/sync/main.py", *BOOTSTRAP, "tools/sync/pi_auth.py")
 WORKER_REG = ("tools/sync/claude-worker.py", "tools/sync/pi-worker.py", "tools/sync/opencode-worker.py", "tools/pi/sync_bridge.py")
@@ -180,9 +182,10 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-hosts", (DAG,), py("tools/sync/test_fleet.py"), ("tools/sync/fleet.py", "tools/sync/report.py", "tools/sync/test_fleet.py", "tailscale/policy.json")),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
     Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), (*SYNC_CORE, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
-    Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py")),
+    Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py", "tools/sync/usr_hook_release.py", "tools/sync/usr-hook.pin.json", "host/alpine/tools-server.txt")),
+    Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/workflows/scripts/require-green-ci.sh", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),
     Check("ffmpeg-runtime", (INSTALLER,), bl("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py")),
-    Check("uninstall", (UNINSTALL,), bl("tools/sync/test_uninstall.py"), ("tools/sync/uninstall.py", "tools/sync/test_uninstall.py")),
+    Check("uninstall", (UNINSTALL,), bl("tools/sync/test_uninstall.py"), ("tools/sync/uninstall.py", "tools/sync/test_uninstall.py", "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/usr_hook_release.py")),
     Check("owned-help", (OWNED_HELP,), ("sh", "dotfiles/owned-help-test.sh"), (
         "dotfiles/base/.local/bin/pk",
         "dotfiles/base/.local/bin/memtop",

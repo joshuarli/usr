@@ -34,6 +34,10 @@ impl Outcome {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if matches!(args.as_slice(), [flag] if flag == "--version") {
+        println!("usr-hook {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
     let mut input = Input::stdin();
     let (reference, outcome) = match args.as_slice() {
         [component] if component == "disk" => (Reference::Disk, disk::hook(&mut input)),

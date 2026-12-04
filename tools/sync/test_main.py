@@ -1,5 +1,6 @@
 """Graph construction and scoped action selection without real installs."""
 from pathlib import Path
+import io
 import json
 import sys
 import tempfile
@@ -31,6 +32,34 @@ class MainTests(unittest.TestCase):
         self.assertIn("keeps the installed jaq; the locked", probe.detail)
         launcher.unlink()
         self.assertEqual(main.installed(self.ctx, "jaq").detail, "missing jaq")
+
+    def test_plan_treats_an_absent_usr_hook_as_fine_and_a_binary_that_cannot_run_as_a_failure(self):
+        env = {**self.ctx.env, "USR_HOOK_PIN": str(self.ctx.root / "absent.pin.json")}
+        ctx = main.Context(self.ctx.root, self.ctx.home, "darwin", "desktop", env)
+        probe = main.installed(ctx, "usr-hook")
+        self.assertTrue(probe.current)
+        self.assertIn("hooks run the Python reference", probe.detail)
+        launcher = ctx.home / ".local/bin/usr-hook"
+        launcher.parent.mkdir(parents=True, exist_ok=True)
+        launcher.write_text("#!/bin/sh\nexit 126\n")
+        launcher.chmod(0o755)
+        probe = main.installed(ctx, "usr-hook")
+        self.assertFalse(probe.current)
+        self.assertIn("installed usr-hook cannot run", probe.detail)
+        launcher.write_text("#!/nonexistent/interpreter\n")
+        self.assertIn("installed usr-hook cannot run", main.installed(ctx, "usr-hook").detail)
+
+    def test_launchers_lists_usr_hook_only_while_a_release_is_pinned(self):
+        pin = self.ctx.root / "usr-hook.pin.json"
+        with patch.dict("os.environ", {"HOME": str(self.ctx.home), "USR_HOOK_PIN": str(pin)}):
+            for pinned, expected in ((False, "usr-hook\n"), (True, "usr-hook usr-hook\n")):
+                if pinned:
+                    pin.write_text(json.dumps({"schema": 1, "repository": "joshuarli/usr", "tag": "usr-hook-release-" + "a" * 40,
+                                               "assets": {"aarch64-apple-darwin": {"name": "usr-hook-aarch64-apple-darwin.tar.xz",
+                                                                                     "size": 1, "sha256": "b" * 64}}}))
+                with patch("sys.stdout", new_callable=io.StringIO) as out:
+                    self.assertEqual(main.main(["launchers", "usr-hook"]), 0)
+                self.assertEqual(out.getvalue(), expected)
 
     def test_explicit_npm_tool_fetches_node_first_without_host_steps(self):
         dag = main.graph(self.ctx, ["cmd"], setup=False).select(["tool:cmd"])
