@@ -55,6 +55,7 @@ Rule of thumb:
 | Skill | Mode | Use it to |
 | --- | --- | --- |
 | `brainstorm [focus]` | Explicit | Survey a repository's real state and surface the top evidence-grounded ideas for what to do next, when you are out of ideas. |
+| `status [repo ...]` | Explicit | Compile a read-only report of outcomes and remaining gaps, campaign status, active work, roadmap position, next steps and owner decisions. |
 | `ultratriage` | Explicit | Act as the owner: settle every open RFC and unresolved ticket, update docs and tickets, and report each decision with its reason and next action. |
 
 Use `brainstorm` to find candidate work, `ultrareview` to find defects, `ultratriage` to decide the ticket queue, and `burn-down-the-backlog` to implement it. Each can run on its own. `brainstorm` proposes; only the owner picks what happens next. `ultratriage` ends open to feedback or the choice to start burn-down; it continues straight into implementation only when you have already asked for both. Accepted designs remain open until implemented, and prerequisite work lands before its dependents.
@@ -101,6 +102,7 @@ Repo upkeep and getting work merged.
 | `green` | Explicit | Get CI green for where you stand, with unattended execution: on a feature branch, bring its open PR to merge-ready (conflicts, bot comments, required CI); on the default branch, fix its CI. It never merges. |
 | `upgrade` | Explicit | Bump dependencies and pins to the newest stable versions, then run focused checks. |
 | `standardize [standard...] [path...]` | Explicit | Bring a repo or paths up to every applicable coding standard in `~/.agents/standards/`; a whole-repo run also does each standard's adoption work (tool pins, floors, stack migrations). |
+| `gardening` | Auto | Clear small mechanical chores around paused or future campaign work: green automated PRs, easy P3/P4 tickets, lint chores, and tiny simplifications. It never resumes a campaign or touches load-bearing work. |
 | `docs-refresh` | Explicit | Refresh and shorten docs, replace enforceable agent prose with code or checks, and run a preregistered blinded ablation of remaining instructions. Honors a caller's narrower docs-only scope. |
 | `git-history-trim` | Auto | Audit Git storage, verify a restorable backup, and preview a measured history rewrite before asking to publish it. |
 | `scrub` | Auto | Audit a repo and its full history for private information, classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures before publication. |
