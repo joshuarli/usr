@@ -266,7 +266,7 @@ def tree(root: Path, revision: str) -> dict[str, Entry]:
     for directory, expected in directories.items():
         check_interrupted()
         records = []
-        for name, (mode, object_type, oid) in sorted(children.get(directory, []), key=lambda item: item[0] + (b"/" if item[1][1] == "tree" else b"")):
+        for name, (mode, _object_type, oid) in sorted(children.get(directory, []), key=lambda item: item[0] + (b"/" if item[1][1] == "tree" else b"")):
             check_interrupted()
             records.append(mode.lstrip("0").encode("ascii") + b" " + name + b"\0" + bytes.fromhex(oid))
         digest = hashlib.new("sha1" if len(expected) == 40 else "sha256")

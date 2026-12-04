@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -207,7 +208,12 @@ root = Path(sys.argv[2])
     def test_inventory_round_trips_non_utf8_paths_and_link_targets(self) -> None:
         name = os.fsdecode(b"bad-\xff.md")
         target = b"target-\xfe"
-        self.write(name, "safe")
+        try:
+            self.write(name, "safe")
+        except OSError as error:
+            if error.errno != errno.EILSEQ:
+                raise
+            self.skipTest("the filesystem rejects non-UTF-8 file names")
         os.symlink(target, os.fsencode(self.root / "alias.md"))
         self.save()
         rows = {row["path"]: row for row in self.run_tool("inventory")["files"]}

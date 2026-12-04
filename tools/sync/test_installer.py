@@ -179,6 +179,27 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("must be absolute", str(error.exception))
         load.assert_not_called()
 
+    def test_github_token_authenticates_only_api_requests(self):
+        inst = Installer(self.home, os_name="linux", arch="x86_64", env={"HOME": str(self.home), "GITHUB_TOKEN": "tok"})
+        seen = {}
+
+        def urlopen(request, timeout=None):
+            seen[request.full_url] = request.get_header("Authorization")
+            response = io.BytesIO(b"{}")
+            response.headers = {}
+            return response
+
+        with patch.object(installer, "urlopen", urlopen):
+            inst.fetch("https://api.github.com/repos/o/r/releases/latest")
+            inst.fetch("https://github.com/o/r/releases/download/t/a")
+            inst.env.pop("GITHUB_TOKEN")
+            inst.fetch("https://api.github.com/repos/o/r/releases")
+        self.assertEqual(seen, {
+            "https://api.github.com/repos/o/r/releases/latest": "Bearer tok",
+            "https://github.com/o/r/releases/download/t/a": None,
+            "https://api.github.com/repos/o/r/releases": None,
+        })
+
     def setUp(self):
         desktop = self._testMethodName.startswith("test_agent_desktop")
         # These fixtures exercise helper trust through every ancestor. /workspace

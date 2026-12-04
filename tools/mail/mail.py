@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import signal
+import socketserver
 import subprocess
 import sys
 import threading
@@ -328,6 +329,10 @@ class MailServer(ThreadingHTTPServer):
     def __init__(self, address, store):
         self.store = store
         super().__init__(address, Handler)
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class Handler(BaseHTTPRequestHandler):

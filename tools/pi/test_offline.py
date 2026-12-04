@@ -146,7 +146,8 @@ class OfflineTests(unittest.TestCase):
         self.assertIn("extension-ok",p.stdout)
 
     def test_real_muse_msp_host_opens_scoped_workspace_before_turn(self):
-        if not shutil.which("muse"): self.skipTest("Separately installed Muse executable unavailable; live host bootstrap unverified")
+        muse = Path(os.environ.get("HOME", "/nonexistent"))/".local/bin/muse"
+        if not os.access(muse, os.X_OK): self.skipTest("Separately installed Muse executable unavailable; live host bootstrap unverified")
         node = shutil.which("node")
         if not node: self.skipTest("Node not available")
         version = subprocess.check_output([node, "-p", "process.versions.node"], text=True)
@@ -154,10 +155,10 @@ class OfflineTests(unittest.TestCase):
         fixture = ROOT/"tools/pi/test_runtime_protocol.mjs"
         env = dict(os.environ, HOME=str(self.home), PI_OFFLINE="1",
                    npm_config_registry="http://127.0.0.1:9")
-        command = [node, str(fixture), str(self.root)]
+        command = [node, str(fixture), str(self.root), str(muse)]
         if self.profile == "full":
             command = [node, "--import", str(self.root/"node_modules/tsx/dist/loader.mjs"),
-                       str(fixture), str(self.root)]
+                       str(fixture), str(self.root), str(muse)]
         p = subprocess.run(command, cwd=self.root, env=env, capture_output=True,
                            text=True, timeout=25)
         self.assertEqual(p.returncode, 0, p.stdout+p.stderr)

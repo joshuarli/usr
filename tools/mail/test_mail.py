@@ -23,6 +23,15 @@ ROOT = Path(__file__).resolve().parents[2]
 MAIL = ROOT / 'dotfiles/base/.local/bin/agent-mail'
 
 
+class ServerTests(unittest.TestCase):
+    def test_hub_binds_without_a_reverse_dns_lookup(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch('socket.getfqdn', side_effect=AssertionError('reverse DNS')):
+            server = mail.MailServer(('127.0.0.1', 0), mail.Store(Path(root) / 'hub'))
+            self.addCleanup(server.server_close)
+            self.assertEqual(server.server_name, '127.0.0.1')
+            self.assertEqual(server.server_port, server.server_address[1])
+
+
 class HelpTests(unittest.TestCase):
     def test_top_level_help_ends_with_the_owned_tool_footer_and_subcommands_do_not(self):
         env = {'PATH': os.environ['PATH'], 'HOME': os.environ.get('HOME', '/nonexistent')}

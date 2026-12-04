@@ -24,11 +24,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - uses: laputa-systems/buildlib/setup@232ff3c587ba7561129c22dbec21348ec315a534 # v0.9.0
+        with:
+          tools: node
+          lock: tools/sync/tools.lock.json
+
       - name: Run sync with a fresh home
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           printf '/.work/\n' >> .git/info/exclude
           mkdir -p .work/tmp .work/ci-home
-          HOME="$GITHUB_WORKSPACE/.work/ci-home" XDG_CONFIG_HOME="$GITHUB_WORKSPACE/.work/ci-home/.config" TMPDIR="$GITHUB_WORKSPACE/.work/tmp" SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:python3,tool:zzz,kache" sh sync
+          HOME="$GITHUB_WORKSPACE/.work/ci-home" XDG_CONFIG_HOME="$GITHUB_WORKSPACE/.work/ci-home/.config" TMPDIR="$GITHUB_WORKSPACE/.work/tmp" SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:player,tool:python3,tool:zzz,kache" sh sync
 
       - name: Run repository checks
         run: |
@@ -73,6 +80,7 @@ jobs:
       - name: Run sync with a fresh home
         env:
           USR_PNPM_RELEASE_METADATA: ${{ steps.pnpm.outputs.result }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           printf '/.work/\n' >> .git/info/exclude
           mkdir -p .work/tmp .work/ci-home
