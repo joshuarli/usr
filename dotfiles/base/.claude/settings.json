@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-mail hook PostToolUse"
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; if [ -x \"$h\" ]; then \"$h\" mail PostToolUse; s=$?; case $s in 126|127) ;; *) exit \"$s\" ;; esac; fi; exec agent-mail hook PostToolUse"
           }
         ]
       }
@@ -88,7 +88,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-mail hook UserPromptSubmit"
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; if [ -x \"$h\" ]; then \"$h\" mail UserPromptSubmit; s=$?; case $s in 126|127) ;; *) exit \"$s\" ;; esac; fi; exec agent-mail hook UserPromptSubmit"
           }
         ]
       }
@@ -98,7 +98,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-mail hook Stop"
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; if [ -x \"$h\" ]; then \"$h\" mail Stop; s=$?; case $s in 126|127) ;; *) exit \"$s\" ;; esac; fi; exec agent-mail hook Stop"
           }
         ]
       }

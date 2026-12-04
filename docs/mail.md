@@ -127,8 +127,12 @@ configures:
 | OpenCode | the tracked `mcp.servers.agent-mail` entry in `~/.config/opencode/opencode.json` |
 
 The tracked Claude hooks in `dotfiles/base/.claude/settings.json` run
+`usr-hook mail PostToolUse`, `usr-hook mail UserPromptSubmit` and
+`usr-hook mail Stop` when `~/.local/bin/usr-hook` is installed, and otherwise
 `agent-mail hook PostToolUse`, `agent-mail hook UserPromptSubmit` and
-`agent-mail hook Stop`. An entry or file sync did not create is never adopted:
+`agent-mail hook Stop`. The native hook answers the same way; it runs the
+`agent-mail` reference for anything it cannot prove
+([details](../tools/usr-hook/README.md#mail)). An entry or file sync did not create is never adopted:
 an `agent-mail` entry that is not this server form is refused, and unrelated
 MCP servers are preserved. `sh sync` and `sh sync uninstall` also retire the
 earlier Intercom installation: the companion launchers in `~/.local/bin`, the

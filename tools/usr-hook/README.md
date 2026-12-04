@@ -30,7 +30,7 @@ When the binary is missing, the hook runs the reference. When the binary is inst
 - `pyjson.rs` reproduces the exact bytes that Python's `json.dumps` writes (`ensure_ascii`, `", "` and `": "` separators, `repr(float)`) and Python truthiness.
 - The `fixture` feature exists only for `replay.py check`. It reads controlled `statvfs` counters from `HOOK_FASTPATH_AVAILABLE` and forwards `HOOK_FASTPATH_STATVFS` to the reference. Production builds omit it.
 
-## standards
+## Standards
 
 `usr-hook standards` follows `standards hook` (`tools/standards/standards.py`): it reads the edited paths, announces each standard once per session and keeps the reference's state files under `$XDG_CACHE_HOME/standards-hook/`, including pruning.
 
@@ -47,6 +47,17 @@ The reference runs, before any state write, when:
 - `serde_json` rejects the event.
 
 `tools/standards/test_native.py` is the differential proof: every tracked file, every standards example and fuzzed texts and glob rules go through the native binary and the reference, and must announce the same standards with the same state. A native run that starts Python on printable ASCII text fails the test.
+
+## Mail
+
+`usr-hook mail EVENT` is a native `agent-mail hook EVENT`. It keeps the delivery contract: one synchronous `pending` read per enrolled `PostToolUse` or `UserPromptSubmit`, made under the per-identity lock; the context is printed before the cursor file is written; `Stop` makes one synchronous `open_asks` read. There is no cache, daemon or delayed delivery, so an empty reply is always a fresh answer.
+
+- **Unconfigured host:** one `stat` of `host.json`, no network, no state.
+- **Identity:** `AGENT_MAIL_SESSION`, else the nearest agent ancestor, as `session_name()` derives it. On macOS the ancestors come from `proc_pidinfo` and `KERN_PROCARGS2` with `ps`'s own `lstart` formatting (a unit test compares every readable process against `ps`). Other platforms run the reference for this lookup.
+- **Client:** plain `http://HOST[:PORT]` over `TcpStream`, `Connection: close`, a 30 s timeout per socket operation, and the reference's single retry of a read after a 503, a timeout or a connection error. Failures print `agent-mail: MESSAGE` on stderr and exit 1 with the text urllib produces (`<urlopen error [Errno 61] Connection refused>`, `timed out`, the hub's `error` field).
+- **Runs the reference before any hub request** (the state directory or lock it may already have created is what the reference creates first): an `https` or otherwise unusual URL, a proxy environment variable, an insecure or unparsable credential or state directory, a cursor that is not a JSON integer, an invalid session name, a missing `HOME`, a host name that does not resolve.
+- **Runs the reference after a read:** only a reply Python would decode differently from `serde_json` (a malformed response, a redirect, a body that is not the expected JSON shape). Reads are idempotent and the cursor has not moved, so the repeated request is safe.
+- **Not reproduced:** the `agent-mail: interrupted` message when a signal ends the process, and macOS system-wide proxy settings that urllib reads but the environment does not show.
 
 ## Checks
 

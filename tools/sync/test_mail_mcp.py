@@ -205,7 +205,9 @@ class Home(unittest.TestCase):
         settings = json.loads((ROOT / "dotfiles/base/.claude/settings.json").read_text())
         for event in ("PostToolUse", "UserPromptSubmit", "Stop"):
             commands = [hook["command"] for group in settings["hooks"][event] for hook in group["hooks"]]
-            self.assertIn(f"agent-mail hook {event}", commands)
+            native = [c for c in commands if f'"$h" mail {event};' in c and c.endswith(f"; exec agent-mail hook {event}")]
+            self.assertEqual(len(native), 1, commands)
+            self.assertNotIn(f"agent-mail hook {event}", commands)
             self.assertNotIn('"$HOME/.local/bin/claude-intercom-hook"', commands)
         codex = (ROOT / "dotfiles/base/.codex/config.toml").read_text()
         self.assertIn('[mcp_servers.agent-mail]\ncommand = "agent-mail"\nargs = ["mcp"]\n', codex)

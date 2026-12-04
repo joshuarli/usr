@@ -44,6 +44,8 @@ The check reads what Claude Code sends back to the model. Each hook's context mu
 
 `--native` adds a run with usr-hook installed, which must start no `python3` at all. Claude Code still reads `CLAUDE.md` files from the scratch directory's parents, so the run is loopback-only rather than fully hermetic.
 
+Mail cases run against a real loopback hub. A mailbox outlives its case, so cases with strict output use an identity of their own per variant. They cover an unset `AGENT_MAIL_SESSION` (the hook runs under fixture `claude` and `codex` ancestors and the oracle derives the identity from `ps`), a message that arrives between two calls, concurrent hooks on one session, hub 503 and hangup retries (a relay that misbehaves for its first connections), and the cases that must run the reference (`fallback`).
+
 ## bench
 
 Each arm runs `--rounds` interleaved rounds of `--per-round` samples, so the defaults give 200 samples per arm. Arm order is shuffled with a fixed seed. Every reference sample is validated with the same oracle as `check`, so a hook that skips its work cannot be timed as a pass.
