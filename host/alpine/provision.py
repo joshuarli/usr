@@ -1131,8 +1131,17 @@ def os_release() -> dict[str, str]:
     return values
 
 
-def is_edge_version(version: str) -> bool:
-    return version == "edge" or any(tag in version for tag in ("_alpha", "_beta", "_rc", "_git"))
+def repository_refusal(repositories: str) -> str | None:
+    repos = [line.split("#", 1)[0].strip() for line in repositories.splitlines()]
+    repos = [repo for repo in repos if repo]
+    if not repos:
+        return "/etc/apk/repositories is empty; run setup-apkrepos"
+    if any(not re.search(r"/edge/(main|community)/*$", repo) for repo in repos):
+        return ("only edge main and community repositories are supported; this provisioner targets edge, "
+                "so convert stable installs first (see README)")
+    if not any(re.search(r"/edge/community/*$", repo) for repo in repos):
+        return "enable the edge community repository in /etc/apk/repositories"
+    return None
 
 
 def resolve_user(name: str) -> User:
@@ -1171,9 +1180,9 @@ def preflight(mode: str, user_name: str) -> Context:
     release = os_release()
     if release.get("ID") != "alpine":
         raise Refusal("this provisioner supports only Alpine Linux")
-    version = release.get("VERSION_ID", "unknown")
-    if not is_edge_version(version):
-        raise Refusal(f"Alpine {version} is a stable release; this provisioner targets edge (see README)")
+    refusal = repository_refusal(read(Path("/etc/apk/repositories")) or "")
+    if refusal:
+        raise Refusal(refusal)
     arch = run(["apk", "--print-arch"]).stdout.strip()
     if arch not in ("x86_64", "aarch64"):
         raise Refusal(f"architecture {arch} is not supported")
@@ -1192,14 +1201,6 @@ def preflight(mode: str, user_name: str) -> Context:
     shadow = {line.split(":")[0]: line.split(":")[1] for line in (read(Path("/etc/shadow")) or "").splitlines() if ":" in line}
     if not shadow.get(user.name, "").startswith("$"):
         raise Refusal(f"user {user.name} has no usable password; set one with: passwd {user.name}")
-    repos = [line.split("#", 1)[0].strip() for line in (read(Path("/etc/apk/repositories")) or "").splitlines()]
-    repos = [repo for repo in repos if repo]
-    if not repos:
-        raise Refusal("/etc/apk/repositories is empty; run setup-apkrepos")
-    if any(not re.search(r"/edge/(main|community)/*$", repo) for repo in repos):
-        raise Refusal("only edge main and community repositories are supported; remove the others from /etc/apk/repositories")
-    if not any(re.search(r"/edge/community/*$", repo) for repo in repos):
-        raise Refusal("enable the edge community repository in /etc/apk/repositories")
     if mode == "server" and not list_file("tools-server.txt"):
         raise Refusal("tools-server.txt is missing or empty; the server tool profile cannot be selected")
     if not (USR / "sync").is_file() or not (USR / "tools/sync/links.py").is_file():

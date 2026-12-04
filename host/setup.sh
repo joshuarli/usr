@@ -105,11 +105,12 @@ bootstrap_git() {
 converted=false
 
 ensure_edge() {
-    case ${os_version:-} in
-        edge | *_alpha* | *_beta* | *_rc* | *_git*) return 0 ;;
-    esac
-    [ -n "${os_version:-}" ] || die 'cannot read VERSION_ID from /etc/os-release'
-    say "converting Alpine $os_version to edge; this upgrades every package"
+    # Edge's VERSION_ID names the next release (3.25.0) right after a stable release, so the repositories decide.
+    if awk '{ sub(/#.*/, "") } NF { n++; if ($1 !~ /\/edge\/(main|community)\/*$/) other = 1 }
+            END { exit !(n && !other) }' /etc/apk/repositories 2>/dev/null; then
+        return 0
+    fi
+    say "converting Alpine ${os_version:-unknown} to edge; this upgrades every package"
     as_root sh -ec '
         printf "%s\n" \
             https://dl-cdn.alpinelinux.org/alpine/edge/main \

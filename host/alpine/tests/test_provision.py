@@ -297,14 +297,20 @@ class DesktopChecks(unittest.TestCase):
         self.assertLessEqual({"player reports version", "player shared libraries resolve"}, self.names("ffmpeg player"))
 
 
-class EdgeVersion(unittest.TestCase):
-    def test_edge_prereleases_are_accepted(self) -> None:
-        for version in ("edge", "3.25.0_alpha20260101", "3.25.0_beta1", "3.25.0_rc2", "3.25.0_git20260101"):
-            self.assertTrue(provision.is_edge_version(version), version)
+class EdgeRepositories(unittest.TestCase):
+    edge = "https://dl-cdn.alpinelinux.org/alpine/edge"
 
-    def test_stable_releases_are_refused(self) -> None:
-        for version in ("3.24.3", "3.25.0"):
-            self.assertFalse(provision.is_edge_version(version), version)
+    def test_edge_main_and_community_are_accepted(self) -> None:
+        self.assertIsNone(provision.repository_refusal(f"# mirror\n{self.edge}/main\n{self.edge}/community/\n"))
+
+    def test_stable_and_partial_repositories_are_refused(self) -> None:
+        stable = "https://dl-cdn.alpinelinux.org/alpine/v3.25"
+        for text, reason in (("", "empty"), (f"{stable}/main\n{stable}/community\n", "only edge"),
+                             (f"{self.edge}/main\n{stable}/community\n", "only edge"),
+                             (f"{self.edge}/main\n", "community")):
+            refusal = provision.repository_refusal(text)
+            self.assertIsNotNone(refusal, text)
+            self.assertIn(reason, refusal or "", text)
 
 
 class ReflinkHome(unittest.TestCase):
