@@ -30,11 +30,31 @@ When the binary is missing, the hook runs the reference. When the binary is inst
 - `pyjson.rs` reproduces the exact bytes that Python's `json.dumps` writes (`ensure_ascii`, `", "` and `": "` separators, `repr(float)`) and Python truthiness.
 - The `fixture` feature exists only for `replay.py check`. It reads controlled `statvfs` counters from `HOOK_FASTPATH_AVAILABLE` and forwards `HOOK_FASTPATH_STATVFS` to the reference. Production builds omit it.
 
+## standards
+
+`usr-hook standards` follows `standards hook` (`tools/standards/standards.py`): it reads the edited paths, announces each standard once per session and keeps the reference's state files under `$XDG_CACHE_HOME/standards-hook/`, including pruning.
+
+It does not parse Markdown or TOML. `tools/standards/hook-manifest.json` holds each standard's trigger metadata and the SHA-256 of its file. Regenerate it with `standards manifest` after editing a standard; `standards manifest --check` and `tools/standards/test_standards.py` fail on a stale copy. On every call `usr-hook` checks that the `*.md` files in the standards directory are exactly the manifest's, with the same digests, so a stale or missing manifest never changes the answer: the reference runs instead.
+
+The reference runs, before any state write, when:
+
+- the manifest is missing, malformed, or differs from the directory by name or content;
+- a standard to evaluate has a pattern outside the proven subset (`exact` is false in the manifest), or the Rust regex crate cannot compile it;
+- a content or shebang pattern must run on text outside printable ASCII and `\t \n \v \f \r`;
+- an edited file is over 1 MiB, or `stat`, `open`, `read` or the state file fail with an error that Python versions treat differently;
+- `HOME` is unset or the installed `standards` link does not lead to a repository checkout;
+- `session_id` is truthy but not a string, `agent_id` is present but not a string, or more than one string value of `tool_input` holds `apply_patch` headers (`serde_json` does not keep object key order);
+- `serde_json` rejects the event.
+
+`tools/standards/test_native.py` is the differential proof: every tracked file, every standards example and fuzzed texts and glob rules go through the native binary and the reference, and must announce the same standards with the same state. A native run that starts Python on printable ASCII text fails the test.
+
 ## Checks
 
 ```sh
-cargo test --release --manifest-path tools/usr-hook/Cargo.toml
+cargo test --release --locked --manifest-path tools/usr-hook/Cargo.toml
 python3 -I tools/hook-fastpath/replay.py check --slice disk
+python3 -I tools/hook-fastpath/replay.py check --slice standards
+python3 -I tools/standards/test_native.py
 ```
 
 `check --slice` builds the fixture binary under `.work/hook-fastpath/` and runs every case with usr-hook installed and without it. One case per component also runs with a corrupt binary, which must fail loudly without output or state change. On the native run, a `python3` shim on `PATH` counts interpreter starts, which must be zero unless the case is a declared fallback.

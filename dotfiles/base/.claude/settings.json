@@ -69,7 +69,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I -S \"$HOME/.local/bin/standards\" hook",
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; if [ -x \"$h\" ]; then \"$h\" standards; s=$?; case $s in 126|127) ;; *) exit \"$s\" ;; esac; fi; exec python3 -I -S \"$HOME/.local/bin/standards\" hook",
             "timeout": 5
           }
         ]

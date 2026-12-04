@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -510,6 +511,59 @@ class CheckTests(unittest.TestCase):
         result = run("select", "--json", str(self.dir / "x.md"), cwd=self.dir, directory=self.dir)
         self.assertEqual(2, result.returncode)
         self.assertEqual("", result.stdout)
+
+
+class ManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = scratch()
+        self.dir = Path(self.tmp.name) / "standards"
+        shutil.copytree(STANDARDS, self.dir)
+        self.out = Path(self.tmp.name) / "manifest.json"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def manifest(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return run("manifest", "--out", str(self.out), *args, cwd=ROOT, directory=self.dir)
+
+    def test_checked_in_manifest_is_current_and_native_exact(self):
+        result = run("manifest", "--check", cwd=ROOT)
+        self.assertEqual((0, ""), (result.returncode, result.stderr), "run `standards manifest` after editing a standard")
+        data = json.loads(standards.MANIFEST.read_text())
+        self.assertEqual([path.stem for path in sorted(STANDARDS.glob("*.md"))], [entry["name"] for entry in data["standards"]])
+        self.assertEqual([], [entry["name"] for entry in data["standards"] if not entry["exact"]])
+
+    def test_stale_manifest_is_reported_and_rewritten(self):
+        self.assertEqual(0, self.manifest().returncode)
+        self.assertEqual(0, self.manifest("--check").returncode)
+        with (self.dir / "css.md").open("a") as stream:
+            stream.write("- an added rule\n")
+        stale = self.manifest("--check")
+        self.assertEqual(1, stale.returncode)
+        self.assertIn("is stale", stale.stderr)
+        self.assertEqual(0, self.manifest().returncode)
+        self.assertEqual(0, self.manifest("--check").returncode)
+
+    def test_manifest_records_each_file_digest(self):
+        self.assertEqual(0, self.manifest().returncode)
+        entries = {entry["name"]: entry["sha256"] for entry in json.loads(self.out.read_text())["standards"]}
+        self.assertEqual(hashlib.sha256((self.dir / "zig.md").read_bytes()).hexdigest(), entries["zig"])
+
+    def test_invalid_standards_write_no_manifest(self):
+        (self.dir / "zig.md").write_text("# no frontmatter\n")
+        result = self.manifest()
+        self.assertEqual(2, result.returncode)
+        self.assertFalse(self.out.exists())
+
+    def test_only_constructs_both_regex_engines_read_alike_are_native_exact(self):
+        exact = [r"\bfoo\b", r"(?i)\b(a|b)\s+x", r'[^"]+', r"api[_-]?key", r"a{2,3}?", r"^\s*pub\s+((async|const)\s+)*fn\b", r"[\x27\"]", r"\.(exe|dll)\b"]
+        unproven = [r"a*+", r"a{,3}", r"(?=x)y", r"(?s)a.b", r"(x)\1", r"\Aa", r"a\Z", "caf\u00e9", r"(?P<n>a)b", r"[]a]", r"[a-c-e]", r"\<x", r"x**", r"(?i)a(?i)b", r"\u0041"]
+        for pattern in exact:
+            with self.subTest(pattern=pattern):
+                self.assertTrue(standards.rust_exact(pattern))
+        for pattern in unproven:
+            with self.subTest(pattern=pattern):
+                self.assertFalse(standards.rust_exact(pattern))
 
 
 if __name__ == "__main__":
