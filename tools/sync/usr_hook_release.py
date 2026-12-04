@@ -2,7 +2,7 @@
 
 `buildlib` only installs tools in its own table, so `usr-hook` has its own pin file with the
 same entry shape as a buildlib `bare` tool: one `usr-hook-<triple>.tar.xz` per target holding
-the program as `usr-hook-<triple>`, published with a `SHA256SUMS` file on a prerelease tagged
+the program as `usr-hook-<triple>` and its dependency notices as `THIRD-PARTY-NOTICES.txt`, published with a `SHA256SUMS` file on a prerelease tagged
 `usr-hook-release-<commit>` in this repository.
 
     python3 -I tools/sync/usr_hook_release.py pin TAG    # write the pin from a published release
@@ -26,6 +26,7 @@ REPOSITORY = "joshuarli/usr"
 PIN = Path(__file__).with_name("usr-hook.pin.json")
 TRIPLES = ("aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl")
 TAG = re.compile(r"usr-hook-release-([0-9a-f]{40})")
+NOTICES = "THIRD-PARTY-NOTICES.txt"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 SUMS_LINE = re.compile(r"([0-9a-f]{64})  (.+)")
 RELEASE_INPUTS = (

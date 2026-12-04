@@ -2451,10 +2451,13 @@ esac
 
     USR_HOOK_TRIPLE = "x86_64-unknown-linux-musl"
 
-    def usr_hook_archive(self, version="0.1.0", status=0, member=None):
+    def usr_hook_archive(self, version="0.1.0", status=0, member=None, notices=True):
         triple = self.USR_HOOK_TRIPLE
         script = f'#!/bin/sh\n[ "$1" = --version ] || exit 2\nprintf "usr-hook {version}\\n"\nexit {status}\n'.encode()
-        return make_tar({member or f"usr-hook-{triple}": script}, mode="w:xz")
+        members = {member or f"usr-hook-{triple}": script}
+        if notices:
+            members[usr_hook_release.NOTICES] = f"notices for {version}\n".encode()
+        return make_tar(members, mode="w:xz")
 
     def usr_hook_install(self, archives, current=None, os_name="linux", arch="x86_64"):
         """Installer serving every archive (tag -> bytes), pinned to `current`; returns (installer, assets by tag)."""
@@ -2511,6 +2514,7 @@ esac
         self.assertTrue(inst.changed)
         self.assertEqual(inst.usr_hook_launchers(), ("usr-hook",))
         self.assertEqual(subprocess_run([str(self.dest_path("usr-hook")), "--version"]), "usr-hook 0.1.0")
+        self.assertEqual((program.parent / usr_hook_release.NOTICES).read_text(), "notices for 0.1.0\n")
         self.assertEqual({claim for claim in inst.claims if claim[0] != "E"},
                          {("D", program.parent), ("F", self.dest_path("usr-hook")),
                           ("F", self.home / ".local/state/dl/usr-hook")})
@@ -2567,6 +2571,7 @@ esac
         cases = {
             "checksum": (self.usr_hook_archive(), "download failed"),
             "wrong member": (self.usr_hook_archive(member="usr-hook"), "must contain exactly"),
+            "no notices": (self.usr_hook_archive(notices=False), "must contain exactly"),
             "cannot run": (self.usr_hook_archive(status=3), "does not run"),
         }
         for label, (archive, reason) in cases.items():
@@ -2613,6 +2618,19 @@ esac
         self.assertTrue(retired.changed)
         self.assertIn(self.dest_path("usr-hook"), retired.removed)
         self.assertEqual(retired.observe_usr_hook().state, "current")
+
+    def test_usr_hook_removed_pin_retires_a_payload_installed_without_notices(self):
+        archive = self.usr_hook_archive()
+        tag = self.usr_hook_tag("a")
+        inst, _ = self.usr_hook_install({tag: archive}, tag)
+        inst.install("usr-hook")
+        payload = inst.buildlib_cache / "usr-hook" / hashlib.sha256(archive).hexdigest()
+        (payload / usr_hook_release.NOTICES).unlink()
+        Path(inst.env["USR_HOOK_PIN"]).unlink()
+        retired = self.fresh_installer(inst)
+        retired.install("usr-hook")
+        self.assertFalse(os.path.lexists(self.dest_path("usr-hook")))
+        self.assertFalse(payload.exists())
 
     def test_usr_hook_removed_pin_retires_a_record_whose_launcher_was_deleted(self):
         archive = self.usr_hook_archive()

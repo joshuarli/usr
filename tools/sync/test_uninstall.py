@@ -139,7 +139,7 @@ class UninstallTests(unittest.TestCase):
     def usr_hook_context(self, version):
         triple = "x86_64-unknown-linux-musl"
         script = f'#!/bin/sh\nprintf "usr-hook {version}\\n"\n'.encode()
-        archive = make_tar({f"usr-hook-{triple}": script}, mode="w:xz")
+        archive = make_tar({f"usr-hook-{triple}": script, usr_hook_release.NOTICES: b"notices\n"}, mode="w:xz")
         tag = "usr-hook-release-" + version[-1] * 40
         name = usr_hook_release.asset_name(triple)
         pin = self.root / "usr-hook.pin.json"

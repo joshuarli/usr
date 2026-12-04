@@ -1162,7 +1162,9 @@ class Installer:
                 continue
             try:
                 program = payload / "usr-hook"
-                if set(payload.iterdir()) != {program} or program.is_symlink() or not program.is_file():
+                notices = payload / usr_hook_release.NOTICES
+                if set(payload.iterdir()) - {notices} != {program} or program.is_symlink() or not program.is_file() \
+                        or notices.is_symlink() or (notices.exists() and not notices.is_file()):
                     continue
                 proof = proofs.get(str(payload))
                 if proof is not None:
@@ -1171,6 +1173,8 @@ class Installer:
                 elif payload != active:
                     continue
                 program.unlink()
+                if notices.exists():
+                    notices.unlink()
                 payload.rmdir()
             except (OSError, ValueError) as error:
                 self.warn(f"Warning: cannot retire {payload}: {error}")
@@ -1194,8 +1198,9 @@ class Installer:
             except buildlib.locks.FetchError as error:
                 raise InstallError(f"download failed: {error}") from error
             member = asset["name"].removesuffix(".tar.xz")
-            if self.tar_names(archive) != [member]:
-                raise InstallError(f"{asset['name']} must contain exactly {member}")
+            names = self.tar_names(archive)
+            if names is None or sorted(names) != sorted([member, usr_hook_release.NOTICES]):
+                raise InstallError(f"{asset['name']} must contain exactly {member} and {usr_hook_release.NOTICES}")
             tree = staging / "tree"
             tree.mkdir()
             if not self.extract_archive(archive, tree):
@@ -1203,6 +1208,9 @@ class Installer:
             program = tree / member
             if program.is_symlink() or not program.is_file():
                 raise InstallError(f"{asset['name']} does not hold a regular file {member}")
+            notices = tree / usr_hook_release.NOTICES
+            if notices.is_symlink() or not notices.is_file():
+                raise InstallError(f"{asset['name']} does not hold a regular file {usr_hook_release.NOTICES}")
             program = program.replace(tree / "usr-hook")
             program.chmod(0o755)
             problem = self.usr_hook_problem(program)
