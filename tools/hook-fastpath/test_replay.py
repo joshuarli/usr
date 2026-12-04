@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""The reference hooks pass the replay check, and the check rejects broken hooks."""
+from __future__ import annotations
+
+import importlib.util
+import os
+import subprocess
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("replay", os.path.join(HERE, "replay.py"))
+assert spec and spec.loader
+replay = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = replay
+spec.loader.exec_module(replay)
+
+BLOCK = '{"decision": "block", "reason": "Devin sessions delegate only through native run_subagent subagents; pi-subagent-bridge is banned by policy."}'
+
+
+def failed(report) -> set[str]:
+    return {failure.case for failure in report.failures}
+
+
+def only(component: str, change):
+    return lambda case, command: change(command) if case.component == component else command
+
+
+class ReplayTests(unittest.TestCase):
+    def test_reference_hooks_conform(self):
+        result = subprocess.run([sys.executable, "-I", os.path.join(HERE, "replay.py"), "check", "--reference"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_wrong_decision_fails_allow_cases(self):
+        report = replay.run_check(only("guard", lambda command: f"printf '%s' '{BLOCK}'"))
+        self.assertEqual(failed(report), {f"guard/{name}" for name in (
+            "ordinary", "argument-mention", "echo-mention", "mcp-other-server", "malformed", "non-object")})
+
+    def test_missing_notice_claim_fails(self):
+        drop = 'rm -f "$XDG_STATE_HOME"/usr-disk-pressure/*/notice.json'
+        report = replay.run_check(only("disk", lambda command: f"{command}; status=$?; {drop}; exit $status"))
+        self.assertTrue({"disk/low-first", "disk/low-claimed", "disk/low-claim-expired"} <= failed(report))
+        self.assertNotIn("disk/healthy", failed(report))
+
+    def test_noop_in_place_of_work_fails_check_and_bench(self):
+        report = replay.run_check(only("standards", lambda command: "true"))
+        self.assertTrue({"standards/first-match", "standards/apply-patch", "standards/other-agent"} <= failed(report))
+        with self.assertRaises(replay.Invalid):
+            replay.run_bench(1, 1, 1, only("standards", lambda command: "true"), only=("standards/first-match",))
+
+    def test_intentional_delay_is_a_regression(self):
+        arms = ("guard/ordinary",)
+        baseline = replay.run_bench(1, 5, 1, only=arms).arms[0]
+        delayed = replay.run_bench(1, 5, 1, only("guard", lambda command: f"sleep 0.25; {command}"), only=arms).arms[0]
+        self.assertTrue(replay.regressions(baseline, delayed))
+        self.assertFalse(replay.regressions(baseline, baseline))
+
+    def test_unaccounted_hook_command_fails_inventory(self):
+        with self.assertRaises(replay.Invalid):
+            replay.classify("python3 new-hook.py", "PostToolUse")
+        with self.assertRaises(replay.Invalid):
+            replay.classify("worktree-create", "PostToolUse")
+
+
+if __name__ == "__main__":
+    unittest.main()

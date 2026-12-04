@@ -1,0 +1,23 @@
+# hook-fastpath
+
+`replay.py` is the executable specification for per-tool-call hooks. It replays hook events against the reference (current) hooks in scratch homes under `.work/hook-fastpath/`.
+
+```sh
+python3 -I tools/hook-fastpath/replay.py check --reference   # offline conformance, about 6 s; exit 1 on any mismatch
+python3 -I tools/hook-fastpath/replay.py bench --reference   # validated timings: JSON on stdout, table on stderr
+python3 -I tools/hook-fastpath/test_replay.py                # reference passes; broken hooks fail
+```
+
+## check
+
+- **Inventory.** Reads every switch in `harnesses.json` and every hook registered in the Claude, Codex and Devin configs. An unknown harness, or a hook command not assigned to a component, fails the check. Session-lifecycle hooks (instructions, worktrees, Codex closeout) are listed as `session` and are not replayed.
+- **Cases.** Each case runs the exact production command string through `/bin/sh -c` with a scratch `HOME`, using the links that `sync` installs. The oracle checks the exit status, the parsed output, stderr, the exact set of files the hook leaves under the scratch home's state, cache and config directories, and the content of those files. For mail cases it also counts hub requests. Disk cases use controlled `statvfs` counters: a prelude replaces `os.statvfs`, then runs the unmodified tool. Mail cases talk to the real `agent-mail hub` on loopback through a counting relay.
+- **Journey.** A Claude-shaped and a Codex-shaped lifecycle each run an ordinary Bash command, an edit and a failed command, then dispatch the hooks the checked-in matchers select. The dispatch is **emulated**: hooks run sequentially, whereas Claude runs matching hooks in parallel.
+
+## bench
+
+Each arm runs `--rounds` interleaved rounds of `--per-round` samples, so the defaults give 200 samples per arm. Arm order is shuffled with a fixed seed. Every reference sample is validated with the same oracle as `check`, so a hook that skips its work cannot be timed as a pass.
+
+Floor arms measure the spawn floor, the shell wrapper and Python startup. Import-only arms load each hook module without running it. The `apportionment` section reports median differences between arms.
+
+CPU is process-tree user+system time. Process count is not measured. `perf-gate-ready` is recorded before and after the run; when the host is busy, timings are observations only. `regressions()` implements the campaign's regression rule for comparing a candidate arm against its baseline.

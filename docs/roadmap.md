@@ -11,11 +11,11 @@ This is the single plan for this repository: all current and future work, and th
   (Pi 1.8.0; provenance `26bedec1…`; all `SHA256SUMS` entries matched on
   independent download). Activation on a host is `sh sync tools pi`. Rollback is
   a revert of the pin commit. The shared bridge stays disabled.
-- **State:** active: **Tool Call Fast Path** (below); planning/preflight recorded, implementation not started. Reference guard probe passed; native baseline and full integration verification pending.
+- **State:** active: **Tool Call Fast Path** (below); TFP-0 landed (reference oracle, emulated journey, busy-host macOS baseline). Quiet-host and Alpine timings, hookc and native harness protocol runs pending.
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
-- **Next slice:** TFP-0 — baseline and conformance foundation. Resume here before changing any hook.
+- **Next slice:** TFP-1 — native dispatcher and disk pilot. `python3 -I tools/hook-fastpath/replay.py check --reference` must stay green before and after any hook change.
 
 ## Charter
 
@@ -33,7 +33,7 @@ Each campaign follows the charter in `campaign-preflight`'s final shape. A campa
 8. **TFP-7 (M)** — performance hillclimb and hookc shootout, after TFP-6; parent owns measurement and integration; one attributable optimization per candidate. Acceptance: `python3 -I tools/hook-fastpath/replay.py bench --compare --gate`.
 9. **TFP-8 (S)** — closeout, after TFP-7 or its documented environment stops; review, narrowly scoped cutover and evidence. Acceptance: `python3 -I tools/hook-fastpath/replay.py check --all`, `make check-generated`, `make lint`, `make test` and `sh sync check --changed` in the documented environment.
 
-TFP-0/1 are serial foundation slices. TFP-2/3/4 can proceed in parallel only in disjoint component modules after the parent freezes the adapter/fixture interface; TFP-5 can run alongside them (after TFP-0). No lane edits shared dispatch, generated settings, sync registration, roadmap or another lane's files; the parent serializes those edits and integrates tests, then runs the parent steering checkpoint after every accepted slice. TFP-6..8 are serial. Commands under `tools/hook-fastpath/` are deliverables, not tools already present.
+TFP-0/1 are serial foundation slices. TFP-2/3/4 can proceed in parallel only in disjoint component modules after the parent freezes the adapter/fixture interface; TFP-5 can run alongside them (after TFP-0). No lane edits shared dispatch, generated settings, sync registration, roadmap or another lane's files; the parent serializes those edits and integrates tests, then runs the parent steering checkpoint after every accepted slice. TFP-6..8 are serial. `replay.py check --reference` and `bench --reference` exist (see [its README](../tools/hook-fastpath/README.md)); the `--slice`, `--all`, `--harness`, `--native` and `--compare --gate` modes are later deliverables.
 
 ## Campaign: Tool Call Fast Path
 
@@ -71,6 +71,38 @@ Source inventory at usr `8b0694f8d7b3c3db676fdd87bb9e47c02da0390c` (2026-12-04).
 | Existing foundation | `harnesses.json`, `tools/policy/`, `tools/sync/checks.py`, `tools/bench/`, `tools/experiment/`, `docs/development.md`, `docs/harness-lean.md`, `docs/mail.md`, `docs/agent-disk-pressure.md`; reuse check selection, scratch homes, benchmark/experiment conventions and native hook configuration. |
 
 **Foundation probe (executed):** copied the actual Devin guard, verified its git blob SHA-1 `3c7c2607f6c5cbde3fe797203277f2c6adf61f9b`, and replayed seven stdin JSON cases with Python 3.13.5 in an isolated Linux x86_64 sandbox. All seven expected exit/stdout decisions passed: ordinary command, direct bridge invocation, wrapped shell invocation, harmless argument mention, MCP server spelling, shell-quoted concatenation and write_to_process text input. Specifically `pi-subagent-"bridge" status` is blocked by the existing guard while its raw command lacks the literal complete executable name. A simple substring gate would skip it. This proves the proposed gate must respect the reference's lexical and field semantics; it does not prove any future adapter safe. Preliminary process timings (5 measured alternating rounds per arm, one warmup, checked exit/output; wall ms, median and range): empty Python 694.7 (681.6–727.6), ordinary guard 682.9 (637.9–684.3), blocked guard 701.8 (639.9–788.2). This sandbox's process timings are not representative of the fleet (larger attempts timed out); no speedup or target judgment is inferred. GitHub access is via connector; local clone/whole-repo suites were unavailable. Run TFP-0 on real hosts before choosing a candidate or asserting a latency baseline.
+
+**TFP-0 result (2026-12-04, macOS arm64, Python 3.15, busy host: `perf-gate-ready` 75 before the run).** `check --reference` covers 51 cases: 13 disk, 10 standards, 9 mail and 19 guard. It also runs an emulated Claude and Codex lifecycle (Bash, edit, failed command), and all of it passes in about 6 s. The reference hooks agree with every independently stated expectation, including the guard's quoted-concatenation block. `test_replay.py` (sync check `hook-fastpath`) shows that five gate mutants fail their checks: a wrong decision, a dropped notice claim, a no-op in place of work (rejected by both check and bench), a 250 ms delay (caught by `regressions()`) and an unaccounted hook command. Inventory: Claude, Codex and Devin/devin-free register subprocess hooks. Pi has two in-process extensions. OpenCode, OpenCode Go, Antigravity, Copilot, FX and Muse register none. Command Code, DeepSeek and the Pi bridge are disabled.
+
+Busy-host baseline: 200 samples per arm, interleaved, from the uncommitted tree on `1ebdebf9`. Use it for ranking only, not as a gate.
+
+| Arm | p50 ms | p95 ms | p99 ms | CPU p50 ms |
+| --- | --- | --- | --- | --- |
+| exec `true` / `sh -c true` | 4.8 / 8.7 | 9.0 / 18.3 | 9.8 / 23.0 | 1.5 / 3.3 |
+| `python3 -I -S -c pass` | 16.3 | 28.3 | 31.6 | 8.8 |
+| disk healthy (production) | 58.1 | 93.4 | 99.2 | 39.6 |
+| standards no-match / announced repeat / first match | 72.1 / 74.6 / 69.3 | 82.1 / 129.3 / 82.1 | 88.2 / 144.6 / 90.3 | 51.6 / 53.5 / 52.1 |
+| mail unconfigured / enrolled empty (1 hub request per call) | 98.9 / 118.0 | 116.0 / 129.0 | 119.4 / 137.1 | 70.7 / 81.7 |
+| guard allow / block | 31.6 / 33.7 | 38.0 / 87.6 | 58.7 / 110.6 | 20.0 / 19.8 |
+
+On this mix, Claude's ordinary Bash call pays disk plus mail, about 176 ms of hook wall time. An Edit pays disk, standards and mail, about 250 ms. Ranked bottlenecks, as median differences between arms:
+
+1. Module import: mail 62 ms, standards 45 ms, disk 32 ms, against 11 ms of interpreter startup.
+2. Mail session lookup: production never sets `AGENT_MAIL_SESSION`, so every mail hook runs `ps` and walks its ancestors, which took 34 ms in isolation. This is not counted in the rows above, which set the session.
+3. The mail sh launcher: 24 ms.
+4. The enrolled mail body (config, lock and a synchronous hub round trip): 19 ms.
+5. Standards per-call rule parsing and selection: 11–14 ms.
+6. The disk body: about 10 ms.
+
+Known reds and gaps:
+
+- An unreachable hub makes the mail hook exit 1 after a retried read. This is pinned as the reference behavior.
+- Process count is not measured.
+- The hub's CPU is excluded from the CPU column.
+- The hookc row is unavailable: building third-party source requires a `laputa-systems` fork first.
+- No Alpine/musl host was run.
+- Native harness protocol is unverified; dispatch is emulated.
+- No quiet-host timings exist yet. The perf gate is deferred.
 
 **External comparator:** hookc `07c7fc3f5470f5fb64ce4912ba4d57f8f92da812` (MIT; [source](https://github.com/abhaymettu/hookc/tree/07c7fc3f5470f5fb64ce4912ba4d57f8f92da812), [Linux results](https://github.com/abhaymettu/hookc/blob/07c7fc3f5470f5fb64ce4912ba4d57f8f92da812/benchmarks/results-linux.md), [macOS results](https://github.com/abhaymettu/hookc/blob/07c7fc3f5470f5fb64ce4912ba4d57f8f92da812/benchmarks/results-macos.md)). Published no-match p50 ms: Linux Python 30.51, Node 45.45, bash+jq 6.65, hookc 1.008; macOS Python 18.5, Node 44.9, bash+jq 4.5, hookc 1.8. Its runner warms five times, then times 200 spawns per arm; its independent differential oracle, malformed input fallback and mutation testing are useful models. It gates one Claude event and selected string fields; matching calls still start the original interpreter. Upstream reported results, not measurements on usr hardware. Compare a matching, nonmatching and unsupported mix with equal semantics, not just its favorable synthetic row.
 

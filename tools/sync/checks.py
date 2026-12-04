@@ -111,6 +111,8 @@ EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `e
 CI_CAMPAIGN = Area("`ci-campaign` GitHub Actions evidence and experiment records")
 SESSION = Area("`tools/session` session inspector")
 STANDARDS = Area("coding standards or the `standards` selector")
+HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
+                     "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
 MARKDOWN = Area("Markdown", "see below for `mdtool refs`, `router`, and `check`")
 
 SKILL_PATHS = ("dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md")
@@ -297,6 +299,11 @@ REGISTRY: tuple[Check, ...] = (
     Check("ruff", (PYTHON,), ("uvx", "ruff", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True),
     Check("ty", (PYTHON,), ("uvx", "ty", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True),
     Check("markdown-links", (MARKDOWN,), py("dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"), ("*.md",), per_file=True),
+    Check("hook-fastpath", (HOOK_FASTPATH,), py("tools/hook-fastpath/test_replay.py"),
+          ("tools/hook-fastpath/", "harnesses.json", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml",
+           "dotfiles/base/.config/devin/", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards",
+           "dotfiles/base/.local/bin/agent-mail", "tools/mail/mail.py", "tools/standards/standards.py",
+           "dotfiles/base/.agents/standards/"), tmpdir=True),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
     Check("experiment", (EXPERIMENT,), py("tools/experiment/tests/test_experiment.py"),
           ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment"), tmpdir=True),

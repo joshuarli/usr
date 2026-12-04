@@ -57,6 +57,7 @@ Test tiers are local unit and CLI fixture tests, subprocess integration tests, a
 Run with `TMPDIR="$PWD/.work/tmp"`, Python 3.11+, and pinned Node 26.14.0 for the offline bridge fixture.
 - `make test`: cache-empty 230s, warm 265s and 283s; `make lint`: 12s. Busy-host observations, not performance gates. The Pi offline SDK check isolates coordinator role markers from the invoking worker.
 - `sync` CLI, links and ownership formats: `tools/sync/test_main.py`, `test_links.py`, `test_integration.py`, `test_uninstall.py`.
+- Tool-call hook conformance and baseline: `tools/hook-fastpath/test_replay.py`; `python3 -I tools/hook-fastpath/replay.py check --reference` (offline) and `bench --reference` (timed, separate from tests).
 - `sync` installers and archives: `tools/sync/test_installer.py`, `test_ffmpeg_runtime.py`; agent-mail MCP registration and Intercom retirement: `tools/sync/test_mail_mcp.py`.
 - `pinact` CLI, workflow YAML and action pins: `tools/pinact/test_pinact.py`, `tools/pinact/tests/`.
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh`; `decide` CLI and JSON: `tools/decide/tests/test_decide.py`.
