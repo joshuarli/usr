@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/.config/devin/hooks/pi-bridge-guard.py\"",
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; if [ -x \"$h\" ]; then \"$h\" guard; s=$?; case $s in 126|127) ;; *) exit \"$s\" ;; esac; fi; exec python3 \"$HOME/.config/devin/hooks/pi-bridge-guard.py\"",
             "timeout": 5
           }
         ]

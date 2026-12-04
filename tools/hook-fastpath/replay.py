@@ -761,29 +761,51 @@ def guard_cases() -> list[Case]:
     def call(name: str, **tool_input: object) -> Callable[[World], bytes]:
         return event("PreToolUse", tool_name=name, tool_input=tool_input)
 
+    def fields(**data: object) -> Callable[[World], bytes]:
+        return raw(json.dumps(data).encode())
+
     allow, block = silent, guard_block
+    lexed = True
     table = [
-        ("ordinary", call("exec", command="ls -la"), allow),
-        ("direct", call("exec", command="pi-subagent-bridge status"), block),
-        ("absolute-path", call("exec", command="/opt/bin/pi-subagent-bridge run"), block),
-        ("wrapped-shell", call("exec", command="sh -c 'pi-subagent-bridge status'"), block),
-        ("wrapper-chain", call("exec", command="env FOO=1 nohup pi-subagent-bridge run"), block),
-        ("env-split", call("exec", command="env -S 'pi-subagent-bridge run'"), block),
-        ("sudo-user", call("exec", command="sudo -u root pi-subagent-bridge status"), block),
-        ("after-separator", call("exec", command="cd /src && pi-subagent-bridge status"), block),
-        ("eval", call("exec", command="eval pi-subagent-bridge status"), block),
-        ("quoted-concatenation", call("exec", command='pi-subagent-"bridge" status'), block),
-        ("argument-mention", call("exec", command="rg pi-subagent-bridge docs"), allow),
-        ("echo-mention", call("exec", command='echo "pi-subagent-bridge"'), allow),
-        ("text-input", call("write_to_process", text_input="pi-subagent-bridge status\n"), block),
-        ("bytes-input", call("write_to_process", bytes_input="pi-subagent-bridge run\n"), block),
-        ("mcp-tool-name", call("mcp__pi-subagent-bridge__run_subagent"), block),
-        ("mcp-call-server", call("mcp_call_tool", server="pi_subagent_bridge", tool="run"), block),
-        ("mcp-other-server", call("mcp_call_tool", server="agent-mail", tool="send"), allow),
-        ("malformed", raw(b"{not json"), allow),
-        ("non-object", raw(b"[]"), allow),
+        ("ordinary", call("exec", command="ls -la"), allow, False),
+        ("direct", call("exec", command="pi-subagent-bridge status"), block, lexed),
+        ("absolute-path", call("exec", command="/opt/bin/pi-subagent-bridge run"), block, lexed),
+        ("wrapped-shell", call("exec", command="sh -c 'pi-subagent-bridge status'"), block, lexed),
+        ("wrapper-chain", call("exec", command="env FOO=1 nohup pi-subagent-bridge run"), block, lexed),
+        ("env-split", call("exec", command="env -S 'pi-subagent-bridge run'"), block, lexed),
+        ("sudo-user", call("exec", command="sudo -u root pi-subagent-bridge status"), block, lexed),
+        ("after-separator", call("exec", command="cd /src && pi-subagent-bridge status"), block, lexed),
+        ("eval", call("exec", command="eval pi-subagent-bridge status"), block, lexed),
+        ("quoted-concatenation", call("exec", command='pi-subagent-"bridge" status'), block, lexed),
+        ("escaped-concatenation", call("exec", command="pi-subagent\\-bridge status"), block, lexed),
+        ("nested-quotes", call("exec", command="sh -c \"pi-subagent-'bridge' run\""), block, lexed),
+        ("eval-split-quote", call("exec", command="eval \"pi-subagent-'\" \"'bridge\""), allow, False),
+        ("argument-mention", call("exec", command="rg pi-subagent-bridge docs"), allow, lexed),
+        ("echo-mention", call("exec", command='echo "pi-subagent-bridge"'), allow, lexed),
+        ("spaced-name", call("exec", command="pi-subagent- bridge"), allow, False),
+        ("dollar-quote", call("exec", command="pi-subagent-$'bridge'"), allow, False),
+        ("unicode", call("exec", command="echo h\u00e9llo \U0001f600 && ls"), allow, False),
+        ("large-command", call("exec", command="echo " + "x" * (1 << 18)), allow, False),
+        ("text-input", call("write_to_process", text_input="pi-subagent-bridge status\n"), block, lexed),
+        ("bytes-input", call("write_to_process", bytes_input="pi-subagent-bridge run\n"), block, lexed),
+        ("mcp-tool-name", call("mcp__pi-subagent-bridge__run_subagent"), block, False),
+        ("mcp-tool-name-newline", call("mcp__pi_subagent_bridge\n"), block, False),
+        ("mcp-call-server", call("mcp_call_tool", server="pi_subagent_bridge", tool="run"), block, False),
+        ("mcp-call-tool-field", call("mcp_call_tool", server="x", tool_name="mcp__pi-subagent-bridge__run"), block, False),
+        ("mcp-other-server", call("mcp_call_tool", server="agent-mail", tool="send"), allow, False),
+        ("mcp-prefix-only", call("mcp__pi-subagent-bridgex__run"), allow, False),
+        ("null-tool-name", fields(tool_name=None, tool_input={"command": "pi-subagent-bridge"}), allow, False),
+        ("string-tool-input", fields(tool_name="exec", tool_input="pi-subagent-bridge"), allow, False),
+        ("list-mcp-input", fields(tool_name="mcp_call_tool", tool_input=["pi_subagent_bridge"]), allow, False),
+        ("non-string-command", call("exec", command=["pi-subagent-bridge"]), allow, False),
+        ("deep-nesting", raw(b'{"tool_name": "exec", "tool_input": {"command": "ls"}, "x": ' + b"[" * 200 + b"]" * 200 + b"}"), allow, True),
+        ("nan", raw(b'{"tool_name": "exec", "tool_input": {"command": "pi-subagent-bridge"}, "x": NaN}'), block, True),
+        ("invalid-utf8", raw(b'{"tool_name": "exec", "tool_input": {"command": "ls \xff"}}'), allow, True),
+        ("malformed", raw(b"{not json"), allow, True),
+        ("non-object", raw(b"[]"), allow, False),
     ]
-    return [Case(f"guard/{name}", "guard", "PreToolUse", payload, rule, none) for name, payload, rule in table]
+    return [Case(f"guard/{name}", "guard", "PreToolUse", payload, rule, none, fallback=fallback)
+            for name, payload, rule, fallback in table]
 
 
 def cases() -> list[Case]:
