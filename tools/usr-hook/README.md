@@ -5,6 +5,8 @@
 - answers natively, with the same stdout, exit status and state files as the Python reference hook (the guard ports its `shlex` lexer exactly, checked by a 30,000-command differential test against the Python `check()`);
 - or runs the reference with the identical stdin bytes. It does this whenever it cannot prove that its answer would match: JSON that `serde_json` rejects but Python accepts, undecodable state, a missing `HOME`, and so on.
 
+The installed references are symlinks into the checkout, so a `git pull` can change one before `sync` installs a matching binary. The binary embeds the disk, guard and mail reference sources it was ported from (`src/reference.rs`), and runs the reference whenever the installed file differs or cannot be read. For mail it resolves `agent-mail` on `PATH` and `tools/mail/mail.py` the way the launcher does, and compares both. Standards checks its manifest instead (below).
+
 | Subcommand | Reference |
 | --- | --- |
 | `usr-hook disk` | `python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook` |

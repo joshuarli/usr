@@ -1,0 +1,115 @@
+//! Whether the installed Python reference is the source this binary was ported from.
+//!
+//! The reference hooks are symlinks into the checkout, so a `git pull` changes them before
+//! `sync` installs a matching binary. A native answer is only sound against the exact reference
+//! it mirrors; any other installed reference, or one that cannot be read, runs the reference.
+
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
+use crate::fallback::Reference;
+
+const DISK: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-disk-pressure");
+const GUARD: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/pi-bridge-guard.py");
+const MAIL_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-mail");
+const MAIL: &[u8] = include_bytes!("../../../tools/mail/mail.py");
+
+fn same(path: &Path, expected: &[u8]) -> bool {
+    std::fs::read(path).is_ok_and(|bytes| bytes == expected)
+}
+
+/// The first `name` on `PATH` that is an executable file, as `sh` would find it.
+fn on_path(path: &OsStr, name: &str) -> Option<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    path.as_bytes().split(|&byte| byte == b':').find_map(|entry| {
+        let directory = if entry.is_empty() { Path::new(".") } else { Path::new(OsStr::from_bytes(entry)) };
+        let candidate = directory.join(name);
+        let metadata = std::fs::metadata(&candidate).ok()?;
+        (metadata.is_file() && metadata.permissions().mode() & 0o111 != 0).then_some(candidate)
+    })
+}
+
+/// `tools/mail/mail.py` as the `agent-mail` launcher resolves it: follow the launcher's
+/// symlinks, then go four directories up from the final link.
+fn mail_script(launcher: &Path) -> Option<PathBuf> {
+    let mut script = launcher.to_path_buf();
+    for _ in 0..40 {
+        let Ok(link) = std::fs::read_link(&script) else {
+            let root = script.parent()?.join("../../../..").canonicalize().ok()?;
+            return Some(root.join("tools/mail/mail.py"));
+        };
+        script = if link.is_absolute() { link } else { script.parent()?.join(link) };
+    }
+    None
+}
+
+pub fn current(reference: &Reference) -> bool {
+    let Some(home) = std::env::var_os("HOME") else { return false };
+    let home = Path::new(&home);
+    match reference {
+        Reference::Disk => same(&home.join(".local/bin/agent-disk-pressure"), DISK),
+        Reference::Guard => same(&home.join(".config/devin/hooks/pi-bridge-guard.py"), GUARD),
+        Reference::Mail(_) => {
+            let Some(launcher) = std::env::var_os("PATH").and_then(|path| on_path(&path, "agent-mail")) else {
+                return false;
+            };
+            same(&launcher, MAIL_LAUNCHER) && mail_script(&launcher).is_some_and(|script| same(&script, MAIL))
+        }
+        Reference::Standards => true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("usr-hook-reference-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn mail_script_follows_relative_links_from_the_final_launcher() {
+        let root = scratch("links");
+        let bin = root.join("checkout/dotfiles/base/.local/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(root.join("checkout/tools/mail")).unwrap();
+        std::fs::write(bin.join("agent-mail"), MAIL_LAUNCHER).unwrap();
+        std::fs::create_dir_all(root.join("home/.local/bin")).unwrap();
+        std::os::unix::fs::symlink("../../../checkout/dotfiles/base/.local/bin/agent-mail",
+                                   root.join("home/.local/bin/agent-mail")).unwrap();
+        let resolved = mail_script(&root.join("home/.local/bin/agent-mail")).unwrap();
+        assert_eq!(resolved, root.join("checkout").canonicalize().unwrap().join("tools/mail/mail.py"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn on_path_skips_non_executable_entries() {
+        let root = scratch("path");
+        for (directory, mode) in [("a", 0o644), ("b", 0o755)] {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::create_dir_all(root.join(directory)).unwrap();
+            let file = root.join(directory).join("agent-mail");
+            std::fs::write(&file, b"").unwrap();
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        let path = std::env::join_paths([root.join("missing"), root.join("a"), root.join("b")]).unwrap();
+        assert_eq!(on_path(&path, "agent-mail"), Some(root.join("b/agent-mail")));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_changed_or_unreadable_reference_is_not_current() {
+        let root = scratch("same");
+        let file = root.join("guard.py");
+        std::fs::write(&file, GUARD).unwrap();
+        assert!(same(&file, GUARD));
+        std::fs::write(&file, [GUARD, b"\n"].concat()).unwrap();
+        assert!(!same(&file, GUARD));
+        assert!(!same(&root.join("missing"), GUARD));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

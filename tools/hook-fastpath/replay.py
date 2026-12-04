@@ -266,7 +266,7 @@ def cut_over(component: str) -> list[Registration]:
     return found
 
 
-Variant = Literal["reference", "native", "missing-binary", "corrupt-binary"]
+Variant = Literal["reference", "native", "missing-binary", "corrupt-binary", "stale-reference"]
 
 
 def build_native(fixture: bool) -> str:
@@ -1375,6 +1375,36 @@ def judge(case: Case, world: World, result: Outcome, before: dict[str, bytes], a
 
 
 CORRUPT = b"\x7fELF\x02\x01\x01\x00truncated"
+STALE_LINE = b"\n# changed after the usr-hook release\n"
+
+
+def stale_reference(world: World, component: str) -> None:
+    """Replace the component's installed reference with a behaviorally identical edit, as a `git pull` would."""
+    if component == "mail":
+        checkout = os.path.join(world.root, "checkout")
+        launcher = os.path.join(checkout, LINKS[".local/bin/agent-mail"])
+        os.makedirs(os.path.dirname(launcher))
+        with open(os.path.join(ROOT, LINKS[".local/bin/agent-mail"]), "rb") as stream:
+            source = stream.read()
+        with open(launcher, "wb") as stream:
+            stream.write(source + STALE_LINE)
+        os.chmod(launcher, 0o755)
+        os.symlink(os.path.join(ROOT, "tools"), os.path.join(checkout, "tools"))
+        installed = os.path.join(world.home, ".local/bin/agent-mail")
+        os.unlink(installed)
+        os.symlink(launcher, installed)
+        return
+    relative = {"disk": ".local/bin/agent-disk-pressure", "guard": ".config/devin/hooks/pi-bridge-guard.py"}[component]
+    edited = os.path.join(world.root, "checkout", LINKS[relative])
+    os.makedirs(os.path.dirname(edited))
+    with open(os.path.join(ROOT, LINKS[relative]), "rb") as stream:
+        source = stream.read()
+    with open(edited, "wb") as stream:
+        stream.write(source + STALE_LINE)
+    os.chmod(edited, 0o755)
+    installed = os.path.join(world.home, relative)
+    os.unlink(installed)
+    os.symlink(edited, installed)
 
 
 def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: Variant = "reference",
@@ -1385,8 +1415,11 @@ def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: 
             with open(native, "wb") as stream:
                 stream.write(CORRUPT)
             os.chmod(native, 0o755)
-    world = prepare(case, root, hub, native if variant in ("native", "corrupt-binary") else None, "-" + variant)
-    if variant == "native":
+    world = prepare(case, root, hub, native if variant in ("native", "corrupt-binary", "stale-reference") else None,
+                    "-" + variant)
+    if variant == "stale-reference":
+        stale_reference(world, case.component)
+    if variant in ("native", "stale-reference"):
         world.count_python()
     command = case.command(variant)
     if mutate:
@@ -1405,6 +1438,8 @@ def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: 
         spawned = world.python_spawns()
         if spawned != int(case.fallback):
             raise Invalid(f"native path started python {spawned} times, expected {int(case.fallback)}")
+    if variant == "stale-reference" and world.python_spawns() != 1:
+        raise Invalid(f"usr-hook answered against a changed reference ({world.python_spawns()} python starts, expected 1)")
     return result
 
 
@@ -1520,6 +1555,7 @@ class CheckReport:
 
 
 NATIVE_VARIANTS: tuple[Variant, ...] = ("native", "missing-binary")
+STALE_COMPONENTS = ("disk", "guard", "mail")
 
 
 def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = (), binary: str | None = None) -> CheckReport:
@@ -1562,13 +1598,19 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = (), 
                 run_case(probe, root, hub, mutate, "corrupt-binary")
             except Invalid as error:
                 failures.append(Failure(f"{probe.name} [corrupt-binary]", str(error)))
+            if component in STALE_COMPONENTS:
+                runs += 1
+                try:
+                    run_case(probe, root, hub, mutate, "stale-reference", native)
+                except Invalid as error:
+                    failures.append(Failure(f"{probe.name} [stale-reference]", str(error)))
         if mutate is None:
             try:
                 records = journey(root, hub, native)
             except (Invalid, subprocess.SubprocessError, OSError) as error:
                 failures.append(Failure("journey", str(error)))
     mode = "slice:" + ",".join(components) if components else "reference"
-    all_variants = variants + (("corrupt-binary",) if components else ())
+    all_variants = variants + (("corrupt-binary", "stale-reference") if components else ())
     return CheckReport(runs, failures, rows, records, round(time.perf_counter() - started, 3), mode=mode, variants=all_variants)
 
 

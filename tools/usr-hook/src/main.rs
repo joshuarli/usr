@@ -2,8 +2,6 @@
 //!
 //! `usr-hook COMPONENT [ARG...]` reads the hook event on stdin and either answers
 //! it natively or runs the Python reference hook with the identical stdin bytes.
-//! The process never exits 126 or 127 itself: the hook command treats those
-//! statuses as "binary unusable" and runs the reference instead.
 
 mod disk;
 mod fallback;
@@ -11,6 +9,7 @@ mod guard;
 mod input;
 mod mail;
 mod pyjson;
+mod reference;
 mod standards;
 
 use std::io::Write;
@@ -39,17 +38,24 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let mut input = Input::stdin();
-    let (reference, outcome) = match args.as_slice() {
-        [component] if component == "disk" => (Reference::Disk, disk::hook(&mut input)),
-        [component] if component == "standards" => (Reference::Standards, standards::hook(&mut input)),
-        [component] if component == "guard" => (Reference::Guard, guard::hook(&mut input)),
-        [component, event] if component == "mail" && MAIL_EVENTS.contains(&event.as_str()) => {
-            (Reference::Mail(event.clone()), mail::hook(&mut input, event))
-        }
+    let reference = match args.as_slice() {
+        [component] if component == "disk" => Reference::Disk,
+        [component] if component == "standards" => Reference::Standards,
+        [component] if component == "guard" => Reference::Guard,
+        [component, event] if component == "mail" && MAIL_EVENTS.contains(&event.as_str()) => Reference::Mail(event.clone()),
         _ => {
             eprintln!("usage: usr-hook disk|standards|guard|mail EVENT < event.json");
             return ExitCode::from(2);
         }
+    };
+    if !reference::current(&reference) {
+        return fallback::run(reference, &mut input);
+    }
+    let outcome = match &reference {
+        Reference::Disk => disk::hook(&mut input),
+        Reference::Standards => standards::hook(&mut input),
+        Reference::Guard => guard::hook(&mut input),
+        Reference::Mail(event) => mail::hook(&mut input, event),
     };
     match outcome {
         Outcome::Exit { stdout, code } => {
