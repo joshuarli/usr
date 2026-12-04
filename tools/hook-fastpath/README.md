@@ -18,6 +18,8 @@ python3 -I tools/hook-fastpath/test_replay.py                # reference passes;
 
 `--reference` runs the original Python commands (`reference_command()`). `--slice COMPONENT` and `--all` first require every registration of that component to use `native_command()`, then judge each case three ways: `native` (fixture build of [usr-hook](../usr-hook/README.md) linked, zero `python3` starts unless the case sets `fallback`), `missing-binary` (the command's own Python fallback), and once `corrupt-binary` (fallback plus a diagnostic). The journey runs with the native binary linked.
 
+Mail cases run against a real loopback hub. A mailbox outlives its case, so cases with strict output use an identity of their own per variant. They cover an unset `AGENT_MAIL_SESSION` (the hook runs under fixture `claude` and `codex` ancestors and the oracle derives the identity from `ps`), a message that arrives between two calls, concurrent hooks on one session, hub 503 and hangup retries (a relay that misbehaves for its first connections), and the cases that must run the reference (`fallback`).
+
 ## bench
 
 Each arm runs `--rounds` interleaved rounds of `--per-round` samples, so the defaults give 200 samples per arm. Arm order is shuffled with a fixed seed. Every reference sample is validated with the same oracle as `check`, so a hook that skips its work cannot be timed as a pass.

@@ -21,6 +21,7 @@ import random
 import re
 import resource
 import selectors
+import shlex
 import shutil
 import signal
 import socket
@@ -701,12 +702,108 @@ def mail_key(session: str) -> str:
 
 
 CONFIG = ".config/agent-mail/host.json"
+AGENT_SCRIPT = """\
+import hashlib, os, re, subprocess, sys
+
+names, command = sys.argv[1:sys.argv.index("--")], sys.argv[sys.argv.index("--") + 1]
+if names:
+    link = os.path.join(os.environ["FIXTURE_AGENTS"], names[0])
+    sys.exit(subprocess.call([link, "-I", sys.argv[0], *names[1:], "--", command]))
+table = subprocess.check_output(["ps", "-axo", "pid=,ppid=,lstart=,comm="], text=True, env={**os.environ, "LC_ALL": "C"})
+row = re.compile(r"^\\s*(\\d+)\\s+(\\d+)\\s+(\\S+\\s+\\S+\\s+\\d+\\s+\\S+\\s+\\d+)\\s+(.+?)\\s*$")
+for line in table.splitlines():
+    match = row.match(line)
+    if match and int(match[1]) == os.getpid():
+        digest = hashlib.sha256(match[3].encode()).hexdigest()[:16]
+        session = f"{os.path.basename(match[4])}-{os.getpid()}-{digest}"
+        break
+else:
+    sys.exit("fixture agent is not in the process table")
+with open(os.environ["FIXTURE_RECORD"], "w") as stream:
+    stream.write(session)
+if os.environ.get("FIXTURE_MESSAGE"):
+    subprocess.run([os.environ["FIXTURE_PYTHON"], "-I", os.environ["FIXTURE_MAIL"], "send", f"fixture/{session}",
+                    os.environ["FIXTURE_MESSAGE"], "--json"],
+                   env={**os.environ, "AGENT_MAIL_SESSION": "sender"}, check=True, capture_output=True)
+sys.exit(subprocess.call(["/bin/sh", "-c", command]))
+"""
+
+
+@dataclass(frozen=True)
+class Staged(Case):
+    """A mail case whose hook command is wrapped (sequences, concurrency, fixture ancestors) and may need world paths."""
+    wrap: Callable[[str], str] = lambda command: command
+    staged_env: Callable[[World], dict[str, str]] = lambda world: {}
+
+    def command(self, variant: Variant = "reference") -> str:
+        return self.wrap(Case.command(self, variant))
+
+    def environment(self, world: World) -> dict[str, str]:
+        return {**Case.environment(self, world), **self.staged_env(world)}
+
+
+class Flaky(Proxy):
+    """Relay to the hub, except that the first connections follow `script`: "503" answers busy, "close" hangs up."""
+
+    BUSY = b'{"error": "store is changing; retry the read"}'
+
+    def __init__(self, upstream: int, script: tuple[str, ...]) -> None:
+        self.script = list(script)
+        self.guard = threading.Lock()
+        super().__init__(upstream)
+
+    def relay(self, client: socket.socket) -> None:
+        with self.guard:
+            step = self.script.pop(0) if self.script else "relay"
+        if step == "relay":
+            super().relay(client)
+            return
+        with client:
+            data = b""
+            while b"\r\n\r\n" not in data:
+                chunk = client.recv(65536)
+                if not chunk:
+                    return
+                data += chunk
+            head, _, body = data.partition(b"\r\n\r\n")
+            length = re.search(rb"(?i)content-length: *(\d+)", head)
+            missing = int(length.group(1)) - len(body) if length else 0
+            while missing > 0:
+                chunk = client.recv(missing)
+                if not chunk:
+                    return
+                missing -= len(chunk)
+            if step == "503":
+                client.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: "
+                               + str(len(self.BUSY)).encode() + b"\r\nConnection: close\r\n\r\n" + self.BUSY)
 
 
 def mail_cases() -> list[Case]:
-    def post(session: str, text: str, kind: str = "send") -> Callable[[World], None]:
+    flakies: dict[str, Flaky] = {}
+    base = f"{MAIL_HOST}/"
+
+    def who(session: str | Callable[[World], str], world: World) -> str:
+        return session if isinstance(session, str) else session(world)
+
+    def uncounted(world: World) -> None:
+        """Setup runs the reference CLI; its interpreter starts are not the hook's."""
+        try:
+            os.remove(world.python_log)
+        except FileNotFoundError:
+            pass
+
+    def own(world: World) -> str:
+        """An identity no other variant of the case shares: the hub keeps every mailbox for the whole run."""
+        return os.path.basename(world.root)
+
+    def alone(world: World) -> dict[str, str]:
+        return {"AGENT_MAIL_SESSION": own(world), "FIXTURE_TARGET": own(world)}
+
+    def post(session: str | Callable[[World], str], *texts: str, kind: str = "send") -> Callable[[World], None]:
         def setup(world: World) -> None:
-            world.mail("sender", kind, f"{MAIL_HOST}/{session}", text)
+            for text in texts:
+                world.mail("sender", kind, base + who(session, world), text)
+            uncounted(world)
         return setup
 
     def delivered(session: str, text: str) -> Callable[[World], None]:
@@ -715,45 +812,254 @@ def mail_cases() -> list[Case]:
             first = subprocess.run(shell("agent-mail hook PostToolUse"), input=b"{}", capture_output=True, check=True,
                                    env={**world.env, "AGENT_MAIL_SESSION": session})
             context("PostToolUse", text)(first.stdout)
+            uncounted(world)
         return setup
 
-    def cursor(session: str, minimum: int, changed: bool) -> StateRule:
+    def after(*setups: Callable[[World], None]) -> Callable[[World], None]:
+        def setup(world: World) -> None:
+            for step in setups:
+                step(world)
+        return setup
+
+    def configure(**changes: str) -> Callable[[World], None]:
+        def setup(world: World) -> None:
+            path = os.path.join(world.home, CONFIG)
+            with open(path, encoding="utf-8") as stream:
+                data = json.load(stream)
+            data.update(changes)
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(data, stream)
+        return setup
+
+    def mode(mask: int) -> Callable[[World], None]:
+        return lambda world: os.chmod(os.path.join(world.home, CONFIG), mask)
+
+    def seed_cursor(session: str, text: str) -> Callable[[World], None]:
+        def setup(world: World) -> None:
+            os.makedirs(os.path.join(world.home, ".local/state/agent-mail"), mode=0o700)
+            with open(os.path.join(world.home, mail_key(session) + ".json"), "w", encoding="utf-8") as stream:
+                stream.write(text)
+        return setup
+
+    def via_flaky(*script: str) -> Callable[[World], None]:
+        def setup(world: World) -> None:
+            assert world.hub is not None
+            flaky = Flaky(world.hub.proxy.port, script)
+            flakies[world.root] = flaky
+            configure(url=f"http://127.0.0.1:{flaky.port}")(world)
+        return setup
+
+    def connections(expected: int) -> StateRule:
         def rule(world: World, before: dict[str, bytes], after: dict[str, bytes]) -> None:
-            value = json.loads(after[mail_key(session) + ".json"])
+            flaky = flakies.pop(world.root)
+            seen = flaky.count()
+            flaky.close()
+            if seen != expected:
+                raise Invalid(f"{seen} connections to the hub front, expected {expected}")
+        return rule
+
+    def cursor(session: str | Callable[[World], str], minimum: int, changed: bool) -> StateRule:
+        def rule(world: World, before: dict[str, bytes], after: dict[str, bytes]) -> None:
+            key = mail_key(who(session, world)) + ".json"
+            value = json.loads(after[key])
             if not isinstance(value, int) or value < minimum:
                 raise Invalid(f"cursor {value!r} did not advance")
-            if not changed and before.get(mail_key(session) + ".json") != after[mail_key(session) + ".json"]:
+            if not changed and before.get(key) != after[key]:
                 raise Invalid("cursor moved without delivery")
         return rule
 
-    def holds(session: str, *suffixes: str) -> Callable[[World], set[str]]:
-        return lambda world: {CONFIG} | {mail_key(session) + suffix for suffix in suffixes}
+    def unchanged_cursor(session: str) -> StateRule:
+        def rule(world: World, before: dict[str, bytes], after: dict[str, bytes]) -> None:
+            key = mail_key(session) + ".json"
+            if before.get(key) != after.get(key):
+                raise Invalid("a cursor the reference rejects was rewritten")
+        return rule
+
+    def private_state(session: str | Callable[[World], str]) -> StateRule:
+        def rule(world: World, before: dict[str, bytes], after: dict[str, bytes]) -> None:
+            key = mail_key(who(session, world))
+            for relative, expected in ((".local/state", 0o700), (".local/state/agent-mail", 0o700), (key + ".lock", 0o600)):
+                found = os.stat(os.path.join(world.home, relative)).st_mode & 0o777
+                if found != expected:
+                    raise Invalid(f"{relative} has mode {found:o}, expected {expected:o}")
+            if key + ".json" in after and os.stat(os.path.join(world.home, key + ".json")).st_mode & 0o777 != 0o600:
+                raise Invalid("cursor is not private")
+        return rule
+
+    def both(*rules: StateRule) -> StateRule:
+        def rule(world: World, before: dict[str, bytes], after: dict[str, bytes]) -> None:
+            for step in rules:
+                step(world, before, after)
+        return rule
+
+    def holds(session: str | Callable[[World], str], *suffixes: str) -> Callable[[World], set[str]]:
+        return lambda world: {CONFIG} | {mail_key(who(session, world)) + suffix for suffix in suffixes}
+
+    def ascii_only(rule: OutputRule) -> OutputRule:
+        def check(stdout: bytes) -> None:
+            if not stdout.isascii():
+                raise Invalid("hook output is not ASCII")
+            rule(stdout)
+        return check
+
+    def listed(event: str, *texts: str) -> OutputRule:
+        pattern = "\n".join(re.escape(f"send from {MAIL_HOST}/sender [") + "[0-9a-f]{32}" + re.escape("]: " + text) for text in texts)
+
+        def rule(stdout: bytes) -> None:
+            if stdout.count(b"\n") != 1:
+                raise Invalid("hook output is not one line")
+            if not re.fullmatch(pattern, context_text(stdout, event), re.S):
+                raise Invalid("additionalContext is not the expected messages in order")
+        return ascii_only(rule)
+
+    def once(event: str, *texts: str) -> OutputRule:
+        def rule(stdout: bytes) -> None:
+            seen = []
+            for line in stdout.splitlines():
+                seen.extend(context_text(line, event).split("\n"))
+            found = sorted(entry.split("]: ", 1)[1] for entry in seen)
+            if found != sorted(texts):
+                raise Invalid(f"delivered {found}, expected each of {sorted(texts)} exactly once")
+        return rule
+
+    def refusal(text: str) -> Callable[[bytes], bool]:
+        return lambda data: data == f"agent-mail: {text}\n".encode()
+
+    def refusal_prefix(prefix: bytes) -> Callable[[bytes], bool]:
+        return lambda data: data.startswith(prefix) and data.count(b"\n") == 1
+
+    def staged(case: Case, wrap: Callable[[str], str] = lambda command: command,
+               env: Callable[[World], dict[str, str]] = lambda world: {}) -> Staged:
+        return Staged(**{name: getattr(case, name) for name in case.__dataclass_fields__}, wrap=wrap, staged_env=env)
+
+    def sequence(*steps: str) -> Callable[[str], str]:
+        return lambda command: " && ".join(step.replace("HOOK", f"( {command} )") for step in steps)
+
+    def concurrently(count: int) -> Callable[[str], str]:
+        return lambda command: " ".join(f"( {command} ) &" for _ in range(count)) + " wait"
+
+    sender = (f"AGENT_MAIL_SESSION=sender {shlex.quote(sys.executable)} -I {shlex.quote(os.path.join(ROOT, 'tools/mail/mail.py'))}"
+              f' send "{base}$FIXTURE_TARGET" "hello between" --json > /dev/null')
+
+    def under(chain: tuple[str, ...], message: str) -> tuple[Callable[[World], None], Callable[[str], str], Callable[[World], dict[str, str]]]:
+        def setup(world: World) -> None:
+            agents = os.path.join(world.root, "agents")
+            os.makedirs(agents)
+            for name in chain:
+                os.symlink(os.path.realpath(sys.executable), os.path.join(agents, name))
+            with open(os.path.join(world.root, "agent.py"), "w", encoding="utf-8") as stream:
+                stream.write(AGENT_SCRIPT)
+
+        def wrap(command: str) -> str:
+            return f'exec "$FIXTURE_AGENTS/{chain[0]}" -I "$FIXTURE_SCRIPT" {" ".join(chain[1:])} -- {shlex.quote(command)}'
+
+        def env(world: World) -> dict[str, str]:
+            return {"FIXTURE_AGENTS": os.path.join(world.root, "agents"), "FIXTURE_SCRIPT": os.path.join(world.root, "agent.py"),
+                    "FIXTURE_RECORD": os.path.join(world.root, "session"), "FIXTURE_MESSAGE": message,
+                    "FIXTURE_PYTHON": os.path.realpath(sys.executable), "FIXTURE_MAIL": os.path.join(ROOT, "tools/mail/mail.py")}
+        return setup, wrap, env
+
+    def recorded(world: World) -> str:
+        with open(os.path.join(world.root, "session"), encoding="utf-8") as stream:
+            return stream.read()
 
     payload = event("PostToolUse", tool_name="Bash", tool_input={"command": "ls"})
     message = "send from fixture/sender ["
+    unicode_text = "héllo ✓ \U0001f600 日本語"
+    escapes = 'quote " backslash \\ tab \t bell \x07 del \x7f\nsecond line'
+    nested = under(("claude", "codex"), "hello nested")
+    single = under(("claude",), "hello unset")
     return [
         Case("mail/unconfigured", "mail", "PostToolUse", payload, silent, none, requests=0, session="m-unconfigured"),
-        Case("mail/empty", "mail", "PostToolUse", payload, silent, holds("m-empty", ".lock"), requests=1,
-             mailbox="hub", session="m-empty"),
+        Case("mail/unconfigured-prompt", "mail", "UserPromptSubmit", event("UserPromptSubmit", prompt="go"), silent, none,
+             requests=0, session="m-unconfigured"),
+        Case("mail/unconfigured-stop", "mail", "Stop", event("Stop"), silent, none, requests=0, session="m-unconfigured"),
+        Case("mail/empty", "mail", "PostToolUse", payload, silent, holds("m-empty", ".lock"), private_state("m-empty"),
+             requests=1, mailbox="hub", session="m-empty"),
+        Case("mail/home-defaults", "mail", "PostToolUse", payload, silent, holds("m-home", ".lock"), private_state("m-home"),
+             requests=1, mailbox="hub", session="m-home", env={"XDG_CONFIG_HOME": "", "XDG_STATE_HOME": ""}),
         Case("mail/ignores-payload", "mail", "PostToolUse", raw(b"{not json"), silent, holds("m-garbage", ".lock"),
              requests=1, mailbox="hub", session="m-garbage"),
         Case("mail/ready", "mail", "PostToolUse", payload, context("PostToolUse", message, "]: hello ready"),
-             holds("m-ready", ".lock", ".json"), cursor("m-ready", 1, True), setup=post("m-ready", "hello ready"),
-             requests=1, mailbox="hub", session="m-ready"),
+             holds("m-ready", ".lock", ".json"), both(cursor("m-ready", 1, True), private_state("m-ready")),
+             setup=post("m-ready", "hello ready"), requests=1, mailbox="hub", session="m-ready"),
         Case("mail/delivered-repeat", "mail", "PostToolUse", payload, silent, holds("m-repeat", ".lock", ".json"),
              cursor("m-repeat", 1, False), setup=delivered("m-repeat", "hello repeat"), requests=1, mailbox="hub",
              session="m-repeat"),
         Case("mail/prompt-ready", "mail", "UserPromptSubmit", event("UserPromptSubmit", prompt="go"),
              context("UserPromptSubmit", "]: hello prompt"), holds("m-prompt", ".lock", ".json"),
              cursor("m-prompt", 1, True), setup=post("m-prompt", "hello prompt"), requests=1, mailbox="hub", session="m-prompt"),
+        staged(Case("mail/multiple", "mail", "PostToolUse", payload, listed("PostToolUse", "first", "second", "third"),
+                    holds(own, ".lock", ".json"), cursor(own, 3, True), setup=post(own, "first", "second", "third"),
+                    requests=1, mailbox="hub"),
+               env=alone),
+        staged(Case("mail/non-ascii", "mail", "PostToolUse", payload, listed("PostToolUse", unicode_text),
+                    holds(own, ".lock", ".json"), cursor(own, 1, True), setup=post(own, unicode_text),
+                    requests=1, mailbox="hub"),
+               env=alone),
+        staged(Case("mail/escapes", "mail", "PostToolUse", payload, listed("PostToolUse", escapes),
+                    holds(own, ".lock", ".json"), cursor(own, 1, True), setup=post(own, escapes),
+                    requests=1, mailbox="hub"),
+               env=alone),
+        staged(Case("mail/between-tool-calls", "mail", "PostToolUse", payload, context("PostToolUse", "]: hello between"),
+                    holds(own, ".lock", ".json"), cursor(own, 1, True), requests=4, mailbox="hub"),
+               wrap=sequence("HOOK", sender, "HOOK", "HOOK"), env=alone),
+        staged(Case("mail/concurrent", "mail", "PostToolUse", payload, once("PostToolUse", "one", "two", "three"),
+                    holds(own, ".lock", ".json"), cursor(own, 3, True), setup=post(own, "one", "two", "three"),
+                    requests=4, mailbox="hub"),
+               wrap=concurrently(4), env=alone),
         Case("mail/stop-open-ask", "mail", "Stop", event("Stop"),
              blocked("Unanswered asks:\n", " from fixture/sender: question"), holds("m-ask"),
-             setup=post("m-ask", "question", "ask"), requests=1, mailbox="hub", session="m-ask"),
+             setup=post("m-ask", "question", kind="ask"), requests=1, mailbox="hub", session="m-ask"),
+        Case("mail/stop-open-asks", "mail", "Stop", event("Stop"),
+             ascii_only(blocked("Unanswered asks:\n", ": first", ": héllo ✓")), holds("m-asks"),
+             setup=post("m-asks", "first", "héllo ✓", kind="ask"), requests=1, mailbox="hub", session="m-asks"),
         Case("mail/stop-clear", "mail", "Stop", event("Stop"), silent, holds("m-stop"), requests=1, mailbox="hub",
              session="m-stop"),
         Case("mail/hub-unreachable", "mail", "PostToolUse", payload, silent, holds("m-down", ".lock"), exit_code=1,
-             stderr=lambda data: data.startswith(b"agent-mail: ") and data.count(b"\n") == 1, requests=0,
-             mailbox="unreachable", session="m-down"),
+             stderr=refusal_prefix(b"agent-mail: "), requests=0, mailbox="unreachable", session="m-down"),
+        Case("mail/unauthorized", "mail", "PostToolUse", payload, silent, holds("m-auth", ".lock"), exit_code=1,
+             stderr=refusal("unauthorized"), setup=configure(token="not-the-token"), requests=1, mailbox="hub", session="m-auth"),
+        Case("mail/negative-cursor", "mail", "PostToolUse", payload, silent, holds("m-neg", ".lock", ".json"),
+             unchanged_cursor("m-neg"), exit_code=1, stderr=refusal("invalid cursor"), setup=seed_cursor("m-neg", "-1"),
+             requests=1, mailbox="hub", session="m-neg"),
+        Case("mail/hub-busy-then-ok", "mail", "PostToolUse", payload, context("PostToolUse", "]: hello busy"),
+             holds("m-busy", ".lock", ".json"), both(cursor("m-busy", 1, True), connections(2)),
+             setup=after(post("m-busy", "hello busy"), via_flaky("503")), requests=1, mailbox="hub", session="m-busy"),
+        Case("mail/hub-busy-twice", "mail", "PostToolUse", payload, silent, holds("m-busy2", ".lock"), connections(2),
+             exit_code=1, stderr=refusal("store is changing; retry the read"), setup=via_flaky("503", "503"), requests=0,
+             mailbox="hub", session="m-busy2"),
+        Case("mail/hub-hangs-up-then-ok", "mail", "PostToolUse", payload, context("PostToolUse", "]: hello again"),
+             holds("m-hangup", ".lock", ".json"), both(cursor("m-hangup", 1, True), connections(2)),
+             setup=after(post("m-hangup", "hello again"), via_flaky("close")), requests=1, mailbox="hub", session="m-hangup"),
+        Case("mail/hub-hangs-up-twice", "mail", "PostToolUse", payload, silent, holds("m-hangup2", ".lock"), connections(2),
+             exit_code=1, stderr=refusal("Remote end closed connection without response"), setup=via_flaky("close", "close"),
+             requests=0, mailbox="hub", session="m-hangup2"),
+        Case("mail/stop-busy-then-ok", "mail", "Stop", event("Stop"), blocked("Unanswered asks:\n", ": question"),
+             holds("m-stopbusy"), connections(2), setup=after(post("m-stopbusy", "question", kind="ask"), via_flaky("503")),
+             requests=1, mailbox="hub", session="m-stopbusy"),
+        staged(Case("mail/unset-session", "mail", "PostToolUse", payload, context("PostToolUse", "]: hello unset"),
+                    holds(recorded, ".lock", ".json"), both(cursor(recorded, 1, True), private_state(recorded)),
+                    setup=single[0], requests=2, mailbox="hub", fallback=sys.platform != "darwin"),
+               wrap=single[1], env=single[2]),
+        staged(Case("mail/unset-session-nearest", "mail", "PostToolUse", payload, context("PostToolUse", "]: hello nested"),
+                    holds(recorded, ".lock", ".json"), cursor(recorded, 1, True), setup=nested[0], requests=2, mailbox="hub", fallback=sys.platform != "darwin"),
+               wrap=nested[1], env=nested[2]),
+        Case("mail/https-reference", "mail", "PostToolUse", payload, silent, holds("m-tls", ".lock"), exit_code=1,
+             stderr=refusal_prefix(b"agent-mail: "), setup=configure(url=f"https://127.0.0.1:{free_port()}"),
+             requests=0, mailbox="hub", session="m-tls", fallback=True),
+        Case("mail/insecure-credential", "mail", "PostToolUse", payload, silent, lambda world: {CONFIG}, exit_code=1,
+             stderr=refusal_prefix(b"agent-mail: insecure credential: "), setup=mode(0o644), requests=0, mailbox="hub",
+             session="m-insecure", fallback=True),
+        Case("mail/invalid-session", "mail", "PostToolUse", payload, silent, lambda world: {CONFIG}, exit_code=1,
+             stderr=refusal("invalid name"), requests=0, mailbox="hub", session="bad session", fallback=True),
+        Case("mail/corrupt-cursor", "mail", "PostToolUse", payload, silent, holds("m-corrupt", ".lock", ".json"),
+             unchanged_cursor("m-corrupt"), exit_code=1,
+             stderr=refusal("Expecting value: line 1 column 1 (char 0)"), setup=seed_cursor("m-corrupt", "not json{"),
+             requests=0, mailbox="hub", session="m-corrupt", fallback=True),
+        Case("mail/non-numeric-cursor", "mail", "PostToolUse", payload, silent, holds("m-text", ".lock", ".json"),
+             unchanged_cursor("m-text"), exit_code=1, stderr=refusal("invalid cursor"), setup=seed_cursor("m-text", '"abc"'),
+             requests=1, mailbox="hub", session="m-text", fallback=True),
     ]
 
 
