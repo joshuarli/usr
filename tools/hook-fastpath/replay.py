@@ -14,6 +14,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 import hashlib
+import importlib.util
 import json
 import os
 import platform
@@ -1271,6 +1272,14 @@ def document(report: CheckReport | BenchReport) -> str:
     return json.dumps(data, indent=2)
 
 
+def load_shell():
+    spec = importlib.util.spec_from_file_location("hook_fastpath_shell", os.path.join(os.path.dirname(os.path.abspath(__file__)), "shell.py"))
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="replay.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog="Examples:\n  python3 -I tools/hook-fastpath/replay.py check --reference\n"
@@ -1281,8 +1290,8 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check", help="offline conformance of the reference hooks; exit 1 on any mismatch")
     target = check.add_mutually_exclusive_group(required=True)
     target.add_argument("--reference", action="store_true", help="judge the Python reference hooks")
-    target.add_argument("--slice", choices=COMPONENTS, action="append",
-                        help="judge a component's production command with usr-hook installed and missing (repeatable)")
+    target.add_argument("--slice", choices=(*COMPONENTS, "shell"), action="append",
+                        help="judge a component's production command with usr-hook installed and missing, or the shell shims (repeatable)")
     target.add_argument("--all", action="store_true", help="every component slice")
     bench = commands.add_parser("bench", help="validated timings; JSON on stdout, table on stderr")
     bench.add_argument("--reference", action="store_true", required=True, help="time the reference (current) hooks")
@@ -1292,7 +1301,12 @@ def main(argv: list[str] | None = None) -> int:
     bench.add_argument("--only", default="", help="comma-separated arm names")
     options = parser.parse_args(argv)
     if options.command == "check":
-        components = COMPONENTS if options.all else tuple(options.slice or ())
+        components = COMPONENTS if options.all else tuple(c for c in options.slice or () if c != "shell")
+        shell_status = 0
+        if "shell" in (options.slice or ()):
+            shell_status = load_shell().main(["check"])
+            if not components:
+                return shell_status
         try:
             checked = run_check(components=components)
         except Invalid as error:
@@ -1302,7 +1316,7 @@ def main(argv: list[str] | None = None) -> int:
         for failure in checked.failures:
             print(f"FAIL {failure.case}: {failure.reason}", file=sys.stderr)
         print(f"{checked.mode}: {checked.cases} runs, {len(checked.failures)} failures, {checked.elapsed_s} s", file=sys.stderr)
-        return 1 if checked.failures else 0
+        return 1 if checked.failures or shell_status else 0
     if options.rounds < 1 or options.per_round < 1:
         parser.error("--rounds and --per-round must be at least 1")
     only = tuple(n for n in options.only.split(",") if n)
