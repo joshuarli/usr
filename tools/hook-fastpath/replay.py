@@ -89,13 +89,21 @@ def reference_command(component: str, event: str) -> str:
 
 
 def native_command(component: str, event: str) -> str:
-    """The production hook command: usr-hook when installed and executable, else the reference.
+    """The production hook command: exec usr-hook when installed, else the reference.
 
-    126 and 127 mean the binary could not start, so stdin is unread and the reference runs instead.
+    An installed binary that cannot start fails loudly (the shell exits nonzero with a diagnostic) rather than
+    paying a fork on every call to catch that status; sync's doctor verifies the installed binary.
     """
+    args = f"mail {event}" if component == "mail" else component
+    return f'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" {args}; exec {reference_command(component, event)}'
+
+
+def fork_check_command(component: str, event: str) -> str:
+    """The TFP-1 command, which forked usr-hook to fall back on 126/127; recognized so old configs can be rewritten."""
     args = f"mail {event}" if component == "mail" else component
     return (f'h="$HOME/.local/bin/usr-hook"; if [ -x "$h" ]; then "$h" {args}; s=$?; '
             f'case $s in 126|127) ;; *) exit "$s" ;; esac; fi; exec {reference_command(component, event)}')
+
 
 SESSION_HOOKS = {
     "worktree-create", "worktree-remove",
@@ -868,9 +876,11 @@ def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: 
     requests = world.requests()
     result = execute(shell(command), case.payload(world), case.environment(world), world.repo)
     if variant == "corrupt-binary":
-        if not result.stderr:
-            raise Invalid("a corrupt usr-hook ran without a diagnostic")
-        case = replace(case, stderr=lambda data: True)
+        if result.exit_code == 0 or not result.stderr or result.stdout:
+            raise Invalid(f"a corrupt usr-hook must fail loudly, got exit {result.exit_code}")
+        if world.files() != before or world.requests() != requests:
+            raise Invalid("a corrupt usr-hook changed state")
+        return result
     judge(case, world, result, before, world.files(), world.requests() - requests)
     if variant == "native":
         spawned = world.python_spawns()
