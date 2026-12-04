@@ -1,0 +1,133 @@
+"""Code Mode qualification entry point.
+
+    python3 -I tools/code-mode/probe.py inventory           # read-only facts as JSON
+    python3 -I tools/code-mode/probe.py check --toggle      # toggle and launch-path behavior
+    python3 -I tools/code-mode/probe.py check --claude      # offline startup classification
+    python3 -I tools/code-mode/probe.py check --claude --native  # real interactive startup, no prompt sent
+    python3 -I tools/code-mode/probe.py check --tools       # agent-mail MCP pilot against a loopback hub
+    python3 -I tools/code-mode/probe.py check --all         # every offline check
+
+Exit status: 0 passed, 1 failed, 2 usage, 3 blocked on an environment or owner gate (the JSON
+`gate` field names it). A blocked check is never reported as passed.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+
+import admission  # noqa: E402
+import toggle  # noqa: E402
+
+GATED = 3
+LAUNCHERS = {
+    "claude": ("interactive native CLI through the harness shim", "supported surface"),
+    "claude-api": ("print mode (claude -p) with an API key", "unsupported: Code Mode is interactive-only"),
+    "claude-ds": ("DeepSeek through ANTHROPIC_BASE_URL", "unsupported: gateway or proxy"),
+    "claude-or": ("OpenRouter through ANTHROPIC_BASE_URL", "unsupported: gateway or proxy"),
+}
+
+
+def claude_binary() -> Path:
+    return Path.home() / ".local/bin/claude"
+
+
+def inventory() -> dict[str, object]:
+    settings = json.loads((ROOT / toggle.SETTINGS).read_text())
+    binary = claude_binary()
+    version = subprocess.run([str(binary), "--version"], capture_output=True, text=True, timeout=30).stdout.strip() \
+        if os.access(binary, os.X_OK) else None
+    env = settings.get("env", {})
+    return {
+        "claude_version": version,
+        "native_binary": str(binary.resolve()) if binary.exists() else None,
+        "toggle": "on" if toggle.enabled((ROOT / toggle.SETTINGS).read_text()) else "off",
+        "model": settings.get("model"),
+        "permission_mode": settings.get("permissions", {}).get("defaultMode"),
+        "telemetry_disabled": env.get("DISABLE_TELEMETRY") == "1",
+        "api_key_helper": "apiKeyHelper" in settings,
+        "launchers": {name: {"route": route, "code_mode": verdict} for name, (route, verdict) in LAUNCHERS.items()},
+    }
+
+
+def unittest_file(path: Path) -> tuple[bool, str]:
+    env = {**os.environ, "TMPDIR": os.environ.get("TMPDIR") or str(ROOT / ".work/tmp")}
+    Path(env["TMPDIR"]).mkdir(parents=True, exist_ok=True)
+    result = subprocess.run([sys.executable, "-I", str(path)], capture_output=True, text=True, env=env, timeout=600)
+    return result.returncode == 0, result.stderr.strip().splitlines()[-1] if result.stderr.strip() else ""
+
+
+def check_tools() -> tuple[bool, str]:
+    env = {**os.environ, "TMPDIR": os.environ.get("TMPDIR") or str(ROOT / ".work/tmp")}
+    mail = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(ROOT / "tools/mail")],
+                          capture_output=True, text=True, env=env, timeout=600)
+    registration = subprocess.run([sys.executable, "-I", str(ROOT / "tools/sync/test_mail_mcp.py")],
+                                  capture_output=True, text=True, env=env, timeout=600)
+    ok = mail.returncode == 0 and registration.returncode == 0
+    return ok, f"agent-mail MCP {mail.stderr.strip().splitlines()[-1]}; registration {registration.stderr.strip().splitlines()[-1]}"
+
+
+def check_native() -> tuple[int, dict[str, object]]:
+    env = {key: value for key, value in os.environ.items() if not (key.startswith("CLAUDE_CODE_") or key == "CLAUDECODE")}
+    env.update({toggle.VARIABLE: "1", "TERM": "xterm-256color"})
+    shim = Path.home() / ".local/lib/harness-shims/claude"
+    if not os.access(shim, os.X_OK):
+        return GATED, {"gate": f"{shim} is not installed"}
+    result, _screen = admission.probe([str(shim)], ROOT, env)
+    report: dict[str, object] = {"state": result.state, "detail": result.detail, "seconds": result.seconds}
+    if result.state == "on":
+        return 0, report
+    if result.state == "needs-confirmation":
+        report["gate"] = ("owner: start `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 claude` once in a terminal and choose "
+                          "'Yes, turn on Code Mode', then rerun this check")
+        return GATED, report
+    if result.state in ("restart", "declined"):
+        report["gate"] = "owner: start Claude again with Code Mode requested"
+        return GATED, report
+    return 1, report
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["inventory"]:
+        print(json.dumps(inventory(), indent=2, sort_keys=True))
+        return 0
+    if not argv or argv[0] != "check":
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        return 2
+    flags = set(argv[1:])
+    known = {"--toggle", "--claude", "--native", "--tools", "--all"}
+    if not flags or flags - known or ("--native" in flags and flags != {"--claude", "--native"}):
+        print("usage: probe.py check --toggle | --claude [--native] | --tools | --all", file=sys.stderr)
+        return 2
+    if "--native" in flags:
+        status, report = check_native()
+        print(json.dumps(report, sort_keys=True))
+        return status
+    selected = {"--toggle", "--claude", "--tools"} if "--all" in flags else flags
+    results: dict[str, dict[str, object]] = {}
+    if "--toggle" in selected:
+        ok, detail = unittest_file(HERE / "test_toggle.py")
+        results["toggle"] = {"ok": ok, "detail": detail}
+    if "--claude" in selected:
+        ok, detail = unittest_file(HERE / "test_admission.py")
+        results["claude"] = {"ok": ok, "detail": detail, "native": "run check --claude --native"}
+    if "--tools" in selected:
+        ok, detail = check_tools()
+        results["tools"] = {"ok": ok, "detail": detail}
+    print(json.dumps(results, indent=2, sort_keys=True))
+    return 0 if all(result["ok"] for result in results.values()) else 1
+
+
+if __name__ == "__main__":
+    if shutil.which("git") is None:
+        print("probe.py: git is required", file=sys.stderr)
+        raise SystemExit(1)
+    raise SystemExit(main(sys.argv[1:]))

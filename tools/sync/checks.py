@@ -115,6 +115,8 @@ WORKFLOW_SCRIPTS = Area("`actions/github-script` modules (`.github/scripts`)")
 USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
 HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
                      "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
+CODE_MODE = Area("Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
+                 "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup")
 MARKDOWN = Area("Markdown", "see below for `mdtool refs`, `router`, and `check`")
 
 SKILL_PATHS = ("dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md")
@@ -319,6 +321,9 @@ REGISTRY: tuple[Check, ...] = (
     Check("usr-hook-notices", (USR_HOOK,), py("tools/usr-hook/test_notices.py"), ("tools/usr-hook/",), tmpdir=True, needs=("cargo",)),
     Check("usr-hook-standards", (USR_HOOK, STANDARDS), py("tools/standards/test_native.py"),
           ("tools/usr-hook/", "tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/"), tmpdir=True, needs=("cargo",)),
+    Check("code-mode-toggle", (CODE_MODE,), py("tools/code-mode/test_toggle.py"),
+          ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude"), tmpdir=True),
+    Check("code-mode-admission", (CODE_MODE,), py("tools/code-mode/test_admission.py"), ("tools/code-mode/",), tmpdir=True),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
     Check("experiment", (EXPERIMENT,), py("tools/experiment/tests/test_experiment.py"),
           ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment"), tmpdir=True),

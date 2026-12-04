@@ -1,0 +1,40 @@
+# Claude Code Mode
+
+[Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. Code Mode stays off by default; turning it on for the fleet is an owner decision (see [the roadmap](../../docs/roadmap.md#campaign-code-mode-qualification)).
+
+## Toggle
+
+```sh
+make toggle-claude-code-mode                   # flip, then stage dotfiles/base/.claude/settings.json
+python3 -I tools/code-mode/toggle.py --status  # on or off
+```
+
+The toggle owns one value: `env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in the tracked Claude user settings. On adds `"1"` as the last line of the `env` block. Off removes that line, so the file returns to the same bytes it had before. The toggle stages only that file. It refuses unstaged edits to the file and leaves other staged work alone. It also refuses any value other than an absent value or `"1"`: an explicit `"0"` is an override the owner sets by hand, and upstream lets a `0` anywhere beat a `1`.
+
+`~/.claude/settings.json` is a link into this checkout, so committing the toggle changes new sessions on every synced host. It does not convert sessions. A session started in Code Mode resumes only with the variable set, so after turning the toggle off, resume one with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 claude --resume`. An ordinary session resumes ordinary even with the variable set. Upstream ignores the variable in project settings, so it is never set there.
+
+## Launch paths
+
+| Launcher | Route | Code Mode |
+| --- | --- | --- |
+| `claude` (harness shim) | interactive native CLI | supported; the shim passes the variable through unchanged (`test_toggle.py`) |
+| `claude-api` | print mode (`claude -p`) with an API key | unsupported: Code Mode is interactive-only |
+| `claude-ds`, `claude-or` | `ANTHROPIC_BASE_URL` gateways | unsupported: upstream refuses gateways and proxies |
+
+On an unsupported path Claude Code prints why and runs with the ordinary tools; it never switches provider. The same rule means a loopback provider (the `tools/hook-fastpath` fixture) cannot admit Code Mode, so no offline fixture can stand in for the native `REPL` runtime.
+
+## Probe
+
+```sh
+python3 -I tools/code-mode/probe.py inventory                 # read-only facts as JSON
+python3 -I tools/code-mode/probe.py check --all               # toggle, startup classifier, agent-mail MCP pilot
+python3 -I tools/code-mode/probe.py check --claude --native   # real interactive startup
+```
+
+`check --claude --native` starts the real CLI in a PTY with the variable set, in this checkout, and classifies the startup line: `on`, `restart`, `unavailable` with its reason, `needs-confirmation` or `declined`. It never sends a keystroke, so no prompt reaches the model and it never answers the first-use confirmation, which is an account-level choice. It ends the session with SIGTERM to its process group and keeps draining the terminal until the child exits. Exit status 3 means an owner or environment gate, which the JSON `gate` field names.
+
+## Recorded results
+
+2026-12-04, macOS arm64, Claude Code 2.1.337 (native build), Opus 5.5 at medium effort on a Claude Max subscription, telemetry disabled, bypass-permissions default: the CLI reached the first-use confirmation in 2.4 s. The model, account, version and settings meet the documented requirements. Admission waits on the owner answering that dialog once.
+
+The agent-mail MCP pilot (`check --tools`) found that `tools/call` did not enforce the schema it advertised. An extra `identity` argument sent mail as another session on the host, and wrongly typed values reached the hub. The server now rejects anything outside the advertised names, required fields and JSON types with `-32602`. Results are still JSON text in one `text` content block, and errors still come back as JSON-RPC errors rather than `isError` results. Neither encoding changes until a native Code Mode session shows the value shape a script receives.
