@@ -11,37 +11,11 @@ This is the single plan for this repository: all current and future work, and th
   (Pi 1.8.0; provenance `26bedec1…`; all `SHA256SUMS` entries matched on
   independent download). Activation on a host is `sh sync tools pi`. Rollback is
   a revert of the pin commit. The shared bridge stays disabled.
-- **State:** active: **Tool Call Fast Path** (below). Landed on main through `737d2909`: TFP-0 through TFP-6. That covers `usr-hook` with native disk, standards (verified manifest `tools/standards/hook-manifest.json`), guard (exact shlex port) and mail, every hook registered in the exec form `native_command()`, the shell-shim check and bench with one fork removed from the bash and zsh shims, pinned release acquisition through sync, the `bench --compare --gate` harness against the hookc fork `laputa-systems/hookc` (`~/repos/laputa-systems/hookc`, built with `make`), real-harness checks, and Codex hook trust. Lane branches are merged and retired.
-  - **Integration evidence (busy host):** `check --all` 236 runs, 0 failures; `check --reference` 116 runs, 0 failures; `check --harness claude --native` 0 python starts natively and 8 with the binary missing.
-  - **Informal timings (busy host, medians, native vs Python):** disk 5.0 vs 40.3 ms, guard 5 vs 22 ms, standards 9.3 vs 60.1 ms, mail (enrolled, empty) 19.1 vs 122.6 ms.
-  - **Shell shims:** add about 9 to 10 ms per call, nearly all shebang hop plus `/bin/sh` start. Removing that needs a native shim or a harness shell change and is not in scope; record it as a TFP-7 hypothesis, not a defect.
-  - **Gaps to record at closeout:**
-    - Devin has no custom provider, so the guard is protocol-unverified there.
-    - Codex shell-intercepted `apply_patch` fires no PostToolUse; this is Codex's own behavior.
-    - Linux unset-session mail lookup falls back to Python and is unverified.
-    - Alpine timing is unavailable; the check there is functional only.
-    - Claude reads parent `CLAUDE.md` files, so its harness run is loopback-only, not hermetic.
-  - **Pre-existing `ty` error:** `tools/sync/test_installer.py:190` (`BytesIO.headers`) predates the campaign base `49a0e37a`.
-  - **Owner decision parked, not needed for closeout:** zero-request mail delivery from the MCP poller's inbox would change the "synchronous, nothing cached" contract.
+- **Tool Call Fast Path:** implementation, release, and macOS replay gate landed through `d6c28c74`. See the [campaign state](#state-and-goal) for the evidence, rollout and rollback. TFP-8 independent review is still open.
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
-- **Queued immediately after Tool Call Fast Path:** Code Mode Qualification (CM-0..5 below); retain current TFP handoff until TFP-8 closes, then start CM-0. Experimental opt-in only; no automatic default change.
-- **Next slice (unattended resume of Tool Call Fast Path):** run with `TMPDIR=$PWD/.work/tmp`, campaign base `49a0e37a`. Repository-only throughout: no real-home sync and no provider spend.
-  1. **Waived (owner, 2026-12-04):** the owner is out of Codex quota, so Codex work is waived until they say it is restored. Skip `check --harness codex --native` and any other Codex runs. Closeout records it as unverified: it was interrupted at handoff, while Claude passed. Codex config and trust hashes still get checked offline through `check --all` and `codex-trust`.
-  2. Register `cargo test --release --locked --manifest-path tools/usr-hook/Cargo.toml` (with `CARGO_TARGET_DIR` under `.work/`) and `tools/standards/test_native.py` as checks in `tools/sync/checks.py`, covering `tools/usr-hook/`. Add a `/target/` ignore so lane build output cannot be committed again.
-  3. Run `sh sync check --changed --base 49a0e37a`; everything must be green except the pre-existing `test_installer.py` `ty` error. Then push main.
-  4. Release:
-     - Run `gh workflow run usr-hook-release.yml --ref main` and wait for it.
-     - Verify the three `usr-hook-<triple>.tar.xz` archives against `SHA256SUMS`.
-     - Run `python3 -I tools/sync/usr_hook_release.py pin usr-hook-release-<sha>`, commit `tools/sync/usr-hook.pin.json`, and push.
-     - Prove the install with `HOME=$PWD/.work/home sh sync tools usr-hook` followed by `usr-hook --version`.
-  5. TFP-7: `python3 -I tools/hook-fastpath/replay.py bench --compare --gate --hookc ~/repos/laputa-systems/hookc/hookc --rounds 5 --per-round 200` at lanes 1/4/16/64.
-     - Run it only when `perf-gate-ready` passes. Exit 2 means a busy host: retry later, and do not record the numbers as gate evidence.
-     - On exit 1, make one attributable change per candidate and re-run `check --all`.
-  6. TFP-8 closeout:
-     - Run `check --all`, `make check-generated`, `make lint` and `make test`, then `standards select --base 49a0e37a` with its gate.
-     - Rewrite this campaign's State with the evidence, the rollout command (`sh sync tools usr-hook`), the rollback (revert the pin commit, then `sh sync`), and the gaps above. Mark the campaign done.
+- **Next:** finish the TFP-8 review against `49a0e37a`. Use `TMPDIR=$PWD/.work/tmp`. Do not spend provider credits or sync a real home. Code Mode Qualification (CM-0..5 below) remains queued after TFP-8 and off by default.
 
 ## Charter
 
@@ -75,7 +49,15 @@ CM-0 starts immediately after TFP-8; do not interrupt the active hook release or
 
 ### State and goal
 
-**Active (2026-12-04), first in Sequence.** Make usr an unusually low-overhead local execution environment for heterogeneous coding agents: optimize actual tool invocation latency and useful tool throughput, not just a synthetic hook no-op. Preserve native harness functionality, existing policy, observable semantics, shell compatibility, and independently selectable harnesses. The current slow path is the executable specification; do not re-enable the Pi bridge or disabled harnesses to obtain a result.
+**Released, closeout review pending.** `usr-hook` handles disk, standards, the Devin guard and mail. The configured commands use `exec` and retain the reference paths. The bash and zsh shims each drop one fork. The lane branches are merged and retired.
+
+- **Release:** [run 47433255513](https://github.com/joshuarli/usr/actions/runs/47433255513) built `usr-hook 0.1.0` from `1234ccb1`. All three archives matched `SHA256SUMS` after an independent download. Pin `d6c28c74` is on `origin/main` with green CI. A scratch-home install linked and ran the binary. The release test and drift check passed at the pinned revision.
+- **Owner rollout:** run `sh sync tools usr-hook`. To roll back, revert `d6c28c74`, then run `sh sync` to remove the installed binary and restore the Python fallback. See [tool installs in sync](sync.md). No real-home rollout ran during closeout.
+- **Conformance:** `check --all` passed again at the pin with 236 runs and zero failures. The prior session recorded 116 runs with zero failures for `check --reference`, and zero Python starts for `check --harness claude --native` versus eight with the binary missing. `make check-generated`, `make lint` and `make test` passed before the workflow fix and pin. The campaign-wide `sh sync check --changed --base 49a0e37a` found only the pre-existing `ty` error at `tools/sync/test_installer.py:190` (`BytesIO.headers`). A post-pin attempt at `--base 87b3875a` timed out without a verdict. `standards select` and `standards gate` ran against `49a0e37a`; generating the brief does not complete independent review.
+- **TFP-7:** the quiet macOS arm64 [compare replay](../tools/hook-fastpath/evidence/macos-arm64-d6c28c74.json) exited 0. `perf-gate-ready` returned 0 on both reported probes. The two hookc guard cases and all nine reference comparisons passed the runner's relative gate. Use `python3 -I tools/hook-fastpath/replay.py bench --compare --gate --hookc ~/repos/laputa-systems/hookc/hookc --rounds 5 --per-round 200 --lanes 1,4,16,64` to repeat the run.
+- **Performance scope:** across five shuffled rounds of 200 samples per arm, the sums of hook medians fell from 182.4 to 37.6 ms for Bash and from 256.6 to 55.8 ms for Edit. Neither reaches the 90% wall target. These sums are not tool-call latencies: Claude can run hooks in parallel, and the benchmark excludes tool and model time. The direct spawn floor was 5.72 ms p50 and the shell floor was 12.25 ms, already above the 2 ms target. Healthy native disk was 17.75 ms p50. The lane rows count individual hook completions from one batch per lane count, not completed Bash or Edit calls. The final load probe preceded those lane batches. The report has no between-round spread, separate cold-cache results or concurrent load-generator profile. Hookc results apply only to the two comparable guard cases.
+- **Open environment gaps:** Codex native replay was interrupted and waived until the owner restores quota; offline trust checks remain. Codex fires no PostToolUse for shell-intercepted `apply_patch`. Devin has no local provider fixture, so its protocol remains unverified. Linux unset-session mail lookup falls back to Python and is unverified; Alpine evidence is functional only. Claude reads parent `CLAUDE.md` files, so its loopback run is not hermetic.
+- **Parked target:** enrolled mail still makes one synchronous hub read in the empty replay; unconfigured mail makes none. Zero-request delivery from the MCP poller's inbox would change the synchronous delivery contract and needs an owner decision.
 
 **Owner decision (2026-12-04):** make this immediate usr work, using [hookc](https://github.com/abhaymettu/hookc) as a reference and shootout competitor, not as a dependency. Raw local tool speed and broad compatibility take precedence over output compression or another orchestration framework.
 
