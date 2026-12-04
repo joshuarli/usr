@@ -11,11 +11,11 @@ This is the single plan for this repository: all current and future work, and th
   (Pi 1.8.0; provenance `26bedec1…`; all `SHA256SUMS` entries matched on
   independent download). Activation on a host is `sh sync tools pi`. Rollback is
   a revert of the pin commit. The shared bridge stays disabled.
-- **State:** active: **Tool Call Fast Path** (below); TFP-0 landed (reference oracle, emulated journey, busy-host macOS baseline). Quiet-host and Alpine timings, hookc and native harness protocol runs pending.
+- **State:** active: **Tool Call Fast Path** (below). Landed: TFP-0, TFP-1 (usr-hook + disk), TFP-3 (guard, exact shlex port), the TFP-7 bench (`bench --compare --gate`, hookc fork `laputa-systems/hookc`), real-harness protocol checks for Claude Code and Codex (`check --harness`), and Codex hook trust (`codex-trust`). In flight on lane branches: TFP-2 standards (`tfp/standards`), TFP-4 mail (`tfp/mail`), TFP-5 shell (`tfp/shell`), TFP-6 acquisition (`tfp/acquire`).
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
-- **Next slice:** TFP-1 — native dispatcher and disk pilot. `python3 -I tools/hook-fastpath/replay.py check --reference` must stay green before and after any hook change.
+- **Next slice:** integrate the four lane branches, re-trust Codex hooks, cut the first usr-hook release, then the quiet-host TFP-7 gate run. `python3 -I tools/hook-fastpath/replay.py check --all` must stay green.
 
 ## Charter
 
