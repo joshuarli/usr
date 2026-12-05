@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Export cookies from Helium or Safari in Netscape format."""
 
+import ctypes
 import hashlib
 import json
 import os
@@ -134,6 +135,47 @@ def chrome_encryption_key():
     return _HELIUM_ENCRYPTION_KEY
 
 
+def aes_128_cbc_decrypt(key: bytes, iv: bytes, ciphertext: bytes) -> bytes:
+    """Decrypt PKCS#7-padded AES-128-CBC with macOS CommonCrypto."""
+    k_cc_decrypt, k_cc_algorithm_aes, k_cc_option_pkcs7_padding = 1, 0, 1
+    k_cc_success = 0
+    if len(key) != 16 or len(iv) != 16 or not ciphertext or len(ciphertext) % 16:
+        raise ValueError("invalid AES-128-CBC input")
+    cc_crypt = ctypes.CDLL("/usr/lib/libSystem.B.dylib").CCCrypt
+    cc_crypt.restype = ctypes.c_int32
+    cc_crypt.argtypes = [
+        ctypes.c_uint32,
+        ctypes.c_uint32,
+        ctypes.c_uint32,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.POINTER(ctypes.c_size_t),
+    ]
+    out = ctypes.create_string_buffer(len(ciphertext))
+    moved = ctypes.c_size_t(0)
+    status = cc_crypt(
+        k_cc_decrypt,
+        k_cc_algorithm_aes,
+        k_cc_option_pkcs7_padding,
+        key,
+        len(key),
+        iv,
+        ciphertext,
+        len(ciphertext),
+        out,
+        len(out),
+        ctypes.byref(moved),
+    )
+    if status != k_cc_success:
+        raise ValueError("could not decrypt Chromium cookie value")
+    return out.raw[: moved.value]
+
+
 def decrypt_chrome_value(encrypted_value, key, host_key=None):
     """Decrypt a macOS Chromium v10/v11 cookie value."""
     if not encrypted_value:
@@ -141,28 +183,7 @@ def decrypt_chrome_value(encrypted_value, key, host_key=None):
     if not encrypted_value.startswith((b"v10", b"v11")):
         raise ValueError("unsupported Chromium cookie encryption format")
 
-    try:
-        result = subprocess.run(
-            [
-                "openssl",
-                "enc",
-                "-aes-128-cbc",
-                "-d",
-                "-K",
-                key.hex(),
-                "-iv",
-                (b" " * 16).hex(),
-            ],
-            input=encrypted_value[3:],
-            capture_output=True,
-            timeout=5,
-            check=True,
-        )
-    except (OSError, subprocess.CalledProcessError) as error:
-        raise ValueError("could not decrypt Chromium cookie value") from error
-    except subprocess.TimeoutExpired as error:
-        raise ValueError("timed out decrypting Chromium cookie value") from error
-    plaintext = result.stdout
+    plaintext = aes_128_cbc_decrypt(key, b" " * 16, encrypted_value[3:])
     if host_key is not None:
         host_hash = hashlib.sha256(host_key.encode()).digest()
         if plaintext.startswith(host_hash):
