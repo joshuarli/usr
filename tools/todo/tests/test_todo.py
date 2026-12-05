@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
 
 CLI = Path(__file__).resolve().parents[1] / 'src' / 'todo.py'
 ITEM = {'priority': 'P2', 'title': 'A problem', 'area': 'Delegation', 'where': '`a:1`', 'problem': 'Broken', 'recommendation': 'Fix it', 'fix_with': 'none', 'effort': 'S'}
+COMPAT_TICKET = {'priority': 'P2', 'title': 'Compatibility ticket', 'area': 'Compatibility', 'where': '`a:1`', 'problem': 'Broken', 'recommendation': 'Fix it', 'fix_with': 'none', 'effort': 'S'}
 
 
 class TodoTests(unittest.TestCase):
@@ -220,6 +222,27 @@ class TodoTests(unittest.TestCase):
         self.cli('close', 'CHB-10', ok=False)
         self.cli('edit', 'CHB-10', '--json', '-', data={'title': 'Changed'}, ok=False)
         self.assertEqual(remote.read_bytes(), before)
+
+
+class CompatibilityTests(unittest.TestCase):
+    def test_real_backlogs_match_the_tool_before_blocked_by(self):
+        fixtures = Path(__file__).resolve().parent / 'fixtures' / 'backlogs'
+        expected = json.loads((fixtures / 'expected.json').read_text(encoding='utf-8'))
+        for name, cases in expected.items():
+            text = (fixtures / name).read_bytes()
+            for case in cases:
+                with self.subTest(fixture=name, argv=case['argv']), tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as directory:
+                    root = Path(directory).resolve()
+                    (root / 'TODO.md').write_bytes(text)
+                    data = {'add': COMPAT_TICKET, 'edit': {'title': 'Changed title'}}.get(case['argv'][0])
+                    env = os.environ | {'HOME': str(root / 'home'), 'REPOMOD_ROOT': str(root / 'repos'), 'GIT_CEILING_DIRECTORIES': str(root.parent)}
+                    result = subprocess.run([sys.executable, '-I', str(CLI), *case['argv']], cwd=root, env=env, text=True, capture_output=True,
+                                            input=json.dumps(data) if data is not None else None)
+                    actual = {'argv': case['argv'], 'exit': result.returncode, 'stdout': result.stdout.replace(str(root), '<root>'),
+                              'stderr': result.stderr.replace(str(root), '<root>')}
+                    if 'file_sha256' in case:
+                        actual['file_sha256'] = hashlib.sha256((root / 'TODO.md').read_bytes()).hexdigest()
+                    self.assertEqual(actual, case)
 
 
 class HelpTests(unittest.TestCase):
