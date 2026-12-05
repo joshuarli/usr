@@ -33,6 +33,16 @@ python3 -I tools/code-mode/probe.py check --claude --native   # real interactive
 
 `check --claude --native` starts the real CLI in a PTY with the variable set, in this checkout, and classifies the startup line: `on`, `restart`, `unavailable` with its reason, `needs-confirmation` or `declined`. It never sends a keystroke, so no prompt reaches the model and it never answers the first-use confirmation, which is an account-level choice. It ends the session with SIGTERM to its process group and keeps draining the terminal until the child exits. Exit status 3 means an owner or environment gate, which the JSON `gate` field names.
 
+## Pi
+
+Pi 1.8.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. It is inactive until `--tools +codemode` or `defaultTools` selects it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`).
+
+```sh
+python3 -I tools/code-mode/probe.py check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another
+```
+
+`test_pi_codemode.mjs` drives an SDK session against a loopback provider that scripts the model's calls. It checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`; MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
+
 ## Recorded results
 
 2026-12-04, macOS arm64, Claude Code 2.1.337 (native build), Opus 5.5 at medium effort on a Claude Max subscription, telemetry disabled, bypass-permissions default: the CLI reached the first-use confirmation in 2.4 s. The model, account, version and settings meet the documented requirements. Admission waits on the owner answering that dialog once.

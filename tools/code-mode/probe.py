@@ -5,6 +5,7 @@
     python3 -I tools/code-mode/probe.py check --claude      # offline startup classification
     python3 -I tools/code-mode/probe.py check --claude --native  # real interactive startup, no prompt sent
     python3 -I tools/code-mode/probe.py check --tools       # agent-mail MCP and todo CLI pilots, loopback only
+    python3 -I tools/code-mode/probe.py check --pi          # Pi codemode in the installed runtime, loopback provider
     python3 -I tools/code-mode/probe.py check --all         # every offline check
 
 Exit status: 0 passed, 1 failed, 2 usage, 3 blocked on an environment or owner gate (the JSON
@@ -94,6 +95,22 @@ def check_tools() -> tuple[bool, str]:
                 f"{registration.stderr.strip().splitlines()[-1]}; todo journey {todo_detail}")
 
 
+def check_pi() -> tuple[int, dict[str, object]]:
+    runtime = Path(os.environ.get("USR_PI_RUNTIME_DIR") or Path.home() / ".local/share/pi-runtime/current")
+    node = shutil.which("node")
+    if not (runtime / "node_modules/@earendil-works/pi-codemode").is_dir():
+        return GATED, {"gate": f"no Pi runtime with pi-codemode at {runtime}; run sh sync tools pi or set USR_PI_RUNTIME_DIR"}
+    if node is None:
+        return GATED, {"gate": "node is not on PATH"}
+    env = {**os.environ, "TMPDIR": os.environ.get("TMPDIR") or str(ROOT / ".work/tmp")}
+    Path(env["TMPDIR"]).mkdir(parents=True, exist_ok=True)
+    result = subprocess.run([node, str(HERE / "test_pi_codemode.mjs"), str(runtime)],
+                            capture_output=True, text=True, env=env, timeout=300)
+    if result.returncode != 0:
+        return 1, {"runtime": str(runtime), "detail": (result.stdout + result.stderr).strip()[-4000:]}
+    return 0, {"runtime": str(runtime), **json.loads(result.stdout.strip().splitlines()[-1])}
+
+
 def check_native() -> tuple[int, dict[str, object]]:
     env = {key: value for key, value in os.environ.items() if not (key.startswith("CLAUDE_CODE_") or key == "CLAUDECODE")}
     env.update({toggle.VARIABLE: "1", "TERM": "xterm-256color"})
@@ -122,10 +139,15 @@ def main(argv: list[str]) -> int:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     flags = set(argv[1:])
-    known = {"--toggle", "--claude", "--native", "--tools", "--all"}
-    if not flags or flags - known or ("--native" in flags and flags != {"--claude", "--native"}):
-        print("usage: probe.py check --toggle | --claude [--native] | --tools | --all", file=sys.stderr)
+    known = {"--toggle", "--claude", "--native", "--tools", "--pi", "--all"}
+    if (not flags or flags - known or ("--native" in flags and flags != {"--claude", "--native"})
+            or ("--pi" in flags and flags != {"--pi"})):
+        print("usage: probe.py check --toggle | --claude [--native] | --tools | --pi | --all", file=sys.stderr)
         return 2
+    if "--pi" in flags:
+        status, report = check_pi()
+        print(json.dumps(report, sort_keys=True))
+        return status
     if "--native" in flags:
         status, report = check_native()
         print(json.dumps(report, sort_keys=True))
