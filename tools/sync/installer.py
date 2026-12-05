@@ -931,7 +931,7 @@ class Installer:
                 "vault", "syncthing", "stuff", "gh"):
             artifact_target = f"{self.arch}-unknown-linux-musl"
         elif self.os_name == "linux":
-            artifact_target = f"{self.arch}-unknown-linux-gnu"
+            self.skip(prog, "no linux musl release is published")
         else:
             artifact_target = f"{self.arch}-apple-darwin"
         asset_base = f"{prog}-{artifact_target}"
