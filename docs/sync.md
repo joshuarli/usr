@@ -207,7 +207,9 @@ retires the pinned `usr-hook` release with the same staging checks
 and `zzz`) from their GitHub feeds and SHA256SUMS (`sync_release_tools.xsh`);
 `mactop` and `view` install there only on Linux, because their macOS app step
 writes `/Applications`. `zig`, `node-build` and `uv` install from their
-verified release manifests and checksums (`sync_bundles.xsh`). If the selected graph holds
+verified release manifests and checksums (`sync_bundles.xsh`). `nodejs`, `pnpm`, `cmd`, `cf`,
+`agent-browser` and `dsh` install through the npm-tool path (`sync_node.xsh`);
+requests to `api.github.com` carry `GITHUB_TOKEN` or `GH_TOKEN` as Python's do. If the selected graph holds
 any other task, including a prerequisite or bare `tools` on a platform whose
 defaults include unported tools, it exits 2 before changing anything.
 Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`
