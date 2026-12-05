@@ -619,9 +619,11 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         tools = ["mactop", "view", "bylaws"]
         steps = self.compare(tools, [(lambda: [self.release(tool) for tool in tools], 1)])
         self.assertEqual(self.states(steps[0]), ["failed"] * 3)
-        for tool, detail in zip(tools, self.details(steps[0])):
-            self.assertIn(f"install {tool} skipped: no linux musl release is published", detail)
-        self.assertEqual([name for name in steps[0]["home"] if name.startswith((".local/bin", "Applications", "Library"))], [])
+        details = {task["name"]: task["detail"] for task in steps[0]["report"]["tasks"]}
+        self.assertEqual(sorted(details), sorted(f"tool:{tool}" for tool in tools))
+        for tool in tools:
+            self.assertIn(f"install {tool} skipped: no linux musl release is published", details[f"tool:{tool}"])
+        self.assertEqual([name for name in steps[0]["home"] if name.startswith((".local/bin/", "Applications", "Library"))], [])
         self.assertEqual(steps[0]["commands"], [])
 
     def app_stubs(self):
