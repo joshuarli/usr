@@ -3,18 +3,22 @@ import { cpus, loadavg } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ARMS, WORKLOADS } from "./pi_workloads.mjs";
-import { createHarness } from "./pi_harness.mjs";
+import { createHarness, runtimeProblem } from "./pi_harness.mjs";
 import { round, scheduleFor, spread } from "./pi_stats.mjs";
 
 const USAGE = [
-  "usage: pi_bench.mjs RUNTIME_DIRECTORY [--reps N] [--only ID,...] [--raw]",
+  "usage: pi_bench.mjs [-h|--help]",
+  "       pi_bench.mjs RUNTIME_DIRECTORY [--reps N] [--only ID,...] [--raw]",
   "       pi_bench.mjs RUNTIME_DIRECTORY --live --model PROVIDER/MODEL --max-sessions N [--agent-dir DIR] [--reps N]",
-  "                    [--only ID,...] [--arms NAME,...] [--thinking LEVEL] [--session-timeout-ms MS] [--authorization TEXT]",
+  "                    [--only ID,...] [--arms NAME,...] [--thinking LEVEL] [--session-timeout-ms MS] [--authorization TEXT] [--env-allow NAME,...]",
   "",
   "Without --live the benchmark replays scripted model calls against a loopback provider and measures local execution only.",
+  "--reps (default 6) must be a multiple of the arm count so that every arm takes every position equally often.",
   "SIGINT, SIGTERM and SIGHUP stop child processes, remove scratch and re-raise the signal; --live refuses unless both",
-  "--model and a positive --max-sessions are given, and --max-sessions 0 (the default) refuses.",
-  "Exit status: 0 measured, 1 a trial was rejected or the run failed, 2 usage error or refusal.",
+  "--model and a positive --max-sessions are given, and --max-sessions 0 (the default) refuses. Live runs print one JSON line per",
+  "session as it ends and a final summary line, also after a signal. A live session's tools see only a scrubbed environment",
+  "(PATH, locale, TMPDIR and a scratch HOME); provider keys must be in auth.json unless named by --env-allow, which exposes them to the tools.",
+  "Exit status: 0 measured, 1 a trial was rejected or the run failed, 2 usage error or refusal, -h/--help prints this text and exits 0.",
 ].join("\n");
 
 const METRICS = ["requests", "toolResultBytes", "replayedToolBytes", "requestBytes", "declBytes", "underlyingOps", "outerCalls", "wallMs", "setupMs"];
@@ -84,9 +88,9 @@ export async function runBench(runtime, { reps, only, raw }) {
 }
 
 function parse(argv) {
-  const options = { reps: 5, flags: new Set() };
+  const options = { reps: 6, flags: new Set() };
   const positional = [];
-  const valued = new Set(["--reps", "--only", "--model", "--max-sessions", "--agent-dir", "--arms", "--thinking", "--session-timeout-ms", "--authorization"]);
+  const valued = new Set(["--reps", "--only", "--model", "--max-sessions", "--agent-dir", "--arms", "--thinking", "--session-timeout-ms", "--authorization", "--env-allow"]);
   for (let index = 0; index < argv.length; index++) {
     const item = argv[index];
     if (valued.has(item)) {
@@ -98,8 +102,10 @@ function parse(argv) {
   }
   if (positional.length !== 1) return { error: "exactly one RUNTIME_DIRECTORY is required" };
   options.runtime = resolve(positional[0]);
-  options.reps = Number(options.reps);
-  if (!Number.isInteger(options.reps) || options.reps < 1) return { error: "--reps must be a positive integer" };
+  options.reps = /^\d+$/.test(String(options.reps)) ? Number(options.reps) : 0;
+  if (options.reps < 1) return { error: "--reps must be a positive integer" };
+  const missing = runtimeProblem(options.runtime);
+  if (missing) return { error: missing };
   if (options.only) {
     options.only = options.only.split(",");
     const unknown = options.only.filter(id => !WORKLOADS.some(workload => workload.id === id));
@@ -109,16 +115,31 @@ function parse(argv) {
 }
 
 async function main() {
-  const options = parse(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (argv.includes("-h") || argv.includes("--help")) {
+    process.stdout.write(USAGE + "\n");
+    return;
+  }
+  if (!argv.length) {
+    process.stderr.write(USAGE + "\n");
+    process.exitCode = 2;
+    return;
+  }
+  const options = parse(argv);
   if (options.error) {
     process.stderr.write("pi_bench: " + options.error + "\n" + USAGE + "\n");
     process.exitCode = 2;
     return;
   }
-  const liveOnly = ["model", "max-sessions", "agent-dir", "arms", "thinking", "session-timeout-ms", "authorization"].filter(name => options[name] !== undefined);
+  const liveOnly = ["model", "max-sessions", "agent-dir", "arms", "thinking", "session-timeout-ms", "authorization", "env-allow"].filter(name => options[name] !== undefined);
   if (!options.flags.has("--live")) {
     if (liveOnly.length) {
       process.stderr.write("pi_bench: --" + liveOnly[0] + " applies only with --live\n" + USAGE + "\n");
+      process.exitCode = 2;
+      return;
+    }
+    if (options.reps % ARMS.length !== 0) {
+      process.stderr.write("pi_bench: --reps must be a multiple of the arm count " + ARMS.length + "\n" + USAGE + "\n");
       process.exitCode = 2;
       return;
     }
@@ -136,8 +157,14 @@ async function main() {
     return;
   }
   const outcome = await runLive(options);
-  console.log(JSON.stringify(outcome));
   process.exitCode = outcome.ok ? 0 : 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  try {
+    await main();
+  } catch (error) {
+    process.stderr.write("pi_bench: " + String(error?.message ?? error) + "\n");
+    process.exitCode = 1;
+  }
+}

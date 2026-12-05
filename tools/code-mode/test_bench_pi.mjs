@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ARMS, WORKLOADS, snapshot } from "./bench/pi_workloads.mjs";
-import { createHarness, installSignalCleanup } from "./bench/pi_harness.mjs";
+import { createHarness, installSignalCleanup, messageText, streamStep, toolMessages } from "./bench/pi_harness.mjs";
 import { scheduleFor } from "./bench/pi_stats.mjs";
 
 if (!process.argv[2]) throw new Error("usage: test_bench_pi.mjs RUNTIME_DIRECTORY");
@@ -15,7 +16,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const bench = join(here, "bench/pi_bench.mjs");
 const scratch = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "bench-pi-test-"));
 const releaseSignals = installSignalCleanup("test_bench_pi", () => [scratch]);
+const SECRET = "STUB-SECRET-MARKER-123";
 let harness;
+let mockServer;
 
 const workload = id => WORKLOADS.find(candidate => candidate.id === id);
 const lastJson = stdout => JSON.parse(stdout.trim().split("\n").at(-1));
@@ -24,15 +27,107 @@ const cleanEnv = extra => {
   delete env.PI_CODING_AGENT_DIR;
   return env;
 };
-const run = args => spawnSync(process.execPath, [bench, runtime, ...args], { encoding: "utf8", env: cleanEnv({ TMPDIR: scratch }), timeout: 600000 });
+const run = (args, target = runtime) => spawnSync(process.execPath, [bench, target, ...args], { encoding: "utf8", env: cleanEnv({ TMPDIR: scratch }), timeout: 600000 });
 const benchScratch = () => readdirSync(scratch).filter(name => name.startsWith("pi-bench-") || name.startsWith("pi-live-"));
+const liveDirectories = () => benchScratch().filter(name => name.startsWith("pi-live-")).flatMap(name => readdirSync(join(scratch, name))
+  .filter(entry => entry.startsWith("credentials-")).map(entry => join(scratch, name, entry)));
+
+const mock = { started: {}, credentialDirs: [], toolResults: [], modes: [], held: [] };
+const resetMock = () => { Object.assign(mock, { started: {}, credentialDirs: [], toolResults: [], modes: [], held: [] }); };
+const versionAnswer = results => {
+  const text = messageText(results.at(-1));
+  const json = text.split("\n").find(line => line.trim().startsWith("{"));
+  return json ? json.trim() : JSON.stringify({ version: text.trim().split("\n")[0].trim() });
+};
+const answerPlan = (body, results) => {
+  if (results.length) return { text: versionAnswer(results) };
+  const offered = (body.tools ?? []).map(tool => tool.function?.name ?? tool.name);
+  return offered.includes("codemode")
+    ? { calls: [{ name: "codemode", args: { code: "return JSON.stringify({ version: (await tools.read({ path: 'VERSION' })).trim() });" } }] }
+    : { calls: [{ name: "read", args: { path: "VERSION" } }] };
+};
+const startMock = async () => {
+  mockServer = createServer(async (request, response) => {
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    const body = JSON.parse(raw);
+    const results = toolMessages(body);
+    if (!results.length) {
+      mock.started[body.model] = (mock.started[body.model] ?? 0) + 1;
+      mock.credentialDirs.push(liveDirectories().length);
+    }
+    if (results.length) mock.toolResults.push(messageText(results.at(-1)));
+    if (body.model === "broken") {
+      response.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "invalid api key" } }));
+      return;
+    }
+    if (body.model === "hang2" && !results.length && mock.started.hang2 >= 2) {
+      mock.held.push(response);
+      return;
+    }
+    if (body.model === "probe") {
+      const [directory] = liveDirectories();
+      const authPath = join(directory, "auth.json");
+      if (!results.length) streamStep(response, body, { calls: [{ name: "bash", args: { command: "env | sort; pwd" } }] }, 1);
+      else if (results.length === 1) {
+        mock.modes.push([statSync(directory).mode & 0o777, statSync(authPath).mode & 0o777]);
+        streamStep(response, body, { calls: [{ name: "bash", args: { command: "cat " + authPath } }] }, 2);
+      } else streamStep(response, body, { text: JSON.stringify({ version: "unknown" }) }, 3);
+      return;
+    }
+    streamStep(response, body, answerPlan(body, results), results.length + 1);
+  });
+  await new Promise(done => mockServer.listen(0, "127.0.0.1", done));
+  const agent = join(scratch, "stub-agent");
+  mkdirSync(agent);
+  writeFileSync(join(agent, "auth.json"), JSON.stringify({ mock: { type: "api_key", key: SECRET } }));
+  writeFileSync(join(agent, "models.json"), JSON.stringify({ providers: { mock: { baseUrl: "http://127.0.0.1:" + mockServer.address().port + "/v1",
+    api: "openai-completions", apiKey: "fixture-only", models: ["good", "probe", "broken", "hang2"].map(id => ({ id, name: id, reasoning: false,
+      contextWindow: 64000, maxTokens: 4096, input: ["text"] })) } } }));
+  return agent;
+};
+const live = (agent, args, { onLine } = {}) => new Promise(done => {
+  const child = spawn(process.execPath, [bench, runtime, "--live", ...args], { env: { ...cleanEnv({ TMPDIR: scratch, PI_OFFLINE: "1", PI_BENCH_TEST_TOKEN: SECRET }), PI_CODING_AGENT_DIR: agent },
+    stdio: ["ignore", "pipe", "pipe"] });
+  const lines = [];
+  let pending = "";
+  let stderr = "";
+  child.stdout.on("data", chunk => {
+    pending += chunk;
+    for (let cut = pending.indexOf("\n"); cut >= 0; cut = pending.indexOf("\n")) {
+      const line = JSON.parse(pending.slice(0, cut));
+      pending = pending.slice(cut + 1);
+      lines.push(line);
+      onLine?.(line, child);
+    }
+  });
+  child.stderr.on("data", chunk => { stderr += chunk; });
+  child.once("exit", (code, signal) => done({ code, signal, lines, stderr, pending }));
+});
+const until = async (predicate, what) => {
+  for (const deadline = Date.now() + 60000; !predicate(); await new Promise(done => setTimeout(done, 25))) {
+    if (Date.now() > deadline) throw new Error("timed out waiting for " + what);
+  }
+};
 
 try {
   assert.deepEqual(WORKLOADS.map(item => item.id), ["explore", "edit-test", "multi-edit", "diagnose", "control"]);
   assert.deepEqual(Object.keys(snapshot()), Object.keys(snapshot()));
 
-  const order = scheduleFor(3, [workload("control")]);
-  for (const arm of ARMS) assert.deepEqual(order.map(item => item.arms.indexOf(arm)).sort(), [0, 1, 2], "each arm takes each position across three repetitions");
+  const schedule = scheduleFor(6, WORKLOADS);
+  for (const item of WORKLOADS) {
+    const positions = {};
+    for (const entry of schedule.filter(candidate => candidate.workload === item)) entry.arms.forEach((arm, place) => { positions[arm + place] = (positions[arm + place] ?? 0) + 1; });
+    for (const arm of ARMS) for (let place = 0; place < ARMS.length; place++) assert.equal(positions[arm + place], 2, item.id + ": " + arm + " takes position " + place + " equally often");
+  }
+  assert.throws(() => scheduleFor(5, WORKLOADS), RangeError);
+
+  const leakBase = join(scratch, "leak");
+  mkdirSync(leakBase);
+  const listeners = ["SIGINT", "SIGTERM", "SIGHUP"].map(name => process.listenerCount(name));
+  await assert.rejects(createHarness(join(scratch, "no-runtime"), { scratchBase: leakBase }));
+  assert.deepEqual(readdirSync(leakBase), [], "a failed setup leaves no scratch");
+  assert.deepEqual(["SIGINT", "SIGTERM", "SIGHUP"].map(name => process.listenerCount(name)), listeners, "a failed setup leaves no signal handler");
 
   const inProcess = join(scratch, "in-process");
   mkdirSync(inProcess);
@@ -76,10 +171,13 @@ try {
   await expectRejected("wrong-answer", "control", { kind: "wrong-answer" }, /^answer:/);
   for (const item of WORKLOADS) await expectRejected("fabricate", item.id, { kind: "fabricate" }, /^operations: /);
 
-  const bad = run(["--live"]);
+  const agent = await startMock();
+  const liveBase = ["--live", "--model", "mock/good", "--max-sessions", "2", "--agent-dir", agent];
   const refusals = [["--live"], ["--live", "--model", "p/m"], ["--live", "--max-sessions", "2"], ["--live", "--model", "p/m", "--max-sessions", "0"],
-    ["--live", "--model", "p/m", "--max-sessions", "2"], ["--live", "--model", "p/m", "--max-sessions", "2", "--agent-dir", join(scratch, "missing")]];
-  assert.equal(bad.status, 2);
+    ["--live", "--model", "p/m", "--max-sessions", "2"], ["--live", "--model", "p/m", "--max-sessions", "2", "--agent-dir", join(scratch, "missing")], [...liveBase, "--env-allow", "A B"],
+    [...liveBase, "--session-timeout-ms", "0"], [...liveBase, "--session-timeout-ms", "abc"], [...liveBase, "--session-timeout-ms", "1.5"],
+    [...liveBase, "--reps", "4"], [...liveBase, "--arms", "conventional,conventional"], [...liveBase, "--arms", "nothing"],
+    ["--live", "--model", "mock/good", "--max-sessions", "-1", "--agent-dir", agent], ["--live", "--model", "mock/good", "--max-sessions", "1.5", "--agent-dir", agent]];
   for (const args of refusals) {
     const result = run(args);
     assert.equal(result.status, 2, args.join(" ") + ": " + result.stderr);
@@ -88,32 +186,49 @@ try {
     assert.equal(outcome.ok, false);
     assert.equal(outcome.sessionsStarted, 0);
   }
+  assert.deepEqual(mock.started, {}, "no refusal reached the provider");
   const strayFlag = run(["--model", "p/m"]);
   assert.equal(strayFlag.status, 2);
   assert.match(strayFlag.stderr, /applies only with --live/);
   assert.deepEqual(benchScratch(), [], "refusals create no scratch");
 
+  for (const flag of ["--help", "-h"]) {
+    const help = spawnSync(process.execPath, [bench, flag], { encoding: "utf8" });
+    assert.equal(help.status, 0);
+    assert.match(help.stdout, /^usage: pi_bench\.mjs/);
+    assert.equal(help.stderr, "");
+  }
+  const bare = spawnSync(process.execPath, [bench], { encoding: "utf8" });
+  assert.equal(bare.status, 2);
+  assert.match(bare.stderr, /^usage: pi_bench\.mjs/);
+  const noSdk = run([], join(scratch, "no-runtime"));
+  assert.equal(noSdk.status, 2);
+  assert.match(noSdk.stderr, /has no Pi SDK/);
+  const uneven = run(["--reps", "5"]);
+  assert.equal(uneven.status, 2);
+  assert.match(uneven.stderr, /multiple of the arm count 3/);
+  assert.deepEqual(benchScratch(), []);
+
   const full = run([]);
   assert.equal(full.status, 0, full.stderr);
   const report = lastJson(full.stdout);
   assert.equal(report.ok, true);
-  assert.equal(report.reps, 5);
+  assert.equal(report.reps, 6);
   assert.equal(report.meetsMinimumReps, true);
-  assert.equal(report.trials, 75);
+  assert.equal(report.trials, 90);
   assert.match(report.measures, /does not measure model quality, token cost or inference speed/);
-  for (const item of WORKLOADS) for (const arm of ARMS) assert.equal(report.cells[item.id][arm].n, 5);
+  for (const item of WORKLOADS) for (const arm of ARMS) assert.equal(report.cells[item.id][arm].n, 6);
   assert.deepEqual(benchScratch(), [], "a finished run removes its scratch");
 
   const interrupted = [];
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-    const child = spawn(process.execPath, [bench, runtime, "--reps", "500"], { env: cleanEnv({ TMPDIR: scratch }), stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [bench, runtime, "--reps", "501"], { env: cleanEnv({ TMPDIR: scratch }), stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", chunk => { stdout += chunk; });
     child.stderr.on("data", chunk => { stderr += chunk; });
     const exited = new Promise(done => child.once("exit", (code, sig) => done({ code, sig })));
-    const deadline = Date.now() + 60000;
-    while (!benchScratch().length && Date.now() < deadline && child.exitCode === null) await new Promise(done => setTimeout(done, 25));
+    await until(() => benchScratch().length || child.exitCode !== null, "the benchmark to create scratch");
     await new Promise(done => setTimeout(done, 400));
     assert.equal(child.exitCode, null, "the long run is still going when the signal arrives: " + stderr);
     child.kill(signal);
@@ -128,10 +243,96 @@ try {
     interrupted.push(signal);
   }
 
+  const liveChecks = {};
+  {
+    resetMock();
+    const capped = await live(agent, ["--model", "mock/good", "--max-sessions", "3", "--only", "control", "--arms", "conventional,hybrid", "--reps", "2"]);
+    assert.equal(capped.code, 0, capped.stderr + JSON.stringify(capped.lines.at(-1)));
+    const sessions = capped.lines.filter(line => line.event === "session");
+    const summary = capped.lines.at(-1);
+    assert.equal(summary.event, "summary");
+    assert.equal(capped.lines.length, 4, "one line per session and one summary");
+    assert.deepEqual(sessions.map(session => session.index), [0, 1, 2]);
+    assert.deepEqual(sessions.map(session => session.arm), ["conventional", "hybrid", "hybrid"]);
+    assert.ok(sessions.every(session => session.pass && session.requests === 2), JSON.stringify(sessions));
+    assert.equal(summary.sessionsRun, 3, "the cap stops the run");
+    assert.equal(summary.sessionsPlanned, 4);
+    assert.equal(summary.ok, true);
+    assert.match(summary.verdict, /^partial, inconclusive/);
+    assert.deepEqual(summary.cells.control.hybrid.requests, { median: 2, min: 2, max: 2 });
+    assert.equal(mock.started.good, 3, "the provider saw exactly the capped sessions");
+    assert.deepEqual(mock.credentialDirs, [1, 1, 1], "each session's credential copy is gone before the next starts");
+    assert.deepEqual(benchScratch(), [], "the run removes its scratch and credential copies");
+    liveChecks.capped = { sessionsRun: summary.sessionsRun, lines: capped.lines.length };
+  }
+  {
+    resetMock();
+    const probe = await live(agent, ["--model", "mock/probe", "--max-sessions", "1", "--only", "control", "--arms", "conventional", "--reps", "1"]);
+    const [environment, attempt] = mock.toolResults;
+    assert.match(environment, /^HOME=/m, "the scripted command ran");
+    assert.doesNotMatch(environment, /PI_CODING_AGENT_DIR/);
+    assert.doesNotMatch(environment, /credentials-/);
+    assert.doesNotMatch(environment, /PI_BENCH_TEST_TOKEN|CLAUDE_CODE/, "the tools see a scrubbed environment");
+    assert.doesNotMatch(environment, new RegExp(SECRET));
+    assert.match(attempt, /not available to a benchmark session/);
+    assert.doesNotMatch(attempt, new RegExp(SECRET));
+    assert.deepEqual(mock.modes, [[0o700, 0o600]], "the credential copy is private");
+    const summary = probe.lines.at(-1);
+    assert.equal(probe.code, 1);
+    assert.equal(summary.ok, false);
+    assert.equal(summary.sessionsFailed, 1);
+    assert.match(summary.verdict, /^failed: 1 of 1/);
+    assert.equal(summary.cells.control.conventional.failedOracle, 1);
+    assert.equal(summary.cells.control.conventional.passed, 0);
+    assert.equal(summary.cells.control.conventional.requests, null, "metrics cover passing sessions only");
+    assert.deepEqual(benchScratch(), []);
+    liveChecks.credentialsHidden = true;
+  }
+  for (const model of ["mock/broken", "mock/missing"]) {
+    resetMock();
+    const stopped = await live(agent, ["--model", model, "--max-sessions", "3", "--only", "control", "--arms", "conventional,hybrid", "--reps", "2"]);
+    const summary = stopped.lines.at(-1);
+    assert.equal(stopped.code, 1, model + ": " + stopped.stderr);
+    assert.equal(summary.sessionsRun, 1, model + " stops at the first provider or model error");
+    assert.equal(stopped.lines.filter(line => line.event === "session").length, 1);
+    assert.match(summary.verdict, /^stopped: session 0 failed with an authentication, model or provider error/);
+    assert.equal(summary.ok, false);
+    assert.equal(summary.cells.control.conventional.errored, 1);
+    assert.deepEqual(benchScratch(), []);
+  }
+  liveChecks.stopsOnProviderError = true;
+  {
+    resetMock();
+    let signalled = false;
+    const hung = await live(agent, ["--model", "mock/hang2", "--max-sessions", "3", "--only", "control", "--arms", "conventional,hybrid", "--reps", "2"], {
+      onLine: (line, child) => {
+        if (line.event !== "session" || signalled) return;
+        signalled = true;
+        until(() => mock.held.length > 0, "the second session to hang").then(() => child.kill("SIGTERM"));
+      } });
+    mock.held.forEach(response => response.destroy());
+    assert.equal(hung.signal, "SIGTERM");
+    assert.equal(hung.code, null);
+    const summary = hung.lines.at(-1);
+    assert.equal(summary.event, "summary");
+    assert.equal(summary.interrupted, "SIGTERM");
+    assert.equal(summary.sessionsRun, 1, "the finished session survives the interruption");
+    assert.equal(summary.ok, false);
+    assert.equal(hung.lines.filter(line => line.event === "session").length, 1);
+    assert.deepEqual(benchScratch(), []);
+    liveChecks.summaryOnSignal = true;
+  }
+  const leftovers = spawnSync("ps", ["-A", "-o", "command="], { encoding: "utf8" }).stdout.split("\n").filter(line => line.includes(scratch));
+  assert.deepEqual(leftovers, [], "no child process survives the live checks");
+
   console.log(JSON.stringify({ ok: true, node: process.version, platform: process.platform + "-" + process.arch, arms: ARMS,
-    workloads: WORKLOADS.map(item => item.id), mutantsRejected: rejected, liveRefusals: refusals.length, interrupted, trialsChecked: report.trials }));
+    workloads: WORKLOADS.map(item => item.id), mutantsRejected: rejected, liveRefusals: refusals.length, interrupted, liveChecks, trialsChecked: report.trials }));
 } finally {
   if (harness) await harness.close();
+  if (mockServer) {
+    mockServer.closeAllConnections();
+    mockServer.close();
+  }
   releaseSignals();
   rmSync(scratch, { recursive: true, force: true, maxRetries: 5 });
 }

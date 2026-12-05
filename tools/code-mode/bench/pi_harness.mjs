@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -19,7 +19,14 @@ const descendants = () => {
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-export function installSignalCleanup(label, roots) {
+export function emitLine(value) {
+  const data = Buffer.from(JSON.stringify(value) + "\n");
+  for (let offset = 0; offset < data.length;) {
+    try { offset += writeSync(1, data, offset); } catch (error) { if (error.code !== "EAGAIN") throw error; pause(5); }
+  }
+}
+
+export function installSignalCleanup(label, roots, flush) {
   let interrupted = false;
   const interrupt = signal => {
     if (interrupted) return;
@@ -30,6 +37,7 @@ export function installSignalCleanup(label, roots) {
     const stubborn = children.filter(alive);
     for (const pid of stubborn) try { process.kill(pid, "SIGKILL"); } catch {}
     for (const root of roots()) rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+    try { flush?.(signal); } catch {}
     writeSync(2, label + ": " + signal + ": stopped " + children.length + " child process(es)" +
       (stubborn.length ? " (" + stubborn.length + " killed)" : "") + " and removed scratch\n");
     for (const name of ["SIGINT", "SIGTERM", "SIGHUP"]) process.removeAllListeners(name);
@@ -49,8 +57,14 @@ export function denyForeignNetwork() {
   return () => { globalThis.fetch = realFetch; };
 }
 
+const sdkPackage = runtime => join(resolve(runtime), "node_modules/@earendil-works/pi-coding-agent");
+
+export function runtimeProblem(runtime) {
+  return existsSync(join(sdkPackage(runtime), "dist/index.js")) ? undefined : "RUNTIME_DIRECTORY " + resolve(runtime) + " has no Pi SDK";
+}
+
 export async function loadPi(runtime) {
-  const pkg = join(resolve(runtime), "node_modules/@earendil-works/pi-coding-agent");
+  const pkg = sdkPackage(runtime);
   const sdk = await import(pathToFileURL(join(pkg, "dist/index.js")).href);
   return { sdk, version: JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")).version };
 }
@@ -74,13 +88,17 @@ export function readTree(dir, prefix = "") {
 
 export const toolsFor = arm => arm === "conventional" ? DIRECT_TOOLS : [...DIRECT_TOOLS, "codemode"];
 
-export async function buildSession(pi, { cwd, agentDir, arm, modelRuntime, model, hookLog, retry = false, thinkingLevel }) {
+export async function buildSession(pi, { cwd, agentDir, arm, modelRuntime, model, hookLog, retry = false, thinkingLevel, guard = [] }) {
   const { DefaultResourceLoader, SettingsManager, SessionManager, createAgentSession, createCodemodeExtension } = pi.sdk;
   const settings = { retry: { enabled: retry }, compaction: { enabled: false } };
   if (arm !== "conventional") settings.codemode = { mode: arm === "only" ? "only" : "on" };
   const settingsManager = SettingsManager.inMemory(settings);
   const hooks = extension => {
-    extension.on("tool_call", event => { hookLog.push({ phase: "call", name: event.toolName, parent: event.parentToolCallId ?? null }); });
+    extension.on("tool_call", event => {
+      hookLog.push({ phase: "call", name: event.toolName, parent: event.parentToolCallId ?? null });
+      const arguments_ = JSON.stringify(event.input ?? {});
+      if (guard.some(needle => arguments_.includes(needle))) return { block: true, reason: "that path is not available to a benchmark session" };
+    });
     extension.on("tool_result", event => { hookLog.push({ phase: "result", name: event.toolName, parent: event.parentToolCallId ?? null, isError: event.isError === true }); });
   };
   const loader = new DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true, noSkills: true, noPromptTemplates: true,
@@ -117,8 +135,8 @@ export function countOperations(hookLog) {
   return { ops, outer, errors, total: Object.values(ops).reduce((sum, count) => sum + count, 0) };
 }
 
-const messageText = message => typeof message.content === "string" ? message.content : (message.content ?? []).map(part => part.text ?? "").join("");
-const toolMessages = body => body.messages.filter(message => message.role === "tool");
+export const messageText = message => typeof message.content === "string" ? message.content : (message.content ?? []).map(part => part.text ?? "").join("");
+export const toolMessages = body => body.messages.filter(message => message.role === "tool");
 const bytes = text => Buffer.byteLength(text, "utf8");
 
 export function measureRequests(requests) {
@@ -154,7 +172,23 @@ export function buildSteps(workload, arm, mutant) {
   return workload.plan(arm).map(step => (prev, memory) => mutate(step(prev, memory), mutant, memory));
 }
 
+export function streamStep(response, body, step, id) {
+  response.writeHead(200, { "content-type": "text/event-stream" });
+  const send = (delta, finish_reason = null) => response.write("data: " + JSON.stringify({ id: "fixture", object: "chat.completion.chunk",
+    created: 1, model: body.model, choices: [{ index: 0, delta, finish_reason }] }) + "\n\n");
+  if (step.calls) {
+    send({ role: "assistant", tool_calls: step.calls.map((call, index) => ({ index, id: "call_" + id + "_" + index, type: "function",
+      function: { name: call.name, arguments: JSON.stringify(call.args) } })) });
+    send({}, "tool_calls");
+  } else {
+    send({ role: "assistant", content: step.text });
+    send({}, "stop");
+  }
+  response.end("data: [DONE]\n\n");
+}
+
 export async function createHarness(runtime, { scratchBase = process.env.TMPDIR ?? tmpdir() } = {}) {
+  const pi = await loadPi(runtime);
   const root = mkdtempSync(join(scratchBase, "pi-bench-"));
   const restoreFetch = denyForeignNetwork();
   const releaseSignals = installSignalCleanup("pi-bench", () => [root]);
@@ -185,22 +219,14 @@ export async function createHarness(runtime, { scratchBase = process.env.TMPDIR 
       response.writeHead(500).end();
       return;
     }
-    const id = current.requests.length;
-    response.writeHead(200, { "content-type": "text/event-stream" });
-    const send = (delta, finish_reason = null) => response.write("data: " + JSON.stringify({ id: "fixture", object: "chat.completion.chunk",
-      created: 1, model: body.model, choices: [{ index: 0, delta, finish_reason }] }) + "\n\n");
-    if (step.calls) {
-      send({ role: "assistant", tool_calls: step.calls.map((call, index) => ({ index, id: "call_" + id + "_" + index, type: "function",
-        function: { name: call.name, arguments: JSON.stringify(call.args) } })) });
-      send({}, "tool_calls");
-    } else {
-      send({ role: "assistant", content: step.text });
-      send({}, "stop");
-    }
-    response.end("data: [DONE]\n\n");
+    streamStep(response, body, step, current.requests.length);
   });
-  await new Promise(done => server.listen(0, "127.0.0.1", done));
-  const pi = await loadPi(runtime);
+  try {
+    await new Promise((done, fail) => { server.once("error", fail); server.listen(0, "127.0.0.1", done); });
+  } catch (error) {
+    await close();
+    throw error;
+  }
 
   async function runTrial({ workload, arm, mutant }) {
     const dir = mkdtempSync(join(root, "trial-"));

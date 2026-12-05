@@ -9,6 +9,7 @@ const median = values => {
 const spread = values => ({ median: round(median(values)), min: round(Math.min(...values)), max: round(Math.max(...values)) });
 
 export function scheduleFor(reps, workloads, arms = ARMS) {
+  if (!Number.isInteger(reps) || reps < 1 || reps % arms.length !== 0) throw new RangeError("reps must be a positive multiple of the arm count " + arms.length);
   const order = [];
   for (let rep = 0; rep < reps; rep++) {
     workloads.forEach((workload, index) => {

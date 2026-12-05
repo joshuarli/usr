@@ -1,23 +1,29 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ARMS, WORKLOADS, evaluate } from "./pi_workloads.mjs";
-import { buildSession, countOperations, disposeSession, finalText, installSignalCleanup, loadPi, readTree, writeSnapshot } from "./pi_harness.mjs";
+import { buildSession, countOperations, disposeSession, emitLine, finalText, installSignalCleanup, loadPi, readTree, runtimeProblem, writeSnapshot } from "./pi_harness.mjs";
 import { median, scheduleFor } from "./pi_stats.mjs";
 
 const REQUIRED_REPS = 5;
+const KEEP_ENV = ["PATH", "LANG", "LC_ALL", "TZ", "TMPDIR", "TERM", "SHELL", "PI_OFFLINE"];
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const positive = text => typeof text === "string" && /^[1-9]\d*$/.test(text);
 
 export function refusal(options) {
   if (!options.model) return "--model is required and has no default";
   if (!/^[^/\s]+\/\S+$/.test(options.model)) return "--model must be PROVIDER/MODEL";
-  const cap = options["max-sessions"];
-  if (cap === undefined || !/^\d+$/.test(cap) || Number(cap) < 1) return "--max-sessions must be a positive integer; 0 or absent refuses";
-  const source = options["agent-dir"] ?? process.env.PI_CODING_AGENT_DIR;
-  if (!source || !existsSync(join(resolve(source), "auth.json"))) return "--agent-dir (or PI_CODING_AGENT_DIR) must name a directory holding auth.json";
+  if (!positive(options["max-sessions"])) return "--max-sessions must be a positive integer; 0 or absent refuses";
+  if (options["session-timeout-ms"] !== undefined && !positive(options["session-timeout-ms"])) return "--session-timeout-ms must be a positive integer";
   const arms = options.arms?.split(",") ?? ARMS;
   const unknown = arms.filter(arm => !ARMS.includes(arm));
   if (unknown.length) return "unknown arm " + unknown.join(",");
-  return undefined;
+  if (new Set(arms).size !== arms.length) return "--arms lists an arm twice";
+  if (options["env-allow"] !== undefined && !options["env-allow"].split(",").every(name => NAME.test(name))) return "--env-allow must list environment variable names";
+  if (!Number.isInteger(options.reps) || options.reps < 1 || options.reps % arms.length !== 0) return "--reps must be a positive multiple of the arm count " + arms.length;
+  const source = options["agent-dir"] ?? process.env.PI_CODING_AGENT_DIR;
+  if (!source || !existsSync(join(resolve(source), "auth.json"))) return "--agent-dir (or PI_CODING_AGENT_DIR) must name a directory holding auth.json";
+  return runtimeProblem(options.runtime);
 }
 
 const toolResultBytes = session => session.messages.filter(message => message.role === "toolResult" || message.role === "tool").reduce((sum, message) => {
@@ -25,14 +31,19 @@ const toolResultBytes = session => session.messages.filter(message => message.ro
   return sum + Buffer.byteLength(text, "utf8");
 }, 0);
 
-async function liveSession(pi, root, source, { workload, arm, rep }, options) {
+async function liveSession(pi, root, source, { workload, arm, rep }, options, index) {
   const dir = mkdtempSync(join(root, "session-"));
   const cwd = join(dir, "workspace");
   const agentDir = join(dir, "agent");
+  const credentials = join(root, "credentials-" + index);
   mkdirSync(cwd, { recursive: true });
   mkdirSync(agentDir, { recursive: true });
-  for (const name of ["auth.json", "models.json"]) if (existsSync(join(source, name))) copyFileSync(join(source, name), join(agentDir, name));
-  process.env.PI_CODING_AGENT_DIR = agentDir;
+  mkdirSync(credentials, { mode: 0o700 });
+  for (const name of ["auth.json", "models.json"]) {
+    if (!existsSync(join(source, name))) continue;
+    copyFileSync(join(source, name), join(credentials, name));
+    chmodSync(join(credentials, name), 0o600);
+  }
   writeSnapshot(cwd);
   const [provider, ...rest] = options.model.split("/");
   const hookLog = [];
@@ -41,18 +52,22 @@ async function liveSession(pi, root, source, { workload, arm, rep }, options) {
   let session;
   let timedOut = false;
   let error;
+  let providerError;
   let elapsedMs;
   let answerText = "";
   let bytes = 0;
   let timer;
   try {
-    const modelRuntime = await pi.sdk.ModelRuntime.create({ authPath: join(agentDir, "auth.json"), modelsPath: join(agentDir, "models.json") });
+    const modelRuntime = await pi.sdk.ModelRuntime.create({ authPath: join(credentials, "auth.json"), modelsPath: join(credentials, "models.json"),
+      modelsStorePath: join(credentials, "models-store.json") });
     const model = modelRuntime.getModel(provider, rest.join("/"));
     if (!model) throw new Error("model " + options.model + " is not available with the credentials in the agent directory");
-    session = await buildSession(pi, { cwd, agentDir, arm, modelRuntime, model, hookLog, retry: true, thinkingLevel: options.thinking });
+    session = await buildSession(pi, { cwd, agentDir, arm, modelRuntime, model, hookLog, retry: true, thinkingLevel: options.thinking,
+      guard: [credentials, "auth.json", "models.json"] });
     session.subscribe(event => {
       if (event.type !== "message_end" || event.message?.role !== "assistant") return;
       requests++;
+      if (event.message.stopReason === "error") providerError = String(event.message.errorMessage ?? "the provider returned an error");
       const used = event.message.usage ?? {};
       for (const key of ["input", "output", "cacheRead", "cacheWrite", "totalTokens"]) usage[key] += used[key] ?? 0;
       usage.cost += used.cost?.total ?? 0;
@@ -72,12 +87,46 @@ async function liveSession(pi, root, source, { workload, arm, rep }, options) {
   const operations = countOperations(hookLog);
   const tree = readTree(cwd);
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(credentials, { recursive: true, force: true, maxRetries: 5 });
   const reasons = evaluate(workload, { tree, answerText, ops: operations.ops, errors: operations.errors });
-  return { workload: workload.id, arm, rep, pass: !error && !timedOut && reasons.length === 0, reasons, error, timedOut, requests, tokens: usage,
-    toolResultBytes: bytes, underlyingOps: operations.total, outerCalls: operations.outer, elapsedMs };
+  const fatal = timedOut ? undefined : (error ?? providerError);
+  return { workload: workload.id, arm, rep, pass: !fatal && !timedOut && reasons.length === 0, reasons, error, providerError, timedOut, fatal: fatal !== undefined,
+    requests, tokens: usage, toolResultBytes: bytes, underlyingOps: operations.total, outerCalls: operations.outer, elapsedMs };
 }
 
 const spreadOf = values => values.length ? { median: median(values), min: Math.min(...values), max: Math.max(...values) } : null;
+
+function summarize(sessions, workloads, arms, base) {
+  const cells = {};
+  for (const workload of workloads) {
+    cells[workload.id] = {};
+    for (const arm of arms) {
+      const own = sessions.filter(session => session.workload === workload.id && session.arm === arm);
+      const passing = own.filter(session => session.pass);
+      cells[workload.id][arm] = {
+        sessions: own.length,
+        passed: passing.length,
+        failedOracle: own.filter(session => !session.pass && !session.timedOut && !session.fatal).length,
+        timedOut: own.filter(session => session.timedOut).length,
+        errored: own.filter(session => session.fatal).length,
+        requests: spreadOf(passing.map(session => session.requests)),
+        totalTokens: spreadOf(passing.map(session => session.tokens.totalTokens)),
+        toolResultBytes: spreadOf(passing.map(session => session.toolResultBytes)),
+        elapsedMs: spreadOf(passing.map(session => session.elapsedMs)),
+      };
+    }
+  }
+  const failed = sessions.filter(session => !session.pass).length;
+  const complete = sessions.length === base.sessionsPlanned && base.reps >= REQUIRED_REPS;
+  let verdict;
+  if (base.interrupted) verdict = "interrupted by " + base.interrupted + " after " + sessions.length + " sessions";
+  else if (base.stoppedEarly) verdict = "stopped: " + base.stoppedEarly.reason;
+  else if (failed) verdict = "failed: " + failed + " of " + sessions.length + " sessions failed the oracle, timed out or errored; metrics cover passing sessions only";
+  else if (complete) verdict = "complete";
+  else verdict = "partial, inconclusive: fewer than " + REQUIRED_REPS + " paired repetitions of every cell ran, so no arm may be called faster or better";
+  return { event: "summary", ok: !base.interrupted && !base.stoppedEarly && failed === 0, benchmark: "pi-code-mode-live", ...base, sessionsRun: sessions.length,
+    sessionsFailed: failed, verdict, cells };
+}
 
 export async function runLive(options) {
   const cap = Number(options["max-sessions"]);
@@ -86,46 +135,43 @@ export async function runLive(options) {
   const arms = options.arms?.split(",") ?? ARMS;
   const full = scheduleFor(reps, workloads, arms).flatMap(({ rep, workload, arms: order }) => order.map(arm => ({ rep, workload, arm })));
   const chosen = full.slice(0, cap);
-  const root = mkdtempSync(join(tmpdir(), "pi-live-"));
-  const releaseSignals = installSignalCleanup("pi-live", () => [root]);
-  const source = resolve(options["agent-dir"] ?? process.env.PI_CODING_AGENT_DIR);
-  const saved = { HOME: process.env.HOME, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR };
+  const base = { model: options.model, thinking: options.thinking ?? null, authorization: options.authorization ?? null, maxSessions: cap,
+    sessionsPlanned: full.length, reps };
   const sessions = [];
+  const pi = await loadPi(options.runtime);
+  const root = mkdtempSync(join(tmpdir(), "pi-live-"));
+  const releaseSignals = installSignalCleanup("pi-live", () => [root], signal => emitLine(summarize(sessions, workloads, arms, { ...base, interrupted: signal })));
+  const source = resolve(options["agent-dir"] ?? process.env.PI_CODING_AGENT_DIR);
+  const saved = { ...process.env };
+  const kept = new Set([...KEEP_ENV, ...(options["env-allow"]?.split(",") ?? [])]);
+  let stoppedEarly;
   try {
-    Object.assign(process.env, { HOME: root, XDG_CONFIG_HOME: join(root, "config"), XDG_DATA_HOME: join(root, "data"), PI_SKIP_VERSION_CHECK: "1" });
-    const pi = await loadPi(options.runtime);
-    for (const item of chosen) sessions.push(await liveSession(pi, root, source, item, options));
+    mkdirSync(join(root, "home"));
+    for (const name of Object.keys(process.env)) if (!kept.has(name)) delete process.env[name];
+    Object.assign(process.env, { HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "home/config"), XDG_DATA_HOME: join(root, "home/data"),
+      XDG_STATE_HOME: join(root, "home/state"), PI_SKIP_VERSION_CHECK: "1" });
+    for (const [index, item] of chosen.entries()) {
+      let record;
+      try {
+        record = await liveSession(pi, root, source, item, options, index);
+      } catch (caught) {
+        stoppedEarly = { reason: String(caught?.message ?? caught), sessionIndex: index };
+        break;
+      }
+      sessions.push(record);
+      emitLine({ event: "session", index, ...record });
+      if (record.fatal) {
+        stoppedEarly = { reason: "session " + index + " failed with an authentication, model or provider error: " + (record.error ?? record.providerError), sessionIndex: index };
+        break;
+      }
+    }
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 5 });
-    for (const [key, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
+    for (const name of Object.keys(process.env)) delete process.env[name];
+    Object.assign(process.env, saved);
     releaseSignals();
   }
-  const cells = {};
-  for (const workload of workloads) {
-    cells[workload.id] = {};
-    for (const arm of arms) {
-      const own = sessions.filter(session => session.workload === workload.id && session.arm === arm);
-      cells[workload.id][arm] = { sessions: own.length, passed: own.filter(session => session.pass).length,
-        requests: spreadOf(own.map(session => session.requests)), totalTokens: spreadOf(own.map(session => session.tokens.totalTokens)),
-        toolResultBytes: spreadOf(own.map(session => session.toolResultBytes)), elapsedMs: spreadOf(own.filter(session => session.elapsedMs !== undefined).map(session => session.elapsedMs)) };
-    }
-  }
-  const complete = chosen.length === full.length && reps >= REQUIRED_REPS;
-  return {
-    ok: sessions.every(session => !session.error),
-    benchmark: "pi-code-mode-live",
-    model: options.model,
-    thinking: options.thinking ?? null,
-    authorization: options.authorization ?? null,
-    maxSessions: cap,
-    sessionsRun: sessions.length,
-    sessionsPlanned: full.length,
-    reps,
-    verdict: complete ? "complete" : "partial, inconclusive: fewer than " + REQUIRED_REPS + " paired repetitions of every cell ran, so no arm may be called faster or better",
-    cells,
-    sessions,
-  };
+  const outcome = summarize(sessions, workloads, arms, { ...base, ...(stoppedEarly ? { stoppedEarly } : {}) });
+  emitLine(outcome);
+  return outcome;
 }
