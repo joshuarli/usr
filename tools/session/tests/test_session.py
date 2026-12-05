@@ -101,6 +101,26 @@ class SessionTests(unittest.TestCase):
         self.assertIn("- reported (inside a script)", draft.stdout)
         self.assertIn("- reported: a b", draft.stdout)
 
+    def test_real_code_mode_transcript_with_interrupted_and_completed_scripts(self) -> None:
+        main = self.home / ".claude/projects/p/cm1.jsonl"
+        main.parent.mkdir(parents=True)
+        shutil.copy(Path(__file__).parent / "fixtures/claude-code-mode.jsonl", main)
+        events = self.inspect("claude", "cm1")["events"]
+        calls = [(event.get("tool"), event.get("origin")) for event in events if event["kind"] == "tool_call"]
+        self.assertEqual({tool for tool, origin in calls if origin is None}, {"REPL", "Poll"})
+        self.assertIn(("Write", "script"), calls)
+        self.assertIn(("Bash", "script"), calls)
+        sleep = next(i for i, event in enumerate(events) if event.get("origin") == "script" and "sleep 117" in event.get("text", ""))
+        self.assertEqual(events[sleep + 1]["status"], "error")
+        self.assertEqual(events[sleep + 1]["origin"], "script")
+        self.assertIn("Still running when the code stopped", events[sleep + 1]["text"])
+        self.assertTrue(any(event.get("text") == "[Request interrupted by user for tool use]" for event in events))
+        self.assertTrue(events[-1]["text"].startswith("LIFECYCLE-3-DONE one"))
+        draft = self.run_tool("handoff", "claude", "cm1")
+        self.assertEqual(draft.returncode, 0, draft.stderr)
+        self.assertIn("- `Bash` (inside a script): ", draft.stdout)
+        self.assertIn("- error (inside a script): Still running when the code stopped", draft.stdout)
+
     def test_codex_records_tool_calls_and_extent(self) -> None:
         path = self.home / ".codex/sessions/2026/01/01/rollout-2026-01-01-codex1.jsonl"
         jsonl(path,
