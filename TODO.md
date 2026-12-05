@@ -127,6 +127,33 @@ Next: 180
 - **Fix with:** none
 - **Effort:** S
 
+### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
+
+- **Area:** Sync · tools and doctor
+- **Where:** tools/sync/installer.py (locked tools through buildlib.tools.install); tools/sync/sync_locked.xsh and buildlib xsh/tool_install.xsh (XSH); tools/sync/sync_doctor.xsh and dotfiles/doctor
+- **Problem:** Both executors treat an existing program directory in buildlib's cache as installed without rehashing it. After a byte flip or truncation of `~/.local/share/buildlib/cache/rg/<digest>/rg`, `sync tools rg` reports `rg … is current` with exit 0, offline and online, the launcher keeps resolving to the corrupt bytes, and nothing repairs them. The XS-5 journey (tools/sync/xsh-qualify, phase 5a) reproduces it for rg, fd, jaq and ctrs on macOS arm64, Alpine x86-64 and Alpine arm64, with identical Python and XSH outcomes. Rehashing every installed tree on every run is not an acceptable cost, so this is an accepted limit for the XSH campaign, not a cutover blocker.
+- **Recommendation:** Once buildlib has a verify and repair mode for an installed cache entry (BLIB-12), have `sync doctor` report entries that fail it and repair them on request, in both executors. Acceptance: the journey's phase 5a corruption is reported by doctor and repaired by the repair command, and phase 5a passes.
+- **Fix with:** durable-state
+- **Effort:** M
+
+### USR-176 · P2 · SIGKILL during `sync tools` leaks staging that no later run reclaims
+
+- **Area:** Sync · tools
+- **Where:** buildlib tools.install (`tempfile.mkdtemp(dir=cache)`) and xsh/tool_install.xsh (`fs.tempdir_in`); the ctrs archive installer's `~/.local/share/ctrs/.tmpXXXX` staging; launcher writes in `~/.local/bin/.NAME.XXXX.tmp`
+- **Problem:** Killing a `tools` run while it stages leaves `~/.local/share/buildlib/cache/<tool>/.tmpXXXX` (XSH) or `tmpXXXX` (Python) directories, holding partial archives and extracted trees. Depending on where the kill lands, it also leaves ctrs' staging with its 1 TiB sparse `data.img` and a launcher temporary. The rerun converges but never removes them. Reproduction: the XS-5 journey's phase 6, or in a scratch home run `sh sync tools rg fd jaq`, SIGKILL the run and its children once `find ~/.local -name '.tmp*'` prints, then rerun and list the cache. Reproduced on macOS arm64, Alpine x86-64 and Alpine arm64.
+- **Recommendation:** Reclaim stale staging at the start of the next run, under the writer lease, in both executors: buildlib's cache staging (BLIB-13) and sync's own installer staging. The next install of a launcher, `current` link or single-binary release tool already removes that path's stale `.NAME.` stages, and ffmpeg prunes its `.ffmpeg.*` stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
+- **Fix with:** durable-state
+- **Effort:** M
+
+### USR-177 · P2 · `sync tools` does not claim the parent directories it creates
+
+- **Area:** Sync · ownership
+- **Where:** tools/sync/installer.py and tools/sync/sync_tools.xsh claims; tools/sync/ownership.py merge_claims; tools/sync/sync_ownership.xsh merge
+- **Problem:** When `tools` creates a missing parent such as `~/.local/share` or `~/.local/bin`, neither executor records it in the ownership record. The record after a fresh home therefore depends on which command takes the writer lease first: `tools` then `links` records different directory entries from `links` then `tools`. The XS-5 journey's phase 7 accepts either serial order for this reason.
+- **Recommendation:** Claim the directories `tools` creates, in both executors. Acceptance: phase 7 compares every concurrent home with one serial reference.
+- **Fix with:** durable-state
+- **Effort:** S
+
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
@@ -433,6 +460,15 @@ Next: 180
 - **Fix with:** none
 - **Effort:** S
 
+### USR-174 · P3 · A transient name-resolution failure fails a tool install in both executors
+
+- **Area:** Sync · downloads
+- **Where:** buildlib `locks.fetch_input` and `tools._fetch` (Python, one attempt per URL); buildlib `xsh/install.xsh` `fetch_release` and tools/sync/sync_fetch.xsh `download` (XSH `net.download`, one attempt)
+- **Problem:** Neither executor retries a lookup or connect failure, so one EAI_AGAIN fails the tool (XSH: `buildlib install failed: failed to lookup address information: Try again`; Python: the `urlopen` error in the task detail). In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not either executor.
+- **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give both executors the same small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch, with the same message; test it with a loopback fixture that fails the first attempt.
+- **Fix with:** none
+- **Effort:** S
+
 ### USR-178 · P3 · What a killed or failed tool install created stays unrecorded
 
 - **Area:** Sync · ownership records (both executors)
@@ -441,15 +477,6 @@ Next: 180
 - **Recommendation:** Record each claim as an intent before creating or activating the path, under the writer lease the run already holds, and prove it after activation; a later run then proves only intents sync recorded, and an `E` intent for an absent directory is harmless to uninstall. That needs the ownership path in `Installer` and in XSH's `Site` so `own_missing_dirs`, `missing_dirs` and the launcher writes can merge eagerly. Acceptance: drop the `unclaimed` arguments from test_xsh_recovery.py and it still passes, and the harness differentials still pass. USR-177 covers the parents a successful run creates.
 - **Fix with:** durable-state
 - **Effort:** M
-
-### USR-179 · P4 · sync plan creates ~/.local/bin and ~/.local/state/dl
-
-- **Area:** Sync · plan and doctor
-- **Where:** docs/sync.md:552; tools/sync/installer.py:283 Installer.__init__ (main.py:142 builds one per probe); tools/sync/sync_tools.xsh:33 probe
-- **Problem:** docs/sync.md says plans and doctor remain read-only, but `sh sync plan` on an empty home leaves `~/.local/bin` and `~/.local/state/dl` behind with either executor; test_xsh_recovery.py has to run `plan` in its reference homes so they compare equal.
-- **Recommendation:** Make the tool probes treat a missing directory as an absent install instead of creating it, in both executors, or document the directories as plan's only writes. Acceptance: `sh sync plan` on an empty home leaves it empty. Related: USR-177, since a directory `plan` created is never claimed by a later `tools`.
-- **Fix with:** none
-- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
@@ -586,39 +613,11 @@ Next: 180
 - **Fix with:** none
 - **Effort:** M
 
+### USR-179 · P4 · sync plan creates ~/.local/bin and ~/.local/state/dl
 
-### USR-174 · P3 · A transient name-resolution failure fails a tool install in both executors
-
-- **Area:** Sync · downloads
-- **Where:** buildlib `locks.fetch_input` and `tools._fetch` (Python, one attempt per URL); buildlib `xsh/install.xsh` `fetch_release` and tools/sync/sync_fetch.xsh `download` (XSH `net.download`, one attempt)
-- **Problem:** Neither executor retries a lookup or connect failure, so one EAI_AGAIN fails the tool (XSH: `buildlib install failed: failed to lookup address information: Try again`; Python: the `urlopen` error in the task detail). In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not either executor.
-- **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give both executors the same small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch, with the same message; test it with a loopback fixture that fails the first attempt.
+- **Area:** Sync · plan and doctor
+- **Where:** docs/sync.md:552; tools/sync/installer.py:283 Installer.__init__ (main.py:142 builds one per probe); tools/sync/sync_tools.xsh:33 probe
+- **Problem:** docs/sync.md says plans and doctor remain read-only, but `sh sync plan` on an empty home leaves `~/.local/bin` and `~/.local/state/dl` behind with either executor; test_xsh_recovery.py has to run `plan` in its reference homes so they compare equal.
+- **Recommendation:** Make the tool probes treat a missing directory as an absent install instead of creating it, in both executors, or document the directories as plan's only writes. Acceptance: `sh sync plan` on an empty home leaves it empty. Related: USR-177, since a directory `plan` created is never claimed by a later `tools`.
 - **Fix with:** none
-- **Effort:** S
-
-### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
-
-- **Area:** Sync · tools and doctor
-- **Where:** tools/sync/installer.py (locked tools through buildlib.tools.install); tools/sync/sync_locked.xsh and buildlib xsh/tool_install.xsh (XSH); tools/sync/sync_doctor.xsh and dotfiles/doctor
-- **Problem:** Both executors treat an existing program directory in buildlib's cache as installed without rehashing it. After a byte flip or truncation of `~/.local/share/buildlib/cache/rg/<digest>/rg`, `sync tools rg` reports `rg … is current` with exit 0, offline and online, the launcher keeps resolving to the corrupt bytes, and nothing repairs them. The XS-5 journey (tools/sync/xsh-qualify, phase 5a) reproduces it for rg, fd, jaq and ctrs on macOS arm64, Alpine x86-64 and Alpine arm64, with identical Python and XSH outcomes. Rehashing every installed tree on every run is not an acceptable cost, so this is an accepted limit for the XSH campaign, not a cutover blocker.
-- **Recommendation:** Once buildlib has a verify and repair mode for an installed cache entry (BLIB-12), have `sync doctor` report entries that fail it and repair them on request, in both executors. Acceptance: the journey's phase 5a corruption is reported by doctor and repaired by the repair command, and phase 5a passes.
-- **Fix with:** durable-state
-- **Effort:** M
-
-### USR-176 · P2 · SIGKILL during `sync tools` leaks staging that no later run reclaims
-
-- **Area:** Sync · tools
-- **Where:** buildlib tools.install (`tempfile.mkdtemp(dir=cache)`) and xsh/tool_install.xsh (`fs.tempdir_in`); the ctrs archive installer's `~/.local/share/ctrs/.tmpXXXX` staging; launcher writes in `~/.local/bin/.NAME.XXXX.tmp`
-- **Problem:** Killing a `tools` run while it stages leaves `~/.local/share/buildlib/cache/<tool>/.tmpXXXX` (XSH) or `tmpXXXX` (Python) directories, holding partial archives and extracted trees. Depending on where the kill lands, it also leaves ctrs' staging with its 1 TiB sparse `data.img` and a launcher temporary. The rerun converges but never removes them. Reproduction: the XS-5 journey's phase 6, or in a scratch home run `sh sync tools rg fd jaq`, SIGKILL the run and its children once `find ~/.local -name '.tmp*'` prints, then rerun and list the cache. Reproduced on macOS arm64, Alpine x86-64 and Alpine arm64.
-- **Recommendation:** Reclaim stale staging at the start of the next run, under the writer lease, in both executors: buildlib's cache staging (BLIB-13) and sync's own installer staging. The next install of a launcher, `current` link or single-binary release tool already removes that path's stale `.NAME.` stages, and ffmpeg prunes its `.ffmpeg.*` stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
-- **Fix with:** durable-state
-- **Effort:** M
-
-### USR-177 · P2 · `sync tools` does not claim the parent directories it creates
-
-- **Area:** Sync · ownership
-- **Where:** tools/sync/installer.py and tools/sync/sync_tools.xsh claims; tools/sync/ownership.py merge_claims; tools/sync/sync_ownership.xsh merge
-- **Problem:** When `tools` creates a missing parent such as `~/.local/share` or `~/.local/bin`, neither executor records it in the ownership record. The record after a fresh home therefore depends on which command takes the writer lease first: `tools` then `links` records different directory entries from `links` then `tools`. The XS-5 journey's phase 7 accepts either serial order for this reason.
-- **Recommendation:** Claim the directories `tools` creates, in both executors. Acceptance: phase 7 compares every concurrent home with one serial reference.
-- **Fix with:** durable-state
 - **Effort:** S
