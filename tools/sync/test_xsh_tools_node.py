@@ -480,6 +480,19 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             ready()
             data.mkdir(parents=True)
 
+        def file_root():
+            ready()
+            data.parent.mkdir(parents=True, exist_ok=True)
+            data.write_text("x")
+            (self.root / "home/.local/state/dl").mkdir(parents=True)
+            (self.root / "home/.local/state/dl" / tool).write_text("1.0.0\n")
+
+        def elsewhere_link():
+            ready()
+            (self.root / "home/.local/bin" / tool).symlink_to(self.root / "elsewhere")
+            (self.root / "home/.local/state/dl").mkdir(parents=True)
+            (self.root / "home/.local/state/dl" / tool).write_text("1.0.0\n")
+
         def symlinked_root():
             ready()
             data.parent.mkdir(parents=True, exist_ok=True)
@@ -493,6 +506,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             (flagged("no-bin"), "npm did not install"), (flagged("appear", str(data)), "appeared during install"),
             (foreign, "already exists outside dl management"), (link_without_state, "already exists outside dl management"),
             (stray_root, "already exists without dl install records"), (symlinked_root, "already exists without dl install records"),
+            (file_root, "already exists without dl install records"), (elsewhere_link, "already exists outside dl management"),
         )
         for prepare, detail in refused:
             with self.subTest(tool=tool, detail=detail):
@@ -562,6 +576,9 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         kept = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm(extra=True)))[0]
         self.assertIn("Warning: leaving <root>/home/.local/share/pnpm-npm; it holds files the npm install did not create", "\n".join(kept["stderr"]))
         self.assertIn(".local/share/pnpm-npm/stray", kept["tree"])
+
+    def test_pi_stays_refused_by_the_xsh_executor(self):
+        self.assertIn("does not support tool:pi", self.sync_with("xsh", "tools", "pi", status=2).stderr)
 
     def test_legacy_layouts_reached_through_symlinks_match_python(self):
         retired = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm(linked=True)))[0]
