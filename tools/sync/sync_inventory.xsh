@@ -116,8 +116,15 @@ export proc runnable(location: Path) -> Bool {
   }
 }
 
+## The absolute host `path`, such as `/etc/os-release`, prefixed with `SYNC_HOST_ROOT` when it is set; a relative root is an error.
+export proc host_path(absolute: Str) -> Result[Path, Error] {
+  let root = env.get_or("SYNC_HOST_ROOT", "")?
+  return Err(InventoryError.Invalid("SYNC_HOST_ROOT must be an absolute path")) when root != "" and !root.starts_with("/")
+  Ok(fp"{root}{absolute}")
+}
+
 proc musl_userland() -> Result[Bool, Error] {
-  return Ok(true) when p"/etc/alpine-release".exists() ?? false
+  return Ok(true) when host_path("/etc/alpine-release")?.exists() ?? false
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/ldd"
@@ -130,8 +137,9 @@ proc musl_userland() -> Result[Bool, Error] {
 ## Observe the host the way Python sync's context does.
 export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
   var profile = env.get_or("DL_PROFILE", "")?
-  if profile == "" and (p"/etc/home/install-mode".is_file() ?? false) {
-    profile = p"/etc/home/install-mode".read_text()?.trim()
+  let mode = host_path("/etc/home/install-mode")?
+  if profile == "" and (mode.is_file() ?? false) {
+    profile = mode.read_text()?.trim()
   }
   let musl = if platform == "linux" and arch == "x86_64" { musl_userland()? } else { false }
   Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))

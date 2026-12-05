@@ -33,9 +33,10 @@ class SyncFixture(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
-        for relative in ("tools/sync", "dotfiles/base", "dotfiles/linux", "bin", "home"):
+        for relative in ("tools/sync", "dotfiles/base", "dotfiles/linux", "bin", "home", "host-root"):
             (self.root / relative).mkdir(parents=True, exist_ok=True)
-        for name in ("main.py", "uninstall.py", "ownership.py", "links.py", "link_plan.py", "link_apply.py", "link_recovery.py", "pi_extensions.py", "report.py", "auth.py", "pi_auth.py", "harnesses.py"):
+        self.host_root = self.root / "host-root"
+        for name in ("main.py", "uninstall.py", "ownership.py", "links.py", "link_plan.py", "link_apply.py", "link_recovery.py", "pi_extensions.py", "report.py", "auth.py", "pi_auth.py", "harnesses.py", "host_files.py"):
             shutil.copy2(SOURCE / name, self.root / "tools/sync" / name)
         shutil.copy2(SOURCE.parents[1] / "harnesses.json", self.root / "harnesses.json")
         switches = json.loads((self.root / "harnesses.json").read_text())
@@ -121,7 +122,7 @@ class Installer:
                         XDG_DATA_HOME=str(self.root / "home/.local/share"),
                         XDG_STATE_HOME=str(self.root / "home/.local/state"),
                         PATH=str(self.root / "bin") + os.pathsep + os.environ.get("PATH", ""),
-                        DL_PROFILE="server", TARGET=str(self.root / "home"))
+                        DL_PROFILE="server", TARGET=str(self.root / "home"), SYNC_HOST_ROOT=str(self.host_root))
 
     def _script(self, path: str, content: str) -> None:
         file = self.root / path
@@ -274,6 +275,22 @@ class SyncIntegrationTests(SyncFixture):
         self.assertRegex(plan, r"(?m)^  apply +tool:nodejs ")
         self.assertRegex(plan, r"(?m)^  apply +tool:cmd ")
         self.assertFalse((self.root / "home/installed").exists())
+
+    def test_alpine_host_setup_reads_the_host_root_not_the_real_etc(self):
+        def alpine():
+            report = json.loads(self.run_sync("plan", "--json").stdout.strip().splitlines()[-1])
+            return {task["name"]: (task["state"], task["detail"]) for task in report["tasks"]}.get("host:alpine")
+
+        self.assertIsNone(alpine())
+        (self.host_root / "etc/unbound").mkdir(parents=True)
+        (self.host_root / "etc/os-release").write_text("ID=alpine\n")
+        self.assertEqual(alpine(), ("apply", "Alpine Unbound not configured"))
+        config = self.host_root / "etc/unbound/unbound.conf"
+        config.write_text("server:\n")
+        self._script("bin/unbound-checkconf", f'#!/bin/sh\n[ "$1" = "{config}" ]\n')
+        self.assertEqual(alpine(), ("check", "Unbound config valid"))
+        self.env["SYNC_HOST_ROOT"] = "host-root"
+        self.assertIn("sync: set SYNC_HOST_ROOT to an absolute path", self.run_sync("plan", success=False).stderr)
 
     def test_fleet_doctor_matches_real_probe_exit_codes(self):
         import io
@@ -835,6 +852,24 @@ class XshHomeIntegrationTests(XshHomeFixture):
         xsh = self.sync_with("xsh", "plan", "--json")
         self.same_report(xsh, python)
         self.assertIn("tool:zig", xsh.stdout)
+
+    @unittest.skipUnless(sys.platform == "linux", "only a Linux host declares host:alpine")
+    def test_alpine_host_setup_from_the_host_root_matches_python(self):
+        def alpine(result: subprocess.CompletedProcess[str]):
+            report = json.loads(result.stdout.splitlines()[-1])
+            return {task["name"]: (task["state"], task["detail"]) for task in report["tasks"]}.get("host:alpine")
+
+        python, xsh = self.both("plan", "--json")
+        self.assertIsNone(alpine(xsh))
+        self.assertIsNone(alpine(python))
+        (self.host_root / "etc/unbound").mkdir(parents=True)
+        (self.host_root / "etc/os-release").write_text("ID=alpine\n")
+        config = self.host_root / "etc/unbound/unbound.conf"
+        config.write_text("server:\n")
+        self._script("bin/unbound-checkconf", f'#!/bin/sh\n[ "$1" = "{config}" ]\n')
+        python, xsh = self.both("plan", "--json")
+        self.same_report(xsh, python)
+        self.assertEqual(alpine(xsh), ("check", "Unbound config valid"))
 
     def test_bridge_matches_python(self):
         self.switch(pi=False, claude=False)

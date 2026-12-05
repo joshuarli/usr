@@ -324,7 +324,7 @@ proc macos_section(ctx: Context, log: Log, scratch: Path, quiet: Bool) -> Result
 }
 
 proc unbound_validator(search: Str) -> Path? {
-  for directory in UNBOUND_DIRECTORIES + search.split(":") {
+  for directory in search.split(":") {
     let candidate = if directory == "" { p"unbound-checkconf" } else { fp"{directory}/unbound-checkconf" }
     if sync_inventory.runnable(candidate) { return candidate }
   }
@@ -332,11 +332,12 @@ proc unbound_validator(search: Str) -> Path? {
 }
 
 proc alpine_section(log: Log, scratch: Path, quiet: Bool) -> Result[Log, Error] {
-  return Ok(log) when !sync_host.is_alpine()
+  return Ok(log) when !sync_host.is_alpine()?
   let next = show(say(log, "Alpine DNS:"), quiet)
-  let search = (UNBOUND_DIRECTORIES + [env.get_or("PATH", "")?]).join(":")
-  let configuration = p"/etc/unbound/unbound.conf"
-  let validator = unbound_validator(env.get_or("PATH", "")?)
+  let directories = [sync_inventory.host_path(directory)?.display() for directory in UNBOUND_DIRECTORIES]
+  let search = [@directories, env.get_or("PATH", "")?].join(":")
+  let configuration = sync_inventory.host_path("/etc/unbound/unbound.conf")?
+  let validator = unbound_validator(search)
   if validator == null or !is_file(configuration) { return Ok(problem(next, "Unbound configuration or validator is missing")) }
   let ran = launch((validator ?? p"").display(), ["unbound-checkconf", configuration.display()], {PATH: search}, scratch, "unbound", true)?
   Ok(if ran.code == 0 { ok(next, "Unbound configuration parses") } else { dump(problem(next, "Unbound configuration fails validation"), ran.out) })

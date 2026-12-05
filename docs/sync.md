@@ -421,6 +421,35 @@ every other URL; the oracle gets the same behavior from
 `tools/sync/offline/sitecustomize.py` on `PYTHONPATH`, which replaces
 `urllib.request.urlopen`. Neither executor reaches the network in these tests.
 
+`SYNC_HOST_ROOT` is a test seam, not a deployment setting: leave it unset on a
+real host. When it is set, both executors and `dotfiles/doctor` read these host
+files beneath it instead of `/`:
+
+- `/etc/os-release`, which decides whether a Linux host gets the `host:alpine`
+  task and doctor's Alpine DNS check; doctor sources it as shell in a subshell.
+- `/etc/alpine-release`, whose presence selects musl release assets without
+  asking `ldd`.
+- `/etc/unbound/unbound.conf`, and `unbound-checkconf` in `/usr/sbin`, `/sbin`
+  and `/usr/local/sbin`. The executors try `PATH` first; doctor puts the
+  prefixed `sbin` and `bin` directories ahead of `PATH`, so one `sync doctor`
+  run can consult two different validators.
+- `/etc/home/install-mode`, the profile when `DL_PROFILE` is unset.
+
+Nothing else moves. `host/setup-linux`, which `host:alpine` runs to apply,
+still reads and writes the real `/etc`, so a set root would let the status
+probe and doctor judge a fixture while setup changes the real host. A relative
+value is refused before anything reads it: the launcher and `dotfiles/doctor`
+exit 2, and both executors fail when entered without the launcher. The
+variable grants nothing that control of the same user's environment does not
+already grant. `sync` and doctor run as the invoking user, and the provisioner
+and `host/setup-linux` neither run them as root nor read the variable. Whoever
+sets it chooses the content of those files and the validator that runs, as the
+same user's `PATH` already lets them choose `uname`, `ldd` and
+`unbound-checkconf`. The test fixtures point it at an empty scratch
+directory, so a fixture home on an Alpine machine sees neither the real Alpine
+release nor its Unbound configuration; a test that needs an Alpine host writes
+those files there.
+
 A release asset's identity is the ETag of a ranged `GET` (`Range: bytes=0-0`).
 Both executors read at most 64 KiB of that response, so a server that ignores
 `Range` and answers 200 with the whole asset costs one header read, not a

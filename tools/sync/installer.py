@@ -30,6 +30,7 @@ import sys
 import tarfile
 import tempfile
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Callable, Literal, NoReturn, cast
 from urllib.error import URLError
@@ -50,6 +51,7 @@ import usr_hook_release  # noqa: E402
 from ctrs_release import CTRS_PIN, CTRS_TARGETS, CtrsAsset, CtrsPin, ctrs_pin_problem  # noqa: E402
 from ownership import OwnedKind, discard_temporaries, fingerprint, location, manifest_path, owns, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
+from host_files import host_path  # noqa: E402
 
 HTTP_TIMEOUT = 30
 PROBE_BODY_BYTES = 65536
@@ -3684,7 +3686,7 @@ class Installer:
             self.skip("opencode", f"no upstream binary for {self.os_name}/{self.arch}")
         target = targets[(self.os_name, self.arch)]
         ldd_result = self.run(["ldd", "--version"], capture=True) if self.which("ldd") else None
-        if self.os_name == "linux" and (Path("/etc/alpine-release").exists()
+        if self.os_name == "linux" and (host_path(self.env, "/etc/alpine-release").exists()
                 or (ldd_result is not None and "musl" in (ldd_result.stdout + ldd_result.stderr).lower())):
             target += "-musl"
         asset = f"opencode-{OPENCODE_VERSION}-{target}.tar.xz"
@@ -3773,7 +3775,7 @@ class Installer:
                   ("linux", "x86_64"): ("player-x86_64-linux-musl", "tar.gz")}
         if (self.os_name, self.arch) not in assets:
             self.skip("player", f"no Player release for {self.os_name}/{self.arch}")
-        if self.os_name == "linux" and not _host_userland_is_musl():
+        if self.os_name == "linux" and not _host_userland_is_musl(self.env):
             self.skip("player", "Player is musl-only and this host's userland is glibc")
         stem, legacy = assets[(self.os_name, self.arch)]
         tag = self.latest_tag(f"https://github.com/{PLAYER_REPO}/releases.atom")
@@ -4501,11 +4503,11 @@ class Installer:
                     self.warn(f"Its target is also untracked: {target}")
 
 
-def _host_userland_is_musl() -> bool:
-    if Path("/etc/alpine-release").exists():
+def _host_userland_is_musl(env: Mapping[str, str]) -> bool:
+    if host_path(env, "/etc/alpine-release").exists():
         return True
     try:
-        result = subprocess.run(["ldd", "--version"], text=True, capture_output=True, check=False)
+        result = subprocess.run(["ldd", "--version"], env=dict(env), text=True, capture_output=True, check=False)
     except OSError:
         return False
     return "musl" in ((result.stdout or "") + (result.stderr or "")).lower()
@@ -4531,7 +4533,7 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
     tools.append("gh")
     if (os_name, arch) == ("linux", "x86_64"):
         tools.append("mold")
-        if musl or (musl is None and _host_userland_is_musl()):
+        if musl or (musl is None and _host_userland_is_musl(os.environ)):
             tools.append("player")
     elif (os_name, arch) == ("linux", "aarch64"):
         tools.append("mold")
@@ -4547,7 +4549,7 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
 def _profile(env: dict[str, str]) -> str:
     profile = env.get("DL_PROFILE", "")
     if not profile:
-        mode = Path("/etc/home/install-mode")
+        mode = host_path(env, "/etc/home/install-mode")
         if mode.is_file():
             profile = mode.read_text().strip()
     return profile if profile in ("server", "desktop") else ""

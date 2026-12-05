@@ -1646,7 +1646,7 @@ proc install_ffmpeg(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
 }
 
 proc host_is_musl(site: sync_locked.Site) -> Result[Bool, Error] {
-  return Ok(true) when fp"/etc/alpine-release".exists() ?? false
+  return Ok(true) when sync_inventory.host_path("/etc/alpine-release")?.exists() ?? false
   return Ok(false) when !which(site, "ldd")?
   let ran = run_program(site, ["ldd", "--version"], true)?
   Ok("musl" in (ran.stdout + ran.stderr).lower())

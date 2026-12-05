@@ -223,6 +223,7 @@ class InstallerTests(unittest.TestCase):
         self.script("pnpm", "#!/bin/sh\nexit 0\n")
         self.script("zipinfo", "#!/bin/sh\nexit 0\n")
         self.script("getconf", "#!/bin/sh\nif [ \"$1\" = GNU_LIBC_VERSION ]; then exit ${MOCK_GETCONF_STATUS:-1}; fi\nexit 1\n")
+        self.script("ldd", "#!/bin/sh\nprintf 'ldd (GNU libc) 2.39\\n'\n")
         self.script("node", "#!/bin/sh\nprintf '%s\\n' \"${MOCK_NODE_VERSION:-26.14.0}\"\n")
         self.script("npm", f"#!{sys.executable}\n" + '''import json, os, pathlib, sys
 args = sys.argv[1:]
@@ -272,7 +273,7 @@ sys.exit(1)
         path.chmod(0o755)
 
     def make(self, routes=None, os_name="linux", arch="x86_64", extra_bin=None):
-        env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin",
+        env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin", "SYNC_HOST_ROOT": str(self.root / "host"),
                "TMPDIR": str(self.root), "NPM_LOG": str(self.root / "npm.log"),
                "MOCK_NPM_VERSIONS": json.dumps({
                    "command-code@latest": "1.87.3", "pnpm@latest": "12.16.1",
@@ -2744,7 +2745,7 @@ esac
 
     def test_cli_list_and_single_tool_claims(self):
         import subprocess
-        env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:/usr/bin:/bin")
+        env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:/usr/bin:/bin", SYNC_HOST_ROOT=str(self.root / "host"))
         result = subprocess.run([sys.executable, "-P", "-s", str(Path(__file__).parent / "installer.py"), "--list"],
                                 env=env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

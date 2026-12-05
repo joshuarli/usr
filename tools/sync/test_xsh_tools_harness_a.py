@@ -117,13 +117,13 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         """Restrict PATH to the fakes in `bin` plus a short list of system programs, without `file`."""
         tools = self.root / "minimal-bin"
         tools.mkdir(exist_ok=True)
+        for name in ("uname", "codesign", "xattr"):
+            if not (tools / name).exists():
+                (tools / name).symlink_to(self.root / "bin" / name)
         for name in (*programs, *extra):
             for directory in ("/bin", "/usr/bin"):
                 if (Path(directory) / name).exists() and not (tools / name).exists():
                     (tools / name).symlink_to(Path(directory) / name)
-        for name in ("uname", "codesign", "xattr"):
-            if not (tools / name).exists():
-                (tools / name).symlink_to(self.root / "bin" / name)
         self.setenv("PATH", str(tools))
 
     def publish(self):
@@ -184,7 +184,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.publish()
         self.commands.unlink(missing_ok=True)
         self.signing.unlink(missing_ok=True)
-        (self.root / "bin/ldd").unlink(missing_ok=True)
+        self.ldd("ldd (GNU libc) 2.39")
         observed = []
         for prepare, status in steps:
             prepare()
@@ -935,18 +935,27 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
 
     def test_opencode_musl_detection_matches_python(self):
         self.use("linux")
-        musl = Path("/etc/alpine-release").exists()
+        release = self.host_root / "etc/alpine-release"
+        release.parent.mkdir(parents=True)
         cases = {
-            "none": (None, "" if not musl else "-musl"),
-            "glibc": ("ldd (GNU libc) 2.39", "" if not musl else "-musl"),
-            "musl": ("musl libc (x86_64)\nVersion 1.2.5", "-musl"),
-            "loud musl": ("MUSL LIBC", "-musl"),
+            "glibc": ("ldd (GNU libc) 2.39", False, ""),
+            "musl": ("musl libc (x86_64)\nVersion 1.2.5", False, "-musl"),
+            "loud musl": ("MUSL LIBC", False, "-musl"),
+            "alpine release": ("ldd (GNU libc) 2.39", True, "-musl"),
+            "no ldd": (None, False, ""),
         }
-        for name, (text, suffix) in cases.items():
+        for name, (text, alpine, suffix) in cases.items():
             self.case = name
-            def prepare(text=text, suffix=suffix):
-                if text is not None:
+            def prepare(text=text, alpine=alpine, suffix=suffix):
+                if text is None:
+                    (self.root / "bin/ldd").unlink()
+                    self.minimal()
+                else:
                     self.ldd(text)
+                if alpine:
+                    release.write_text("3.25.0\n")
+                else:
+                    release.unlink(missing_ok=True)
                 self.opencode(suffix=suffix)
 
             steps = self.compare(["opencode"], [(prepare, 0)])

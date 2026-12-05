@@ -68,6 +68,9 @@ Environment:
                   defaults to HOME/.local/state.
   DL_OWNED_FILE   Override the ownership record path.
   DL_PROFILE      Select the host profile; defaults to /etc/home/install-mode.
+  SYNC_HOST_ROOT  Absolute directory that stands in for / when sync reads host
+                  files: /etc/os-release, /etc/alpine-release, the Unbound
+                  configuration and validator, and /etc/home/install-mode.
   SYNC_JOBS       Maximum concurrent tasks; defaults to the CPU count.
   SYNC_EXECUTOR   python (default) or xsh: the XSH runtime and buildlib modules
                   pinned in bootstrap/xsh-runtime.lock and xsh-library.lock.
@@ -104,6 +107,11 @@ case ${1:-} in
       case $arg in -h|--help) show_help; exit 0 ;; esac
     done
     ;;
+esac
+
+case ${SYNC_HOST_ROOT:-/} in
+  /*) ;;
+  *) printf '%s\n' 'sync: set SYNC_HOST_ROOT to an absolute path' >&2; exit 2 ;;
 esac
 
 xsh_triple() {
