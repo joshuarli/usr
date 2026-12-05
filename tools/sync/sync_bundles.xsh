@@ -588,7 +588,7 @@ proc install_zig(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.
 }
 
 proc asset_id(url: Str) -> Str {
-  match sync_fetch.get_ranged(url, UNLIMITED) {
+  match sync_fetch.probe(url) {
     Ok(response) => {
       for header in response.headers {
         if header.name.lower() == "etag" { return header.value.trim() }

@@ -492,6 +492,34 @@ sys.exit(1)
         self.assertEqual(dest.read_bytes(), b"old")
         self.assertEqual(self.state("srv"), "old-etag")
 
+    def test_asset_id_reads_a_bounded_body_when_the_server_ignores_range(self):
+        class Unranged:
+            """A 200 response to a ranged request whose body is far larger than any buffer, counting what is read."""
+
+            headers = {"ETag": '  "unranged"  '}
+
+            def __init__(self):
+                self.read_bytes = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def read(self, amount: int | None = -1) -> bytes:
+                if amount is None or amount < 0:
+                    raise AssertionError("read the whole body of a ranged probe")
+                self.read_bytes += amount
+                return b"\0" * amount
+
+        response = Unranged()
+        inst = Installer(self.home, os_name="darwin", arch="aarch64",
+                         env={"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin"})
+        with patch.object(installer, "urlopen", lambda *_args, **_kwargs: response):
+            self.assertEqual(inst.asset_id("https://example.test/asset"), '"unranged"')
+        self.assertEqual(response.read_bytes, 65536)
+
     def test_empty_url_is_a_failed_fetch_not_a_value_error(self):
         inst = Installer(self.home, os_name="darwin", arch="aarch64",
                          env={"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin"})

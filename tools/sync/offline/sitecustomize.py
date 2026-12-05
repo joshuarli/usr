@@ -10,14 +10,29 @@ from email.message import Message
 _MAP = os.environ.get("SYNC_XSH_OFFLINE_URLS", "")
 
 
+def _describe(response: "_Response | _FileResponse", url: str, headers: dict[str, str] | None) -> None:
+    response.url = url
+    response.status = 200
+    response.headers = Message()
+    for name, value in (headers or {}).items():
+        response.headers[name] = value
+
+
 class _Response(io.BytesIO):
     def __init__(self, body: bytes, url: str, headers: dict[str, str] | None = None) -> None:
         super().__init__(body)
-        self.url = url
-        self.status = 200
-        self.headers = Message()
-        for name, value in (headers or {}).items():
-            self.headers[name] = value
+        _describe(self, url, headers)
+
+    def geturl(self) -> str:
+        return self.url
+
+
+class _FileResponse(io.BufferedReader):
+    """A response whose body is read from its fixture file on demand, so a large fixture costs nothing until it is read."""
+
+    def __init__(self, path: str, url: str, headers: dict[str, str] | None = None) -> None:
+        super().__init__(io.FileIO(path, "rb"))
+        _describe(self, url, headers)
 
     def geturl(self) -> str:
         return self.url
@@ -37,11 +52,9 @@ def _urlopen(request, data=None, timeout=None, **_):
         status = entry.get("status", 200)
         if not 200 <= status < 300:
             raise urllib.error.HTTPError(target, status, "fixture status", Message(), None)
-        body = b""
         if "path" in entry:
-            with open(entry["path"], "rb") as stream:
-                body = stream.read()
-        return _Response(body, target, entry.get("headers"))
+            return _FileResponse(entry["path"], target, entry.get("headers"))
+        return _Response(b"", target, entry.get("headers"))
     raise urllib.error.URLError(f"too many redirects from {target}")
 
 

@@ -1,4 +1,5 @@
 ##! HTTP GET for sync's XSH installers; `SYNC_XSH_OFFLINE_URLS` serves a fixture map instead of the network and refuses any other URL.
+##! An entry whose body is larger than a request's `max_body_bytes` fails that request; a HEAD request returns the headers with no body.
 ##! A fixture entry may add `etag` for the ETag header, `status_unranged` for the status of a request that sends no Range header, and `authorization` for the exact Authorization header value (empty for none) the request must send or the entry answers status 401.
 
 ## One response header.
@@ -9,6 +10,8 @@ export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: 
 
 ## A fetch that did not produce a usable response.
 export error FetchError = Status | Offline
+
+const PROBE_BODY_BYTES = 65536
 
 type Served = {target: Str, entry: Map[Any], status: Int}
 
@@ -37,11 +40,13 @@ proc serve(url: Str, fixture_map: Path, ranged: Bool, authorization: Str) -> Res
   Err(FetchError.Offline(f"too many redirects from {url}"))
 }
 
-proc offline(url: Str, fixture_map: Path, max_body_bytes: Int, ranged: Bool, authorization: Str) -> Result[Response, Error] {
+proc offline(url: Str, fixture_map: Path, max_body_bytes: Int, ranged: Bool, authorization: Str, method: Str) -> Result[Response, Error] {
   let served = serve(url, fixture_map, ranged, authorization)?
   let entry = served.entry
-  let body = if "path" in entry { Path(entry.get("path")?.require(Str)?).read_bytes()? } else { bytes.from_text("") }
-  return Err(FetchError.Status(f"response body exceeds {max_body_bytes} bytes")) when body.len() > max_body_bytes
+  let source = if "path" in entry { Path(entry.get("path")?.require(Str)?) } else { null }
+  let size = if source != null and method == "GET" { fs.stat(source ?? Path(""), follow_symlinks: true)?.size } else { 0 }
+  return Err(FetchError.Status(f"response body exceeds {max_body_bytes} bytes")) when size > max_body_bytes
+  let body = if source != null and method == "GET" { (source ?? Path("")).read_bytes()? } else { bytes.from_text("") }
   let etag = if "etag" in entry { entry.get("etag")?.require(Str)?.trim() } else { "" }
   var headers: List[Header] = []
   if "headers" in entry {
@@ -86,16 +91,16 @@ proc credential(url: Str) -> Result[Str, Error] {
   authorization_for(url, token)
 }
 
-proc request(url: Str, max_body_bytes: Int, ranged: Bool) -> Result[Response, Error] {
+proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str) -> Result[Response, Error] {
   let authorization = credential(url)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
-  return offline(url, Path(fixture_map), max_body_bytes, ranged, authorization) when fixture_map != ""
+  return offline(url, Path(fixture_map), max_body_bytes, ranged, authorization, method) when fixture_map != ""
   let agent = {name: "User-Agent", value: "usr-sync"}
   let range = {name: "Range", value: "bytes=0-0"}
   var sent = [agent]
   if authorization != "" { sent = sent.push({name: "Authorization", value: authorization}) }
   if ranged { sent = sent.push(range) }
-  let response: NetResponse = net.request({url: url, method: "GET", max_body_bytes: max_body_bytes, fail_status: true, headers: sent})?
+  let response: NetResponse = net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, headers: sent})?
   var headers: List[Header] = []
   var etag = ""
   for header in response.headers {
@@ -107,17 +112,32 @@ proc request(url: Str, max_body_bytes: Int, ranged: Bool) -> Result[Response, Er
 
 ## GET a URL, following redirects, and fail on a non-2xx status or a body over the limit.
 export proc get(url: Str, max_body_bytes: Int) -> Result[Response, Error] {
-  request(url, max_body_bytes, false)
+  request(url, max_body_bytes, false, "GET")
 }
 
-## GET the first byte of a URL, as Python sync's `asset_id` does, to read its response headers.
-export proc get_ranged(url: Str, max_body_bytes: Int) -> Result[Response, Error] {
-  request(url, max_body_bytes, true)
+proc body_limit(failure: Error) -> Bool {
+  if failure is NetError.Other { return true }
+  failure is FetchError.Status and failure.message.starts_with("response body exceeds")
 }
 
-## The ETag a ranged GET of a URL answers with, or empty when the request fails or sends none, as Python's `asset_id` does.
+## GET the first byte of a URL, as Python sync's `asset_id` does, to read its response headers; read at most 64 KiB of body.
+## A server that ignores `Range` and answers with a longer body is asked again with HEAD, which carries the same headers and no body; if HEAD fails too, the GET's failure is reported.
+export proc probe(url: Str) -> Result[Response, Error] {
+  match request(url, PROBE_BODY_BYTES, true, "GET") {
+    Ok(response) => Ok(response)
+    Err(failure) => {
+      return Err(failure) when !body_limit(failure)
+      match request(url, 0, true, "HEAD") {
+        Ok(response) => Ok(response)
+        Err(_) => Err(failure)
+      }
+    }
+  }
+}
+
+## The ETag a ranged probe of a URL answers with, or empty when the request fails or sends none, as Python's `asset_id` does.
 export proc asset_id(url: Str) -> Str {
-  match request(url, 4294967296, true) {
+  match probe(url) {
     Ok(response) => response.etag
     Err(_) => ""
   }

@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tarfile
 import unittest
@@ -1042,6 +1043,46 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.uv(etag='  "padded"  ')
         self.single("uv", 0)
         self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"padded"\n')
+
+    def test_uv_identity_ignores_the_body_of_a_server_that_ignores_range(self):
+        release = self.uv()
+        sizes = (128 * 1024, 4 * 1024**3 + 1)
+
+        def steps(executor: str) -> list[Any]:
+            fresh = self.run_tool(executor, "uv")
+            repeats = []
+            for size in sizes:
+                body = self.served / f"unranged-{size}"
+                with body.open("wb") as stream:
+                    stream.truncate(size)
+                self.urls[release.url]["path"] = str(body)
+                self.publish()
+                repeats.append(self.run_tool(executor, "uv"))
+            self.put(release.url, release.archive, {"ETag": '"abc123"'})
+            return [fresh, *repeats]
+
+        for repeat in self.parity(steps)[1:]:
+            self.assertEqual(repeat["stdout"], ["· uv is current (0.9.0)"])
+
+    def test_probe_reads_a_bounded_body_and_falls_back_to_head_past_it(self):
+        names = {"short": 10, "limit": 65536, "over": 65537, "large": 4 * 1024**3 + 1}
+        for name, size in names.items():
+            body = self.served / f"probe-{name}"
+            with body.open("wb") as stream:
+                stream.truncate(size)
+            self.urls[f"https://example.test/{name}"] = {"path": str(body), "etag": '"served"'}
+        self.urls["https://example.test/over-ranged-only"] = {**self.urls["https://example.test/over"], "status_unranged": 500}
+        self.refuse("https://example.test/missing")
+        urls = [f"https://example.test/{name}" for name in (*names, "over-ranged-only", "missing")]
+        result = subprocess.run(
+            [base.XSH, str(base.SOURCE / "test_probe_driver.xsh"), "--", *urls],
+            env={**self.xsh_env, "SYNC_XSH_OFFLINE_URLS": str(self.root / "urls.json"),
+                 "XSH_MODULE_PATH": f"{base.XSH_BUILDLIB}:{base.SOURCE}"},
+            text=True, capture_output=True, timeout=60, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            'ok 200 10 "served"', 'ok 200 65536 "served"', 'ok 200 0 "served"', 'ok 200 0 "served"', 'ok 200 0 "served"',
+            "err HTTP status 404"])
 
     def test_uv_keeps_an_installed_launcher_when_unchecked_like_python(self):
         def steps(executor: str) -> list[Any]:

@@ -50,6 +50,7 @@ from ownership import fingerprint, manifest_path, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
 
 HTTP_TIMEOUT = 30
+PROBE_BODY_BYTES = 65536
 NODE_MINIMUM = "26.12.0"
 PYTHON_SMOKE = 'import sqlite3, ssl, subprocess; subprocess.run(["/bin/sh", "-c", ":"], check=True)'
 CARGO_LLVM_COV_VERSION = "0.9.2"
@@ -411,7 +412,8 @@ class Installer:
             headers["Range"] = "bytes=0-0"
         request = Request(url, headers=headers)
         with urlopen(request, timeout=HTTP_TIMEOUT) as response:
-            return cast(bytes, response.read()), {key: value for key, value in response.headers.items()}
+            body = response.read(PROBE_BODY_BYTES) if ranged else response.read()
+            return cast(bytes, body), {key: value for key, value in response.headers.items()}
 
     def effective_url(self, url: str) -> str:
         try:

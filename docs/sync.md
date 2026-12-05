@@ -329,6 +329,16 @@ every other URL; the oracle gets the same behavior from
 `tools/sync/offline/sitecustomize.py` on `PYTHONPATH`, which replaces
 `urllib.request.urlopen`. Neither executor reaches the network in these tests.
 
+A release asset's identity is the ETag of a ranged `GET` (`Range: bytes=0-0`).
+Both executors read at most 64 KiB of that response, so a server that ignores
+`Range` and answers 200 with the whole asset costs one header read, not a
+download. Python stops reading and keeps the headers. XSH's `net.request`
+fails a response whose body exceeds its limit and returns no headers, so
+`sync_fetch.probe` repeats that request as `HEAD` (with the same `Range`
+header and no body) and reads the ETag from it. Fixtures serve a `path` larger
+than the limit as such a server; `sitecustomize.py` reads fixture bodies from
+their files on demand.
+
 ### Safe uninstall provenance
 
 The leaf installer declares changed objects before sync fingerprints them. `sync uninstall` preflights recorded files and directories against those fingerprints before removing registrations. Unknown legacy path-only records and modified recorded objects cause refusal. Reinstalling or upgrading through sync can establish fresh provenance.
