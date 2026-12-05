@@ -1,0 +1,221 @@
+##! Advisory, read-only login probes for the installed harness CLIs, matching Python sync's `auth.py`.
+
+use sync_inventory
+use sync_report
+
+const HARNESSES = ["agy", "claude", "cmd", "codex", "devin", "fx", "muse", "opencode", "pi"]
+const MAX_JSON_BYTES = 1000000
+
+type Answer = {current: Bool, detail: Str}
+type Ran = {code: Int, stdout: Str, stderr: Str}
+
+pure answer(current: Bool, detail: Str) -> Answer {
+  Answer(current: current, detail: detail)
+}
+
+proc object_of(text: Str) -> Map[Any]? {
+  let value = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  match value.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => null
+  }
+}
+
+proc read_object(location: Path) -> Map[Any]? {
+  let stat = match fs.stat(location, follow_symlinks: true) {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  return null when stat.size > MAX_JSON_BYTES
+  match location.read_text() {
+    Ok(text) => object_of(text)
+    Err(_) => null
+  }
+}
+
+proc text_field(object: Map[Any], name: Str) -> Str? {
+  match object.get(name) {
+    Ok(value) => match value.require(Str) {
+      Ok(text) => text
+      Err(_) => null
+    }
+    Err(_) => null
+  }
+}
+
+proc bool_field(object: Map[Any], name: Str) -> Bool? {
+  match object.get(name) {
+    Ok(value) => match value.require(Bool) {
+      Ok(flag) => flag
+      Err(_) => null
+    }
+    Err(_) => null
+  }
+}
+
+proc nonempty_field(object: Map[Any], name: Str) -> Bool {
+  let value = match object.get(name) {
+    Ok(found) => found
+    Err(_) => { return false }
+  }
+  match value.require(Map[Any]) {
+    Ok(found) => { return found.len() > 0 }
+    Err(_) => {}
+  }
+  match value.require(List[Any]) {
+    Ok(found) => found.len() > 0
+    Err(_) => false
+  }
+}
+
+proc launch(home: Path, binary: Path, arguments: List[Str], limit: Duration) -> Ran? {
+  let scratch = match fs.tempdir() {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  defer { let _ = scratch.close() }
+  let directory = scratch.host_path() ?? p"/nonexistent"
+  let out = fp"{directory}/stdout"
+  let err = fp"{directory}/stderr"
+  let argv = [binary.display()] + arguments
+  let plan = process.command_argv(binary.display(), argv, env: {HOME: home.display()}, stdin: p"/dev/null", stdout: out,
+                                  stderr: err, timeout: limit)
+  let status = match process.run(plan) {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  return null when !status.exited()
+  Ran(code: status.exit_code() ?? 1, stdout: out.read_text() ?? "", stderr: err.read_text() ?? "")
+}
+
+pure lowered(found: Ran) -> Str {
+  (found.stdout + "\n" + found.stderr).lower()
+}
+
+pure signed_out(found: Ran?, hint: Str) -> Answer {
+  let result = if let value = found { value } else { return answer(false, f"could not check — {hint}") }
+  return answer(true, "signed in") when result.code == 0
+  return answer(false, f"not signed in — {hint}") when "not logged in" in lowered(result)
+  answer(false, f"could not check — {hint}")
+}
+
+proc base_dir(variable: Str, fallback: Path) -> Path {
+  let custom = env.get_or(variable, "") ?? ""
+  if custom == "" { fallback } else { Path(custom) }
+}
+
+proc claude(home: Path) -> Answer {
+  let found = launch(home, fp"{home}/.local/bin/claude", ["auth", "status"], 6s)
+  if let result = found {
+    if let data = object_of(result.stdout) {
+      if let flag = bool_field(data, "loggedIn") {
+        return answer(flag, if flag { "signed in" } else { "not signed in — claude auth login" })
+      }
+    }
+    return answer(true, "signed in") when result.code == 0
+  }
+  answer(false, "could not check — claude auth status")
+}
+
+proc devin(home: Path) -> Answer {
+  var data_home = base_dir("XDG_DATA_HOME", fp"{home}/.local/share")
+  if !data_home.starts_with(p"/") { data_home = fp"{home}/.local/share" }
+  let present = match fs.stat(fp"{data_home}/devin/credentials.toml", follow_symlinks: true) {
+    Ok(stat) => stat.kind == "file"
+    Err(_) => false
+  }
+  if present { answer(true, "signed in") } else { answer(false, "not signed in — devin auth login") }
+}
+
+proc cmd(home: Path) -> Answer {
+  if let data = read_object(fp"{home}/.commandcode/auth.json") {
+    if let text = text_field(data, "apiKey") {
+      return answer(true, "signed in") when text.trim() != ""
+    }
+  }
+  answer(false, "not signed in — cmd login")
+}
+
+proc pi(home: Path) -> Answer {
+  var agent = base_dir("PI_CODING_AGENT_DIR", fp"{home}/.pi/agent")
+  if !agent.starts_with(p"/") { agent = fp"{home}/.pi/agent" }
+  if let data = read_object(fp"{agent}/auth.json") {
+    return answer(true, "signed in") when data.len() > 0
+  }
+  answer(false, "not configured — run `sh sync` to seed Pi from the opencode login")
+}
+
+proc muse(home: Path) -> Answer {
+  return answer(true, "signed in") when (env.get_or("META_API_KEY", "") ?? "").trim() != ""
+  for base in [base_dir("XDG_CONFIG_HOME", fp"{home}/.config"), base_dir("XDG_DATA_HOME", fp"{home}/.local/share")] {
+    if !base.starts_with(p"/") { continue }
+    if let data = read_object(fp"{base}/muse/auth.json") {
+      return answer(true, "signed in") when nonempty_field(data, "providers")
+    }
+  }
+  answer(false, "not signed in — muse login")
+}
+
+proc opencode(home: Path) -> Answer {
+  let result = if let found = launch(home, fp"{home}/.local/bin/opencode", ["auth", "list"], 6s) { found } else {
+    return answer(false, "could not check — opencode auth list")
+  }
+  let out = lowered(result)
+  return answer(false, "no credentials — opencode auth login") when "no authenticated integrations" in out
+  return answer(true, "signed in") when "stored" in out
+  answer(false, "could not check — opencode auth list")
+}
+
+proc agy(home: Path) -> Answer {
+  let found = launch(home, fp"{home}/.local/bin/agy", ["models"], 8s)
+  if let result = found {
+    return answer(true, "signed in") when result.code == 0
+    return answer(false, "not signed in — run `agy` to sign in") when "sign in" in lowered(result)
+  }
+  answer(false, "could not check — agy models")
+}
+
+proc fx(home: Path) -> Answer {
+  if let result = launch(home, fp"{home}/.local/bin/fx", ["status", "--json"], 6s) {
+    if let data = object_of(result.stdout) {
+      if let text = text_field(data, "auth") {
+        return answer(true, f"signed in ({text.trim()})") when text.trim() != "" and text.lower() != "missing"
+      }
+      return answer(false, "not signed in — fx login")
+    }
+  }
+  answer(false, "could not check — fx status --json")
+}
+
+type Request = {name: Str, home: Path}
+
+proc probe(request: Request) -> sync_report.TaskLine {
+  let home = request.home
+  let found = match request.name {
+    "agy" => agy(home)
+    "claude" => claude(home)
+    "cmd" => cmd(home)
+    "codex" => signed_out(launch(home, fp"{home}/.local/bin/codex", ["login", "status"], 6s), "codex login")
+    "devin" => devin(home)
+    "fx" => fx(home)
+    "muse" => muse(home)
+    "opencode" => opencode(home)
+    else => pi(home)
+  }
+  sync_report.TaskLine(name: f"auth:{request.name}", state: if found.current { "current" } else { "login" }, detail: found.detail)
+}
+
+## One advisory line per enabled, installed harness, probed in parallel; probes never fail the run.
+export proc login_lines(home: Path, switches: Map[Bool]) -> Result[List[sync_report.TaskLine], Error] {
+  var pending: List[Request] = []
+  for name in HARNESSES {
+    if sync_inventory.tool_enabled(name, switches)? and sync_inventory.runnable(fp"{home}/.local/bin/{name}") {
+      pending = pending.push(Request(name: name, home: home))
+    }
+  }
+  return Ok([]) when pending.len() == 0
+  Ok(pending |> par-map(jobs: pending.len()) { |request| probe(request) } |> collect())
+}

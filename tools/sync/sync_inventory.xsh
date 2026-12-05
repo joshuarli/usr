@@ -19,6 +19,14 @@ export type Host = {platform: Str, arch: Str, profile: Str, rustup: Bool, musl: 
 
 error InventoryError = Invalid
 
+## Whether the switchboard enables the harness a tool belongs to; tools outside the switchboard are always enabled.
+export proc tool_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
+  for pair in CLI_HARNESSES {
+    if pair[0] == tool { return Ok(switches.get(pair[1])?) }
+  }
+  Ok(true)
+}
+
 ## Whether the harness switchboard lets sync install a tool.
 export proc install_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
   for pair in CLI_HARNESSES {
