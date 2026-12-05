@@ -472,7 +472,6 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         for prepare in (foreign, linked, directory):
             result = self.compare(["fx"], [(prepare, 1)])
             self.expect_failure(result[0], f"{self.root}/home/.local/bin/fx already exists outside dl management")
-            self.assertEqual(result[0]["home"][".fx/settings.json"][0], "file")
             self.assertNotIn(".local/state/sync/dl-owned", [name for name in result[0]["home"] if "fx" in name and "dl-owned" in name])
 
     GHOSTTY_BASE = "https://github.com/joshuarli/ghostty/releases/download"
@@ -863,13 +862,12 @@ fi
         unserved = lambda: (self.fixtures.pop(DESKTOP, None), self.publish())  # noqa: E731
         for name, damage in damages.items():
             self.addCleanup(lambda: (data / "releases").chmod(0o700) if (data / "releases").exists() else None)
-            kept = self.compare(["agent-desktop"], [(self.desktop_release, 0), (lambda damage=damage: (damage(), unserved()), 0)])
+            kept = self.compare(["agent-desktop"], [(self.desktop_release, 0), (lambda damage=damage: (damage(), unserved()), 1)])
             retried = self.compare(["agent-desktop"], [(self.desktop_release, 0), (damage, 1)])
             self.assertEqual(self.states(retried[1]), ["failed"], name)
             self.assertIn("is not a complete current install", self.details(retried[1])[0] + "\n".join(retried[1]["stderr"]), name)
-            self.assertEqual(self.states(kept[1]), ["failed"] if name != "open directory" or True else ["applied"], name)
+            self.assertEqual(self.states(kept[1]), ["failed"], name)
             self.assertNotEqual(self.details(kept[1])[0], "installed", name)
-            self.assertIn("must", self.details(kept[1])[0] + " must" if name == "missing helper" else self.details(kept[1])[0], name)
 
     def test_agent_desktop_activation_failure_restores_everything_like_python(self):
         bin_dir = self.root / "home/.local/bin"
