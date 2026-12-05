@@ -84,7 +84,7 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
   } else if tool == "pi" {
     sync_pi.install(site, root)
   } else if sync_release_tools.supported(site.platform, tool) {
-    sync_release_tools.install(site, tool)
+    sync_release_tools.install(site, ownership, tool)
   } else if tool in sync_node.TOOLS {
     sync_node.install(site, root, tool)
   } else if sync_archive_tools.supported(site.platform, tool) {

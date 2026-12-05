@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import base64
 import binascii
+import errno
+import filecmp
 import hashlib
 import json
 import os
@@ -46,7 +48,7 @@ import pi_offline  # noqa: E402
 import pi_release  # noqa: E402
 import usr_hook_release  # noqa: E402
 from ctrs_release import CTRS_PIN, CTRS_TARGETS, CtrsAsset, CtrsPin, ctrs_pin_problem  # noqa: E402
-from ownership import fingerprint, manifest_path, read_manifest  # noqa: E402
+from ownership import OwnedKind, fingerprint, manifest_path, owns, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
 
 HTTP_TIMEOUT = 30
@@ -230,6 +232,55 @@ class LockedObservation:
     detail: str
     record: str = ""
     bindir: Path | None = None
+
+
+MACTOP_INFO = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+    '<plist version="1.0">\n<dict>\n'
+    '\t<key>CFBundleName</key><string>mactop</string>\n'
+    '\t<key>CFBundleDisplayName</key><string>mactop</string>\n'
+    '\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n'
+    '\t<key>CFBundleExecutable</key><string>mactop</string>\n'
+    '\t<key>CFBundlePackageType</key><string>APPL</string>\n'
+    '\t<key>CFBundleVersion</key><string>0.1.0</string>\n'
+    '\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n'
+    '\t<key>LSUIElement</key><true/>\n'
+    '\t<key>NSHighResolutionCapable</key><true/>\n'
+    '\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n'
+    '</dict>\n</plist>\n'
+)
+
+VIEW_INFO = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+    '<plist version="1.0">\n<dict>\n'
+    '\t<key>CFBundleName</key><string>View</string>\n'
+    '\t<key>CFBundleDisplayName</key><string>View</string>\n'
+    '\t<key>CFBundleIdentifier</key><string>com.view</string>\n'
+    '\t<key>CFBundleExecutable</key><string>view</string>\n'
+    '\t<key>CFBundlePackageType</key><string>APPL</string>\n'
+    '\t<key>CFBundleVersion</key><string>0.1.0</string>\n'
+    '\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n'
+    '\t<key>LSMinimumSystemVersion</key><string>27.0</string>\n'
+    '\t<key>NSPrincipalClass</key><string>NSApplication</string>\n'
+    '\t<key>NSHighResolutionCapable</key><true/>\n'
+    '\t<key>NSQuitAlwaysKeepsWindows</key><false/>\n'
+    '\t<key>NSSupportsAutomaticTermination</key><false/>\n'
+    '\t<key>NSSupportsSuddenTermination</key><false/>\n'
+    '</dict>\n</plist>\n'
+)
+
+MACTOP_AGENT = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"\n'
+    '  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+    '<plist version="1.0">\n<dict>\n'
+    '  <key>Label</key><string>com.mactop</string>\n'
+    '  <key>ProgramArguments</key><array>\n'
+    '    <string>{program}/mactop</string>\n'
+    '  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n'
+)
 
 
 class Installer:
@@ -1154,7 +1205,7 @@ class Installer:
         self.changed = True
 
     def retire_usr_hook_payloads(self, cache: Path, active: Path) -> None:
-        ownership = Path(self.env.get("DL_OWNED_FILE") or self.state_home / "sync/dl-owned")
+        ownership = self.ownership_file()
         try:
             proofs = read_manifest(ownership)
         except (OSError, ValueError) as error:
@@ -1678,7 +1729,7 @@ class Installer:
                 if receipt.is_symlink() or data["sha256"] != expected \
                         or data["fingerprint"] != fingerprint(bundle, "D"):
                     return False
-                owned = Path(self.env.get("DL_OWNED_FILE") or self.state_home / "sync/dl-owned")
+                owned = self.ownership_file()
                 if manifest_path(owned).exists():
                     proofs = read_manifest(owned)
                     for path, kind in ((bundle, "D"), (receipt, "F")):
@@ -4003,82 +4054,206 @@ class Installer:
         self.changed = True
         self.ok(f"Installed {self.ghostty_app} ({tag})")
 
+    def ownership_file(self) -> Path:
+        return Path(self.env.get("DL_OWNED_FILE") or self.state_home / "sync/dl-owned")
+
+    def require_managed(self, tool: str, path: Path, kind: OwnedKind) -> None:
+        if not (path.is_symlink() or path.exists()):
+            return
+        shape = path.is_dir() if kind == "D" else path.is_file()
+        if path.is_symlink() or not shape or not owns(self.ownership_file(), kind, path):
+            self.skip(tool, f"existing {path} is not managed by sync")
+
+    def app_agent(self) -> Path:
+        return self.home / "Library/LaunchAgents/com.mactop.plist"
+
+    def require_app_slots(self, tool: str) -> None:
+        self.require_managed(tool, self.apps / ("mactop.app" if tool == "mactop" else "View.app"), "D")
+        if tool == "mactop":
+            self.require_managed(tool, self.app_agent(), "F")
+
+    def app_stale(self, tool: str, app: Path) -> bool:
+        try:
+            return not filecmp.cmp(self.dest / tool, app / "Contents/MacOS" / tool, shallow=False)
+        except OSError:
+            return True
+
+    @staticmethod
+    def os_reason(error: OSError) -> str:
+        return f"{error.strerror or error} (os error {error.errno})"
+
+    def swap_app(self, tool: str, app: Path, prefix: str, info: str) -> Path | None:
+        """Sign a staged bundle and swap it in; returns the previous bundle moved aside, or None.
+
+        The slots are checked again right before the old bundle moves, because the signing commands
+        run for a while. Any failure removes the stage and puts the previous bundle back; if that
+        fails too, the failure names where the bundle is parked.
+        """
+        staged = self.stage_dir(app.parent, prefix)
+        previous = None
+        parked = False
+        try:
+            (staged / "Contents/MacOS").mkdir(parents=True)
+            shutil.copy2(self.dest / tool, staged / "Contents/MacOS" / tool)
+            (staged / "Contents/Info.plist").write_text(info)
+            self.run(["codesign", "--force", "--sign", "-", str(staged)], check=True)
+            self.run(["xattr", "-dr", "com.apple.quarantine", str(staged)])
+            self.require_app_slots(tool)
+            if app.exists():
+                previous = Path(tempfile.mkdtemp(prefix=f"{prefix[:-1]}-previous.", dir=app.parent))
+                previous.rmdir()
+                os.replace(app, previous)
+                parked = True
+            os.replace(staged, app)
+        except BaseException as error:
+            failures = self.put_back(app, previous) if parked and previous is not None else []
+            shutil.rmtree(staged, ignore_errors=True)
+            revised = self.with_rollback_failures(error, failures)
+            if revised is error:
+                raise
+            raise revised from error
+        return previous
+
+    def put_back(self, app: Path, previous: Path) -> list[str]:
+        """Move the parked previous bundle back to `app`, never over something that is there."""
+        try:
+            if os.path.lexists(app):
+                raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST))
+            os.replace(previous, app)
+        except OSError as error:
+            return [f"cannot restore {app} from {previous}: {self.os_reason(error)}"]
+        return []
+
+    def write_temporary(self, path: Path, data: bytes) -> Path:
+        """Create a same-directory temporary file next to `path` with `data`, fsynced.
+
+        The kernel applies the umask to the 0666 creation mode, so no process-wide umask is read or set.
+        """
+        temporary = path.with_name(f".{path.name}.{os.urandom(6).hex()}")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o666)
+        try:
+            try:
+                stream = os.fdopen(fd, "wb")
+            except BaseException:
+                os.close(fd)
+                raise
+            with stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+        return temporary
+
+    def sync_directory(self, directory: Path) -> None:
+        fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
     def install_mactop_app(self) -> None:
         app = self.apps / "mactop.app"
+        agent = self.app_agent()
+        self.require_app_slots("mactop")
         self.fetch_msg(f"Installing {app} ...")
-        staged = self.stage_dir(app.parent, ".mactop.")
-        (staged / "Contents/MacOS").mkdir(parents=True)
-        shutil.copy2(self.dest / "mactop", staged / "Contents/MacOS/mactop")
-        (staged / "Contents/Info.plist").write_text(
-            '<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
-            '<plist version="1.0">\n<dict>\n'
-            '\t<key>CFBundleName</key><string>mactop</string>\n'
-            '\t<key>CFBundleDisplayName</key><string>mactop</string>\n'
-            '\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n'
-            '\t<key>CFBundleExecutable</key><string>mactop</string>\n'
-            '\t<key>CFBundlePackageType</key><string>APPL</string>\n'
-            '\t<key>CFBundleVersion</key><string>0.1.0</string>\n'
-            '\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n'
-            '\t<key>LSUIElement</key><true/>\n'
-            '\t<key>NSHighResolutionCapable</key><true/>\n'
-            '\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n'
-            '</dict>\n</plist>\n')
-        self.run(["codesign", "--force", "--sign", "-", str(staged)], check=True)
-        self.run(["xattr", "-dr", "com.apple.quarantine", str(staged)])
-        shutil.rmtree(app, ignore_errors=True)
-        os.replace(staged, app)
+        previous = self.swap_app("mactop", app, ".mactop.", MACTOP_INFO)
         self.ok(f"Installed {app}")
         self.own_dir(app)
-        agent = self.home / "Library/LaunchAgents/com.mactop.plist"
-        self.own_missing_dirs(agent.parent)
-        agent.parent.mkdir(parents=True, exist_ok=True)
-        agent.write_text(
-            '<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"\n'
-            '  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
-            '<plist version="1.0">\n<dict>\n'
-            '  <key>Label</key><string>com.mactop</string>\n'
-            '  <key>ProgramArguments</key><array>\n'
-            f'    <string>{self.dest}/mactop</string>\n'
-            '  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n')
-        self.own_file(agent)
+        self.changed = True
+        backup = agent.with_name(f".{agent.name}.previous.{os.urandom(6).hex()}")
         uid = str(os.getuid())
-        self.run(["launchctl", "bootout", f"gui/{uid}", str(agent)])
-        self.run(["launchctl", "bootstrap", f"gui/{uid}", str(agent)], check=True)
-        self.run(["launchctl", "kickstart", "-k", f"gui/{uid}/com.mactop"], check=True)
+        published = False
+        launching = False
+        try:
+            self.own_missing_dirs(agent.parent)
+            agent.parent.mkdir(parents=True, exist_ok=True)
+            had = os.path.lexists(agent)
+            if had:
+                os.link(agent, backup, follow_symlinks=False)
+            temporary = self.write_temporary(agent, MACTOP_AGENT.format(program=self.dest).encode())
+            try:
+                os.replace(temporary, agent)
+                published = True
+            finally:
+                temporary.unlink(missing_ok=True)
+            self.sync_directory(agent.parent)
+            self.own_file(agent)
+            launching = True
+            self.run(["launchctl", "bootout", f"gui/{uid}", str(agent)])
+            self.run(["launchctl", "bootstrap", f"gui/{uid}", str(agent)], check=True)
+            self.run(["launchctl", "kickstart", "-k", f"gui/{uid}/com.mactop"], check=True)
+        except BaseException as error:
+            failures = self.restore_app(app, previous)
+            if published:
+                failures += self.restore_agent(agent, backup, uid, launching)
+            else:
+                backup.unlink(missing_ok=True)
+            revised = self.with_rollback_failures(error, failures)
+            if revised is error:
+                raise
+            raise revised from error
+        backup.unlink(missing_ok=True)
+        if previous is not None:
+            shutil.rmtree(previous, ignore_errors=True)
         self.ok(f"Loaded {agent}")
+
+    def restore_app(self, app: Path, previous: Path | None) -> list[str]:
+        """Remove the new bundle and put the previous one back; returns what could not be undone."""
+        try:
+            shutil.rmtree(app)
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            where = f"; previous bundle is at {previous}" if previous is not None else ""
+            return [f"cannot remove {app}: {self.os_reason(error)}{where}"]
+        return self.put_back(app, previous) if previous is not None else []
+
+    def restore_agent(self, agent: Path, backup: Path, uid: str, launching: bool) -> list[str]:
+        """Put the previous plist back, or remove the new one, and when launchctl ran reload what was there."""
+        had = os.path.lexists(backup)
+        failures: list[str] = []
+        try:
+            if had:
+                os.replace(backup, agent)
+            else:
+                agent.unlink(missing_ok=True)
+        except OSError as error:
+            failures.append(f"cannot {'restore' if had else 'remove'} {agent}: {self.os_reason(error)}")
+        if not launching:
+            return failures
+        try:
+            self.run(["launchctl", "bootout", f"gui/{uid}/com.mactop"])
+        except OSError as error:
+            failures.append(str(error))
+        if had and not failures:
+            try:
+                self.run(["launchctl", "bootstrap", f"gui/{uid}", str(agent)], check=True)
+            except (InstallError, OSError) as error:
+                failures.append(str(error))
+        return failures
+
+    def with_rollback_failures(self, error: BaseException, failures: list[str]) -> BaseException:
+        """Keep the original failure and append what the rollback could not undo to a failed command; warn for any other error."""
+        if not failures:
+            return error
+        if type(error) is InstallError:
+            return InstallError(f"{error}; rollback failed: {'; '.join(failures)}")
+        for failure in failures:
+            self.warn(f"Warning: rollback failed: {failure}")
+        return error
 
     def install_view_app(self) -> None:
         app = self.apps / "View.app"
+        self.require_app_slots("view")
         self.fetch_msg(f"Installing {app} ...")
-        staged = self.stage_dir(app.parent, ".view.")
-        (staged / "Contents/MacOS").mkdir(parents=True)
-        shutil.copy2(self.dest / "view", staged / "Contents/MacOS/view")
-        (staged / "Contents/Info.plist").write_text(
-            '<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
-            '<plist version="1.0">\n<dict>\n'
-            '\t<key>CFBundleName</key><string>View</string>\n'
-            '\t<key>CFBundleDisplayName</key><string>View</string>\n'
-            '\t<key>CFBundleIdentifier</key><string>com.view</string>\n'
-            '\t<key>CFBundleExecutable</key><string>view</string>\n'
-            '\t<key>CFBundlePackageType</key><string>APPL</string>\n'
-            '\t<key>CFBundleVersion</key><string>0.1.0</string>\n'
-            '\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n'
-            '\t<key>LSMinimumSystemVersion</key><string>27.0</string>\n'
-            '\t<key>NSPrincipalClass</key><string>NSApplication</string>\n'
-            '\t<key>NSHighResolutionCapable</key><true/>\n'
-            '\t<key>NSQuitAlwaysKeepsWindows</key><false/>\n'
-            '\t<key>NSSupportsAutomaticTermination</key><false/>\n'
-            '\t<key>NSSupportsSuddenTermination</key><false/>\n'
-            '</dict>\n</plist>\n')
-        self.run(["codesign", "--force", "--sign", "-", str(staged)], check=True)
-        self.run(["xattr", "-dr", "com.apple.quarantine", str(staged)])
-        shutil.rmtree(app, ignore_errors=True)
-        os.replace(staged, app)
+        previous = self.swap_app("view", app, ".view.", VIEW_INFO)
+        if previous is not None:
+            shutil.rmtree(previous, ignore_errors=True)
         self.ok(f"Installed {app}")
         self.own_dir(app)
+        self.changed = True
 
     def install(self, tool: str) -> None:
         if not install_enabled(tool, read_switches()):
@@ -4110,13 +4285,16 @@ class Installer:
         if tool in handlers:
             handlers[tool]()
         else:
+            apps = {"mactop": self.apps / "mactop.app", "view": self.apps / "View.app"}
+            if tool in apps and self.os_name == "darwin":
+                self.require_app_slots(tool)
             self.install_release(tool)
-            if tool == "mactop" and self.os_name == "darwin" and (self.dest / "mactop").exists() \
-                    and (self.changed or not (self.apps / "mactop.app").is_dir()):
-                self.install_mactop_app()
-            if tool == "view" and self.os_name == "darwin" and (self.dest / "view").exists() \
-                    and (self.changed or not (self.apps / "View.app").is_dir()):
-                self.install_view_app()
+            if tool in apps and self.os_name == "darwin" and (self.dest / tool).exists() \
+                    and (self.changed or not apps[tool].is_dir() or self.app_stale(tool, apps[tool])):
+                if tool == "mactop":
+                    self.install_mactop_app()
+                else:
+                    self.install_view_app()
 
     def record_managed_binary(self, prog: str) -> None:
         if (self.state / prog).is_file():

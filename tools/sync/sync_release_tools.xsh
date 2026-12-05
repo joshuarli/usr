@@ -277,29 +277,177 @@ pure mactop_agent(site: sync_locked.Site) -> Str {
   f"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n  <key>ProgramArguments</key><array>\n    <string>{program}</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
 }
 
-proc load_agent(site: sync_locked.Site) -> Result[List[sync_ownership.Owned], Error] {
-  let agent = fp"{site.home}/Library/LaunchAgents/com.mactop.plist"
-  var claims = sync_locked.missing_dirs(agent.parent())
-  agent.parent().mkdir(parents: true)?
-  agent.write(mactop_agent(site))?
-  agent.chmod(438 - fs.umask()?.bit_and(438))?
-  claims = claims.push(sync_locked.owned("F", agent))
-  let domain = f"gui/{unix.id()?.uid}"
+pure agent_path(site: sync_locked.Site) -> Path {
+  fp"{site.home}/Library/LaunchAgents/com.mactop.plist"
+}
+
+proc require_managed(site: sync_locked.Site, ownership: Path, tool: Str, location: Path, kind: Str) -> Result[Unit, Error] {
+  let stat = match fs.stat(location, follow_symlinks: false) {
+    Ok(found) => found
+    Err(failure) => {
+      return Ok() when failure.errno == 2
+      return Err(failure)
+    }
+  }
+  if stat.kind != (if kind == "D" { "dir" } else { "file" }) or !sync_ownership.owns(ownership, kind, location)? {
+    return Err(sync_locked.skip(site, tool, f"existing {location} is not managed by sync"))
+  }
+  Ok()
+}
+
+proc require_app_slots(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[Unit, Error] {
+  require_managed(site, ownership, tool, fp"{applications()?}/{app_name(tool)}", "D")?
+  if tool == "mactop" { require_managed(site, ownership, tool, agent_path(site), "F")? }
+  Ok()
+}
+
+proc app_stale(site: sync_locked.Site, tool: Str, app: Path) -> Bool {
+  let installed = match hash.sha256(fp"{site.dest}/{tool}") {
+    Ok(found) => found.hex()
+    Err(_) => { return true }
+  }
+  let bundled = match hash.sha256(fp"{app}/Contents/MacOS/{tool}") {
+    Ok(found) => found.hex()
+    Err(_) => { return true }
+  }
+  installed != bundled
+}
+
+proc suffix() -> Result[Str, Error] {
+  Ok(random.bytes(8)?.sha256().hex()[0..8])
+}
+
+proc replace_agent(site: sync_locked.Site, agent: Path) -> Result[Unit, Error] {
+  let stage = fs.tempdir_in(agent.parent())?
+  defer { stage.close()? }
+  let file = fp"{stage.host_path()?}/agent"
+  file.write(mactop_agent(site))?
+  fs.fsync(file)?
+  file.rename(to: agent, overwrite: true)
+}
+
+proc start_agent(site: sync_locked.Site, agent: Path, domain: Str) -> Result[Unit, Error] {
   command(site, ["launchctl", "bootout", domain, agent.display()], false)?
   command(site, ["launchctl", "bootstrap", domain, agent.display()], true)?
-  command(site, ["launchctl", "kickstart", "-k", f"{domain}/com.mactop"], true)?
+  command(site, ["launchctl", "kickstart", "-k", f"{domain}/com.mactop"], true)
+}
+
+pure reason(failure: Error) -> Str {
+  let parts = failure.message.split(": ")
+  parts[parts.len() - 1]
+}
+
+proc put_back(app: Path, aside: Path) -> List[Str] {
+  return [f"cannot restore {app} from {aside}: File exists (os error 17)"] when sync_locked.lexists(app)
+  match aside.rename(to: app, overwrite: false) {
+    Ok(_) => []
+    Err(failure) => [f"cannot restore {app} from {aside}: {reason(failure)}"]
+  }
+}
+
+proc restore_app(app: Path, aside: Path, had: Bool) -> List[Str] {
+  match app.remove(missing_ok: true) {
+    Ok(_) => {}
+    Err(failure) => {
+      return [f"cannot remove {app}: {reason(failure)}{if had { f"; previous bundle is at {aside}" } else { "" }}"]
+    }
+  }
+  if had { put_back(app, aside) } else { [] }
+}
+
+proc restore_agent(site: sync_locked.Site, agent: Path, backup: Path, had: Bool, domain: Str, launching: Bool) -> List[Str] {
+  var failures: List[Str] = []
+  if had {
+    match backup.rename(to: agent, overwrite: true) {
+      Ok(_) => {}
+      Err(failure) => { failures = failures.push(f"cannot restore {agent}: {reason(failure)}") }
+    }
+  } else {
+    match agent.remove(missing_ok: true) {
+      Ok(_) => {}
+      Err(failure) => { failures = failures.push(f"cannot remove {agent}: {reason(failure)}") }
+    }
+  }
+  return failures when !launching
+  match command(site, ["launchctl", "bootout", f"{domain}/com.mactop"], false) {
+    Ok(_) => {}
+    Err(failure) => { failures = failures.push(failure.message) }
+  }
+  if had and failures.len() == 0 {
+    match command(site, ["launchctl", "bootstrap", domain, agent.display()], true) {
+      Ok(_) => {}
+      Err(failure) => { failures = failures.push(failure.message) }
+    }
+  }
+  failures
+}
+
+proc annotate(site: sync_locked.Site, failure: Error, rollback: List[Str]) -> Error {
+  return failure when rollback.len() == 0
+  if failure is ReleaseError.Command {
+    return ReleaseError.Command(f"{failure.message}; rollback failed: {rollback.join(separator: "; ")}")
+  }
+  for line in rollback { sync_locked.warn(site, f"Warning: rollback failed: {line}") }
+  failure
+}
+
+proc prepare_agent(site: sync_locked.Site, agent: Path, backup: Path, had: Bool) -> Result[Unit, Error] {
+  agent.parent().mkdir(parents: true)?
+  if had { fs.link(agent, backup, follow_symlinks: false)? }
+  Ok()
+}
+
+proc load_agent(site: sync_locked.Site, app: Path, aside: Path, had_app: Bool) -> Result[List[sync_ownership.Owned], Error] {
+  let agent = agent_path(site)
+  var claims = sync_locked.missing_dirs(agent.parent())
+  let backup = fp"{agent.parent()}/.com.mactop.plist.previous.{suffix()?}"
+  let had = sync_locked.lexists(agent)
+  match prepare_agent(site, agent, backup, had) {
+    Ok(_) => {}
+    Err(failure) => {
+      let _ = backup.remove(missing_ok: true)
+      return Err(annotate(site, failure, restore_app(app, aside, had_app)))
+    }
+  }
+  let domain = f"gui/{unix.id()?.uid}"
+  match replace_agent(site, agent) {
+    Ok(_) => {}
+    Err(failure) => {
+      let _ = backup.remove(missing_ok: true)
+      return Err(annotate(site, failure, restore_app(app, aside, had_app)))
+    }
+  }
+  match fs.fsync(agent.parent()) {
+    Ok(_) => {}
+    Err(failure) => {
+      let rollback = restore_app(app, aside, had_app) + restore_agent(site, agent, backup, had, domain, false)
+      return Err(annotate(site, failure, rollback))
+    }
+  }
+  claims = claims.push(sync_locked.owned("F", agent))
+  match start_agent(site, agent, domain) {
+    Ok(_) => {}
+    Err(failure) => {
+      let rollback = restore_app(app, aside, had_app) + restore_agent(site, agent, backup, had, domain, true)
+      return Err(annotate(site, failure, rollback))
+    }
+  }
+  let _ = backup.remove(missing_ok: true)
   sync_locked.ok(site, f"Loaded {agent}")
   Ok(claims)
 }
 
-proc install_app(site: sync_locked.Site, tool: Str) -> Result[List[sync_ownership.Owned], Error] {
+proc install_app(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[List[sync_ownership.Owned], Error] {
   let apps = applications()?
   let app = fp"{apps}/{app_name(tool)}"
+  require_app_slots(site, ownership, tool)?
   sync_locked.fetching(site, f"Installing {app} ...")
   let holder = fs.tempdir_in(apps)?
   let reserved = holder.host_path()?
-  let staged = fp"{apps}/.{tool}.{reserved.basename().replace(".tmp", with: "")}"
+  let name = reserved.basename().replace(".tmp", with: "")
+  let staged = fp"{apps}/.{tool}.{name}"
   reserved.rename(to: staged, overwrite: false)?
+  defer { let _ = staged.remove(missing_ok: true) }
   fp"{staged}/Contents".mkdir()?
   fp"{staged}/Contents/MacOS".mkdir()?
   let source = fp"{site.dest}/{tool}"
@@ -311,20 +459,33 @@ proc install_app(site: sync_locked.Site, tool: Str) -> Result[List[sync_ownershi
   info.write(if tool == "mactop" { MACTOP_INFO } else { VIEW_INFO })?
   command(site, ["codesign", "--force", "--sign", "-", staged.display()], true)?
   command(site, ["xattr", "-dr", "com.apple.quarantine", staged.display()], false)?
-  if is_real_dir(app) { app.remove(missing_ok: true)? }
-  staged.rename(to: app, overwrite: false)?
+  require_app_slots(site, ownership, tool)?
+  let aside = fp"{apps}/.{tool}-previous.{name}"
+  let had = is_real_dir(app)
+  if had { app.rename(to: aside, overwrite: false)? }
+  match staged.rename(to: app, overwrite: false) {
+    Ok(_) => {}
+    Err(failure) => {
+      var rollback: List[Str] = []
+      if had { rollback = put_back(app, aside) }
+      return Err(annotate(site, failure, rollback))
+    }
+  }
   sync_locked.ok(site, f"Installed {app}")
   var claims = [sync_locked.owned("D", app)]
-  if tool == "mactop" { claims = claims + load_agent(site)? }
+  if tool == "mactop" { claims = claims + load_agent(site, app, aside, had)? }
+  if had { let _ = aside.remove(missing_ok: true) }
   Ok(claims)
 }
 
-proc install_with_app(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Effect, Error] {
+proc install_with_app(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[sync_locked.Effect, Error] {
+  if site.platform == "darwin" { require_app_slots(site, ownership, tool)? }
   let effect = install_release(site, tool)?
   return Ok(effect) when site.platform != "darwin" or fs.stat(fp"{site.dest}/{tool}", follow_symlinks: true) is Err(_)
-  return Ok(effect) when !effect.changed and sync_locked.followed_dir(fp"{applications()?}/{app_name(tool)}")
-  let claims = install_app(site, tool)?
-  Ok(sync_locked.Effect(claims: effect.claims + claims, removed: effect.removed, changed: effect.changed))
+  let app = fp"{applications()?}/{app_name(tool)}"
+  return Ok(effect) when !effect.changed and sync_locked.followed_dir(app) and !app_stale(site, tool, app)
+  let claims = install_app(site, ownership, tool)?
+  Ok(sync_locked.Effect(claims: effect.claims + claims, removed: effect.removed, changed: true))
 }
 
 proc install_sha_prerelease(site: sync_locked.Site, tool: Str, repo: Str, install_name: Str,
@@ -429,7 +590,7 @@ proc install_zzz(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
 }
 
 ## Install one release tool; the caller merges the effect's claims under the writer lease when it changed.
-export proc install(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Effect, Error] {
+export proc install(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[sync_locked.Effect, Error] {
   site.dest.mkdir(parents: true)?
   site.state.mkdir(parents: true)?
   match tool {
@@ -440,7 +601,7 @@ export proc install(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Eff
     "zzz" => install_zzz(site)
     else => {
       return Err(sync_locked.skip(site, tool, "not a release tool")) when !supported(site.platform, tool)
-      if tool in APP_TOOLS { install_with_app(site, tool) } else { install_release(site, tool) }
+      if tool in APP_TOOLS { install_with_app(site, ownership, tool) } else { install_release(site, tool) }
     }
   }
 }

@@ -6,6 +6,7 @@ import time
 import json
 import os
 from pathlib import Path
+import stat
 import sys
 import subprocess
 import tarfile
@@ -2748,6 +2749,143 @@ if __name__ == "__main__":
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AppRollbackTests(unittest.TestCase):
+    """The macOS app and LaunchAgent rollback paths that stubbed commands cannot reach."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.home = self.root / "home"
+        self.apps = self.root / "apps"
+        self.agent = self.home / "Library/LaunchAgents/com.mactop.plist"
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        self.log = self.root / "commands"
+        for name, body in (("codesign", ""), ("xattr", ""), ("launchctl", "[ \"$1\" != bootstrap ] || exit \"${BOOTSTRAP_STATUS:-0}\"\n")):
+            script = bin_dir / name
+            script.write_text(f"#!/bin/sh\nprintf '{name} %s\\n' \"$*\" >> '{self.log}'\n{body}")
+            script.chmod(0o755)
+        (self.home / ".local/bin").mkdir(parents=True)
+        (self.home / ".local/bin/mactop").write_text("#!/bin/sh\n")
+        self.apps.mkdir()
+        self.env = {"HOME": str(self.home), "PATH": f"{bin_dir}:/usr/bin:/bin", "TMPDIR": str(self.root),
+                    "SYNC_APPLICATIONS_DIR": str(self.apps), "DL_OWNED_FILE": str(self.root / "dl-owned")}
+        self.inst = Installer(self.home, os_name="darwin", arch="aarch64", env=self.env)
+        self.app = self.apps / "mactop.app"
+
+    def installed_before(self, plist: bool):
+        """A sync-recorded app, and optionally plist, from an earlier install."""
+        (self.app / "Contents").mkdir(parents=True)
+        (self.app / "Contents/old").write_text("old app")
+        records = f"D\t{self.app}\n"
+        if plist:
+            self.agent.parent.mkdir(parents=True)
+            self.agent.write_text("old plist")
+            records += f"F\t{self.agent}\n"
+        (self.root / "dl-owned").write_text(records)
+
+    def hidden(self):
+        return sorted(entry.name for folder in (self.apps, self.agent.parent) if folder.is_dir()
+                      for entry in folder.iterdir() if entry.name.startswith("."))
+
+    def commands(self):
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+    def failing_replace(self, fail, after=None):
+        real = os.replace
+
+        def replace(source, destination, *args, **kwargs):
+            if fail(Path(source), Path(destination)):
+                if after is not None:
+                    after()
+                raise PermissionError(1, "Operation not permitted")
+            return real(source, destination, *args, **kwargs)
+        return patch.object(os, "replace", replace)
+
+    def test_a_failed_directory_fsync_after_the_rename_restores_the_previous_plist(self):
+        self.installed_before(plist=True)
+        real = os.fsync
+
+        def fsync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError(5, "Input/output error")
+            return real(fd)
+
+        with patch.object(os, "fsync", fsync), self.assertRaises(OSError):
+            self.inst.install_mactop_app()
+        self.assertEqual(self.agent.read_text(), "old plist")
+        self.assertEqual((self.app / "Contents/old").read_text(), "old app")
+        self.assertEqual(self.hidden(), [])
+        self.assertEqual([line for line in self.commands() if line.startswith("launchctl")], [])
+
+    def test_a_new_bundle_that_cannot_be_removed_is_reported_with_the_parked_one(self):
+        self.installed_before(plist=False)
+        self.inst.env["BOOTSTRAP_STATUS"] = "5"
+        real = shutil.rmtree
+
+        def rmtree(path, *args, **kwargs):
+            if Path(path) == self.app:
+                raise PermissionError(1, "Operation not permitted")
+            return real(path, *args, **kwargs)
+
+        with patch.object(shutil, "rmtree", rmtree), self.assertRaises(installer.InstallError) as caught:
+            self.inst.install_mactop_app()
+        parked = [entry for entry in self.apps.iterdir() if entry.name.startswith(".mactop-previous.")]
+        self.assertEqual(len(parked), 1)
+        self.assertEqual(str(caught.exception).split("; rollback failed: ")[1],
+                         f"cannot remove {self.app}: Operation not permitted (os error 1); previous bundle is at {parked[0]}")
+        self.assertTrue(str(caught.exception).startswith("command failed (5): launchctl bootstrap "))
+        self.assertEqual((parked[0] / "Contents/old").read_text(), "old app")
+
+    def test_a_failed_swap_restores_the_previous_bundle(self):
+        self.installed_before(plist=True)
+        with self.failing_replace(lambda source, _: source.name.startswith(".mactop.") and "previous" not in source.name), \
+                self.assertRaises(PermissionError):
+            self.inst.install_mactop_app()
+        self.assertEqual((self.app / "Contents/old").read_text(), "old app")
+        self.assertEqual(self.hidden(), [])
+        self.assertEqual(self.agent.read_text(), "old plist")
+
+    def test_a_swap_and_restore_that_both_fail_name_the_parked_bundle(self):
+        self.installed_before(plist=False)
+        stderr = io.StringIO()
+        with self.failing_replace(lambda source, _: source.parent == self.apps and source != self.app), \
+                patch.object(sys, "stderr", stderr), self.assertRaises(PermissionError):
+            self.inst.install_mactop_app()
+        parked = [entry for entry in self.apps.iterdir() if entry.name.startswith(".mactop-previous.")]
+        self.assertEqual(len(parked), 1)
+        self.assertIn(f"cannot restore {self.app} from {parked[0]}: Operation not permitted (os error 1)", stderr.getvalue())
+        self.assertEqual((parked[0] / "Contents/old").read_text(), "old app")
+
+    def test_a_restore_never_replaces_what_appeared_at_the_destination(self):
+        self.installed_before(plist=False)
+        stderr = io.StringIO()
+
+        def occupy():
+            (self.app / "Contents").mkdir(parents=True)
+            (self.app / "Contents/mine").write_text("mine")
+
+        with self.failing_replace(lambda source, destination: destination == self.app and source.name.startswith(".mactop.")
+                                  and "previous" not in source.name, after=occupy), \
+                patch.object(sys, "stderr", stderr), self.assertRaises(PermissionError):
+            self.inst.install_mactop_app()
+        parked = [entry for entry in self.apps.iterdir() if entry.name.startswith(".mactop-previous.")]
+        self.assertIn(f"cannot restore {self.app} from {parked[0]}: File exists (os error 17)", stderr.getvalue())
+        self.assertEqual((self.app / "Contents/mine").read_text(), "mine")
+        self.assertEqual((parked[0] / "Contents/old").read_text(), "old app")
+
+    def test_a_failed_move_aside_reports_the_move_not_a_missing_bundle(self):
+        self.installed_before(plist=False)
+        stderr = io.StringIO()
+        with self.failing_replace(lambda source, _: source == self.app), patch.object(sys, "stderr", stderr), \
+                self.assertRaises(PermissionError):
+            self.inst.install_mactop_app()
+        self.assertEqual((self.app / "Contents/old").read_text(), "old app")
+        self.assertEqual(self.hidden(), [])
+        self.assertNotIn("rollback failed", stderr.getvalue())
 
 
 class FxSettingsTests(unittest.TestCase):

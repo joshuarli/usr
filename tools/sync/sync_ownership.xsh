@@ -107,6 +107,32 @@ export proc load(ownership: Path) -> Result[Map[Claim], Error] {
   Ok(manifest.entries)
 }
 
+## Whether sync recorded `kind` for `location` and, if it proved the object, the object still matches; a record without a proof is a path-only record from before the manifest and still qualifies.
+export proc owns(ownership: Path, kind: Str, location: Path) -> Result[Bool, Error] {
+  return Ok(false) when !(ownership.is_file() ?? false)
+  var recorded = false
+  for line in ownership.read_text()?.lines() {
+    let parts = line.split("\t", maxsplit: 1)
+    if parts.len() == 2 and parts[0] == kind and parts[1] != "" and Path(parts[1]).display() == location.display() { recorded = true }
+  }
+  return Ok(false) when !recorded
+  let proofs = match load(ownership) {
+    Ok(found) => found
+    Err(_) => { return Ok(false) }
+  }
+  let proof = match proofs.get(location.display()) {
+    Ok(found) => found
+    Err(_) => { return Ok(true) }
+  }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let identity = match fingerprint(location, kind, scratch.host_path()?) {
+    Ok(found) => found
+    Err(_) => { return Ok(false) }
+  }
+  Ok(identity != null and proof.kind == kind and proof.fingerprint == identity)
+}
+
 proc publish(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
   let stage = fs.tempdir_in(dest.parent())?
   defer { stage.close()? }

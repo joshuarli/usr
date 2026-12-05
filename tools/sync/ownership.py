@@ -11,8 +11,10 @@ from pathlib import Path
 import stat
 import tempfile
 import threading
+from typing import Literal
 
 KINDS = ("F", "D", "E", "K", "S")
+OwnedKind = Literal["D", "F"]
 
 _lock_mutex = threading.Lock()
 _lock_entries: dict[str, list] = {}
@@ -179,6 +181,21 @@ def read_manifest(ownership: Path) -> dict[str, dict[str, str]]:
            for k, v in entries.items()):
         raise ValueError(f"invalid ownership manifest: {path}")
     return entries
+
+
+def owns(ownership: Path, kind: OwnedKind, path: Path) -> bool:
+    """Whether sync recorded `kind` for `path` and, if it proved the object, the object still matches.
+
+    A record without a proof is a path-only record from before the manifest; it still qualifies, so a
+    sync-installed object upgrades. A proof that no longer matches means someone changed the object.
+    """
+    try:
+        if (kind, path) not in records(ownership):
+            return False
+        proof = read_manifest(ownership).get(str(path))
+        return proof is None or proof == {"kind": kind, "fingerprint": fingerprint(path, kind)}
+    except (OSError, ValueError):
+        return False
 
 
 def capture_new(ownership: Path, before: set[tuple[str, Path]],
