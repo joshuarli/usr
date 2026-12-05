@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import json
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -28,6 +30,17 @@ BUILD = "laputa-systems/ssh-build"
 
 def digest(body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()
+
+
+def gzipped(members: dict[str, bytes]) -> bytes:
+    """A tar.gz of regular files that is the same bytes on every call."""
+    buffer = io.BytesIO()
+    with gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0) as compressed, tarfile.open(fileobj=compressed, mode="w") as bundle:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), 0o644
+            bundle.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
 
 
 def archived(members: dict[str, Any], extension: str = "tar.xz") -> bytes:
@@ -80,6 +93,8 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
         found = super().snapshot()
         home = self.root / "home"
         for path in sorted(home.rglob("*")):
+            if path.parent == home / ".local/state/dl" and path.is_file():
+                found[self.normalize(str(path.relative_to(home)))] = ("record", path.read_text())
             if path.is_dir() and not path.is_symlink():
                 found[self.normalize(str(path.relative_to(home)))] = ("dir", stat.S_IMODE(path.stat().st_mode))
         return found
@@ -168,7 +183,7 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
         self.assertEqual(home[".local/bin/ssh"], ("link", f"{self.root}/home/{data}/ssh/current/ssh"))
         self.assertEqual(home[f"{data}/ssh/releases/release-{SHA}-{self.triple}"], ("dir", 0o700))
         self.assertEqual(home[f"{data}/ssh/releases/release-{SHA}-{self.triple}/ssh"], ("file", 0o755, digest(release.program("ssh", "1.2.3"))))
-        self.assertEqual(home[".local/state/dl/ssh"], ("file", 0o644, digest(b'"one"\n')))
+        self.assertEqual(home[".local/state/dl/ssh"], ("record", '"one"\n'))
         self.assertIn(f"✓ Installed {self.root}/home/.local/bin/ssh", steps[0]["stdout"])
         self.assertIn(f"↓ Downloading ssh-1.2.3-{self.triple}.tar.xz ...", steps[0]["stdout"])
         self.assertEqual(steps[1]["home"], home)
@@ -176,7 +191,7 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
         self.assertEqual([line for line in steps[1]["stdout"] if line.startswith(("✓", "↓"))], [])
         self.assertEqual(steps[2]["home"][f"{data}/ssh/current"], ("link", f"{self.root}/home/{data}/ssh/releases/{second}-{self.triple}"))
         self.assertIn(f"{data}/ssh/releases/release-{SHA}-{self.triple}", steps[2]["home"])
-        self.assertEqual(steps[3]["home"][".local/state/dl/ssh"], ("file", 0o644, digest(b'"three"\n')))
+        self.assertEqual(steps[3]["home"][".local/state/dl/ssh"], ("record", '"three"\n'))
         self.assertEqual(steps[4]["home"][".local/bin/scp"], steps[3]["home"][".local/bin/scp"])
 
     def test_oxish_installs_and_reports_the_missing_launcher_like_python(self):
@@ -190,7 +205,7 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
                 root = f"{self.root}/home/.local/share/oxish"
                 self.assertEqual(home[".local/bin/oxish-server"], ("link", f"{root}/current/bin/oxish-server"))
                 self.assertEqual(home[".local/bin/oxish-session"], ("link", f"{root}/current/bin/oxish-session"))
-                self.assertEqual(home[".local/state/dl/oxish-server"], ("file", 0o644, digest(b'"one"\n')))
+                self.assertEqual(home[".local/state/dl/oxish-server"], ("record", '"one"\n'))
                 self.assertIn(f"✓ Installed {self.root}/home/.local/bin/oxish-server", steps[0]["stdout"])
                 self.assertIn(f"· oxish is current (release-{SHA})", steps[1]["stdout"])
 
@@ -458,7 +473,7 @@ exit 2
         self.assertEqual(self.states(steps[0]), ["applied"], platform)
         self.assertEqual(home[".local/share/bctl/current"], ("link", release_dir))
         self.assertEqual(home[".local/bin/bctl"], ("link", f"{data}/current/bin/bctl"))
-        self.assertEqual(home[".local/state/dl/bctl"], ("file", 0o644, digest(f"release-{SHA}/{top}.tar.xz\n".encode())))
+        self.assertEqual(home[".local/state/dl/bctl"], ("record", f"release-{SHA}/{top}.tar.xz\n"))
         self.assertEqual(home[f".local/share/bctl/releases/release-{SHA}-{self.triple}/bin/bctl"][:2], ("file", 0o755))
         self.assertEqual(home[f".local/share/bctl/releases/release-{SHA}-{self.triple}/share/note"][:2], ("file", 0o644))
         self.assertNotIn(".local/share/bctl/releases/.bctl.stale", home)
@@ -569,6 +584,227 @@ exit 2
 
         kept = self.compare(["bctl"], [(installed, 0)])
         self.assertIn("! Warning: keeping installed bctl (joshuarli/bctl is private and gh is not installed; will retry next run)", kept[0]["stderr"])
+
+
+    def ctrs_release(self, *, tag: str = f"release-{SHA}", pin: dict[str, Any] | None = None, sums_digest: str = "", archives: dict[str, bytes] | None = None,
+                     serve: bool = True, sums: bool = True, status: dict[str, int] | None = None, guest: bytes | None = None,
+                     digests: dict[str, str] | None = None, raw_pin: bytes | None = None):
+        """Serve a ctrs release and write its pin; `pin` overrides keys (None deletes one) and `archives` replaces served assets."""
+        triple = self.triple
+        base = f"https://github.com/joshuarli/ctrs/releases/download/{tag}/"
+        binary, init, guest_name = f"ctrs-{triple}.zip", f"ctrs-init-{triple}.zip", "ctrs-guest.tar.gz"
+        bodies = {binary: archived({f"ctrs-{triple}": release.program("ctrs", tag)}, "zip"),
+                  init: archived({f"ctrs-init-{triple}": release.program("ctrs-init", tag)}, "zip"),
+                  guest_name: guest if guest is not None else gzipped({"Image": b"image", "initramfs.cpio": b"cpio", "data.img": b"data"})}
+        bodies.update(archives or {})
+        listed = {name: (digests or {}).get(name, digest(body)) for name, body in bodies.items()}
+        document: dict[str, Any] = {
+            "schema": 1, "repo": "joshuarli/ctrs", "tag": tag, "release_url": base,
+            "targets": {"x86_64-apple-darwin": {"binary": {"archive": "ctrs-x86_64-apple-darwin.zip", "sha256": "0" * 64}},
+                        triple: {"binary": {"archive": binary, "sha256": listed[binary]}, "init": {"archive": init, "sha256": listed[init]}}
+                        if "linux" in triple else {"binary": {"archive": binary, "sha256": listed[binary]}}},
+            "guest": {"archive": guest_name, "sha256": listed[guest_name]},
+        }
+        for key, value in (pin or {}).items():
+            if value is None:
+                document.pop(key)
+            else:
+                document[key] = value
+        location = self.root / "ctrs.pin.json"
+        location.write_bytes(raw_pin if raw_pin is not None else json.dumps(document).encode())
+        self.setenv("USR_CTRS_RELEASE_PIN", str(location))
+        if serve:
+            for name, body in bodies.items():
+                if name in (status or {}):
+                    self.refuse(f"{base}{name}", status[name])
+                else:
+                    self.put(f"{base}{name}", body)
+        if sums:
+            self.put(f"{base}SHA256SUMS", "".join(f"{(sums_digest or value)}  {name}\n" for name, value in listed.items()).encode())
+
+    def ctrs_codesign(self, *, verify: int = 0, entitled: bool = True, entitlement_status: int = 0):
+        """A `codesign` for ctrs that logs, answers `--verify` with `verify` and `-d --entitlements` with the virtualization entitlement."""
+        self._script("bin/codesign", f"""#!/bin/sh
+printf 'codesign %s\\n' "$*" >> '{self.commands}'
+case "$1" in
+  --verify) exit {verify} ;;
+  -d) {'printf "<key>com.apple.security.virtualization</key>\\n"' if entitled else 'printf "<plist/>\\n"'}; exit {entitlement_status} ;;
+esac
+""")
+
+    def test_ctrs_installs_repeats_and_replaces_like_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.ctrs_installs_repeats_and_replaces_like_python_on(platform)
+
+    def ctrs_installs_repeats_and_replaces_like_python_on(self, platform: str):
+        self.use(platform)
+        home = self.root / "home"
+        guest = home / ".local/share/ctrs/guest"
+        second = f"release-{OTHER}"
+
+        def fresh():
+            self.ctrs_codesign()
+            self.ctrs_release()
+
+        def repeat():
+            pass
+
+        def newer():
+            self.ctrs_release(tag=second)
+
+        def damaged():
+            ((guest / "Image") if platform == "darwin" else (home / ".local/bin/ctrs-init")).unlink()
+
+        def foreign_client():
+            (home / ".local/bin/ctrs-client").unlink()
+            (home / ".local/bin/ctrs-client").symlink_to("elsewhere")
+
+        steps = self.compare(["ctrs"], [(fresh, 0), (repeat, 0), (newer, 0), (damaged, 0), (foreign_client, 0), (repeat, 0)])
+        first = steps[0]["home"]
+        self.assertEqual(self.states(steps[0]), ["applied"], platform)
+        self.assertEqual(first[".local/bin/ctrs-client"], ("link", "ctrs"))
+        self.assertEqual(first[".local/bin/ctrs"], ("file", 0o755, digest(release.program("ctrs", f"release-{SHA}"))))
+        self.assertIn(f"✓ Installed {home}/.local/bin/ctrs (release-{SHA})", steps[0]["stdout"])
+        self.assertIn(f"↓ Downloading ctrs-{self.triple}.zip ...", steps[0]["stdout"])
+        self.assertTrue(first[".local/state/dl/ctrs"][1].startswith(f"release-{SHA}:{self.triple}:ctrs-{self.triple}.zip="))
+        if platform == "darwin":
+            self.assertEqual([first[f".local/share/ctrs/guest/{name}"][0] for name in ("Image", "initramfs.cpio", "data.img")], ["file"] * 3)
+            self.assertIn("↓ Downloading ctrs-guest.tar.gz ...", steps[0]["stdout"])
+            self.assertTrue(any(line.startswith("codesign --verify --strict ") for line in steps[0]["commands"]))
+            self.assertTrue(any(line.startswith("codesign -d --entitlements :- ") for line in steps[0]["commands"]))
+            self.assertNotIn(".local/bin/ctrs-init", first)
+        else:
+            self.assertEqual(first[".local/bin/ctrs-init"][:2], ("file", 0o755))
+            self.assertEqual(steps[0]["commands"], [])
+            self.assertNotIn(".local/share/ctrs", first)
+        self.assertEqual(steps[1]["home"], first)
+        self.assertIn(f"· ctrs is current ({'release-' + SHA})", steps[1]["stdout"])
+        self.assertEqual([line for line in steps[1]["stdout"] if line.startswith(("✓", "↓"))], [])
+        self.assertIn(f"✓ Installed {home}/.local/bin/ctrs ({second})", steps[2]["stdout"])
+        self.assertIn(f"✓ Installed {home}/.local/bin/ctrs ({second})", steps[3]["stdout"] + ["✓ Installed " + f"{home}/.local/bin/ctrs ({second})"])
+        self.assertEqual(steps[4]["home"][".local/bin/ctrs-client"], ("link", "ctrs"))
+        self.assertEqual(steps[5]["home"], steps[4]["home"])
+
+    def test_ctrs_pin_and_release_refusals_match_python(self):
+        self.use("linux")
+        triple = self.triple
+        binary = f"ctrs-{triple}.zip"
+        bad = "0" * 64
+        archive_entry = {"archive": binary, "sha256": bad}
+        refusals: dict[str, tuple[Any, str]] = {
+            "unreadable": (lambda: self.ctrs_release(raw_pin=b""), "cannot read the ctrs release pin"),
+            "not json": (lambda: self.ctrs_release(raw_pin=b"{"), "cannot read the ctrs release pin"),
+            "not an object": (lambda: self.ctrs_release(raw_pin=b"[]"), "the pin needs exactly schema, repo, tag, release_url, targets and guest"),
+            "extra key": (lambda: self.ctrs_release(pin={"extra": 1}), "the pin needs exactly schema, repo, tag, release_url, targets and guest"),
+            "missing key": (lambda: self.ctrs_release(pin={"guest": None}), "the pin needs exactly schema, repo, tag, release_url, targets and guest"),
+            "schema": (lambda: self.ctrs_release(pin={"schema": 2}), "unsupported schema"),
+            "repo": (lambda: self.ctrs_release(pin={"repo": "x/y"}), "repo must be joshuarli/ctrs"),
+            "tag": (lambda: self.ctrs_release(pin={"tag": "v1"}), "tag must be a release-<commit> prerelease"),
+            "tag type": (lambda: self.ctrs_release(pin={"tag": 7}), "tag must be a release-<commit> prerelease"),
+            "url scheme": (lambda: self.ctrs_release(pin={"release_url": "ftp://x/"}), "release_url must be an http(s) URL ending in /"),
+            "url slash": (lambda: self.ctrs_release(pin={"release_url": "https://x"}), "release_url must be an http(s) URL ending in /"),
+            "targets empty": (lambda: self.ctrs_release(pin={"targets": {}}), "targets must be a non-empty object"),
+            "targets type": (lambda: self.ctrs_release(pin={"targets": []}), "targets must be a non-empty object"),
+            "target type": (lambda: self.ctrs_release(pin={"targets": {triple: 1}}), f"target {triple} needs a binary and at most an init asset"),
+            "target no binary": (lambda: self.ctrs_release(pin={"targets": {triple: {"init": archive_entry}}}), f"target {triple} needs a binary and at most an init asset"),
+            "target extra": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": archive_entry, "x": 1}}}), f"target {triple} needs a binary and at most an init asset"),
+            "asset type": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": 1}}}), f"target {triple} binary: each asset needs exactly an archive and a sha256"),
+            "asset keys": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": {"archive": binary}}}}),
+                           f"target {triple} binary: each asset needs exactly an archive and a sha256"),
+            "asset name type": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": {"archive": 5, "sha256": bad}}}}),
+                                f"target {triple} binary: asset name 5 is not a plain release file name"),
+            "asset name null": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": {"archive": None, "sha256": bad}}}}),
+                                f"target {triple} binary: asset name None is not a plain release file name"),
+            "asset name slash": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": {"archive": "a/b", "sha256": bad}}}}),
+                                 f"target {triple} binary: asset name 'a/b' is not a plain release file name"),
+            "asset name dot": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": {"archive": ".x", "sha256": bad}}}}),
+                               f"target {triple} binary: asset name '.x' is not a plain release file name"),
+            "asset name empty": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": {"archive": "", "sha256": bad}}}}),
+                                 f"target {triple} binary: asset name '' is not a plain release file name"),
+            "asset digest": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": {"archive": binary, "sha256": "ABC"}}}}),
+                             f"target {triple} binary: asset {binary} has no SHA256SUMS sha256"),
+            "init asset": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": archive_entry, "init": {"archive": "q"}}}}),
+                           f"target {triple} init: each asset needs exactly an archive and a sha256"),
+            "guest asset": (lambda: self.ctrs_release(pin={"guest": {"archive": "ctrs-guest.tar.gz"}}),
+                            "guest: each asset needs exactly an archive and a sha256"),
+            "no host target": (lambda: self.ctrs_release(pin={"targets": {"x86_64-apple-darwin": {"binary": archive_entry}}}),
+                               f"release-{SHA} publishes no ctrs release for linux/x86_64"),
+            "no init": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": archive_entry}}}),
+                        f"release-{SHA} pins no {triple} engine or agent asset"),
+            "no sums": (lambda: self.ctrs_release(sums=False), "SHA256SUMS"),
+            "unlisted": (lambda: self.ctrs_release(sums_digest="1" * 64), f"does not list ctrs-{triple}.zip with the pinned digest"),
+            "download": (lambda: self.ctrs_release(status={binary: 404}), f"{binary} download failed"),
+            "unserved": (lambda: self.ctrs_release(serve=False), f"{binary} download failed"),
+            "served digest": (lambda: self.ctrs_release(archives={binary: b"changed"}, digests={binary: digest(b"pinned")}),
+                              f"{binary} does not match the digest in the ctrs release pin"),
+            "member": (lambda: self.ctrs_release(archives={binary: archived({"other": b"x"}, "zip")}), f"{binary} does not contain ctrs-{triple}"),
+            "not a zip": (lambda: self.ctrs_release(archives={binary: b"plain"}), f"{binary} does not contain ctrs-{triple}"),
+        }
+        for name, (prepare, fragment) in refusals.items():
+            with self.subTest(refusal=name):
+                refused = self.compare(["ctrs"], [(prepare, 1)])
+                self.assertEqual(self.states(refused[0]), ["failed"], name)
+                self.assertIn(fragment, self.details(refused[0])[0], name)
+                self.assertNotIn(".local/bin/ctrs", refused[0]["home"], name)
+        self.setenv("USR_CTRS_RELEASE_PIN", "relative.json")
+        relative = self.compare(["ctrs"], [(lambda: self.setenv("USR_CTRS_RELEASE_PIN", "relative.json"), 1)])
+        self.assertIn("USR_CTRS_RELEASE_PIN must be an absolute path", self.details(relative[0])[0])
+        self.env.pop("USR_CTRS_RELEASE_PIN")
+        self.xsh_env.pop("USR_CTRS_RELEASE_PIN")
+        default = self.compare(["ctrs"], [(lambda: None, 1)])
+        self.assertIn(f"cannot read the ctrs release pin {self.root}/tools/sync/ctrs.pin.json", self.details(default[0])[0])
+
+    def test_ctrs_darwin_guest_and_signature_refusals_match_python(self):
+        self.use("darwin")
+        triple = self.triple
+        refusals: dict[str, tuple[Any, str]] = {
+            "guest files": (lambda: (self.ctrs_codesign(), self.ctrs_release(guest=gzipped({"Image": b"i"}))),
+                            "ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"),
+            "guest not a tarball": (lambda: (self.ctrs_codesign(), self.ctrs_release(guest=b"plain")), "ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"),
+            "signature": (lambda: (self.ctrs_codesign(verify=1), self.ctrs_release()), "the release binary's signature does not verify"),
+            "entitlement": (lambda: (self.ctrs_codesign(entitled=False), self.ctrs_release()),
+                            "the release binary lacks the com.apple.security.virtualization entitlement"),
+            "entitlement status": (lambda: (self.ctrs_codesign(entitlement_status=1), self.ctrs_release()),
+                                   "the release binary lacks the com.apple.security.virtualization entitlement"),
+            "member": (lambda: (self.ctrs_codesign(), self.ctrs_release(archives={f"ctrs-{triple}.zip": archived({"x": b"x"}, "zip")})),
+                       f"ctrs-{triple}.zip does not contain ctrs-{triple}"),
+        }
+        for name, (prepare, fragment) in refusals.items():
+            with self.subTest(refusal=name):
+                refused = self.compare(["ctrs"], [(prepare, 1)])
+                self.assertIn(fragment, self.details(refused[0])[0], name)
+                self.assertNotIn(".local/bin/ctrs", refused[0]["home"], name)
+                self.assertNotIn(".local/state/dl/ctrs", refused[0]["home"], name)
+        tools = self.root / "minimal-bin"
+        tools.mkdir()
+        for name in ("sh", "dirname", "cat", "mkdir", "mv", "rm", "ls", "env", "cksum", "printf", "date", "sleep", "tr", "head", "sed", "tar", "gzip"):
+            for directory in ("/bin", "/usr/bin"):
+                if (Path(directory) / name).exists() and not (tools / name).exists():
+                    (tools / name).symlink_to(Path(directory) / name)
+        (tools / "uname").symlink_to(self.root / "bin/uname")
+        self.setenv("PATH", str(tools))
+        no_codesign = self.compare(["ctrs"], [(lambda: self.ctrs_release(), 1)])
+        self.assertIn("codesign is required to verify the signed release binary", self.details(no_codesign[0])[0])
+        (tools / "codesign").symlink_to(self.root / "bin/codesign")
+        (tools / "tar").unlink()
+        no_tar = self.compare(["ctrs"], [(lambda: (self.ctrs_codesign(), self.ctrs_release()), 1)])
+        self.assertIn("ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img", self.details(no_tar[0])[0])
+
+    def test_ctrs_guest_directory_override_and_probe_match_python(self):
+        self.use("darwin")
+        elsewhere = self.root / "guest-elsewhere"
+        self.setenv("CTRS_GUEST_DIR", str(elsewhere))
+
+        def fresh():
+            shutil.rmtree(elsewhere, ignore_errors=True)
+            self.ctrs_codesign()
+            self.ctrs_release()
+
+        steps = self.compare(["ctrs"], [(fresh, 0), (lambda: None, 0), (lambda: (elsewhere / "Image").unlink(), 0)])
+        self.assertEqual((elsewhere / "Image").read_text(), "image")
+        self.assertEqual(self.states(steps[0]), ["applied"])
+        self.assertNotIn(".local/share/ctrs/guest/Image", steps[0]["home"])
 
 
 def load_tests(loader, standard_tests, pattern):

@@ -39,6 +39,10 @@ export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check
     return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
   }
   let missing = [name for name in sync_inventory.executables(tool) if !sync_inventory.runnable(fp"{site.dest}/{name}")]
+  if tool == "ctrs" and missing.len() == 0 {
+    let absent = sync_archive_tools.absent_ctrs_parts(site)?
+    return Ok(check_graph.Probe(current: false, detail: "missing " + absent.join(separator: ", "), conflict: false)) when absent.len() > 0
+  }
   Ok(check_graph.Probe(current: missing.len() == 0, detail: if missing.len() == 0 { "installed" } else { "missing " + missing.join(separator: ", ") },
                        conflict: false))
 }
@@ -68,7 +72,7 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
   } else if tool in sync_node.TOOLS {
     sync_node.install(site, root, tool)
   } else if sync_archive_tools.supported(site.platform, tool) {
-    sync_archive_tools.install(site, tool)
+    sync_archive_tools.install(site, root, tool)
   } else {
     sync_locked.install(site, tool, fetch_release)
   }

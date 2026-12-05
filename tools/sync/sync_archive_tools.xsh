@@ -14,9 +14,11 @@ const BCTL_COMMANDS = ["bctl"]
 const BCTL_REPOSITORY = "joshuarli/bctl"
 const BUILD_REPOSITORY = "laputa-systems/ssh-build"
 const BUILD_RELEASE_CANDIDATES = 5
+const CTRS_REPOSITORY = "joshuarli/ctrs"
+const CTRS_GUEST_FILES = ["Image", "initramfs.cpio", "data.img"]
 
 ## The tools this module installs.
-export const TOOLS = ["ssh", "oxish", "bctl"]
+export const TOOLS = ["ssh", "oxish", "bctl", "ctrs"]
 
 ## Whether this module installs a tool.
 export pure supported(platform: Str, tool: Str) -> Bool {
@@ -26,6 +28,8 @@ export pure supported(platform: Str, tool: Str) -> Bool {
 type Own = {ok: Bool, claims: List[sync_ownership.Owned]}
 type Release = {tag: Str, asset: Str, version: Str, base: Str, sums: Str}
 type Ran = {code: Int, stdout: Str}
+type Asset = {archive: Str, sha256: Str}
+type Needed = {name: Str, asset: Asset}
 type Spec = {tool: Str, home: Path, commands: List[Str], state_name: Str, in_bin: Bool, asset: Str, url: Str, sums_url: Str, release_dir: Path,
              ok_message: Str, install_message: Str, release: Release, product: Str, triple: Str, image_zip: Str, image: Str, top: Str}
 
@@ -544,14 +548,308 @@ proc install_bctl(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
                         changed: installed_effect.changed or pruned.changed))
 }
 
+pure python_repr(text: Str) -> Str {
+  let quote = if "'" in text and "\"" not in text { "\"" } else { "'" }
+  var body = text.replace("\\", with: "\\\\").replace("\n", with: "\\n").replace("\r", with: "\\r").replace("\t", with: "\\t")
+  if quote == "'" { body = body.replace("'", with: "\\'") }
+  quote + body + quote
+}
+
+proc repr_of(value: Any) -> Str {
+  match value.require(Str) {
+    Ok(text) => python_repr(text)
+    Err(_) => {
+      let encoded = json.encode(value) ?? ""
+      if encoded == "null" { "None" } else if encoded == "true" { "True" } else if encoded == "false" { "False" } else { encoded }
+    }
+  }
+}
+
+proc asset_problem(value: Any) -> Result[Str, Error] {
+  let entry = match value.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return Ok("each asset needs exactly an archive and a sha256") }
+  }
+  return Ok("each asset needs exactly an archive and a sha256") when entry.keys().to_set() != ["archive", "sha256"].to_set()
+  let named = entry.get("archive")?
+  let file_name = match named.require(Str) {
+    Ok(found) => found
+    Err(_) => { return Ok(f"asset name {repr_of(named)} is not a plain release file name") }
+  }
+  if file_name == "" or "/" in file_name or file_name.starts_with(".") {
+    return Ok(f"asset name {python_repr(file_name)} is not a plain release file name")
+  }
+  let digest = entry.get("sha256")?.require(Str) ?? ""
+  return Ok(f"asset {file_name} has no SHA256SUMS sha256") when !regex.compile("^[0-9a-f]{64}$")?.matches(digest)
+  Ok("")
+}
+
+proc pin_problem(value: Any) -> Result[Str, Error] {
+  let shape = "the pin needs exactly schema, repo, tag, release_url, targets and guest"
+  let pin = match value.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return Ok(shape) }
+  }
+  return Ok(shape) when pin.keys().to_set() != ["schema", "repo", "tag", "release_url", "targets", "guest"].to_set()
+  return Ok("unsupported schema") when (pin.get("schema")?.require(Int) ?? 0) != 1
+  return Ok(f"repo must be {CTRS_REPOSITORY}") when (pin.get("repo")?.require(Str) ?? "") != CTRS_REPOSITORY
+  let tag = pin.get("tag")?.require(Str) ?? ""
+  return Ok("tag must be a release-<commit> prerelease") when !regex.compile("^release-[0-9a-f]{40}$")?.matches(tag)
+  let url = pin.get("release_url")?.require(Str) ?? ""
+  return Ok("release_url must be an http(s) URL ending in /") when !regex.compile("^https?://")?.matches(url) or !url.ends_with("/")
+  let targets = match pin.get("targets")?.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return Ok("targets must be a non-empty object") }
+  }
+  return Ok("targets must be a non-empty object") when targets.len() == 0
+  for pair in targets {
+    let triple = pair.key
+    let bad = f"target {triple} needs a binary and at most an init asset"
+    let entry = match pair.value.require(Map[Any]) {
+      Ok(found) => found
+      Err(_) => { return Ok(bad) }
+    }
+    return Ok(bad) when "binary" not in entry or [key for key in entry.keys() if key not in ["binary", "init"]].len() > 0
+    for part in entry {
+      let found = asset_problem(part.value)?
+      return Ok(f"target {triple} {part.key}: {found}") when found != ""
+    }
+  }
+  let guest = asset_problem(pin.get("guest")?)?
+  Ok(if guest != "" { "guest: " + guest } else { "" })
+}
+
+proc asset_of(value: Any) -> Result[Asset, Error] {
+  let entry = value.require(Map[Any])?
+  Ok(Asset(archive: entry.get("archive")?.require(Str)?, sha256: entry.get("sha256")?.require(Str)?))
+}
+
+proc ctrs_triple(platform: Str, arch: Str) -> Str {
+  match f"{platform}/{arch}" {
+    "darwin/aarch64" => "aarch64-apple-darwin"
+    "linux/x86_64" => "x86_64-unknown-linux-musl"
+    "linux/aarch64" => "aarch64-unknown-linux-musl"
+    else => ""
+  }
+}
+
+proc guest_directory(site: sync_locked.Site) -> Result[Path, Error] {
+  let configured = env.get_or("CTRS_GUEST_DIR", "")?
+  Ok(if configured == "" { fp"{site.data}/ctrs/guest" } else { Path(configured) })
+}
+
+proc ctrs_current(site: sync_locked.Site, needed: List[Needed], record: Str) -> Result[Bool, Error] {
+  return Ok(false) when sync_locked.state_text(site, "ctrs") != record
+  let client = fp"{site.dest}/ctrs-client"
+  return Ok(false) when !(client.is_symlink() ?? false) or sync_locked.link_text(client) != "ctrs"
+  for item in needed {
+    return Ok(false) when !can_execute(fp"{site.dest}/{item.name}")
+  }
+  if site.platform == "darwin" {
+    let guest = guest_directory(site)?
+    for name in CTRS_GUEST_FILES {
+      let location = fp"{guest}/{name}"
+      return Ok(false) when (location.is_symlink() ?? false) or !sync_locked.followed_file(location)
+    }
+  }
+  Ok(true)
+}
+
+proc ctrs_claims(site: sync_locked.Site, needed: List[Needed]) -> Result[List[sync_ownership.Owned], Error] {
+  var claims = [sync_locked.owned("F", fp"{site.dest}/ctrs"), sync_locked.owned("F", fp"{site.dest}/ctrs-client"),
+                sync_locked.owned("F", fp"{site.state}/ctrs")]
+  if [item for item in needed if item.name == "ctrs-init"].len() > 0 { claims = claims.push(sync_locked.owned("F", fp"{site.dest}/ctrs-init")) }
+  if site.platform == "darwin" {
+    let guest = guest_directory(site)?
+    for name in CTRS_GUEST_FILES {
+      claims = claims.push(sync_locked.owned(if name == "data.img" { "S" } else { "F" }, fp"{guest}/{name}"))
+    }
+  }
+  Ok(claims)
+}
+
+proc zip_member(body: Bytes, member: Str) -> Result[Bytes?, Error] {
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let tree = fp"{scratch.host_path()?}/tree"
+  tree.mkdir()?
+  match archive.extract(body, tree, .Zip, members: [Path(member)], collision: .Replace, links: .Contained, special: .Refuse) {
+    Ok(_) => {}
+    Err(_) => { return Ok(null) }
+  }
+  let found = fp"{tree}/{member}"
+  let regular = match fs.stat(found, follow_symlinks: false) {
+    Ok(stat) => stat.kind == "file"
+    Err(_) => false
+  }
+  return Ok(null) when !regular
+  Ok(found.read_bytes()?)
+}
+
+proc ctrs_binary_problem(site: sync_locked.Site, staged: Path) -> Result[Str, Error] {
+  return Ok("") when site.platform != "darwin"
+  return Ok("codesign is required to verify the signed release binary") when !which(site, "codesign")?
+  if run_program(site, ["codesign", "--verify", "--strict", staged.display()], true)?.code != 0 {
+    return Ok("the release binary's signature does not verify")
+  }
+  let entitlements = run_program(site, ["codesign", "-d", "--entitlements", ":-", staged.display()], true)?
+  if entitlements.code != 0 or "com.apple.security.virtualization" not in entitlements.stdout {
+    return Ok("the release binary lacks the com.apple.security.virtualization entitlement")
+  }
+  Ok("")
+}
+
+proc extract_ctrs_guest(site: sync_locked.Site, body: Bytes, staging: Path, scratch: Path) -> Result[Bool, Error] {
+  return Ok(false) when !which(site, "tar")?
+  let tarball = fp"{scratch}/guest.tar.gz"
+  tarball.write(body)?
+  let argv = ["tar", "-xzf", tarball.display(), "-C", staging.display()] + CTRS_GUEST_FILES
+  return Ok(false) when run_program(site, argv, false)?.code != 0
+  for name in CTRS_GUEST_FILES {
+    let location = fp"{staging}/{name}"
+    let regular = match fs.stat(location, follow_symlinks: false) {
+      Ok(stat) => stat.kind == "file"
+      Err(_) => false
+    }
+    return Ok(false) when !regular
+  }
+  Ok(true)
+}
+
+proc install_ctrs(site: sync_locked.Site, root: Path) -> Result[sync_locked.Effect, Error] {
+  let configured = env.get_or("USR_CTRS_RELEASE_PIN", "")?
+  let location = if configured == "" { fp"{root}/tools/sync/ctrs.pin.json" } else { Path(configured) }
+  return Err(sync_locked.skip(site, "ctrs", "USR_CTRS_RELEASE_PIN must be an absolute path")) when !location.starts_with(p"/")
+  let value = match json.read(location) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, "ctrs", f"cannot read the ctrs release pin {location}")) }
+  }
+  let problem = pin_problem(value)?
+  return Err(sync_locked.skip(site, "ctrs", f"{location}: {problem}")) when problem != ""
+  let pin = value.require(Map[Any])?
+  let tag = pin.get("tag")?.require(Str)?
+  let targets = pin.get("targets")?.require(Map[Any])?
+  let triple = ctrs_triple(site.platform, arch_of(site))
+  if triple == "" or triple not in targets {
+    return Err(sync_locked.skip(site, "ctrs", f"{tag} publishes no ctrs release for {site.platform}/{arch_of(site)}"))
+  }
+  let entry = targets.get(triple)?.require(Map[Any])?
+  var needed = [Needed(name: "ctrs", asset: asset_of(entry.get("binary")?)?)]
+  var understood = true
+  if site.platform == "linux" {
+    if "init" in entry and (entry.get("init")?.require(Map[Any]) ?? {}).len() > 0 {
+      needed = needed.push(Needed(name: "ctrs-init", asset: asset_of(entry.get("init")?)?))
+    } else {
+      understood = false
+    }
+  }
+  return Err(sync_locked.skip(site, "ctrs", f"{tag} pins no {triple} engine or agent asset")) when !understood
+  let guest = if site.platform == "darwin" { [asset_of(pin.get("guest")?)?] } else { [] }
+  let assets = [item.asset for item in needed] + guest
+  let record = f"{tag}:{triple}:" + [f"{item.archive}={item.sha256}" for item in assets].join(separator: ",")
+  if ctrs_current(site, needed, record)? {
+    sync_locked.current(site, f"ctrs is current ({tag})")
+    return Ok(sync_locked.Effect(claims: ctrs_claims(site, needed)?, removed: [], changed: false))
+  }
+  var base = pin.get("release_url")?.require(Str)?
+  while base.ends_with("/") { base = base[0..base.count_chars() - 1] }
+  let sums = sync_release.fetch_text(f"{base}/SHA256SUMS")
+  return Err(sync_locked.skip(site, "ctrs", f"cannot download {base}/SHA256SUMS")) when sums == ""
+  for item in assets {
+    if sync_release.sums_for(sums, item.archive) != item.sha256 {
+      return Err(sync_locked.skip(site, "ctrs", f"{tag}/SHA256SUMS does not list {item.archive} with the pinned digest"))
+    }
+  }
+  var bodies: Map[Bytes] = {}
+  for item in assets {
+    sync_locked.fetching(site, f"Downloading {item.archive} ...")
+    let body = match sync_fetch.get(f"{base}/{item.archive}", MAX_BODY) {
+      Ok(response) => response.body
+      Err(_) => { return Err(sync_locked.skip(site, "ctrs", f"{item.archive} download failed")) }
+    }
+    if body.sha256().hex() != item.sha256 {
+      return Err(sync_locked.skip(site, "ctrs", f"{item.archive} does not match the digest in the ctrs release pin"))
+    }
+    bodies = bodies.set(item.archive, body)
+  }
+  var payloads: Map[Bytes] = {}
+  for item in needed {
+    let member = item.asset.archive[0..item.asset.archive.count_chars() - 4]
+    let payload = if let found = zip_member(bodies.get(item.asset.archive)?, member)? { found } else {
+      return Err(sync_locked.skip(site, "ctrs", f"{item.asset.archive} does not contain {member}"))
+    }
+    payloads = payloads.set(item.name, payload)
+  }
+  var claims: List[sync_ownership.Owned] = []
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  var staging: Path? = null
+  var guest_home = p"/"
+  if site.platform == "darwin" {
+    guest_home = guest_directory(site)?
+    claims = claims + sync_locked.missing_dirs(guest_home)
+    guest_home.mkdir(parents: true)?
+    let stage = fs.tempdir_in(guest_home.parent())?
+    defer { let _ = stage.close() }
+    staging = stage.host_path()?
+    if !extract_ctrs_guest(site, bodies.get(guest[0].archive)?, stage.host_path()?, scratch.host_path()?)? {
+      return Err(sync_locked.skip(site, "ctrs", f"{guest[0].archive} does not hold {CTRS_GUEST_FILES.join(separator: ", ")}"))
+    }
+    return finish_ctrs(site, tag, record, needed, payloads, stage.host_path()?, guest_home, claims)
+  }
+  finish_ctrs(site, tag, record, needed, payloads, null, guest_home, claims)
+}
+
+proc finish_ctrs(site: sync_locked.Site, tag: Str, record: Str, needed: List[Needed], payloads: Map[Bytes], staging: Path?,
+                 guest_home: Path, before: List[sync_ownership.Owned]) -> Result[sync_locked.Effect, Error] {
+  var claims = before
+  for item in needed {
+    let staged = fs.temp_sibling(fp"{site.dest}/{item.name}")?
+    staged.write(payloads.get(item.name)?, mode: 384)?
+    staged.chmod(493)?
+    let problem = ctrs_binary_problem(site, staged)?
+    if problem != "" {
+      staged.unlink()?
+      return Err(sync_locked.skip(site, "ctrs", problem))
+    }
+    staged.rename(to: fp"{site.dest}/{item.name}", overwrite: true)?
+    claims = claims.push(sync_locked.owned("F", fp"{site.dest}/{item.name}"))
+  }
+  let client = fp"{site.dest}/ctrs-client"
+  sync_locked.link_symlink(client, "ctrs")?
+  claims = claims.push(sync_locked.owned("F", client))
+  if let stage_dir = staging {
+    for name in CTRS_GUEST_FILES {
+      fp"{stage_dir}/{name}".rename(to: fp"{guest_home}/{name}", overwrite: true)?
+      claims = claims.push(sync_locked.owned(if name == "data.img" { "S" } else { "F" }, fp"{guest_home}/{name}"))
+    }
+  }
+  claims = claims.push(sync_locked.write_state(site, "ctrs", record)?)
+  sync_locked.ok(site, f"Installed {site.dest}/ctrs ({tag})")
+  Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
+}
+
+## The launchers and guest files Python sync's probe also requires of a ctrs install, or empty when all are present.
+export proc absent_ctrs_parts(site: sync_locked.Site) -> Result[List[Str], Error] {
+  var absent: List[Str] = []
+  if site.platform == "linux" and !can_execute(fp"{site.dest}/ctrs-init") { absent = absent.push("ctrs-init") }
+  if site.platform == "darwin" and env.get("CTRS_GUEST_DIR") is Err(_) {
+    for name in CTRS_GUEST_FILES {
+      if !sync_locked.followed_file(fp"{site.data}/ctrs/guest/{name}") { absent = absent.push(name) }
+    }
+  }
+  Ok(absent)
+}
+
 ## Install one archive-bundle tool; the caller merges the effect's claims under the writer lease when it changed.
-export proc install(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Effect, Error] {
+export proc install(site: sync_locked.Site, root: Path, tool: Str) -> Result[sync_locked.Effect, Error] {
   site.dest.mkdir(parents: true)?
   site.state.mkdir(parents: true)?
   match tool {
     "ssh" => install_build_tool(site, "ssh")
     "oxish" => install_build_tool(site, "oxish")
     "bctl" => install_bctl(site)
+    "ctrs" => install_ctrs(site, root)
     else => Err(sync_locked.skip(site, tool, "not an archive-bundle tool"))
   }
 }
