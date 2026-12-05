@@ -14,7 +14,7 @@ const UV_FEED = "https://github.com/astral-sh/uv/releases.atom"
 const BUILD_RELEASE_CANDIDATES = 5
 const UNLIMITED = 4294967296
 const NODE_BUILD_TRIPLES = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl"]
-const ZIG_TRIPLES = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+const RELEASE_TRIPLES = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
 const ZIG_SMOKE_SOURCE = "const std = @import(\"std\"); pub fn main() void { std.debug.print(\"zig-smoke-ok\", .{}); }\n"
 
 ## The tools this module installs.
@@ -438,9 +438,24 @@ proc cached(zig: Zig, bundle: Path, ownership: Path) -> Result[Bool, Error] {
     Err(_) => { return Ok(false) }
   }
   return Ok(false) when zig.receipt.is_symlink() ?? false
-  let recorded = data.get("sha256")?.require(Str) ?? ""
-  let identity = data.get("fingerprint")?.require(Str) ?? ""
-  return Ok(false) when recorded != zig.expected or identity == ""
+  let recorded = match data.get("sha256") {
+    Ok(found) => found.require(Str) ?? ""
+    Err(_) => ""
+  }
+  let identity: Str? = match data.get("fingerprint") {
+    Ok(found) => {
+      if json.encode(found)? == "null" {
+        null
+      } else {
+        match found.require(Str) {
+          Ok(text) => text
+          Err(_) => { return Ok(false) }
+        }
+      }
+    }
+    Err(_) => { return Ok(false) }
+  }
+  return Ok(false) when recorded != zig.expected
   let actual = match fingerprint_of(bundle, "D") {
     Ok(found) => found
     Err(_) => { return Ok(false) }
@@ -490,7 +505,7 @@ proc managed_directory(location: Path) -> Bool {
 
 proc install_zig(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.Effect, Error] {
   let tool = "zig"
-  if site.triple not in ZIG_TRIPLES {
+  if site.triple not in RELEASE_TRIPLES {
     return Err(sync_locked.skip(site, tool, f"no zig release for {site.platform}/{arch_of(site)}"))
   }
   let triple = site.triple
@@ -593,7 +608,7 @@ proc install_binary(site: sync_locked.Site, name: Str, member: Bytes, record: St
   if site.platform == "darwin" {
     let search = path_env(site)?
     let location = staged.display()
-    let quarantine = process.run(process.command_argv("xattr", ["xattr", "-d", "com.apple.quarantine", location], env: {PATH: search}))
+    let _ = process.run(process.command_argv("xattr", ["xattr", "-d", "com.apple.quarantine", location], env: {PATH: search}))
     let signed = process.run(process.command_argv("codesign", ["codesign", "-fs", "-", location], env: {PATH: search}))?
     if !signed.exited_with(0) {
       let code = if signed.signaled() { 0 - signed.signal_number()? } else { signed.exit_code()? }
@@ -629,7 +644,7 @@ proc tar_member(scratch: Path, file: Path, member: Str, index: Int) -> Bytes? {
 proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let tool = "uv"
   let target = if site.platform == "darwin" { f"{arch_of(site)}-apple-darwin" } else { f"{arch_of(site)}-unknown-linux-musl" }
-  if site.triple not in ZIG_TRIPLES {
+  if site.triple not in RELEASE_TRIPLES {
     return Err(sync_locked.skip(site, tool, f"no upstream release for {site.platform}/{arch_of(site)}"))
   }
   let tags = sync_release.release_tags(UV_FEED, "", "")?

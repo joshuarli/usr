@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import shutil
 import struct
 import sys
 import tarfile
@@ -271,10 +272,47 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         receipt = json.loads(self.home(".local/share/zig/releases", f".{TAG}-{self.triple}.json").read_text())
         self.assertEqual(sorted(receipt), ["fingerprint", "sha256"])
 
+    def test_zig_reuse_reselects_a_stale_state_or_current_link_like_python(self):
+        self.zig()
+        releases = self.home(".local/share/zig/releases")
+
+        def stale_state() -> None:
+            self.home(".local/state/dl/zig").write_text("stale\n")
+
+        def foreign_current() -> None:
+            (releases / "other").mkdir()
+            self.home(".local/share/zig/current").unlink()
+            self.home(".local/share/zig/current").symlink_to(releases / "other")
+
+        for mutate in (stale_state, foreign_current):
+            def steps(executor: str, mutate: Callable[[], None] = mutate) -> dict[str, Any]:
+                self.run_tool(executor, "zig")
+                mutate()
+                return self.run_tool(executor, "zig")
+
+            outcome = self.parity(steps)
+            self.assertEqual(outcome["stdout"], [f"✓ Installed {self.home('.local/bin/zig')} ({TAG})"])
+            self.assertEqual(os.readlink(self.home(".local/share/zig/current")), str(releases / f"{TAG}-{self.triple}"))
+
+    def test_zig_reinstall_over_current_links_writes_a_fresh_receipt_like_python(self):
+        self.zig()
+        release_dir = self.home(f".local/share/zig/releases/{TAG}-{self.triple}")
+        receipt = self.home(f".local/share/zig/releases/.{TAG}-{self.triple}.json")
+
+        def steps(executor: str) -> dict[str, Any]:
+            self.run_tool(executor, "zig")
+            shutil.rmtree(release_dir)
+            receipt.unlink()
+            return self.run_tool(executor, "zig")
+
+        outcome = self.parity(steps)
+        self.assertEqual(outcome["stdout"][-1], f"✓ Installed {self.home('.local/bin/zig')} ({TAG})")
+        self.assertTrue(receipt.exists())
+
     def test_zig_state_record_matches_python_metadata(self):
         identity = self.zig_identity()
         identity["llvm"]["release_tag"] = "llvm-tag"
-        identity["upstream"]["revision"] = 'résumé "q" \\ ☃ \U0001f600 \t'
+        identity["upstream"]["revision"] = 'résumé "q" \\ ☃ \U0001f600 \U00010400 \U0010fffe \t'
         self.zig(self.zig_members(identity=identity))
         outcome = self.single("zig", 0)
         state = json.loads(self.home(".local/state/dl/zig").read_text())
@@ -320,9 +358,72 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             release_dir.rename(moved)
             release_dir.symlink_to(moved)
 
+        def edit_entry(path: Path, change: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+            def mutate() -> None:
+                document = json.loads(manifest.read_text())
+                change(document["entries"][str(path)])
+                manifest.write_text(json.dumps(document))
+
+            return mutate
+
+        def forget_bundle_proof():
+            document = json.loads(manifest.read_text())
+            del document["entries"][str(release_dir)]
+            manifest.write_text(json.dumps(document))
+
+        def receipt_with(change: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+            def mutate() -> None:
+                document = json.loads(receipt.read_text())
+                change(document)
+                receipt.write_text(json.dumps(document))
+                drop_manifest()
+
+            return mutate
+
+        def unproved_symlinked_receipt():
+            receipt_symlink()
+            drop_manifest()
+
+        def unproved_symlinked_release():
+            release_symlink()
+            drop_manifest()
+
+        def release_file_with(change: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+            def mutate() -> None:
+                shutil.rmtree(release_dir)
+                release_dir.write_text("not a directory")
+                receipt_with(change)()
+
+            return mutate
+
+        def release_symlink_with_null_fingerprint():
+            release_symlink()
+            receipt_with(lambda document: set_key(document, "fingerprint", None))()
+
+        def set_key(document: dict[str, Any], key: str, value: Any) -> None:
+            document[key] = value
+
+        def drop_key(document: dict[str, Any], key: str) -> None:
+            del document[key]
+
         cases = (("forget", forget_receipt_proof, 1), ("corrupt", corrupt_manifest, 1), ("drop", drop_manifest, 0),
                  ("digest", wrong_receipt_digest, 1), ("receipt", broken_receipt, 1), ("link", receipt_symlink, 1),
-                 ("release", release_symlink, 1))
+                 ("release", release_symlink, 1), ("forget-bundle", forget_bundle_proof, 1),
+                 ("bundle-kind", edit_entry(release_dir, lambda entry: set_key(entry, "kind", "F")), 1),
+                 ("bundle-digest", edit_entry(release_dir, lambda entry: set_key(entry, "fingerprint", "0" * 64)), 1),
+                 ("receipt-kind", edit_entry(receipt, lambda entry: set_key(entry, "kind", "D")), 1),
+                 ("receipt-digest", edit_entry(receipt, lambda entry: set_key(entry, "fingerprint", "0" * 64)), 1),
+                 ("unproved-digest", receipt_with(lambda document: set_key(document, "sha256", "0" * 64)), 1),
+                 ("unproved-fingerprint", receipt_with(lambda document: set_key(document, "fingerprint", "0" * 64)), 1),
+                 ("unproved-empty", receipt_with(lambda document: set_key(document, "fingerprint", "")), 1),
+                 ("unproved-no-digest", receipt_with(lambda document: drop_key(document, "sha256")), 1),
+                 ("unproved-no-fingerprint", receipt_with(lambda document: drop_key(document, "fingerprint")), 1),
+                 ("unproved-link", unproved_symlinked_receipt, 1), ("unproved-release", unproved_symlinked_release, 1),
+                 ("unproved-number", receipt_with(lambda document: set_key(document, "fingerprint", 7)), 1),
+                 ("null-fingerprint-file", release_file_with(lambda document: set_key(document, "fingerprint", None)), 1),
+                 ("absent-fingerprint-file", release_file_with(lambda document: drop_key(document, "fingerprint")), 1),
+                 ("number-fingerprint-file", release_file_with(lambda document: set_key(document, "fingerprint", 7)), 1),
+                 ("null-fingerprint-link", release_symlink_with_null_fingerprint, 1))
         for label, mutate, status in cases:
             def steps(executor: str, mutate: Callable[[], None] = mutate, status: int = status) -> dict[str, Any]:
                 self.run_tool(executor, "zig")
@@ -331,7 +432,9 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
                 return self.run_tool(executor, "zig", status)
 
             outcome = self.parity(steps)
-            if status:
+            if label == "null-fingerprint-file":
+                self.assertTrue(self.detail(outcome).endswith("skipped: invalid identity.json"), self.detail(outcome))
+            elif status:
                 self.assertIn("is not a verified cached release", self.detail(outcome), label)
             else:
                 self.assertEqual(outcome["report"][0]["state"], "applied", label)
@@ -530,6 +633,9 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         def two_tops() -> None:
             self.zig([entry(f"{top}/x", b"1"), entry("zig-other/y", b"2")])
 
+        def empty_archive() -> None:
+            self.zig([])
+
         def top_with_trailing_directory() -> None:
             self.zig(self.zig_members(extra=[entry(f"{top}/empty", kind="dir", mode=0o755)]))
 
@@ -559,6 +665,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             (hardlink_missing, 1, "archive could not be extracted"),
             (top_is_file, 1, "archive could not be extracted"),
             (two_tops, 1, "archive contains an invalid path"),
+            (empty_archive, 1, "archive could not be extracted"),
             (top_with_trailing_directory, 0, ""),
         )
         for prepare, status, reason in cases:
@@ -623,6 +730,16 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             (home / ".local/share/zig/releases").mkdir(parents=True, exist_ok=True)
             (home / ".local/share/zig/current").symlink_to(home / ".local/share/zig/releases/x")
 
+        def launcher_elsewhere():
+            (home / ".local/bin").mkdir(parents=True, exist_ok=True)
+            (home / ".local/bin/zig").symlink_to(home / "elsewhere")
+            (home / ".local/state/dl").mkdir(parents=True, exist_ok=True)
+            (home / ".local/state/dl/zig").write_text("x\n")
+
+        def unrecorded_launcher():
+            (home / ".local/bin").mkdir(parents=True, exist_ok=True)
+            (home / ".local/bin/zig").symlink_to(home / ".local/share/zig/current/bin/zig")
+
         def stray_receipt():
             (home / ".local/share/zig/releases").mkdir(parents=True, exist_ok=True)
             (home / f".local/share/zig/releases/.{TAG}-{self.triple}.json").write_text("{}")
@@ -633,6 +750,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
 
         cases = ((state_link, "is not a managed state file"), (zig_home_file, "is not a managed directory"),
                  (releases_link, "is not a managed directory"), (foreign_launcher, "is not a managed launcher"),
+                 (launcher_elsewhere, "is not a managed launcher"), (unrecorded_launcher, "is not a managed launcher"),
                  (foreign_current, "is not a managed release link"), (relative_current, "is not a managed release link"),
                  (unrecorded_current, "is not a managed release link"), (stray_receipt, "already exists"),
                  (pre_existing_release, "is not a verified cached release"))
@@ -655,6 +773,8 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         cases = (
             (edit(lambda entry: entry["assets"].clear()), "tools.lock.json has no zig asset"),
             (edit(lambda entry: entry.pop("tag")), "tools.lock.json has no zig asset"),
+            (edit(lambda entry: entry.update(tag="")), "tools.lock.json has no zig asset"),
+            (edit(lambda entry: asset(entry).update(name="")), "tools.lock.json has no zig asset"),
             (edit(lambda entry: asset(entry).update(size=0)), "tools.lock.json has no zig asset"),
             (edit(lambda entry: asset(entry).update(size=True)), "tools.lock.json has no zig asset"),
             (edit(lambda entry: asset(entry).update(sha256="")), "tools.lock.json has no zig asset"),
@@ -719,6 +839,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             (lambda: self.put(feed, atom("laputa-systems/node-build", [])), "no release found"),
             (lambda: self.put(feed, b"<feed></feed>"), "no release found"),
             (lambda: (self.node(), self.refuse(feed)), "no release found"),
+            (lambda: (self.node(), self.refuse(feed), self.home(".local/bin/node-build").mkdir(parents=True)), "no release found"),
             (lambda: (self.node(), self.put(feed, atom("laputa-systems/node-build", ["v1", "latest"]))), "no release found"),
             (unlisted, "no release found"),
             (short, "has no"),
@@ -728,6 +849,17 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             self.publish()
             outcome = self.single("node-build", 1, prepare=prepare)
             self.assertIn(reason, self.detail(outcome))
+
+    def test_node_build_tries_only_five_candidates_like_python(self):
+        self.require_triple("aarch64-apple-darwin", "x86_64-unknown-linux-musl")
+        self.node(tag=OTHER_TAG)
+        crowd = [f"release-{index}" + "0" * 39 for index in range(5)]
+        self.put("https://github.com/laputa-systems/node-build/releases.atom", atom("laputa-systems/node-build", [OTHER_TAG, *crowd]))
+        outcome = self.single("node-build", 1)
+        self.assertIn("no release found", self.detail(outcome))
+        self.put("https://github.com/laputa-systems/node-build/releases.atom", atom("laputa-systems/node-build", [OTHER_TAG, *crowd[1:]]))
+        outcome = self.single("node-build", 0)
+        self.assertEqual(outcome["report"][0]["state"], "applied")
 
     def test_node_build_keeps_an_installed_launcher_when_unchecked_like_python(self):
         self.require_triple("aarch64-apple-darwin", "x86_64-unknown-linux-musl")
@@ -824,10 +956,16 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             repeat = self.run_tool(executor, "uv")
             self.home(".local/bin/uvx").unlink()
             reinstalled = self.run_tool(executor, "uv")
-            return [fresh, repeat, reinstalled]
+            self.home(".local/bin/uv").unlink()
+            restored = self.run_tool(executor, "uv")
+            self.home(".local/state/dl/uvx").write_text("stale\n")
+            refreshed = self.run_tool(executor, "uv")
+            return [fresh, repeat, reinstalled, restored, refreshed]
 
-        fresh, repeat, reinstalled = self.parity(steps)
-        self.assertEqual([item["report"][0]["state"] for item in (fresh, repeat, reinstalled)], ["applied"] * 3)
+        fresh, repeat, reinstalled, restored, refreshed = self.parity(steps)
+        self.assertEqual([item["report"][0]["state"] for item in (fresh, repeat, reinstalled, restored, refreshed)], ["applied"] * 5)
+        self.assertEqual(restored["stdout"][0], f"↓ Downloading uv-{self.uv_target()}.tar.gz ...")
+        self.assertEqual(refreshed["stdout"][0], f"↓ Downloading uv-{self.uv_target()}.tar.gz ...")
         self.assertEqual(repeat["stdout"], ["· uv is current (0.9.0)"])
         self.assertEqual(reinstalled["stdout"][0], f"↓ Downloading uv-{self.uv_target()}.tar.gz ...")
         self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"abc123"\n')
@@ -879,20 +1017,30 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.node([entry("node/bin/node", NODE.replace(b"#!/bin/sh\n", recorder, 1), 0o755)])
         managed = self.root / "home/.local/share/nodejs/current/bin"
 
-        def prepare() -> None:
-            managed.mkdir(parents=True)
-            (managed / "node").write_text("#!/bin/sh\nexit 0\n")
-            (managed / "node").chmod(0o755)
-            seen.unlink(missing_ok=True)
+        def prepare(mode: int = 0o755) -> Callable[[], None]:
+            def stage() -> None:
+                managed.mkdir(parents=True)
+                (managed / "node").write_text("#!/bin/sh\nexit 0\n")
+                (managed / "node").chmod(mode)
+                seen.unlink(missing_ok=True)
+            return stage
 
         def steps(executor: str) -> list[Any]:
             outcomes = [self.run_tool(executor, "zig"), self.run_tool(executor, "node-build")]
             paths = seen.read_text().splitlines()
             return [outcomes, paths]
 
-        _, paths = self.parity(steps, prepare=prepare)
+        _, paths = self.parity(steps, prepare=prepare())
         self.assertEqual(len(paths), 4)
         self.assertTrue(all(path.startswith(f"{managed}:") for path in paths))
+        _, inert = self.parity(steps, prepare=prepare(0o644))
+        self.assertEqual(len(inert), 4)
+        self.assertFalse(any(str(managed) in path for path in inert))
+
+    def test_uv_record_is_the_stripped_etag_like_python(self):
+        self.uv(etag='  "padded"  ')
+        self.single("uv", 0)
+        self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"padded"\n')
 
     def test_uv_keeps_an_installed_launcher_when_unchecked_like_python(self):
         def steps(executor: str) -> list[Any]:
