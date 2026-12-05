@@ -479,6 +479,17 @@ sys.exit(1)
         with self.assertRaises(SkipInstall):
             inst.install_release("nope")
 
+    def test_macos_only_tools_are_skipped_on_linux_without_a_glibc_fallback(self):
+        for tool, repo in (("mactop", "mactop"), ("view", "view"), ("bylaws", "swift-bylaws")):
+            with self.subTest(tool=tool):
+                url = f"https://github.com/joshuarli/{repo}/releases/download/v1/{tool}-x86_64-unknown-linux-gnu.tar.xz"
+                routes = {f"https://github.com/joshuarli/{repo}/releases.atom": atom([("2024-01-01", "v1")]),
+                          url: (b"archive", {"ETag": "etag-1"})}
+                inst = self.make(routes)
+                with self.assertRaisesRegex(SkipInstall, "no linux musl release is published"):
+                    inst.install_release(tool)
+                self.assertFalse(self.dest_path(tool).exists())
+
     def test_release_missing_asset_keeps_installed_and_skips_uninstalled(self):
         routes = {"https://github.com/laputa-systems/srv/releases.atom": atom([("2024-01-01", "release-1")])}
         inst = self.make(routes, os_name="darwin", arch="aarch64")
