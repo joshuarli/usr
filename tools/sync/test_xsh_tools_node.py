@@ -69,7 +69,7 @@ install)
       @deepseek-ai/dsh) bin=dsh ;;
       @deepseek-harness-tui/dsh-tui) bin=dsh-tui; [ ! -f "$fixtures/cordis.patch.yml" ] || cp "$fixtures/cordis.patch.yml" "$dir/cordis.patch.yml" ;;
     esac
-    [ -f "$fixtures/no-bin" ] || ln -sf "../lib/node_modules/$name/bin/run" "$prefix/bin/$bin"
+    [ -f "$fixtures/no-bin" ] || [ -f "$fixtures/no-bin-$bin" ] || ln -sf "../lib/node_modules/$name/bin/run" "$prefix/bin/$bin"
   done
   ;;
 uninstall)
@@ -329,6 +329,19 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             nodejs.mkdir(parents=True)
             (nodejs / "stray").write_text("x")
 
+        def file_root():
+            self.node_archive()
+            nodejs.parent.mkdir(parents=True, exist_ok=True)
+            nodejs.write_text("x")
+
+        def symlinked_release():
+            self.node_archive()
+            directory = self.node_home(new, npm="11.1.0", version=self.node_version, launchers=False)
+            moved = self.root / "elsewhere-release"
+            shutil.rmtree(moved, ignore_errors=True)
+            directory.rename(moved)
+            directory.symlink_to(moved)
+
         def outside(target):
             def prepare():
                 self.node_archive()
@@ -377,6 +390,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             (archive(replace={"bin/npm": f"{shell}echo broken\n".encode()}), "working bundled npm"),
             (archive(version="26.13.9"), "does not match the requested version"),
             (symlinked, "is a symlink"), (foreign_root, "already exists outside dl management"),
+            (file_root, "already exists outside dl management"), (symlinked_release, "already exists without a matching Node.js install"),
             (outside("/elsewhere"), "points outside its install directory"), (outside("../escape"), "points outside its install directory"),
             (foreign_launcher, "already exists outside dl management"), (unmanaged_launcher, "already exists outside dl management"),
             (mismatched_release, "already exists without a matching Node.js install"),
@@ -513,10 +527,15 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             self.offer({PNPM_API: listing})
         return archive
 
-    def legacy_pnpm(self, *, extra: bool = False) -> None:
+    def legacy_pnpm(self, *, extra: bool = False, linked: bool = False) -> None:
         home = self.root / "home"
         legacy = home / ".local/share/pnpm-npm"
-        (legacy / "lib/node_modules/pnpm").mkdir(parents=True)
+        if linked:
+            (legacy / "lib/node_modules").mkdir(parents=True)
+            (self.root / "linked-pnpm").mkdir(exist_ok=True)
+            (legacy / "lib/node_modules/pnpm").symlink_to(self.root / "linked-pnpm")
+        else:
+            (legacy / "lib/node_modules/pnpm").mkdir(parents=True)
         (legacy / "bin").mkdir()
         (legacy / "bin/pnpm").symlink_to("../lib/node_modules/pnpm/bin/pnpm.js")
         (home / ".local/bin/pnpm").symlink_to(legacy / "bin/pnpm")
@@ -543,6 +562,12 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         kept = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm(extra=True)))[0]
         self.assertIn("Warning: leaving <root>/home/.local/share/pnpm-npm; it holds files the npm install did not create", "\n".join(kept["stderr"]))
         self.assertIn(".local/share/pnpm-npm/stray", kept["tree"])
+
+    def test_legacy_layouts_reached_through_symlinks_match_python(self):
+        retired = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm(linked=True)))[0]
+        self.assertIn("pnpm-npm", json.dumps(retired["stdout"]) + json.dumps(sorted(retired["tree"])))
+        self.journey([(("agent-browser",), 0)], lambda: (self.browser(), self.legacy_browser(linked=True)))
+        self.journey([(("dsh",), 1)], lambda: (self.dsh_ready(), self.dsh_installed(), self.legacy_dsh(linked=True)))
 
     def test_pnpm_metadata_from_the_environment_matches_python(self):
         self.pnpm(serve_metadata=False)
@@ -682,6 +707,9 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             (foreign_file, "already exists outside dl management"), (foreign_link, "already exists outside dl management"),
             (stray_root, "already exists without dl install records"), (symlinked_root, "already exists without dl install records"),
             (file_root, "already exists without dl install records"),
+            (with_records(symlinked_root), "already exists without dl install records"),
+            (with_records(file_root), "already exists without dl install records"),
+            (serve(members={"pnpm": b"#!/bin/sh\necho 10.1.0\nexit 4\n"}), "does not report version 10.1.0"),
             (with_records(releases_file), "is not a directory"), (with_records(releases_link), "is not a directory"),
             (with_records(release_dir_exists), "already exists; refusing to overwrite it"),
         )
@@ -751,10 +779,15 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                     f"https://registry.npmjs.org/agent-browser/{number}": self.root / "release/browser-package.json", url: tarball})
         return binary
 
-    def legacy_browser(self, *, extra: bool = False) -> None:
+    def legacy_browser(self, *, extra: bool = False, linked: bool = False) -> None:
         home = self.root / "home"
         legacy = home / ".local/share/agent-browser"
-        (legacy / "lib/node_modules").mkdir(parents=True)
+        if linked:
+            (legacy / "lib").mkdir(parents=True)
+            (self.root / "linked-modules").mkdir(exist_ok=True)
+            (legacy / "lib/node_modules").symlink_to(self.root / "linked-modules")
+        else:
+            (legacy / "lib/node_modules").mkdir(parents=True)
         (legacy / "bin").mkdir()
         (home / ".local/bin/agent-browser").symlink_to(legacy / "bin/agent-browser")
         (home / ".local/state/dl").mkdir(parents=True, exist_ok=True)
@@ -921,6 +954,9 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             (serve(tgz=self.skills_tgz(extra=tuple((f"package/skills/many/{index}", "file", b"") for index in range(500)))), "skill bundle is invalid"),
             (serve(tgz=self.skills_tgz(extra=tuple((f"package/skills/bulk/{index}", "file", b"x" * 2097152) for index in range(8)))), "skill bundle is invalid"),
             (serve(tgz=self.skills_tgz(extra=(("package/skills/short", "file", b"x"), ("package/skills", "file", b"")))), "skill bundle is invalid"),
+            (serve(script="#!/bin/sh\ncase \"$1\" in --version) echo 'agent-browser 0.50.0'; exit 3 ;; esac\n"), f"{asset} does not report version {number}"),
+            (serve(script="#!/bin/sh\ncase \"$1\" in --version) echo 'agent-browser 0.50.0' ;; skills) echo \"name: $3\"; exit 5 ;; esac\n"),
+             "does not load core from its bundle"),
             (serve(script="#!/bin/sh\ncase \"$1\" in --version) echo 'agent-browser 0.50.0' ;; esac\n"), "does not load core from its bundle"),
             (serve(script=("#!/bin/sh\ncase \"$1\" in --version) echo 'agent-browser 0.50.0' ;; skills) "
                            "[ \"$3\" = webmcp-gen ] || echo \"name: $3\" ;; esac\n")), "does not load webmcp-gen from its bundle"),
@@ -988,10 +1024,15 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         (home / ".local/state/dl/dsh-tui").write_text("2.0.0\n")
         return root
 
-    def legacy_dsh(self, *, link: str | None = "../lib/node_modules/@deepseek-ai/dsh/lib/bin.js", file: bool = False) -> None:
+    def legacy_dsh(self, *, link: str | None = "../lib/node_modules/@deepseek-ai/dsh/lib/bin.js", file: bool = False, linked: bool = False) -> None:
         home = self.root / "home"
         package = home / ".local/lib/node_modules/@deepseek-ai/dsh"
-        (package / "lib").mkdir(parents=True)
+        if linked:
+            (self.root / "linked-dsh/lib").mkdir(parents=True, exist_ok=True)
+            package.parent.mkdir(parents=True)
+            package.symlink_to(self.root / "linked-dsh")
+        else:
+            (package / "lib").mkdir(parents=True)
         (package / "lib/bin.js").write_text("legacy\n")
         (home / ".local/bin").mkdir(parents=True, exist_ok=True)
         if file:
@@ -1097,6 +1138,10 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             self.legacy_dsh()
             self.flag("fail-uninstall")
 
+        def missing_dsh_record():
+            installed()()
+            (self.root / "home/.local/state/dl/dsh").unlink()
+
         def duplicated_row():
             installed(patch=PATCH + STALE_ROW)()
 
@@ -1115,6 +1160,8 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             (ready(dsh="v1.0.0"), "no npm release found"), (ready(tui=None), "no dsh-tui release found"),
             (ready(tui="x.y.z"), "no dsh-tui release found"), (pnpm_missing, "pnpm is required by dsh-tui"),
             (flagged("fail-install"), "npm install failed"), (flagged("no-bin"), "npm packages did not install the dsh and dsh-tui commands"),
+            (flagged("no-bin-dsh"), "npm packages did not install the dsh and dsh-tui commands"),
+            (flagged("no-bin-dsh-tui"), "npm packages did not install the dsh and dsh-tui commands"), (missing_dsh_record, "already exists without dl install records"),
             (ready(patch=None), patch_missing), (stray_root, "already exists without dl install records"),
             (symlinked_root, "already exists without dl install records"), (half_recorded_root, "already exists without dl install records"),
             (installed(patch=None), patch_missing), (installed(patch_link=True), patch_missing), (patch_directory, patch_missing),
@@ -1125,7 +1172,8 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             self.assertIn(cannot, json.dumps(outcome["report"]) + "\n".join(outcome["stderr"]))
         for prepare, detail in cases:
             with self.subTest(detail=detail, case=getattr(prepare, "__name__", "ready")):
-                self.unflag("fail-install"), self.unflag("no-bin"), self.unflag("fail-uninstall")
+                for flag in ("fail-install", "no-bin", "no-bin-dsh", "no-bin-dsh-tui", "fail-uninstall"):
+                    self.unflag(flag)
                 outcome = self.refusal(("dsh",), prepare, detail)
                 self.assertEqual(outcome["report"][-1]["state"], "failed")
 

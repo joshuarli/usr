@@ -271,7 +271,7 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     let release_candidate = Path(resolved).basename()
     let previous_dir = fp"{root}/{release_candidate}"
     let parts = regex.compile(f"^([0-9]+\\.[0-9]+\\.[0-9]+)-npm([0-9]+\\.[0-9]+\\.[0-9]+)-{target}$")?.captures(release_candidate)
-    if Path(resolved).parent().display() == root_text and parts.len() > 2 and !(previous_dir.is_symlink() ?? false) and (previous_dir.is_dir() ?? false) {
+    if Path(resolved).parent().display() == root_text and parts.len() > 2 and !(previous_dir.is_symlink() ?? false) and sync_locked.followed_dir(previous_dir) {
       previous_node = parts[1]
       previous_npm = parts[2]
       previous_release = release_candidate
@@ -289,7 +289,7 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
       healed = true
     }
   } else if sync_locked.lexists(root) {
-    if (root.is_symlink() ?? false) or !(root.is_dir() ?? false) or (fs.children(root)? |> collect()).len() > 0 {
+    if (root.is_symlink() ?? false) or !sync_locked.followed_dir(root) or (fs.children(root)? |> collect()).len() > 0 {
       return Err(sync_locked.skip(site, "nodejs", f"{root} already exists outside dl management"))
     }
   }
@@ -375,7 +375,7 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
   let release_dir = fp"{root}/{release_name}"
   if sync_locked.lexists(release_dir) {
     let matches = node_release_matches(search, release_dir, version, latest)?
-    if (release_dir.is_symlink() ?? false) or !(release_dir.is_dir() ?? false) or !matches {
+    if (release_dir.is_symlink() ?? false) or !sync_locked.followed_dir(release_dir) or !matches {
       return Err(sync_locked.skip(site, "nodejs", f"{release_dir} already exists without a matching Node.js install"))
     }
     staged.remove()?
@@ -422,7 +422,7 @@ proc npm_tool(site: sync_locked.Site, tool: Str, root: Path, package: Str, bin_n
     }
   }
   if sync_locked.lexists(root) {
-    if (root.is_symlink() ?? false) or !(root.is_dir() ?? false) or !sync_locked.followed_file(state) {
+    if (root.is_symlink() ?? false) or !sync_locked.followed_dir(root) or !sync_locked.followed_file(state) {
       return Err(sync_locked.skip(site, tool, f"{root} already exists without dl install records"))
     }
   }
@@ -435,7 +435,7 @@ proc npm_tool(site: sync_locked.Site, tool: Str, root: Path, package: Str, bin_n
   root.parent().mkdir(parents: true)?
   var prefix = root
   var staged: Path? = null
-  if !(root.is_dir() ?? false) {
+  if !sync_locked.followed_dir(root) {
     let made = make_stage(root.parent(), f"{root.basename()}.")?
     staged = made
     prefix = made
@@ -589,7 +589,7 @@ pure pnpm_asset(site: sync_locked.Site) -> Str {
 
 proc remove_npm_pnpm(site: sync_locked.Site) -> Result[List[Path], Error] {
   let root = fp"{site.data}/pnpm-npm"
-  if (root.is_symlink() ?? false) or !(root.is_dir() ?? false) or !(fp"{root}/lib/node_modules/pnpm".is_dir() ?? false) { return Ok([]) }
+  if (root.is_symlink() ?? false) or !sync_locked.followed_dir(root) or !sync_locked.followed_dir(fp"{root}/lib/node_modules/pnpm") { return Ok([]) }
   if [name for name in children_named(root)? if name not in ["bin", "lib", "etc"]].len() > 0 {
     sync_locked.warn(site, f"Warning: leaving {root}; it holds files the npm install did not create")
     return Ok([])
@@ -653,10 +653,10 @@ proc install_pnpm(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
       return Err(sync_locked.skip(site, "pnpm", f"{launcher} already exists outside dl management"))
     }
   }
-  if (root.is_symlink() ?? false) or ((root.exists() ?? false) and (!(root.is_dir() ?? false) or !sync_locked.followed_file(state))) {
+  if (root.is_symlink() ?? false) or ((root.exists() ?? false) and (!sync_locked.followed_dir(root) or !sync_locked.followed_file(state))) {
     return Err(sync_locked.skip(site, "pnpm", f"{root} already exists without dl install records"))
   }
-  if (releases.is_symlink() ?? false) or ((releases.exists() ?? false) and !(releases.is_dir() ?? false)) {
+  if (releases.is_symlink() ?? false) or ((releases.exists() ?? false) and !sync_locked.followed_dir(releases)) {
     return Err(sync_locked.skip(site, "pnpm", f"{releases} is not a directory"))
   }
   if sync_locked.lexists(release_dir) {
@@ -800,7 +800,7 @@ proc skill_digest(text: Str, version: Str, url: Str) -> Result[Bytes?, Error] {
 
 proc remove_npm_agent_browser(site: sync_locked.Site) -> Result[Unit, Error] {
   let root = fp"{site.data}/agent-browser"
-  if (root.is_symlink() ?? false) or !(root.is_dir() ?? false) or !(fp"{root}/lib/node_modules".is_dir() ?? false) { return Ok() }
+  if (root.is_symlink() ?? false) or !sync_locked.followed_dir(root) or !sync_locked.followed_dir(fp"{root}/lib/node_modules") { return Ok() }
   if [name for name in children_named(root)? if name not in ["bin", "lib", "etc"]].len() > 0 {
     sync_locked.warn(site, f"Warning: leaving {root}; it holds files the npm install did not create")
     return Ok()
@@ -847,7 +847,7 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
       return Err(sync_locked.skip(site, "agent-browser", f"{launcher} is not a managed file"))
     }
   }
-  if (home.is_symlink() ?? false) or ((home.exists() ?? false) and (!(home.is_dir() ?? false) or !sync_locked.followed_file(state_file))) {
+  if (home.is_symlink() ?? false) or ((home.exists() ?? false) and (!sync_locked.followed_dir(home) or !sync_locked.followed_file(state_file))) {
     return Err(sync_locked.skip(site, "agent-browser", f"{home} already exists outside dl management"))
   }
   if (current.exists() ?? false) and !(current.is_symlink() ?? false) {
@@ -882,7 +882,7 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
     return Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), sync_locked.owned("F", current), sync_locked.owned("F", state_file),
                                           sync_locked.owned("D", release_dir)], removed: [], changed: false))
   }
-  if (releases.is_symlink() ?? false) or ((releases.exists() ?? false) and !(releases.is_dir() ?? false)) {
+  if (releases.is_symlink() ?? false) or ((releases.exists() ?? false) and !sync_locked.followed_dir(releases)) {
     return Err(sync_locked.skip(site, "agent-browser", f"{releases} is not a directory"))
   }
   if sync_locked.lexists(release_dir) {
@@ -981,7 +981,7 @@ proc repair_dsh_tui_patch(site: sync_locked.Site) -> Result[Bool, Error] {
 proc remove_legacy_dsh(site: sync_locked.Site, search: Str) -> Result[Unit, Error] {
   let package = fp"{site.home}/.local/lib/node_modules/@deepseek-ai/dsh"
   let legacy_bin = fp"{site.home}/.local/bin/dsh"
-  return Ok() when !(package.is_dir() ?? false)
+  return Ok() when !sync_locked.followed_dir(package)
   let keeping = f"Keeping existing dsh launcher at {legacy_bin}; leaving the previous npm package installed"
   if legacy_bin.is_symlink() ?? false {
     if sync_locked.link_text(legacy_bin) not in ["../lib/node_modules/@deepseek-ai/dsh/lib/bin.js", fp"{package}/lib/bin.js".display()] {

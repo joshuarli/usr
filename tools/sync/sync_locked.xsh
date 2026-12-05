@@ -222,6 +222,14 @@ export pure owned(kind: Str, location: Path) -> sync_ownership.Owned {
   sync_ownership.Owned(kind: kind, path: location)
 }
 
+## Whether a path names a directory after following symlinks, as Python's `Path.is_dir` does.
+export proc followed_dir(location: Path) -> Bool {
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(stat) => stat.kind == "dir"
+    Err(_) => false
+  }
+}
+
 ## Whether a path is a regular file after following symlinks.
 export proc followed_file(location: Path) -> Bool {
   match fs.stat(location, follow_symlinks: true) {
