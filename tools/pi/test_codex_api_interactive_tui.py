@@ -44,6 +44,12 @@ import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 await import(dispatcherUrl);
 let requests = 0;
+// Undici links a derived Request's abort signal to its source through a weak
+// reference. Hold the pending request so garbage collection cannot drop the
+// only path from Pi's abort to this held response; collecting on SIGINT makes
+// a dropped link fail every run instead of intermittently.
+const inflight = new Set();
+if (process.env.FIXTURE_INTERRUPT === "1") process.on("SIGINT", () => globalThis.gc());
 const record = (type, data = {}) => appendFileSync(process.env.FIXTURE_TRACE,
     JSON.stringify({ type, requests, ...data }) + "\n");
 globalThis.fetch = async (input, init) => {
@@ -59,6 +65,7 @@ globalThis.fetch = async (input, init) => {
     requests++;
     if (process.env.FIXTURE_INTERRUPT === "1") {
         return new Promise((_resolve, reject) => {
+            inflight.add(request);
             request.signal.addEventListener("abort", () => reject(request.signal.reason), { once: true });
             record("request");
             if (request.signal.aborted) reject(request.signal.reason);
@@ -166,7 +173,7 @@ EnvHttpProxyAgent.prototype.dispatch = function (options, handler) {
         env = {"HOME": str(root / "home"), "PATH": os.environ.get("PATH", ""),
                "TERM": "xterm-256color", "PI_CODEX_API_KEY_FD": str(key_read),
                "FIXTURE_TRACE": str(trace), "TMPDIR": str(root), "FIXTURE_INTERRUPT": str(int(interrupt))}
-        process = subprocess.Popen([node, "--import", str(fixture),
+        process = subprocess.Popen([node, "--expose-gc", "--import", str(fixture),
                                     str(source / "tools/pi/codex-api-interactive.mjs"),
                                     str(runtime), str(root / "profile"), str(root / "sessions"), "{}"],
                                    cwd=root / "workspace", env=env, stdin=slave,
