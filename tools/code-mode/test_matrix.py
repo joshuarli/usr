@@ -1,0 +1,87 @@
+import copy
+import importlib.util
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("matrix", HERE / "matrix.py")
+assert spec is not None and spec.loader is not None
+matrix = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(matrix)
+
+WS = "/w"
+
+
+def hook(event, tool, path=None, command=None, ident="repl_x"):
+    return {"event": event, "tool": tool, "id": ident, "path": f"{WS}/{path}" if path else None, "command": command}
+
+
+def run():
+    hooks = [hook("PreToolUse", "REPL", ident="toolu_outer"), hook("PreToolUse", "Read", "index.txt")]
+    hooks += [hook("PreToolUse", "Read", path) for path in matrix.NUMBERS]
+    hooks += [hook("PreToolUse", "Write", "result.txt"), hook("PreToolUse", "Bash", command="sh check.sh")]
+    hooks += [hook("PreToolUse", "Edit", "slots.txt") for _ in range(matrix.SLOTS)]
+    hooks += [hook("PostToolUse", "Edit", "slots.txt") for _ in range(matrix.SLOTS)]
+    hooks += [hook("PreToolUse", "Read", "missing.txt"), hook("PostToolUse", "REPL", ident="toolu_outer")]
+    reply = matrix.MARKER + ' {"check_exit": 0, "check_output": "sum-ok", "missing_error": "File does not exist"}'
+    transcript = [{"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}}]
+    files = {"result.txt": str(sum(matrix.NUMBERS.values())), "slots.txt": "".join(f"slot{i}=done\n" for i in range(matrix.SLOTS))}
+    return hooks, transcript, files
+
+
+class VerdictTests(unittest.TestCase):
+    def test_passing_run(self):
+        self.assertEqual(matrix.verdict(*run(), WS), [])
+        self.assertTrue(matrix.overlapped(run()[0]))
+
+    def test_mutants_are_rejected(self):
+        def mutate(change):
+            hooks, transcript, files = copy.deepcopy(run())
+            change(hooks, transcript, files)
+            return matrix.verdict(hooks, transcript, files, WS)
+
+        def reply(t, text):
+            t[0]["message"]["content"][0]["text"] = matrix.MARKER + " " + text
+
+        def move(h, tool, key, to):
+            item = next(x for x in h if x["tool"] == tool and key in str(x.get("path") or x.get("command")))
+            h.remove(item)
+            h.insert(to, item)
+
+        cases = {
+            "dynamic path skipped": (lambda h, t, f: h.remove(next(x for x in h if str(x["path"]).endswith("n2.txt"))),
+                                     "src/deep/n2.txt, named only in index.txt, was not read"),
+            "check before write": (lambda h, t, f: move(h, "Bash", "check.sh", 2), "check.sh started before result.txt was written"),
+            "write before reads": (lambda h, t, f: move(h, "Write", "result.txt", 2), "result.txt was written before every input was read"),
+            "wrong sum": (lambda h, t, f: f.update({"result.txt": "41"}), "result.txt holds '41', not the sum"),
+            "lost concurrent edit": (lambda h, t, f: f.update({"slots.txt": f["slots.txt"].replace("slot3=done", "slot3=todo")}),
+                                     "a concurrent edit to slots.txt was lost or duplicated"),
+            "edits merged into one": (lambda h, t, f: [h.remove(x) for x in [x for x in h if x["tool"] == "Edit" and x["event"] == "PreToolUse"][1:]],
+                                      f"expected {matrix.SLOTS} edit calls on slots.txt, saw 1"),
+            "swallowed failure": (lambda h, t, f: reply(t, '{"check_exit": 0, "check_output": "sum-ok", "missing_error": null}'),
+                                  "the failing read did not reach the script as an error"),
+            "check failed": (lambda h, t, f: reply(t, '{"check_exit": 1, "check_output": "sum-wrong", "missing_error": "x"}'),
+                             "the script did not see check.sh pass"),
+            "call outside a script": (lambda h, t, f: h.append(hook("PreToolUse", "Read", "a.txt", ident="toolu_r")), "1 tool calls ran outside a script"),
+        }
+        for label, (change, expected) in cases.items():
+            with self.subTest(label):
+                self.assertIn(expected, mutate(change))
+
+    def test_serialized_edits_are_not_overlapped(self):
+        hooks = [hook(event, "Edit", "slots.txt") for _ in range(matrix.SLOTS) for event in ("PreToolUse", "PostToolUse")]
+        self.assertFalse(matrix.overlapped(hooks))
+
+    def test_seed_and_check_agree(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / ".work/tmp") as root:
+            matrix.seed(Path(root))
+            (Path(root) / "result.txt").write_text(str(sum(matrix.NUMBERS.values())))
+            self.assertEqual(subprocess.run(["sh", "check.sh"], cwd=root, capture_output=True, text=True).stdout, "sum-ok\n")
+            (Path(root) / "result.txt").write_text("0")
+            self.assertEqual(subprocess.run(["sh", "check.sh"], cwd=root, capture_output=True).returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

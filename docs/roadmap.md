@@ -17,7 +17,7 @@ This is the single plan for this repository: all current and future work, and th
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
 - **XSH sync executor:** XS-1 done. XS-2 in progress: `list`, `launchers` and the `tools` graph run without Python with all nine locked layouts and usr-hook. Next are zig and nodejs, then the remaining default tools; see its [state](#campaign-xsh-sync-executor).
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
-- **Next:** finish the CM-1 matrix (dependent sequences, same-file writes, dynamic paths); the journey, lifecycle and offline suites pass. PCM-2 and PCM-3 passed offline (`check --pi`); PCM-4's live arms need a spend authorization. Use `TMPDIR=$PWD/.work/tmp`. Do not sync a real home.
+- **Next:** CM-1 is done (journey, lifecycle and matrix runs pass live). PCM-2 and PCM-3 passed offline (`check --pi`); PCM-4's live arms need a spend authorization. Use `TMPDIR=$PWD/.work/tmp`. Do not sync a real home.
 
 ## Charter
 
@@ -39,7 +39,7 @@ TFP-0/1 are serial foundation slices. TFP-2/3/4 can proceed in parallel only in 
 
 
 10. **CM-0 (M)** — Code Mode version/capability probe, opt-in toggle and baseline fixture; after TFP-8 closeout (including explicitly parked host/provider gates). Parent owns `tools/code-mode/`, Claude launch/config, Makefile and toggle tests. Acceptance: `python3 -I tools/code-mode/probe.py check --toggle`.
-11. **CM-1 (M)** — actual Claude interactive Code Mode lifecycle and policy qualification; after CM-0. Owns Claude-specific fixtures and adapters, hook compatibility and session reader tests. Acceptance: `python3 -I tools/code-mode/probe.py check --claude`.
+11. **CM-1 (M, done)** — actual Claude interactive Code Mode lifecycle and policy qualification; after CM-0. Owns Claude-specific fixtures and adapters, hook compatibility and session reader tests. Acceptance: `python3 -I tools/code-mode/probe.py check --claude`.
 12. **CM-2 (M)** — harness-neutral composable tool pilot, after CM-0. Owns selected tool schemas, adapters and tool-specific tests; parent integrates registration. Acceptance: `python3 -I tools/code-mode/probe.py check --tools`.
 13. **CM-3 (M)** — four-arm tool-calling shootout, after CM-1/2. Parent owns benchmark fixtures, evidence and workload oracle. Acceptance: `python3 -I tools/code-mode/probe.py bench --matrix`.
 14. **CM-4 (M)** — cross-harness compatibility and shared agent-first CLI guidance, after CM-2; can run beside CM-3 if disjoint. Acceptance: `python3 -I tools/code-mode/probe.py check --portable`, affected tool tests and `make skills-check`.
@@ -209,7 +209,12 @@ The owner's request authorizes committing this plan and setting immediate priori
   - **MCP denial:** a deny rule on `mcp__agent-mail__send` removes that tool from the script's `tools` object, so a call fails as "not a function". It fires no hook and sends no mail. The other agent-mail tools stay callable.
   - **Disk boundary:** a fixture `usr-hook` disk hook, reading a counter just below 16 GiB, posted exactly one notice, on a script call's `PostToolUse`. The notice claim then held for the rest of the session. A hook that shares the claim's state directory with a hook reading a healthy counter clears the claim, so it notices again. That is a test-setup hazard, not a host one: a real host has one counter. With the standards and mail evidence above, all three hooks fire at their existing boundaries on script calls.
   - **Offline suites (2026-12-05):** `probe.py check --claude`, `replay.py check --all` and `tools/session/tests/test_session.py` pass. The session suite now reads a sanitized slice of the lifecycle transcript. In that slice, an interrupted script's still-running call reads as an error inside a script, and a resumed turn's script completes.
-  - **Still open:** the rest of the CM-1 matrix not yet exercised live: dependent read, search, edit and test sequences; same-file writes from concurrent script calls; and dynamic paths.
+- **CM-1 matrix (2026-12-05, Claude Code 2.1.337, Opus 5.5, passed twice):** `tools/code-mode/matrix.py` covers the rest of the CM-1 list, each case in one script.
+  - **Paths computed at run time:** the script read three files named only in `index.txt`, and wrote their sum (42).
+  - **Dependent steps:** `check.sh` ran after that write and passed.
+  - **Concurrent same-file edits:** `Promise.all` made five `edit` calls on one file. All five `PreToolUse` hooks fired before the first `PostToolUse`, so the calls overlapped, and every edit landed. Claude Code applies concurrent edits to one file without losing any.
+  - **Failing inner call:** a read of a missing file threw inside the script as "File does not exist", and the script went on.
+  - **CM-1 is complete:** every case on the list has live evidence, and the offline acceptance check `probe.py check --claude` passes.
 - **CM-2 (pilots done, `9e3a0449`, `a0daad77`):** the agent-mail MCP pilot found that `tools/call` spread caller arguments into the hub request. An extra `identity` argument delivered mail `from host/other`, and `ack: "yes"` was accepted. The server now enforces its advertised `inputSchema`. The `todo` CLI (most-called candidate) already composes, and `test_tools.py` pins the add, edit, show and close chain. Result encoding (text JSON, JSON-RPC errors) and todo's single exit 1 stay as they are until a native session shows a script needs otherwise. No adapter was admitted.
 - **CM-4 (partial, `bd121afe`):** agent-first-cli now requires enforcing advertised typed inputs. The admitted surfaces are the existing CLI and MCP with Code Mode off, and their suites plus `tools/sync/test_mail_mcp.py` (Claude, Pi, Codex and OpenCode registrations) pass. No `check --portable` exists yet, because there is nothing Code-Mode-specific to keep portable.
 - **CM-5:** not started. The owner turned Code Mode on by default on 2026-12-05. CM-5 now reports whether the evidence supports keeping it on, per harness and role.

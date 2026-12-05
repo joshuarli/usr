@@ -83,6 +83,26 @@ python3 -I tools/code-mode/lifecycle.py   # Code Mode only; about six minutes
 
 `test_lifecycle.py` checks that verdict offline against a mutant for each requirement.
 
+```sh
+python3 -I tools/code-mode/matrix.py   # Code Mode only; about 20 s
+```
+
+`matrix.py` sends one prompt that one script must carry out:
+- **Paths computed at run time:** the script reads three files named only in `index.txt`, and writes their sum to `result.txt`.
+- **Dependent steps:** it then runs `check.sh`, which checks that sum.
+- **Concurrent same-file edits:** `Promise.all` makes five `edit` calls on separate lines of `slots.txt`.
+- **Failing inner call:** it reads a missing file inside `try`/`catch`.
+
+The verdict, judged from the hook log, requires:
+- the turn ran as one outer `REPL` call;
+- every listed file was read;
+- the write followed every read, and the check followed the write;
+- the sum is right;
+- all five edits landed;
+- the failed read reached the script as an error.
+
+The run also reports whether the edits overlapped (every `PreToolUse` before the first `PostToolUse`). `test_matrix.py` checks that verdict offline against a mutant for each requirement.
+
 ## Recorded results
 
 2026-12-04, macOS arm64, Claude Code 2.1.337 (native build), Opus 5.5 at medium effort on a Claude Max subscription, telemetry disabled, bypass-permissions default: the CLI reached the first-use confirmation in 2.4 s. The model, account, version and settings meet the documented requirements. Admission waits on the owner answering that dialog once.
