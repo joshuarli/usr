@@ -92,12 +92,18 @@ SHA = "a" * 40
 
 
 def tar_xz(members: dict[str, bytes]) -> bytes:
+    """A tar.xz of regular files, plus every `fifo:` name as a FIFO and every `link:NAME=TARGET` key as a symlink."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:xz") as bundle:
         for name, data in members.items():
             info = tarfile.TarInfo(name)
             info.size, info.mode = len(data), 0o644
-            bundle.addfile(info, io.BytesIO(data))
+            if name.startswith("fifo:"):
+                info.name, info.type, info.size = name[5:], tarfile.FIFOTYPE, 0
+            elif name.startswith("link:"):
+                info.name, info.linkname = name[5:].split("=", 1)
+                info.type, info.size = tarfile.SYMTYPE, 0
+            bundle.addfile(info, io.BytesIO(data) if info.size else None)
     return buffer.getvalue()
 
 
@@ -112,10 +118,17 @@ def tar_gz(members: dict[str, bytes]) -> bytes:
 
 
 def zipped(members: dict[str, bytes]) -> bytes:
+    """A zip of regular files, plus every `link:NAME=TARGET` key as a symlink entry."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as bundle:
         for name, data in members.items():
-            bundle.writestr(name, data)
+            if name.startswith("link:"):
+                link, target = name[5:].split("=", 1)
+                info = zipfile.ZipInfo(link)
+                info.create_system, info.external_attr = 3, 0o120777 << 16
+                bundle.writestr(info, target)
+            else:
+                bundle.writestr(name, data)
     return buffer.getvalue()
 
 
@@ -289,8 +302,9 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         elsewhere.write_text("kept")
 
         def fresh():
-            self.release("fastermod")
-            self.release("tm", extension="zip")
+            extras = {"docs/readme": b"readme", "link:evil=../../escape": b""}
+            self.release("fastermod", members={f"fastermod-{self.target('fastermod')}": program("fastermod", "v1"), "fifo:pipe": b"", **extras})
+            self.release("tm", extension="zip", members={f"tm-{self.target('tm')}": program("tm", "v1"), **extras})
             self.release("fz", candidate=f"fz-{self.target('fz')}-static" if platform == "linux" else "")
             self.release("ish")
             self.release("bylaws")
@@ -308,11 +322,16 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         def repeat():
             pass
 
+        def repaired():
+            (keygen.parent / "fz").unlink()
+
         def newer():
             for tool in ("fastermod", "ish", "rage"):
                 self.release(tool, tag="v2", etag='"two"', tags=[("v2", "2026-02-01T00:00:00Z"), ("v1", "2026-01-02T00:00:00Z")])
 
-        steps = self.compare(tools, [(fresh, 0), (repeat, 0), (newer, 0)])
+        steps = self.compare(tools, [(fresh, 0), (repeat, 0), (newer, 0), (repaired, 0)])
+        self.assertEqual([line for line in steps[3]["stdout"] if line.startswith("✓ Installed ")], [f"✓ Installed {self.root}/home/.local/bin/fz"], platform)
+        self.assertEqual(steps[3]["home"][".local/bin/fz"], steps[0]["home"][".local/bin/fz"])
         self.assertEqual(self.states(steps[0]), ["applied"] * 10, platform)
         self.assertEqual(len([line for line in steps[0]["stdout"] if line.startswith("✓ Installed ")]), 10, platform)
         self.assertEqual(len([line for line in steps[1]["stdout"] if " is current (" in line]), 10, platform)
@@ -370,6 +389,33 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
             if kept:
                 self.assertIn("! Warning: keeping installed fastermod (", "\n".join(result[1]["stderr"]))
                 self.assertEqual(result[1]["home"][".local/bin/fastermod"], result[0]["home"][".local/bin/fastermod"])
+
+    def test_a_directory_at_the_launcher_is_not_an_install(self):
+        def directory():
+            (self.root / "home/.local/bin/fastermod").mkdir(parents=True)
+
+        result = self.compare(["fastermod"], [(directory, 1)])
+        self.expect_failure(result[0], "install fastermod skipped: no release found")
+
+    def test_a_missing_quarantine_tool_fails_like_python(self):
+        self.use("darwin")
+        tools = self.root / "minimal-bin"
+        tools.mkdir()
+        for name in ("sh", "dirname", "cat", "mkdir", "mv", "rm", "ls", "env", "cksum", "printf", "uname", "date", "sleep", "tr", "head", "sed"):
+            for directory in ("/bin", "/usr/bin"):
+                if (Path(directory) / name).exists() and not (tools / name).exists():
+                    (tools / name).symlink_to(Path(directory) / name)
+        (tools / "uname").unlink()
+        (tools / "uname").symlink_to(self.root / "bin/uname")
+        (tools / "codesign").symlink_to(self.root / "bin/codesign")
+        self.setenv("PATH", str(tools))
+
+        def served():
+            self.release("fastermod")
+
+        result = self.compare(["fastermod"], [(served, 1)])
+        self.expect_failure(result[0], "FileNotFoundError: [Errno 2] No such file or directory: 'xattr'")
+        self.assertIn(".local/bin/.fastermod.<stage>", result[0]["home"])
 
     def test_failed_signing_leaves_the_staged_file_like_python(self):
         self.use("darwin")

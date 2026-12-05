@@ -201,7 +201,12 @@ with buildlib's graph library under `SYNC_JOBS` and `SYNC_TOLERATE`. It
 installs the locked tools `ast-grep`, `bun`, `fd`, `git`, `gluon`, `jaq`,
 `mold`, `python3` and `rg` (`sync_locked.xsh`), and installs, keeps or
 retires the pinned `usr-hook` release with the same staging checks
-(`sync_usr_hook.xsh`). If the selected graph holds
+(`sync_usr_hook.xsh`). It also installs the single-binary release tools
+(`fastermod`, `tm`, `ish`, `stuff`, `e`, `fz`, `srv`, `rage`, `vault`,
+`syncthing`, `shuck`, `gh`, `img`, `lz`, `cargo-mutants`, `cargo-llvm-cov`
+and `zzz`) from their GitHub feeds and SHA256SUMS (`sync_release_tools.xsh`);
+`mactop` and `view` install there only on Linux, because their macOS app step
+writes `/Applications`. If the selected graph holds
 any other task, including a prerequisite or bare `tools` on a platform whose
 defaults include unported tools, it exits 2 before changing anything.
 Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`
