@@ -421,6 +421,60 @@ header and no body) and reads the ETag from it. Fixtures serve a `path` larger
 than the limit as such a server; `sitecustomize.py` reads fixture bodies from
 their files on demand.
 
+#### Qualification journey
+
+`tools/sync/xsh-qualify` qualifies the XSH executor on one host against the
+live network, with no Python in its XSH phases. It takes the runtime from the
+same variables as `sh sync` (the `SYNC_FD_XSH` pair, or `SYNC_XSH_LOCK` and
+`SYNC_XSH_BUILDLIB` with an optional `SYNC_XSH_ASSET`), clones the repository
+at a revision into each disposable home under a scratch directory, and runs
+every sync command with `env -i`, so no inherited `XDG_*` variable can point a
+run at the invoking user's home. It prints one PASS or FAIL line per phase:
+identity, Python-free exec chain, cold HTTPS, warm offline, corrupted tool
+payloads, corrupted runtime pins (through a lock it writes for the runtime under
+test, with an unreachable URL), SIGKILL during install, concurrent runs, and
+rollback through Python in both directions. The exit status is the number of
+failed phases. Run it with `TMPDIR` under `.work/tmp`:
+
+```sh
+SYNC_FD_XSH=/absolute/xsh SYNC_FD_XSH_ENTRY=/absolute/buildlib/xsh/install.xsh \
+  XSH_QUALIFY_XSH_REVISION=<40-hex xsh revision> \
+  sh tools/sync/xsh-qualify "$PWD/.work/tmp/qualify" [REPOSITORY [REVISION]]
+```
+
+- **macOS:** every run is under `sandbox-exec`: writes outside the scratch
+  directory, `/dev` and `/private/var/folders`, and exec of `launchctl`, `ssh`
+  and `tailscale`, are denied; XSH runs also deny exec of any path containing
+  `python`, and offline runs deny the network. macOS offers no unprivileged
+  syscall tracer and does not log these denials, so the exec chain is the list
+  of PATH-resolved programs (recording shims on `PATH`) plus the guarantee that
+  any Python exec fails the run. An exec by absolute path whose failure the
+  caller tolerates is not observed.
+- **Linux:** needs `strace` (the exec chain lists every `execve`) and
+  `unshare --map-current-user --net` (offline runs). For Linux arm64 on a macOS
+  host, run Alpine as an unprivileged user with the checkout's `.git` and
+  buildlib mounted read-only:
+
+  ```sh
+  docker run --rm --platform linux/arm64 --cap-add SYS_PTRACE --security-opt seccomp=unconfined \
+    -v "$HOME/usr/.git:/src/usr.git:ro" -v /absolute/buildlib:/buildlib:ro -v /absolute/xsh-dir:/xsh:ro \
+    -v "$PWD/tools/sync/xsh-qualify:/journey/xsh-qualify:ro" alpine:edge sh -c '
+      apk add -q strace util-linux-misc git curl && adduser -D q &&
+      su q -c "mkdir -p ~/.work/tmp && TMPDIR=~/.work/tmp SYNC_FD_XSH=/xsh/xsh SYNC_FD_XSH_ENTRY=/buildlib/xsh/install.xsh \
+        sh /journey/xsh-qualify /home/q/.work/tmp/qualify /src/usr.git REVISION"'
+  ```
+
+The journey compares homes by entry, mode, normalized link target and content
+digest. Its normalizations: the home path is replaced by `~`; ownership record
+lines are sorted (tasks finish in any order); the verified manifest is compared
+as sorted entries, with the fingerprint of a symlink whose target lies in the
+home marked home-dependent; directory modification times are ignored (each
+`tools` run creates and removes its claims lease); `plan` and `doctor` output is
+compared as sorted lines without elapsed-time suffixes, because Python's
+buffered report and the doctor script interleave differently when redirected.
+The XSH prepared-program cache and the runtime cache live in the scratch
+directory, outside the homes.
+
 ### Safe uninstall provenance
 
 The leaf installer declares changed objects before sync fingerprints them. `sync uninstall` preflights recorded files and directories against those fingerprints before removing registrations. Unknown legacy path-only records and modified recorded objects cause refusal. Reinstalling or upgrading through sync can establish fresh provenance.

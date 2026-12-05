@@ -1,0 +1,775 @@
+#!/bin/sh
+## Usage: sh tools/sync/xsh-qualify SCRATCH [REPOSITORY [REVISION]]
+##
+## Qualify the XSH sync executor on this host: identity, a Python-free exec
+## chain, cold HTTPS installs, warm offline runs, corrupted tool payloads and
+## runtime pins, SIGKILL during install, concurrent runs, and rollback through
+## the Python executor in both directions. Every phase prints one PASS or FAIL
+## line with its evidence; the exit status is the number of failed phases
+## (capped at 99), or 100 when the journey cannot start.
+##
+## SCRATCH is an absolute directory that must be empty or absent; every home,
+## cache and log lives under it, and the invoking user's home is never read or
+## written. REPOSITORY (default: the checkout holding this script; a path, a
+## Git URL or a bundle) is cloned at REVISION (default HEAD) into each
+## disposable home as ~/usr.
+##
+## The runtime comes from the environment exactly as `sh sync` reads it:
+##   SYNC_FD_XSH and SYNC_FD_XSH_ENTRY   a pre-provisioned runtime and buildlib's install.xsh
+##   SYNC_XSH_LOCK and SYNC_XSH_BUILDLIB a pinned runtime lock and buildlib's xsh directory,
+##                                       with optional SYNC_XSH_ASSET preseeding the executable
+## Optional:
+##   XSH_QUALIFY_TOOLS        tool selection (default: rg fd jaq ctrs)
+##   XSH_QUALIFY_XSH_REVISION 40-hex source revision of the runtime, reported as declared
+##   XSH_QUALIFY_PATH         PATH for sync runs (default: the system directories)
+##   DL_PROFILE               host profile for sync runs (default: server)
+##
+## Linux needs strace and `unshare --map-current-user --net`; macOS uses
+## sandbox-exec. Phases that lack their isolation tool fail rather than skip.
+set -u
+
+fail_start() { printf 'xsh-qualify: %s\n' "$*" >&2; exit 100; }
+
+[ "$#" -ge 1 ] && [ "$#" -le 3 ] || fail_start 'usage: sh tools/sync/xsh-qualify SCRATCH [REPOSITORY [REVISION]]'
+case $1 in /*) ;; *) fail_start 'SCRATCH must be an absolute path' ;; esac
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || fail_start 'cannot locate the script'
+repository=${2:-$(git -C "$here" rev-parse --show-toplevel 2>/dev/null)} || fail_start 'no REPOSITORY given and the script is not in a checkout'
+revision=${3:-HEAD}
+if [ -e "$1" ] && [ -n "$(ls -A "$1")" ]; then fail_start "SCRATCH is not empty: $1"; fi
+mkdir -p "$1" || fail_start "cannot create $1"
+S=$(CDPATH='' cd -- "$1" && pwd -P)
+case $S in *[!A-Za-z0-9/._-]*) fail_start "SCRATCH may hold only letters, digits and / . _ -: $S" ;; esac
+mkdir -p "$S/tmp" "$S/log" "$S/homes" "$S/xsh-prepared" "$S/runtime-cache" "$S/py-bootstrap" "$S/bin"
+
+system=$(uname -s)
+machine=$(uname -m)
+case "$system:$machine" in
+  Darwin:arm64) triple=aarch64-apple-darwin ;;
+  Linux:x86_64) triple=x86_64-unknown-linux-musl ;;
+  Linux:aarch64|Linux:arm64) triple=aarch64-unknown-linux-musl ;;
+  *) fail_start "unsupported host: $system $machine" ;;
+esac
+
+if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}" ]; then
+  runtime=lock
+  [ -n "${SYNC_XSH_LOCK:-}" ] && [ -n "${SYNC_XSH_BUILDLIB:-}" ] && [ -z "${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ] ||
+    fail_start 'set SYNC_XSH_LOCK and SYNC_XSH_BUILDLIB, and not the SYNC_FD_XSH pair'
+  buildlib_dir=$SYNC_XSH_BUILDLIB
+  lock_row=$(awk -v t="$triple" '$1 == t' "$SYNC_XSH_LOCK")
+  [ -n "$lock_row" ] || fail_start "no runtime pinned for $triple in $SYNC_XSH_LOCK"
+  set -- $lock_row
+  lock_size=$3 lock_digest=$4 lock_revision=$5
+elif [ -n "${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ]; then
+  runtime=fd
+  [ -n "${SYNC_FD_XSH:-}" ] && [ -n "${SYNC_FD_XSH_ENTRY:-}" ] || fail_start 'set both SYNC_FD_XSH and SYNC_FD_XSH_ENTRY'
+  buildlib_dir=$(dirname -- "$SYNC_FD_XSH_ENTRY")
+else
+  fail_start 'select a runtime with SYNC_FD_XSH and SYNC_FD_XSH_ENTRY, or SYNC_XSH_LOCK and SYNC_XSH_BUILDLIB'
+fi
+
+tools=${XSH_QUALIFY_TOOLS:-rg fd jaq ctrs}
+case $tools in *[!a-z0-9\ -]*) fail_start "XSH_QUALIFY_TOOLS may hold only tool names separated by spaces: $tools" ;; esac
+profile=${DL_PROFILE:-server}
+declared_revision=${XSH_QUALIFY_XSH_REVISION:-}
+run_path=${XSH_QUALIFY_PATH:-/usr/bin:/bin:/usr/sbin:/sbin}
+command -v sha256sum >/dev/null 2>&1 || fail_start 'sha256sum is not on PATH'
+sha256() { sha256sum < "$1" | cut -d ' ' -f 1; }
+size_of() { wc -c < "$1" | tr -d ' '; }
+if [ "$system" = Darwin ]; then
+  perm() { stat -f '%Lp' "$1"; }
+  stamp() { find "$1" -path "$1/usr" -prune -o -exec stat -f '%N|%HT|%Lp|%z|%m|%i|%Y' {} + > "$S/tmp/stamp" || note "cannot stat every entry of $1"; stable < "$S/tmp/stamp"; }
+else
+  perm() { stat -c '%a' "$1"; }
+  stamp() { find "$1" -path "$1/usr" -prune -o -exec stat -c '%n|%F|%a|%s|%Y|%i|%N' {} + > "$S/tmp/stamp" || note "cannot stat every entry of $1"; stable < "$S/tmp/stamp"; }
+fi
+
+stable() { awk -F '|' 'BEGIN { OFS = "|" } $2 ~ /^[Dd]irectory$/ { $5 = "-" } { print }' | LC_ALL=C sort; }
+
+failures=0
+cold=''
+problems=''
+note() { problems="$problems${problems:+; }$*"; }
+unresolved_runs() {
+  find "$S/log" -type f -newer "$S/tmp/phase-start" \( -name '*.out' -o -name '*.err' \) -exec grep -lE \
+    'failed to lookup address information|Temporary failure in name resolution|Name does not resolve|Could not resolve host|\[Errno -3\]|bad address' {} + |
+    sed 's|.*/||; s|\.[a-z]*$||' | sort -u | tr '\n' ' '
+}
+verdict() {
+  if [ -z "$problems" ]; then
+    printf 'PASS %s: %s\n' "$1" "$2"
+  else
+    vd_infra=$(unresolved_runs)
+    printf 'FAIL %s: %s | %s%s\n' "$1" "$problems" "${vd_infra:+infrastructure: name resolution failed in $vd_infra| }" "$2"
+    failures=$((failures + 1))
+  fi
+  problems=''
+  touch "$S/tmp/phase-start"
+}
+info() { printf '     %s\n' "$*"; }
+
+if [ "$system" = Darwin ]; then
+cat > "$S/python-online.sb" <<EOF
+(version 1)
+(allow default)
+(deny process-exec (literal "/bin/launchctl") (regex #"/(ssh|tailscale)\$"))
+(deny file-write* (require-all (require-not (subpath "$S")) (require-not (subpath "/dev")) (require-not (subpath "/private/var/folders"))))
+EOF
+{ cat "$S/python-online.sb"; printf '%s\n' '(deny process-exec (regex #"/[^/]*python[^/]*$"))'; } > "$S/xsh-online.sb"
+{ cat "$S/python-online.sb"; printf '%s\n' '(deny network*)'; } > "$S/python-offline.sb"
+{ cat "$S/xsh-online.sb"; printf '%s\n' '(deny network*)'; } > "$S/xsh-offline.sb"
+fi
+
+isolate() {
+  executor=$1 network=$2
+  shift 2
+  if [ "$system" = Darwin ]; then
+    exec sandbox-exec -f "$S/$executor-$network.sb" "$@"
+  elif [ "$network" = offline ]; then
+    exec $tracer unshare --map-current-user --net "$@"
+  fi
+  exec $tracer "$@"
+}
+
+trace_prefix=''
+invoke() {
+  inv_executor=$1 inv_network=$2 inv_home=$3 inv_label=$4
+  shift 4
+  set -- PATH="${trace_prefix:+$trace_prefix:}$run_path" sh "$inv_home/usr/sync" "$@"
+  if [ "$inv_executor" = xsh ]; then
+    if [ "$runtime" = fd ]; then
+      set -- SYNC_FD_XSH="$SYNC_FD_XSH" SYNC_FD_XSH_ENTRY="$SYNC_FD_XSH_ENTRY" "$@"
+    else
+      set -- SYNC_XSH_LOCK="$SYNC_XSH_LOCK" SYNC_XSH_BUILDLIB="$SYNC_XSH_BUILDLIB" SYNC_XSH_CACHE="$S/runtime-cache" "$@"
+      [ -z "${SYNC_XSH_ASSET:-}" ] || set -- SYNC_XSH_ASSET="$SYNC_XSH_ASSET" "$@"
+    fi
+    set -- BUILDLIB_CACHE="$S/no-python-cache" "$@"
+  else
+    set -- BUILDLIB_CACHE="$S/py-bootstrap" "$@"
+  fi
+  set -- env -i HOME="$inv_home" TMPDIR="$S/tmp" LANG=C.UTF-8 DL_PROFILE="$profile" XSH_PREPARED_CACHE="$S/xsh-prepared" "$@"
+  (cd "$inv_home" && isolate "$inv_executor" "$inv_network" "$@") > "$S/log/$inv_label.out" 2> "$S/log/$inv_label.err"
+  inv_rc=$?
+  printf '%s\n' "$inv_rc" > "$S/log/$inv_label.rc"
+  return "$inv_rc"
+}
+
+xsync() { invoke xsh "$@"; }
+psync() { invoke python "$@"; }
+rc_of() { cat "$S/log/$1.rc"; }
+json_of() { tail -n 1 "$S/log/$1.out"; }
+tasks_of() {
+  json_of "$1" | awk '
+    function field(text, key,   found) {
+      if (!match(text, "\"" key "\": *\"[^\"]*\"")) return ""
+      found = substr(text, RSTART, RLENGTH)
+      sub(/^"[^"]*": *"/, "", found)
+      sub(/"$/, "", found)
+      return found
+    }
+    {
+      text = $0
+      if (!sub(/.*"tasks": *\[/, "", text)) exit
+      sub(/\].*/, "", text)
+      count = split(text, parts, /\}, *\{/)
+      for (i = 1; i <= count; i++) printf "%s=%s:%s ", field(parts[i], "name"), field(parts[i], "state"), field(parts[i], "detail")
+    }'
+}
+clean_report() {
+  json_of "$1" | grep -Eq '"schema": *1[,}]' && json_of "$1" | grep -Eq '"blocked": *0[,}]' && json_of "$1" | grep -Eq '"failed": *0[,}]'
+}
+
+src=$S/src
+git -c safe.directory='*' clone -q --no-checkout "$repository" "$src" 2>"$S/log/clone.err" || fail_start "cannot clone $repository (see $S/log/clone.err)"
+git -C "$src" checkout -q --detach "$revision" 2>>"$S/log/clone.err" || fail_start "cannot check out $revision"
+usr_revision=$(git -C "$src" rev-parse HEAD)
+
+new_home() {
+  mkdir -p "$S/homes/$1"
+  git clone -q --no-checkout "$src" "$S/homes/$1/usr" && git -C "$S/homes/$1/usr" checkout -q --detach "$usr_revision" || return 1
+  printf '%s\n' "$S/homes/$1"
+}
+
+launcher_of() { awk -v t="$1" '$1 == t { print $2; exit }' "$S/log/launchers.out"; }
+
+manifest_entries() {
+  tr -d ' \n' < "$2" | sed 's/},"/}\
+"/g' | sed -n 's/^.*"\([^"]*\)":{"fingerprint":"\([0-9a-f]*\)","kind":"\([A-Z]\)"}.*$/\1 \3 \2/p' | while read -r me_path me_kind me_print; do
+    if [ -L "$me_path" ]; then
+      case $(readlink "$me_path") in "$1"/*) me_print='home-dependent' ;; esac
+    fi
+    printf '%s %s %s\n' "$me_path" "$me_kind" "$me_print" | sed "s|$1|~|g"
+  done | LC_ALL=C sort
+}
+
+shape() {
+  find "$1" -path "$1/usr" -prune -o -print | LC_ALL=C sort | while IFS= read -r sh_path; do
+    sh_rel=${sh_path#"$1"}
+    if [ -L "$sh_path" ]; then
+      printf 'L %s -> %s\n' "$sh_rel" "$(readlink "$sh_path" | sed "s|$1|~|g")"
+    elif [ -d "$sh_path" ]; then
+      printf 'D %s %s\n' "$sh_rel" "$(perm "$sh_path")"
+    else
+      case $sh_rel in
+        /.local/state/sync/dl-owned)
+          sed "s|$1|~|g" "$sh_path" | LC_ALL=C sort > "$S/tmp/normalized"
+          sh_size=$(size_of "$S/tmp/normalized")
+          sh_digest=$(sha256 "$S/tmp/normalized") ;;
+        /.local/state/sync/dl-owned.verified.json)
+          manifest_entries "$1" "$sh_path" > "$S/tmp/normalized"
+          sh_size=$(size_of "$S/tmp/normalized")
+          sh_digest=$(sha256 "$S/tmp/normalized") ;;
+        /.local/state/*)
+          sed "s|$1|~|g" "$sh_path" > "$S/tmp/normalized"
+          sh_size=$(size_of "$S/tmp/normalized")
+          sh_digest=$(sha256 "$S/tmp/normalized") ;;
+        *)
+          sh_size=$(size_of "$sh_path")
+          if [ "$sh_size" -le 268435456 ]; then sh_digest=$(sha256 "$sh_path"); else sh_digest=unhashed; fi ;;
+      esac
+      printf 'F %s %s %s %s\n' "$sh_rel" "$(perm "$sh_path")" "$sh_size" "$sh_digest"
+    fi
+  done
+}
+
+descendants() {
+  pgrep -P "$1" | while read -r de_child; do
+    printf '%s\n' "$de_child"
+    descendants "$de_child"
+  done
+}
+
+changes() { diff "$1" "$2" | grep -E '^[-+<>]' | grep -vE '^(---|\+\+\+)' | head -n 6 | tr '\n' ' '; }
+
+staging_in() {
+  [ -d "$1/.local" ] || return 0
+  find "$1/.local" \( -name '.tmp*' -o -name '*.tmp' -o -name '.xsh-run.*' \) -print > "$S/tmp/staging" || printf 'unlistable %s\n' "$1/.local"
+  head -n 5 "$S/tmp/staging"
+}
+
+phase_identity() {
+  if [ "$runtime" = fd ]; then
+    runtime_bin=$SYNC_FD_XSH
+    [ -x "$runtime_bin" ] || note "runtime $runtime_bin is not executable"
+    xsh_digest=$(sha256 "$runtime_bin")
+    xsh_revision=${declared_revision:-undeclared}
+    runtime_text="fd $runtime_bin sha256 $xsh_digest"
+  else
+    xsh_digest=$lock_digest
+    xsh_revision=$lock_revision
+    runtime_text="lock $SYNC_XSH_LOCK sha256 $lock_digest size $lock_size"
+  fi
+  probe=${runtime_bin:-${SYNC_XSH_ASSET:-}}
+  if [ -n "$probe" ]; then
+    if probe_out=$("$probe" --help 2>&1); then
+      reported="'$(printf '%s\n' "$probe_out" | head -n 1)' and no source revision"
+    else
+      note "$probe --help failed"
+      reported='nothing'
+    fi
+  else
+    reported='not probed before acquisition'
+  fi
+  buildlib_revision=$(git -c safe.directory='*' -C "$buildlib_dir" rev-parse HEAD 2>/dev/null || printf 'unknown')
+  if [ "$system" = Darwin ]; then
+    libc="libSystem, macOS $(sw_vers -productVersion)"
+  else
+    libc=$( { /lib/ld-musl-"$machine".so.1 2>&1 || :; } | sed -n '1p;2p' | tr '\n' ' ')
+    [ -n "$libc" ] || libc=$(ldd --version 2>&1 | head -n 1)
+  fi
+  verdict '1 identity' "usr $usr_revision; xsh $runtime_text, source revision $xsh_revision (declared), reported $reported; buildlib $buildlib_revision ($buildlib_dir); $(uname -s) $(uname -r) $(uname -m); libc $libc; target $triple; profile $profile; tools $tools"
+}
+
+phase_exec_chain() {
+  home=$(new_home chain) || { note 'cannot create the home'; verdict '2 exec chain' ''; return; }
+  method=''
+  tracer=''
+  if [ "$system" = Linux ]; then
+    if command -v strace >/dev/null 2>&1 && strace -f -qq -o /dev/null -e trace=execve true 2>/dev/null; then
+      method='strace -f execve,execveat'
+    else
+      note 'strace is unavailable or not permitted, so the exec chain is unobserved'
+    fi
+  else
+    method='sandbox-exec denying exec of any path matching python, with PATH recording shims'
+    shims=$S/bin/shims
+    mkdir -p "$shims"
+    printf '%s\n' "$run_path" | tr ':' '\n' | while IFS= read -r dir; do
+      for program in "$dir"/*; do
+        name=${program##*/}
+        [ -x "$program" ] && [ ! -d "$program" ] && [ ! -e "$shims/$name" ] || continue
+        case $name in
+          *python*) printf '#!/bin/sh\nprintf "%%s\\n" "PYTHON %s" >> "%s"\nexit 97\n' "$program" "$S/log/exec-shims.log" > "$shims/$name" ;;
+          *) printf '#!/bin/sh\nprintf "%%s\\n" "%s" >> "%s"\nexec "%s" "$@"\n' "$program" "$S/log/exec-shims.log" "$program" > "$shims/$name" ;;
+        esac
+        chmod 755 "$shims/$name"
+      done
+    done
+    trace_prefix=$shims
+  fi
+  sequence='list|launchers|layers|plan|doctor|links|links|tools|tools'
+  statuses=''
+  programs=''
+  n=0
+  old_ifs=$IFS
+  IFS='|'
+  for step in $sequence; do
+    IFS=$old_ifs
+    n=$((n + 1))
+    set -- "$step"
+    case $step in launchers|tools) set -- "$step" $tools ;; esac
+    if [ "$system" = Linux ] && [ -n "$method" ]; then
+      tracer="strace -f -qq -e trace=execve,execveat -o $S/log/chain-$n.strace"
+    fi
+    xsync online "$home" "chain-$n" "$@"
+    statuses="$statuses $1=$(rc_of "chain-$n")"
+    case $1 in doctor) ;; *) [ "$(rc_of "chain-$n")" = 0 ] || note "$step exited $(rc_of "chain-$n")" ;; esac
+    IFS='|'
+  done
+  IFS=$old_ifs
+  tracer=''
+  trace_prefix=''
+  if [ "$system" = Linux ] && [ -n "$method" ]; then
+    cat "$S"/log/chain-*.strace | sed -n 's/.*execve\(at\)\{0,1\}(\(AT_FDCWD, \)\{0,1\}"\([^"]*\)".*= 0.*/\3/p' | sort | uniq -c | sort -rn > "$S/log/exec-programs.txt"
+    attempts=$(cat "$S"/log/chain-*.strace | sed -n 's/.*execve\(at\)\{0,1\}(\(AT_FDCWD, \)\{0,1\}"\([^"]*\)".*/\3/p' | grep -i python)
+    [ -z "$attempts" ] || note "Python exec attempted: $(printf '%s' "$attempts" | tr '\n' ' ')"
+    programs=$(awk '{ print $2 }' "$S/log/exec-programs.txt" | tr '\n' ' ')
+  elif [ "$system" = Darwin ]; then
+    sort "$S/log/exec-shims.log" 2>/dev/null | uniq -c | sort -rn > "$S/log/exec-programs.txt"
+    if grep -q '^PYTHON' "$S/log/exec-shims.log" 2>/dev/null; then note "Python exec attempted through PATH: $(grep '^PYTHON' "$S/log/exec-shims.log" | sort -u | tr '\n' ' ')"; fi
+    if grep -l 'Operation not permitted' "$S"/log/chain-*.err >/dev/null 2>&1; then note "sandbox denied an exec or write: $(grep -h 'Operation not permitted' "$S"/log/chain-*.err | head -n 3 | tr '\n' ' ')"; fi
+    programs="PATH-resolved: $(awk '{ print $2 }' "$S/log/exec-programs.txt" | sed 's|.*/||' | tr '\n' ' ')"
+  fi
+  [ -s "$S/log/exec-programs.txt" ] || note 'no executed program was recorded'
+  [ ! -e "$S/no-python-cache" ] || note "a Python bootstrap cache appeared at $S/no-python-cache"
+  for cache in "$home/.cache/laputa-buildlib" "$home/Library/Caches/laputa-buildlib"; do
+    [ ! -e "$cache" ] || note "a Python bootstrap cache appeared at $cache"
+  done
+  find "$home" \( -name __pycache__ -o -name '*.pyc' \) -print > "$S/tmp/bytecode" || note "cannot search $home for bytecode"
+  bytecode=$(head -n 3 "$S/tmp/bytecode")
+  [ -z "$bytecode" ] || note "Python bytecode appeared: $bytecode"
+  verdict '2 exec chain' "method: ${method:-none}; statuses:$statuses; executed: $programs; no Python bootstrap cache or bytecode"
+}
+
+phase_cold() {
+  online_probe=fail offline_probe=fail
+  (isolate python offline true) || note 'the offline isolation wrapper does not start'
+  (isolate python online curl -sS -o /dev/null --max-time 20 https://github.com) 2>/dev/null && online_probe=ok
+  (isolate python offline curl -sS -o /dev/null --max-time 20 https://github.com) 2>/dev/null || offline_probe=denied
+  [ "$online_probe" = ok ] || note 'the network is unreachable'
+  [ "$offline_probe" = denied ] || note 'network isolation did not deny HTTPS'
+  cold=$(new_home cold) || { note 'cannot create the home'; verdict '3 cold HTTPS' ''; return; }
+  existing=''
+  for entry in "$cold"/* "$cold"/.[!.]* "$cold"/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    [ "${entry##*/}" = usr ] || existing="$existing ${entry##*/}"
+  done
+  [ -z "$existing" ] || note "home not empty before install: $existing"
+  xsync online "$cold" launchers launchers $tools
+  xsync online "$cold" cold-links links --json || note "links exited $(rc_of cold-links)"
+  start=$(date +%s)
+  xsync online "$cold" cold-tools tools $tools --json || note "cold tools exited $(rc_of cold-tools)"
+  elapsed=$(($(date +%s) - start))
+  clean_report cold-tools || note "cold tools report: $(tasks_of cold-tools)"
+  versions=''
+  for tool in $tools; do
+    name=$(launcher_of "$tool")
+    if out=$("$cold/.local/bin/${name:-$tool}" --version 2>&1); then
+      out=$(printf '%s\n' "$out" | head -n 1)
+    else
+      note "$tool --version failed: $out"
+    fi
+    versions="$versions${versions:+, }$out"
+  done
+  stamp "$cold" > "$S/log/cold-before-rerun.stamp"
+  xsync offline "$cold" cold-rerun tools $tools --json || note "offline rerun exited $(rc_of cold-rerun)"
+  clean_report cold-rerun || note "offline rerun report: $(tasks_of cold-rerun)"
+  stamp "$cold" > "$S/log/cold-after-rerun.stamp"
+  cmp -s "$S/log/cold-before-rerun.stamp" "$S/log/cold-after-rerun.stamp" || note "offline rerun changed the home: $(changes "$S/log/cold-before-rerun.stamp" "$S/log/cold-after-rerun.stamp")"
+  shape "$cold" > "$S/log/cold.shape"
+  verdict '3 cold HTTPS' "probe online=$online_probe isolated=$offline_probe; install ${elapsed}s: $(tasks_of cold-tools); versions: $versions; network-denied rerun exit $(rc_of cold-rerun), home unchanged (stat of every entry): $(tasks_of cold-rerun)"
+}
+
+phase_offline() {
+  [ -n "$cold" ] || { note 'phase 3 created no home'; verdict '4 warm offline' ''; return; }
+  for step in list layers plan doctor; do
+    xsync online "$cold" "online-$step" "$step"
+  done
+  stamp "$cold" > "$S/log/offline-before.stamp"
+  summary=''
+  for step in list launchers layers plan doctor links tools; do
+    case $step in
+      launchers|tools) set -- "$step" $tools ;;
+      *) set -- "$step" ;;
+    esac
+    case $step in links|tools) set -- "$@" --json ;; esac
+    xsync offline "$cold" "offline-$step" "$@"
+    rc=$(rc_of "offline-$step")
+    summary="$summary $step=$rc"
+    case $step in
+      list|launchers|layers|plan)
+        [ "$rc" = 0 ] || note "$step exited $rc"
+        [ "$step" = launchers ] || cmp -s "$S/log/online-$step.out" "$S/log/offline-$step.out" || note "$step output differs from the online run" ;;
+      doctor)
+        [ "$rc" = "$(rc_of online-doctor)" ] || note "doctor exited $rc offline, $(rc_of online-doctor) online"
+        cmp -s "$S/log/online-doctor.out" "$S/log/offline-doctor.out" || note 'doctor output differs from the online run' ;;
+      links|tools)
+        [ "$rc" = 0 ] || note "$step exited $rc"
+        clean_report "offline-$step" || note "$step report: $(tasks_of "offline-$step")" ;;
+    esac
+  done
+  stamp "$cold" > "$S/log/offline-after.stamp"
+  cmp -s "$S/log/offline-before.stamp" "$S/log/offline-after.stamp" || note "offline commands changed the home: $(changes "$S/log/offline-before.stamp" "$S/log/offline-after.stamp")"
+  verdict '4 warm offline' "network denied; statuses:$summary; list, layers and plan match the online output; doctor matches online exit $(rc_of online-doctor); links: $(tasks_of offline-links); tools: $(tasks_of offline-tools); home unchanged"
+}
+
+corrupt() {
+  cor_mode=$(perm "$1")
+  chmod u+w "$1"
+  cor_size=$(size_of "$1")
+  if [ "$2" = flip ]; then
+    cor_offset=$((cor_size / 2))
+    cor_old=$(dd if="$1" bs=1 skip="$cor_offset" count=1 2>/dev/null | od -An -c | tr -d ' ')
+    if [ "$cor_old" = X ]; then cor_byte=Y; else cor_byte=X; fi
+    printf '%s' "$cor_byte" | dd of="$1" bs=1 seek="$cor_offset" conv=notrunc 2>/dev/null
+  else
+    head -c $((cor_size / 2)) "$1" > "$S/tmp/truncated"
+    cat "$S/tmp/truncated" > "$1"
+    rm -f "$S/tmp/truncated"
+  fi
+  chmod "$cor_mode" "$1"
+}
+
+resolved() {
+  [ -L "$1" ] || { printf '%s\n' "$1"; return; }
+  rs_target=$(readlink "$1")
+  case $rs_target in /*) printf '%s\n' "$rs_target" ;; *) printf '%s/%s\n' "$(dirname -- "$1")" "$rs_target" ;; esac
+}
+
+phase_corruption() {
+  evidence=''
+  home=$(new_home corrupt) || { note 'cannot create the home'; verdict '5a corrupted payloads' ''; return; }
+  xsync online "$home" corrupt-install tools $tools --json || note "install exited $(rc_of corrupt-install)"
+  for tool in $tools; do
+    name=$(launcher_of "$tool")
+    launcher=$home/.local/bin/${name:-$tool}
+    payload=$(resolved "$launcher")
+    good=$(sha256 "$payload")
+    for mode in flip truncate; do
+      label=corrupt-$tool-$mode
+      corrupt "$payload" "$mode"
+      xsync offline "$home" "$label" tools "$tool" --json
+      rc=$(rc_of "$label")
+      tasks=$(tasks_of "$label")
+      now=''
+      [ -e "$launcher" ] && now=$(sha256 "$(resolved "$launcher")")
+      case $tasks in *current*) note "$tool $mode: offline run reported corrupt bytes current ($tasks)" ;; esac
+      [ "$rc" != 0 ] || note "$tool $mode: offline run exited 0 ($tasks)"
+      [ -z "$now" ] || [ "$now" = "$good" ] || note "$tool $mode: launcher still resolves to corrupt bytes after the offline run"
+      xsync online "$home" "$label-repair" tools "$tool" --json || note "$tool $mode: online repair exited $(rc_of "$label-repair")"
+      [ -e "$launcher" ] && [ "$(sha256 "$(resolved "$launcher")")" = "$good" ] || note "$tool $mode: online run did not restore the verified bytes"
+      sh -c '"$0" --version; exit "$?"' "$launcher" > /dev/null 2>&1 || note "$tool $mode: repaired launcher does not run"
+      evidence="$evidence $tool/$mode: offline exit $rc [$tasks], repair exit $(rc_of "$label-repair") [$(tasks_of "$label-repair")];"
+    done
+  done
+  verdict '5a corrupted payloads' "${evidence# }"
+  phase_runtime_pins
+}
+
+pin_run() {
+  pin_label=$1 pin_cache=$2 pin_asset=${3:-}
+  set -- sh "$pins_home/usr/sync" list
+  [ -z "$pin_asset" ] || set -- SYNC_XSH_ASSET="$pin_asset" "$@"
+  set -- env -i HOME="$pins_home" TMPDIR="$S/tmp" LANG=C.UTF-8 PATH="$run_path" DL_PROFILE="$profile" \
+    XSH_PREPARED_CACHE="$S/xsh-prepared" BUILDLIB_CACHE="$S/no-python-cache" \
+    SYNC_XSH_LOCK="$S/local.lock" SYNC_XSH_BUILDLIB="$buildlib_dir" SYNC_XSH_CACHE="$pin_cache" "$@"
+  (cd "$pins_home" && isolate xsh offline "$@") > "$S/log/$pin_label.out" 2> "$S/log/$pin_label.err"
+  printf '%s\n' "$?" > "$S/log/$pin_label.rc"
+}
+
+pin_refused() {
+  pr_rc=$(rc_of "$1")
+  [ "$pr_rc" != 0 ] || { note "$1 ran"; return; }
+  [ ! -s "$S/log/$1.out" ] || note "$1 executed the runtime"
+  grep -q "$2" "$S/log/$1.err" || note "$1: expected '$2', got: $(head -n 2 "$S/log/$1.err" | tr '\n' ' ')"
+  pin_evidence="$pin_evidence $1=$pr_rc '$(head -n 1 "$S/log/$1.err" | sed "s|$S|SCRATCH|g")';"
+}
+
+until_newer() {
+  touch "$S/tmp/tick"
+  while un_found=$(find "$S/tmp/tick" -newer "$1" -print) && [ -z "$un_found" ]; do touch "$S/tmp/tick"; done
+  [ -n "$un_found" ] || { note "cannot compare modification times with $1"; return 1; }
+}
+
+stamped() {
+  st_cache=$S/pins/$1
+  pin_run "$1-seed" "$st_cache" "$asset"
+  st_product=$st_cache/$digest
+  if [ "$(rc_of "$1-seed")" = 0 ] && [ -f "$st_product.stamp" ] && [ ! -L "$st_product" ]; then
+    touch -r "$st_product" "$S/tmp/$1.mtime"
+    return 0
+  fi
+  note "$1: seeding left no stamped runtime"
+  return 1
+}
+
+restore_mtime() { touch -r "$S/tmp/$1.mtime" "$S/pins/$1/$digest"; }
+
+phase_runtime_pins() {
+  pin_evidence=''
+  restored=''
+  pins_home=$(new_home pins) || { note 'cannot create the home'; verdict '5b runtime pins' ''; return; }
+  if [ "$runtime" = fd ]; then
+    asset=$SYNC_FD_XSH
+    pin_revision=${declared_revision:-0000000000000000000000000000000000000000}
+  else
+    asset=${SYNC_XSH_ASSET:-$S/runtime-cache/$lock_digest}
+    pin_revision=$lock_revision
+  fi
+  digest=$(sha256 "$asset")
+  size=$(size_of "$asset")
+  printf '%s https://example.invalid/xsh-qualify %s %s %s\n' "$triple" "$size" "$digest" "$pin_revision" > "$S/local.lock"
+  good=$S/pins/good
+  mkdir -p "$S/pins"
+  pin_run pin-seed "$good" "$asset"
+  [ "$(rc_of pin-seed)" = 0 ] && [ -s "$S/log/pin-seed.out" ] || note "verified preseed did not run: $(head -n 2 "$S/log/pin-seed.err" | tr '\n' ' ')"
+  for entry in "$good"/* "$good"/.[!.]* "$good"/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    case ${entry##*/} in "$digest"|"$digest.stamp") ;; *) note "cache holds more than the verified runtime and its stamp: ${entry##*/}" ;; esac
+  done
+  pin_run pin-warm "$good"
+  [ "$(rc_of pin-warm)" = 0 ] || note "warm hit without a seed or network failed: $(head -n 2 "$S/log/pin-warm.err" | tr '\n' ' ')"
+  for mode in flip truncate; do
+    cache=$S/pins/cached-$mode
+    mkdir -p "$cache"
+    cp "$good/$digest" "$cache/$digest"
+    corrupt "$cache/$digest" "$mode"
+    pin_run "pin-cached-$mode" "$cache"
+    pin_refused "pin-cached-$mode" 'corrupt cached runtime'
+  done
+  mkdir -p "$S/pins/link-entry"
+  ln -s "$good/$digest" "$S/pins/link-entry/$digest"
+  pin_run pin-link-entry "$S/pins/link-entry"
+  pin_refused pin-link-entry 'cached runtime is a symlink'
+  ln -s "$good" "$S/pins/link-cache"
+  pin_run pin-link-cache "$S/pins/link-cache"
+  pin_refused pin-link-cache 'runtime cache is a symlink'
+  cp "$asset" "$S/pins/wrong-digest"
+  corrupt "$S/pins/wrong-digest" flip
+  pin_run pin-wrong-digest "$S/pins/seed-digest" "$S/pins/wrong-digest"
+  pin_refused pin-wrong-digest 'runtime size or SHA-256 mismatch'
+  { cat "$asset"; printf 'x'; } > "$S/pins/wrong-size"
+  pin_run pin-wrong-size "$S/pins/seed-size" "$S/pins/wrong-size"
+  pin_refused pin-wrong-size 'runtime size or SHA-256 mismatch'
+  if stamped stamp-write && until_newer "$st_product.stamp"; then
+    corrupt "$st_product" flip
+    pin_run pin-stamp-write "$st_cache"
+    pin_refused pin-stamp-write 'corrupt cached runtime'
+  fi
+  if stamped stamp-truncate; then
+    corrupt "$st_product" truncate
+    restore_mtime stamp-truncate
+    pin_run pin-stamp-truncate "$st_cache"
+    pin_refused pin-stamp-truncate 'corrupt cached runtime'
+  fi
+  if stamped stamp-grow; then
+    printf 'x' >> "$st_product"
+    restore_mtime stamp-grow
+    pin_run pin-stamp-grow "$st_cache"
+    pin_refused pin-stamp-grow 'corrupt cached runtime'
+  fi
+  if stamped stamp-link; then
+    mv "$st_product" "$S/pins/stamp-link-target"
+    ln -s "$S/pins/stamp-link-target" "$st_product"
+    pin_run pin-stamp-link "$st_cache"
+    pin_refused pin-stamp-link 'cached runtime is a symlink'
+  fi
+  if stamped stamp-missing; then
+    rm "$st_product.stamp" || note "cannot remove $st_product.stamp"
+    pin_run pin-stamp-missing-good "$st_cache"
+    [ "$(rc_of pin-stamp-missing-good)" = 0 ] && [ -s "$S/log/pin-stamp-missing-good.out" ] || note "intact runtime without a stamp did not run: $(head -n 2 "$S/log/pin-stamp-missing-good.err" | tr '\n' ' ')"
+    [ -f "$st_product.stamp" ] || note 'full verification of an intact runtime wrote no stamp'
+    rm -f "$st_product.stamp"
+    corrupt "$st_product" flip
+    restore_mtime stamp-missing
+    pin_run pin-stamp-missing "$st_cache"
+    pin_refused pin-stamp-missing 'corrupt cached runtime'
+  fi
+  if stamped stamp-garbled; then
+    printf 'garbled\n' > "$st_product.stamp"
+    corrupt "$st_product" flip
+    restore_mtime stamp-garbled
+    pin_run pin-stamp-garbled "$st_cache"
+    pin_refused pin-stamp-garbled 'corrupt cached runtime'
+  fi
+  if stamped stamp-stale; then
+    corrupt "$st_product" flip
+    restore_mtime stamp-stale
+    touch -t 202001010000 "$st_product.stamp"
+    pin_run pin-stamp-stale "$st_cache"
+    pin_refused pin-stamp-stale 'corrupt cached runtime'
+  fi
+  if stamped stamp-restored; then
+    corrupt "$st_product" flip
+    restore_mtime stamp-restored
+    pin_run pin-stamp-restored "$st_cache"
+    if [ "$(rc_of pin-stamp-restored)" = 0 ]; then
+      restored='ran the rewritten runtime (rc=0), the documented limit'
+    else
+      restored="rc=$(rc_of pin-stamp-restored) '$(head -n 1 "$S/log/pin-stamp-restored.err" | sed "s|$S|SCRATCH|g")'"
+    fi
+    info "observation: an in-place rewrite of a stamped runtime with its size, inode and modification time restored $restored"
+  fi
+  for cache in "$S/pins/seed-digest" "$S/pins/seed-size"; do
+    [ -d "$cache" ] || continue
+    left=$(ls -A "$cache") || { note "cannot list $cache"; continue; }
+    [ -z "$left" ] || note "refused preseed left $(printf '%s' "$left" | tr '\n' ' ') in $cache"
+  done
+  verdict '5b runtime pins' "local lock $triple $size $digest; verified preseed ran and published only $digest and its stamp; warm hit ran offline without a seed; stamp cases rewrite a stamped runtime in place after its mtime passes the stamp (write), or restore its mtime after truncating, growing, or flipping it with the stamp removed, garbled or backdated; an intact runtime without a stamp ran and was restamped; mtime-restored rewrite with a valid stamp: ${restored:-not run};${pin_evidence}"
+}
+
+phase_interrupt() {
+  attempt=0
+  killed=''
+  while [ "$attempt" -lt 3 ] && [ -z "$killed" ]; do
+    attempt=$((attempt + 1))
+    home=$(new_home "interrupt-$attempt") || { note 'cannot create the home'; break; }
+    xsync online "$home" "interrupt-$attempt-links" links --json
+    xsync online "$home" "interrupt-$attempt-killed" tools $tools --json &
+    job=$!
+    while kill -0 "$job" 2>/dev/null; do
+      seen=$(find "$home/.local" \( -name '.tmp*' -o -name '*.tmp' -o -name '.xsh-run.*' \) -print 2>/dev/null | head -n 1)
+      if [ -n "$seen" ]; then
+        descendants "$job" > "$S/tmp/descendants"
+        set -- "$job"
+        while read -r pid; do set -- "$@" "$pid"; done < "$S/tmp/descendants"
+        kill -s KILL "$@" 2>/dev/null
+        killed=$seen
+        break
+      fi
+    done
+    wait "$job" 2>/dev/null
+    if [ -n "$killed" ]; then
+      leftover=$(staging_in "$home")
+      [ -n "$leftover" ] || { info "attempt $attempt: staging vanished before the kill landed"; killed=''; }
+    else
+      info "attempt $attempt: the install finished before staging was observed"
+    fi
+  done
+  if [ -z "$killed" ]; then
+    note 'no attempt observed staging before the install finished'
+    verdict '6 interruption' "$attempt attempts"
+    return
+  fi
+  xsync online "$home" interrupt-rerun tools $tools --json || note "rerun exited $(rc_of interrupt-rerun)"
+  clean_report interrupt-rerun || note "rerun report: $(tasks_of interrupt-rerun)"
+  leaked=$(staging_in "$home")
+  [ -z "$leaked" ] || note "staging leaked after the rerun: $(printf '%s' "$leaked" | tr '\n' ' ')"
+  shape "$home" > "$S/log/interrupt.shape"
+  cmp -s "$S/log/cold.shape" "$S/log/interrupt.shape" || note "home differs from the uninterrupted install: $(changes "$S/log/cold.shape" "$S/log/interrupt.shape")"
+  verdict '6 interruption' "attempt $attempt: SIGKILL of the run and its descendants while staging existed ($(printf '%s' "$leftover" | sed "s|$home|~|g" | tr '\n' ' ')); rerun exit $(rc_of interrupt-rerun): $(tasks_of interrupt-rerun); home equals the uninterrupted install"
+}
+
+pair() {
+  pa_home=$1 pa_label=$2 pa_first=$3 pa_second=$4
+  set -- $pa_first
+  [ "$1" != tools ] || set -- "$@" $tools
+  xsync online "$pa_home" "$pa_label-a" "$@" --json &
+  pa_a=$!
+  set -- $pa_second
+  [ "$1" != tools ] || set -- "$@" $tools
+  xsync online "$pa_home" "$pa_label-b" "$@" --json &
+  pa_b=$!
+  wait "$pa_a"
+  wait "$pa_b"
+  for pa_side in a b; do
+    [ "$(rc_of "$pa_label-$pa_side")" = 0 ] || note "$pa_label-$pa_side exited $(rc_of "$pa_label-$pa_side")"
+    clean_report "$pa_label-$pa_side" || note "$pa_label-$pa_side report: $(tasks_of "$pa_label-$pa_side")"
+  done
+  concurrency_evidence="$concurrency_evidence $pa_label: $pa_first=$(rc_of "$pa_label-a") $pa_second=$(rc_of "$pa_label-b");"
+}
+
+phase_concurrency() {
+  concurrency_evidence=''
+  if ! one=$(new_home concurrent-1) || ! two=$(new_home concurrent-2); then
+    note 'cannot create the homes'
+    verdict '7 concurrency' ''
+    return
+  fi
+  sequential=$(new_home sequential) || { note 'cannot create the home'; verdict '7 concurrency' ''; return; }
+  xsync online "$sequential" sequential-tools tools $tools --json || note "sequential tools exited $(rc_of sequential-tools)"
+  xsync online "$sequential" sequential-links links --json || note "sequential links exited $(rc_of sequential-links)"
+  shape "$sequential" > "$S/log/sequential.shape"
+  pair "$one" c1-tools tools tools
+  pair "$one" c1-mixed links tools
+  pair "$two" c2-mixed links tools
+  pair "$two" c2-tools tools tools
+  matched=''
+  for home in "$one" "$two"; do
+    shape "$home" > "$S/log/${home##*/}.shape"
+    if cmp -s "$S/log/cold.shape" "$S/log/${home##*/}.shape"; then
+      matched="$matched ${home##*/}=links-first"
+    elif cmp -s "$S/log/sequential.shape" "$S/log/${home##*/}.shape"; then
+      matched="$matched ${home##*/}=tools-first"
+    else
+      note "${home##*/} equals neither serial order: $(changes "$S/log/cold.shape" "$S/log/${home##*/}.shape")"
+    fi
+    leaked=$(staging_in "$home")
+    [ -z "$leaked" ] || note "staging leaked in ${home##*/}: $leaked"
+  done
+  verdict '7 concurrency' "both runs of each pair exit 0 with clean reports;${concurrency_evidence} each home equals a serial install in one of the two lease orders:${matched}"
+}
+
+normalize() { sed -e "s|$2|~|g" -e 's/ in [0-9.]*m\{0,1\}s$//' "$1" | LC_ALL=C sort; }
+
+compare_reports() {
+  for cr_step in plan doctor; do
+    [ "$(rc_of "$1-$cr_step")" = "$(rc_of "$2-$cr_step")" ] || note "$cr_step exit differs: $1 $(rc_of "$1-$cr_step"), $2 $(rc_of "$2-$cr_step")"
+    normalize "$S/log/$1-$cr_step.out" "$3" > "$S/log/$1-$cr_step.norm"
+    normalize "$S/log/$2-$cr_step.out" "$3" > "$S/log/$2-$cr_step.norm"
+    cmp -s "$S/log/$1-$cr_step.norm" "$S/log/$2-$cr_step.norm" || note "$cr_step differs between $1 and $2: $(changes "$S/log/$1-$cr_step.norm" "$S/log/$2-$cr_step.norm")"
+  done
+}
+
+converged() {
+  cv_run=$1 cv_network=$2 cv_home=$3 cv_label=$4
+  stamp "$cv_home" > "$S/log/$cv_label.before"
+  "$cv_run" "$cv_network" "$cv_home" "$cv_label-links" links --json || note "$cv_label links exited $(rc_of "$cv_label-links")"
+  "$cv_run" "$cv_network" "$cv_home" "$cv_label-tools" tools $tools --json || note "$cv_label tools exited $(rc_of "$cv_label-tools")"
+  for cv_step in links tools; do clean_report "$cv_label-$cv_step" || note "$cv_label $cv_step report: $(tasks_of "$cv_label-$cv_step")"; done
+  stamp "$cv_home" > "$S/log/$cv_label.after"
+  cmp -s "$S/log/$cv_label.before" "$S/log/$cv_label.after" || note "$cv_label changed the home: $(changes "$S/log/$cv_label.before" "$S/log/$cv_label.after")"
+  rollback_evidence="$rollback_evidence $cv_label: links [$(tasks_of "$cv_label-links")] tools [$(tasks_of "$cv_label-tools")] unchanged;"
+}
+
+phase_rollback() {
+  rollback_evidence=''
+  [ -n "$cold" ] || { note 'phase 3 created no home'; verdict '8 rollback' ''; return; }
+  converged psync online "$cold" python-on-xsh
+  for step in plan doctor; do psync online "$cold" "python-$step" "$step"; xsync online "$cold" "xsh-$step" "$step"; done
+  compare_reports python xsh "$cold"
+  converged xsync offline "$cold" xsh-after-python
+  pyhome=$(new_home python) || { note 'cannot create the home'; verdict '8 rollback' ''; return; }
+  psync online "$pyhome" python-cold-links links --json || note "python links exited $(rc_of python-cold-links)"
+  psync online "$pyhome" python-cold-tools tools $tools --json || note "python tools exited $(rc_of python-cold-tools)"
+  shape "$pyhome" > "$S/log/python.shape"
+  cmp -s "$S/log/cold.shape" "$S/log/python.shape" || note "Python install differs from the XSH install: $(changes "$S/log/cold.shape" "$S/log/python.shape")"
+  converged xsync offline "$pyhome" xsh-on-python
+  for step in plan doctor; do psync online "$pyhome" "pyhome-python-$step" "$step"; xsync online "$pyhome" "pyhome-xsh-$step" "$step"; done
+  compare_reports pyhome-python pyhome-xsh "$pyhome"
+  verdict '8 rollback' "Python over the XSH home and XSH over the Python home change nothing;${rollback_evidence} plan and doctor agree as sorted lines after normalizing the home path and elapsed-time suffixes; the cold Python install has the XSH install's shape"
+}
+
+printf 'xsh-qualify: scratch %s\n' "$S"
+touch "$S/tmp/phase-start"
+phase_identity
+phase_exec_chain
+phase_cold
+phase_offline
+phase_corruption
+phase_interrupt
+phase_concurrency
+phase_rollback
+[ ! -e "$S/no-python-cache" ] || { printf 'FAIL final: an XSH run created %s\n' "$S/no-python-cache"; failures=$((failures + 1)); }
+printf 'xsh-qualify: %s failed phase(s); logs in %s/log\n' "$failures" "$S"
+[ "$failures" -le 99 ] || failures=99
+exit "$failures"
