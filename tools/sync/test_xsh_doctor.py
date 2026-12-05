@@ -21,7 +21,7 @@ FAKE_SYNC = """#!/bin/sh
 case ${1:-} in
     plan) [ -z "${FAKE_PLAN:-}" ] || { cat "$FAKE_PLAN"; exit "${FAKE_PLAN_STATUS:-0}"; } ;;
     list) [ -z "${FAKE_LIST_STATUS:-}" ] || { echo "list refused" >&2; exit "$FAKE_LIST_STATUS"; } ;;
-    launchers) [ -z "${FAKE_LAUNCHERS:-}" ] || { cat "$FAKE_LAUNCHERS"; exit "${FAKE_LAUNCHERS_STATUS:-0}"; } ;;
+    launchers) [ -z "${FAKE_LAUNCHERS:-}" ] || { cat "$FAKE_LAUNCHERS"; echo "launchers complained" >&2; exit "${FAKE_LAUNCHERS_STATUS:-0}"; } ;;
 esac
 exec sh "$(dirname -- "$0")/sync.real" "$@"
 """
@@ -211,6 +211,7 @@ class XshDoctorTests(XshHomeFixture):
                 self.environment(FAKE_LAUNCHERS=str(self.write("fake-launchers", text)), FAKE_LAUNCHERS_STATUS=str(status))
                 python = self.compare()
                 self.assertEqual("could not read sync tool launchers" in python.stdout, status != 0)
+                self.assertIn("launchers complained", python.stderr)
 
     def test_bridge_switches_with_and_without_launchers(self):
         stubs = ("claude", "pi", "opencode")

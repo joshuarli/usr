@@ -34,6 +34,10 @@ pure problem(log: Log, text: Str) -> Log {
   Log(out: log.out.push(f"problem: {text}"), err: log.err, issues: log.issues + 1, shown: log.shown)
 }
 
+pure relay(log: Log, text: Str) -> Log {
+  Log(out: log.out, err: log.err + text.lines(), issues: log.issues, shown: log.shown)
+}
+
 pure dump(log: Log, text: Str) -> Log {
   Log(out: log.out + text.lines(), err: log.err, issues: log.issues, shown: log.shown)
 }
@@ -83,7 +87,7 @@ proc launch(program: Str, argv: List[Str], extra: Map[Str], scratch: Path, name:
   let err = if merged { out } else { fp"{scratch}/{name}-errors" }
   let plan = process.command_argv(program, argv, env: variables(extra), stdout: out, stderr: err, stdout_append: true, stderr_append: true)
   let status = process.run(plan)?
-  Ok(Ran(code: status.shell_code()?, out: out.read_text() ?? "", err: if merged { "" } else { err.read_text() ?? "" }))
+  Ok(Ran(code: status.shell_code()?, out: out.read_text()?, err: if merged { "" } else { err.read_text()? }))
 }
 
 proc sync_command(ctx: Context, arguments: List[Str], extra: Map[Str], scratch: Path, name: Str, merged: Bool) -> Result[Ran, Error] {
@@ -173,6 +177,7 @@ proc tools_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] 
     return Ok(dump(problem(next, "could not read sync default tools"), listed.err))
   }
   let launchers = sync_command(ctx, ["launchers"] + listed.out.words(), {}, scratch, "launchers", false)?
+  next = relay(next, launchers.err)
   if launchers.code != 0 { next = problem(next, "could not read sync tool launchers") }
   var missing = 0
   for line in complete_lines(launchers.out) {
@@ -296,7 +301,10 @@ proc macos_section(ctx: Context, log: Log, scratch: Path, quiet: Bool) -> Result
   }
   next = show(say(next, "macOS shell:"), quiet)
   let selected = match launch("readlink", ["readlink", "/private/var/select/sh"], {}, scratch, "readlink", false) {
-    Ok(ran) => without_newlines(ran.out)
+    Ok(ran) => {
+      next = relay(next, ran.err)
+      without_newlines(ran.out)
+    }
     Err(_) => ""
   }
   Ok(if selected == "/bin/dash" {
@@ -355,9 +363,16 @@ proc tail(log: Log) {
 ## Print the findings of `dotfiles/doctor` as it does, or with `quiet`, only the last 20 lines (each clipped to 200 characters) of a failing run; returns 0 when nothing is wrong and 1 otherwise.
 export proc doctor(ctx: Context, quiet: Bool) -> Result[Int, Error] {
   let scratch = fs.tempdir()?
-  defer { let _ = scratch.close() }
+  defer { scratch.close()? }
   let log = inspect(ctx, scratch.host_path()?, quiet)?
-  if log.issues == 0 { return Ok(0) }
+  if log.issues == 0 {
+    if !quiet {
+      for line in log.err {
+        eprint $line
+      }
+    }
+    return Ok(0)
+  }
   if quiet {
     tail(log)
   } else {
