@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createSocketServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -36,12 +36,34 @@ const cleanup = async () => {
   await stopHub();
   rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 };
-let cleaning;
-for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
-  process.on(signal, () => {
-    cleaning ??= cleanup().finally(() => process.exit(code));
-  });
-}
+const descendants = () => {
+  const table = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" }).stdout.trim().split("\n")
+    .map(line => line.trim().split(/\s+/).map(Number));
+  const found = [];
+  for (let frontier = [process.pid]; frontier.length;) {
+    frontier = table.filter(([pid, parent]) => frontier.includes(parent) && pid !== process.pid).map(([pid]) => pid);
+    found.push(...frontier);
+  }
+  return found;
+};
+const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+let interrupted = false;
+const interrupt = signal => {
+  if (interrupted) return;
+  interrupted = true;
+  const children = descendants().filter(alive);
+  for (const pid of children) try { process.kill(pid, "SIGTERM"); } catch {}
+  for (let waited = 0; waited < 1000 && children.some(alive); waited += 25) pause(25);
+  const stubborn = children.filter(alive);
+  for (const pid of stubborn) try { process.kill(pid, "SIGKILL"); } catch {}
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  writeSync(2, "test_pi_mail: " + signal + ": stopped " + children.length + " child process(es)" +
+    (stubborn.length ? " (" + stubborn.length + " killed)" : "") + " and removed " + root + "\n");
+  for (const name of ["SIGINT", "SIGTERM", "SIGHUP"]) process.removeAllListeners(name);
+  process.kill(process.pid, signal);
+};
+for (const name of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(name, interrupt);
 
 try {
 const agentDir = join(root, "agent");
@@ -241,7 +263,8 @@ const results = {};
   // Pi converts scalar values to the declared type before sending, so a number still delivers.
   const coerced = await run({ code: PRELUDE + "report(val(await tools.mcp__agent_mail__send({ to: " + JSON.stringify(OTHER) + ", text: 5 })));" });
   const coercedMail = mail("other", "pending").filter(message => message.id === coerced.reported.id);
-  results.invalid.numberCoercedToString = coercedMail.length === 1 ? coercedMail[0].text : null;
+  assert.deepEqual(coercedMail.map(message => message.text), ["5"], "upstream behavior changed: Pi no longer coerces a number to the declared string type; revisit the PCM-2 invalid-call expectations");
+  results.invalid.numberCoercedToString = coercedMail[0].text;
 }
 
 {
