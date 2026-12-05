@@ -245,6 +245,13 @@ manifests with Python, including legacy git cleanup, a missing-asset failure
 with and without tolerance, and refusal of disabled and unported tools. Without the variables these
 classes are skipped.
 
+Download tests set `SYNC_XSH_OFFLINE_URLS` to a JSON map from URL to
+`{"path": FILE}`, `{"status": CODE}` or `{"location": URL}`. XSH installers
+fetch through `sync_fetch.xsh`, which then serves only that map and refuses
+every other URL; the oracle gets the same behavior from
+`tools/sync/offline/sitecustomize.py` on `PYTHONPATH`, which replaces
+`urllib.request.urlopen`. Neither executor reaches the network in these tests.
+
 ### Safe uninstall provenance
 
 The leaf installer declares changed objects before sync fingerprints them. `sync uninstall` preflights recorded files and directories against those fingerprints before removing registrations. Unknown legacy path-only records and modified recorded objects cause refusal. Reinstalling or upgrading through sync can establish fresh provenance.

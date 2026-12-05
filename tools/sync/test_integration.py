@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import os
+import re
 import sys
 import time
 from pathlib import Path
 import json
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -443,7 +446,8 @@ class XshToolsIntegrationTests(SyncFixture):
             entries[tool] = {"repository": self.REPOSITORIES[tool], "tag": "release-test", "product": tool,
                              "version": version, "assets": {self.triple: {"name": name, "size": 1, "sha256": digest}}}
         self.lock.write_text(json.dumps({"schema": 1, "tools": entries}))
-        self.env.update(USR_BUILDLIB_LOCK=str(self.lock), SYNC_JOBS="4")
+        offline = os.pathsep.join(filter(None, [str(SOURCE / "offline"), os.environ.get("PYTHONPATH", "")]))
+        self.env.update(USR_BUILDLIB_LOCK=str(self.lock), SYNC_JOBS="4", PYTHONPATH=offline)
         self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
         self.seed()
 
@@ -578,6 +582,52 @@ class XshToolsIntegrationTests(SyncFixture):
             outcomes.append((self.report(executor, "usr-hook"), state.exists(), sorted(path.name for path in payload.iterdir())))
         self.assertEqual(outcomes[1], outcomes[0])
         self.assertEqual(outcomes[0][1:], (False, ["THIRD-PARTY-NOTICES.txt", "extra", "usr-hook"]))
+
+    def serve(self, urls: dict[str, Path | int]):
+        """Answer the listed URLs from files or with an HTTP status; both executors refuse every other URL."""
+        fixtures = self.root / "urls.json"
+        fixtures.write_text(json.dumps({url: {"path": str(value)} if isinstance(value, Path) else {"status": value}
+                                        for url, value in urls.items()}))
+        self.env["SYNC_XSH_OFFLINE_URLS"] = self.xsh_env["SYNC_XSH_OFFLINE_URLS"] = str(fixtures)
+
+    def usr_hook_release(self, members: dict[str, bytes]) -> Path:
+        archive = self.root / "release" / f"usr-hook-{self.triple}.tar.xz"
+        archive.parent.mkdir(exist_ok=True)
+        with tarfile.open(archive, "w:xz") as bundle:
+            for name, data in members.items():
+                info = tarfile.TarInfo(name)
+                info.size, info.mode = len(data), 0o644
+                bundle.addfile(info, io.BytesIO(data))
+        pin = self.root / "usr-hook.pin.json"
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        tag = "usr-hook-release-" + "b" * 40
+        pin.write_text(json.dumps({"schema": 1, "repository": "joshuarli/usr", "tag": tag, "assets": {
+            self.triple: {"name": archive.name, "size": archive.stat().st_size, "sha256": digest}}}))
+        self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(pin)
+        self.serve({f"https://github.com/joshuarli/usr/releases/download/{tag}/{archive.name}": archive})
+        return archive
+
+    def test_usr_hook_download_and_staging_match_python(self):
+        program = b"#!/bin/sh\nprintf 'usr-hook 0.2.0\\n'\n"
+        stem = f"usr-hook-{self.triple}"
+        cases = (({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 0, "is current"),
+                 ({stem: program, "THIRD-PARTY-NOTICES.txt": b"n\n", "extra": b""}, 1, "must contain exactly"),
+                 ({stem: b"#!/bin/sh\necho nope\n", "THIRD-PARTY-NOTICES.txt": b"n\n"}, 1, "the release binary does not run"),
+                 ({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 1, "served sha256"))
+        for members, status, detail in cases:
+            outcomes = []
+            for executor in ("python", "xsh"):
+                self.reset_home()
+                archive = self.usr_hook_release(members)
+                if detail == "served sha256":
+                    archive.write_bytes(archive.read_bytes()[:-1] + b"\0")
+                result = self.sync_with(executor, "tools", "usr-hook", "--json", status=status)
+                cache = self.root / "home/.local/share/buildlib/cache/usr-hook"
+                tree = sorted((str(path.relative_to(cache)), path.stat().st_mode & 0o777) for path in cache.rglob("*"))
+                report = re.sub(r"/usr-hook/\.[^/]+/", "/usr-hook/<stage>/", result.stdout.splitlines()[-1])
+                outcomes.append((json.loads(report)["tasks"], result.stdout.splitlines()[:-1], tree))
+            self.assertEqual(outcomes[1], outcomes[0], detail)
+            self.assertIn(detail, outcomes[0][0][0]["detail"])
 
     def test_usr_hook_refusals_match_python(self):
         def foreign():

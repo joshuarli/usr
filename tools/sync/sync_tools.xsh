@@ -1,6 +1,7 @@
 ##! Reconcile sync's tool inventory as a dependency graph without starting the Python executor.
 
 use check_graph
+use sync_fetch
 use sync_inventory
 use sync_links
 use sync_locked
@@ -12,8 +13,7 @@ use sync_usr_hook
 export error ToolsError = Unsupported | Invalid
 
 proc fetch_release(url: Str, size: Int) -> Result[Bytes, Error] {
-  let response: NetResponse = net.request({url: url, method: "GET", max_body_bytes: size + 1, fail_status: true})?
-  Ok(response.body)
+  Ok(sync_fetch.get(url, size + 1)?.body)
 }
 
 ## The in-process lease that serializes ownership merges while the run holds the writer lease.
