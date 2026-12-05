@@ -8,6 +8,7 @@ import io
 import json
 import re
 import shutil
+import stat
 import sys
 import tarfile
 import unittest
@@ -324,6 +325,27 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         for key, value in tracked.items():
             merged[key] = {**current[key], **value} if isinstance(value, dict) and isinstance(current.get(key), dict) else value
         return json.dumps(merged, indent=2) + "\n"
+
+    def test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python(self):
+        """Alpine's adduser creates homes 2755, and Python's mkdir(mode=0o700) keeps the bit Linux gives ~/.fx."""
+        self.use("linux")
+        home = self.root / "home"
+        self.reset_home()
+        home.chmod(0o2755)
+        (home / "probe").mkdir()
+        made = stat.S_IMODE((home / "probe").stat().st_mode)
+        if not made & stat.S_ISGID:
+            self.skipTest("this filesystem does not pass a set-group-ID bit to new directories (macOS)")
+
+        def setgid_home():
+            home.chmod(0o2755)
+            self.fx_release()
+
+        modes = {}
+        for executor in ("python", "xsh"):
+            self.trace(executor, ["fx"], [(setgid_home, 0)])
+            modes[executor] = oct(stat.S_IMODE((home / ".fx").stat().st_mode))
+        self.assertEqual(modes, {"python": oct(0o2700), "xsh": oct(0o2700)})
 
     def test_fx_settings_edge_cases_match_python(self):
         self.use("linux")

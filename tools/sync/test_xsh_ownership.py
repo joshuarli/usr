@@ -6,6 +6,7 @@ import json
 import os
 import signal
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -268,6 +269,27 @@ class XshOwnershipTests(XshHomeFixture):
             step += 1
         self.assertGreaterEqual(step, 7)
 
+
+    def test_a_folded_journal_keeps_the_set_group_id_bit_its_state_directory_passes_down(self):
+        """Python's mkdir(mode=0o700) keeps the bit Linux gives a journal made under a set-group-ID state directory."""
+        modes = {}
+        for executor in EXECUTORS:
+            self.reset_home()
+            self.record.parent.mkdir(parents=True)
+            self.record.parent.chmod(0o2755)
+            (self.record.parent / "probe").mkdir()
+            made = stat.S_IMODE((self.record.parent / "probe").stat().st_mode)
+            (self.record.parent / "probe").rmdir()
+            if not made & stat.S_ISGID:
+                self.skipTest("this filesystem does not pass a set-group-ID bit to new directories (macOS)")
+            self.previous.parent.mkdir(parents=True)
+            self.previous.write_text("F\t/outside/link\n")
+            journal_path(self.previous).mkdir()
+            (journal_path(self.previous) / "a.json").write_text("pending-a\n")
+            self.sync_with(executor, "uninstall", status=1)
+            self.assertFalse(journal_path(self.previous).exists())
+            modes[executor] = oct(stat.S_IMODE(journal_path(self.record).stat().st_mode))
+        self.assertEqual(modes, {"python": oct(0o2700), "xsh": oct(0o2700)})
 
     def spellings(self) -> dict[str, Path]:
         """Other names this host gives the home's `.local/state` without a symlink: the macOS firmlink and a case variant."""

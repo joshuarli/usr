@@ -158,7 +158,7 @@ proc make_stage(parent: Path, prefix: Str) -> Result[Path, Error] {
   let suffix = random.bytes(8)?.sha256().hex()[0..8]
   let staged = fp"{parent}/{prefix}{suffix}"
   staged.mkdir()?
-  staged.chmod(448)?
+  sync_ownership.make_private(staged)?
   Ok(staged)
 }
 

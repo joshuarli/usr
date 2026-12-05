@@ -978,6 +978,24 @@ class XshLinkTests(LinkTests):
     def ordering_for(self, state: Path, link: Path) -> str:
         return self.durability("ordering_for", state, link)
 
+    def test_74_private_directories_refuse_a_symlink_or_a_file(self):
+        """The journal folder and tool stages are narrowed after mkdir; a symlink swapped in there is refused, not followed."""
+        made = self.home / "made"
+        made.mkdir()
+        made.chmod(0o755)
+        target = self.root / "elsewhere"
+        target.mkdir()
+        target.chmod(0o755)
+        swapped = self.home / "swapped"
+        swapped.symlink_to(target)
+        regular = self.home / "regular"
+        regular.write_text("")
+        self.assertIsNone(self.driver("private", made)["refused"])
+        self.assertEqual(oct(stat.S_IMODE(made.stat().st_mode)), "0o700")
+        self.assertIn("not a private directory", str(self.driver("private", swapped)["refused"]))
+        self.assertEqual(oct(stat.S_IMODE(target.stat().st_mode)), "0o755")
+        self.assertIn("not a private directory", str(self.driver("private", regular)["refused"]))
+
     def test_25_root_level_parent_confined(self):
         self.skipTest("unit test of a Python planner helper")
 

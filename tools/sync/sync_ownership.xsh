@@ -76,6 +76,16 @@ export proc private_lease(lease: Path) -> Result[Unit, Error] {
   lease.write(b"", mode: 384)
 }
 
+## Restrict a directory just created to its owner, 0700, keeping the set-group-ID bit Linux gives a directory made under a
+## set-group-ID parent, as Python's `mkdir(mode=0o700)` leaves it; a chmod to 0700 alone clears that bit. Neither the stat
+## nor the chmod follows a final symlink, and anything but a directory is refused.
+export proc make_private(directory: Path) -> Result[Unit, Error] {
+  let stat = fs.stat(directory, follow_symlinks: false)?
+  return Err(OwnershipError.Invalid(f"not a private directory: {directory}")) when stat.kind != "dir"
+  let inherited = if fs.setgid(stat.mode) { 1024 } else { 0 }
+  directory.chmod(448 + inherited, follow_symlinks: false)
+}
+
 ## The verified fingerprint manifest beside an ownership record.
 export proc manifest_path(ownership: Path) -> Path {
   Path(ownership.display() + ".verified.json")
@@ -252,7 +262,7 @@ proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
   if entry_kind(journal_path(previous))? == "dir" {
     if old_pending.len() > 0 and entry_kind(journal_path(record))? == "missing" {
       journal_path(record).mkdir()?
-      journal_path(record).chmod(448)?
+      make_private(journal_path(record))?
     }
     for name in old_pending.keys() |> sort {
       if name not in journal.keys() { settle_write(fp"{journal_path(record)}/{name}", old_pending.get(name)?, 384)? }

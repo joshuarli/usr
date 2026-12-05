@@ -721,7 +721,7 @@ proc write_journal(entry: Pending) -> Result[Unit, Error] {
   let folder = entry.journal.parent()
   return Err(LinkError.Journal(f"refusing symlinked link journal directory: {folder}")) when is_symlink(folder)
   folder.mkdir(parents: true)?
-  folder.chmod(448)?
+  sync_ownership.make_private(folder)?
   let root = fs.open_root(folder)?
   defer { root.close()? }
   let record = Journal(path: entry.path.display(), target: entry.target.display(), stage: entry.stage, text: entry.text,

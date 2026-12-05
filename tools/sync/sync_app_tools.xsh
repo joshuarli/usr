@@ -364,7 +364,7 @@ proc fx_settings(site: sync_locked.Site, root: Path) -> Result[Bool, Error] {
   if !(folder.is_dir() ?? false) {
     return Err(AppError.Exists(f"[Errno 17] File exists: '{folder}'")) when sync_locked.lexists(folder)
     folder.mkdir()?
-    folder.chmod(448)?
+    sync_ownership.make_private(folder)?
   }
   var text = "{}"
   if settings_file.is_symlink() ?? false {
@@ -681,7 +681,7 @@ proc prepare_directory(directory: Path) -> Result[Unit, Error] {
   while position > 0 {
     position -= 1
     missing[position].mkdir()?
-    missing[position].chmod(448)?
+    sync_ownership.make_private(missing[position])?
   }
   if let problem = directory_problem(directory)? {
     return Err(sync_locked.InstallError.Skip(problem))
@@ -812,9 +812,9 @@ proc build_desktop(site: sync_locked.Site, plan: Plan) -> Result[Unit, Error] {
   let payload = fp"{staged}/payload"
   let bin = fp"{payload}/bin"
   payload.mkdir()?
-  payload.chmod(448)?
+  sync_ownership.make_private(payload)?
   bin.mkdir()?
-  bin.chmod(448)?
+  sync_ownership.make_private(bin)?
   match archive.extract(archive_path, bin, .Tar, compression: .Auto, collision: .Replace, links: .Contained, special: .Refuse) {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, tool, f"{plan.asset} could not be extracted")) }
