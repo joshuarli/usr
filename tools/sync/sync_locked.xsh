@@ -230,7 +230,8 @@ export proc followed_file(location: Path) -> Bool {
   }
 }
 
-proc missing_dirs(location: Path) -> List[sync_ownership.Owned] {
+## `E` claims for a directory and each missing ancestor, as Python's `own_missing_dirs` records them.
+export proc missing_dirs(location: Path) -> List[sync_ownership.Owned] {
   var claims: List[sync_ownership.Owned] = []
   var cursor = location
   while !(match fs.stat(cursor, follow_symlinks: true) { Ok(stat) => stat.kind == "dir", Err(_) => false }) {

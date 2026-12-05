@@ -1,0 +1,152 @@
+##! Release discovery and pinned downloads shared by sync's XSH installers, matching Python sync's installer helpers.
+
+use sync_fetch
+use sync_locked
+
+const MAX_TEXT_BYTES = 16777216
+
+## A release's one matching asset, its version, its digest and the SHA256SUMS text it came from.
+export type Listing = {asset: Str, version: Str, sha256: Str, sums: Str}
+
+## Fetch a text document, or empty when it cannot be fetched, as Python's `fetch_text` does.
+export proc fetch_text(url: Str) -> Str {
+  match sync_fetch.get(url, MAX_TEXT_BYTES) {
+    Ok(response) => response.body.utf8() ?? ""
+    Err(_) => ""
+  }
+}
+
+## The digest SHA256SUMS lists for an asset, or empty.
+export pure sums_for(sums: Str, asset: Str) -> Str {
+  for line in sums.lines() {
+    let fields = line.words()
+    if fields.len() == 2 and fields[1] == asset { return fields[0] }
+  }
+  ""
+}
+
+pure escape(text: Str) -> Str {
+  var escaped = ""
+  for part in text.split("") {
+    escaped += if part in ["\\", ".", "+", "*", "?", "(", ")", "[", "]", "{", "}", "^", "$", "|"] { "\\" + part } else { part }
+  }
+  escaped
+}
+
+## The release's single `PRODUCT-VERSION-TRIPLE.tar.xz|zip` asset in its SHA256SUMS, or null unless exactly one matches.
+export proc release_listing(base: Str, product: Str, triple: Str, version: Str) -> Result[Listing?, Error] {
+  let version_pattern = if version == "" { "[0-9][^\\s/]*" } else { escape(version) }
+  let pattern = regex.compile(f"^{escape(product)}-({version_pattern})-{escape(triple)}\\.(?:tar\\.xz|zip)$")?
+  let sums = fetch_text(f"{base}/SHA256SUMS")
+  var matched: List[Listing] = []
+  for line in sums.lines() {
+    let fields = line.words()
+    if fields.len() != 2 { continue }
+    let found = pattern.captures(fields[1])
+    if found.len() > 1 {
+      matched = matched.push(Listing(asset: fields[1], version: found[1], sha256: "", sums: sums))
+    }
+  }
+  return Ok(null) when matched.len() != 1
+  let listing = matched[0]
+  Ok(Listing(asset: listing.asset, version: listing.version, sha256: sums_for(sums, listing.asset), sums: sums))
+}
+
+proc field(manifest: Map[Any], name: Str) -> Str {
+  match manifest.get(name) {
+    Ok(value) => json.encode(value) ?? ""
+    Err(_) => ""
+  }
+}
+
+## Refuse a release whose signed-by-SHA256SUMS manifest does not describe the asset.
+export proc check_release_manifest(site: sync_locked.Site, tool: Str, base: Str, tag: Str, product: Str, triple: Str,
+                                   version: Str, asset: Str, sums: Str) -> Result[Unit, Error] {
+  let manifest_name = f"{product}-{version}-{triple}.manifest.json"
+  let expected = sums_for(sums, manifest_name)
+  let body = match sync_fetch.get(f"{base}/{manifest_name}", MAX_TEXT_BYTES) {
+    Ok(response) => response.body
+    Err(_) => bytes.from_text("")
+  }
+  let missing = f"{tag} {manifest_name} is missing or does not match SHA256SUMS"
+  let decoded = match json.decode(body.utf8() ?? "") {
+    Ok(value) => value
+    Err(_) => { return Err(sync_locked.skip(site, tool, missing)) }
+  }
+  let manifest = match decoded.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, missing)) }
+  }
+  if expected.count_chars() != 64 or body.sha256().hex() != expected {
+    return Err(sync_locked.skip(site, tool, missing))
+  }
+  if field(manifest, "schema_version") != "1" or field(manifest, "product") != f"\"{product}\""
+     or field(manifest, "version") != f"\"{version}\"" or field(manifest, "target") != f"\"{triple}\""
+     or field(manifest, "source_revision") != f"\"{tag[8..]}\"" {
+    return Err(sync_locked.skip(site, tool, f"{tag} {manifest_name} does not describe {asset}"))
+  }
+  Ok()
+}
+
+## Release tags from a GitHub Atom feed, newest update first, filtered by prefix.
+export proc release_tags(feed_url: Str, prefix: Str, exclude_prefix: Str) -> Result[List[Str], Error] {
+  let text = fetch_text(feed_url)
+  let entry = regex.compile("(?s)<entry>.*?</entry>")?
+  let updated = regex.compile("<updated>([^<]+)</updated>")?
+  let link = regex.compile("releases/tag/([^\"']+)\"")?
+  var keyed: List[Str] = []
+  var tags: Map[Str] = {}
+  var index = 0
+  for item in entry.find(text) {
+    let stamp = updated.captures(item.text)
+    let named = link.captures(item.text)
+    if stamp.len() < 2 or named.len() < 2 { continue }
+    let name = named[1]
+    if prefix != "" and !name.starts_with(prefix) { continue }
+    if exclude_prefix != "" and name.starts_with(exclude_prefix) { continue }
+    let key = f"{stamp[1]}\t{999999 - index}"
+    keyed = keyed.push(key)
+    tags = tags.set(key, name)
+    index += 1
+  }
+  let ordered = keyed |> sort
+  var newest: List[Str] = []
+  var position = ordered.len()
+  while position > 0 {
+    position -= 1
+    newest = newest.push(tags.get(ordered[position])?)
+  }
+  Ok(newest)
+}
+
+## Whether any archive member is absolute or climbs out with `..`.
+export pure archive_paths_bad(names: List[Str]) -> Bool {
+  [name for name in names if name.starts_with("/") or ".." in name.split("/")].len() > 0
+}
+
+## Download one pinned asset, refusing with Python's `download failed` text when the bytes do not match.
+export proc download_pinned(name: Str, url: Str, size: Int?, sha256: Str) -> Result[Bytes, Error] {
+  let limit = if let pinned = size { pinned + 1 } else { 4294967296 }
+  let reason = match sync_fetch.get(url, limit) {
+    Ok(response) => {
+      let body = response.body
+      if let pinned = size {
+        if body.len() > pinned {
+          f"{name}: {url} served more than the pinned {pinned} bytes"
+        } else if body.len() != pinned {
+          f"{name}: {url} served {body.len()} bytes, pinned {pinned}"
+        } else if body.sha256().hex() != sha256 {
+          f"{name}: {url} served sha256 {body.sha256().hex()}, pinned {sha256}"
+        } else {
+          return Ok(body)
+        }
+      } else if body.sha256().hex() != sha256 {
+        f"{name}: {url} served sha256 {body.sha256().hex()}, pinned {sha256}"
+      } else {
+        return Ok(body)
+      }
+    }
+    Err(failure) => f"{name}: {url}: {failure.message}"
+  }
+  Err(sync_locked.InstallError.Skip(f"download failed: {name}: no URL served the pinned bytes: {reason}"))
+}
