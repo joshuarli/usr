@@ -47,7 +47,8 @@ export proc link_fingerprint(item: Path) -> Result[Str, Error] {
   Ok(bytes.from_text(f"L . {octal(stat.mode)} {item.readlink()?}\n").sha256().hex())
 }
 
-proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
+## Fingerprint a path as Python sync's manifest does, or null when it is missing or not of the claimed kind.
+export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
   let stat = match fs.stat(item, follow_symlinks: false) {
     Ok(found) => found
     Err(failure) => {

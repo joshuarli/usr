@@ -160,11 +160,11 @@ proc tool_site() -> Result[sync_locked.Site, Error] {
 }
 
 proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
-  sync_tools.probe(tool_site()?, name[5..])
+  sync_tools.probe(tool_site()?, root, name[5..])
 }
 
 proc install_tool(name: Str) -> Result[Unit, Error] {
-  sync_tools.apply(tool_site()?, ownership_file()?, name[5..])
+  sync_tools.apply(tool_site()?, root, ownership_file()?, name[5..])
 }
 
 proc tools() -> Result[Int, Error] {

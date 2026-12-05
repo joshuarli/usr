@@ -69,6 +69,12 @@ export proc note(site: Site, message: Str) {
   print $line
 }
 
+## Print a download progress line.
+export proc fetching(site: Site, message: Str) {
+  let line = paint(site, "34", f"↓ {message}")
+  print $line
+}
+
 ## Print a warning to stderr.
 export proc warn(site: Site, message: Str) {
   let line = paint(site, "33", f"! {message}")

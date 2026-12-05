@@ -479,7 +479,7 @@ class XshToolsIntegrationTests(SyncFixture):
         return links, states, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text())
 
     def report(self, executor: str, *args: str, status: int = 0):
-        return json.loads(self.sync_with(executor, "tools", *args, "--json", status=status).stdout)["tasks"]
+        return json.loads(self.sync_with(executor, "tools", *args, "--json", status=status).stdout.splitlines()[-1])["tasks"]
 
     def test_locked_layouts_match_python(self):
         tools = ["python3", "git", "gluon", "fd"]
@@ -520,6 +520,86 @@ class XshToolsIntegrationTests(SyncFixture):
         self.assertFalse((home / ".local/share/git-core").exists())
         self.assertIn(f"F\t{home}/.bashrc", python_state[2])
         self.assertNotIn(f"D\t{home}/.local/share/git/releases", python_state[2])
+
+    def pin_usr_hook(self, seed: bytes = b"usr-hook"):
+        digest = hashlib.sha256(seed).hexdigest()
+        name = f"usr-hook-{self.triple}.tar.xz"
+        pin = self.root / "usr-hook.pin.json"
+        pin.write_text(json.dumps({"schema": 1, "repository": "joshuarli/usr", "tag": "usr-hook-release-" + "a" * 40,
+                                   "assets": {self.triple: {"name": name, "size": 1, "sha256": digest}}}))
+        payload = self.root / "home/.local/share/buildlib/cache/usr-hook" / digest
+        payload.mkdir(parents=True, exist_ok=True)
+        (payload / "usr-hook").write_text("#!/bin/sh\nprintf 'usr-hook 0.1.0\\n'\n")
+        (payload / "usr-hook").chmod(0o755)
+        (payload / "THIRD-PARTY-NOTICES.txt").write_text("notices\n")
+        self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(pin)
+        return payload
+
+    def test_usr_hook_install_and_retirement_match_python(self):
+        outcomes = []
+        for executor in ("python", "xsh"):
+            self.reset_home()
+            tampered = self.pin_usr_hook(b"one")
+            installed = self.report(executor, "usr-hook")
+            installed_state = self.home_state()
+            (self.root / "home/.local/state/dl/usr-hook").unlink()
+            repeat = self.report(executor, "usr-hook")
+            restored = self.home_state()
+            claimed = self.pin_usr_hook(b"two")
+            self.report(executor, "usr-hook")
+            active = self.pin_usr_hook(b"three")
+            self.report(executor, "usr-hook")
+            stray = self.pin_usr_hook(b"stray")
+            (tampered / "THIRD-PARTY-NOTICES.txt").write_text("changed\n")
+            self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(self.root / "absent.pin.json")
+            retired = self.report(executor, "usr-hook")
+            kept = [path.exists() for path in (tampered, claimed, active, stray)]
+            outcomes.append((installed, installed_state, repeat, restored, retired, self.home_state(), kept))
+        self.assertEqual(outcomes[1], outcomes[0])
+        installed, state, repeat, restored, retired, after, kept = outcomes[0]
+        self.assertEqual([task["state"] for task in installed + repeat + retired], ["applied"] * 3)
+        self.assertRegex(repeat[0]["detail"], r"^usr-hook [0-9a-f]{12} is current$")
+        self.assertEqual(restored, state)
+        self.assertTrue(state[0][".local/bin/usr-hook"].endswith("/usr-hook"))
+        self.assertNotIn(".local/bin/usr-hook", after[0])
+        self.assertNotIn("usr-hook", after[1])
+        self.assertEqual(kept, [True, False, False, True])
+
+    def test_usr_hook_retirement_keeps_an_unexpected_payload_like_python(self):
+        outcomes = []
+        for executor in ("python", "xsh"):
+            self.reset_home()
+            payload = self.pin_usr_hook()
+            (payload / "extra").write_text("unexpected\n")
+            state = self.root / "home/.local/state/dl/usr-hook"
+            state.parent.mkdir(parents=True)
+            state.write_text(payload.name + "\n")
+            self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(self.root / "absent.pin.json")
+            outcomes.append((self.report(executor, "usr-hook"), state.exists(), sorted(path.name for path in payload.iterdir())))
+        self.assertEqual(outcomes[1], outcomes[0])
+        self.assertEqual(outcomes[0][1:], (False, ["THIRD-PARTY-NOTICES.txt", "extra", "usr-hook"]))
+
+    def test_usr_hook_refusals_match_python(self):
+        def foreign():
+            self.pin_usr_hook()
+            launcher = self.root / "home/.local/bin/usr-hook"
+            launcher.parent.mkdir(parents=True)
+            launcher.write_text("#!/bin/sh\n")
+
+        def invalid():
+            self.pin_usr_hook()
+            pin = self.root / "usr-hook.pin.json"
+            pin.write_text(json.dumps(dict(json.loads(pin.read_text()), schema=2)))
+
+        for prepare, detail in ((foreign, "is not a sync-managed symlink"), (invalid, "unsupported schema")):
+            reports = []
+            for executor in ("python", "xsh"):
+                self.reset_home()
+                prepare()
+                reports.append(self.report(executor, "usr-hook", status=1))
+            self.assertEqual(reports[1], reports[0])
+            self.assertEqual(reports[0][0]["state"], "failed")
+            self.assertIn(detail, reports[0][0]["detail"])
 
     def test_missing_asset_failure_and_tolerance_match_python(self):
         document = json.loads(self.lock.read_text())

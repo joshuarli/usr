@@ -6,14 +6,14 @@ use sync_links
 use sync_locked
 use sync_ownership
 use sync_report
+use sync_usr_hook
 
 ## A tools request the XSH executor refuses.
 export error ToolsError = Unsupported | Invalid
 
 proc fetch_release(url: Str, size: Int) -> Result[Bytes, Error] {
   let response: NetResponse = net.request({url: url, method: "GET", max_body_bytes: size + 1, fail_status: true})?
-  let {body} = response
-  Ok(body)
+  Ok(response.body)
 }
 
 ## The in-process lease that serializes ownership merges while the run holds the writer lease.
@@ -22,9 +22,13 @@ export pure claims_lease(ownership: Path, pid: Int) -> Path {
 }
 
 ## Observe one tool as Python sync's `installed` probe does.
-export proc probe(site: sync_locked.Site, tool: Str) -> Result[check_graph.Probe, Error] {
+export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check_graph.Probe, Error] {
   site.dest.mkdir(parents: true)?
   site.state.mkdir(parents: true)?
+  if tool == "usr-hook" {
+    let observed = sync_usr_hook.observe(site, root)?
+    return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
+  }
   let selected = sync_locked.activation(site, tool)?
   if let found = selected {
     let observed = sync_locked.observe(site, found)?
@@ -42,8 +46,9 @@ proc python_message(tool: Str, failure: Error) -> Str {
 }
 
 ## Install one tool and merge its claims under the in-process claims lease.
-export proc apply(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[Unit, Error] {
-  let effect = match sync_locked.install(site, tool, fetch_release) {
+export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str) -> Result[Unit, Error] {
+  let installed = if tool == "usr-hook" { sync_usr_hook.install(site, root, ownership, fetch_release) } else { sync_locked.install(site, tool, fetch_release) }
+  let effect = match installed {
     Ok(found) => found
     Err(failure) => { return Err(ToolsError.Invalid(python_message(tool, failure))) }
   }
@@ -105,7 +110,7 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   }
   let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
   for name in graph.order {
-    if !name.starts_with("tool:") or name[5..] not in sync_locked.TOOLS {
+    if !name.starts_with("tool:") or name[5..] not in sync_locked.TOOLS + ["usr-hook"] {
       return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
     }
   }

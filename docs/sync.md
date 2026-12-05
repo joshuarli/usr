@@ -199,7 +199,9 @@ The opt-in runs these commands without Python: `sh sync list`,
 and prerequisite closure as Python (`sync_inventory.xsh`) and reconciles it
 with buildlib's graph library under `SYNC_JOBS` and `SYNC_TOLERATE`. It
 installs the locked tools `ast-grep`, `bun`, `fd`, `git`, `gluon`, `jaq`,
-`mold`, `python3` and `rg` (`sync_locked.xsh`). If the selected graph holds
+`mold`, `python3` and `rg` (`sync_locked.xsh`), and installs, keeps or
+retires the pinned `usr-hook` release with the same staging checks
+(`sync_usr_hook.xsh`). If the selected graph holds
 any other task, including a prerequisite or bare `tools` on a platform whose
 defaults include unported tools, it exits 2 before changing anything.
 Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`
