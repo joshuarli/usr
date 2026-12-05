@@ -229,16 +229,25 @@ proc phrase_of(status: Str) -> Str {
   }
 }
 
+proc fetch_failure(failure: Error) -> Error {
+  if failure is sync_fetch.FetchError.Status {
+    if failure.message.starts_with("response body exceeds") { return refused("Pi release asset exceeds pinned size") }
+    return PiError.Network(phrase_of(failure.message.replace("HTTP status ", with: "")))
+  }
+  PiError.Network(failure.message)
+}
+
 proc download(url: Str, limit: Int) -> Result[Bytes, Error] {
   match sync_fetch.get(url, limit) {
     Ok(response) => Ok(response.body)
-    Err(failure) => {
-      if failure is sync_fetch.FetchError.Status {
-        if failure.message.starts_with("response body exceeds") { return Err(refused("Pi release asset exceeds pinned size")) }
-        return Err(PiError.Network(phrase_of(failure.message.replace("HTTP status ", with: ""))))
-      }
-      Err(PiError.Network(failure.message))
-    }
+    Err(failure) => Err(fetch_failure(failure))
+  }
+}
+
+proc download_to(url: Str, limit: Int, dest: Path) -> Result[Unit, Error] {
+  match sync_fetch.download(url, limit, dest) {
+    Ok(_) => Ok()
+    Err(failure) => Err(fetch_failure(failure))
   }
 }
 
@@ -340,9 +349,8 @@ proc acquire(pin: Pin, target: Str, cache: Path) -> Result[Path, Error] {
   check_provenance(provenance, pin, target, entry)?
   let sums = download(base + "SHA256SUMS", SUMS_LIMIT)?
   check_sums(sums, entry)?
-  let body = download(base + entry.archive, entry.bytes)?
   let candidate = fp"{stage.host_path()?}/archive.tar.xz"
-  candidate.write(body)?
+  download_to(base + entry.archive, entry.bytes, candidate)?
   fs.fsync(candidate)?
   return Err(refused("Pi release archive hash or size mismatch")) when !verified(candidate, entry.sha256, entry.bytes)?
   candidate.rename(to: archive_path, overwrite: true)?

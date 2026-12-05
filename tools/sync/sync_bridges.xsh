@@ -1072,7 +1072,6 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
     }
     if action == "check" {
       return Err(die(f"disabled {PI_BRIDGE} MCP registration or ownership record is still present")) when pending
-      print f"ok: {PI_BRIDGE} disabled and not registered"
       return Ok()
     }
     if action == "install" { action = "remove" }
@@ -1092,7 +1091,6 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
     return Err(die(f"legacy {LEGACY_BRIDGE} registration is still active")) when legacy != null
     return Err(die("Pi SDK worker dependency is not installed")) when !core and !dependency_current(ctx)?
     return Err(die(f"{PI_BRIDGE} MCP registration is missing, unowned, or outdated")) when !current or worker_owner_record(ctx, worker)? != fingerprint_of(desired)?
-    print f"ok: {PI_BRIDGE} MCP and dependency current"
     return Ok()
   }
   if action == "remove" {
@@ -1131,13 +1129,13 @@ proc worker_result(worker: Worker, outcome: Result[Unit, Error]) -> Result[Unit,
   }
 }
 
-## Run a `claude-worker.py` action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the helper prints and failing with the text it writes to stderr after `sync: Claude worker bridge: `.
+## Run a `claude-worker.py` action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the helper prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Claude worker bridge: `.
 export proc claude_run(ctx: WorkerEnv, action: Str, core: Bool) -> Result[Unit, Error] {
   let worker = claude_worker()
   worker_result(worker, worker_run(ctx, worker, action, core))
 }
 
-## Run a `pi-worker.py` action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the helper prints and failing with the text it writes to stderr after `sync: Pi worker bridge: `.
+## Run a `pi-worker.py` action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the helper prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Pi worker bridge: `.
 export proc pi_run(ctx: WorkerEnv, action: Str, core: Bool) -> Result[Unit, Error] {
   let worker = pi_worker()
   worker_result(worker, worker_run(ctx, worker, action, core))

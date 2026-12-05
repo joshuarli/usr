@@ -398,10 +398,8 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
                 self.assertEqual(outcome["report"][-1]["state"], "blocked" if name == "no node" else outcome["report"][-1]["state"])
         for env in (self.env, self.xsh_env):
             env.pop("PI_CODING_AGENT_DIR")
-        self.reset_home()
-        (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
-        self.ready()
-        self.assertIn("does not support pi-auth", self.sync_with("xsh", "tools", "pi", status=2).stderr)
+        installed = self.journey([(("pi",), 0)], self.prepared())[0]
+        self.assertIn("pi-auth", [task["name"] for task in installed["report"]])
 
     def test_release_acquisition_refusals_match_python(self):
         def served(url: str, body: bytes):
@@ -669,6 +667,35 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.assertIn("the existing Pi installation is unchanged", json.dumps(outcomes[-1]["report"]))
         self.assertEqual(outcomes[-1]["tree"][".local/bin/pi"], outcomes[0]["tree"][".local/bin/pi"])
         self.assertIn(f".local/share/pi-runtime/releases/{old}/bin/pi", outcomes[-1]["tree"])
+
+    def desktop_bridge(self, **switches: bool) -> Callable[[], None]:
+        def prepare():
+            self.ready()
+            for env in (self.env, self.xsh_env):
+                env["DL_PROFILE"] = "desktop"
+            path = self.root / "harnesses.json"
+            current = json.loads(path.read_text())
+            current.update({name: True for name in current})
+            current.update({name.replace("_", "-"): value for name, value in switches.items()})
+            path.write_text(json.dumps(current))
+            settings = self.root / "dotfiles/base/.pi/agent/settings.json"
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(Path(__file__).resolve().parents[2] / "dotfiles/base/.pi/agent/settings.json", settings)
+            (self.root / "home/.pi/agent").mkdir(parents=True, mode=0o755)
+        return prepare
+
+    def test_desktop_bridge_matches_python(self):
+        for label, switches in (("every switch on", {"opencode_go": False}), ("bridge disabled", {"pi_subagent_bridge": False, "opencode_go": False}),
+                                ("no pi", {"pi": False, "opencode_go": False})):
+            with self.subTest(case=label):
+                outcome = self.journey([((), 0, "bridge"), ((), 0, "bridge")], self.desktop_bridge(**switches),
+                                       unordered=("stdout", "stderr", "log"))
+                states = [{task["name"]: task["state"] for task in step["report"]} for step in outcome]
+                expected = {"every switch on": (["applied", "applied"], ["current", "current"]),
+                            "bridge disabled": (["current", "current"], ["current", "current"]),
+                            "no pi": (["applied", None], ["current", None])}[label]
+                for step, wanted in zip(states, expected):
+                    self.assertEqual([step.get("claude-mcp"), step.get("pi-mcp")], wanted)
 
     def test_large_closure_matches_python(self):
         members = {**closure(), **{f"node_modules/bulk/d{index % 40}/file{index}.js": f"module {index}\n".encode() for index in range(4000)}}

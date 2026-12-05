@@ -200,6 +200,21 @@ proc mail_env() -> Result[sync_bridges.MailEnv, Error] {
                           claude: switches.get("claude")?, pi: switches.get("pi")?))
 }
 
+proc worker_env() -> Result[sync_bridges.WorkerEnv, Error] {
+  let switches = sync_links.read_switches(root)?
+  Ok(sync_bridges.WorkerEnv(root: root.display(), home: home()?.display(), state_home: env.get_or("XDG_STATE_HOME", "")?,
+                            data_home: env.get_or("XDG_DATA_HOME", "")?, path: env.get_or("PATH", "/bin:/usr/bin")?,
+                            enabled: switches.get("pi-subagent-bridge")?))
+}
+
+proc claude_core() -> Result[Bool, Error] {
+  Ok(!sync_links.read_switches(root)?.get("pi")?)
+}
+
+proc bridge_label() -> Result[Str, Error] {
+  Ok(if worker_env()?.enabled { "bridge registered" } else { "bridge absent (disabled)" })
+}
+
 proc helper_probe(outcome: Result[Unit, Error], good: Str, bad: Str) -> check_graph.Probe {
   match outcome {
     Ok(_) => check_graph.Probe(current: true, detail: good, conflict: false)
@@ -237,6 +252,8 @@ proc observe_home(name: Str) -> Result[check_graph.Probe, Error] {
     "host:alpine" => sync_host.alpine_status(host_context()?)
     "host:mac-packages" => sync_host.mac_packages_status(host_context()?)
     "pi-extensions" => sync_pi_tasks.extensions_status(root)
+    "claude-mcp" => Ok(helper_probe(sync_bridges.claude_run(worker_env()?, "check", claude_core()?), bridge_label()?, "bridge configuration stale"))
+    "pi-mcp" => Ok(helper_probe(sync_bridges.pi_run(worker_env()?, "check", false), bridge_label()?, "bridge configuration stale"))
     "opencode-mcp" => Ok(helper_probe(sync_bridges.opencode_verify_absent(opencode_env()?), "bridge absent", "bridge registered"))
     "mail-mcp" => Ok(helper_probe(sync_bridges.mail_check(mail_env()?), "agent-mail registered", "agent-mail missing"))
     "kache" => sync_host.kache_status(host_context()?)
@@ -251,18 +268,16 @@ proc apply_home(name: Str) -> Result[Unit, Error] {
     "host:alpine" => sync_host.alpine_apply(host_context()?)
     "host:mac-packages" => sync_host.mac_packages_apply(host_context()?)
     "pi-extensions" => sync_pi_tasks.extensions_apply(root)
+    "claude-mcp" => helper_apply(sync_bridges.claude_run(worker_env()?, "install", claude_core()?), "Claude MCP registration")
+    "pi-mcp" => helper_apply(sync_bridges.pi_run(worker_env()?, "install", false), "Pi MCP registration")
     "opencode-mcp" => helper_apply(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")
     "mail-mcp" => helper_apply(sync_bridges.mail_install(mail_env()?), "agent-mail MCP registration")
     else => Err(DispatchError.Usage(f"the XSH executor does not support {name}"))
   }
 }
 
-proc observable(name: Str) -> Bool {
-  name not in ["claude-mcp", "pi-mcp"]
-}
-
 proc appliable(name: Str) -> Bool {
-  observable(name) and (!name.starts_with("tool:") or sync_tools.supported(platform, name[5..]))
+  !name.starts_with("tool:") or sync_tools.supported(platform, name[5..])
 }
 
 proc auth_lines() -> List[sync_report.TaskLine] {
@@ -320,7 +335,7 @@ proc home_command() -> Result[Int, Error] {
   if inspect_zig { goals = goals.push("tool:zig") }
   let graph = check_graph.prepare(full.declared, full.needs, goals)?
   for name in graph.order {
-    let ready = if command in ["plan", "doctor"] { observable(name) } else { appliable(name) }
+    let ready = command in ["plan", "doctor"] or appliable(name)
     return Err(DispatchError.Usage(f"the XSH executor does not support {command} with {name}")) when !ready
   }
   var tasks: Map[check_graph.Task] = {}

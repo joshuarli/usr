@@ -198,13 +198,12 @@ The opt-in runs these commands without Python: `sh sync list`,
 `tools/sync/sync.xsh` owns that command table; every other command, and
 `--all`, exits 2 instead of falling back. `plan`, `doctor`, `apply` and
 `bridge` declare the same home graph and select the same goals as Python
-(`sync_home.xsh`). `plan` and `doctor` exit 2 when the selected graph has a
-task without an XSH probe (the Claude and Pi bridge registrations,
-`claude-mcp` and `pi-mcp`), and `apply` and `bridge` also exit 2 for a tool
-the executor cannot install. Either check runs before any task. Pi auth and
+(`sync_home.xsh`). `apply` and `bridge` exit 2 for a tool the executor cannot
+install; the check runs before any task. Pi auth and
 Pi extensions come from `sync_pi_tasks.xsh`, host packages and kache from
-`sync_host.xsh`, the OpenCode and agent-mail registrations from
-`sync_bridges.xsh`, and the login and agent-desktop permission lines from
+`sync_host.xsh`, the Claude, Pi, OpenCode and agent-mail registrations from
+`sync_bridges.xsh` (`claude-mcp` and `pi-mcp` probe and apply through the
+ports of `claude-worker.py` and `pi-worker.py`), and the login and agent-desktop permission lines from
 `sync_auth.xsh`. `doctor` still runs `dotfiles/doctor`, which calls Python
 for its bridge checks. A bridge helper that Python would let crash is
 reported with only the traceback's last line. `tools` selects the same inventory
@@ -289,7 +288,9 @@ recovers Python's journal. `test_integration.py` compares `links` and `layers`
 reports, home links and ownership records with Python through the public
 launcher, and checks rollback in both directions. It compares `plan`,
 `doctor` and `bridge` reports and home contents with Python on the server
-profile. It also runs `tools` for
+profile, and `plan` on the desktop profile with every switch on;
+`test_xsh_tools_pi.py` compares `bridge` on that profile, which installs Node.js
+and Pi from offline fixtures. It also runs `tools` for
 the locked layouts offline, from a synthetic lock and a preseeded buildlib
 cache, and compares reports, launchers, state records, ownership records and
 manifests with Python, including legacy git cleanup, a missing-asset failure

@@ -165,19 +165,19 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         entries = json.loads(self.normalize(manifest.read_text())) if manifest.exists() else None
         return lines, entries
 
-    def step(self, executor: str, *args: str, status: int = 0):
+    def step(self, executor: str, *args: str, status: int = 0, command: str = "tools"):
         self.log.write_text("")
-        result = self.sync_with(executor, "tools", *args, "--json", status=status)
+        result = self.sync_with(executor, command, *args, "--json", status=status)
         lines = result.stdout.splitlines()
         return {"report": json.loads(self.normalize(lines[-1]))["tasks"], "stdout": [self.normalize(line) for line in lines[:-1]],
                 "stderr": [self.normalize(line) for line in result.stderr.splitlines()],
                 "log": [self.normalize(line) for line in self.log.read_text().splitlines()],
                 "tree": self.tree(), "ownership": self.ownership()}
 
-    def journey(self, steps: list, prepare: Callable[[], None] | None = None) -> list[dict]:
+    def journey(self, steps: list, prepare: Callable[[], None] | None = None, unordered: tuple[str, ...] = ()) -> list[dict]:
         """Run the steps on a fresh home for each executor, require identical outcomes, and return Python's.
 
-        A step is `(arguments, status)` or a callable that changes the home between runs.
+        A step is `(arguments, status)` or `(arguments, status, command)` or a callable that changes the home between runs.
         """
         outcomes = []
         for executor in ("python", "xsh"):
@@ -190,12 +190,13 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 if callable(item):
                     item()
                 else:
-                    results.append(self.step(executor, *item[0], status=item[1]))
+                    results.append(self.step(executor, *item[0], status=item[1], command=item[2] if len(item) > 2 else "tools"))
             outcomes.append(results)
         python, xsh = outcomes
         for index, (expected, actual) in enumerate(zip(python, xsh, strict=True)):
             for key in expected:
-                self.assertEqual(actual[key], expected[key], f"step {index} {key}")
+                same = (sorted(actual[key]), sorted(expected[key])) if key in unordered else (actual[key], expected[key])
+                self.assertEqual(*same, f"step {index} {key}")
         return python
 
     def refusal(self, args: tuple[str, ...], prepare: Callable[[], None] | None, detail: str, *, status: int = 1) -> dict:
@@ -576,9 +577,6 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         kept = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm(extra=True)))[0]
         self.assertIn("Warning: leaving <root>/home/.local/share/pnpm-npm; it holds files the npm install did not create", "\n".join(kept["stderr"]))
         self.assertIn(".local/share/pnpm-npm/stray", kept["tree"])
-
-    def test_muse_stays_refused_by_the_xsh_executor(self):
-        self.assertIn("does not support tool:muse", self.sync_with("xsh", "tools", "muse", status=2).stderr)
 
     def test_legacy_layouts_reached_through_symlinks_match_python(self):
         retired = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm(linked=True)))[0]

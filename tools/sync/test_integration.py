@@ -694,10 +694,10 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: disabled in harnesses.json: codex")
         self.assertIn("does not support tool:unported-example", self.sync_with("xsh", "tools", "unported-example", status=2).stderr)
-        self.assertIn("does not support tool:muse", self.sync_with("xsh", "tools", "muse", status=2).stderr)
-        (self.root / "host/alpine").mkdir(parents=True)
-        (self.root / "host/alpine/tools-server.txt").write_text("fd\nmuse\n")
-        self.assertIn("does not support tool:muse", self.sync_with("xsh", "tools", status=2).stderr)
+        if sys.platform == "darwin":
+            (self.root / "host/alpine").mkdir(parents=True)
+            (self.root / "host/alpine/tools-server.txt").write_text("fd\nmactop\n")
+            self.assertIn("does not support tool:mactop", self.sync_with("xsh", "tools", status=2).stderr)
         self.assertFalse((self.root / "home/.local/bin").exists())
 
 
@@ -794,14 +794,35 @@ class XshHomeIntegrationTests(XshToolsFixture):
         self.same_report(xsh, python)
         self.assertEqual(xsh.stderr.splitlines()[-1:], python.stderr.splitlines()[-1:])
 
-    def test_unported_tasks_refuse_without_python(self):
+    def desktop(self) -> None:
         self.env["DL_PROFILE"] = self.xsh_env["DL_PROFILE"] = "desktop"
-        for command, task in (("plan", "claude-mcp"), ("bridge", "tool:pi")):
-            result = self.sync_with("xsh", command, status=2)
-            self.assertIn(f"does not support {command} with {task}", result.stderr)
+        self.switch(**{name: True for name in json.loads((self.root / "harnesses.json").read_text())})
+        settings = self.root / "dotfiles/base/.pi/agent/settings.json"
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SOURCE.parents[1] / "dotfiles/base/.pi/agent/settings.json", settings)
+
+    def test_desktop_plan_with_every_switch_on_matches_python(self):
+        self.desktop()
+        python, xsh = self.both("plan", "--json")
+        self.same_report(xsh, python)
+        states = {task["name"]: task["detail"] for task in json.loads(xsh.stdout.splitlines()[-1])["tasks"]}
+        self.assertEqual(states["claude-mcp"], "sync: Claude worker bridge: Pi SDK worker dependency is not installed")
+        self.assertEqual(states["pi-mcp"], "sync: Pi worker bridge: Pi SDK worker dependency is not installed")
+        python, xsh = self.both("plan", "--show-all")
+        self.assertEqual(xsh.stdout, python.stdout)
+
+    def test_desktop_plan_reports_a_disabled_bridge_like_python(self):
+        self.desktop()
+        self.switch(pi_subagent_bridge=False)
+        python, xsh = self.both("plan", "--json")
+        self.same_report(xsh, python)
+        details = {task["name"]: task["detail"] for task in json.loads(xsh.stdout.splitlines()[-1])["tasks"]}
+        self.assertEqual((details["claude-mcp"], details["pi-mcp"]), ("bridge absent (disabled)", "bridge absent (disabled)"))
+
+    def test_desktop_apply_still_refuses_unported_tools_without_python(self):
+        self.desktop()
         self.assertIn("does not support apply with tool:", self.sync_with("xsh", "apply", status=2).stderr)
         self.assertEqual(self.home_files(), {})
-
 
 if __name__ == "__main__":
     unittest.main()
