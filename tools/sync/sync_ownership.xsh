@@ -338,12 +338,67 @@ export proc owns(ownership: Path, kind: Str, location: Path) -> Result[Bool, Err
 }
 
 proc publish(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
-  let stage = fs.tempdir_in(dest.parent())?
-  defer { stage.close()? }
-  let file = fp"{stage.host_path()?}/record"
-  file.write(value)?
-  file.chmod(mode)?
+  let file = fs.temp_sibling(dest)?
+  defer { let _ = file.remove() }
+  file.write(value, mode: mode)?
   file.rename(to: dest, overwrite: true)
+}
+
+## Whether `entry` is a writer's temporary for a sibling named `name`: `.NAME.` and eight `[a-z0-9_]` from Python's mkstemp, six alphanumerics and `.tmp` from temp_sibling, or `tmp.PID.NANOS` from a rooted atomic write.
+export proc is_temporary(name: Str, entry: Str) -> Result[Bool, Error] {
+  let prefix = f".{name}."
+  return Ok(false) when !entry.starts_with(prefix)
+  let suffix = regex.compile("^([a-z0-9_]{8}|[A-Za-z0-9]{6}\\.tmp|tmp\\.[0-9]+\\.[0-9]+)$")?
+  Ok(suffix.matches(entry.byte_slice(prefix.byte_len())))
+}
+
+## Remove temporaries a killed writer left for `directory/name`; the caller holds the writer lease.
+export proc discard_temporaries(directory: Path, name: Str) -> Result[Unit, Error] {
+  return Ok() when !(directory.is_dir() ?? false) or (directory.is_symlink() ?? false)
+  for entry in entry_names(directory)? {
+    if is_temporary(name, entry)? { fp"{directory}/{entry}".remove()? }
+  }
+  Ok()
+}
+
+proc entry_names(directory: Path) -> Result[List[Str], Error] {
+  let listed = fs.open_root(directory)?.children(Path(".").require(RelPath)?)?
+  return Err(OwnershipError.Invalid(f"cannot list {directory}: {listed.error_kind ?? listed.state}")) when !listed.enumeration_succeeded
+  Ok([child.name() for child in listed.children])
+}
+
+## Remove what a killed writer left beside the ownership records: their temporaries, a dead run's claims lease and the link journal's unpublished entries; the caller has just taken the writer lease.
+export proc discard_abandoned(ownership: Path) -> Result[Unit, Error] {
+  let directory = ownership.parent()
+  for record in [ownership.name(), manifest_path(ownership).name()] {
+    discard_temporaries(directory, record)?
+  }
+  let python = regex.compile("^\\.(dl-owned|sync-owned|sync-ownership)-[a-z0-9_]{8}$")?
+  for entry in entry_names(directory)? {
+    if python.matches(entry) { fp"{directory}/{entry}".remove()? }
+  }
+  drop_stale_claims(ownership)?
+  let journal = journal_path(ownership)
+  if (journal.is_dir() ?? false) and !(journal.is_symlink() ?? false) {
+    for entry in entry_names(journal)? {
+      if entry.starts_with(".") { fp"{journal}/{entry}".remove()? }
+    }
+  }
+  Ok()
+}
+
+## Remove the regular `NAME.<pid>.claims` leases killed XSH runs left beside `ownership`; the caller holds the writer lease, so no live run owns one.
+export proc drop_stale_claims(ownership: Path) -> Result[Unit, Error] {
+  let directory = ownership.parent()
+  let lease = regex.compile("^\\.[0-9]+\\.claims$")?
+  let base = ownership.name()
+  for entry in entry_names(directory)? {
+    let location = fp"{directory}/{entry}"
+    if entry.starts_with(base) and lease.matches(entry.byte_slice(base.byte_len())) and fs.stat(location, follow_symlinks: false)?.kind == "file" {
+      location.remove()?
+    }
+  }
+  Ok()
 }
 
 ## One path a successful install claims, with its ownership record kind.
@@ -388,9 +443,9 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
   }
   var manifest = load(ownership)?
   var proved = false
-  let stage = fs.tempdir_in(ownership.parent())?
-  defer { stage.close()? }
-  let scratch = stage.host_path()?
+  let scratch = fs.temp_sibling(ownership)?
+  defer { let _ = scratch.remove() }
+  scratch.mkdir()?
   let recorded = [line for line in wanted.to_list() if line not in existing or line.split("\t", maxsplit: 1)[1] not in dropped]
   for line in recorded |> sort {
     let parts = line.split("\t", maxsplit: 1)

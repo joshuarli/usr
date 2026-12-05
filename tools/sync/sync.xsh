@@ -151,6 +151,7 @@ proc links() -> Result[Int, Error] {
   sync_ownership.private_lease(lease_path)?
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
+  sync_ownership.discard_abandoned(state)?
   let outcomes = [execute_links()?]
   var lines: List[sync_report.TaskLine] = []
   var hard = 0
@@ -427,6 +428,7 @@ proc uninstall() -> Result[Int, Error] {
   sync_ownership.private_lease(lease_path)?
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
+  sync_ownership.discard_abandoned(state)?
   let manifest = sync_ownership.load(state)?
   let inventory = sync_uninstall.records(state)?
   let stage = fs.tempdir()?

@@ -677,6 +677,19 @@ class LinkTests(unittest.TestCase):
             self.apply(plan, self.owned)
         self.assertEqual(sorted(path.name for path in self.home.iterdir()), [])
 
+    def test_70_killed_journal_write_neither_wedges_plan_nor_leaves_its_stage(self):
+        """A run killed between staging a link and publishing its journal entry leaves the stage and a hidden journal temporary."""
+        self.source(".tracked")
+        journal = Path(str(self.owned) + ".pending-links")
+        journal.mkdir()
+        (journal / ".pending-abcdefgh").write_text('{"path": ')
+        stage = self.home / (".sync-link-" + "0" * 32)
+        stage.symlink_to(self.root / "dotfiles/base/.tracked")
+        plan = self.sync()
+        self.assertFalse(plan.pending)
+        self.assertTrue(self.plan().converged)
+        self.assertEqual(sorted(path.name for path in self.home.iterdir()), [".tracked"])
+
     def test_59_root_nested_in_another_repos_ignored_scratch_still_discovers_layers(self):
         (self.root / ".git/info/exclude").write_text("/scratch/\n")
         nested = self.root / "scratch/fixture"

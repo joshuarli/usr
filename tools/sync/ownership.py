@@ -9,6 +9,8 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import stat
 import tempfile
 import threading
@@ -33,6 +35,9 @@ def link_location(env: Mapping[str, str], home: Path, target: Path) -> Path:
     if env.get("DL_OWNED_FILE") or target.resolve() == home.resolve():
         return location(env, home)
     return target / ".local/state" / RECORD
+
+_TEMPORARY_SUFFIX = re.compile(r"[a-z0-9_]{8}|[A-Za-z0-9]{6}\.tmp|tmp\.\d+\.\d+")
+_PYTHON_RECORD_TEMPORARY = re.compile(r"\.(?:dl-owned|sync-owned|sync-ownership)-[a-z0-9_]{8}")
 
 _lock_mutex = threading.Lock()
 _lock_entries: dict[str, list] = {}
@@ -70,6 +75,7 @@ def ownership_lock(ownership: Path):
             fd = os.open(lockfile, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX)
+                discard_abandoned(ownership)
             except BaseException:
                 os.close(fd)
                 raise
@@ -86,6 +92,57 @@ def ownership_lock(ownership: Path):
                 del _lock_entries[key]
                 fcntl.flock(fd, fcntl.LOCK_UN)
                 os.close(fd)
+
+
+def is_temporary(name: str, entry: str) -> bool:
+    """Whether `entry` is a writer's temporary for a sibling named `name`.
+
+    Both executors stage beside the destination as `.NAME.` plus a random
+    suffix: eight `[a-z0-9_]` from Python's mkstemp, six alphanumerics and
+    `.tmp` from XSH's temp_sibling, or `tmp.PID.NANOS` from XSH's rooted
+    atomic write.
+    """
+    prefix = f".{name}."
+    return entry.startswith(prefix) and _TEMPORARY_SUFFIX.fullmatch(entry[len(prefix):]) is not None
+
+
+def _discard(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
+def discard_temporaries(directory: Path, name: str) -> None:
+    """Remove temporaries a killed writer left for `directory/name`; the caller holds the writer lease."""
+    try:
+        entries = list(directory.iterdir())
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    for entry in entries:
+        if is_temporary(name, entry.name):
+            _discard(entry)
+
+
+def discard_abandoned(ownership: Path) -> None:
+    """Remove what a killed writer left beside the ownership records; the caller has just taken the writer lease.
+
+    These are the records' temporaries, a dead XSH run's claims lease and the
+    link journal's unpublished entries. No other writer can be mid-write
+    while the lease is held, so each is abandoned.
+    """
+    directory = ownership.parent
+    for record in (ownership.name, manifest_path(ownership).name):
+        discard_temporaries(directory, record)
+    claims = re.compile(re.escape(ownership.name) + r"\.\d+\.claims")
+    for entry in directory.iterdir():
+        if _PYTHON_RECORD_TEMPORARY.fullmatch(entry.name) or claims.fullmatch(entry.name):
+            _discard(entry)
+    journal = journal_path(ownership)
+    if journal.is_dir() and not journal.is_symlink():
+        for entry in journal.iterdir():
+            if entry.name.startswith("."):
+                _discard(entry)
 
 
 def records(path: Path) -> set[tuple[str, Path]]:

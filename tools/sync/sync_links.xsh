@@ -46,6 +46,7 @@ const LEGACY_UNRECORDED_LINKS = [
   [".pi/agent/AGENTS.md", "../../.codex/AGENTS.md"],
 ]
 const RECORD_KINDS = ["F", "D", "E", "K", "S"]
+const STAGE_NAME = "^\\.sync-link-[0-9a-f]{32}$"
 const ABSENT = Snapshot(kind: "absent", dev: 0, ino: 0, mode: 0, mtime_ns: 0, text: null)
 
 pure beneath(relative: Str, ancestor: Str) -> Bool {
@@ -388,9 +389,10 @@ proc pending_links(ownership: Path) -> Result[List[Pending], Error] {
   let directory = sync_ownership.journal_path(ownership)
   return Err(LinkError.Journal(f"refusing symlinked link journal directory: {directory}")) when is_symlink(directory)
   if !lexists(directory) { return Ok([]) }
-  let stage_name = regex.compile("^\\.sync-link-[0-9a-f]{32}$")?
+  let stage_name = regex.compile(STAGE_NAME)?
   var pending: List[Pending] = []
   for child in fs.children(directory, ordered: true)? {
+    if child.name.starts_with(".") { continue }
     let file = child.path
     if is_symlink(file) or followed_kind(file) != "file" {
       return Err(LinkError.Journal(f"unrecognized link journal entry: {file}"))
@@ -755,6 +757,17 @@ proc finish(entry: Pending, root: FsRoot, parent: RelPath?) -> Result[Unit, Erro
   Ok()
 }
 
+proc discard_strays(root: FsRoot, parent: RelPath?) -> Result[Unit, Error] {
+  let directory = parent ?? Path(".").require(RelPath)?
+  let listed = root.children(directory)?
+  return Err(LinkError.Apply(f"cannot list {directory}: {listed.error_kind ?? listed.state}")) when !listed.enumeration_succeeded
+  let stage_name = regex.compile(STAGE_NAME)?
+  for child in listed.children {
+    if stage_name.matches(child.name()) and rooted_snapshot(root, child)?.kind == "symlink" { root.remove(child)? }
+  }
+  Ok()
+}
+
 type Recovery = {owner: Ledger, performed: List[Str]}
 
 proc recover(planned: Plan, root: FsRoot, owner: Ledger) -> Result[Recovery, Error] {
@@ -803,6 +816,7 @@ export proc apply(plan: Plan, ownership: Path) -> Result[List[Str], Error] {
   let recovered = recover(plan, root, initial)?
   var owner = recovered.owner
   var performed = recovered.performed
+  var swept: Set[Str] = set.empty()
   for action in plan.actions {
     if action.kind == "forget" {
       return Err(LinkError.Apply(f"stale record's destination changed: {action.path}")) when snapshot(action.path)? != action.before
@@ -812,6 +826,10 @@ export proc apply(plan: Plan, ownership: Path) -> Result[List[Str], Error] {
     }
     let opened = open_parent(root, plan.target, action.path.parent(), owner)?
     owner = opened.owner
+    if action.path.parent().display() not in swept {
+      discard_strays(root, opened.relative)?
+      swept = swept.add(action.path.parent().display())
+    }
     let destination = rooted_name(opened.relative, action.path.name())?
     let observed = rooted_snapshot(root, destination)?
     return Err(LinkError.Apply(f"link changed since planning: {action.path}")) when observed != action.before

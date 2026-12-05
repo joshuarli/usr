@@ -19,6 +19,8 @@ from uuid import uuid4
 
 from ownership import journal_path
 
+_STAGE = re.compile(r"\.sync-link-[0-9a-f]{32}")
+
 
 @dataclass(frozen=True)
 class PendingLink:
@@ -68,6 +70,8 @@ def pending_links(ownership: Path) -> tuple[PendingLink, ...]:
         return ()
     pending = []
     for file in sorted(directory.iterdir()):
+        if file.name.startswith("."):
+            continue
         if not file.is_file() or file.is_symlink():
             raise ValueError(f"unrecognized link journal entry: {file}")
         data = json.loads(file.read_text())
@@ -79,7 +83,7 @@ def pending_links(ownership: Path) -> tuple[PendingLink, ...]:
         dest, home = Path(path), Path(target)
         if (not dest.is_absolute() or not home.is_absolute() or not dest.is_relative_to(home)
             or ".." in dest.parts or ".." in home.parts or device < 0 or inode < 0
-            or re.fullmatch(r"\.sync-link-[0-9a-f]{32}", stage) is None
+            or _STAGE.fullmatch(stage) is None
             or file != _path_for(ownership, dest)):
             raise ValueError(f"unsafe link journal: {file}")
         pending.append(PendingLink(dest, home, stage, text, device, inode, file))
@@ -129,3 +133,10 @@ def finish(entry: PendingLink, fd: int) -> None:
         entry.journal.parent.rmdir()
     except OSError:
         pass
+
+
+def discard_strays(fd: int) -> None:
+    """Remove stage symlinks a killed run created before journaling them; the caller has recovered every journaled stage."""
+    for name in os.listdir(fd):
+        if _STAGE.fullmatch(name) and stat.S_ISLNK(os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode):
+            os.unlink(name, dir_fd=fd)

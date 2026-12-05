@@ -15,7 +15,7 @@ import tempfile
 
 from link_plan import LinkPlan, Snapshot, snapshot
 from ownership import fingerprint, manifest_path, read_manifest, records
-from link_recovery import finish, pending_links, stage_link
+from link_recovery import discard_strays, finish, pending_links, stage_link
 
 
 class LinkApplyError(RuntimeError):
@@ -165,6 +165,7 @@ def apply(plan: LinkPlan, owned_file: Path) -> list[str]:
         return []
     owner = Ownership(owned_file)
     performed: list[str] = _recover_pending(plan, owner, owned_file)
+    swept: set[Path] = set()
     for action in plan.actions:
         if action.kind == "forget":
             if snapshot(action.path) != action.before:
@@ -176,6 +177,9 @@ def apply(plan: LinkPlan, owned_file: Path) -> list[str]:
         # symlinks, and disallows writes through an escaping parent symlink.
         fd = _directory_fd(plan.target, action.path.parent, owner)
         try:
+            if action.path.parent not in swept:
+                discard_strays(fd)
+                swept.add(action.path.parent)
             observed = _observed(fd, action.path.name)
             if observed != action.before:
                 raise LinkApplyError(f"link changed since planning: {action.path}")
