@@ -78,11 +78,9 @@ jobs:
         run: rustup target add "${{ matrix.target }}"
       - name: Test and build macOS release
         if: matrix.docker_platform == ''
-        run: |
-          python3 -I tools/usr-hook/notices.py --check
-          cargo test --locked --release --manifest-path tools/usr-hook/Cargo.toml --target-dir target
-          cargo build --locked --release --bin usr-hook --manifest-path tools/usr-hook/Cargo.toml --target-dir target --target "${{ matrix.target }}"
-          "target/${{ matrix.target }}/release/usr-hook" --version | grep -q '^usr-hook [0-9]'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: sh .github/scripts/usr-hook-build-macos.sh
       - name: Build and verify Linux release
         if: matrix.docker_platform != ''
         run: |
@@ -123,7 +121,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: tools/usr-hook/THIRD-PARTY-NOTICES.txt
+          sparse-checkout: |
+            tools/usr-hook/THIRD-PARTY-NOTICES.txt
+            .github/scripts/usr-hook-archive.sh
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -376,17 +376,7 @@ jobs:
           PY
 
       - name: Archive artifacts
-        run: |
-          cp tools/usr-hook/THIRD-PARTY-NOTICES.txt "$RUNNER_TEMP/THIRD-PARTY-NOTICES.txt"
-          chmod 644 "$RUNNER_TEMP/THIRD-PARTY-NOTICES.txt"
-          for f in dist/*; do
-            chmod 755 "$f"
-            tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cJf "$f.tar.xz" \
-              -C dist "$(basename "$f")" -C "$RUNNER_TEMP" THIRD-PARTY-NOTICES.txt
-          done
-          cd dist
-          sha256sum *.tar.xz | LC_ALL=C sort -k2 > SHA256SUMS
-          sha256sum -c SHA256SUMS
+        run: sh .github/scripts/usr-hook-archive.sh dist tools/usr-hook/THIRD-PARTY-NOTICES.txt
 
       - name: Write release notes
         env:

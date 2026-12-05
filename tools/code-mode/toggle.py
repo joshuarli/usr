@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -97,10 +98,15 @@ def toggle(root: Path = ROOT) -> bool:
     if git(root, "diff", "--name-only", "--", SETTINGS):
         raise ToggleError(f"stage or stash the unstaged changes to {SETTINGS} first")
     turn_on, content = flipped(path.read_text())
-    staged = path.with_name(f".{path.name}.{os.getpid()}")
-    staged.write_text(content)
-    os.chmod(staged, path.stat().st_mode & 0o777)
-    staged.replace(path)
+    fd, staged = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            stream.write(content)
+        os.chmod(staged, path.stat().st_mode & 0o777)
+        os.replace(staged, path)
+    finally:
+        if os.path.exists(staged):
+            os.unlink(staged)
     git(root, "add", "--", SETTINGS)
     return turn_on
 
@@ -114,7 +120,7 @@ def main(argv: list[str], root: Path = ROOT) -> int:
             print("usage: toggle.py [--status]", file=sys.stderr)
             return 2
         turn_on = toggle(root)
-    except (ToggleError, OSError, subprocess.CalledProcessError) as error:
+    except (ToggleError, OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"code-mode toggle: {error}", file=sys.stderr)
         return 1
     if turn_on:

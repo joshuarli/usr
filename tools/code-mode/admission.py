@@ -18,6 +18,7 @@ import fcntl
 import termios
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 ANSI = re.compile(rb"\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
 ON = "Code Mode (experimental) is on"
@@ -27,9 +28,12 @@ DECLINED = "Code Mode (experimental) is off for this session"
 CONFIRM = "Yes, turn on Code Mode"
 
 
+State = Literal["on", "restart", "unavailable", "needs-confirmation", "declined", "no-banner"]
+
+
 @dataclass(frozen=True)
 class Admission:
-    state: str  # on | restart | unavailable | needs-confirmation | declined | no-banner
+    state: State
     detail: str
     seconds: float
 
@@ -61,10 +65,16 @@ def classify(screen: str) -> Admission | None:
 
 def probe(argv: list[str], cwd: Path, env: dict[str, str], timeout: float = 45) -> tuple[Admission, str]:
     master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 160, 0, 0))
-    started = time.monotonic()
-    process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
-    os.close(slave)
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 160, 0, 0))
+        started = time.monotonic()
+        process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=slave,
+                                   start_new_session=True)
+    except BaseException:
+        os.close(master)
+        raise
+    finally:
+        os.close(slave)
     raw = bytearray()
 
     def pump(until: float) -> None:
@@ -75,7 +85,7 @@ def probe(argv: list[str], cwd: Path, env: dict[str, str], timeout: float = 45) 
             try:
                 chunk = os.read(master, 65536)
             except OSError:
-                return
+                return  # EIO: the child closed its side of the terminal, so nothing more can arrive.
             raw.extend(chunk)
             if b"\x1b[6n" in chunk:
                 os.write(master, b"\x1b[1;1R")

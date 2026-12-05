@@ -11,9 +11,11 @@ Each crate must offer MIT and ship a LICENSE-MIT file; anything else fails inste
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -112,9 +114,14 @@ def main(argv: list[str]) -> int:
             print(f"notices: {NOTICES.name} is stale; run python3 -I tools/usr-hook/notices.py", file=sys.stderr)
             return 1
         return 0
-    staged = NOTICES.with_name(f".{NOTICES.name}.tmp")
-    staged.write_text(text)
-    staged.replace(NOTICES)
+    fd, staged = tempfile.mkstemp(prefix=f".{NOTICES.name}.", dir=NOTICES.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            stream.write(text)
+        os.replace(staged, NOTICES)
+    finally:
+        if os.path.exists(staged):
+            os.unlink(staged)
     return 0
 
 

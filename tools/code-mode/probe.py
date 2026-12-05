@@ -13,19 +13,32 @@ Exit status: 0 passed, 1 failed, 2 usage, 3 blocked on an environment or owner g
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path.insert(0, str(HERE))
 
-import admission  # noqa: E402
-import toggle  # noqa: E402
+
+def load(name: str) -> ModuleType:
+    """Import a sibling module; `python3 -I` leaves the script directory off sys.path."""
+    spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+admission = load("admission")
+toggle = load("toggle")
 
 GATED = 3
 LAUNCHERS = {
@@ -43,8 +56,12 @@ def claude_binary() -> Path:
 def inventory() -> dict[str, object]:
     settings = json.loads((ROOT / toggle.SETTINGS).read_text())
     binary = claude_binary()
-    version = subprocess.run([str(binary), "--version"], capture_output=True, text=True, timeout=30).stdout.strip() \
-        if os.access(binary, os.X_OK) else None
+    version: str | None = None
+    if os.access(binary, os.X_OK):
+        result = subprocess.run([str(binary), "--version"], capture_output=True, text=True, timeout=30)
+        if result.returncode != 0:
+            raise RuntimeError(f"{binary} --version exited {result.returncode}: {result.stderr.strip()}")
+        version = result.stdout.strip()
     env = settings.get("env", {})
     return {
         "claude_version": version,

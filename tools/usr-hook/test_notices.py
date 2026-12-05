@@ -19,7 +19,7 @@ class RenderTest(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR")))
         self.addCleanup(shutil.rmtree, self.root)
 
-    def crate(self, name: str, license: str, text: str | None = "Copyright (c) Example\n\nPermission...\n") -> object:
+    def crate(self, name: str, license: str, text: str | None = "Copyright (c) Example\n\nPermission...\n") -> "notices.Crate":
         directory = self.root / name
         directory.mkdir()
         if text is not None:
