@@ -1,6 +1,7 @@
 ##! Reconcile sync's tool inventory as a dependency graph without starting the Python executor.
 
 use check_graph
+use sync_bundles
 use sync_fetch
 use sync_inventory
 use sync_links
@@ -44,6 +45,10 @@ proc python_message(tool: Str, failure: Error) -> Str {
   return f"RuntimeError: install {tool} skipped: {failure.message}" when failure is sync_locked.InstallError.Skip
   return f"InstallError: {failure.message}" when failure is sync_release_tools.ReleaseError.Command
   return f"FileNotFoundError: {failure.message}" when failure is sync_release_tools.ReleaseError.Missing
+  return f"InstallError: {failure.message}" when failure is sync_bundles.BundleError.Command
+  return f"FileNotFoundError: {failure.message}" when failure is sync_bundles.BundleError.Missing
+  return f"PermissionError: {failure.message}" when failure is sync_bundles.BundleError.Denied
+  return f"OSError: {failure.message}" when failure is sync_bundles.BundleError.Format
   let kind = if failure.errno == 2 { "FileNotFoundError" } else if failure.errno != 0 { "OSError" } else { "RuntimeError" }
   f"{kind}: {failure.message}"
 }
@@ -52,6 +57,8 @@ proc python_message(tool: Str, failure: Error) -> Str {
 export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str) -> Result[Unit, Error] {
   let installed = if tool == "usr-hook" {
     sync_usr_hook.install(site, root, ownership, fetch_release)
+  } else if tool in sync_bundles.TOOLS {
+    sync_bundles.install(site, tool, ownership)
   } else if sync_release_tools.supported(site.platform, tool) {
     sync_release_tools.install(site, tool)
   } else {
@@ -119,7 +126,7 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   }
   let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
   for name in graph.order {
-    if !name.starts_with("tool:") or !(name[5..] in sync_locked.TOOLS + ["usr-hook"] or sync_release_tools.supported(platform, name[5..])) {
+    if !name.starts_with("tool:") or !(name[5..] in sync_locked.TOOLS + sync_bundles.TOOLS + ["usr-hook"] or sync_release_tools.supported(platform, name[5..])) {
       return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
     }
   }

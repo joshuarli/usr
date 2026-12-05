@@ -679,11 +679,11 @@ class XshToolsIntegrationTests(SyncFixture):
         xsh = self.sync_with("xsh", "tools", "codex", status=1)
         self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: disabled in harnesses.json: codex")
-        self.assertIn("does not support tool:uv", self.sync_with("xsh", "tools", "uv", status=2).stderr)
+        self.assertIn("does not support tool:lz", self.sync_with("xsh", "tools", "lz", status=2).stderr)
         self.assertIn("does not support tool:nodejs", self.sync_with("xsh", "tools", "cf", status=2).stderr)
         (self.root / "host/alpine").mkdir(parents=True)
-        (self.root / "host/alpine/tools-server.txt").write_text("fd\nuv\n")
-        self.assertIn("does not support tool:uv", self.sync_with("xsh", "tools", status=2).stderr)
+        (self.root / "host/alpine/tools-server.txt").write_text("fd\nlz\n")
+        self.assertIn("does not support tool:lz", self.sync_with("xsh", "tools", status=2).stderr)
         self.assertFalse((self.root / "home/.local/bin").exists())
 
 

@@ -11,11 +11,13 @@ _MAP = os.environ.get("SYNC_XSH_OFFLINE_URLS", "")
 
 
 class _Response(io.BytesIO):
-    def __init__(self, body: bytes, url: str) -> None:
+    def __init__(self, body: bytes, url: str, headers: dict[str, str] | None = None) -> None:
         super().__init__(body)
         self.url = url
         self.status = 200
         self.headers = Message()
+        for name, value in (headers or {}).items():
+            self.headers[name] = value
 
     def geturl(self) -> str:
         return self.url
@@ -39,7 +41,7 @@ def _urlopen(request, data=None, timeout=None, **_):
         if "path" in entry:
             with open(entry["path"], "rb") as stream:
                 body = stream.read()
-        return _Response(body, target)
+        return _Response(body, target, entry.get("headers"))
     raise urllib.error.URLError(f"too many redirects from {target}")
 
 

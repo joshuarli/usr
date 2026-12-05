@@ -1,8 +1,11 @@
 ##! HTTP GET for sync's XSH installers; `SYNC_XSH_OFFLINE_URLS` serves a fixture map instead of the network and refuses any other URL.
 ##! A fixture entry may add `etag` for the ETag header and `status_unranged` for the status of a request that sends no Range header.
 
+## One response header.
+export type Header = {name: Str, value: Str}
+
 ## One fetched response after redirects; `etag` is the response's stripped ETag header, or empty.
-export type Response = {status: Int, body: Bytes, url: Str, etag: Str}
+export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: List[Header]}
 
 ## A fetch that did not produce a usable response.
 export error FetchError = Status | Offline
@@ -27,7 +30,13 @@ proc offline(url: Str, fixture_map: Path, max_body_bytes: Int, ranged: Bool) -> 
     return Err(FetchError.Status(f"HTTP status {status}")) when status < 200 or status >= 300
     return Err(FetchError.Status(f"response body exceeds {max_body_bytes} bytes")) when body.len() > max_body_bytes
     let etag = if "etag" in entry { entry.get("etag")?.require(Str)?.trim() } else { "" }
-    return Ok(Response(status: status, body: body, url: target, etag: etag))
+    var headers: List[Header] = []
+    if "headers" in entry {
+      for pair in entry.get("headers")?.require(Map[Str])? {
+        headers = headers.push(Header(name: pair.key, value: pair.value))
+      }
+    }
+    return Ok(Response(status: status, body: body, url: target, etag: etag, headers: headers))
   }
   Err(FetchError.Offline(f"too many redirects from {url}"))
 }
@@ -36,18 +45,26 @@ proc request(url: Str, max_body_bytes: Int, ranged: Bool) -> Result[Response, Er
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline(url, Path(fixture_map), max_body_bytes, ranged) when fixture_map != ""
   let agent = {name: "User-Agent", value: "usr-sync"}
-  let headers = if ranged { [agent, {name: "Range", value: "bytes=0-0"}] } else { [agent] }
-  let response: NetResponse = net.request({url: url, method: "GET", max_body_bytes: max_body_bytes, fail_status: true, headers: headers})?
+  let range = {name: "Range", value: "bytes=0-0"}
+  let response: NetResponse = net.request({url: url, method: "GET", max_body_bytes: max_body_bytes, fail_status: true,
+                                          headers: if ranged { [agent, range] } else { [agent] }})?
+  var headers: List[Header] = []
   var etag = ""
   for header in response.headers {
+    headers = headers.push(Header(name: header.name, value: header.value))
     if etag == "" and header.name.lower() == "etag" { etag = header.value.trim() }
   }
-  Ok(Response(status: response.status, body: response.body, url: response.effective_url, etag: etag))
+  Ok(Response(status: response.status, body: response.body, url: response.effective_url, etag: etag, headers: headers))
 }
 
 ## GET a URL, following redirects, and fail on a non-2xx status or a body over the limit.
 export proc get(url: Str, max_body_bytes: Int) -> Result[Response, Error] {
   request(url, max_body_bytes, false)
+}
+
+## GET the first byte of a URL, as Python sync's `asset_id` does, to read its response headers.
+export proc get_ranged(url: Str, max_body_bytes: Int) -> Result[Response, Error] {
+  request(url, max_body_bytes, true)
 }
 
 ## The ETag a ranged GET of a URL answers with, or empty when the request fails or sends none, as Python's `asset_id` does.
