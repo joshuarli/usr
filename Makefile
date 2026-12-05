@@ -61,6 +61,7 @@ test: ## Run the repository and policy test suites
 	@python3 -I tools/sync/opencode-worker-test.py
 	@sh -n dotfiles/base/.local/bin/pk
 	@python3 -I dotfiles/pk-test.py
+	@python3 -I dotfiles/export-cookies-test.py
 	@$(NODE) --test tools/policy/generate.test.ts
 	@$(NODE) --test tools/policy/toggle-pi-subagent-bridge.test.ts
 	@$(NODE) --test tools/policy/claim.test.ts
