@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 172
+Next: 173
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -124,6 +124,15 @@ Next: 172
 - **Where:** tools/sync/main.py:289 kache_record_problem, 314 kache_status, 324 kache_apply
 - **Problem:** kache_status treats an installed kache as current whenever .kache-release's tag is well formed and its two digests match the installed binaries, without comparing that tag to the newest release-* tag. kache_apply therefore never runs for an installed host, so a published kache release reaches consumers through buildlib but never the machine running sync. On 2026-12-01 the host still reported release-a9c5a479f3a27426cf4ade018798a37217727829 after release-1a57ddd857c25defbd923cc5ccd3ad4e40148445 (the build-script replay fix) shipped; `sh sync plan` reported everything up to date, and the new release installed only with `setup-kache --version release-1a57ddd857c25defbd923cc5ccd3ad4e40148445 --force`.
 - **Recommendation:** Compare the record's tag with the newest release-* tag from joshuarli/kache's releases.atom in kache_status, and treat a newer release as an outdated probe so kache_apply runs setup-kache again; keep a network failure from turning the probe red. Acceptance: with .kache-release naming an older tag and the newest release reachable, `sh sync plan` lists kache as stale and `sh sync` installs the newest release and rewrites the record.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-172 · P2 · xsh-run rehashes the whole runtime on every launch
+
+- **Area:** Bootstrap, sync
+- **Where:** bootstrap/xsh-run `verify` on the cached product (the `elif [ -f "$product" ]` branch)
+- **Problem:** Every launch through xsh-run reads the cached runtime twice before `exec`: `wc -c < file` for the length and `sha256sum` or `shasum` for the digest. Measured on Alpine with BusyBox tools (XSH harness `dev/performance/pinned_launch.py`, 2026-12-05, 3 interleaved pairs, host loaded so wall is indicative): a 29 MB dist xsh running `print "ok"` on a prepared-cache hit takes 1.6M user instructions and 51 ms directly, and 2,760M instructions and 710 ms through a launcher modelled on xsh-run; the 55 MB verification build takes 5,262M and 1,352 ms. BusyBox `wc -c` reads the whole file and its `sha256sum` is slow, so the fixed cost depends on the userland; macOS `shasum` is a Perl script and is unmeasured. Now that XSH reuses prepared programs, this check is the largest fixed cost of a short `sync` command on the XSH executor.
+- **Recommendation:** Decide what the per-launch check defends. The cached product lives in a 0700 directory under a name that is its digest, and a full verification already runs when it is staged. If the check is against a same-user rewrite or silent corruption, keep it but make a hit cheap: after a successful verification write a sibling stamp of the product's `ls -ln` line (size, mtime, inode), and on launch compare one `ls -ln` to the stamp, falling back to the full check on any difference. If only another user's tampering matters, the directory mode already covers it and the launch can check type, mode and executability alone. Either way read the size from metadata, not by reading the file. Measure both sync executors on short commands before and after with `tools/bench/bench.py`.
 - **Fix with:** none
 - **Effort:** S
 
