@@ -807,6 +807,7 @@ class XshHomeIntegrationTests(XshHomeFixture):
         self.assertTrue((self.root / "home/.claude.json").is_file())
 
     def test_doctor_matches_python(self):
+        self._script("dotfiles/doctor", (SOURCE.parents[1] / "dotfiles/doctor").read_text())
         python, xsh = self.both("doctor", "--json", status=1)
         self.same_report(xsh, python)
         self.assertEqual(xsh.stderr.splitlines()[-1:], python.stderr.splitlines()[-1:])

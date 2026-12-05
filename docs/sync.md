@@ -208,8 +208,10 @@ ports of `claude-worker.py` and `pi-worker.py`), and the login and agent-desktop
 `sync_auth.xsh`. `uninstall` (`sync_uninstall.xsh`) applies Python's
 path, kache and fingerprint refusals to every record before removing the four
 bridge registrations, then removes the verified directories, files and kache
-and the empty recorded directories, with Python's messages. `doctor` still runs `dotfiles/doctor`, which calls Python
-for its bridge checks. A bridge helper that Python would let crash is
+and the empty recorded directories, with Python's messages. `doctor` runs `sync_doctor.xsh`, which prints
+`dotfiles/doctor`'s lines in process, without Python. It spawns
+`sh sync plan`, `list` and `launchers` as the script does, and the host's
+`brew` and `readlink`. A bridge helper that Python would let crash is
 reported with only the traceback's last line. `tools` selects the same inventory
 and prerequisite closure as Python (`sync_inventory.xsh`) and reconciles it
 with buildlib's graph library under `SYNC_JOBS` and `SYNC_TOLERATE`. It

@@ -3,6 +3,7 @@
 use check_graph
 use sync_auth
 use sync_bridges
+use sync_doctor
 use sync_home
 use sync_host
 use sync_inventory
@@ -292,28 +293,9 @@ proc auth_lines() -> List[sync_report.TaskLine] {
   }
 }
 
-proc legacy_doctor(quiet: Bool) -> Result[Int, Error] {
-  let scratch = env.get_or("TMPDIR", "")?
-  let variables = {HOME: home()?.display(), TMPDIR: if scratch == "" { fp"{root}/.work/tmp".display() } else { scratch }}
-  let script = fp"{root}/dotfiles/doctor".display()
-  if !quiet {
-    let status = process.run(process.command_argv("sh", ["sh", script], cwd: root, env: variables))?
-    return Ok(if status.exited_with(0) { 0 } else { 1 })
-  }
-  let scratch_dir = fs.tempdir()?
-  defer { let _ = scratch_dir.close() }
-  let out = fp"{scratch_dir.host_path()?}/stdout"
-  let err = fp"{scratch_dir.host_path()?}/stderr"
-  let status = process.run(process.command_argv("sh", ["sh", script], cwd: root, env: variables, stdout: out, stderr: err))?
-  return Ok(0) when status.exited_with(0)
-  let stderr = (err.read_text() ?? "").trim()
-  let text = if stderr != "" { stderr } else { (out.read_text() ?? "").trim() }
-  let lines = if text != "" { text.lines() } else { [f"exit {status.shell_code()?}"] }
-  for line in lines[if lines.len() > 20 { lines.len() - 20 } else { 0 }..] {
-    let clipped = if line.count_chars() > 200 { line[0..200] } else { line }
-    eprint $clipped
-  }
-  Ok(1)
+proc doctor_context() -> Result[sync_doctor.Context, Error] {
+  Ok(sync_doctor.Context(root: root, target: link_target()?, owned: ownership_file()?, platform: platform, switches: sync_links.read_switches(root)?,
+                         worker: worker_env()?, mail: mail_env()?, opencode: opencode_env()?))
 }
 
 proc home_command() -> Result[Int, Error] {
@@ -368,7 +350,7 @@ proc home_command() -> Result[Int, Error] {
   } else {
     sync_report.render(command, reported, lines, "--show-all" in arguments)?
   }
-  if command == "doctor" { failures += legacy_doctor(as_json)? }
+  if command == "doctor" { failures += sync_doctor.doctor(doctor_context()?, as_json)? }
   Ok(if failures > 0 { 1 } else { 0 })
 }
 

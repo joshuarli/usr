@@ -1,0 +1,369 @@
+##! Inspect the home and report problems in the lines `dotfiles/doctor` prints, without starting Python.
+
+use sync_bridges
+use sync_capabilities
+use sync_host
+use sync_inventory
+
+const BRIDGE = "pi-subagent-bridge"
+const BRIDGE_TABLE = "^\\[mcp_servers.pi-subagent-bridge\\]"
+const MAIL_TABLE = "^\\[mcp_servers.agent-mail\\]"
+const UNBOUND_DIRECTORIES = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
+
+## What doctor inspects: the checkout, the link target, the ownership record, the host platform, the harness switches, and the helper environments sync already builds.
+export type Context = {root: Path, target: Path, owned: Path, platform: Str, switches: Map[Bool], worker: sync_bridges.WorkerEnv,
+                       mail: sync_bridges.MailEnv, opencode: sync_bridges.OpencodeEnv}
+
+type Log = {out: List[Str], err: List[Str], issues: Int, shown: Int}
+
+type Ran = {code: Int, out: Str, err: Str}
+
+pure say(log: Log, text: Str) -> Log {
+  Log(out: log.out.push(text), err: log.err, issues: log.issues, shown: log.shown)
+}
+
+pure ok(log: Log, text: Str) -> Log {
+  say(log, f"ok: {text}")
+}
+
+pure warn(log: Log, text: Str) -> Log {
+  say(log, f"warn: {text}")
+}
+
+pure problem(log: Log, text: Str) -> Log {
+  Log(out: log.out.push(f"problem: {text}"), err: log.err, issues: log.issues + 1, shown: log.shown)
+}
+
+pure dump(log: Log, text: Str) -> Log {
+  Log(out: log.out + text.lines(), err: log.err, issues: log.issues, shown: log.shown)
+}
+
+proc show(log: Log, quiet: Bool) -> Log {
+  if !quiet {
+    for line in log.out[log.shown..] {
+      print $line
+    }
+  }
+  Log(out: log.out, err: log.err, issues: log.issues, shown: log.out.len())
+}
+
+proc enabled(ctx: Context, name: Str) -> Bool {
+  ctx.switches.get(name) ?? false
+}
+
+proc is_file(location: Path) -> Bool {
+  location.is_file() ?? false
+}
+
+proc present(location: Path) -> Bool {
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(_) => true
+    Err(_) => false
+  }
+}
+
+proc executable(location: Path) -> Bool {
+  fs.access(location, execute: true, follow_symlinks: true) ?? false
+}
+
+proc readable(location: Path) -> Bool {
+  fs.access(location, read: true, follow_symlinks: true) ?? false
+}
+
+pure variables(extra: Map[Str]) -> Map[Bytes] {
+  var merged: Map[Bytes] = {}
+  for pair in extra {
+    merged = merged.set(pair.key, bytes.from_text(pair.value))
+  }
+  merged
+}
+
+proc launch(program: Str, argv: List[Str], extra: Map[Str], scratch: Path, name: Str, merged: Bool) -> Result[Ran, Error] {
+  let out = fp"{scratch}/{name}"
+  let err = if merged { out } else { fp"{scratch}/{name}-errors" }
+  let plan = process.command_argv(program, argv, env: variables(extra), stdout: out, stderr: err, stdout_append: true, stderr_append: true)
+  let status = process.run(plan)?
+  Ok(Ran(code: status.shell_code()?, out: out.read_text() ?? "", err: if merged { "" } else { err.read_text() ?? "" }))
+}
+
+proc sync_command(ctx: Context, arguments: List[Str], extra: Map[Str], scratch: Path, name: Str, merged: Bool) -> Result[Ran, Error] {
+  launch("sh", ["sh", fp"{ctx.root}/sync".display()] + arguments, extra, scratch, name, merged)
+}
+
+pure complete_lines(text: Str) -> List[Str] {
+  let lines = text.lines()
+  if text.ends_with("\n") or lines.len() == 0 { lines } else { lines[0..lines.len() - 1] }
+}
+
+pure without_newlines(text: Str) -> Str {
+  var rest = text
+  while rest.ends_with("\n") {
+    rest = rest[0..rest.count_chars() - 1]
+  }
+  rest
+}
+
+pure leading_tabs(text: Str) -> Str {
+  var rest = text
+  while rest.starts_with("\t") {
+    rest = rest[1..]
+  }
+  rest
+}
+
+pure trailing_tabs(text: Str) -> Str {
+  var rest = text
+  while rest.ends_with("\t") {
+    rest = rest[0..rest.count_chars() - 1]
+  }
+  rest
+}
+
+proc links_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] {
+  var next = say(log, "links:")
+  let plan = sync_command(ctx, ["plan"], {TARGET: ctx.target.display(), TMPDIR: scratch.display()}, scratch, "plan", true)?
+  let lines = plan.out.lines()
+  let missing = [line for line in lines if line.starts_with("LINK:")].len()
+  let conflicts = [line for line in lines if line.starts_with("CONFLICT:")].len()
+  let prunes = [line for line in lines if line.starts_with("PRUNE:")].len()
+  if missing == 0 and conflicts == 0 and prunes == 0 and plan.code == 0 {
+    return Ok(ok(next, "all declared layer links match"))
+  }
+  if missing > 0 or conflicts > 0 or prunes > 0 {
+    next = problem(next, f"{missing} missing, {conflicts} conflicting, {prunes} obsolete layer links")
+    for line in lines {
+      if line.starts_with("LINK:") or line.starts_with("CONFLICT:") or line.starts_with("PRUNE:") { next = say(next, line) }
+    }
+  }
+  if plan.code != 0 and conflicts == 0 {
+    next = dump(problem(next, f"sync plan failed ({plan.code})"), plan.out)
+  }
+  Ok(next)
+}
+
+proc recorded_present(kind: Str, recorded: Str) -> Bool {
+  return true when kind not in ["F", "D", "K"]
+  return false when recorded == ""
+  match kind {
+    "F" => present(Path(recorded))
+    "D" => Path(recorded).is_dir() ?? false
+    else => executable(Path(recorded))
+  }
+}
+
+proc owned_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  var next = say(log, "owned paths:")
+  if !is_file(ctx.owned) { return Ok(ok(next, "no ownership record (fresh installation)")) }
+  var missing = 0
+  for line in complete_lines(ctx.owned.read_text()?) {
+    let parts = leading_tabs(line).split("\t", maxsplit: 1)
+    let kind = parts[0]
+    let recorded = if parts.len() > 1 { trailing_tabs(leading_tabs(parts[1])) } else { "" }
+    if recorded_present(kind, recorded) { continue }
+    next = say(next, f"missing: {recorded}")
+    missing += 1
+  }
+  Ok(if missing == 0 { ok(next, "recorded files and installations exist") } else { problem(next, f"{missing} recorded paths are missing or broken") })
+}
+
+proc tools_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] {
+  var next = say(log, "default tools:")
+  let listed = sync_command(ctx, ["list"], {}, scratch, "tools", false)?
+  if listed.code != 0 {
+    return Ok(dump(problem(next, "could not read sync default tools"), listed.err))
+  }
+  let launchers = sync_command(ctx, ["launchers"] + listed.out.words(), {}, scratch, "launchers", false)?
+  if launchers.code != 0 { next = problem(next, "could not read sync tool launchers") }
+  var missing = 0
+  for line in complete_lines(launchers.out) {
+    let words = line.words()
+    if words.len() == 0 { continue }
+    for launcher in words[1..] {
+      if !executable(fp"{ctx.target}/.local/bin/{launcher}") {
+        next = say(next, f"missing: {words[0]} (~/.local/bin/{launcher})")
+        missing += 1
+      }
+    }
+  }
+  Ok(if missing == 0 { ok(next, "default tool launchers exist") } else { problem(next, f"{missing} default tool launchers are missing") })
+}
+
+proc bridge_wanted(ctx: Context, harness: Str) -> Bool {
+  !enabled(ctx, BRIDGE) or (enabled(ctx, harness) and executable(fp"{ctx.target}/.local/bin/{harness}"))
+}
+
+proc worker_section(ctx: Context, log: Log, label: Str, claude: Bool) -> Result[Log, Error] {
+  let core = !enabled(ctx, "pi")
+  let outcome = if claude { sync_bridges.claude_run(ctx.worker, "check", core) } else { sync_bridges.pi_run(ctx.worker, "check", core) }
+  match outcome {
+    Ok(_) => Ok(ok(log, if enabled(ctx, BRIDGE) { f"{label} bridge is configured" } else { f"{label} bridge is disabled and unregistered" }))
+    Err(failure) => Ok(dump(problem(log, f"{label} MCP bridge configuration is stale"), failure.message))
+  }
+}
+
+proc table_present(config: Path, pattern: Str) -> Result[Bool, Error] {
+  let table = regex.compile(pattern)?
+  Ok([line for line in (config.read_text() ?? "").lines() if table.matches(line)].len() > 0)
+}
+
+proc codex_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let config = fp"{ctx.target}/.codex/config.toml"
+  return Ok(log) when !enabled(ctx, "codex") or !is_file(config)
+  var next = log
+  let bridge = table_present(config, BRIDGE_TABLE)?
+  if enabled(ctx, BRIDGE) {
+    next = if bridge { ok(next, "Codex bridge is configured") } else { problem(next, "Codex MCP bridge is missing from config.toml") }
+  } else if bridge {
+    next = problem(next, "disabled Codex MCP bridge is still registered")
+  } else {
+    next = ok(next, "Codex bridge is disabled and unregistered")
+  }
+  if table_present(config, MAIL_TABLE)? {
+    Ok(ok(next, "Codex agent-mail MCP server is configured"))
+  } else {
+    Ok(problem(next, "Codex agent-mail MCP server is missing from config.toml"))
+  }
+}
+
+proc mail_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let any = enabled(ctx, "codex") or enabled(ctx, "claude") or enabled(ctx, "opencode") or enabled(ctx, "pi")
+  return Ok(log) when !any or !is_file(fp"{ctx.root}/tools/sync/mail_mcp.py")
+  match sync_bridges.mail_check(ctx.mail) {
+    Ok(_) => Ok(ok(log, "agent-mail is registered and Intercom is retired"))
+    Err(failure) => Ok(dump(problem(log, "agent-mail is unregistered or the old Intercom installation remains"), failure.message))
+  }
+}
+
+proc opencode_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  return Ok(log) when !is_file(fp"{ctx.root}/tools/sync/opencode-worker.py") or !bridge_wanted(ctx, "opencode")
+  match sync_bridges.opencode_verify_absent(ctx.opencode) {
+    Ok(_) => Ok(ok(log, "OpenCode bridge is not registered"))
+    Err(failure) => Ok(dump(problem(log, "OpenCode MCP bridge is registered"), failure.message))
+  }
+}
+
+proc capability_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let policy = fp"{ctx.root}/tools/policy/policy.generated.json"
+  return Ok(log) when !is_file(policy) or !is_file(fp"{ctx.root}/tools/sync/capabilities.py")
+  match sync_capabilities.unverified(policy, fp"{ctx.root}/harnesses.json") {
+    Ok(found) => {
+      if found.len() == 0 { return Ok(ok(log, "enabled harness lifecycle capabilities are verified or documented")) }
+      var next = log
+      for line in found {
+        next = warn(next, line)
+      }
+      Ok(next)
+    }
+    Err(failure) => Ok(dump(warn(log, "capability inventory could not be read"), f"capabilities: {failure.message}"))
+  }
+}
+
+proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  var next = say(log, "agent configuration:")
+  if is_file(fp"{ctx.root}/tools/sync/claude-worker.py") and bridge_wanted(ctx, "claude") {
+    next = worker_section(ctx, next, "Claude", true)?
+  }
+  next = codex_section(ctx, next)?
+  next = mail_section(ctx, next)?
+  if is_file(fp"{ctx.root}/tools/sync/pi-worker.py") and bridge_wanted(ctx, "pi") {
+    next = worker_section(ctx, next, "Pi", false)?
+  }
+  next = opencode_section(ctx, next)?
+  next = capability_section(ctx, next)?
+  let instructions = fp"{ctx.root}/dotfiles/base/.agents/instructions/AGENTS.md"
+  next = if is_file(instructions) and !readable(fp"{ctx.target}/.agents/instructions/AGENTS.md") {
+    problem(next, "canonical agent instructions are unavailable at ~/.agents/instructions/AGENTS.md")
+  } else {
+    ok(next, "canonical agent instructions are available or not declared")
+  }
+  let skills_declared = fp"{ctx.root}/dotfiles/base/.agents/skills".is_dir() ?? false
+  Ok(if skills_declared and !(fp"{ctx.target}/.agents/skills".is_dir() ?? false) {
+    problem(next, "shared agent skills are unavailable at ~/.agents/skills")
+  } else {
+    ok(next, "shared agent skills are available or not declared")
+  })
+}
+
+proc macos_section(ctx: Context, log: Log, scratch: Path, quiet: Bool) -> Result[Log, Error] {
+  var next = show(say(log, "macOS packages:"), quiet)
+  match process.which("brew") {
+    Err(_) => { next = problem(next, "Homebrew is missing") }
+    Ok(brew) => {
+      let file = f"--file={ctx.root}/host/macos/Brewfile"
+      let ran = launch(brew.display(), ["brew", "bundle", "check", file], {HOMEBREW_NO_AUTO_UPDATE: "1", HOMEBREW_NO_ANALYTICS: "1"}, scratch, "brew", true)?
+      next = if ran.code == 0 { ok(next, "Brewfile packages are installed") } else { dump(problem(next, "Brewfile packages missing or check failed"), ran.out) }
+    }
+  }
+  next = show(say(next, "macOS shell:"), quiet)
+  let selected = match launch("readlink", ["readlink", "/private/var/select/sh"], {}, scratch, "readlink", false) {
+    Ok(ran) => without_newlines(ran.out)
+    Err(_) => ""
+  }
+  Ok(if selected == "/bin/dash" {
+    ok(next, "/bin/sh runs dash")
+  } else {
+    problem(next, f"/bin/sh runs {selected}, not dash; run: sh host/macos/setup-macos posix-sh")
+  })
+}
+
+proc unbound_validator(search: Str) -> Path? {
+  for directory in UNBOUND_DIRECTORIES + search.split(":") {
+    let candidate = if directory == "" { p"unbound-checkconf" } else { fp"{directory}/unbound-checkconf" }
+    if sync_inventory.runnable(candidate) { return candidate }
+  }
+  null
+}
+
+proc alpine_section(log: Log, scratch: Path, quiet: Bool) -> Result[Log, Error] {
+  return Ok(log) when !sync_host.is_alpine()
+  let next = show(say(log, "Alpine DNS:"), quiet)
+  let search = (UNBOUND_DIRECTORIES + [env.get_or("PATH", "")?]).join(":")
+  let configuration = p"/etc/unbound/unbound.conf"
+  let validator = unbound_validator(env.get_or("PATH", "")?)
+  if validator == null or !is_file(configuration) { return Ok(problem(next, "Unbound configuration or validator is missing")) }
+  let ran = launch((validator ?? p"").display(), ["unbound-checkconf", configuration.display()], {PATH: search}, scratch, "unbound", true)?
+  Ok(if ran.code == 0 { ok(next, "Unbound configuration parses") } else { dump(problem(next, "Unbound configuration fails validation"), ran.out) })
+}
+
+proc inspect(ctx: Context, scratch: Path, quiet: Bool) -> Result[Log, Error] {
+  var log = Log(out: [], err: [], issues: 0, shown: 0)
+  log = show(links_section(ctx, log, scratch)?, quiet)
+  log = show(owned_section(ctx, log)?, quiet)
+  log = show(tools_section(ctx, log, scratch)?, quiet)
+  log = show(agent_section(ctx, log)?, quiet)
+  if ctx.platform == "darwin" {
+    log = macos_section(ctx, log, scratch, quiet)?
+  } else {
+    log = alpine_section(log, scratch, quiet)?
+  }
+  log = show(log, quiet)
+  if log.issues == 0 {
+    return Ok(show(ok(log, "doctor passed"), quiet))
+  }
+  Ok(Log(out: log.out, err: log.err.push(f"doctor: {log.issues} issue(s)"), issues: log.issues, shown: log.shown))
+}
+
+proc tail(log: Log) {
+  let text = (if log.err.len() > 0 { log.err } else { log.out }).join("\n").trim()
+  let lines = if text != "" { text.lines() } else { ["exit 1"] }
+  for line in lines[if lines.len() > 20 { lines.len() - 20 } else { 0 }..] {
+    let clipped = if line.count_chars() > 200 { line[0..200] } else { line }
+    eprint $clipped
+  }
+}
+
+## Print the findings of `dotfiles/doctor` as it does, or with `quiet`, only the last 20 lines (each clipped to 200 characters) of a failing run; returns 0 when nothing is wrong and 1 otherwise.
+export proc doctor(ctx: Context, quiet: Bool) -> Result[Int, Error] {
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let log = inspect(ctx, scratch.host_path()?, quiet)?
+  if log.issues == 0 { return Ok(0) }
+  if quiet {
+    tail(log)
+  } else {
+    for line in log.err {
+      eprint $line
+    }
+  }
+  Ok(1)
+}
