@@ -3286,12 +3286,12 @@ class Installer:
             return "the release binary lacks the com.apple.security.virtualization entitlement"
         return ""
 
-    def extract_ctrs_guest(self, archive: Path, staging: Path) -> bool:
+    def extract_ctrs_guest(self, archive: Path, flag: str, staging: Path) -> bool:
         # The 1 TiB data.img template is a GNU sparse member; tar recreates its
         # holes, while a Python extraction would write every zero byte to disk.
         if not self.which("tar"):
             return False
-        if self.run(["tar", "-xzf", str(archive), "-C", str(staging), *CTRS_GUEST_FILES]).returncode:
+        if self.run(["tar", flag, str(archive), "-C", str(staging), *CTRS_GUEST_FILES]).returncode:
             return False
         return all(not (staging / name).is_symlink() and (staging / name).is_file()
                    for name in CTRS_GUEST_FILES)
@@ -3332,16 +3332,15 @@ class Installer:
                     self.skip("ctrs", f"{asset['archive']} does not match the digest in the ctrs release pin")
             binaries: dict[str, bytes] = {}
             for name, asset in needed:
-                member = asset["archive"].removesuffix(".zip")
-                payload = self.zip_member(archives[asset["archive"]], member)
+                payload = ctrs_release.binary_payload(archives[asset["archive"]], asset["archive"])
                 if payload is None:
-                    self.skip("ctrs", f"{asset['archive']} does not contain {member}")
+                    self.skip("ctrs", f"{asset['archive']} does not contain {ctrs_release.binary_member(asset['archive'])}")
                 binaries[name] = payload
             if guest is not None:
                 self.own_missing_dirs(self.ctrs_guest)
                 self.ctrs_guest.mkdir(parents=True, exist_ok=True)
                 staging = self.stage_dir(self.ctrs_guest.parent, ".ctrs-guest.")
-                if not self.extract_ctrs_guest(archives[guest["archive"]], staging):
+                if not self.extract_ctrs_guest(archives[guest["archive"]], ctrs_release.guest_unpack_flag(guest["archive"]), staging):
                     self.skip("ctrs", f"{guest['archive']} does not hold {', '.join(CTRS_GUEST_FILES)}")
             for name, payload in binaries.items():
                 staged = self.stage_file(self.dest, f".{name}.")
