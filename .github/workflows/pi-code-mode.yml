@@ -1,0 +1,60 @@
+name: Pi Code Mode qualification
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/code-mode/**"
+      - "tools/pi/runtime.pin.json"
+      - "dotfiles/base/.pi/**"
+      - "tools/policy/templates/pi-settings.json"
+      - ".github/workflows/pi-code-mode.yml"
+  pull_request:
+    paths:
+      - "tools/code-mode/**"
+      - "tools/pi/runtime.pin.json"
+      - "dotfiles/base/.pi/**"
+      - "tools/policy/templates/pi-settings.json"
+      - ".github/workflows/pi-code-mode.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  qualify:
+    name: Pi codemode (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The pinned runtime's darwin-arm64 archive, run on the host.
+          - name: macOS arm64
+            os: xcode-27
+            platform: host
+          # The pinned linux-x64 and linux-arm64 archives are musl builds. They run in a
+          # pinned Alpine container because GitHub's JavaScript actions need glibc.
+          - name: Linux x64 musl
+            os: ubuntu-26.04
+            platform: linux/amd64
+          - name: Linux arm64 musl
+            os: ubuntu-26.04-arm
+            platform: linux/arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run probe.py check --pi on the pinned runtime
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: sh tools/code-mode/ci-pi.sh "$PLATFORM"
