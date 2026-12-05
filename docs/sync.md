@@ -220,7 +220,11 @@ pins its declared runtime and restores the pin when the install fails. Two
 Python paths are not reproduced exactly: a malformed `Info.plist` makes the
 XSH executor skip `player` with "Info.plist is unreadable" where Python fails
 with an expat error, and `archive.list` aborts the process on a corrupt
-Player tarball whose checksum still matches. If the selected graph holds
+Player tarball whose checksum still matches (XSH-226). `claude` runs the
+mirror's pinned install script, `codex` and `opencode` install their pinned
+mirror archives, and `devin` installs the release its manifest names, each
+with Python's legacy-launcher, ownership and refusal rules
+(`sync_harness_tools.xsh`). If the selected graph holds
 any other task, including a prerequisite or bare `tools` on a platform whose
 defaults include unported tools, it exits 2 before changing anything.
 Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`

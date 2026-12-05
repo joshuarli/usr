@@ -4,6 +4,7 @@ use check_graph
 use sync_archive_tools
 use sync_bundles
 use sync_fetch
+use sync_harness_tools
 use sync_inventory
 use sync_links
 use sync_locked
@@ -53,6 +54,7 @@ proc python_message(tool: Str, failure: Error) -> Str {
   return f"RuntimeError: install {tool} skipped: {failure.message}" when failure is sync_locked.InstallError.Skip
   return f"InstallError: {failure.message}" when failure is sync_release_tools.ReleaseError.Command
   return f"FileNotFoundError: {failure.message}" when failure is sync_release_tools.ReleaseError.Missing
+  return failure.message when failure is sync_harness_tools.HarnessError.Crash
   return f"InstallError: {failure.message}" when failure is sync_bundles.BundleError.Command
   return f"FileNotFoundError: {failure.message}" when failure is sync_bundles.BundleError.Missing
   return f"PermissionError: {failure.message}" when failure is sync_bundles.BundleError.Denied
@@ -67,6 +69,8 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_usr_hook.install(site, root, ownership, fetch_release)
   } else if tool in sync_bundles.TOOLS {
     sync_bundles.install(site, tool, ownership)
+  } else if tool in sync_harness_tools.TOOLS {
+    sync_harness_tools.install(site, tool)
   } else if sync_release_tools.supported(site.platform, tool) {
     sync_release_tools.install(site, tool)
   } else if tool in sync_node.TOOLS {
@@ -109,6 +113,13 @@ proc soft_names(order: List[Str], needs: Map[List[Str]], outcomes: Map[check_gra
   Ok(soft)
 }
 
+proc supported(platform: Str, tool: Str) -> Bool {
+  return true when tool == "usr-hook"
+  return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
+  return true when tool in sync_harness_tools.TOOLS
+  sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool)
+}
+
 ## Reconcile the named tools, or the platform defaults, and print the report; returns the exit status.
 export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str], observe: check_graph.Observe,
                   install: check_graph.Apply) -> Result[Int, Error] {
@@ -138,8 +149,7 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   }
   let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
   for name in graph.order {
-    if !name.starts_with("tool:") or !(name[5..] in sync_locked.TOOLS + sync_bundles.TOOLS + sync_node.TOOLS + ["usr-hook"] or sync_release_tools.supported(platform, name[5..])
-                                                       or sync_archive_tools.supported(platform, name[5..])) {
+    if !name.starts_with("tool:") or !supported(platform, name[5..]) {
       return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
     }
   }

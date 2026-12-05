@@ -685,8 +685,8 @@ class XshToolsIntegrationTests(SyncFixture):
         self.assertIn("does not support tool:unported-example", self.sync_with("xsh", "tools", "unported-example", status=2).stderr)
         self.assertIn("does not support tool:pi", self.sync_with("xsh", "tools", "pi", status=2).stderr)
         (self.root / "host/alpine").mkdir(parents=True)
-        (self.root / "host/alpine/tools-server.txt").write_text("fd\nopencode\n")
-        self.assertIn("does not support tool:opencode", self.sync_with("xsh", "tools", status=2).stderr)
+        (self.root / "host/alpine/tools-server.txt").write_text("fd\npi\n")
+        self.assertIn("does not support tool:pi", self.sync_with("xsh", "tools", status=2).stderr)
         self.assertFalse((self.root / "home/.local/bin").exists())
 
 
