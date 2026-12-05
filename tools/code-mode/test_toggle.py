@@ -22,8 +22,16 @@ def git(root: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True).stdout
 
 
+ON_LINE = f',\n    "{toggle.VARIABLE}": "1"'
+
+
+def shipped_off() -> str:
+    """The tracked Claude settings with Code Mode off, whatever the shipped default is."""
+    return (ROOT / SETTINGS).read_text().replace(ON_LINE, "", 1)
+
+
 class Checkout:
-    """A disposable git checkout holding the real Claude settings and other harness files."""
+    """A disposable git checkout holding the real Claude settings, with Code Mode off, and other harness files."""
 
     def __init__(self, test: unittest.TestCase, settings: str | None = None) -> None:
         self.root = Path(tempfile.mkdtemp(prefix="code-mode-toggle-", dir=os.environ.get("TMPDIR")))
@@ -32,8 +40,7 @@ class Checkout:
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, path)
-        if settings is not None:
-            (self.root / SETTINGS).write_text(settings)
+        (self.root / SETTINGS).write_text(shipped_off() if settings is None else settings)
         (self.root / "owner-staged.txt").write_text("before\n")
         git(self.root, "init", "-q")
         git(self.root, "add", ".")
@@ -65,6 +72,14 @@ class ToggleTests(unittest.TestCase):
         last = '    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"'
         self.assertEqual(changed, [f"-{last}", f"+{last},", f'+    "{toggle.VARIABLE}": "1"'])
         self.assertEqual({relative: checkout.read(relative) for relative in OTHER_HARNESS}, others)
+
+    def test_shipped_settings_are_the_toggles_own_output(self) -> None:
+        checkout = Checkout(self)
+        shipped = (ROOT / SETTINGS).read_text()
+        self.assertFalse(toggle.enabled(checkout.read()))
+        if toggle.enabled(shipped):
+            self.assertTrue(toggle.toggle(checkout.root))
+        self.assertEqual(checkout.read(), shipped)
 
     def test_on_off_on_restores_bytes(self) -> None:
         checkout = Checkout(self)
