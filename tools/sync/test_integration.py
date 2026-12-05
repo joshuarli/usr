@@ -407,7 +407,7 @@ class XshLinksIntegrationTests(SyncFixture):
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: duplicate link owner: .bashrc")
 
     def test_unported_commands_fail_without_python(self):
-        for command in ("plan", "apply", "doctor", "bridge", "uninstall", "hosts"):
+        for command in ("uninstall", "hosts"):
             result = self.sync_with("xsh", command, status=2)
             self.assertIn(f"does not support {command}", result.stderr)
         self.assertIn("does not support --all", self.sync_with("xsh", "links", "--all", status=2).stderr)
@@ -415,8 +415,8 @@ class XshLinksIntegrationTests(SyncFixture):
 
 
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
-class XshToolsIntegrationTests(SyncFixture):
-    """`sync tools` for locked layouts through the public launcher, offline, compared with the Python executor."""
+class XshToolsFixture(SyncFixture):
+    """A disposable checkout with the real sync sources, a seeded tool cache, and both executors behind the public launcher, offline."""
 
     BUNDLES = {
         "fd": ["fd"],
@@ -487,6 +487,11 @@ class XshToolsIntegrationTests(SyncFixture):
 
     def report(self, executor: str, *args: str, status: int = 0):
         return json.loads(self.sync_with(executor, "tools", *args, "--json", status=status).stdout.splitlines()[-1])["tasks"]
+
+
+@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+class XshToolsIntegrationTests(XshToolsFixture):
+    """`sync tools` for locked layouts through the public launcher, offline, compared with the Python executor."""
 
     def test_locked_layouts_match_python(self):
         tools = ["python3", "git", "gluon", "fd"]
@@ -694,6 +699,108 @@ class XshToolsIntegrationTests(SyncFixture):
         (self.root / "host/alpine/tools-server.txt").write_text("fd\npi\n")
         self.assertIn("does not support tool:pi", self.sync_with("xsh", "tools", status=2).stderr)
         self.assertFalse((self.root / "home/.local/bin").exists())
+
+
+@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+class XshHomeIntegrationTests(XshToolsFixture):
+    """`sync plan`, `doctor`, `apply` and `bridge` through the public launcher, compared with the Python executor."""
+
+    maxDiff = 4000
+
+    def setUp(self):
+        super().setUp()
+        for relative in ("host/alpine/tools-server.txt", "host/macos/Brewfile"):
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(SOURCE.parents[1] / relative, self.root / relative)
+        self._script("bin/brew", "#!/bin/sh\nexit 1\n")
+
+    def switch(self, **changes: bool) -> None:
+        path = self.root / "harnesses.json"
+        switches = json.loads(path.read_text())
+        switches.update({name.replace("_", "-"): value for name, value in changes.items()})
+        path.write_text(json.dumps(switches))
+
+    def home_files(self) -> dict[str, str]:
+        home = self.root / "home"
+        found = {}
+        for path in sorted(home.rglob("*")):
+            relative = str(path.relative_to(home))
+            if relative.startswith((".local/share/buildlib/cache", "Library/")):
+                continue
+            if path.is_symlink():
+                found[relative] = "-> " + os.readlink(path)
+            elif path.is_file():
+                found[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return found
+
+    def both(self, *args: str, status: int = 0):
+        python = self.sync_with("python", *args, status=status)
+        python_home = self.home_files()
+        self.reset_home()
+        xsh = self.sync_with("xsh", *args, status=status)
+        self.assertEqual(self.home_files(), python_home)
+        return python, xsh
+
+    def same_report(self, xsh: subprocess.CompletedProcess[str], python: subprocess.CompletedProcess[str]) -> None:
+        self.assertEqual(xsh.stdout.splitlines()[:-1], python.stdout.splitlines()[:-1])
+        self.assertEqual(json.loads(xsh.stdout.splitlines()[-1]), json.loads(python.stdout.splitlines()[-1]))
+
+    def test_plan_report_matches_python(self):
+        python, xsh = self.both("plan", "--json")
+        self.same_report(xsh, python)
+        python, xsh = self.both("plan", "--show-all")
+        self.assertEqual(xsh.stdout, python.stdout)
+        report = json.loads(self.sync_with("xsh", "plan", "--json").stdout.splitlines()[-1])
+        self.assertIn("links", [task["name"] for task in report["tasks"]])
+
+    def test_plan_checks_a_current_reconciled_task(self):
+        reports = []
+        for executor in ("python", "xsh"):
+            self.reset_home()
+            self.sync_with("python", "tools", "fd")
+            reports.append(self.sync_with(executor, "plan", "--json"))
+        self.same_report(reports[1], reports[0])
+        states = {task["name"]: task["state"] for task in json.loads(reports[1].stdout.splitlines()[-1])["tasks"]}
+        self.assertEqual(states["tool:fd"], "check")
+
+    def test_doctor_fails_on_unapplied_tasks_after_a_passing_legacy_doctor(self):
+        self._script("dotfiles/doctor", "#!/bin/sh\nexit 0\n")
+        python, xsh = self.both("doctor", "--json", status=1)
+        self.same_report(xsh, python)
+
+    def test_plan_inspects_an_existing_zig_state(self):
+        (self.root / "home/.local/state/dl/zig").mkdir(parents=True)
+        python = self.sync_with("python", "plan", "--json")
+        xsh = self.sync_with("xsh", "plan", "--json")
+        self.same_report(xsh, python)
+        self.assertIn("tool:zig", xsh.stdout)
+
+    def test_bridge_matches_python(self):
+        self.switch(pi=False, claude=False)
+        python, xsh = self.both("bridge", "--json")
+        self.same_report(xsh, python)
+        python, xsh = self.both("bridge", "--show-all")
+        self.assertEqual(xsh.stdout, python.stdout)
+
+    def test_bridge_applies_mail_registration_like_python(self):
+        self.switch(pi=False, codex=False, command_code=False, claude=True)
+        python, xsh = self.both("bridge", "--json")
+        self.same_report(xsh, python)
+        self.assertEqual([task["state"] for task in json.loads(xsh.stdout.splitlines()[-1])["tasks"]], ["current", "current", "applied"])
+        self.assertTrue((self.root / "home/.claude.json").is_file())
+
+    def test_doctor_matches_python(self):
+        python, xsh = self.both("doctor", "--json", status=1)
+        self.same_report(xsh, python)
+        self.assertEqual(xsh.stderr.splitlines()[-1:], python.stderr.splitlines()[-1:])
+
+    def test_unported_tasks_refuse_without_python(self):
+        self.env["DL_PROFILE"] = self.xsh_env["DL_PROFILE"] = "desktop"
+        for command, task in (("plan", "claude-mcp"), ("bridge", "tool:pi")):
+            result = self.sync_with("xsh", command, status=2)
+            self.assertIn(f"does not support {command} with {task}", result.stderr)
+        self.assertIn("does not support apply with tool:", self.sync_with("xsh", "apply", status=2).stderr)
+        self.assertEqual(self.home_files(), {})
 
 
 if __name__ == "__main__":

@@ -230,3 +230,44 @@ export proc login_lines(home: Path, switches: Map[Bool]) -> Result[List[sync_rep
   return Ok([]) when pending.len() == 0
   Ok(pending |> par-map(jobs: pending.len()) { |request| probe(request) } |> collect())
 }
+
+proc granted(data: Map[Any], name: Str) -> Bool? {
+  let grant = match data.get(name) {
+    Ok(found) => match found.require(Map[Any]) {
+      Ok(object) => object
+      Err(_) => { return null }
+    }
+    Err(_) => { return null }
+  }
+  let state = match grant.get("state") {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  match state.require(Str) {
+    Ok(text) => text == "granted"
+    Err(_) => false
+  }
+}
+
+## The doctor's agent-desktop permission warning on macOS, or none when both grants are present or the tool is absent.
+export proc desktop_warnings(home: Path, platform: Str) -> List[sync_report.TaskLine] {
+  let binary = fp"{home}/.local/bin/agent-desktop"
+  return [] when platform != "darwin" or !sync_inventory.runnable(binary)
+  let unreadable = [sync_report.TaskLine(name: "desktop:permissions", state: "warn", detail: "cannot read permissions; run agent-desktop permissions")]
+  let ran = if let found = launch(home, binary, ["permissions"], 10s) { found } else { return unreadable }
+  let object = if let found = object_of(ran.stdout) { found } else { return unreadable }
+  let data = match object.get("data") {
+    Ok(found) => match found.require(Map[Any]) {
+      Ok(found_map) => found_map
+      Err(_) => { return unreadable }
+    }
+    Err(_) => { return unreadable }
+  }
+  var missing: List[Str] = []
+  for name in ["accessibility", "screen_recording"] {
+    let ok = if let found = granted(data, name) { found } else { return unreadable }
+    if !ok { missing = missing.push(name.replace("_", with: " ")) }
+  }
+  return [] when missing.len() == 0
+  [sync_report.TaskLine(name: "desktop:permissions", state: "warn", detail: f"{missing.join(separator: ", ")} not granted — run agent-desktop permissions --guide")]
+}

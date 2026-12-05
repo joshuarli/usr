@@ -124,7 +124,8 @@ proc soft_names(order: List[Str], needs: Map[List[Str]], outcomes: Map[check_gra
   Ok(soft)
 }
 
-proc supported(platform: Str, tool: Str) -> Bool {
+## Whether the XSH executor can install a tool on a platform.
+export proc supported(platform: Str, tool: Str) -> Bool {
   return true when tool == "usr-hook"
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
@@ -160,25 +161,32 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   }
   let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
   for name in graph.order {
-    if !name.starts_with("tool:") or !supported(platform, name[5..]) {
+    if name != "pi-auth" and (!name.starts_with("tool:") or !supported(platform, name[5..])) {
       return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
     }
   }
+  var tasks: Map[check_graph.Task] = {}
+  for name in graph.order {
+    tasks = tasks.set(name, check_graph.Task(probe: observe, apply: install, verify: observe, resources: [], reconcile: name != "pi-auth"))
+  }
+  execute("tools", arguments, ownership, ownership, graph, tasks, [])
+}
+
+## Reconcile a selected graph under the writer lease at `writer` and the claims lease beside `ownership`, print the `command` report, and return the exit status.
+export proc execute(command: Str, arguments: List[Str], writer: Path, ownership: Path, graph: check_graph.Graph, tasks: Map[check_graph.Task],
+                extra: List[sync_report.TaskLine]) -> Result[Int, Error] {
   let count = jobs()?
   let tolerated = [part.trim() for part in (env.get_or("SYNC_TOLERATE", "")?).split(",") if part.trim() != ""]
-  ownership.parent().mkdir(parents: true)?
-  let lease_path = Path(ownership.display() + ".lock")
+  writer.parent().mkdir(parents: true)?
+  let lease_path = Path(writer.display() + ".lock")
   return Err(ToolsError.Invalid(f"symlinked ownership lease: {lease_path}")) when lease_path.is_symlink() ?? false
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
+  ownership.parent().mkdir(parents: true)?
   let claims = claims_lease(ownership, process.current_pid()?)
   return Err(ToolsError.Invalid(f"symlinked claims lease: {claims}")) when claims.is_symlink() ?? false
   claims.write("")?
   defer { claims.remove()? }
-  var tasks: Map[check_graph.Task] = {}
-  for name in graph.order {
-    tasks = tasks.set(name, check_graph.Task(probe: observe, apply: install, verify: observe, resources: [], reconcile: true))
-  }
   let outcomes = check_graph.reconcile(graph, tasks, count)?
   var finished: Map[check_graph.Outcome] = {}
   for outcome in outcomes {
@@ -195,9 +203,9 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   }
   let host = sync_report.host()?
   if "--json" in arguments {
-    sync_report.render_json("tools", host, lines)?
+    sync_report.render_json(command, host, lines + extra)?
   } else {
-    sync_report.render("tools", host, lines, "--show-all" in arguments)?
+    sync_report.render(command, host, lines + extra, "--show-all" in arguments)?
   }
   Ok(if hard > 0 { 1 } else { 0 })
 }

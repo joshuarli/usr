@@ -454,7 +454,6 @@ proc remove_inner(ctx: OpencodeEnv) -> Result[Unit, Error] {
 proc verify_inner(ctx: OpencodeEnv) -> Result[Unit, Error] {
   let document = configuration(ctx)?
   return Err(die(f"{PI_BRIDGE} MCP registration is still present")) when pending_owned(ctx, document.found)?.len() > 0
-  print f"ok: {PI_BRIDGE} not registered with OpenCode"
   Ok()
 }
 
@@ -470,7 +469,7 @@ export proc opencode_remove(ctx: OpencodeEnv) -> Result[Unit, Error] {
   opencode_result(remove_inner(ctx))
 }
 
-## Fail while an owned OpenCode MCP entry is still registered, as `opencode-worker.py verify-absent` does.
+## Fail while an owned OpenCode MCP entry is still registered, as `opencode-worker.py verify-absent` does, without its `ok:` line.
 export proc opencode_verify_absent(ctx: OpencodeEnv) -> Result[Unit, Error] {
   opencode_result(verify_inner(ctx))
 }
@@ -839,7 +838,6 @@ proc check_inner(ctx: MailEnv) -> Result[Unit, Error] {
   return Err(die(f"retired Intercom install root is still present: {root}")) when exists_following(root)
   let intercom = legacy_pi_dir(ctx)?
   return Err(die(f"retired Pi Intercom configuration is still present: {intercom}")) when exists_following(intercom)
-  print "ok: agent-mail MCP registered and Intercom installation retired"
   Ok()
 }
 
@@ -871,7 +869,7 @@ export proc mail_install(ctx: MailEnv) -> Result[Unit, Error] {
   mail_result(install_inner(ctx))
 }
 
-## Fail unless `agent-mail` is registered and Intercom is retired, as `mail_mcp.py check` does.
+## Fail unless `agent-mail` is registered and Intercom is retired, as `mail_mcp.py check` does, without its `ok:` line.
 export proc mail_check(ctx: MailEnv) -> Result[Unit, Error] {
   mail_result(check_inner(ctx))
 }

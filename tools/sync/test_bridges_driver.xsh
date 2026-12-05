@@ -41,7 +41,10 @@ if helper == "mail" and (rest.len() != 1 or rest[0] not in ["check", "install", 
   usage("usage: mail_mcp.py {check|install|remove}", 2)?
 }
 match if helper == "opencode" { opencode(rest[0]) } else { mail(rest[0]) } {
-  Ok(_) => {}
+  Ok(_) => {
+    if helper == "opencode" and rest[0] == "verify-absent" { print "ok: pi-subagent-bridge not registered with OpenCode" }
+    if helper == "mail" and rest[0] == "check" { print "ok: agent-mail MCP registered and Intercom installation retired" }
+  }
   Err(failure) => {
     eprint $failure.message
     exit 1

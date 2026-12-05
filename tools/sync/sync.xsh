@@ -1,10 +1,15 @@
 ##! Dispatch the sync commands the XSH executor supports; every other command fails without falling back to Python.
 
 use check_graph
+use sync_auth
+use sync_bridges
+use sync_home
+use sync_host
 use sync_inventory
 use sync_links
 use sync_locked
 use sync_ownership
+use sync_pi_tasks
 use sync_report
 use sync_tools
 use sync_usr_hook
@@ -160,10 +165,12 @@ proc tool_site() -> Result[sync_locked.Site, Error] {
 }
 
 proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
+  return sync_pi_tasks.auth_status(home()?) when name == "pi-auth"
   sync_tools.probe(tool_site()?, root, name[5..])
 }
 
 proc install_tool(name: Str) -> Result[Unit, Error] {
+  return sync_pi_tasks.auth_apply(home()?) when name == "pi-auth"
   sync_tools.apply(tool_site()?, root, ownership_file()?, name[5..])
 }
 
@@ -175,6 +182,178 @@ proc tools() -> Result[Int, Error] {
     return Err(DispatchError.Failed("tools cannot mutate host tools with TARGET different from HOME; use sync links"))
   }
   sync_tools.tools(root, triple, ownership_file()?, arguments, observe_tool, install_tool)
+}
+
+proc host_context() -> Result[sync_host.Context, Error] {
+  Ok(sync_host.Context(root: root, home: home()?, ownership: ownership_file()?, platform: platform))
+}
+
+proc opencode_env() -> Result[sync_bridges.OpencodeEnv, Error] {
+  Ok(sync_bridges.OpencodeEnv(root: root.display(), home: home()?.display(), config_home: env.get_or("XDG_CONFIG_HOME", "")?,
+                              state_home: env.get_or("XDG_STATE_HOME", "")?, session: env.get_or("OPENCODE", "")? != "",
+                              path: env.get_or("PATH", "/bin:/usr/bin")?))
+}
+
+proc mail_env() -> Result[sync_bridges.MailEnv, Error] {
+  let switches = sync_links.read_switches(root)?
+  Ok(sync_bridges.MailEnv(home: home()?.display(), data_home: env.get_or("XDG_DATA_HOME", "")?, config_home: env.get_or("XDG_CONFIG_HOME", "")?,
+                          claude: switches.get("claude")?, pi: switches.get("pi")?))
+}
+
+proc helper_probe(outcome: Result[Unit, Error], good: Str, bad: Str) -> check_graph.Probe {
+  match outcome {
+    Ok(_) => check_graph.Probe(current: true, detail: good, conflict: false)
+    Err(failure) => check_graph.Probe(current: false, detail: if failure.message.trim() != "" { failure.message.trim() } else { bad }, conflict: false)
+  }
+}
+
+proc helper_apply(outcome: Result[Unit, Error], what: Str) -> Result[Unit, Error] {
+  match outcome {
+    Ok(_) => Ok()
+    Err(failure) => {
+      eprint $failure.message
+      Err(DispatchError.Failed(f"RuntimeError: {what} failed with status 1"))
+    }
+  }
+}
+
+proc with_claims(name: Str) -> Result[Unit, Error] {
+  let lease = fs.lock(sync_tools.claims_lease(ownership_file()?, process.current_pid()?))?
+  defer { fs.unlock(lease)? }
+  if name == "links" {
+    match reconcile_links() {
+      Ok(_) => Ok()
+      Err(failure) => Err(DispatchError.Failed(f"{python_class(failure)}: {failure.message}"))
+    }
+  } else {
+    sync_host.kache_apply(host_context()?)
+  }
+}
+
+proc observe_home(name: Str) -> Result[check_graph.Probe, Error] {
+  return observe_links() when name == "links"
+  return observe_tool(name) when name.starts_with("tool:") or name == "pi-auth"
+  match name {
+    "host:alpine" => sync_host.alpine_status(host_context()?)
+    "host:mac-packages" => sync_host.mac_packages_status(host_context()?)
+    "pi-extensions" => sync_pi_tasks.extensions_status(root)
+    "opencode-mcp" => Ok(helper_probe(sync_bridges.opencode_verify_absent(opencode_env()?), "bridge absent", "bridge registered"))
+    "mail-mcp" => Ok(helper_probe(sync_bridges.mail_check(mail_env()?), "agent-mail registered", "agent-mail missing"))
+    "kache" => sync_host.kache_status(host_context()?)
+    else => Err(DispatchError.Usage(f"the XSH executor does not support {name}"))
+  }
+}
+
+proc apply_home(name: Str) -> Result[Unit, Error] {
+  return with_claims(name) when name == "links" or name == "kache"
+  return install_tool(name) when name.starts_with("tool:") or name == "pi-auth"
+  match name {
+    "host:alpine" => sync_host.alpine_apply(host_context()?)
+    "host:mac-packages" => sync_host.mac_packages_apply(host_context()?)
+    "pi-extensions" => sync_pi_tasks.extensions_apply(root)
+    "opencode-mcp" => helper_apply(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")
+    "mail-mcp" => helper_apply(sync_bridges.mail_install(mail_env()?), "agent-mail MCP registration")
+    else => Err(DispatchError.Usage(f"the XSH executor does not support {name}"))
+  }
+}
+
+proc observable(name: Str) -> Bool {
+  name not in ["claude-mcp", "pi-mcp"]
+}
+
+proc appliable(name: Str) -> Bool {
+  observable(name) and (!name.starts_with("tool:") or sync_tools.supported(platform, name[5..]))
+}
+
+proc auth_lines() -> List[sync_report.TaskLine] {
+  let switches = match sync_links.read_switches(root) {
+    Ok(found) => found
+    Err(failure) => { return [sync_report.TaskLine(name: "auth:error", state: "login", detail: f"could not check — {python_class(failure)}: {failure.message}")] }
+  }
+  match sync_auth.login_lines(home()?, switches) {
+    Ok(found) => found
+    Err(failure) => [sync_report.TaskLine(name: "auth:error", state: "login", detail: f"could not check — OSError: {failure.message}")]
+  }
+}
+
+proc legacy_doctor(quiet: Bool) -> Result[Int, Error] {
+  let scratch = env.get_or("TMPDIR", "")?
+  let variables = {HOME: home()?.display(), TMPDIR: if scratch == "" { fp"{root}/.work/tmp".display() } else { scratch }}
+  let script = fp"{root}/dotfiles/doctor".display()
+  if !quiet {
+    let status = process.run(process.command_argv("sh", ["sh", script], cwd: root, env: variables))?
+    return Ok(if status.exited_with(0) { 0 } else { 1 })
+  }
+  let scratch_dir = fs.tempdir()?
+  defer { let _ = scratch_dir.close() }
+  let out = fp"{scratch_dir.host_path()?}/stdout"
+  let err = fp"{scratch_dir.host_path()?}/stderr"
+  let status = process.run(process.command_argv("sh", ["sh", script], cwd: root, env: variables, stdout: out, stderr: err))?
+  return Ok(0) when status.exited_with(0)
+  let stderr = (err.read_text() ?? "").trim()
+  let text = if stderr != "" { stderr } else { (out.read_text() ?? "").trim() }
+  let lines = if text != "" { text.lines() } else { [f"exit {status.shell_code()?}"] }
+  for line in lines[if lines.len() > 20 { lines.len() - 20 } else { 0 }..] {
+    let clipped = if line.count_chars() > 200 { line[0..200] } else { line }
+    eprint $clipped
+  }
+  Ok(1)
+}
+
+proc home_command() -> Result[Int, Error] {
+  for location in [home()?, link_target()?] {
+    return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
+  }
+  if command in ["apply", "bridge"] and (link_target()?.resolve() ?? link_target()?.normalize()) != (home()?.resolve() ?? home()?.normalize()) {
+    return Err(DispatchError.Failed(f"{command} cannot mutate host tools with TARGET different from HOME; use sync links"))
+  }
+  let setup = command in ["apply", "plan", "doctor"]
+  let switches = sync_links.read_switches(root)?
+  let host = sync_inventory.host(platform, arch, home()?)?
+  var chosen = if setup { tool_list()? } else { [] }
+  let zig_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/zig"
+  let inspect_zig = command in ["plan", "doctor"] and ((zig_state.exists() ?? false) or (zig_state.is_symlink() ?? false))
+  if inspect_zig { chosen = chosen.push("zig") }
+  let shape = sync_home.shape(platform, switches)
+  let full = sync_home.declare(shape, chosen, setup, false)?
+  var goals = if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
+  if inspect_zig { goals = goals.push("tool:zig") }
+  let graph = check_graph.prepare(full.declared, full.needs, goals)?
+  for name in graph.order {
+    let ready = if command in ["plan", "doctor"] { observable(name) } else { appliable(name) }
+    return Err(DispatchError.Usage(f"the XSH executor does not support {command} with {name}")) when !ready
+  }
+  var tasks: Map[check_graph.Task] = {}
+  for name in graph.order {
+    tasks = tasks.set(name, check_graph.Task(probe: observe_home, apply: apply_home, verify: observe_home,
+                                             resources: full.resources.get(name)?, reconcile: name in full.reconcile))
+  }
+  let as_json = "--json" in arguments
+  if command in ["apply", "bridge"] {
+    let extra = if command == "apply" { auth_lines() } else { [] }
+    return sync_tools.execute(command, arguments, link_state()?, ownership_file()?, graph, tasks, extra)
+  }
+  let probes = check_graph.inspect(graph, tasks, cpu.count())?
+  var lines: List[sync_report.TaskLine] = []
+  var failures = 0
+  var index = 0
+  for name in graph.order {
+    let probe = probes[index]
+    index += 1
+    let state = if probe.conflict { "conflict" } else if !probe.current { "apply" } else if name in full.reconcile { "check" } else { "current" }
+    lines = lines.push(sync_report.TaskLine(name: name, state: state, detail: probe.detail))
+    if probe.conflict or (command == "doctor" and !probe.current) { failures += 1 }
+  }
+  lines = lines + auth_lines()
+  if command == "doctor" { lines = lines + sync_auth.desktop_warnings(home()?, platform) }
+  let reported = sync_report.host()?
+  if as_json {
+    sync_report.render_json(command, reported, lines)?
+  } else {
+    sync_report.render(command, reported, lines, "--show-all" in arguments)?
+  }
+  if command == "doctor" { failures += legacy_doctor(as_json)? }
+  Ok(if failures > 0 { 1 } else { 0 })
 }
 
 proc adopt_legacy_state() -> Result[Unit, Error] {
@@ -198,6 +377,16 @@ proc dispatch() -> Result[Int, Error] {
     }
     "launchers" => launchers()
     "list" => list()
+    "plan" => home_command()
+    "doctor" => home_command()
+    "apply" => {
+      adopt_legacy_state()?
+      home_command()
+    }
+    "bridge" => {
+      adopt_legacy_state()?
+      home_command()
+    }
     "layers" => {
       sync_links.layers(root, platform)?
       Ok(0)
