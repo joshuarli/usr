@@ -62,6 +62,9 @@ class BenchTests(unittest.TestCase):
             names = [line.split()[0] for line in listed.stdout.splitlines()]
             self.assertIn("sync-links-fresh.python", names)
             self.assertIn("sync-links-fresh.xsh", names)
+            self.assertEqual(2, run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime), "--xsh-prepared", "warm").returncode)
+            for state in ("off", "miss", "hit"):
+                self.assertEqual(0, run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime), "--xsh-prepared", state).returncode)
             plain = [line.split()[0] for line in run(BENCH, "--list").stdout.splitlines()]
             self.assertFalse([name for name in plain if name.endswith((".python", ".xsh"))])
 

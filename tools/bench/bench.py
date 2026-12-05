@@ -188,9 +188,11 @@ def triple() -> str:
 
 
 class Fixture:
-    def __init__(self, scratch: Path, xsh: tuple[Path, Path] | None = None) -> None:
+    def __init__(self, scratch: Path, xsh: tuple[Path, Path] | None = None, prepared: str = "miss") -> None:
         self.scratch = scratch
         self.xsh = xsh
+        self.prepared = prepared
+        self.misses = 0
         self.rounds = 0
         self.built: dict[str, Path] = {}
         self.expected_links = 0
@@ -231,8 +233,21 @@ class Fixture:
         if executor == "xsh":
             if self.xsh is None:
                 raise Invalid("the xsh executor needs --xsh and --xsh-buildlib")
-            env.update(SYNC_FD_XSH=str(self.xsh[0]), SYNC_FD_XSH_ENTRY=str(self.xsh[1] / "install.xsh"))
+            env.update(SYNC_FD_XSH=str(self.xsh[0]), SYNC_FD_XSH_ENTRY=str(self.xsh[1] / "install.xsh"),
+                       XSH_PREPARED_CACHE=self.prepared_cache())
         return env
+
+    def prepared_cache(self) -> str:
+        if self.prepared == "off":
+            return "off"
+        if self.prepared == "hit":
+            shared = self.scratch / "xsh-prepared"
+            shared.mkdir(mode=0o700, exist_ok=True)
+            return str(shared)
+        self.misses += 1
+        empty = self.scratch / f"xsh-prepared-{self.misses}"
+        empty.mkdir(mode=0o700)
+        return str(empty)
 
     def seeded_home(self, name: str, installed: Sequence[str]) -> Path:
         home = self.fresh(name)
@@ -457,7 +472,13 @@ def workloads(f: Fixture) -> tuple[Workload, ...]:
     ) + tuple(row for executor in (EXECUTORS if f.xsh is not None else ()) for row in executor_workloads(f, executor))
 
 
-def bench(selected: Sequence[Workload], rounds: int) -> dict[str, Samples]:
+def bench(selected: Sequence[Workload], rounds: int, warm: Sequence[Workload] = ()) -> dict[str, Samples]:
+    for workload in warm:
+        result = measure(workload.prepare())
+        try:
+            workload.validate(result)
+        except Invalid as error:
+            raise Invalid(f"{workload.name} warm-up: {error}") from None
     samples = {w.name: Samples() for w in selected}
     for index in range(rounds):
         shift = index % len(selected)
@@ -516,6 +537,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--experiment", action="store_true", help="emit one evaluation sample for the experiment runner")
     parser.add_argument("--xsh", type=Path, help="absolute xsh binary; adds paired Python and XSH sync executor rows")
     parser.add_argument("--xsh-buildlib", type=Path, help="absolute buildlib xsh module directory for --xsh")
+    parser.add_argument("--xsh-prepared", choices=("off", "miss", "hit"), default="miss",
+                        help="XSH prepared-program cache state for the xsh rows: off (prepare from source, store nothing), "
+                             "miss (an empty cache each run, default) or hit (one shared cache, warmed before the rounds)")
     args = parser.parse_args(argv)
     if (args.xsh is None) != (args.xsh_buildlib is None):
         parser.error("--xsh and --xsh-buildlib go together")
@@ -528,7 +552,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         args.rounds = 1
     WORK.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="run-", dir=WORK))
-    fixture = Fixture(scratch, (args.xsh, args.xsh_buildlib) if args.xsh is not None else None)
+    fixture = Fixture(scratch, (args.xsh, args.xsh_buildlib) if args.xsh is not None else None, args.xsh_prepared)
     try:
         available = workloads(fixture)
         if args.list:
@@ -543,7 +567,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.experiment and len(selected) != 1:
             parser.error("--experiment requires exactly one workload")
         try:
-            samples = bench(selected, args.rounds)
+            warm = [w for w in selected if w.name.endswith(".xsh")] if args.xsh_prepared == "hit" else []
+            samples = bench(selected, args.rounds, warm)
         except Invalid as error:
             print(f"bench: invalid run: {error}", file=sys.stderr)
             return 1
@@ -559,13 +584,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         rows = [summary(w.name, w.journey, samples[w.name]) for w in selected]
         ratios = pairs(samples)
         if args.json:
-            print(json.dumps({"schema": 1, "host": os.uname().nodename, "cpus": os.cpu_count(),
-                              "load": os.getloadavg(), "workloads": rows, "pairs": ratios}, indent=2))
+            print(json.dumps({"schema": 1, "host": os.uname().nodename, "cpus": os.cpu_count(), "load": os.getloadavg(),
+                              "xsh_prepared": args.xsh_prepared if args.xsh is not None else None,
+                              "workloads": rows, "pairs": ratios}, indent=2))
         else:
             print(render(rows))
             for pair in ratios:
                 print(f"{pair['name']}: xsh/python per-round cpu ratio median {pair['cpu_ratio_median']} "
                       f"(range {pair['cpu_ratio_min']}-{pair['cpu_ratio_max']}), wall {pair['wall_ratio_median']}")
+            if args.xsh is not None:
+                print(f"xsh prepared-program cache: {args.xsh_prepared}")
             print(f"load average at end: {' '.join(f'{x:.1f}' for x in os.getloadavg())}; {os.cpu_count()} CPUs")
         return 0
     finally:
