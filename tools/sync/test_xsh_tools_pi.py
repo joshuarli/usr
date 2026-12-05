@@ -758,7 +758,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         changes = (
             ("content", rewrite("bin/pi", b"#!/bin/sh\n")), ("mode", chmod("bin/pi", 0o700)),
             ("link", replace_with_link("node_modules/pi-subagents/index.js")), ("extra link", add_link),
-            ("target", edit_receipt(target="linux-x64")), ("profile", edit_pin(profile="full")),
+            ("target", edit_receipt(target=next(key for key in TRIPLES if key != self.key))), ("profile", edit_pin(profile="full")),
             ("version", edit_pin(version="1.8.1")), ("files", edit_receipt(files={})), ("no files", edit_receipt(files=None)),
             ("pin shape", edit_receipt(pin={})), ("no receipt", hide_receipt),
         )
