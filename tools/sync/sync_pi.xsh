@@ -737,3 +737,135 @@ export proc install(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ef
   }
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
 }
+
+## The platform key Python's `pi_offline.platform_key` derives from the running host, or null where no prebuilt Pi runtime exists.
+export proc host_key() -> Str? {
+  let host = match system.uname() {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  let name = host.sysname.lower()
+  let arch = match host.machine.lower() {
+    "x86_64" => "x64"
+    "amd64" => "x64"
+    "aarch64" => "arm64"
+    "arm64" => "arm64"
+    else => ""
+  }
+  return null when arch == "" or name not in ["linux", "darwin"]
+  f"{name}-{arch}"
+}
+
+proc data_base(home: Str, data_home: Str) -> Result[Str, Error] {
+  let base = if data_home == "" { rstrip_slashes(home) + "/.local/share" } else { data_home }
+  return Err(refused("XDG_DATA_HOME must be absolute")) when !base.starts_with("/")
+  Ok(base)
+}
+
+## The directory holding Pi release generations, as `pi_offline.runtime_dir` resolves it.
+export proc runtime_dir(home: Str, data_home: Str) -> Result[Path, Error] {
+  Ok(Path(data_base(home, data_home)? + "/pi-runtime").normalize())
+}
+
+## The legacy single-tree Pi runtime directory, as `pi_offline.legacy_dir` resolves it.
+export proc legacy_dir(home: Str, data_home: Str) -> Result[Path, Error] {
+  Ok(Path(data_base(home, data_home)? + "/pi").normalize())
+}
+
+proc installed_pin(prefix: Path, key: Str) -> Pin? {
+  return null when (prefix.is_symlink() ?? true) or (fp"{prefix}/releases".is_symlink() ?? true)
+  let pointer = sync_locked.link_text(fp"{prefix}/current")
+  return null when !regex.compile("^releases/[0-9a-f]{64}$")?.matches(pointer)
+  let release = fp"{prefix}/{pointer}"
+  let receipt = fp"{release}/{RECEIPT}"
+  return null when (release.is_symlink() ?? true) or (receipt.is_symlink() ?? true)
+  let text = match receipt.read_text() {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  let data = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  let fields = match data.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  let recorded = match fields.get("pin") {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  let pin = if let found = parse_pin(recorded) { found } else { return null }
+  let entry = match pin_entry(pin, key) {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  return null when field_str(fields, "target") != key or pointer != "releases/" + entry.sha256
+  pin
+}
+
+proc bridge_target(prefix: Path) -> Str {
+  f"{prefix}/current/node_modules"
+}
+
+## Whether the bridge project's `node_modules` already points at the selected closure under `prefix`, as `pi_release.bridge_current` decides without a pin.
+export proc bridge_current(project: Path, prefix: Path) -> Bool {
+  let key = if let found = host_key() { found } else { return false }
+  let link = fp"{project}/node_modules"
+  installed_pin(prefix, key) != null and (link.is_symlink() ?? false) and sync_locked.link_text(link) == bridge_target(prefix)
+}
+
+proc bridge_package(link: Path, name: Str) -> Str {
+  let file = fp"{link}/{name}/package.json"
+  return "absent" when fs.stat(file, follow_symlinks: true) is Err(_)
+  let text = match file.read_text() {
+    Ok(found) => found
+    Err(_) => { return "unreadable" }
+  }
+  let value = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return "unreadable" }
+  }
+  let fields = match value.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return "unreadable" }
+  }
+  field_str(fields, "version") ?? "unreadable"
+}
+
+proc replaceable_bridge(link: Path, legacy: Path) -> Bool {
+  if link.is_symlink() ?? false {
+    return sync_locked.link_text(link) == f"{legacy}/node_modules" and is_legacy_runtime(legacy)
+  }
+  return true when fs.stat(link, follow_symlinks: true) is Err(_)
+  return false when fs.stat(fp"{link}/.pnpm", follow_symlinks: true) is Ok(_)
+  return false when bridge_package(link, PACKAGE_NAMES[0]) != PACKAGE_VERSIONS[0] or bridge_package(link, PACKAGE_NAMES[1]) != PACKAGE_VERSIONS[1]
+  bridge_package(link, PACKAGE_NAMES[2]) in ["absent", PACKAGE_VERSIONS[2]]
+}
+
+## Point the bridge project at the selected Pi closure, adopting only usr's own earlier layouts, as `pi_release.link_bridge` does without a pin; true when the link changed.
+export proc link_bridge(project: Path, prefix: Path, legacy: Path) -> Result[Bool, Error] {
+  let key = host_key()
+  let valid = if let found = key { installed_pin(prefix, found) != null } else { false }
+  return Err(refused("Pi runtime is not installed; run sh sync tools pi")) when !valid
+  let link = fp"{project}/node_modules"
+  let target = bridge_target(prefix)
+  return Ok(false) when (link.is_symlink() ?? false) and sync_locked.link_text(link) == target
+  if !replaceable_bridge(link, legacy) {
+    let kind = if link.is_symlink() ?? false { "symlink" } else { "dependencies" }
+    return Err(refused(f"refusing unmanaged bridge {kind}: {link}"))
+  }
+  project.mkdir(parents: true)?
+  let real = fs.stat(link, follow_symlinks: true) is Ok(_) and !(link.is_symlink() ?? false)
+  let backup = fp"{project}/.node_modules.previous-{random.bytes(16)?.sha256().hex()[0..16]}"
+  if real { link.rename(to: backup)? }
+  match sync_locked.link_symlink(link, target) {
+    Ok(_) => {}
+    Err(failure) => {
+      if real { let _ = backup.rename(to: link) }
+      return Err(failure)
+    }
+  }
+  if real { backup.remove()? }
+  Ok(true)
+}

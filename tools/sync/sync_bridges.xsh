@@ -1,6 +1,7 @@
 ##! Remove or check the OpenCode worker bridge and the agent-mail MCP registration as `opencode-worker.py` and `mail_mcp.py` do.
 
 use sync_json_text
+use sync_pi
 
 const PI_BRIDGE = "pi-subagent-bridge"
 const LEGACY_BRIDGE = "usr-opencode-worker"
@@ -8,6 +9,9 @@ const MAIL = "agent-mail"
 const LEGACY_MCP = "claude-intercom"
 const OPENCODE_PREFIX = "sync: OpenCode worker bridge: "
 const MAIL_PREFIX = "sync: agent-mail: "
+const CLAUDE_PREFIX = "sync: Claude worker bridge: "
+const PI_PREFIX = "sync: Pi worker bridge: "
+const STRIP_TYPES = "--experimental-strip-types"
 const OPENCODE_SCHEMA = "https://opencode.ai/config.json"
 const LEGACY_TREES = ["agent-intercom-claude", "agent-intercom-codex", "agent-intercom-opencode"]
 const LEGACY_SHIMS = ["claude-intercom-hook", "claude-intercom-mcp", "claude-intercom-worker", "cci", "ccim",
@@ -284,7 +288,10 @@ proc which(name: Str, search: Str) -> Path? {
 }
 
 proc load_owner(ctx: OpencodeEnv) -> Result[Str?, Error] {
-  let owner = Path(owner_path(ctx))
+  load_owner_at(Path(owner_path(ctx)))
+}
+
+proc load_owner_at(owner: Path) -> Result[Str?, Error] {
   return Err(die(f"refusing symlinked MCP ownership record: {owner}")) when is_symlink(owner)
   return Ok(null) when !exists_following(owner)
   let found = parse_str(read_all(owner)?)?
@@ -311,6 +318,17 @@ pure owner_path(ctx: OpencodeEnv) -> Str {
 pure config_path(ctx: OpencodeEnv) -> Str {
   let base = if ctx.config_home == "" { normalized(ctx.home) + "/.config" } else { ctx.config_home }
   normalized(base + "/opencode/opencode.json")
+}
+
+pure known_servers(root: Str, home: Str) -> List[Str] {
+  let base = normalized(home)
+  let username = basename(base)
+  var known = [normalized(root + "/tools/pi-subagent-bridge/src/server.ts")]
+  for owner in [base, normalized("/Users/" + username), normalized("/home/" + username)] {
+    known = known.push(normalized(owner + "/usr/tools/pi-subagent-bridge/src/server.ts"))
+    known = known.push(normalized(owner + "/usr/tools/opencode-worker/src/server.ts"))
+  }
+  known
 }
 
 proc owned_entry(ctx: OpencodeEnv, found: List[sync_json_text.Token], at: Int) -> Result[Bool, Error] {
@@ -341,14 +359,7 @@ proc owned_entry(ctx: OpencodeEnv, found: List[sync_json_text.Token], at: Int) -
   let server = found[parts[2]].text
   return Ok(false) when !server.starts_with("/")
   return Ok(false) when !(server.ends_with("/tools/pi-subagent-bridge/src/server.ts") or server.ends_with("/tools/opencode-worker/src/server.ts"))
-  let home = normalized(ctx.home)
-  let username = basename(home)
-  var known = [normalized(ctx.root + "/tools/pi-subagent-bridge/src/server.ts")]
-  for root in [home, normalized("/Users/" + username), normalized("/home/" + username)] {
-    known = known.push(normalized(root + "/usr/tools/pi-subagent-bridge/src/server.ts"))
-    known = known.push(normalized(root + "/usr/tools/opencode-worker/src/server.ts"))
-  }
-  return Ok(true) when server in known
+  return Ok(true) when server in known_servers(ctx.root, ctx.home)
   let recorded = load_owner(ctx)?
   if let fingerprint = recorded {
     return Ok(fingerprint == bytes.from_text(compact(found, at)?).sha256().hex())
@@ -877,4 +888,257 @@ export proc mail_check(ctx: MailEnv) -> Result[Unit, Error] {
 ## Retire the Intercom installation and unregister `agent-mail`, as `mail_mcp.py remove` does.
 export proc mail_remove(ctx: MailEnv) -> Result[Unit, Error] {
   mail_result(remove_inner_mail(ctx))
+}
+
+## What `claude-worker.py` and `pi-worker.py` read from the environment and the switchboard; an empty `state_home`, `data_home` or `path` means unset, and `enabled` is the `pi-subagent-bridge` switch.
+export type WorkerEnv = {root: Str, home: Str, state_home: Str, data_home: Str, path: Str, enabled: Bool}
+
+type Worker = {label: Str, claude: Bool, prefix: Str, config: Str, owner: Str, registered: Str, script: Str}
+
+pure claude_worker() -> Worker {
+  Worker(label: "Claude", claude: true, prefix: CLAUDE_PREFIX, config: ".claude.json", owner: "claude-mcp-owner.json",
+         registered: "Claude Code", script: "claude-worker.py")
+}
+
+pure pi_worker() -> Worker {
+  Worker(label: "Pi", claude: false, prefix: PI_PREFIX, config: ".pi/agent/mcp.json", owner: "pi-mcp-owner.json",
+         registered: "Pi", script: "pi-worker.py")
+}
+
+pure worker_config(ctx: WorkerEnv, worker: Worker) -> Path {
+  Path(normalized(normalized(ctx.home) + "/" + worker.config))
+}
+
+pure worker_owner(ctx: WorkerEnv, worker: Worker) -> Path {
+  let base = if ctx.state_home == "" { normalized(ctx.home) + "/.local/state" } else { ctx.state_home }
+  Path(normalized(base + "/sync/" + worker.owner))
+}
+
+pure worker_server(ctx: WorkerEnv) -> Str {
+  normalized(ctx.root + "/tools/pi-subagent-bridge/src/server.ts")
+}
+
+proc managed_node(ctx: WorkerEnv) -> Str? {
+  let managed = Path(normalized(ctx.home) + "/.local/share/nodejs/current/bin/node")
+  match fs.stat(managed, follow_symlinks: true) {
+    Ok(found) => {
+      return managed.display() when found.kind == "file" and fs.executable(found.mode)
+    }
+    Err(_) => {}
+  }
+  if let located = which("node", ctx.path) { return located.display() }
+  null
+}
+
+proc desired_entry(worker: Worker, node: Str, server: Str) -> List[sync_json_text.Token] {
+  let open = sync_json_text.Token(kind: "{", text: "{")
+  let colon = sync_json_text.Token(kind: ":", text: ":")
+  let comma = sync_json_text.Token(kind: ",", text: ",")
+  var out = [open]
+  if worker.claude { out = out + sync_json_text.string("type") + [colon] + sync_json_text.string("stdio") + [comma] }
+  out = out + sync_json_text.string("command") + [colon] + sync_json_text.string(node) + [comma]
+  out = out + sync_json_text.string("args") + [colon, sync_json_text.Token(kind: "[", text: "[")]
+  out = out + sync_json_text.string(STRIP_TYPES) + [comma] + sync_json_text.string(server)
+  out + [sync_json_text.Token(kind: "]", text: "]"), sync_json_text.Token(kind: "}", text: "}")]
+}
+
+proc fingerprint_of(entry: List[sync_json_text.Token]) -> Result[Str, Error] {
+  Ok(bytes.from_text(compact(entry, 0)?).sha256().hex())
+}
+
+proc worker_owner_record(ctx: WorkerEnv, worker: Worker) -> Result[Str?, Error] {
+  load_owner_at(worker_owner(ctx, worker))
+}
+
+proc save_owner(ctx: WorkerEnv, worker: Worker, entry: List[sync_json_text.Token]) -> Result[Unit, Error] {
+  let owner = worker_owner(ctx, worker)
+  owner.parent().mkdir(parents: true)?
+  return Err(die(f"refusing symlinked MCP ownership record: {owner}")) when is_symlink(owner)
+  publish(owner, "{\"fingerprint\": \"" + fingerprint_of(entry)? + "\", \"schema\": 1}\n", 384)
+}
+
+proc matches_desired(found: List[sync_json_text.Token], at: Int, worker: Worker, node: Str, server: Str) -> Bool {
+  return false when found[at].kind != "{"
+  let members = sync_json_text.members(found, at)
+  return false when members.len() != (if worker.claude { 3 } else { 2 })
+  if worker.claude {
+    let kind = if let value = sync_json_text.lookup(found, at, "type") { value } else { return false }
+    return false when !is_text(found, kind, "stdio")
+  }
+  let command = if let value = sync_json_text.lookup(found, at, "command") { value } else { return false }
+  return false when !is_text(found, command, node)
+  let args = if let value = sync_json_text.lookup(found, at, "args") { value } else { return false }
+  return false when found[args].kind != "["
+  let parts = items(found, args)
+  parts.len() == 2 and is_text(found, parts[0], STRIP_TYPES) and is_text(found, parts[1], server)
+}
+
+proc worker_owned(ctx: WorkerEnv, worker: Worker, found: List[sync_json_text.Token], at: Int) -> Result[Bool, Error] {
+  return Ok(false) when found[at].kind != "{"
+  if worker.claude {
+    if let kind = sync_json_text.lookup(found, at, "type") {
+      return Ok(false) when !is_text(found, kind, "stdio")
+    }
+  }
+  let command = if let value = sync_json_text.lookup(found, at, "command") { value } else { return Ok(false) }
+  return Ok(false) when found[command].kind != "str" or basename(found[command].text) != "node"
+  let args = if let value = sync_json_text.lookup(found, at, "args") { value } else { return Ok(false) }
+  return Ok(false) when found[args].kind != "["
+  let parts = items(found, args)
+  return Ok(false) when parts.len() != 2 or !is_text(found, parts[0], STRIP_TYPES)
+  return Ok(false) when found[parts[1]].kind != "str"
+  let server = found[parts[1]].text
+  return Ok(false) when !server.starts_with("/")
+  return Ok(false) when !(server.ends_with("/tools/pi-subagent-bridge/src/server.ts") or server.ends_with("/tools/opencode-worker/src/server.ts"))
+  if let variables = sync_json_text.lookup(found, at, "env") {
+    return Ok(false) when truthy(found, variables)
+  }
+  for member in sync_json_text.members(found, at) {
+    return Ok(false) when member.key not in (if worker.claude { ["type", "command", "args", "env"] } else { ["command", "args", "env"] })
+  }
+  return Ok(true) when server in known_servers(ctx.root, ctx.home)
+  let recorded = worker_owner_record(ctx, worker)?
+  if let fingerprint = recorded {
+    return Ok(fingerprint == bytes.from_text(compact(found, at)?).sha256().hex())
+  }
+  Ok(false)
+}
+
+proc worker_document(ctx: WorkerEnv, worker: Worker) -> Result[Document, Error] {
+  let file = worker_config(ctx, worker)
+  return Err(die(f"refusing symlinked {worker.label} configuration: {file}")) when is_symlink(file)
+  return Ok(Document(found: parse("{}")?, original: null)) when !exists_following(file)
+  let text = read_all(file)?
+  let found = match parse(text) {
+    Ok(tokens) => tokens
+    Err(failure) => { return Err(die(f"cannot parse {file}: {failure.message}")) }
+  }
+  return Err(die(f"{worker.label} configuration must be an object")) when found[0].kind != "{"
+  if let servers = sync_json_text.lookup(found, 0, "mcpServers") {
+    return Err(die(f"{worker.label} mcpServers must be an object")) when found[servers].kind != "{"
+  }
+  Ok(Document(found: found, original: text))
+}
+
+proc worker_update(ctx: WorkerEnv, worker: Worker, found: List[sync_json_text.Token], original: Str?) -> Result[Unit, Error] {
+  write_json(worker_config(ctx, worker), found, original, f"{worker.label} configuration changed concurrently; retry sync")
+}
+
+proc worker_runtime(ctx: WorkerEnv) -> Result[Path, Error] {
+  match sync_pi.runtime_dir(ctx.home, ctx.data_home) {
+    Ok(found) => Ok(found)
+    Err(failure) => Err(die(failure.message))
+  }
+}
+
+proc dependency_current(ctx: WorkerEnv) -> Result[Bool, Error] {
+  let prefix = worker_runtime(ctx)?
+  Ok(sync_pi.bridge_current(Path(normalized(ctx.root + "/tools/pi-subagent-bridge")), prefix))
+}
+
+proc install_dependency(ctx: WorkerEnv) -> Result[Unit, Error] {
+  let prefix = worker_runtime(ctx)?
+  let legacy = match sync_pi.legacy_dir(ctx.home, ctx.data_home) {
+    Ok(found) => found
+    Err(failure) => { return Err(die(failure.message)) }
+  }
+  match sync_pi.link_bridge(Path(normalized(ctx.root + "/tools/pi-subagent-bridge")), prefix, legacy) {
+    Ok(_) => Ok()
+    Err(failure) => Err(die(failure.message))
+  }
+}
+
+proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> Result[Unit, Error] {
+  let document = worker_document(ctx, worker)?
+  var found = document.found
+  let servers = sync_json_text.lookup(found, 0, "mcpServers")
+  let previous = entry_of(found, servers, PI_BRIDGE)
+  let legacy = entry_of(found, servers, LEGACY_BRIDGE)
+  let node = managed_node(ctx)
+  let server = worker_server(ctx)
+  let desired = desired_entry(worker, node ?? "node", server)
+  if let at = previous {
+    return Err(die(f"{PI_BRIDGE} already names a different MCP server; leaving it unchanged")) when !worker_owned(ctx, worker, found, at)?
+  }
+  if let at = legacy {
+    return Err(die(f"{LEGACY_BRIDGE} is not an owned bridge; leaving it unchanged")) when !worker_owned(ctx, worker, found, at)?
+  }
+  var action = requested
+  if action != "remove" and !ctx.enabled {
+    let pending = previous != null or legacy != null or exists_following(worker_owner(ctx, worker))
+    if action == "plan" {
+      if pending { print f"MCP: unregister disabled {PI_BRIDGE}" }
+      return Ok()
+    }
+    if action == "check" {
+      return Err(die(f"disabled {PI_BRIDGE} MCP registration or ownership record is still present")) when pending
+      print f"ok: {PI_BRIDGE} disabled and not registered"
+      return Ok()
+    }
+    if action == "install" { action = "remove" }
+  }
+  let current = if let at = previous { matches_desired(found, at, worker, node ?? "node", server) } else { false }
+  if action == "plan" {
+    if legacy != null { print f"MCP: migrate owned {LEGACY_BRIDGE} to {PI_BRIDGE}" }
+    if !core and !dependency_current(ctx)? { print "OFFLINE: link vendored Pi SDK and extensions" }
+    if !current or legacy != null {
+      print f"MCP: register {PI_BRIDGE} with {worker.label} user scope"
+    } else if worker_owner_record(ctx, worker)? != fingerprint_of(desired)? {
+      print f"MCP: record ownership of {PI_BRIDGE}"
+    }
+    return Ok()
+  }
+  if action == "check" {
+    return Err(die(f"legacy {LEGACY_BRIDGE} registration is still active")) when legacy != null
+    return Err(die("Pi SDK worker dependency is not installed")) when !core and !dependency_current(ctx)?
+    return Err(die(f"{PI_BRIDGE} MCP registration is missing, unowned, or outdated")) when !current or worker_owner_record(ctx, worker)? != fingerprint_of(desired)?
+    print f"ok: {PI_BRIDGE} MCP and dependency current"
+    return Ok()
+  }
+  if action == "remove" {
+    if legacy != null { found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, LEGACY_BRIDGE) }
+    if previous != null { found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, PI_BRIDGE) }
+    if previous != null or legacy != null {
+      worker_update(ctx, worker, found, document.original)?
+      print f"sync: unregistered {PI_BRIDGE}"
+    }
+    return remove_file(worker_owner(ctx, worker))
+  }
+  return Err(die(f"usage: {worker.script} {{plan|check|install|remove}} [--core]")) when action != "install"
+  if !core { install_dependency(ctx)? }
+  let located = if let found_node = managed_node(ctx) { found_node } else { return Err(die("Node.js is missing")) }
+  let entry = desired_entry(worker, located, server)
+  if !(if let at = previous { matches_desired(found, at, worker, located, server) } else { false }) or legacy != null {
+    if legacy != null { found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, LEGACY_BRIDGE) }
+    if let present = sync_json_text.lookup(found, 0, "mcpServers") {
+      found = sync_json_text.set_member(found, present, PI_BRIDGE, entry)
+    } else {
+      let open = sync_json_text.Token(kind: "{", text: "{")
+      let colon = sync_json_text.Token(kind: ":", text: ":")
+      let wrapped = [open] + sync_json_text.string(PI_BRIDGE) + [colon] + entry + [sync_json_text.Token(kind: "}", text: "}")]
+      found = sync_json_text.set_member(found, 0, "mcpServers", wrapped)
+    }
+    worker_update(ctx, worker, found, document.original)?
+    print f"sync: registered {PI_BRIDGE} for {worker.registered}"
+  }
+  save_owner(ctx, worker, entry)
+}
+
+proc worker_result(worker: Worker, outcome: Result[Unit, Error]) -> Result[Unit, Error] {
+  match outcome {
+    Ok(_) => Ok()
+    Err(failure) => Err(prefixed(worker.prefix, failure))
+  }
+}
+
+## Run a `claude-worker.py` action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the helper prints and failing with the text it writes to stderr after `sync: Claude worker bridge: `.
+export proc claude_run(ctx: WorkerEnv, action: Str, core: Bool) -> Result[Unit, Error] {
+  let worker = claude_worker()
+  worker_result(worker, worker_run(ctx, worker, action, core))
+}
+
+## Run a `pi-worker.py` action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the helper prints and failing with the text it writes to stderr after `sync: Pi worker bridge: `.
+export proc pi_run(ctx: WorkerEnv, action: Str, core: Bool) -> Result[Unit, Error] {
+  let worker = pi_worker()
+  worker_result(worker, worker_run(ctx, worker, action, core))
 }
