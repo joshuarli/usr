@@ -43,6 +43,15 @@ python3 -I tools/code-mode/probe.py check --pi   # installed runtime; USR_PI_RUN
 
 `test_pi_codemode.mjs` drives an SDK session against a loopback provider that scripts the model's calls. It checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`; MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
 
+## Live lifecycle journey (CM-1)
+
+```sh
+python3 -I tools/code-mode/journey.py code       # Code Mode requested
+python3 -I tools/code-mode/journey.py ordinary   # the comparison arm, Code Mode off
+```
+
+Each run sends one prompt to the account's model through the harness shim, so it spends subscription usage; it is not part of `check --all`. The scratch workspace has a deny rule for `Read(./secret.txt)` and `Bash(cat:*)`, and logging `PreToolUse`/`PostToolUse` hooks, one of which blocks a `Write` to `blocked.txt` with exit 2. The run trusts that scratch folder only. The prompt reads two files concurrently, writes a third, tries both denied operations and the hook-blocked write, and asks a read-only Explore subagent to write a file. The verdict requires the joined file written once, both denials returning errors, no `PostToolUse` for a denied call, the secret absent from the transcript, no file from the blocked write or the subagent, and the expected hooks. In Code Mode it also requires a hook on every script call (`repl_` ID) and on the outer `REPL` call. `test_journey.py` checks the verdict offline against mutants: a missing inner hook, a duplicated write, a swallowed denial, a broadened subagent, an ignored hook block, a script call recorded as a model call, and a missing outer hook.
+
 ## Recorded results
 
 2026-12-04, macOS arm64, Claude Code 2.1.337 (native build), Opus 5.5 at medium effort on a Claude Max subscription, telemetry disabled, bypass-permissions default: the CLI reached the first-use confirmation in 2.4 s. The model, account, version and settings meet the documented requirements. Admission waits on the owner answering that dialog once.
