@@ -56,7 +56,17 @@ proc enabled(ctx: Context, name: Str) -> Bool {
 }
 
 proc is_file(location: Path) -> Bool {
-  location.is_file() ?? false
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(stat) => stat.kind == "file"
+    Err(_) => false
+  }
+}
+
+proc is_dir(location: Path) -> Bool {
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(stat) => stat.kind == "dir"
+    Err(_) => false
+  }
 }
 
 proc present(location: Path) -> Bool {
@@ -150,7 +160,7 @@ proc recorded_present(kind: Str, recorded: Str) -> Bool {
   return false when recorded == ""
   match kind {
     "F" => present(Path(recorded))
-    "D" => Path(recorded).is_dir() ?? false
+    "D" => is_dir(Path(recorded))
     else => executable(Path(recorded))
   }
 }
@@ -281,8 +291,7 @@ proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
   } else {
     ok(next, "canonical agent instructions are available or not declared")
   }
-  let skills_declared = fp"{ctx.root}/dotfiles/base/.agents/skills".is_dir() ?? false
-  Ok(if skills_declared and !(fp"{ctx.target}/.agents/skills".is_dir() ?? false) {
+  Ok(if is_dir(fp"{ctx.root}/dotfiles/base/.agents/skills") and !is_dir(fp"{ctx.target}/.agents/skills") {
     problem(next, "shared agent skills are unavailable at ~/.agents/skills")
   } else {
     ok(next, "shared agent skills are available or not declared")
