@@ -73,7 +73,8 @@ proc exit_code(status: Status) -> Result[Int, Error] {
 
 proc run_program(site: sync_locked.Site, argv: List[Str], capture: Bool) -> Result[Ran, Error] {
   let search = path_env(site)?
-  let program = if let found = on_path(search, argv[0]) { found } else {
+  let located = if "/" in argv[0] { (if sync_inventory.runnable(Path(argv[0])) { Path(argv[0]) } else { null }) } else { on_path(search, argv[0]) }
+  let program = if let found = located { found } else {
     return Err(sync_release_tools.ReleaseError.Missing(f"[Errno 2] No such file or directory: '{argv[0]}'"))
   }
   if !capture {

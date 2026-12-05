@@ -7,6 +7,7 @@ import io
 import json
 import re
 import stat
+import subprocess
 import sys
 import tarfile
 import unittest
@@ -71,7 +72,7 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
     """`sync tools` for archive-bundle tools, compared with the Python executor over a served fixture."""
 
     def normalize(self, text: str) -> str:
-        text = re.sub(r"(/releases/\.)(?:ssh|oxish|bctl|tmp)\w*", r"\1<stage>", text)
+        text = re.sub(r"(/releases/\.)(?:(?:ssh|oxish|bctl)\.\w+|tmp\w+)", r"\1<stage>", text)
         text = re.sub(r"(/\.local/bin/)\.([\w-]+)\.\w{6,}(?:\.tmp)?", r"\1.\2.<stage>", text)
         return re.sub(r"-D \S+", "-D <tmp>", text)
 
@@ -368,6 +369,206 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
             self.assertEqual(self.states(result[0]), ["applied"] if position == 4 else ["failed"])
         found = self.compare(["ssh"], [(listed_in(2), 0)])
         self.assertIn(f"release-{2:040x}", "".join(found[0]["home"][".local/share/ssh/current"]))
+
+
+    def host(self, system: str, machine: str):
+        """Emulate a host the harness has no preset for."""
+        self._script("bin/uname", f"#!/bin/sh\ncase \"$1\" in -s) echo {system} ;; -m) echo {machine} ;; *) exec /usr/bin/uname \"$@\" ;; esac\n")
+        self.setenv("SYNC_TEST_UNAME", f"{system} {machine}")
+
+    def fake_gh(self, tags: list[str] | None = None, *, listing: bool = True):
+        """Put a `gh` on PATH that logs its arguments, lists `tags` and serves files from `gh-served/TAG/NAME`."""
+        served = self.root / "gh-served"
+        served.mkdir(exist_ok=True)
+        (self.root / "gh-tags").write_text("".join(f"{tag}\n" for tag in tags or []))
+        for name in ("gh-list-fail",):
+            (self.root / name).unlink(missing_ok=True)
+        if not listing:
+            (self.root / "gh-list-fail").write_text("")
+        self._script("bin/gh", f"""#!/bin/sh
+printf 'gh %s\\n' "$*" >> '{self.commands}'
+case "$1 $2" in
+  "release list") [ ! -f '{self.root}/gh-list-fail' ] || exit 1; cat '{self.root}/gh-tags'; exit 0 ;;
+  "release download") [ -f '{served}'/"$3"/"$7" ] || exit 1; cp '{served}'/"$3"/"$7" "$9"/"$7"; exit 0 ;;
+esac
+exit 2
+""")
+
+    def gh_serve(self, tag: str, name: str, body: bytes | None):
+        directory = self.root / "gh-served" / tag
+        directory.mkdir(parents=True, exist_ok=True)
+        if body is None:
+            (directory / name).unlink(missing_ok=True)
+        else:
+            (directory / name).write_bytes(body)
+
+    def bctl_release(self, tag: str = f"release-{SHA}", version: str = "1.0.0", *, tags: list[str] | None = None, members: dict[str, Any] | None = None,
+                     sums_lines: dict[str, str] | None = None, sums_digest: str = "", image: bytes = b"image", image_fail: bool = False,
+                     doctor_fail: bool = False, archive: bytes | None = None, serve_image: bool = True):
+        """Serve a bctl release through the fake gh: its archive, image zip and SHA256SUMS."""
+        self.fake_gh(tags if tags is not None else [tag])
+        top = f"bctl-{version}-{self.triple}"
+        script = ("#!/bin/sh\n"
+                  f"printf 'bctl %s\\n' \"$*\" >> '{self.commands}'\n"
+                  f"[ \"$1 $2\" != 'image pull' ] || {{ cksum \"$5\" >> '{self.commands}'; [ ! -f '{self.root}/image-fail' ] || exit 3; }}\n"
+                  f"[ \"$1\" != doctor ] || [ ! -f '{self.root}/doctor-fail' ] || exit 4\n").encode()
+        content = {f"{top}/bin/bctl": script, f"{top}/share/note": (b"note", 0o644)} if members is None else members
+        packed = archive if archive is not None else archived(content)
+        image_name = f"base-image-{self.triple}.zip"
+        lines = {f"{top}.tar.xz": sums_digest or digest(packed), image_name: digest(image)} if sums_lines is None else sums_lines
+        self.gh_serve(tag, f"SHA256SUMS-{self.triple}", "".join(f"{value}  {name}\n" for name, value in lines.items()).encode())
+        self.gh_serve(tag, f"{top}.tar.xz", packed)
+        self.gh_serve(tag, image_name, image if serve_image else None)
+        for name, flag in (("image-fail", image_fail), ("doctor-fail", doctor_fail)):
+            (self.root / name).unlink(missing_ok=True)
+            if flag:
+                (self.root / name).write_text("")
+
+    def test_bctl_installs_repeats_replaces_and_prunes_like_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.bctl_installs_repeats_replaces_and_prunes_like_python_on(platform)
+
+    def bctl_installs_repeats_replaces_and_prunes_like_python_on(self, platform: str):
+        self.use(platform)
+        data = self.root / "home/.local/share/bctl"
+        second = f"release-{OTHER}"
+        old = data / "releases" / f"release-{'c' * 40}-{self.triple}"
+        stale = data / "releases/.bctl.stale"
+        keep = data / "releases/notes"
+
+        def fresh():
+            self.bctl_release()
+            for directory in (old / "bin", stale, keep):
+                directory.mkdir(parents=True)
+
+        def repeat():
+            pass
+
+        def newer():
+            self.bctl_release(second, "2.0.0", tags=[second, f"release-{SHA}"])
+
+        def forgotten():
+            (self.root / "home/.local/state/dl/bctl").unlink()
+
+        steps = self.compare(["bctl"], [(fresh, 0), (repeat, 0), (newer, 0), (forgotten, 0)])
+        home = steps[0]["home"]
+        top = f"bctl-1.0.0-{self.triple}"
+        release_dir = f"{data}/releases/release-{SHA}-{self.triple}"
+        self.assertEqual(self.states(steps[0]), ["applied"], platform)
+        self.assertEqual(home[".local/share/bctl/current"], ("link", release_dir))
+        self.assertEqual(home[".local/bin/bctl"], ("link", f"{data}/current/bin/bctl"))
+        self.assertEqual(home[".local/state/dl/bctl"], ("file", 0o644, digest(f"release-{SHA}/{top}.tar.xz\n".encode())))
+        self.assertEqual(home[f".local/share/bctl/releases/release-{SHA}-{self.triple}/bin/bctl"][:2], ("file", 0o755))
+        self.assertEqual(home[f".local/share/bctl/releases/release-{SHA}-{self.triple}/share/note"][:2], ("file", 0o644))
+        self.assertNotIn(".local/share/bctl/releases/.bctl.stale", home)
+        self.assertNotIn(f".local/share/bctl/releases/release-{'c' * 40}-{self.triple}", home)
+        self.assertIn(".local/share/bctl/releases/notes", home)
+        self.assertIn(f"✓ Installed {self.root}/home/.local/bin/bctl (release-{SHA})", steps[0]["stdout"])
+        self.assertIn(f"↓ Downloading base-image-{self.triple}.zip ...", steps[0]["stdout"])
+        self.assertTrue(any(line.startswith("bctl image pull base-image --archive ") for line in steps[0]["commands"]))
+        self.assertIn("bctl doctor", steps[0]["commands"])
+        self.assertEqual(steps[1]["home"], home)
+        self.assertIn(f"· bctl is current (release-{SHA})", steps[1]["stdout"])
+        self.assertFalse(any(line.startswith("bctl ") for line in steps[1]["commands"]))
+        self.assertEqual(steps[2]["home"][".local/share/bctl/current"], ("link", f"{data}/releases/{second}-{self.triple}"))
+        self.assertNotIn(f".local/share/bctl/releases/release-{SHA}-{self.triple}", steps[2]["home"])
+        self.assertIn(f"✓ Installed {self.root}/home/.local/bin/bctl ({second})", steps[2]["stdout"])
+        self.assertEqual(steps[3]["home"], steps[2]["home"])
+
+    def test_bctl_keeps_a_release_a_running_process_uses_like_python(self):
+        self.use("linux")
+        data = self.root / "home/.local/share/bctl"
+        busy = data / "releases" / f"release-{'d' * 40}-{self.triple}"
+        idle = data / "releases" / f"release-{'e' * 40}-{self.triple}"
+        runner = {}
+
+        def fresh():
+            self.bctl_release()
+            (busy / "bin").mkdir(parents=True)
+            (idle / "bin").mkdir(parents=True)
+            runner["process"] = subprocess.Popen(["sh", "-c", "sleep 60; true", "sh", f"{busy}/bin/bctl"])
+            self.addCleanup(runner["process"].kill)
+
+        try:
+            steps = self.compare(["bctl"], [(fresh, 0)])
+        finally:
+            runner["process"].kill()
+            runner["process"].wait()
+        self.assertIn(f".local/share/bctl/releases/release-{'d' * 40}-{self.triple}", steps[0]["home"])
+        self.assertNotIn(f".local/share/bctl/releases/release-{'e' * 40}-{self.triple}", steps[0]["home"])
+        self.assertIn(f"· keeping release-{'d' * 40}-{self.triple}: a running bctl process uses it", steps[0]["stdout"])
+        self.assertIn(f"D\t{busy}", steps[0]["home"][".local/state/sync/dl-owned"][2])
+
+    def test_bctl_refusals_and_kept_installs_match_python(self):
+        self.use("linux")
+        asset = f"bctl-1.0.0-{self.triple}.tar.xz"
+        top = f"bctl-1.0.0-{self.triple}"
+        script = release.program("bctl", "x")
+        refusals = {
+            "bad digest": (lambda: self.bctl_release(sums_digest="1" * 64), f"{asset} checksum mismatch"),
+            "unlisted": (lambda: self.bctl_release(sums_lines={f"{top}.tar.xz": "0" * 64, f"base-image-{self.triple}.zip": "0" * 64}, archive=b""),
+                         f"{asset} checksum mismatch"),
+            "no archive": (lambda: self.bctl_release(sums_lines={f"base-image-{self.triple}.zip": "0" * 64}), None),
+            "two images": (lambda: self.bctl_release(sums_lines={f"{top}.tar.xz": "0" * 64, f"a-{self.triple}.zip": "0" * 64,
+                                                                f"b-{self.triple}.zip": "0" * 64}), None),
+            "download": (lambda: (self.bctl_release(), self.gh_serve(f"release-{SHA}", asset, None)), f"{asset} download failed"),
+            "invalid path": (lambda: self.bctl_release(members={f"{top}/bin/bctl": script, "../evil": b"x"}), f"{asset} contains an invalid path"),
+            "unextractable": (lambda: self.bctl_release(members={f"{top}/bin/bctl": script, "fifo:pipe": b""}), f"{asset} could not be extracted"),
+            "two tops": (lambda: self.bctl_release(members={f"{top}/bin/bctl": script, "extra": b"x"}), f"{asset} is missing the bctl bundle"),
+            "no program": (lambda: self.bctl_release(members={f"{top}/bin/other": script}), f"{asset} is missing the bctl bundle"),
+            "not executable": (lambda: self.bctl_release(members={f"{top}/bin/bctl": (script, 0o644)}), f"{asset} is missing the bctl bundle"),
+            "top is a file": (lambda: self.bctl_release(members={top: script}), f"{asset} is missing the bctl bundle"),
+            "top is a link": (lambda: self.bctl_release(members={f"link:{top}=.": b""}), f"{asset} is missing the bctl bundle"),
+            "image download": (lambda: self.bctl_release(serve_image=False), f"{asset} is missing the bctl bundle"),
+            "image pull": (lambda: self.bctl_release(image_fail=True), f"{asset} is missing the bctl bundle"),
+            "doctor": (lambda: self.bctl_release(doctor_fail=True), f"{asset} is missing the bctl bundle"),
+            "release gone": (lambda: self.fake_gh([]), None),
+            "listing fails": (lambda: self.fake_gh([f"release-{SHA}"], listing=False), None),
+        }
+        for name, (prepare, fragment) in refusals.items():
+            with self.subTest(refusal=name):
+                refused = self.compare(["bctl"], [(prepare, 1)])
+                self.assertEqual(self.states(refused[0]), ["failed"], name)
+                if fragment is not None:
+                    self.assertIn(fragment, self.details(refused[0])[0], name)
+                self.assertNotIn(".local/bin/bctl", refused[0]["home"], name)
+        for name in ("release gone", "listing fails", "no archive", "two images"):
+            with self.subTest(kept=name):
+                kept = self.compare(["bctl"], [(lambda: self.bctl_release(), 0), (refusals[name][0], 0)])
+                self.assertIn("! Warning: keeping installed bctl (", "\n".join(kept[1]["stderr"]), name)
+                self.assertEqual(kept[1]["home"], kept[0]["home"], name)
+        self.assertIn("no release found; is gh authenticated?", self.details(self.compare(["bctl"], [(refusals["release gone"][0], 1)])[0])[0])
+        self.assertIn("has no", self.details(self.compare(["bctl"], [(refusals["two images"][0], 1)])[0])[0])
+        image = self.compare(["bctl"], [(lambda: self.bctl_release(image_fail=True), 1)])
+        self.assertEqual([line for line in image[0]["stderr"] if line.startswith("! bctl image failed")], [f"! bctl image failed for release-{SHA}; keeping the installed release"])
+
+    def test_bctl_unsupported_hosts_are_refused_like_python(self):
+        self.host("Linux", "aarch64")
+        refused = self.compare(["bctl"], [(lambda: self.fake_gh([f"release-{SHA}"]), 1)])
+        self.assertIn("no bctl release for linux/aarch64", self.details(refused[0])[0])
+
+    def test_bctl_without_gh_is_unchecked_like_python(self):
+        self.use("linux")
+        tools = self.root / "minimal-bin"
+        tools.mkdir()
+        for name in ("sh", "dirname", "cat", "mkdir", "mv", "rm", "ls", "env", "cksum", "printf", "date", "sleep", "tr", "head", "sed", "ps", "cp"):
+            for directory in ("/bin", "/usr/bin"):
+                if (Path(directory) / name).exists() and not (tools / name).exists():
+                    (tools / name).symlink_to(Path(directory) / name)
+        (tools / "uname").symlink_to(self.root / "bin/uname")
+        self.setenv("PATH", str(tools))
+        refused = self.compare(["bctl"], [(lambda: None, 1)])
+        self.assertIn("joshuarli/bctl is private and gh is not installed", self.details(refused[0])[0])
+
+        def installed():
+            launcher = self.root / "home/.local/bin/bctl"
+            launcher.parent.mkdir(parents=True, exist_ok=True)
+            launcher.write_text("#!/bin/sh\n")
+            launcher.chmod(0o755)
+
+        kept = self.compare(["bctl"], [(installed, 0)])
+        self.assertIn("! Warning: keeping installed bctl (joshuarli/bctl is private and gh is not installed; will retry next run)", kept[0]["stderr"])
 
 
 def load_tests(loader, standard_tests, pattern):
