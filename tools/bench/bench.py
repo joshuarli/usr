@@ -706,10 +706,7 @@ def workloads(f: Fixture) -> tuple[Workload, ...]:
 
     def plan_valid(r: Result) -> None:
         expect_exit(r, 0)
-        report = last_json(r.stdout)
-        expect(report.get("counts", {}).get("conflict") == 0, f"sync plan reports conflicts: {report.get('counts')}")
-        links = next((t for t in report.get("tasks", []) if t["name"] == "links"), {})
-        expect(links.get("state") == "current", f"links task is {links.get('state')}, expected current")
+        check_plan(last_json(r.stdout), f.plan_wanted())
 
     def pins_valid(r: Result) -> None:
         expect_exit(r, 0)
@@ -753,8 +750,8 @@ def workloads(f: Fixture) -> tuple[Workload, ...]:
     return (
         Workload("sync-links", "apply layer links into an empty scratch home",
                  f.links_home, links_valid),
-        Workload("sync-plan", "preview reconciliation of a linked scratch home",
-                 lambda: Run(("/bin/sh", "sync", "plan", "--json"), ROOT, f.env(f.linked_home())), plan_valid),
+        Workload("sync-plan", "preview the server profile on a linked scratch home",
+                 lambda: Run(("/bin/sh", "sync", "plan", "--json"), ROOT, dict(f.env(f.linked_home()), DL_PROFILE="server")), plan_valid),
         Workload("pinact-check", "offline pin check of the repository workflows",
                  lambda: Run(("python3", "-I", pinact, "--check"), ROOT, env), pins_valid),
         Workload("pinact-lint", "lint the repository workflows plus one added unpinned workflow",

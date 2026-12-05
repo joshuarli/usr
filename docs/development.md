@@ -94,7 +94,7 @@ The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>
 | Workload | Journey | A run counts only if |
 | --- | --- | --- |
 | `sync-links` | `sh sync links` into a fresh empty scratch `HOME` and `TARGET` | it exits 0, reports the links task applied with no failures, and leaves exactly the declared links (names, kinds and destinations from the layers, `.sym-dir` markers and harness switches), their ownership records and manifest fingerprints, and the unrelated sentinel file; the declared links are cross-checked against `sync plan` of an empty home when the fixture is built |
-| `sync-plan` | `sh sync plan --json` on a linked scratch home | it exits 0 with no conflicts and the links task current |
+| `sync-plan` | `sh sync plan --json` for the server profile on a linked scratch home | it exits 0 and reports exactly the server profile's task inventory, each task once and in an expected state, with the links task current, matching counts and no conflicts |
 | `pinact-check` | `pinact --check` over the repository workflows | it exits 0 and prints no findings |
 | `pinact-lint` | `pinact lint --format json` over copies of the workflows plus one added unpinned workflow | it exits 1 with exactly one `unpinned-uses` finding, at the added step |
 | `mdtool-check` | `mdtool check --json` over a Git copy of the tracked tree with one added note containing a broken link | it exits 1, reports `L001` for that link, and checked files |
