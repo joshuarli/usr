@@ -350,6 +350,23 @@ class XshDoctorTests(XshHomeFixture):
         (self.root / "dotfiles/base/.agents/instructions").rename(self.root / "dotfiles/base/.agents/moved")
         self.assertIn("ok: canonical agent instructions are available or not declared", self.compare().stdout)
 
+    def test_symlinked_configuration_skills_and_owned_directories_are_followed(self):
+        """A linked home reaches these through symlinks, which the shell's -f and -d follow."""
+        self.healthy()
+        self.switch(codex=True)
+        self.write("dotfiles/base/.agents/skills/skill/SKILL.md", "skill")
+        (self.root / "home/.agents").mkdir(parents=True, exist_ok=True)
+        (self.root / "home/.agents/skills").symlink_to(self.root / "dotfiles/base/.agents/skills")
+        (self.root / "home/.codex").mkdir(parents=True, exist_ok=True)
+        (self.root / "home/.codex/config.toml").symlink_to(self.write("codex-config.toml", MAIL_TABLE))
+        linked = self.root / "home/linked-dir"
+        linked.symlink_to(self.root / "dotfiles")
+        self.write("home/.local/state/sync/dl-owned", f"D\t{linked}\n")
+        python = self.compare()
+        self.assertIn("ok: shared agent skills are available or not declared", python.stdout)
+        self.assertIn("ok: Codex agent-mail MCP server is configured", python.stdout)
+        self.assertIn("ok: recorded files and installations exist", python.stdout)
+
     def test_homebrew_and_the_posix_shell_selection(self):
         self.healthy()
         self._script("bin/brew", "#!/bin/sh\necho \"bundle check: $*\"\necho 'missing: wget' >&2\nexit 1\n")
