@@ -43,8 +43,8 @@ def journey(runtime: Path, entry: Path, triple: str, seed: Path, tools: list[str
     (fixture / "bootstrap").mkdir()
     marker = work / "python-attempted"
     (fixture / "bootstrap/buildlib-run").write_text('printf "%s\\n" attempted > "$FD_PYTHON_MARKER"\nexit 99\n')
-    for relative in ("sync", "bootstrap/xsh-run", "tools/sync/sync_tools.xsh", "tools/sync/sync_ownership.xsh",
-                     "tools/sync/tools.lock.json"):
+    for relative in ("sync", "bootstrap/xsh-run", "tools/sync/tools.lock.json",
+                     *(path.relative_to(ROOT) for path in (ROOT / "tools/sync").glob("*.xsh"))):
         shutil.copyfile(ROOT / relative, fixture / relative)
     runtime_lock = work / "xsh.lock"
     revision = (entry.parent / "runtime.lock").read_text().strip()

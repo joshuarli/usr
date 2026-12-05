@@ -192,8 +192,17 @@ The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitH
 
 ### Experimental XSH executor
 
-The opt-in runs `sh sync tools` for explicitly named `ast-grep`, `fd`, `jaq`, and
-`rg` tools without Python. Other operations fail rather than falling back.
+The opt-in runs three commands without Python: `sh sync tools` for explicitly
+named `ast-grep`, `fd`, `jaq`, and `rg` tools, `sh sync links`, and
+`sh sync layers`. `tools/sync/sync.xsh` owns that command table; every other
+command, and `--all`, exits 2 instead of falling back. `links` keeps the
+Python executor's discovery, plan, report, ownership and pending-link journal
+formats, so either executor can repeat, recover or roll back the other's
+work. It applies through a descriptor rooted at the physical home: each
+mutation uses the resolved, symlink-free parent path, and a component swapped
+for a symlink after planning makes the operation fail. A new link is staged
+and then moved into place with a no-replace rename, so an existing entry is
+never overwritten.
 Set `SYNC_XSH_LOCK` to an absolute runtime lock path and `SYNC_XSH_BUILDLIB`
 to the absolute buildlib `xsh` module directory. Each lock row contains `TARGET
 HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`. Set `SYNC_XSH_ASSET` to preseed
@@ -207,11 +216,20 @@ Compare both paths on a disposable home with:
 
 ```sh
 python3.15 tools/sync/test_xsh_tools_journey.py /absolute/xsh /absolute/buildlib/xsh/install.xsh
+SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/xsh python3 -I tools/sync/test_links.py
+SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/xsh \
+  sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py
 ```
 
-The verifier uses a cached Python and wheel only for the oracle and rollback.
-It checks the pinned runtime, live tool releases, report, executable content,
-ownership fingerprints, repeat, and rollback.
+The tools verifier uses a cached Python and wheel only for the oracle and
+rollback. It checks the pinned runtime, live tool releases, report, executable
+content, ownership fingerprints, repeat, and rollback. With the two variables
+set, `test_links.py` also runs every applicable link case through
+`test_links_driver.xsh`; interrupted states come from Python's apply, so XSH
+recovers Python's journal. `test_integration.py` compares `links` and `layers`
+reports, home links and ownership records with Python through the public
+launcher, and checks rollback in both directions. Without the variables these
+classes are skipped.
 
 ### Safe uninstall provenance
 

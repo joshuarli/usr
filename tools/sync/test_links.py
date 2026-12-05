@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import os
 import json
+from dataclasses import dataclass
+from types import SimpleNamespace
+from typing import Any
 from pathlib import Path
 from unittest.mock import patch
 import subprocess
@@ -20,6 +23,14 @@ from links import LinkError, discover
 from link_plan import plan_links
 from link_apply import LinkApplyError, Ownership, apply
 from ownership import records, read_manifest
+
+XSH = os.environ.get("SYNC_LINKS_XSH", "")
+XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+DRIVER = Path(__file__).resolve().parent / "test_links_driver.xsh"
+DRIVER_ERRORS: dict[str, type[Exception]] = {
+    "LinkError": LinkError, "LinkApplyError": LinkApplyError, "ValueError": ValueError,
+    "FileNotFoundError": FileNotFoundError, "OSError": OSError,
+}
 
 
 class LinkTests(unittest.TestCase):
@@ -46,14 +57,27 @@ class LinkTests(unittest.TestCase):
     def track(self) -> None:
         subprocess.run(["git", "-C", str(self.root), "add", "dotfiles/base", "dotfiles/linux"], check=True)
 
+    def discover(self, root: Path, target: Path, platform: str):
+        return discover(root, target, platform)
+
+    def plan_links(self, found, owned: Path):
+        return plan_links(found, owned)
+
+    def apply(self, plan, owned: Path):
+        return apply(plan, owned)
+
     def plan(self, target: Path | None = None):
         target = target or self.home
-        return plan_links(discover(self.root, target, "linux"), self.owned)
+        return self.plan_links(self.discover(self.root, target, "linux"), self.owned)
+
+    def python_plan(self):
+        """Interrupted states come from Python's apply, so recovery is checked across executors."""
+        return plan_links(discover(self.root, self.home, "linux"), self.owned)
 
     def sync(self):
         plan = self.plan()
         self.assertFalse(plan.conflicts, plan.conflicts)
-        apply(plan, self.owned)
+        self.apply(plan, self.owned)
         return plan
 
     def test_01_clean_plan_and_no_mutation(self):
@@ -69,7 +93,7 @@ class LinkTests(unittest.TestCase):
         (self.home / ".bashrc").write_text("foreign")
         p = self.plan()
         self.assertTrue(p.conflicts)
-        with self.assertRaises(LinkApplyError): apply(p, self.owned)
+        with self.assertRaises(LinkApplyError): self.apply(p, self.owned)
         self.assertEqual((self.home / ".bashrc").read_text(), "foreign")
 
     def test_03_target_must_exist(self):
@@ -89,7 +113,7 @@ class LinkTests(unittest.TestCase):
         self.source("b")
         (self.home / "b").write_text("foreign")
         p = self.plan()
-        with self.assertRaises(LinkApplyError): apply(p, self.owned)
+        with self.assertRaises(LinkApplyError): self.apply(p, self.owned)
         self.assertFalse((self.home / "a").exists())
 
     def test_06_repeat_is_idempotent(self):
@@ -165,14 +189,14 @@ class LinkTests(unittest.TestCase):
         (self.home / ".tool/agent").symlink_to(self.root / "dotfiles/base/.tool/agent")
         p = self.plan()
         self.assertTrue(any("unsafe symlinked parent" in x for x in p.conflicts))
-        with self.assertRaises(LinkApplyError): apply(p, self.owned)
+        with self.assertRaises(LinkApplyError): self.apply(p, self.owned)
 
     def test_15_outside_ancestors_preserved(self):
         self.source(".a/f")
         target = self.root / "outer/keep/home"
         target.mkdir(parents=True)
         p = self.plan(target)
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertTrue((target / ".a/f").is_symlink())
         self.assertTrue(target.is_dir())
 
@@ -196,10 +220,10 @@ class LinkTests(unittest.TestCase):
             (layer / "d").mkdir()
             (layer / "d/.sym-dir").touch()
             (layer / "d/g").write_text("g")
-            d = discover(root, self.home, "linux")
-            p = plan_links(d, self.owned)
+            d = self.discover(root, self.home, "linux")
+            p = self.plan_links(d, self.owned)
             self.assertEqual(len(p.actions), 2)
-            apply(p, self.owned)
+            self.apply(p, self.owned)
             self.assertTrue((self.home / ".a/f").is_symlink())
             self.assertTrue((self.home / "d").is_symlink())
 
@@ -221,7 +245,7 @@ class LinkTests(unittest.TestCase):
         actual.mkdir(parents=True)
         (self.root / "target-link").symlink_to(actual)
         plan = self.plan(self.root / "target-link")
-        apply(plan, self.owned)
+        self.apply(plan, self.owned)
         self.assertTrue((actual / ".f/g").is_symlink())
 
     def test_21_dangling_source_link_becomes_valid_after_directory_link(self):
@@ -233,7 +257,7 @@ class LinkTests(unittest.TestCase):
         (self.home / ".tool/skills").symlink_to("../.agents/skills")
         p = self.plan()
         self.assertFalse(p.conflicts, p.conflicts)
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertTrue((self.home / ".tool/skills/keep").exists())
 
     def test_22_no_path_traversal_through_discovery(self):
@@ -274,7 +298,7 @@ class LinkTests(unittest.TestCase):
         (self.root / "dotfiles/base/.stale").unlink()
         p = self.plan()
         self.assertEqual([a.kind for a in p.actions], ["prune"])
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertFalse((self.home / ".stale").is_symlink())
         self.assertTrue((self.home / ".keep").is_symlink())
         self.assertTrue((self.home / ".unowned").is_symlink())
@@ -292,7 +316,7 @@ class LinkTests(unittest.TestCase):
         adapter.unlink()
         p = self.plan()
         self.assertEqual([(a.kind, a.path) for a in p.actions], [("prune", dest)])
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertFalse(dest.is_symlink())
         self.assertTrue((self.home / ".codex/AGENTS.md").is_symlink())
 
@@ -311,7 +335,7 @@ class LinkTests(unittest.TestCase):
         p = self.plan()
         self.assertFalse(p.conflicts)
         self.assertEqual([("replace", dest)], [(a.kind, a.path) for a in p.actions])
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertEqual("projection", dest.read_text())
         self.assertTrue(dest.samefile(adapter))
         hand = self.home / ".config/other/AGENTS.md"
@@ -354,7 +378,7 @@ class LinkTests(unittest.TestCase):
         legacy.symlink_to("../.codex/AGENTS.md")
         p = self.plan()
         self.assertIn(("prune", legacy), [(a.kind, a.path) for a in p.actions])
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertFalse(legacy.is_symlink())
         self.assertTrue(self.plan().converged)
 
@@ -390,7 +414,7 @@ class LinkTests(unittest.TestCase):
         adapter.parent.mkdir(); adapter.symlink_to("../.agents/skills")
         self.track()
         with self.assertRaises(LinkError):
-            discover(self.root, self.home, "linux")
+            self.discover(self.root, self.home, "linux")
 
     def test_55_legacy_claude_md_adapter_retargeted_even_unrecorded(self):
         self.source(".codex/AGENTS.md")
@@ -405,7 +429,7 @@ class LinkTests(unittest.TestCase):
         p = self.plan()
         self.assertFalse(p.conflicts, p.conflicts)
         self.assertIn(("replace", dest), [(a.kind, a.path) for a in p.actions])
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertEqual(os.readlink(dest), "../.agents/instructions/bootstrap.md")
         self.assertTrue(self.plan().converged)
 
@@ -429,7 +453,7 @@ class LinkTests(unittest.TestCase):
     def test_29_backslash_in_tmp_directory_does_not_matter(self):
         self.marker(".cfg")
         self.source(".cfg/f")
-        apply(self.plan(), self.owned)
+        self.apply(self.plan(), self.owned)
         self.assertTrue((self.home / ".cfg").is_symlink())
 
     def test_30_tab_target_is_rejected(self):
@@ -445,7 +469,7 @@ class LinkTests(unittest.TestCase):
         src.rename(new)
         p = self.plan()
         self.assertEqual([a.kind for a in p.actions], ["replace"])
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertEqual((self.home / ".moved").resolve(), new)
         self.assertTrue(self.plan().converged)
 
@@ -456,7 +480,7 @@ class LinkTests(unittest.TestCase):
         (self.home / ".stale").unlink()
         p = self.plan()
         self.assertEqual([a.kind for a in p.actions], ["forget"])
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertNotIn(("F", self.home / ".stale"), records(self.owned))
 
     def test_33_injected_foreign_file_at_apply_is_preserved(self):
@@ -464,7 +488,7 @@ class LinkTests(unittest.TestCase):
         p = self.plan()
         (self.home / ".a").write_text("foreign")
         with self.assertRaisesRegex(LinkApplyError, "changed since planning"):
-            apply(p, self.owned)
+            self.apply(p, self.owned)
         self.assertEqual((self.home / ".a").read_text(), "foreign")
 
     def test_34_previously_owned_path_replaced_with_file_is_preserved(self):
@@ -475,7 +499,7 @@ class LinkTests(unittest.TestCase):
         self.source(".b")
         p = self.plan()
         self.assertTrue(p.conflicts)
-        with self.assertRaises(LinkApplyError): apply(p, self.owned)
+        with self.assertRaises(LinkApplyError): self.apply(p, self.owned)
         self.assertEqual((self.home / ".a").read_text(), "custom")
         self.assertFalse((self.home / ".b").exists())
 
@@ -526,7 +550,7 @@ class LinkTests(unittest.TestCase):
         src.unlink()
         plan = self.plan()
         self.assertNotIn(dest, [a.path for a in plan.actions])
-        apply(plan, self.owned)
+        self.apply(plan, self.owned)
         self.assertTrue(dest.is_symlink())
         self.assertEqual(os.readlink(dest), str(src))
 
@@ -541,7 +565,7 @@ class LinkTests(unittest.TestCase):
 
     def test_44_persistence_failure_after_symlink_is_recovered(self):
         self.source(".tracked")
-        initial = self.plan()
+        initial = self.python_plan()
         with patch.object(Ownership, "_save_records", side_effect=OSError("disk full")):
             with self.assertRaisesRegex(OSError, "disk full"):
                 apply(initial, self.owned)
@@ -551,7 +575,7 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(list(pending.pending), [destination])
         self.assertFalse(pending.converged)
         self.assertEqual([a.kind for a in pending.actions], [])
-        apply(pending, self.owned)
+        self.apply(pending, self.owned)
         self.assertTrue(self.plan().converged)
         self.assertIn(str(destination), read_manifest(self.owned))
         self.assertFalse(list(Path(str(self.owned) + ".pending-links").glob("*.json")))
@@ -560,10 +584,10 @@ class LinkTests(unittest.TestCase):
         self.source(".tracked")
         with patch.object(Ownership, "_save_proofs", side_effect=OSError("write failed")):
             with self.assertRaisesRegex(OSError, "write failed"):
-                apply(self.plan(), self.owned)
+                apply(self.python_plan(), self.owned)
         self.assertIn(("F", self.home / ".tracked"), records(self.owned))
         self.assertNotIn(str(self.home / ".tracked"), read_manifest(self.owned))
-        apply(self.plan(), self.owned)
+        self.apply(self.plan(), self.owned)
         self.assertTrue(self.plan().converged)
         self.assertIn(str(self.home / ".tracked"), read_manifest(self.owned))
 
@@ -571,12 +595,12 @@ class LinkTests(unittest.TestCase):
         self.source(".tracked")
         with patch.object(Ownership, "_save_records", side_effect=OSError("disk full")):
             with self.assertRaises(OSError):
-                apply(self.plan(), self.owned)
+                apply(self.python_plan(), self.owned)
         dest = self.home / ".tracked"
         dest.unlink()
         dest.symlink_to(self.root / "foreign")
         with self.assertRaisesRegex(LinkApplyError, "pending link destination changed"):
-            apply(self.plan(), self.owned)
+            self.apply(self.plan(), self.owned)
         self.assertEqual(dest.resolve(), self.root / "foreign")
 
     def test_47_retry_create_with_existing_stage_relinks_original_inode(self):
@@ -592,10 +616,10 @@ class LinkTests(unittest.TestCase):
             return raw_link(*args, **kwargs)
         with patch.object(link_apply.os, "link", side_effect=fail_once):
             with self.assertRaisesRegex(OSError, "crash before install"):
-                apply(self.plan(), self.owned)
+                apply(self.python_plan(), self.owned)
         self.assertFalse((self.home / ".tracked").exists())
         self.assertFalse(self.plan().converged)
-        apply(self.plan(), self.owned)
+        self.apply(self.plan(), self.owned)
         self.assertTrue(self.plan().converged)
         self.assertTrue((self.home / ".tracked").is_symlink())
 
@@ -608,7 +632,7 @@ class LinkTests(unittest.TestCase):
             return unlink(path, *args, **kwargs)
         with patch.object(Path, "unlink", interrupt_journal):
             with self.assertRaisesRegex(OSError, "crash after stage deletion"):
-                apply(self.plan(), self.owned)
+                apply(self.python_plan(), self.owned)
         dest = self.home / ".tracked"
         self.assertTrue(dest.is_symlink())
         self.assertIn(str(dest), read_manifest(self.owned))
@@ -617,7 +641,7 @@ class LinkTests(unittest.TestCase):
         import json
         stage = self.home / json.loads(journal.read_text())["stage"]
         self.assertFalse(stage.is_symlink())
-        apply(self.plan(), self.owned)
+        self.apply(self.plan(), self.owned)
         self.assertTrue(self.plan().converged)
         self.assertFalse(journal.exists())
 
@@ -625,7 +649,7 @@ class LinkTests(unittest.TestCase):
         self.source(".tracked")
         with patch.object(Ownership, "_save_records", side_effect=OSError("crash after link")):
             with self.assertRaises(OSError):
-                apply(self.plan(), self.owned)
+                apply(self.python_plan(), self.owned)
         dest = self.home / ".tracked"
         import json
         pending = self.owned.with_name(self.owned.name + ".pending-links")
@@ -636,9 +660,20 @@ class LinkTests(unittest.TestCase):
         dest.symlink_to(os.readlink(original))
         self.assertEqual(os.readlink(dest), os.readlink(original))
         with self.assertRaisesRegex(LinkApplyError, "pending link destination changed"):
-            apply(self.plan(), self.owned)
+            self.apply(self.plan(), self.owned)
         self.assertEqual(dest.resolve(), self.root / "dotfiles/base/.tracked")
         self.assertEqual(original.resolve(), self.root / "dotfiles/base/.tracked")
+
+    def test_69_journal_failure_removes_the_staged_link(self):
+        self.source(".tracked")
+        self.owned = self.root / "state/owned"
+        self.owned.parent.mkdir()
+        plan = self.plan()
+        self.owned.parent.chmod(0o500)
+        self.addCleanup(self.owned.parent.chmod, 0o700)
+        with self.assertRaises(OSError):
+            self.apply(plan, self.owned)
+        self.assertEqual(sorted(path.name for path in self.home.iterdir()), [])
 
     def test_59_root_nested_in_another_repos_ignored_scratch_still_discovers_layers(self):
         (self.root / ".git/info/exclude").write_text("/scratch/\n")
@@ -648,7 +683,7 @@ class LinkTests(unittest.TestCase):
         source.write_text("managed")
         home = nested / "home"
         home.mkdir()
-        found = discover(nested, home, "linux")
+        found = self.discover(nested, home, "linux")
         self.assertEqual([spec.source for spec in found.desired], [source.resolve()])
 
     def test_40_internal_parent_symlink_stays_confined(self):
@@ -658,7 +693,7 @@ class LinkTests(unittest.TestCase):
         (self.home / ".a").symlink_to(internal)
         p = self.plan()
         self.assertFalse(p.conflicts)
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertTrue((internal / "f").is_symlink())
 
     def test_41_reject_changed_parent_between_plan_and_apply(self):
@@ -670,7 +705,7 @@ class LinkTests(unittest.TestCase):
         outside.mkdir()
         (self.home / ".dir").symlink_to(outside)
         with self.assertRaises(LinkApplyError):
-            apply(p, self.owned)
+            self.apply(p, self.owned)
         self.assertFalse((outside / "f").exists())
 
     def test_38_validate_mode_does_not_rewrite_ownership(self):
@@ -694,7 +729,7 @@ class LinkTests(unittest.TestCase):
         Path(str(self.owned) + ".verified.json").unlink()
         p = self.plan()
         self.assertIn(("prune", stale), [(a.kind, a.path) for a in p.actions])
-        apply(p, self.owned)
+        self.apply(p, self.owned)
         self.assertFalse(stale.is_symlink())
         self.assertTrue((self.home / ".pi/agent/agents/scout.md").is_symlink())
 
@@ -820,6 +855,73 @@ class LinkTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.plan()
         self.assertFalse((self.home / ".commandcode").exists())
+
+
+@dataclass(frozen=True)
+class XshDiscovery:
+    root: Path
+    target: Path
+    platform: str
+    desired: tuple[SimpleNamespace, ...]
+
+
+@dataclass(frozen=True)
+class XshPlan:
+    raw: dict[str, Any]
+    lines_text: tuple[str, ...]
+    converged: bool
+
+    @property
+    def actions(self) -> tuple[SimpleNamespace, ...]:
+        return tuple(SimpleNamespace(kind=item["kind"], path=Path(item["path"])) for item in self.raw["actions"])
+
+    @property
+    def conflicts(self) -> tuple[str, ...]:
+        return tuple(str(item) for item in self.raw["conflicts"])
+
+    @property
+    def pending(self) -> tuple[Path, ...]:
+        return tuple(Path(item) for item in self.raw["pending"])
+
+    def lines(self) -> list[str]:
+        return list(self.lines_text)
+
+
+@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+class XshLinkTests(LinkTests):
+    """Every case above, with discovery, planning and apply run by sync_links.xsh."""
+
+    def driver(self, *argv: object) -> dict[str, Any]:
+        result = subprocess.run([XSH, str(DRIVER), "--", *map(str, argv)], capture_output=True, text=True, timeout=60,
+                                env={**os.environ, "XSH_MODULE_PATH": XSH_BUILDLIB})
+        try:
+            data = json.loads(result.stdout)
+        except ValueError:
+            raise AssertionError(f"driver failed: {result.stdout}{result.stderr}") from None
+        if result.returncode != 0:
+            raise DRIVER_ERRORS[data["error"]](data["message"])
+        return data
+
+    def discover(self, root: Path, target: Path, platform: str):
+        found = self.driver("discover", root, target, platform)
+        return XshDiscovery(root, target, platform,
+                            tuple(SimpleNamespace(source=Path(item["source"])) for item in found["desired"]))
+
+    def plan_links(self, found, owned: Path):
+        data = self.driver("plan", found.root, found.target, found.platform, owned)
+        return XshPlan(data["plan"], tuple(data["lines"]), data["converged"])
+
+    def apply(self, plan, owned: Path):
+        with tempfile.TemporaryDirectory(prefix="xsh-plan-") as scratch:
+            wire = Path(scratch) / "plan.json"
+            wire.write_text(json.dumps(plan.raw))
+            return self.driver("apply", wire, owned)["performed"]
+
+    def test_25_root_level_parent_confined(self):
+        self.skipTest("unit test of a Python planner helper")
+
+    def test_26_root_target_can_plan_existing_subdir(self):
+        self.skipTest("unit test of a Python planner helper")
 
 
 if __name__ == "__main__":

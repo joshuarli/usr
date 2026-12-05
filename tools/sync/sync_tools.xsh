@@ -1,12 +1,12 @@
 ##! Reconcile named locked bare tools without starting the Python executor.
 
 use sync_ownership
+use sync_report
 use tool_cache
 use tool_install
 
 error SyncError = Invalid
 
-type Task = {name: Str, state: Str, detail: Str}
 const BARE_TOOLS = ["ast-grep", "fd", "jaq", "rg"]
 
 proc fetch_release(url: Str, size: Int) -> Result[Bytes, Error] {
@@ -20,7 +20,7 @@ proc selected(launcher: Path, program: Path, state: Path, digest: Str) -> Bool {
     (state.read_text() ?? "").split("\n")[0] == digest
 }
 
-proc reconcile(tool: Str, lock: Path, home: Path, cache: Path, state: Path, ownership: Path, legacy: Path?, triple: Str) -> Result[Str, Error] {
+proc reconcile(tool: Str, lock: Path, home: Path, cache: Path, state: Path, ownership: Path, triple: Str) -> Result[Str, Error] {
   let {sha256} = tool_cache.installation_asset(lock, tool, triple)?
   let launcher = fp"{home}/.local/bin/{tool}"
   let detail = f"{tool} {bytes.from_text(sha256).slice(0, 12).utf8()?} is current"
@@ -31,14 +31,6 @@ proc reconcile(tool: Str, lock: Path, home: Path, cache: Path, state: Path, owne
   }
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
-  if let old = legacy {
-    if !ownership.exists()? and !(ownership.is_symlink() ?? false) and (old.is_file() ?? false) {
-      if old.is_symlink() ?? false {
-        return Err(SyncError.Invalid(f"symlinked legacy ownership record: {old}"))
-      }
-      old.rename(to: ownership, overwrite: false)?
-    }
-  }
   if (state.is_symlink() ?? false) or (state.exists()? and !state.is_file()?) {
     return Err(SyncError.Invalid(f"invalid {tool} state path: {state}"))
   }
@@ -71,12 +63,10 @@ proc reconcile(tool: Str, lock: Path, home: Path, cache: Path, state: Path, owne
   Ok(detail)
 }
 
-proc sync() -> Result[Int, Error] {
+## Reconcile the named tools and print the report; returns the exit status.
+export proc tools(lock: Path, triple: Str, arguments: List[Str]) -> Result[Int, Error] {
   var names: List[Str] = []
-  var index = 2
-  while index < args.len() {
-    let name = args[index]
-    index += 1
+  for name in arguments {
     if name not in ["--json", "--show-all"] {
       if name not in BARE_TOOLS {
         return Err(SyncError.Invalid(f"tool {name} is not supported by the XSH executor"))
@@ -96,49 +86,24 @@ proc sync() -> Result[Int, Error] {
   let state_root = env.path("XDG_STATE_HOME", fallback: fp"{home}/.local/state")?
   let custom_ownership = env.get_or("DL_OWNED_FILE", "")?
   let ownership = if custom_ownership == "" { fp"{state_root}/sync/dl-owned" } else { Path(custom_ownership) }
-  let legacy: Path? = if custom_ownership == "" { fp"{state_root}/make/dl-owned" } else { null }
-  let triple = args[1]
   let tolerated_names = [part.trim() for part in (env.get_or("SYNC_TOLERATE", "")?).split(",")]
-  var tasks: List[Task] = []
+  var tasks: List[sync_report.TaskLine] = []
   for tool in BARE_TOOLS {
     if tool in names {
       let name = f"tool:{tool}"
-      let task = match reconcile(tool, Path(args[0]), home, fp"{data}/buildlib/cache", fp"{state_root}/dl/{tool}", ownership, legacy, triple) {
-        Ok(detail) => Task(name: name, state: "applied", detail: detail),
-        Err(error) => Task(name: name, state: if name in tolerated_names { "tolerated" } else { "failed" }, detail: error.message),
+      let task = match reconcile(tool, lock, home, fp"{data}/buildlib/cache", fp"{state_root}/dl/{tool}", ownership, triple) {
+        Ok(detail) => sync_report.TaskLine(name: name, state: "applied", detail: detail),
+        Err(error) => sync_report.TaskLine(name: name, state: if name in tolerated_names { "tolerated" } else { "failed" }, detail: error.message),
       }
       tasks = tasks.push(task)
     }
   }
-  let applied = [task for task in tasks if task.state == "applied"].len()
   let failed = [task for task in tasks if task.state == "failed"].len()
-  let tolerated = tasks.len() - applied - failed
-  let host = system.hostname()?
-  if "--json" in args {
-    print (json.encode({schema: 1, command: "tools", host: host, tasks: tasks, counts: {
-      failed: failed, blocked: 0, applied: applied, current: 0, tolerated: tolerated, login: 0,
-    }})?)
+  let host = sync_report.host()?
+  if "--json" in arguments {
+    sync_report.render_json("tools", host, tasks)?
   } else {
-    print f"sync tools  {host}"
-    for task in tasks {
-      if task.state != "applied" or "--show-all" in args {
-        print f"  {task.state}  {task.name}  {task.detail}"
-      }
-    }
-    let mark = if failed == 0 { "✓" } else { "✗" }
-    var parts: List[Str] = []
-    if failed > 0 { parts = parts.push(f"{failed} failed") }
-    if applied > 0 { parts = parts.push(f"{applied} applied") }
-    if tolerated > 0 { parts = parts.push(f"{tolerated} tolerated") }
-    print f"  {mark} {parts.join(separator: " · ")}"
+    sync_report.render("tools", host, tasks, "--show-all" in arguments)?
   }
   Ok(if failed == 0 { 0 } else { 1 })
-}
-
-match sync() {
-  Ok(status) => { exit status }
-  Err(error) => {
-    eprint f"sync: {error.message}"
-    exit 1
-  }
 }

@@ -15,9 +15,13 @@ import unittest
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 SYNC = SOURCE.parents[1] / "sync"
+XSH = os.environ.get("SYNC_LINKS_XSH", "")
+XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 
 
-class SyncIntegrationTests(unittest.TestCase):
+class SyncFixture(unittest.TestCase):
+    """A disposable checkout and home with fake leaf installers."""
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -103,7 +107,8 @@ class Installer:
         for name in (["node", "npm"] if tool == "nodejs" else [tool]):
             self._write(name)
 ''')
-        self.env = dict(os.environ, HOME=str(self.root / "home"),
+        opt_in = {"SYNC_XSH_LOCK", "SYNC_XSH_BUILDLIB", "SYNC_XSH_ASSET", "SYNC_FD_XSH", "SYNC_FD_XSH_ENTRY"}
+        self.env = dict({name: value for name, value in os.environ.items() if name not in opt_in}, HOME=str(self.root / "home"),
                         XDG_CONFIG_HOME=str(self.root / "home/.config"),
                         XDG_CACHE_HOME=str(self.root / "home/.cache"),
                         XDG_DATA_HOME=str(self.root / "home/.local/share"),
@@ -122,6 +127,9 @@ class Installer:
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
         return result
 
+
+
+class SyncIntegrationTests(SyncFixture):
     def test_named_command_installs_only_dependency_closure(self):
         self.run_sync("tools", "cmd")
         self.assertEqual((self.root / "home/installed").read_text().splitlines(), ["nodejs", "cmd"])
@@ -306,6 +314,99 @@ class Installer:
         self.assertEqual(code, 1)
         self.assertIn("sync doctor: problem: simulated legacy failure", text)
         self.assertNotIn("✓", text)
+
+
+@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+class XshLinksIntegrationTests(SyncFixture):
+    """`sync links` and `sync layers` through the public launcher, compared with the Python executor."""
+
+    def setUp(self):
+        super().setUp()
+        for source in SOURCE.glob("*.xsh"):
+            shutil.copy2(source, self.root / "tools/sync" / source.name)
+        self._script("bin/uname", '#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) echo Linux ;; esac\n')
+        self._script("bootstrap/buildlib-run", f'#!/bin/sh\n[ -z "$SYNC_FD_XSH" ] || {{ echo python-attempted >&2; exit 99; }}\n'
+                                               f'[ "$1" != -- ] || shift\nexec "{sys.executable}" "$@"\n')
+        layers = {"base/.bashrc": "bash", "base/.config/mpv/mpv.conf": "mpv", "base/agent/.sym-dir": "",
+                  "base/agent/keep": "keep", "base/.codex/AGENTS.md": "agents", "linux/.profile": "profile"}
+        for relative, text in layers.items():
+            path = self.root / "dotfiles" / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        (self.root / "dotfiles/base/.claude").mkdir()
+        (self.root / "dotfiles/base/.claude/AGENTS.md").symlink_to("../.codex/AGENTS.md")
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], check=True)
+        self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
+
+    def sync_with(self, executor: str, *args: str, status: int = 0):
+        env = self.xsh_env if executor == "xsh" else self.env
+        result = subprocess.run(["sh", str(self.root / "sync"), *args], env=env, text=True, capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        self.assertNotIn("python-attempted", result.stderr)
+        return result
+
+    def home_state(self):
+        home = self.root / "home"
+        links = {str(path.relative_to(home)): os.readlink(path) for path in sorted(home.rglob("*")) if path.is_symlink()}
+        owned = home / ".local/state/sync/dl-owned"
+        manifest = Path(str(owned) + ".verified.json")
+        return links, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text())
+
+    def reset_home(self):
+        shutil.rmtree(self.root / "home")
+        (self.root / "home").mkdir()
+
+    def test_links_report_and_state_match_python(self):
+        python = self.sync_with("python", "links", "--json").stdout.splitlines()
+        python_state = self.home_state()
+        self.reset_home()
+        xsh = self.sync_with("xsh", "links", "--json").stdout.splitlines()
+        self.assertEqual(xsh[:-1], python[:-1])
+        self.assertEqual(json.loads(xsh[-1]), json.loads(python[-1]))
+        self.assertEqual(self.home_state(), python_state)
+        repeat = json.loads(self.sync_with("xsh", "links", "--json").stdout)
+        self.assertEqual([(task["name"], task["state"]) for task in repeat["tasks"]], [("links", "current")])
+        self.assertEqual(self.sync_with("xsh", "links", "--show-all").stdout,
+                         self.sync_with("python", "links", "--show-all").stdout)
+
+    def test_rollback_between_executors_converges_without_changes(self):
+        self.sync_with("xsh", "links")
+        produced = self.home_state()
+        rollback = json.loads(self.sync_with("python", "links", "--json").stdout)
+        self.assertEqual(rollback["tasks"][0]["state"], "current")
+        self.assertEqual(self.home_state(), produced)
+        (self.root / "dotfiles/base/.bashrc").unlink()
+        self.sync_with("python", "links")
+        forward = json.loads(self.sync_with("xsh", "links", "--json").stdout)
+        self.assertEqual(forward["tasks"][0]["state"], "current")
+        self.assertNotIn(".bashrc", self.home_state()[0])
+
+    def test_conflict_and_tolerance_match_python(self):
+        (self.root / "home/.bashrc").write_text("custom")
+        for env in ({}, {"SYNC_TOLERATE": "links"}):
+            self.env.update(env)
+            self.xsh_env.update(env)
+            status = 0 if env else 1
+            python = self.sync_with("python", "links", status=status)
+            xsh = self.sync_with("xsh", "links", status=status)
+            self.assertEqual(xsh.stdout, python.stdout)
+        self.assertEqual((self.root / "home/.bashrc").read_text(), "custom")
+
+    def test_layers_matches_python(self):
+        self.sync_with("xsh", "layers")
+        (self.root / "dotfiles/linux/.bashrc").write_text("duplicate")
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], check=True)
+        python = self.sync_with("python", "layers", status=1)
+        xsh = self.sync_with("xsh", "layers", status=1)
+        self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
+        self.assertEqual(xsh.stderr.splitlines()[-1], "sync: duplicate link owner: .bashrc")
+
+    def test_unported_commands_fail_without_python(self):
+        for command in ("plan", "apply", "doctor", "bridge", "uninstall", "hosts"):
+            result = self.sync_with("xsh", command, status=2)
+            self.assertIn(f"does not support {command}", result.stderr)
+        self.assertIn("does not support --all", self.sync_with("xsh", "links", "--all", status=2).stderr)
 
 
 if __name__ == "__main__":

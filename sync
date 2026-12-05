@@ -125,11 +125,6 @@ if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_E
     fi
     XSH_MODULE_PATH=$(dirname -- "$SYNC_FD_XSH_ENTRY")
   fi
-  if [ "${1:-}" != tools ]; then
-    printf '%s\n' 'sync: the XSH opt-in currently supports only named locked tools' >&2
-    exit 2
-  fi
-  shift
   system=$(uname -s)
   machine=$(uname -m)
   case "$system:$machine" in
@@ -139,7 +134,7 @@ if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_E
     *) printf 'sync: unsupported XSH host: %s %s\n' "$system" "$machine" >&2; exit 2 ;;
   esac
   export XSH_MODULE_PATH
-  set -- "$root/tools/sync/sync_tools.xsh" -- "$root/tools/sync/tools.lock.json" "$triple" "$@"
+  set -- "$root/tools/sync/sync.xsh" -- "$root" "$root/tools/sync/tools.lock.json" "$triple" "$@"
   if [ -n "${SYNC_XSH_LOCK:-}" ]; then
     exec sh "$root/bootstrap/xsh-run" "$triple" "$SYNC_XSH_LOCK" "$@"
   fi

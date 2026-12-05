@@ -1,6 +1,7 @@
 ##! Preserve sync's ownership formats for the bare fd installation.
 
-type Claim = {kind: Str, fingerprint: Str}
+## One verified ownership claim.
+export type Claim = {kind: Str, fingerprint: Str}
 type Manifest = {schema: Int, entries: Map[Claim]}
 error OwnershipError = Invalid
 
@@ -42,6 +43,13 @@ proc fingerprint_input(item: Path, label: Str, spool: Path, header: Path, offset
   Ok(end)
 }
 
+## Fingerprint one symlink exactly as Python sync's ownership manifest does.
+export proc link_fingerprint(item: Path) -> Result[Str, Error] {
+  let stat = fs.stat(item, follow_symlinks: false)?
+  return Err(OwnershipError.Invalid(f"not a symlink: {item}")) when stat.kind != "symlink"
+  Ok(bytes.from_text(f"L . {octal(stat.mode)} {item.readlink()?}\n").sha256().hex())
+}
+
 proc fingerprint(item: Path, scratch: Path) -> Result[Str, Error] {
   let spool = fp"{scratch}/fingerprint"
   spool.write("")?
@@ -51,6 +59,16 @@ proc fingerprint(item: Path, scratch: Path) -> Result[Str, Error] {
 
 proc manifest_path(ownership: Path) -> Path {
   Path(ownership.display() + ".verified.json")
+}
+
+## Move the pre-sync `make/dl-owned` record into place when no current record exists.
+export proc adopt_legacy(ownership: Path, legacy: Path) -> Result[Unit, Error] {
+  if ownership.exists()? or (ownership.is_symlink() ?? false) or !(legacy.is_file() ?? false) {
+    return Ok()
+  }
+  return Err(OwnershipError.Invalid(f"symlinked legacy ownership record: {legacy}")) when legacy.is_symlink() ?? false
+  ownership.parent().mkdir(parents: true)?
+  legacy.rename(to: ownership, overwrite: false)
 }
 
 ## Read the existing manifest before mutating the installation.

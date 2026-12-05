@@ -1,0 +1,116 @@
+##! Render sync task states in Python sync's human and JSON report formats.
+
+## One reported task.
+export type TaskLine = {name: Str, state: Str, detail: Str}
+
+const APPLY_STATES = ["failed", "blocked", "applied", "current", "tolerated", "login"]
+const PLAN_STATES = ["conflict", "apply", "check", "current", "login", "warn"]
+const UNHEALTHY = ["conflict", "failed", "blocked"]
+const DOCTOR_UNHEALTHY = ["conflict", "apply", "failed", "blocked"]
+const QUIET = ["current", "check"]
+const HIDDEN = ["current", "check", "applied"]
+const LABELS: Map[Str] = {current: "current", check: "checked", apply: "to apply", conflict: "conflict",
+                          applied: "applied", failed: "failed", blocked: "blocked", tolerated: "tolerated",
+                          login: "signed out", warn: "warning"}
+const COLORS: Map[Str] = {conflict: "31", failed: "31", blocked: "33", tolerated: "2", apply: "33",
+                          applied: "32", current: "2", check: "2", login: "33", warn: "33"}
+const DETAIL_PREFIXES = ["LINK:", "CONFLICT:", "PRUNE:"]
+
+type Tally = {state: Str, count: Int}
+
+pure states_for(command: Str) -> List[Str] {
+  if command in ["apply", "tools", "links", "bridge"] { APPLY_STATES } else { PLAN_STATES }
+}
+
+pure counts(lines: List[TaskLine], states: List[Str]) -> List[Tally] {
+  var order = states
+  for line in lines {
+    if line.state not in order { order = order.push(line.state) }
+  }
+  [Tally(state: state, count: [line for line in lines if line.state == state].len()) for state in order]
+}
+
+pure paint(text: Str, code: Str, color: Bool) -> Str {
+  if color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
+}
+
+pure pad(text: Str, width: Int) -> Str {
+  var padded = text
+  var length = text.count_chars()
+  while length < width {
+    padded += " "
+    length += 1
+  }
+  padded
+}
+
+pure summary(tally: List[Tally], color: Bool) -> Str {
+  var parts: List[Str] = []
+  var settled = 0
+  for item in tally {
+    if item.state in QUIET {
+      settled += item.count
+    } else if item.count > 0 {
+      let plural = if item.state == "conflict" and item.count != 1 { "s" } else { "" }
+      parts = parts.push(paint(f"{item.count} {LABELS.get(item.state) ?? item.state}{plural}", COLORS.get(item.state) ?? "0", color))
+    }
+  }
+  if settled > 0 { parts = parts.push(f"{settled} up to date") }
+  if parts.len() == 0 { "nothing to do" } else { parts.join(separator: " · ") }
+}
+
+pure healthy(tally: List[Tally], command: Str) -> Bool {
+  let unhealthy = if command == "doctor" { DOCTOR_UNHEALTHY } else { UNHEALTHY }
+  [item for item in tally if item.state in unhealthy and item.count > 0].len() == 0
+}
+
+pure rows(lines: List[TaskLine], show_all: Bool, color: Bool) -> List[Str] {
+  let shown = [line for line in lines if show_all or line.state not in HIDDEN]
+  var width = 0
+  for line in shown {
+    if line.name.count_chars() > width { width = line.name.count_chars() }
+  }
+  var out: List[Str] = []
+  for line in shown {
+    let details = [part for part in line.detail.split("; ") if [prefix for prefix in DETAIL_PREFIXES if part.starts_with(prefix)].len() > 0]
+    let plural = if details.len() != 1 { "s" } else { "" }
+    let head = if details.len() == 0 { line.detail } else { f"{details.len()} change{plural}" }
+    out = out.push(f"  {paint(pad(line.state, 8), COLORS.get(line.state) ?? "0", color)}  {pad(line.name, width)}  {head}")
+    for part in details {
+      out = out.push(f"  {pad("", 8)}  {pad("", width)}  {part}")
+    }
+  }
+  out
+}
+
+proc color_output() -> Result[Bool, Error] {
+  Ok(unix.isatty(1) and env.get("NO_COLOR") is Err(_) and env.get_or("TERM", "")? != "dumb")
+}
+
+## Print the human report.
+export proc render(command: Str, host: Str, lines: List[TaskLine], show_all: Bool) -> Result[Unit, Error] {
+  let color = color_output()?
+  let tally = counts(lines, states_for(command))
+  print f"{paint(f"sync {command}", "1", color)}  {host}"
+  for row in rows(lines, show_all, color) {
+    print $row
+  }
+  let mark = if healthy(tally, command) { paint("✓", "32", color) } else { paint("✗", "31", color) }
+  print f"  {mark} {summary(tally, color)}"
+  Ok()
+}
+
+## Print the JSON report.
+export proc render_json(command: Str, host: Str, lines: List[TaskLine]) -> Result[Unit, Error] {
+  var tally: Map[Int] = {}
+  for item in counts(lines, states_for(command)) {
+    tally = tally.set(item.state, item.count)
+  }
+  print (json.encode({schema: 1, command: command, host: host, tasks: lines, counts: tally})?)
+  Ok()
+}
+
+## The short host name sync reports.
+export proc host() -> Result[Str, Error] {
+  Ok(system.hostname()?.split(".")[0])
+}
