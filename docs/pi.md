@@ -21,7 +21,9 @@ The committed pin selects the `headless-usr` profile. To select another reviewed
 
 The `headless-usr` profile precompiles bundled extensions. It omits maps, SDK declarations, `tsx`, esbuild, and AWS/Smithy. Bedrock requests fail with an explicit unsupported-profile error. Docs, examples, images, the interactive CLI, and OpenCode Go's existing protocols remain available.
 
-**Changes to the Pi installation go through `pi-build`, never local edits.** If the Pi runtime or a bundled extension (pi-subagents) needs a change, it is made in [`pi-build`](https://github.com/joshuarli/pi-build) as a snapshot update or local patch, released there, and adopted in `usr` through a reviewed release pin. Do not hand-patch the installed closure under `~/.pi/agent` or the install prefix, drop extra extensions into it, or fork its dependencies locally. Tracked first-party configuration (bridge, profiles, settings) lives in `usr` and is changed there; it never requires touching the runtime.
+**Changes to the Pi runtime go through `pi-build`, never local edits.** If the Pi runtime or a bundled extension (pi-subagents) needs a change, it is made in [`pi-build`](https://github.com/joshuarli/pi-build) as a snapshot update or local patch, released there, and adopted in `usr` through a reviewed release pin. Do not hand-patch the runtime or add unmanaged extensions. Tracked first-party configuration (bridge, profiles, settings) lives in `usr` and is changed there; it never requires touching the runtime.
+
+The sole third-party exception is [pi-goal](../dotfiles/base/.pi/agent/extensions/pi-goal/PROVENANCE.md), a pinned source snapshot in `usr`. `sh sync links` exposes it to plain Pi; `pi-codex-api-interactive` explicitly loads it for the terminal UI. It is not added to the API print, batch, or child extension lists. Neither path uses the Pi package installer.
 
 The first-party bridge, harness configuration, the consumer pin, installation and registration remain in `usr`. The [Pi build campaign](roadmap.md#campaign-pi-build) tracks the remaining headless-profile work.
 

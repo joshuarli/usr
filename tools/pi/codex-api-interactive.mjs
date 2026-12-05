@@ -8,8 +8,9 @@ const [runtimeDir, agentDir, sessionDir, optionsJson, mode, ...extra] = process.
 const checkOnly = mode === "--check";
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const childGuard = fileURLToPath(new URL("./codex-api-interactive-child-guard.mjs", import.meta.url));
-const codingGuards = ["git-execution-guard.js", "disk-pressure.js"].map(name =>
-    join(repo, "dotfiles/base/.pi/agent/extensions", name));
+const extensionRoot = join(repo, "dotfiles/base/.pi/agent/extensions");
+const codingGuards = ["git-execution-guard.js", "disk-pressure.js"].map(name => join(extensionRoot, name));
+const goalExtension = join(extensionRoot, "pi-goal/index.ts");
 let key;
 let interrupted;
 // Pi restores the terminal for TERM/HUP. Treat QUIT the same way, including
@@ -144,7 +145,8 @@ async function run() {
             cwd, agentDir: profile, modelRuntime: models, settingsManager,
             resourceLoaderOptions: {
                 noExtensions: true, noPromptTemplates: true,
-                additionalExtensionPaths: [packageEntry(subagents, manifest.pi.extensions[0]), ...codingGuards],
+                additionalExtensionPaths: [packageEntry(subagents, manifest.pi.extensions[0]), ...codingGuards,
+                    ...(!options.print ? [goalExtension] : [])],
                 extensionFactories: [policyExtension({ stockProvider: filtered,
                     registerRequiredChildExtensions, registerSubagentCapabilityCeiling,
                     childExtensions: [childGuard, ...codingGuards], state })],
@@ -171,6 +173,7 @@ async function run() {
             await activeRuntime.session.bindExtensions({ mode: "print", onError: error => { extensionError = error; } });
             if (extensionError) throw new Error(`Pi API extension failed: ${extensionError.error}`);
             if (!activeRuntime.session.getActiveToolNames().includes("subagent")) throw new Error("Native Pi subagent tool is unavailable");
+            if (!options.print && !activeRuntime.session.extensionRunner.getCommand("goal")) throw new Error("Pi /goal command is unavailable");
             assertTransport();
             if (checkOnly) console.log(JSON.stringify({ type: "pi_api.ready" }));
             else for (const model of await activeRuntime.services.modelRuntime.getAvailable()) console.log(`${model.provider}/${model.id}`);

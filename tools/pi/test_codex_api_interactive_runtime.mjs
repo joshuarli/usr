@@ -48,6 +48,7 @@ globalThis.fetch = async (input, init) => {
     const configuration = body.input.findLast(item => item.type === "configuration_update");
     assert.equal(body.reasoning.effort, configuration ? "medium" : pin[1]);
     assert.equal(configuration ? configuration.reasoning?.effort : body.reasoning.effort, pin[1]);
+    assert(!body.tools?.some(tool => ["create_goal", "get_goal", "update_goal"].includes(tool.name)));
     appendFileSync(process.env.FIXTURE_TRACE, JSON.stringify(body) + "\\n");
     requests++;
     if (scenario === "error" || (scenario === "child-error" && requests === 2)) {
@@ -96,7 +97,7 @@ globalThis.fetch = async (input, init) => {
 if (["ui", "ui-error"].includes(process.env.FIXTURE_SCENARIO)) {
     const { InteractiveMode } = await import(${JSON.stringify(sdk)});
     InteractiveMode.prototype.run = async function () {
-        assert(this.runtimeHost.session);
+        assert(this.runtimeHost.session.extensionRunner.getCommand("goal"));
         assert(this.options);
         const provider = this.runtimeHost.services.modelRuntime.getProvider("openai");
         assert.equal(provider.auth.oauth, undefined);
