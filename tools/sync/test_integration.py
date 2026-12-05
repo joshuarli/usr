@@ -621,6 +621,12 @@ class XshToolsIntegrationTests(SyncFixture):
                 archive = self.usr_hook_release(members)
                 if detail == "served sha256":
                     archive.write_bytes(archive.read_bytes()[:-1] + b"\0")
+                if status == 0:
+                    broken = self.root / "home/.local/share/buildlib/cache/usr-hook" / hashlib.sha256(archive.read_bytes()).hexdigest()
+                    broken.mkdir(parents=True)
+                    (broken / "usr-hook").write_text("#!/bin/sh\nexit 3\n")
+                    (broken / "usr-hook").chmod(0o755)
+                    (broken / "stale").write_text("stale\n")
                 result = self.sync_with(executor, "tools", "usr-hook", "--json", status=status)
                 cache = self.root / "home/.local/share/buildlib/cache/usr-hook"
                 tree = sorted((str(path.relative_to(cache)), path.stat().st_mode & 0o777) for path in cache.rglob("*"))

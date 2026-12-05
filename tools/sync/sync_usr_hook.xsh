@@ -97,9 +97,10 @@ export proc problem_running(site: sync_locked.Site, program: Path) -> Result[Str
     Err(failure) => { return Ok(f"cannot run {program}: {failure.message}") }
   }
   if !status.exited_with(0) {
-    return Ok(f"{program} --version exited {status.shell_code()?}")
+    let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? }
+    return Ok(f"{program} --version exited {code}")
   }
-  let printed = out.read_text() ?? ""
+  let printed = out.read_text()?
   return Ok("") when regex.compile("^usr-hook \\S+\n$")?.matches(printed) and printed.lines().len() == 1
   let shown = python_repr(if printed.count_chars() > 60 { printed[0..60] } else { printed })
   Ok(f"{program} --version printed {shown}")
@@ -109,15 +110,11 @@ pure payload(site: sync_locked.Site, record: Str) -> Path {
   fp"{site.cache}/usr-hook/{record}"
 }
 
-proc owns_launcher(site: sync_locked.Site, launcher: Path) -> Bool {
+proc owns_launcher(site: sync_locked.Site, launcher: Path) -> Result[Bool, Error] {
   let text = sync_locked.link_text(launcher)
-  return false when text == ""
+  return Ok(false) when text == ""
   let record = Path(text).parent().basename()
-  let digest = match regex.compile("^[0-9a-f]{64}$") {
-    Ok(found) => found
-    Err(_) => { return false }
-  }
-  digest.matches(record) and text == fp"{payload(site, record)}/usr-hook".display()
+  Ok(regex.compile("^[0-9a-f]{64}$")?.matches(record) and text == fp"{payload(site, record)}/usr-hook".display())
 }
 
 proc asset_for(site: sync_locked.Site, pin: Pin) -> Asset? {
@@ -133,7 +130,7 @@ export proc observe(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ob
   let read = read_pin(pin_path(root)?)?
   let present = sync_locked.lexists(launcher)
   if present {
-    if !owns_launcher(site, launcher) {
+    if !owns_launcher(site, launcher)? {
       return Ok(sync_locked.Observation(state: "missing", detail: f"{launcher} is not a sync-managed symlink", record: "", bindir: null))
     }
     let broken = problem_running(site, launcher)?
@@ -228,7 +225,7 @@ proc retire(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.Effec
   let cache = fp"{site.cache}/usr-hook"
   var removed: List[Path] = []
   let active = if sync_locked.lexists(launcher) {
-    return Ok(sync_locked.UNCHANGED) when !owns_launcher(site, launcher)
+    return Ok(sync_locked.UNCHANGED) when !owns_launcher(site, launcher)?
     let selected = Path(sync_locked.link_text(launcher)).parent()
     launcher.remove()?
     removed = removed.push(launcher)
@@ -328,7 +325,7 @@ export proc install(site: sync_locked.Site, root: Path, ownership: Path, fetch: 
   let read = read_pin(pin_path(root)?)?
   return Err(sync_locked.skip(site, "usr-hook", read.problem)) when read.problem != ""
   let launcher = fp"{site.dest}/usr-hook"
-  if sync_locked.lexists(launcher) and !owns_launcher(site, launcher) {
+  if sync_locked.lexists(launcher) and !owns_launcher(site, launcher)? {
     return Err(sync_locked.skip(site, "usr-hook", f"{launcher} is not a sync-managed symlink"))
   }
   let pin = if let found = read.pin { found } else {
