@@ -125,7 +125,7 @@ class HostTaskTests(unittest.TestCase):
 
     def env(self, lane: Path) -> dict[str, str]:
         env = {key: value for key, value in os.environ.items() if not key.startswith(("XDG_", "CARGO_HOME", "KACHE"))}
-        env.update(HOME=str(lane / "home"), PATH=f"{lane / 'bin'}:/usr/bin:/bin", TMPDIR=str(lane / "tmp"))
+        env.update(HOME=str(lane / "home"), PATH=f"{lane / 'bin'}:/usr/bin:/bin", TMPDIR=str(lane / "tmp"), SYNC_HOST_ROOT=str(lane / "host"))
         env.update({key: value.replace("<HOME>", str(lane / "home")) for key, value in self.extra.items()})
         (lane / "tmp").mkdir(exist_ok=True)
         return env
@@ -258,13 +258,18 @@ class HostTaskTests(unittest.TestCase):
         self.extra["FAKE_STATUS"] = "4"
         self.assertEqual(self.step("alpine", "apply"), "error: RuntimeError: Alpine host setup failed with status 4")
         self.assertEqual(self.step("mac", "apply", "darwin"), "error: RuntimeError: Homebrew setup failed with status 4")
-        if not Path("/etc/unbound/unbound.conf").exists():
-            for lane in self.lanes.values():
-                validator = lane / "bin/unbound-checkconf"
-                validator.parent.mkdir()
-                validator.write_text(SCRIPT)
-                validator.chmod(0o755)
-            self.assertEqual(self.step("alpine", "status"), "false Alpine Unbound not configured")
+        self.assertEqual(self.step("alpine", "status"), "false Alpine Unbound not configured")
+        for lane in self.lanes.values():
+            config = lane / "host/etc/unbound/unbound.conf"
+            config.parent.mkdir(parents=True)
+            config.write_text("server:\n")
+            validator = lane / "host/usr/sbin/unbound-checkconf"
+            validator.parent.mkdir(parents=True)
+            validator.write_text('#!/bin/sh\n[ "$1" = "$SYNC_HOST_ROOT/etc/unbound/unbound.conf" ] || exit 9\nexit "${FAKE_STATUS:-0}"\n')
+            validator.chmod(0o755)
+        self.assertEqual(self.step("alpine", "status"), "false Unbound config invalid")
+        del self.extra["FAKE_STATUS"]
+        self.assertEqual(self.step("alpine", "status"), "true Unbound config valid")
 
 
 if __name__ == "__main__":

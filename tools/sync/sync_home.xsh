@@ -18,8 +18,8 @@ proc add(home: Home, name: Str, needs: List[Str], resources: List[Str], reconcil
 }
 
 ## The shape of this host's graph.
-export proc shape(platform: Str, switches: Map[Bool]) -> Shape {
-  Shape(platform: platform, alpine: platform == "linux" and sync_host.is_alpine(), switches: switches)
+export proc shape(platform: Str, switches: Map[Bool]) -> Result[Shape, Error] {
+  Ok(Shape(platform: platform, alpine: platform == "linux" and sync_host.is_alpine()?, switches: switches))
 }
 
 ## Declare every task for `names` as Python's `graph` does; `setup` orders tools after links and host provisioning.

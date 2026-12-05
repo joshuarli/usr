@@ -674,7 +674,7 @@ proc retire_opencode_alias(site: sync_locked.Site) -> Result[Retired, Error] {
 
 proc musl_host(site: sync_locked.Site) -> Result[Bool, Error] {
   return Ok(false) when site.platform != "linux"
-  return Ok(true) when p"/etc/alpine-release".exists() ?? false
+  return Ok(true) when sync_inventory.host_path("/etc/alpine-release")?.exists() ?? false
   let search = path_env(site)?
   let program = if let found = on_path(search, "ldd") { found } else { return Ok(false) }
   let ran = capture(search, program, ["ldd", "--version"])?

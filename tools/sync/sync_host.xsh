@@ -68,24 +68,26 @@ export proc mac_packages_apply(context: Context) -> Result[Unit, Error] {
 
 proc unbound_validator() -> Result[Path?, Error] {
   if let found = on_path("unbound-checkconf")? { return Ok(found) }
-  for candidate in [p"/usr/sbin/unbound-checkconf", p"/sbin/unbound-checkconf", p"/usr/local/sbin/unbound-checkconf"] {
+  for directory in ["/usr/sbin", "/sbin", "/usr/local/sbin"] {
+    let candidate = sync_inventory.host_path(f"{directory}/unbound-checkconf")?
     return Ok(candidate) when sync_inventory.runnable(candidate)
   }
   Ok(null)
 }
 
 ## Whether this Linux host runs Alpine.
-export proc is_alpine() -> Bool {
-  let text = match p"/etc/os-release".read_text() {
+export proc is_alpine() -> Result[Bool, Error] {
+  let file = sync_inventory.host_path("/etc/os-release")?
+  let text = match file.read_text() {
     Ok(found) => found
-    Err(_) => { return false }
+    Err(_) => { return Ok(false) }
   }
-  regular(p"/etc/os-release") and [line for line in text.lines() if line.trim() == "ID=alpine"].len() > 0
+  Ok(regular(file) and [line for line in text.lines() if line.trim() == "ID=alpine"].len() > 0)
 }
 
 ## Whether the Alpine host's Unbound configuration validates.
 export proc alpine_status(context: Context) -> Result[check_graph.Probe, Error] {
-  let file = p"/etc/unbound/unbound.conf"
+  let file = sync_inventory.host_path("/etc/unbound/unbound.conf")?
   let validator = unbound_validator()?
   let found = if let value = validator { value } else { return Ok(check_graph.Probe(current: false, detail: "Alpine Unbound not configured", conflict: false)) }
   return Ok(check_graph.Probe(current: false, detail: "Alpine Unbound not configured", conflict: false)) when !regular(file)

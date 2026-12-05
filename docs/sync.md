@@ -411,6 +411,31 @@ every other URL; the oracle gets the same behavior from
 `tools/sync/offline/sitecustomize.py` on `PYTHONPATH`, which replaces
 `urllib.request.urlopen`. Neither executor reaches the network in these tests.
 
+`SYNC_HOST_ROOT` is a test seam, not a deployment setting: leave it unset on a
+real host. When it is set, both executors and `dotfiles/doctor` read these host
+files beneath it instead of `/`:
+
+- `/etc/os-release`, which decides whether a Linux host gets the `host:alpine`
+  task and doctor's Alpine DNS check; doctor sources it as shell in a subshell.
+- `/etc/alpine-release`, whose presence selects musl release assets without
+  asking `ldd`.
+- `/etc/unbound/unbound.conf`, and `unbound-checkconf` in `/usr/sbin`, `/sbin`
+  and `/usr/local/sbin`. The executors try `PATH` first; doctor puts the
+  prefixed `sbin` and `bin` directories ahead of `PATH`.
+- `/etc/home/install-mode`, the profile when `DL_PROFILE` is unset.
+
+Nothing else moves. `host/setup-linux`, which `host:alpine` runs to apply,
+still reads and writes the real `/etc`, so a set root would let the status
+probe and doctor judge a fixture while setup changes the real host. The
+launcher exits 2 when the value is not absolute, so a relative value cannot
+resolve against the working directory. The variable grants nothing its setter
+lacks: `sync` and doctor run as the invoking user, every redirected file is one
+that user can already read, and the only executable it can select is one the
+same user could put on `PATH`. The test fixtures point it at an empty scratch
+directory, so a fixture home on an Alpine machine sees neither the real Alpine
+release nor its Unbound configuration; a test that needs an Alpine host writes
+those files there.
+
 A release asset's identity is the ETag of a ranged `GET` (`Range: bytes=0-0`).
 Both executors read at most 64 KiB of that response, so a server that ignores
 `Range` and answers 200 with the whole asset costs one header read, not a

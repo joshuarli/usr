@@ -176,15 +176,16 @@ case $(uname -s) in
         fi
         ;;
     Linux)
-        if [ -r /etc/os-release ]; then
+        host=${SYNC_HOST_ROOT:-}
+        if [ -r "$host/etc/os-release" ]; then
             # shellcheck disable=SC1091
-            os_id=$( ( . /etc/os-release; printf '%s' "${ID:-}" ) )
+            os_id=$( ( . "$host/etc/os-release"; printf '%s' "${ID:-}" ) )
             if [ "$os_id" = alpine ]; then
                 printf 'Alpine DNS:\n'
-                PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH
+                PATH=$host/usr/local/sbin:$host/usr/local/bin:$host/usr/sbin:$host/usr/bin:$host/sbin:$host/bin:$PATH
                 export PATH
-                if command -v unbound-checkconf >/dev/null 2>&1 && [ -f /etc/unbound/unbound.conf ]; then
-                    if unbound-checkconf /etc/unbound/unbound.conf > "$scratch/unbound" 2>&1; then
+                if command -v unbound-checkconf >/dev/null 2>&1 && [ -f "$host/etc/unbound/unbound.conf" ]; then
+                    if unbound-checkconf "$host/etc/unbound/unbound.conf" > "$scratch/unbound" 2>&1; then
                         ok 'Unbound configuration parses'
                     else
                         problem 'Unbound configuration fails validation'
