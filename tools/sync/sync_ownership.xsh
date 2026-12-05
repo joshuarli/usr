@@ -165,7 +165,9 @@ proc checked(location: Path, wanted: Str) -> Result[Unit, Error] {
 
 proc pending(directory: Path) -> Result[Map[Bytes], Error] {
   var found: Map[Bytes] = {}
-  return Ok(found) when entry_kind(directory)? != "dir"
+  let kind = entry_kind(directory)?
+  return Ok(found) when kind == "missing"
+  return Err(OwnershipError.Invalid(f"invalid ownership state: {directory}")) when kind != "dir"
   for child in fs.children(directory, ordered: true)? {
     return Err(OwnershipError.Invalid(f"invalid ownership state: {child.path}")) when entry_kind(child.path)? != "file"
     found = found.set(child.name, child.path.read_bytes()?)
@@ -175,7 +177,9 @@ proc pending(directory: Path) -> Result[Map[Bytes], Error] {
 
 proc record_lines(location: Path) -> Result[List[Bytes], Error] {
   var found: List[Bytes] = []
-  return Ok(found) when entry_kind(location)? != "file"
+  let kind = entry_kind(location)?
+  return Ok(found) when kind == "missing"
+  return Err(OwnershipError.Invalid(f"invalid ownership state: {location}")) when kind != "file"
   let data = location.read_bytes()?
   let size = data.len()
   var start = 0

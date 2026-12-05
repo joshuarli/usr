@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import fcntl
 from collections.abc import Mapping
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -16,6 +16,7 @@ from typing import Literal
 
 KINDS = ("F", "D", "E", "K", "S")
 OwnedKind = Literal["D", "F"]
+EntryKind = Literal["missing", "symlink", "dir", "file", "other"]
 RECORD = "sync/dl-owned"
 
 
@@ -164,7 +165,7 @@ def settle(env: Mapping[str, str], home: Path) -> None:
         if folding:
             _fold(record, previous)
         if _adoptable(record, legacy):
-            os.link(legacy, record)
+            os.link(legacy, record, follow_symlinks=False)
             legacy.unlink()
 
 
@@ -196,7 +197,7 @@ class StateAccessError(OSError):
         return f"{self.filename}: {self.strerror} (os error {self.errno})"
 
 
-def _kind(path: Path) -> str:
+def _kind(path: Path) -> EntryKind:
     """The entry at `path` without following it; only a missing entry or parent is absent, any other failure is raised."""
     try:
         mode = os.lstat(path).st_mode
@@ -212,7 +213,7 @@ def _same_directory(first: Path, second: Path) -> bool:
     identities = []
     for path in (first, second):
         try:
-            found = os.stat(path)
+            found = os.stat(path, follow_symlinks=True)
         except (FileNotFoundError, NotADirectoryError):
             return False
         except OSError as error:
@@ -301,8 +302,11 @@ def _compare(record: Path, previous: Path) -> tuple[dict[str, dict[str, str]], d
 
 
 def _pending(directory: Path) -> dict[str, bytes]:
-    if _kind(directory) != "dir":
+    found = _kind(directory)
+    if found == "missing":
         return {}
+    if found != "dir":
+        raise ValueError(f"invalid ownership state: {directory}")
     entries = {}
     for entry in sorted(directory.iterdir()):
         if _kind(entry) != "file":
@@ -312,7 +316,12 @@ def _pending(directory: Path) -> dict[str, bytes]:
 
 
 def _lines(path: Path) -> list[bytes]:
-    return [line for line in path.read_bytes().split(b"\n") if line] if _kind(path) == "file" else []
+    found = _kind(path)
+    if found == "missing":
+        return []
+    if found != "file":
+        raise ValueError(f"invalid ownership state: {path}")
+    return [line for line in path.read_bytes().split(b"\n") if line]
 
 
 def _publish(path: Path, payload: bytes, mode: int) -> None:
@@ -325,10 +334,12 @@ def _publish(path: Path, payload: bytes, mode: int) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
-    finally:
-        if os.path.lexists(temporary):
-            with suppress(OSError):
-                os.unlink(temporary)
+    except BaseException as error:
+        try:
+            os.unlink(temporary)
+        except OSError as cleanup:
+            error.add_note(f"leaving {temporary}: {cleanup}")
+        raise
     directory = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
     try:
         os.fsync(directory)

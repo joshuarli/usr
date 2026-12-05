@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import json
 import os
+import signal
 import shutil
 import subprocess
 import sys
@@ -432,7 +433,7 @@ class XshOwnershipTests(XshHomeFixture):
                     fcntl.flock(held, fcntl.LOCK_EX)
                     env = self.xsh_env if executor == "xsh" else self.env
                     run = subprocess.Popen(["sh", str(self.root / "sync"), "uninstall"], env=env, text=True,
-                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
                     try:
                         self.assertTrue(self.lease_taken(Path(str(self.record) + ".lock"), run), "the run never took the record's lease")
                         time.sleep(2)
@@ -441,7 +442,12 @@ class XshOwnershipTests(XshHomeFixture):
                         self.assertFalse(self.record.exists())
                     finally:
                         fcntl.flock(held, fcntl.LOCK_UN)
-                        out, err = run.communicate(timeout=120)
+                        try:
+                            out, err = run.communicate(timeout=120)
+                        except subprocess.TimeoutExpired:
+                            os.killpg(run.pid, signal.SIGKILL)
+                            run.communicate()
+                            raise
                 finally:
                     os.close(held)
                 self.assertEqual(run.returncode, 1, out + err)

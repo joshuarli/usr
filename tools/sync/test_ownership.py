@@ -272,8 +272,12 @@ class SettleTests(unittest.TestCase):
     def test_the_fold_refuses_one_record_under_two_names_before_any_write(self):
         self.family(self.previous, ["F\t/home/link"], {"/home/link": proof("l")}, {"a.json": b"pending\n"})
         before = self.files()
-        for name, record in {"same": self.previous, **{name: path / "sync/dl-owned" for name, path in self.spellings().items()}}.items():
+        spellings = self.spellings()
+        for name in ("same", "firmlink", "case"):
             with self.subTest(name):
+                if name != "same" and name not in spellings:
+                    self.skipTest(f"no {name} spelling of {self.home / '.local/state'} on this filesystem")
+                record = self.previous if name == "same" else spellings[name] / "sync/dl-owned"
                 with self.assertRaisesRegex(ValueError, f"^refusing to fold {self.previous} into itself as {record}$"):
                     ownership._fold(record, self.previous)
                 self.assertEqual(self.files(), before)
@@ -374,6 +378,36 @@ class SettleTests(unittest.TestCase):
             settle(self.env, self.home)
         self.assertEqual((self.record.read_text(), legacy.read_text()), ("F\t/home/new\n", "F\t/home/legacy\n"))
 
+    def test_a_pre_sync_record_swapped_for_a_symlink_after_its_check_is_never_followed(self):
+        legacy = self.root / "state/make/dl-owned"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("F\t/home/legacy\n")
+        outside = self.root / "outside"
+        outside.write_text("F\t/home/outside\n")
+        checks = []
+        adoptable = ownership._adoptable
+
+        def swapped(record: Path, found: Path) -> bool:
+            checks.append(adoptable(record, found))
+            if len(checks) == 2:
+                found.unlink()
+                found.symlink_to(outside)
+            return checks[-1]
+
+        with patch.object(ownership, "_adoptable", swapped):
+            settle(self.env, self.home)
+        self.assertEqual(checks, [True, True])
+        self.assertTrue(self.record.is_symlink())
+        self.assertEqual(outside.stat().st_nlink, 1)
+
+    def test_state_of_the_wrong_kind_found_while_folding_is_refused(self):
+        (self.root / "directory").mkdir()
+        (self.root / "file").write_text("F\t/home/x\n")
+        for read, path in ((ownership._lines, self.root / "directory"), (ownership._pending, self.root / "file")):
+            with self.subTest(read.__name__), self.assertRaisesRegex(ValueError, f"^invalid ownership state: {path}$"):
+                read(path)
+        self.assertEqual((ownership._lines(self.root / "missing"), ownership._pending(self.root / "missing")), ([], {}))
+
     def test_a_failed_publish_closes_its_descriptor_removes_its_temporary_and_keeps_the_first_error(self):
         target = self.root / "published"
         for name, failing in (("fchmod", "fchmod"), ("replace", "replace")):
@@ -381,9 +415,11 @@ class SettleTests(unittest.TestCase):
                 before = len(os.listdir("/dev/fd"))
                 with patch.object(os, failing, side_effect=OSError(f"{name} failed")), \
                         patch.object(os, "unlink", side_effect=OSError("unlink failed")), \
-                        self.assertRaisesRegex(OSError, f"^{name} failed$"):
+                        self.assertRaisesRegex(OSError, f"^{name} failed$") as caught:
                     ownership._publish(target, b"payload", 0o600)
                 self.assertEqual(len(os.listdir("/dev/fd")), before)
+                [note] = caught.exception.__notes__
+                self.assertRegex(note, rf"^leaving {self.root}/\.sync-settle-\w+: unlink failed$")
                 for leftover in self.root.glob(".sync-settle-*"):
                     leftover.unlink()
         ownership._publish(target, b"payload", 0o600)
