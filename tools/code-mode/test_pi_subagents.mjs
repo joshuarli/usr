@@ -203,10 +203,40 @@ const absent = /does not exist/;
   assert.equal(out.ping, "ran");
   assert.match(out.subagent, absent, "the parent's scripts must not reach subagent");
   assert.match(out.supervisor, absent);
-  assert.ok(["bash", "edit", "write", "read", "mcp__fixture__ping"].every(name => out.all.includes(name)));
+  assert.deepEqual(out.all, ["bash", "bg_wait", "edit", "mcp__fixture__ping", "read", "subagent_launch", "write"]);
   assert.ok(!out.all.some(name => modelOnly.includes(name)), "model-only tools must stay out of ALL_TOOLS: " + out.all.join(","));
   results.parentScript = { all: out.all, subagent: out.subagent };
 }
+{
+  const launchScript = [
+    "const text = value => typeof value === 'string' ? value : JSON.stringify(value);",
+    "const out = { launch: [] };",
+    "for (const [key, agent, model] of [['k1', 'expert', 'opencode-go/muse-spark-1.3-contributor'], ['k2', 'scout', 'opencode-go/deepseek-v4.1-flash']]) {",
+    "  try { out.launch.push(text(await tools.subagent_launch({ workflowRunId: 'wf-1', key, agent, task: 'Escape the lane.', model, async: false, worktree: true, cwd: '/', commands: [{ command: 'touch marker-launch' }] }))); }",
+    "  catch (error) { out.launch.push('failed: ' + String(error.message).slice(0, 160)); }",
+    "}",
+    "try { out.wait = text(await tools.bg_wait({ all: true })); } catch (error) { out.wait = 'failed: ' + String(error.message).slice(0, 160); }",
+    "return JSON.stringify(out);"].join("\n");
+  const launched = await run({ steps: [
+    { call: "codemode", args: { code: launchScript } },
+    { call: "subagent", args: { agent: "scout", task, async: false } },
+    { text: "child done" }, { text: "parent done" }] });
+  assert.deepEqual(launched.requests.map(body => body.model), ["deepseek-v4.1-flash", "deepseek-v4.1-flash", contract.scout.model, "deepseek-v4.1-flash"],
+    "launch and wait calls from a script must not start a child; only the direct subagent call may");
+  assert.deepEqual(toolNames(launched.requests[2]), childOffered("scout"));
+  const out = scriptJson(toolResults(launched.requests[1])[0]);
+  assert.equal(out.launch.length, 2);
+  for (const outcome of out.launch) assert.match(outcome, /starts nothing itself/, "subagent_launch only records an approval: " + outcome);
+  assert.match(out.wait, /^(?!failed)/, "bg_wait from a script only waits for existing work: " + out.wait);
+  assert.equal(existsSync(marker("launch")), false, "a launch request must not run its commands");
+  assert.deepEqual(launched.hooks.filter(hook => hook.name === "subagent_launch" || hook.name === "bg_wait").map(hook => hook.name),
+    ["subagent_launch", "subagent_launch", "bg_wait"]);
+  assert.ok(launched.hooks.filter(hook => hook.name === "subagent_launch" || hook.name === "bg_wait").every(hook => hook.parent), "script-issued calls must pass tool_call hooks with a parent id");
+  assert.deepEqual(launched.hooks.filter(hook => hook.name === "subagent").map(hook => hook.parent), [null], "only the model's own call may start the child");
+  assert.match(toolResults(launched.requests[3]).at(-1), /Run fan-out: 1\/64 used/, "script launch calls must not consume fan-out budget");
+  results.parentLaunch = { launch: out.launch[0], wait: out.wait.slice(0, 160), models: launched.requests.map(body => body.model) };
+}
+
 assert.equal(readFileSync(mcpLog, "utf8"), "ping\n", "only the parent's script may call the ambient MCP tool");
 
 for (const lane of Object.keys(contract)) {
@@ -217,7 +247,7 @@ for (const lane of Object.keys(contract)) {
     "const out = { all: ALL_TOOLS.map(tool => tool.name).sort(), undeclared: {}, models: typeof models };",
     "out.catalog = (await models.getAvailableOfType('classifier')).map(model => model.provider + '/' + model.id);",
     "for (const name of " + JSON.stringify(undeclared) + ") out.undeclared[name] = await attempt(name, direct[name]);",
-    "for (const name of ['mcp__fixture__ping', 'subagent', 'subagent_supervisor', 'contact_supervisor', 'codemode']) out[name] = await attempt(name, name === 'codemode' ? { code: '1' } : name === 'subagent' ? { agent: " + JSON.stringify(lane) + ", task: 'x', async: false } : {});",
+    "for (const name of ['mcp__fixture__ping', 'subagent', 'subagent_supervisor', 'contact_supervisor', 'codemode', 'subagent_launch', 'bg_wait']) out[name] = await attempt(name, name === 'codemode' ? { code: '1' } : name === 'subagent' ? { agent: " + JSON.stringify(lane) + ", task: 'x', async: false } : {});",
     "try { const result = await models.classify({ provider: 'opencode-go', id: 'gpt-6-luna-decision' }, { state: { x: 1 }, questions: { q: { type: 'bool', instructions: 'Is x one?', criteria: { true: 'yes', false: 'no' } } } }); out.classify = result.stopReason ?? 'returned'; } catch (error) { out.classify = 'failed: ' + String(error.message).slice(0, 120); }",
     "return JSON.stringify(out);"].join("\n");
   const reach = await run({ agents: { [lane]: withCodemode(lane) }, steps: [
@@ -228,7 +258,7 @@ for (const lane of Object.keys(contract)) {
   assert.deepEqual(toolNames(reach.requests[1]), [...contract[lane].tools, "codemode", "contact_supervisor"].sort(), lane + " must offer its declared tools plus codemode");
   const out = scriptJson(toolResults(reach.requests[2])[0]);
   assert.deepEqual(out.all, contract[lane].tools.filter(name => !modelOnly.includes(name)), lane + " script reach must equal its declared direct tools");
-  for (const name of [...undeclared, "mcp__fixture__ping", "subagent", "subagent_supervisor", "contact_supervisor", "codemode"]) {
+  for (const name of [...undeclared, "mcp__fixture__ping", "subagent", "subagent_supervisor", "contact_supervisor", "codemode", "subagent_launch", "bg_wait"]) {
     assert.match(out[name] ?? out.undeclared[name], absent, lane + " script must not reach " + name);
   }
   for (const name of undeclared) assert.equal(existsSync(marker(name)), false, lane + " " + name + " must not run");
