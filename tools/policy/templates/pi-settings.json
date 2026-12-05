@@ -24,11 +24,5 @@
     "modelScope": {
       "agents": {}
     }
-  },
-  "defaultTools": [
-    "+codemode"
-  ],
-  "codemode": {
-    "mode": "on"
   }
 }

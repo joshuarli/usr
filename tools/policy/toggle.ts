@@ -4,14 +4,12 @@ import { join } from "node:path"
 import { parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { gateGenerate } from "./claim.ts"
-import { renderOutputs, TEMPLATE_PATHS, writeOutputs, type Output } from "./generate.ts"
+import { renderOutputs, writeOutputs, type Output } from "./generate.ts"
 import { html } from "./subagent-visualization.ts"
 
 type ToggleSwitch = "pi-subagent-bridge" | "devin-free"
 const CONFIG = "harnesses.json"
 const VISUALIZATION = "docs/subagents.html"
-const [PI_SETTINGS_TEMPLATE] = TEMPLATE_PATHS
-const CODE_MODE = { defaultTools: ["+codemode"], codemode: { mode: "on" } } as const
 
 function git(root: string, ...args: string[]): string {
   return execFileSync("git", ["--literal-pathspecs", "-C", root, ...args], {
@@ -63,30 +61,15 @@ export function toggleSwitch(root: string, id: ToggleSwitch): { enabled: boolean
   return { enabled, paths: stage(root, outputs) }
 }
 
-/** Whether the Pi settings template turns hybrid Code Mode on; any other shape of its keys is the owner's. */
-export function piCodeModeEnabled(template: string): boolean {
-  const settings = JSON.parse(template) as Record<string, unknown>
-  const present = Object.keys(CODE_MODE).filter(key => key in settings)
-  if (present.length === 0) return false
-  if (present.length === Object.keys(CODE_MODE).length &&
-      Object.entries(CODE_MODE).every(([key, value]) => JSON.stringify(settings[key]) === JSON.stringify(value))) return true
-  throw new Error(`${PI_SETTINGS_TEMPLATE} sets ${present.join(" and ")} other than ${JSON.stringify(CODE_MODE)}; edit it by hand`)
-}
-
-/** Add or remove hybrid Code Mode in the Pi settings template, regenerate its projection, and stage both. */
 export function togglePiCodeMode(root: string): { enabled: boolean; paths: string[] } {
-  const { switches } = currentSwitches(root)
-  const previous = readFileSync(join(root, PI_SETTINGS_TEMPLATE), "utf8")
-  const enabled = !piCodeModeEnabled(previous)
-  const settings = JSON.parse(previous) as Record<string, unknown>
-  if (JSON.stringify(settings, null, 2) + "\n" !== previous) {
-    throw new Error(`${PI_SETTINGS_TEMPLATE} is not two-space JSON with a final newline; the toggle would reformat it`)
-  }
-  if (enabled) Object.assign(settings, structuredClone(CODE_MODE))
-  else for (const key of Object.keys(CODE_MODE)) delete settings[key]
-  const content = JSON.stringify(settings, null, 2) + "\n"
-  const rendered = projections(root, policyForHarnesses(switches), new Map([[PI_SETTINGS_TEMPLATE, content]]))
-  const outputs: Output[] = [{ path: PI_SETTINGS_TEMPLATE, previous, content },
-    ...rendered.filter(output => output.path !== PI_SETTINGS_TEMPLATE)]
-  return { enabled, paths: stage(root, outputs) }
+  currentSwitches(root)
+  const path = "tools/pi/codemode-policy.json"
+  const previous = readFileSync(join(root, path), "utf8")
+  const settings = JSON.parse(previous) as { enabled?: unknown }
+  const pattern = /("enabled"\s*:\s*)(true|false)\b/g
+  if (typeof settings?.enabled !== "boolean" || [...previous.matchAll(pattern)].length !== 1)
+    throw new Error(`${path} must contain one enabled boolean`)
+  const enabled = !settings.enabled
+  const content = previous.replace(pattern, `$1${enabled}`)
+  return { enabled, paths: stage(root, [{ path, previous, content }]) }
 }

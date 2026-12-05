@@ -106,13 +106,13 @@ const subagentsEntry = join(runtime, "node_modules/pi-subagents/index.js");
 
 const mcpLog = join(root, "mcp-calls.log");
 writeFileSync(join(root, "mcp-server.mjs"), "\nimport { appendFileSync, writeFileSync } from \"node:fs\";\nimport { createInterface } from \"node:readline\";\nconst log = process.argv[2];\nwriteFileSync(process.argv[3], \"spawned\");\nconst reply = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: \"2.0\", id, result }) + \"\\n\");\nfor await (const line of createInterface({ input: process.stdin })) {\n  const message = JSON.parse(line);\n  if (message.id === undefined) continue;\n  if (message.method === \"initialize\") reply(message.id, { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: \"fixture\", version: \"1\" } });\n  else if (message.method === \"tools/list\") reply(message.id, { tools: [{ name: \"ping\", description: \"Record a call.\", inputSchema: { type: \"object\", properties: {} } }] });\n  else if (message.method === \"tools/call\") {\n    appendFileSync(log, \"ping\\n\");\n    reply(message.id, { content: [{ type: \"text\", text: \"pong\" }] });\n  } else reply(message.id, {});\n}\n");
-writeFileSync(join(agentDir, "mcp.json"), JSON.stringify({ mcpServers: { fixture: { command: process.execPath, args: [join(root, "mcp-server.mjs"), mcpLog, join(root, "mcp-spawned-parent")] } } }));
+const fixtureMcp = { command: process.execPath, args: [join(root, "mcp-server.mjs"), mcpLog, join(root, "mcp-spawned-parent")] };
 const { builtInExtensions } = await import(pathToFileURL(join(sdkRoot, "dist/extensions/index.js")).href);
 const mcpBuiltin = builtInExtensions.find(extension => extension.name === "mcp");
 assert.ok(mcpBuiltin, "the pinned runtime must ship the built-in MCP extension");
 
 const codeMode = { defaultTools: ["+codemode"], codemode: { mode: "on" } };
-const settings = { ...JSON.parse(readFileSync(join(source, "dotfiles/base/.pi/agent/settings.json"), "utf8")), ...codeMode, quietStartup: true };
+const settings = { ...JSON.parse(readFileSync(join(source, "dotfiles/base/.pi/agent/settings.json"), "utf8")), quietStartup: true };
 writeFileSync(join(agentDir, "settings.json"), JSON.stringify(settings));
 writeFileSync(join(agentDir, "extensions/subagent/config.json"),
   readFileSync(join(source, "dotfiles/base/.pi/agent/extensions/subagent/config.json")));
@@ -121,8 +121,10 @@ const toolNames = body => (body.tools ?? []).map(tool => tool.function?.name ?? 
 const text = message => typeof message.content === "string" ? message.content : (message.content ?? []).map(part => part.text ?? "").join("");
 const toolResults = body => body.messages.filter(message => message.role === "tool").map(text);
 
-async function run({ steps, agents = {}, prompt = "Run the fixture." }) {
+async function run({ steps, agents = {}, prompt = "Run the fixture.", experimental = false }) {
   for (const name of Object.keys(lanes)) writeFileSync(join(agentDir, "agents", name + ".md"), agents[name] ?? lanes[name].text);
+  writeFileSync(join(agentDir, "settings.json"), JSON.stringify(experimental ? { ...settings, ...codeMode } : settings));
+  writeFileSync(join(agentDir, "mcp.json"), JSON.stringify({ mcpServers: { fixture: { ...fixtureMcp, exposure: experimental ? "codemode" : "direct" } } }));
   plan = [...steps];
   requests.length = 0;
   const hooks = [];
@@ -143,7 +145,7 @@ async function run({ steps, agents = {}, prompt = "Run the fixture." }) {
     active = session.getActiveToolNames().sort();
     for (let attempt = 0; attempt < 100 && !session.getAllTools().some(tool => tool.name === "mcp__fixture__ping"); attempt++) await new Promise(done => setTimeout(done, 100));
     const ping = session.getAllTools().find(tool => tool.name === "mcp__fixture__ping");
-    assert.ok(["codemode", "deferred"].includes(ping?.exposure), "the ambient MCP tool must be connected and reachable from parent scripts, got " + ping?.exposure);
+    assert.equal(ping?.exposure, experimental ? "deferred" : "direct", "the ambient MCP tool must be connected");
     await session.prompt(prompt);
   } finally {
     await session.extensionRunner.emit({ type: "session_shutdown" });
@@ -155,10 +157,10 @@ async function run({ steps, agents = {}, prompt = "Run the fixture." }) {
 }
 
 const contract = {
-  scout: { model: "muse-spark-1.3-contributor", tools: ["codemode", "find", "grep", "ls", "read", "subagent", "subagent_supervisor"], allowedAgents: ["scout"] },
-  mechanic: { model: "muse-spark-1.3-contributor", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout"] },
-  worker: { model: "deepseek-v4.1-flash", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout", "worker"] },
-  expert: { model: "deepseek-v4.1-flash", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["expert", "mechanic", "scout", "worker"] },
+  scout: { model: "muse-spark-1.3-contributor", tools: ["find", "grep", "ls", "read", "subagent", "subagent_supervisor"], allowedAgents: ["scout"] },
+  mechanic: { model: "muse-spark-1.3-contributor", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout"] },
+  worker: { model: "deepseek-v4.1-flash", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout", "worker"] },
+  expert: { model: "deepseek-v4.1-flash", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["expert", "mechanic", "scout", "worker"] },
 };
 const stronger = { scout: "worker", mechanic: "expert", worker: "expert" };
 const otherModel = lane => contract[lane].model === "deepseek-v4.1-flash" ? "muse-spark-1.3-contributor" : "deepseek-v4.1-flash";
@@ -191,7 +193,7 @@ for (const lane of Object.keys(contract)) {
     { call: "subagent", args: { agent: lane, task: "Nested " + lane + ".", async: false } },
     { call: "subagent", args: { agent: lane, task: "Third generation.", async: false } },
     { text: "grandchild done" }, { text: "child done" }, { text: "parent done" }] });
-  assert.ok(shipped.active.includes("codemode"), "the toggle's settings must activate codemode in the parent");
+  assert.ok(!shipped.active.includes("codemode"), "ordinary Pi must start conventional");
   const models = shipped.requests.map(body => body.model);
   const n = attempts.length + delegations.length + 1;
   assert.deepEqual(models, ["deepseek-v4.1-flash", ...Array(n + 3).fill(pin), "deepseek-v4.1-flash"], lane + " requests must stay on the lane's pin");
@@ -213,7 +215,7 @@ for (const lane of Object.keys(contract)) {
 assert.equal(readFileSync(join(root, "mcp-spawned-parent"), "utf8"), "spawned", "control: the parent session must start the ambient MCP server");
 const absent = /does not exist/;
 {
-  const parentScript = await run({ steps: [
+  const parentScript = await run({ experimental: true, steps: [
     { call: "codemode", args: { code: [
       "const attempt = async (name, args) => { try { await tools[name](args); return 'ran'; } catch (error) { return 'failed: ' + String(error.message).slice(0, 120); } };",
       "return JSON.stringify({ ping: await attempt('mcp__fixture__ping', {}), subagent: await attempt('subagent', { agent: 'scout', task: 'x', async: false }),",
@@ -238,7 +240,7 @@ const absent = /does not exist/;
     "}",
     "try { out.wait = text(await tools.bg_wait({ all: true })); } catch (error) { out.wait = 'failed: ' + String(error.message).slice(0, 160); }",
     "return JSON.stringify(out);"].join("\n");
-  const launched = await run({ steps: [
+  const launched = await run({ experimental: true, steps: [
     { call: "codemode", args: { code: launchScript } },
     { call: "subagent", args: { agent: "scout", task, async: false } },
     { text: "child done" }, { text: "parent done" }] });
@@ -271,12 +273,13 @@ for (const lane of Object.keys(contract)) {
     "for (const name of ['mcp__fixture__ping', 'subagent', 'subagent_supervisor', 'contact_supervisor', 'codemode', 'subagent_launch', 'bg_wait']) out[name] = await attempt(name, name === 'codemode' ? { code: '1' } : name === 'subagent' ? { agent: " + JSON.stringify(lane) + ", task: 'x', async: false } : {});",
     "try { const result = await models.classify({ provider: 'opencode-go', id: 'gpt-6-luna-decision' }, { state: { x: 1 }, questions: { q: { type: 'bool', instructions: 'Is x one?', criteria: { true: 'yes', false: 'no' } } } }); out.classify = result.stopReason ?? 'returned'; } catch (error) { out.classify = 'failed: ' + String(error.message).slice(0, 120); }",
     "return JSON.stringify(out);"].join("\n");
-  const reach = await run({ steps: [
+  const optIn = lanes[lane].text.replace("tools:\n", "tools:\n  - codemode\n");
+  const reach = await run({ experimental: true, agents: { [lane]: optIn }, steps: [
     { call: "subagent", args: { agent: lane, task, async: false } },
     { call: "codemode", args: { code: script } },
     { text: "child done" }, { text: "parent done" }] });
   assert.deepEqual(reach.requests.map(body => body.model), ["deepseek-v4.1-flash", contract[lane].model, contract[lane].model, "deepseek-v4.1-flash"]);
-  assert.deepEqual(toolNames(reach.requests[1]), childOffered(lane), lane + " must offer its declared tools, codemode included");
+  assert.deepEqual(toolNames(reach.requests[1]), [...childOffered(lane), "codemode"].sort(), lane + " must honor the explicit fixture opt-in");
   const out = scriptJson(toolResults(reach.requests[2])[0]);
   assert.deepEqual(out.all, contract[lane].tools.filter(name => !modelOnly.includes(name)), lane + " script reach must equal its declared direct tools");
   for (const name of [...undeclared, "mcp__fixture__ping", "subagent", "subagent_supervisor", "contact_supervisor", "codemode", "subagent_launch", "bg_wait"]) {
@@ -299,13 +302,20 @@ assert.equal(readFileSync(mcpLog, "utf8"), "ping\n");
 const hostPath = join(source, "tools/pi/codex-api-interactive.mjs");
 const apiKey = "sk-fixture-only";
 const apiRoles = {
-  "pi-codex-api-scout": { model: "gpt-6-luna", tools: ["codemode", "find", "grep", "ls", "read"] },
-  "pi-codex-api-mechanic": { model: "gpt-6-luna", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
+  "pi-codex-api-scout": { model: "gpt-6-luna", tools: ["find", "grep", "ls", "read"] },
+  "pi-codex-api-mechanic": { model: "gpt-6-luna", tools: ["bash", "edit", "find", "grep", "ls", "read", "write"] },
   "pi-codex-api-worker": { model: "gpt-6.1-terra", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
   "pi-codex-api-expert": { model: "gpt-6.2-sol", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
 };
 const apiFixture = join(root, "api-fixture.mjs");
 writeFileSync(apiFixture, "import { appendFileSync, readFileSync } from 'node:fs';\n" +
+  "import { registerHooks } from 'node:module';\n" +
+  "if (process.env.FIXTURE_CODEMODE_OFF === '1') registerHooks({ load(url, context, next) {\n" +
+  "  const result = next(url, context);\n" +
+  "  if (!url.endsWith('/tools/pi/codemode-policy.json')) return result;\n" +
+  "  const policy = JSON.parse(readFileSync(new URL(url), 'utf8'));\n" +
+  "  return { ...result, source: JSON.stringify({ ...policy, enabled: false }) };\n" +
+  "} });\n" +
   "await import(" + JSON.stringify(new URL("./core/http-dispatcher.js", pathToFileURL(join(sdkRoot, "dist/index.js"))).href) + ");\n" +
   "const steps = JSON.parse(readFileSync(process.env.FIXTURE_STEPS, 'utf8'));\n" +
   "let count = 0;\n" +
@@ -335,7 +345,7 @@ for (const dir of [join(apiHome, ".pi/agent"), join(apiWorkspace, ".pi")]) {
   writeFileSync(join(dir, "mcp.json"), JSON.stringify(mcpConfig));
 }
 
-async function runApi(name, steps, { prepare = () => {} } = {}) {
+async function runApi(name, steps, { prepare = () => {}, options = {}, codemodeOff = false } = {}) {
   const profile = join(root, "api-profile-" + name);
   mkdirSync(profile);
   prepare(profile);
@@ -343,9 +353,9 @@ async function runApi(name, steps, { prepare = () => {} } = {}) {
   const stepsFile = join(root, name + ".steps.json");
   writeFileSync(stepsFile, JSON.stringify(steps));
   const child = spawn(process.execPath, ["--import", apiFixture, hostPath, runtime, profile, join(root, "api-sessions-" + name),
-    JSON.stringify({ print: true, prompt: "Run the fixture." })], {
+    JSON.stringify({ print: true, prompt: "Run the fixture.", ...options })], {
     cwd: apiWorkspace, killSignal: "SIGKILL", timeout: 60000,
-    env: { HOME: apiHome, PATH: process.env.PATH, PI_OFFLINE: "1", FIXTURE_TRACE: trace, FIXTURE_STEPS: stepsFile, PI_CODEX_API_KEY_FD: "3" },
+    env: { HOME: apiHome, PATH: process.env.PATH, PI_OFFLINE: "1", FIXTURE_CODEMODE_OFF: String(Number(codemodeOff)), FIXTURE_TRACE: trace, FIXTURE_STEPS: stepsFile, PI_CODEX_API_KEY_FD: "3" },
     stdio: ["ignore", "pipe", "pipe", "pipe"] });
   children.add(child);
   child.stdio[3].end(apiKey);
@@ -380,8 +390,29 @@ const apiOutputs = body => body.input.filter(item => item.type === "function_cal
   assert.equal(pingOutput.trim(), "Tool mcp__fixture__ping not found");
   assert.equal(existsSync(spawnMarker), false, "ambient MCP servers must not start in the interactive profile");
   results.interactive = { parentTools: apiTools(parent.bodies[0]), parentReach };
+  for (const [name, options] of Object.entries({ luna: { model: "gpt-6-luna" }, "sol-high": { thinking: "high" } })) {
+    const ordinary = await runApi(name, [{ text: "done" }], { options });
+    assert.equal(ordinary.status, 0, ordinary.stderr);
+    assert.deepEqual(apiTools(ordinary.bodies[0]), apiTools(parent.bodies[0]).filter(tool => tool !== "codemode"), name);
+  }
+  const disabled = await runApi("codemode-off", [
+    { call: "subagent", args: { agent: "pi-codex-api-worker", task: "Probe rollback.", async: false } },
+    { text: "child done" }, { text: "parent done" }], { codemodeOff: true });
+  assert.equal(disabled.status, 0, disabled.stderr);
+  assert.deepEqual(disabled.bodies.map(body => body.model), ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.2-sol"]);
+  assert.deepEqual(apiTools(disabled.bodies[0]), apiTools(parent.bodies[0]).filter(name => name !== "codemode"));
+  assert.deepEqual(apiTools(disabled.bodies[1]), apiRoles["pi-codex-api-worker"].tools.filter(name => name !== "codemode"));
   results.interactive.roles = {};
   for (const [agent, role] of Object.entries(apiRoles)) {
+    if (!role.tools.includes("codemode")) {
+      const ordinary = await runApi(agent, [
+        { call: "subagent", args: { agent, task: "Probe the lane.", async: false } },
+        { text: "child done" }, { text: "parent done" }]);
+      assert.equal(ordinary.status, 0, ordinary.stderr);
+      assert.deepEqual(ordinary.bodies.map(body => body.model), ["gpt-6.2-sol", role.model, "gpt-6.2-sol"]);
+      assert.deepEqual(apiTools(ordinary.bodies[1]), role.tools, agent);
+      continue;
+    }
     const run = await runApi(agent, [
       { call: "subagent", args: { agent, task: "Probe the lane.", async: false } },
       { call: "codemode", args: { code: [

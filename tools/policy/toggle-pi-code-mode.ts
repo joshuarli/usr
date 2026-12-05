@@ -13,14 +13,14 @@ export function toggle(root = ROOT): { enabled: boolean; paths: string[] } {
 
 export function main(args: readonly string[], root = ROOT): number {
   if (args.length === 1 && (args[0] === "-h" || args[0] === "--help")) {
-    process.stdout.write(`${USAGE}Turn Pi's hybrid Code Mode on or off for new sessions; regenerate and stage the Pi settings.\n`)
+    process.stdout.write(`${USAGE}Enable or disable hybrid Code Mode for qualified Pi profiles; stage the policy switch.\n`)
     return 0
   }
   if (args.length) throw new UsageError(USAGE.trimEnd())
   const result = toggle(root)
   const state = result.enabled
-    ? "on in hybrid mode: new Pi sessions add the codemode tool and keep their direct tools"
-    : "off: new Pi sessions start without the codemode tool"
+    ? "on for qualified Pi profiles"
+    : "off for managed Pi profiles"
   process.stdout.write(`Pi Code Mode ${state}; staged ${result.paths.length} files.\n`)
   return 0
 }

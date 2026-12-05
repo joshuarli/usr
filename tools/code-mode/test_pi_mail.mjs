@@ -123,9 +123,9 @@ server = createServer(async (request, response) => {
   response.writeHead(200, { "content-type": "text/event-stream" });
   const send = (delta, finish_reason = null) => response.write("data: " + JSON.stringify({ id: "fixture", object: "chat.completion.chunk",
     created: 1, model: body.model, choices: [{ index: 0, delta, finish_reason }] }) + "\n\n");
-  if (step.code !== undefined) {
+  if (step.code !== undefined || step.call) {
     send({ role: "assistant", tool_calls: [{ index: 0, id: "call_" + requests.length, type: "function",
-      function: { name: "codemode", arguments: JSON.stringify({ code: step.code }) } }] });
+      function: { name: step.call ?? "codemode", arguments: JSON.stringify(step.call ? {} : { code: step.code }) } }] });
     send({}, "tool_calls");
   } else {
     send({ role: "assistant", content: step.text });
@@ -146,10 +146,10 @@ const toolNames = body => (body.tools ?? []).map(tool => tool.function?.name ?? 
 const toolMessage = body => body.messages.filter(message => message.role === "tool").map(message =>
   typeof message.content === "string" ? message.content : message.content.map(part => part.text ?? "").join("")).join("\n");
 
-const SHIPPED = { command: "agent-mail", args: ["mcp"] };
+const SCRIPT_OPT_IN = { command: "agent-mail", args: ["mcp"], exposure: "codemode" };
 
-async function run({ code, mcp = { mcpServers: { "agent-mail": SHIPPED } }, tools = ["bash", "codemode"] }) {
-  plan = [{ code }, { text: "done" }];
+async function run({ code, call, mcp = { mcpServers: { "agent-mail": SCRIPT_OPT_IN } }, tools = ["bash", "codemode"] }) {
+  plan = [{ code, call }, { text: "done" }];
   requests.length = 0;
   const hooks = [];
   writeFileSync(join(agentDir, "mcp.json"), JSON.stringify(mcp));
@@ -163,7 +163,7 @@ async function run({ code, mcp = { mcpServers: { "agent-mail": SHIPPED } }, tool
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await createAgentSession({ cwd, agentDir, modelRuntime, model: modelRuntime.getModel("fixture", "fixture-model"),
-    settingsManager, sessionManager: SessionManager.inMemory(cwd), resourceLoader: loader, tools });
+    settingsManager, sessionManager: SessionManager.inMemory(cwd), resourceLoader: loader, tools: tools ?? undefined });
   let exposures;
   try {
     await session.bindExtensions({});
@@ -307,8 +307,14 @@ const results = {};
 }
 
 {
+  const directMail = await run({ call: "mcp__agent_mail__whoami", tools: null,
+    mcp: { mcpServers: { "agent-mail": { ...SCRIPT_OPT_IN, exposure: "direct" } } } });
+  assert.ok(!directMail.offered.includes("codemode"));
+  assert.ok(MAIL_TOOLS.every(name => directMail.offered.includes(name)));
+  assert.equal(JSON.parse(directMail.result).identity, SELF);
+
   // A loadout change is visible both ways: direct exposure declares the tool, hidden removes it from scripts.
-  const directMcp = { mcpServers: { "agent-mail": { ...SHIPPED, toolExposure: { whoami: "direct" } } } };
+  const directMcp = { mcpServers: { "agent-mail": { ...SCRIPT_OPT_IN, toolExposure: { whoami: "direct" } } } };
   const whoami = PRELUDE + "report({ ...val(await tools.mcp__agent_mail__whoami({})), names: ALL_TOOLS.map(tool => tool.name).sort() });";
   const allowlisted = await run({ mcp: directMcp, code: PRELUDE + [
     "try { await tools.mcp__agent_mail__whoami({}); report('ran'); } catch (error) { report(error.message.split(' does not exist')[0]); }"].join("\n") });
@@ -321,7 +327,7 @@ const results = {};
   assert.deepEqual(direct.reported.names, ["bash", "mcp__agent_mail__whoami"], "an mcp__ allowlist entry narrows scripts to the named MCP tools");
 
   const baseline = mail("other", "pending");
-  const hidden = await run({ mcp: { mcpServers: { "agent-mail": { ...SHIPPED, toolExposure: { send: "hidden", ask: "hidden" } } } },
+  const hidden = await run({ mcp: { mcpServers: { "agent-mail": { ...SCRIPT_OPT_IN, toolExposure: { send: "hidden", ask: "hidden" } } } },
     code: PRELUDE + [
       "const outcome = {};",
       "for (const name of ['send', 'ask']) {",

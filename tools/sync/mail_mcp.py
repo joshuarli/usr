@@ -90,11 +90,16 @@ def desired_claude_entry() -> dict[str, object]:
 
 
 def desired_pi_entry() -> dict[str, object]:
-    return {"command": NAME, "args": ["mcp"]}
+    return {"command": NAME, "args": ["mcp"], "exposure": "direct"}
 
 
-def mail_entry(entry: object) -> bool:
-    if not isinstance(entry, dict) or not set(entry).issubset({"type", "command", "args", "env"}):
+def mail_entry(entry: object, *, pi: bool) -> bool:
+    fields = {"type", "command", "args", "env"}
+    if pi:
+        fields.add("exposure")
+    if not isinstance(entry, dict) or not set(entry).issubset(fields):
+        return False
+    if "exposure" in entry and entry["exposure"] != "direct":
         return False
     if entry.get("type", "stdio") != "stdio" or entry.get("env"):
         return False
@@ -160,14 +165,18 @@ def sync_servers(file: Path, label: str, desired: dict[str, object], action: str
         die(f"{file} mcpServers must be an object")
     servers = cast(dict[str, object], raw)
     current = servers.get(NAME)
-    if current is not None and not mail_entry(current):
+    pi = label == "Pi"
+    if current is not None and not mail_entry(current, pi=pi):
         die(f"{file} already names a different {NAME} MCP server; leaving it unchanged")
+    needs_exposure = pi and isinstance(current, dict) and "exposure" not in current
     retired = servers.get(LEGACY_MCP_NAME)
     if retired is not None and not legacy_entry(retired):
         retired = None
     if action == "check":
-        if current is None or not mail_entry(current):
+        if current is None:
             die(f"{NAME} MCP registration is missing from {file}")
+        if needs_exposure:
+            die(f"{NAME} MCP registration in {file} needs direct exposure; run sync")
         if retired is not None:
             die(f"{file} still registers the retired {LEGACY_MCP_NAME} MCP server")
         return "current"
@@ -189,7 +198,10 @@ def sync_servers(file: Path, label: str, desired: dict[str, object], action: str
     if retired is not None:
         del servers[LEGACY_MCP_NAME]
         changed = True
-    if current is None or not mail_entry(current):
+    if needs_exposure and isinstance(current, dict):
+        current["exposure"] = desired["exposure"]
+        changed = True
+    if current is None:
         servers[NAME] = desired
         data["mcpServers"] = servers
         changed = True

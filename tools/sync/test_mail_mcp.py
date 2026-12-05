@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "tools/sync"))
 import mail_mcp  # noqa: E402
 
 CLAUDE_ENTRY = {"type": "stdio", "command": "agent-mail", "args": ["mcp"]}
-PI_ENTRY = {"command": "agent-mail", "args": ["mcp"]}
+PI_ENTRY = {"command": "agent-mail", "args": ["mcp"], "exposure": "direct"}
 
 
 class Home(unittest.TestCase):
@@ -75,6 +75,17 @@ class Home(unittest.TestCase):
         self.assertEqual(self.call("install"), 0)
         self.assertEqual(self.servers(self.claude)["agent-mail"], CLAUDE_ENTRY)
         self.assertEqual(self.servers(self.pi)["agent-mail"], PI_ENTRY)
+        self.assertEqual(self.call("check"), 0)
+
+    def test_migrate_owned_pi_mail_to_direct_and_keep_other_servers(self):
+        self.call("install")
+        old = {"command": "/opt/bin/agent-mail", "args": ["mcp"]}
+        other = {"command": "other-server", "args": []}
+        self.pi.write_text(json.dumps({"mcpServers": {"agent-mail": old, "other": other}}))
+        with self.assertRaisesRegex(ValueError, "needs direct exposure"):
+            self.call("check")
+        self.call("install")
+        self.assertEqual(self.servers(self.pi), {"agent-mail": {**old, "exposure": "direct"}, "other": other})
         self.assertEqual(self.call("check"), 0)
 
     def test_second_install_changes_nothing(self):

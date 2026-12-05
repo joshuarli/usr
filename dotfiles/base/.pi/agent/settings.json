@@ -105,11 +105,5 @@
         "devin/swe-2.1"
       ]
     }
-  },
-  "defaultTools": [
-    "+codemode"
-  ],
-  "codemode": {
-    "mode": "on"
   }
 }

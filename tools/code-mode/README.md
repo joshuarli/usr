@@ -1,6 +1,6 @@
 # Claude Code Mode
 
-[Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. Code Mode is on by default for Claude Code and Pi (hybrid) by owner decision on 2026-12-05. The qualification evidence shows it safe, but the CM-3 comparison has not shown it faster. Turn either toggle off to revert (see [the roadmap](../../docs/roadmap.md#campaign-code-mode-qualification)).
+[Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. The [campaign closeout](../../docs/roadmap.md#campaign-code-mode-qualification) records the Claude Opus pilot and the qualified Pi hybrid profiles.
 
 ## Toggle
 
@@ -35,7 +35,7 @@ python3 -I tools/code-mode/probe.py check --claude --native   # real interactive
 
 ## Pi
 
-Pi 1.8.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. It is inactive until `--tools +codemode` or `defaultTools` selects it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for new sessions through the [policy template](../policy/README.md).
+Pi 1.8.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. Explicit `--tools +codemode`, profile policy, or a Code Mode-exposed MCP server can activate it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for qualified interactive API sessions through the [profile policy](../policy/README.md).
 
 ```sh
 python3 -I tools/code-mode/probe.py check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another
@@ -50,16 +50,16 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
   - One script composes `whoami`, `send`, `ask` and `list`, and feeds returned ids into later calls.
   - Seven schema-invalid calls are rejected inside the script, and no mail moves.
   - The `todo` CLI composes through `bash` with `--json`, and its invalid inputs leave `TODO.md` unchanged.
-  - The model is offered only `bash` and `codemode`. Per-tool `toolExposure` can declare a tool directly or hide it from scripts.
+  - The script fixture advertises only `bash` and `codemode`. The managed mail server uses direct exposure in conventional Pi. The fixture exercises both modes and per-tool exposure overrides.
   - Scripts get MCP results as `{content: [{type: "text", text: JSON}]}` with no `structuredContent`.
   - A failed nested `bash` resolves to `{output, exit_code}` instead of throwing.
   - Pi coerces wrongly typed scalars (`text: 5` is sent as `"5"`) rather than rejecting them.
 - `test_pi_subagents.mjs` (PCM-3) runs the real `pi-subagents` extension and agent profiles with the toggle's settings.
-  - The scout, mechanic, worker and expert lanes declare `codemode` (each child receives an explicit tool list, so it comes from the tier tool list, not the toggle). A lane's scripts reach exactly its declared direct tools; a scout cannot reach `bash`, `edit` or `write` directly or from a script.
+  - The shipped OpenCode Go lanes use direct tools. An explicit fixture opt-in checks that lane scripts reach exactly the declared direct tools and that scouts cannot reach `bash`, `edit` or `write`.
   - Model pins, capability ceilings and the depth limit hold.
   - In the parent, scripts cannot spawn a child: `subagent` is model-only, and `subagent_launch` only records an approval and starts nothing. `bg_wait` only waits on existing work.
   - Script model admission: the pinned pi-build runtime lets a `codemode` script run only classifier and image models listed in `codemode.admittedModels` of the global agent settings, and usr lists none. In every lane, `models.classify` is refused before any request, and no classifier request reaches the fixture provider. `modelScope` governs only subagent chat models, so this setting is the control for script inference.
-  - `pi-codex-api-interactive` offers `codemode` and no ambient MCP. Its parent scripts get no `models` global, and its four OpenAI lanes' scripts reach only their declared tools; their `classify` calls are refused because the profile's own settings admit no model.
+  - `pi-codex-api-interactive` offers hybrid tools to Sol medium and Terra high. The Luna lanes use direct tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Qualified child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
 
 - `test_bench_pi.mjs` (PCM-4) checks the benchmark below.
   - Every workload passes its oracle in each arm, and the arms do the same underlying operations.

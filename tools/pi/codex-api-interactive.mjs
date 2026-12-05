@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { credentialPlaceholder, effort, modelId, provider, readCredential } from "./codex-api-guard.mjs";
-import { allowedModel, assertLaneCatalog, assertParent, childModelScope, codingTools, guardInteractiveResponses, policyExtension, roles } from "./codex-api-interactive-guard.mjs";
+import { allowedModel, assertLaneCatalog, assertParent, childModelScope, codemodeEnabled, codingTools, guardInteractiveResponses, policyExtension, roles, useCodemode } from "./codex-api-interactive-guard.mjs";
 
 const [runtimeDir, agentDir, sessionDir, optionsJson, mode, ...extra] = process.argv.slice(2);
 const checkOnly = mode === "--check";
@@ -148,7 +148,7 @@ async function run() {
                 additionalExtensionPaths: [packageEntry(subagents, manifest.pi.extensions[0]), ...codingGuards,
                     ...(!options.print ? [goalExtension] : [])],
                 // Parent scripts get no models global, so script code can run no classifier or image model.
-                extensionFactories: [sdk.createCodemodeExtension({ models: false }), policyExtension({ stockProvider: filtered,
+                extensionFactories: [...(codemodeEnabled ? [sdk.createCodemodeExtension({ models: false })] : []), policyExtension({ stockProvider: filtered,
                     registerRequiredChildExtensions, registerSubagentCapabilityCeiling,
                     childExtensions: [childGuard, ...codingGuards], state })],
                 appendSystemPrompt: [`Use native subagent with one of ${Object.entries(roles).map(([name, role]) => `${name} (${role.model}/${role.thinking})`).join(", ")} and task. This profile spends API credits: choose the cheapest capable lane, scout for read-only discovery, mechanic for mechanical edits, worker for substantive implementation, expert only for difficult judgment. Prefer doing trivial tasks directly to spawning a child. Do not automatically escalate or substitute a more expensive model on failure; report the failed lane and wait for explicit approval before escalating. No god tier. Delegate in the foreground without model, runner, or background overrides. Scout is read-only; other roles can edit. No further delegation.`],
@@ -160,7 +160,7 @@ async function run() {
         const result = await sdk.createAgentSessionFromServices({
             services, sessionManager: sessions, sessionStartEvent,
             model: options.model ? models.getModel(provider, options.model) : undefined,
-            thinkingLevel: options.thinking ?? undefined, tools: [...codingTools, "subagent", "codemode"],
+            thinkingLevel: options.thinking ?? undefined, tools: [...codingTools, "subagent", ...(codemodeEnabled ? ["codemode"] : [])],
         });
         assertParent({ model: result.session.model, isProjectTrusted: () => settingsManager.isProjectTrusted() });
         return { ...result, services, diagnostics: services.diagnostics };
@@ -174,7 +174,10 @@ async function run() {
             await activeRuntime.session.bindExtensions({ mode: "print", onError: error => { extensionError = error; } });
             if (extensionError) throw new Error(`Pi API extension failed: ${extensionError.error}`);
             if (!activeRuntime.session.getActiveToolNames().includes("subagent")) throw new Error("Native Pi subagent tool is unavailable");
-            if (!activeRuntime.session.getActiveToolNames().includes("codemode")) throw new Error("Pi codemode tool is unavailable");
+            if (activeRuntime.session.getActiveToolNames().includes("codemode") !==
+                useCodemode(activeRuntime.session.model.id, activeRuntime.session.thinkingLevel)) {
+                throw new Error("Pi Code Mode tool exposure does not match policy");
+            }
             if (!options.print && !activeRuntime.session.extensionRunner.getCommand("goal")) throw new Error("Pi /goal command is unavailable");
             assertTransport();
             if (checkOnly) console.log(JSON.stringify({ type: "pi_api.ready" }));

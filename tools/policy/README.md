@@ -39,14 +39,17 @@ family and removes the default subagent override. Both modes bypass the shared
 is enabled globally. This switch changes no other harness or Pi provider.
 See [Devin modes](../../docs/agent-setup.md#devin-free-and-fusion-modes).
 
-`make toggle-pi-code-mode` uses the same transaction for Pi's Code Mode. It
-adds `"defaultTools": ["+codemode"]` and `"codemode": {"mode": "on"}` to
-`templates/pi-settings.json`, or removes both, then regenerates and stages the
-template and its settings projection. Hybrid mode keeps the direct tools
-declared beside `codemode`. Any other value of either key is the owner's, so the
-toggle refuses it and leaves it to be edited by hand. `pi-codex-api-interactive`
-builds its own tool list, so this setting does not reach it; whether native
-subagents inherit it is PCM-3 in the [roadmap](../../docs/roadmap.md).
+[Pi Code Mode policy](../pi/codemode-policy.json) enables hybrid tools for the
+interactive OpenAI API profile's Sol 6.2 medium and Terra 6.1 high sessions.
+The profile checks the selected model and reasoning level at session start and
+before each prompt, including after resume. Its Luna scout and mechanic use
+direct tools, as do ordinary Pi, its OpenCode Go and Devin lanes, and batch
+`pi-codex-api`. The managed Pi agent-mail registration uses direct MCP
+exposure. Explicit Pi experiments can still opt in with `--tools +codemode`.
+
+`make toggle-pi-code-mode` flips and stages the `enabled` field in that policy.
+With the switch off, new interactive API sessions and their native children
+use direct tools. Restart the interactive API process to load a change.
 
 Root admission plans and native exceptions are authored in
 [`policy.ts`](../pi-subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed

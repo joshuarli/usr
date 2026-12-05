@@ -1,13 +1,20 @@
 import { baseUrl, credentialPlaceholder, modelId, provider } from "./codex-api-guard.mjs";
+import codemodePolicy from "./codemode-policy.json" with { type: "json" };
 
 export const codingTools = ["read", "bash", "edit", "write", "grep", "find", "ls"];
-const laneTools = [...codingTools, "codemode"];
+export const codemodeEnabled = codemodePolicy.enabled === true;
+export function useCodemode(model, thinking) {
+    return codemodeEnabled && typeof thinking === "string" && thinking === codemodePolicy.hybrid[`${provider}/${model}`];
+}
+const codingRole = (model, thinking) => ({
+    model, thinking, tools: useCodemode(model, thinking) ? [...codingTools, "codemode"] : codingTools,
+});
 // Direct API credits only. Do not import the subscription-backed harness policy.
 export const roles = Object.freeze({
-    "pi-codex-api-scout": { model: "gpt-6-luna", thinking: "medium", tools: ["read", "grep", "find", "ls", "codemode"] },
-    "pi-codex-api-mechanic": { model: "gpt-6-luna", thinking: "medium", tools: laneTools },
-    "pi-codex-api-worker": { model: "gpt-6.1-terra", thinking: "high", tools: laneTools },
-    "pi-codex-api-expert": { model: modelId, thinking: "medium", tools: laneTools },
+    "pi-codex-api-scout": { model: "gpt-6-luna", thinking: "medium", tools: ["read", "grep", "find", "ls"] },
+    "pi-codex-api-mechanic": codingRole("gpt-6-luna", "medium"),
+    "pi-codex-api-worker": codingRole("gpt-6.1-terra", "high"),
+    "pi-codex-api-expert": codingRole(modelId, "medium"),
 });
 
 export function childModelScope() {
@@ -107,8 +114,17 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
         // Reload clears native registrations. Re-register the filtered catalog on every load.
         pi.registerProvider(stockProvider);
         const registrations = [];
+        const refreshCodemode = ctx => {
+            const active = pi.getActiveTools();
+            const enabled = useCodemode(ctx.model.id, ctx.thinkingLevel);
+            if (enabled !== active.includes("codemode")) {
+                pi.setActiveTools(enabled ? [...active, "codemode"] : active.filter(name => name !== "codemode"));
+                if (enabled && !pi.getActiveTools().includes("codemode")) throw new Error("Pi codemode tool is unavailable");
+            }
+        };
         pi.on("session_start", (_event, ctx) => {
             assertParent(ctx);
+            refreshCodemode(ctx);
             const sessionId = ctx.sessionManager.getSessionId();
             registrations.push(registerRequiredChildExtensions({
                 sessionId, requireForAllRunners: true,
@@ -116,7 +132,7 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
             }));
             registrations.push(registerSubagentCapabilityCeiling({
                 sessionId, source: "pi-codex-api-interactive",
-                ceiling: { allowedAgents: Object.keys(roles), allowedTools: laneTools },
+                ceiling: { allowedAgents: Object.keys(roles), allowedTools: [...new Set(Object.values(roles).flatMap(role => role.tools))] },
             }));
             for (const [name, role] of Object.entries(roles)) {
                 const request = { version: 1, name, definition: {
@@ -136,6 +152,7 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
         pi.on("before_agent_start", (_event, ctx) => {
             try {
                 assertParent(ctx);
+                refreshCodemode(ctx);
                 if (!state.ready) throw new Error("Native Pi API worker policy is not ready");
             } catch (error) {
                 ctx.abort();
@@ -143,9 +160,12 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
             }
         });
         pi.on("model_select", (_event, ctx) => {
-            try { assertParent(ctx); } catch (error) { ctx.abort(); throw error; }
+            try { assertParent(ctx); refreshCodemode(ctx); } catch (error) { ctx.abort(); throw error; }
         });
-        pi.on("tool_call", event => {
+        pi.on("tool_call", (event, ctx) => {
+            if (event.toolName === "codemode" && !useCodemode(ctx.model?.id, ctx.thinkingLevel)) {
+                return { block: true, reason: "Code Mode is disabled for this Pi model and reasoning level." };
+            }
             if (event.toolName === "subagent" && (!state.ready || !allowedDelegation(event.input))) {
                 return { block: true, reason: "Use a pi-codex-api scout/mechanic/worker/expert with a task. Only foreground native Pi jobs without launch overrides are allowed." };
             }

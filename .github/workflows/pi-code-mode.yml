@@ -5,15 +5,33 @@ on:
     paths:
       - "tools/code-mode/**"
       - "tools/pi/runtime.pin.json"
+      - "tools/pi/codemode-policy.json"
+      - "tools/pi/codex-api*.mjs"
+      - "dotfiles/base/.local/bin/pi-codex-api*"
+      - "dotfiles/base/.local/bin/agent-mail"
+      - "tools/mail/**"
+      - "tools/sync/mail_mcp.py"
+      - "tools/sync/sync_bridges.xsh"
+      - "tools/sync/tools.lock.json"
       - "dotfiles/base/.pi/**"
       - "tools/policy/templates/pi-settings.json"
+      - "tools/pi-subagent-bridge/src/tier-policy.ts"
       - ".github/workflows/pi-code-mode.yml"
   pull_request:
     paths:
       - "tools/code-mode/**"
       - "tools/pi/runtime.pin.json"
+      - "tools/pi/codemode-policy.json"
+      - "tools/pi/codex-api*.mjs"
+      - "dotfiles/base/.local/bin/pi-codex-api*"
+      - "dotfiles/base/.local/bin/agent-mail"
+      - "tools/mail/**"
+      - "tools/sync/mail_mcp.py"
+      - "tools/sync/sync_bridges.xsh"
+      - "tools/sync/tools.lock.json"
       - "dotfiles/base/.pi/**"
       - "tools/policy/templates/pi-settings.json"
+      - "tools/pi-subagent-bridge/src/tier-policy.ts"
       - ".github/workflows/pi-code-mode.yml"
   workflow_dispatch:
 

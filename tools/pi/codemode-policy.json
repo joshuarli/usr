@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "hybrid": {
+    "openai/gpt-6.2-sol": "medium",
+    "openai/gpt-6.1-terra": "high"
+  }
+}

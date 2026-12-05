@@ -12,7 +12,6 @@ tools:
   - ls
   - subagent
   - subagent_supervisor
-  - codemode
 allowNestedSubagents: true
 maxSubagentDepth: 2
 timeoutMs: 14400000

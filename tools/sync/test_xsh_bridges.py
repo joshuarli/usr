@@ -19,7 +19,7 @@ XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 SCRIPTS = {"opencode": "opencode-worker.py", "mail": "mail_mcp.py", "claude": "claude-worker.py", "pi": "pi-worker.py"}
 SHIM = {"type": "local", "command": ["pi-subagent-bridge", "mcp"], "codemode": False}
 CLAUDE_ENTRY = {"type": "stdio", "command": "agent-mail", "args": ["mcp"]}
-PI_ENTRY = {"command": "agent-mail", "args": ["mcp"]}
+PI_ENTRY = {"command": "agent-mail", "args": ["mcp"], "exposure": "direct"}
 OPENCODE_CONFIG = ".config/opencode/opencode.json"
 OWNER = ".local/state/sync/opencode-mcp-owner.json"
 SCHEMA = "https://opencode.ai/config.json"
@@ -524,7 +524,8 @@ class BridgeTests(unittest.TestCase):
                 def setup(home, entry=entry):
                     home.json(".claude.json", {"mcpServers": {"agent-mail": entry}})
                     home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": entry}})
-                self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "remove"))
+                outcomes = self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "check"), ("mail", "remove"))
+                self.assertEqual([item[0] for item in outcomes], [1, 0, 0, 0])
         for entry in foreign:
             with self.subTest(foreign=entry):
                 def setup(home, entry=entry):

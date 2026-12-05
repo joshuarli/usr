@@ -22,7 +22,7 @@ const LEGACY_PI_STATE_FILES = ["broker-access.json", "broker-admin.json"]
 const LEGACY_PI_STATE_DIRS = ["inbox", "outbox", "opencode-control"]
 const LEGACY_PI_SOCKETS = ["remote-gateway.sock"]
 const CLAUDE_ENTRY = "{\"type\": \"stdio\", \"command\": \"agent-mail\", \"args\": [\"mcp\"]}"
-const PI_ENTRY = "{\"command\": \"agent-mail\", \"args\": [\"mcp\"]}"
+const PI_ENTRY = "{\"command\": \"agent-mail\", \"args\": [\"mcp\"], \"exposure\": \"direct\"}"
 
 ## A failure the Python helper reports: `Die` is its handled `ValueError` and `Crash` an uncaught exception whose traceback ends with the message.
 export error BridgeError = Die | Crash
@@ -533,10 +533,13 @@ proc enrolled(ctx: MailEnv) -> Result[Bool, Error] {
   Ok(is_file_following(credential) and !is_symlink(credential))
 }
 
-proc mail_entry(found: List[sync_json_text.Token], at: Int) -> Bool {
+proc mail_entry(found: List[sync_json_text.Token], at: Int, pi: Bool) -> Bool {
   return false when found[at].kind != "{"
   for member in sync_json_text.members(found, at) {
-    return false when member.key not in ["type", "command", "args", "env"]
+    return false when member.key not in ["type", "command", "args", "env", "exposure"]
+  }
+  if let exposure = sync_json_text.lookup(found, at, "exposure") {
+    return false when !pi or !is_text(found, exposure, "direct")
   }
   if let kind = sync_json_text.lookup(found, at, "type") {
     return false when !is_text(found, kind, "stdio")
@@ -574,12 +577,15 @@ proc sync_servers(file: Path, label: Str, desired: Str, action: Str) -> Result[S
     return Err(die(f"{file} mcpServers must be an object")) when found[at].kind != "{"
   }
   let current = entry_of(found, first, MAIL)
+  let pi = label == "Pi"
   if let at = current {
-    return Err(die(f"{file} already names a different {MAIL} MCP server; leaving it unchanged")) when !mail_entry(found, at)
+    return Err(die(f"{file} already names a different {MAIL} MCP server; leaving it unchanged")) when !mail_entry(found, at, pi)
   }
+  let needs_exposure = if let at = current { pi and sync_json_text.lookup(found, at, "exposure") == null } else { false }
   let retired = if let at = entry_of(found, first, LEGACY_MCP) { legacy_entry(found, at) } else { false }
   if action == "check" {
     return Err(die(f"{MAIL} MCP registration is missing from {file}")) when current == null
+    return Err(die(f"{MAIL} MCP registration in {file} needs direct exposure; run sync")) when needs_exposure
     return Err(die(f"{file} still registers the retired {LEGACY_MCP} MCP server")) when retired
     return Ok("current")
   }
@@ -598,6 +604,12 @@ proc sync_servers(file: Path, label: Str, desired: Str, action: Str) -> Result[S
     if found[servers + 1].kind == "}" { found = sync_json_text.remove_member(found, 0, "mcpServers") }
     write_json(file, found, document.original, f"{file} changed concurrently; retry sync")?
     return Ok("removed")
+  }
+  if needs_exposure {
+    let servers = sync_json_text.lookup(found, 0, "mcpServers") ?? 0
+    let entry = sync_json_text.lookup(found, servers, MAIL) ?? 0
+    found = sync_json_text.set_member(found, entry, "exposure", parse("\"direct\"")?)
+    changed = true
   }
   if current == null {
     if let servers = sync_json_text.lookup(found, 0, "mcpServers") {
