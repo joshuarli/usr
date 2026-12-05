@@ -3713,6 +3713,8 @@ class Installer:
                   ("linux", "x86_64"): ("player-x86_64-linux-musl", "tar.gz")}
         if (self.os_name, self.arch) not in assets:
             self.skip("player", f"no Player release for {self.os_name}/{self.arch}")
+        if self.os_name == "linux" and not _host_userland_is_musl():
+            self.skip("player", "Player is musl-only and this host's userland is glibc")
         stem, legacy = assets[(self.os_name, self.arch)]
         tag = self.latest_tag(f"https://github.com/{PLAYER_REPO}/releases.atom")
         if not tag:
@@ -4312,8 +4314,18 @@ class Installer:
                     self.warn(f"Its target is also untracked: {target}")
 
 
+def _host_userland_is_musl() -> bool:
+    if Path("/etc/alpine-release").exists():
+        return True
+    try:
+        result = subprocess.run(["ldd", "--version"], text=True, capture_output=True, check=False)
+    except OSError:
+        return False
+    return "musl" in ((result.stdout or "") + (result.stderr or "")).lower()
+
+
 def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | None = None,
-                  *, rustup: bool = False,
+                  *, rustup: bool = False, musl: bool | None = None,
                   harness_switches: dict[str, bool] | None = None) -> list[str]:
     tools = ["fd", "rg"]
     if (os_name, arch) in (("darwin", "aarch64"), ("linux", "x86_64"), ("linux", "aarch64")):
@@ -4331,7 +4343,9 @@ def default_tools(os_name: str, arch: str, profile: str, server_tools: Path | No
         tools += ["cargo-mutants", "cargo-llvm-cov"]
     tools.append("gh")
     if (os_name, arch) == ("linux", "x86_64"):
-        tools += ["mold", "player"]
+        tools.append("mold")
+        if musl or (musl is None and _host_userland_is_musl()):
+            tools.append("player")
     elif (os_name, arch) == ("linux", "aarch64"):
         tools.append("mold")
     if profile == "server":

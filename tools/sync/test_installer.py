@@ -2335,6 +2335,13 @@ esac
         with self.assertRaises(SkipInstall):
             inst.install_player()
 
+    def test_player_glibc_linux_is_rejected_before_download(self):
+        with patch("installer._host_userland_is_musl", return_value=False):
+            inst = self.make({}, os_name="linux", arch="x86_64")
+            with self.assertRaises(SkipInstall) as ctx:
+                inst.install_player()
+        self.assertIn("musl-only", str(ctx.exception))
+
     def test_official_installers(self):
         import hashlib
         for tool, artifact, binary in (
@@ -2393,8 +2400,10 @@ esac
         self.assertNotIn("player", linux_arm)
         self.assertIn("gluon", linux_arm)
         self.assertIn("lz", default_tools("linux", "x86_64", ""))
-        for tool in ("python3", "ffmpeg", "player", "zig"):
+        for tool in ("python3", "ffmpeg", "zig"):
             self.assertIn(tool, default_tools("linux", "x86_64", ""))
+        self.assertIn("player", default_tools("linux", "x86_64", "", musl=True))
+        self.assertNotIn("player", default_tools("linux", "x86_64", "", musl=False))
         for tool in ("python3", "ffmpeg"):
             self.assertIn(tool, default_tools("darwin", "aarch64", ""))
         server_file = self.root / "server.txt"
