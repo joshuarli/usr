@@ -213,7 +213,8 @@ export proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
 ## Record a tool's selected release and claim the record.
 export proc write_state(site: Site, name: Str, value: Str) -> Result[sync_ownership.Owned, Error] {
   let location = fp"{site.state}/{name}"
-  location.write_atomic(value + "\n")?
+  location.write_atomic(value + "\n", durability: .Barrier)?
+  fs.fsync(site.state, durability: .Barrier)?
   Ok(sync_ownership.Owned(kind: "F", path: location))
 }
 

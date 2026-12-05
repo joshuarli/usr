@@ -49,7 +49,7 @@ import pi_offline  # noqa: E402
 import pi_release  # noqa: E402
 import usr_hook_release  # noqa: E402
 from ctrs_release import CTRS_PIN, CTRS_TARGETS, CtrsAsset, CtrsPin, ctrs_pin_problem  # noqa: E402
-from ownership import OwnedKind, discard_temporaries, fingerprint, location, manifest_path, owns, read_manifest  # noqa: E402
+from ownership import OwnedKind, discard_temporaries, durable_sync, fingerprint, location, manifest_path, owns, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
 from host_files import host_path  # noqa: E402
 
@@ -431,8 +431,42 @@ class Installer:
             return ""
 
     def write_state(self, name: str, value: str) -> None:
-        (self.state / name).write_text(value + "\n")
-        self.own_file(self.state / name)
+        """Replace a tool's state record through a temporary file synced with a barrier, as the XSH executor does.
+
+        A crash leaves the previous record or the new one. An existing record keeps its mode and a new one gets 0666
+        under the umask. A symlink at the record is replaced, not followed, and keeps its target's mode; the target is
+        untouched. A directory there fails.
+        """
+        path = self.state / name
+        data = (value + "\n").encode()
+        try:
+            mode = stat.S_IMODE(os.stat(path).st_mode)
+        except FileNotFoundError:
+            mode = None
+        temporary = path.with_name(f".{path.name}.{os.urandom(4).hex()}")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o666)
+        try:
+            try:
+                if mode is not None:
+                    os.fchmod(fd, mode)
+                stream = os.fdopen(fd, "wb")
+            except BaseException:
+                os.close(fd)
+                raise
+            with stream:
+                stream.write(data)
+                stream.flush()
+                durable_sync(stream.fileno(), "barrier")
+            os.replace(temporary, path)
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+        directory = os.open(self.state, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            durable_sync(directory, "barrier")
+        finally:
+            os.close(directory)
+        self.own_file(path)
 
     def keep_installed(self, name: str) -> bool:
         if self.installed(name):
