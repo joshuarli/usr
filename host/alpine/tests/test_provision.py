@@ -12,6 +12,7 @@ import signal
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -417,6 +418,19 @@ def zip_bytes(members: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
+def tar_xz_bytes(members: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:xz") as archive:
+        for name, payload in members.items():
+            entry = tarfile.TarInfo(name)
+            entry.size, entry.mode = len(payload), 0o755
+            archive.addfile(entry, io.BytesIO(payload))
+    return buffer.getvalue()
+
+
+ARCHIVERS = {"zip": zip_bytes, "tar.xz": tar_xz_bytes}
+
+
 class CtrsEngine(unittest.TestCase):
     """The ctrs task installs the pinned engine, its OpenRC service, and the root docker launcher."""
 
@@ -466,13 +480,13 @@ class CtrsEngine(unittest.TestCase):
         return hashlib.sha256(payload).hexdigest()
 
     def release(self, *, tag: str | None = None, binary: bytes = b"engine\n", init: bytes = b"agent\n",
-                mismatch: str = "") -> dict[str, bytes]:
-        """A pinned fake release: served routes keyed by URL, with an optional digest mismatch."""
+                mismatch: str = "", form: str = "zip") -> dict[str, bytes]:
+        """A pinned fake release of zip or tar.xz archives: served routes keyed by URL, with an optional digest mismatch."""
         tag = tag or self.TAG
         base = f"https://ctrs.test/releases/download/{tag}"
-        binary_archive, init_archive = f"ctrs-{self.TRIPLE}.zip", f"ctrs-init-{self.TRIPLE}.zip"
-        payloads = {binary_archive: zip_bytes({f"ctrs-{self.TRIPLE}": binary}),
-                    init_archive: zip_bytes({f"ctrs-init-{self.TRIPLE}": init})}
+        binary_archive, init_archive = f"ctrs-{self.TRIPLE}.{form}", f"ctrs-init-{self.TRIPLE}.{form}"
+        payloads = {binary_archive: ARCHIVERS[form]({f"ctrs-{self.TRIPLE}": binary}),
+                    init_archive: ARCHIVERS[form]({f"ctrs-init-{self.TRIPLE}": init})}
         pin = {
             "schema": 1,
             "repo": "joshuarli/ctrs",
@@ -491,7 +505,7 @@ class CtrsEngine(unittest.TestCase):
         self.routes = {f"{base}/SHA256SUMS": sums.encode()}
         self.routes.update({f"{base}/{name}": payload for name, payload in payloads.items()})
         if mismatch == "archive":
-            self.routes[f"{base}/{init_archive}"] = zip_bytes({f"ctrs-init-{self.TRIPLE}": b"tampered\n"})
+            self.routes[f"{base}/{init_archive}"] = ARCHIVERS[form]({f"ctrs-init-{self.TRIPLE}": b"tampered\n"})
         return self.routes
 
     def task(self) -> Task:
@@ -518,6 +532,19 @@ class CtrsEngine(unittest.TestCase):
         self.assertEqual(self.service.read_bytes(), (provision.HERE / "services/ctrs").read_bytes())
         self.assertEqual(self.launcher.read_bytes(), provision.CTRS_LAUNCHER_SOURCE.read_bytes())
         self.assertTrue(self.requests[0].endswith("/SHA256SUMS"))
+        self.requests.clear()
+        self.assertEqual(self.run_task(), [("ctrs", "current")])
+        self.assertEqual(self.requests, [])
+
+    def test_a_tar_xz_pin_replaces_a_zip_install_of_the_same_tag(self) -> None:
+        self.assertEqual(self.run_task(), [("ctrs", "applied")])
+        self.release(binary=b"xz engine\n", init=b"xz agent\n", form="tar.xz")
+        self.assertIn(f"holds {self.TAG}, not the pinned {self.TAG}", self.task().probe().detail)
+        self.assertEqual(self.run_task(), [("ctrs", "applied")])
+        self.assertEqual((self.libexec / "ctrs").read_bytes(), b"xz engine\n")
+        self.assertEqual((self.libexec / "ctrs-init").read_bytes(), b"xz agent\n")
+        self.assertEqual(stat.S_IMODE((self.libexec / "ctrs-init").stat().st_mode), 0o755)
+        self.assertIn(f"ctrs-init-{self.TRIPLE}.tar.xz=", (self.libexec / "release").read_text())
         self.requests.clear()
         self.assertEqual(self.run_task(), [("ctrs", "current")])
         self.assertEqual(self.requests, [])
