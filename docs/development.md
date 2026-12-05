@@ -93,12 +93,14 @@ The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>
 
 | Workload | Journey | A run counts only if |
 | --- | --- | --- |
-| `sync-links` | `sh sync links` into a fresh empty scratch `HOME` and `TARGET` | it exits 0, reports the links task applied with no failures, and creates as many symlinks as `sync plan` listed for an empty home |
+| `sync-links` | `sh sync links` into a fresh empty scratch `HOME` and `TARGET` | it exits 0, reports the links task applied with no failures, and leaves exactly the declared links (names, kinds and destinations from the layers, `.sym-dir` markers and harness switches), their ownership records and manifest fingerprints, and the unrelated sentinel file; the declared links are cross-checked against `sync plan` of an empty home when the fixture is built |
 | `sync-plan` | `sh sync plan --json` on a linked scratch home | it exits 0 with no conflicts and the links task current |
 | `pinact-check` | `pinact --check` over the repository workflows | it exits 0 and prints no findings |
 | `pinact-lint` | `pinact lint --format json` over copies of the workflows plus one added unpinned workflow | it exits 1 with exactly one `unpinned-uses` finding, at the added step |
 | `mdtool-check` | `mdtool check --json` over a Git copy of the tracked tree with one added note containing a broken link | it exits 1, reports `L001` for that link, and checked files |
 | `todo-list`, `todo-check`, `todo-add` | `todo list --json`, `todo check --json`, and `todo add` on a 200-ticket backlog built from the ticket bodies in `TODO.md` | they return all 200 tickets, report no errors, and write the new ticket with `Next` advanced |
+
+Each executor row is also checked after the timed run, outside the timer, against an expectation built from the fixture and its declared inputs, never from the other executor's output. A fresh links home must hold exactly the manifest's links, directories, ownership records and sentinel; a converged home must also be unchanged. A tools home must hold exactly the seeded payloads, each launcher's exact link target, the per-tool receipts and ownership records with matching fingerprints, and the sentinel, with no staging leftovers. A plan must list the complete server-profile task inventory, each tool task `apply` on a home with no tools. Hosts differ only where declared: `host:alpine` and `host:mac-packages` states, and the empty `.local/state/dl` directory that `sync plan` creates.
 
 Fixture construction and per-round setup stay outside the timed region, and the fixture inputs are checked before timing starts. Each round runs every selected workload once, rotating the order between rounds. The report gives the median and range of wall time, median CPU time (user plus system of the whole process tree), and the largest peak RSS of any single process in the tree. An invalid run stops the benchmark with exit 1 and prints no timings.
 

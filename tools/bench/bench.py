@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import json
 import os
+import posixpath
 import re
 import resource
 import shutil
@@ -14,9 +16,10 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Callable, Optional, Sequence
+from pathlib import Path, PurePosixPath
+from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "dotfiles/base/.local/bin"
@@ -33,6 +36,21 @@ LOCKED = {"fd": ("laputa-systems/fd", "", ("fd",)),
                                                           "bin/git-upload-pack", "bin/git-receive-pack")),
           "cpython": ("laputa-systems/python-build", "3.15.1", ("bin/python3.15",))}
 TOOLS = ("fd", "git", "gluon", "python3")
+PAYLOAD = b"#!/bin/sh\nexit 0\n"
+HOME_SENTINEL = ".bench-sentinel"
+BIN_SENTINEL = ".local/bin/bench-sentinel"
+SENTINEL_DATA = b"unrelated user data\n"
+CACHE = ".local/share/buildlib/cache"
+OWNED = ".local/state/sync/dl-owned"
+STATE_FILES = (OWNED, OWNED + ".lock", OWNED + ".verified.json")
+TOOL_LAYOUT = {"fd": ("fd", "", (("fd", "fd"),)),
+               "git": ("git", "git", tuple((member.rsplit("/", 1)[-1], member) for member in LOCKED["git"][2])),
+               "gluon": ("gluon", "gluon", tuple((member, member) for member in LOCKED["gluon"][2])),
+               "python3": ("cpython", "", (("python3", "bin/python3.15"), ("python3.15", "bin/python3.15")))}
+PLAN_STATE_DIRS = (".local/state/dl",)
+CODE_DECLARED_LINKS = ((".claude/skills", ".agents/skills"),)
+RETIRED_SERVER_ENTRIES = frozenset({"fs"})
+BRIDGE_CLEANUP_TASKS = ("claude-mcp", "pi-mcp", "opencode-mcp")
 
 
 class Invalid(Exception):
@@ -133,8 +151,251 @@ def parse_json(text: str):
         raise Invalid(f"output is not JSON: {error}") from None
 
 
-def symlinks(root: Path) -> int:
-    return sum(1 for base, dirs, files in os.walk(root) for name in (*dirs, *files) if os.path.islink(os.path.join(base, name)))
+@dataclass(frozen=True)
+class Entry:
+    kind: str
+    text: str = ""
+    data: Optional[bytes] = b""
+    executable: bool = False
+
+
+def sync_module(name: str):
+    path = str(ROOT / "tools/sync")
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    return importlib.import_module(name)
+
+
+def digest(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def observe(root: Path) -> dict[str, Entry]:
+    seen: dict[str, Entry] = {}
+    for base, dirs, files in os.walk(root):
+        for name in (*dirs, *files):
+            path = Path(base, name)
+            rel = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                seen[rel] = Entry("symlink", os.readlink(path), None)
+            elif path.is_dir():
+                seen[rel] = Entry("dir", "", None)
+            elif path.is_file():
+                seen[rel] = Entry("file", "", path.read_bytes(), bool(path.stat().st_mode & 0o111))
+            else:
+                seen[rel] = Entry("special", "", None)
+    return seen
+
+
+def identities(root: Path) -> dict[str, tuple[Any, ...]]:
+    return {rel: (entry.kind, entry.text, entry.data, entry.executable, os.lstat(root / rel).st_ino, os.lstat(root / rel).st_mtime_ns)
+            for rel, entry in observe(root).items()}
+
+
+def parents(paths: Iterable[str]) -> set[str]:
+    return {str(parent) for path in paths for parent in PurePosixPath(path).parents if str(parent) != "."}
+
+
+def with_parents(files: dict[str, Entry]) -> dict[str, Entry]:
+    return {**files, **{rel: Entry("dir", "", None) for rel in parents(files)}}
+
+
+def tree_problems(expected: Mapping[str, Entry], observed: Mapping[str, Entry]) -> list[str]:
+    problems = [f"missing {rel}" for rel in sorted(expected.keys() - observed.keys())]
+    problems += [f"unexpected {rel} ({observed[rel].kind})" for rel in sorted(observed.keys() - expected.keys())]
+    for rel in sorted(expected.keys() & observed.keys()):
+        want, got = expected[rel], observed[rel]
+        if want.kind != got.kind:
+            problems.append(f"{rel} is a {got.kind}, expected a {want.kind}")
+        elif want.kind == "symlink" and want.text != got.text:
+            problems.append(f"{rel} points to {got.text}, expected {want.text}")
+        elif want.kind == "file" and want.data is not None and (want.data != got.data or want.executable != got.executable):
+            problems.append(f"{rel} has unexpected bytes or mode")
+    return problems
+
+
+def ownership_problems(home: Path, records: Mapping[str, str]) -> list[str]:
+    owned, manifest = home / OWNED, home / (OWNED + ".verified.json")
+    problems: list[str] = []
+    if not owned.is_file() or not manifest.is_file():
+        return [f"ownership state missing under {home / OWNED}"]
+    lines = [tuple(line.split("\t", 1)) for line in owned.read_text(encoding="utf-8").splitlines() if line]
+    wanted = sorted((kind, str(home / rel)) for rel, kind in records.items())
+    if sorted(lines) != wanted:
+        have, need = set(lines), set(wanted)
+        problems += [f"ownership record missing: {kind} {path}" for kind, path in sorted(need - have)]
+        problems += [f"ownership record unexpected: {kind} {path}" for kind, path in sorted(have - need)]
+        if len(lines) != len(have):
+            problems.append("ownership records repeat")
+    try:
+        value = json.loads(manifest.read_text(encoding="utf-8"))
+        entries = value["entries"]
+        assert value.get("schema") == 1 and isinstance(entries, dict)
+    except (ValueError, KeyError, AssertionError):
+        return problems + ["ownership manifest is not a schema 1 object"]
+    fingerprint = sync_module("ownership").fingerprint
+    proven = {str(home / rel): kind for rel, kind in records.items() if kind in ("F", "D")}
+    problems += [f"verified manifest missing {path}" for path in sorted(proven.keys() - entries.keys())]
+    problems += [f"verified manifest unexpected {path}" for path in sorted(entries.keys() - proven.keys())]
+    for path in sorted(proven.keys() & entries.keys()):
+        if entries[path] != {"kind": proven[path], "fingerprint": fingerprint(Path(path), proven[path])}:
+            problems.append(f"verified manifest entry for {path} does not match the live object")
+    return problems
+
+
+def reject(problems: Sequence[str], what: str) -> None:
+    expect(not problems, f"{what}: {len(problems)} problems, first: " + "; ".join(problems[:5]))
+
+
+def check_home(home: Path, files: dict[str, Entry], records: Mapping[str, str], what: str, empty_ok: Sequence[str] = ()) -> None:
+    seen = observe(home)
+    for rel in empty_ok:
+        if seen.get(rel) == Entry("dir", "", None) and not any(other.startswith(rel + "/") for other in seen):
+            del seen[rel]
+    reject(tree_problems(with_parents(files), seen) + ownership_problems(home, records), what)
+
+
+def state_entries() -> dict[str, Entry]:
+    return {rel: Entry("file", "", None) for rel in STATE_FILES}
+
+
+def links_layout(texts: Mapping[str, str], sentinels: Mapping[str, bytes]) -> tuple[dict[str, Entry], dict[str, str]]:
+    files = {rel: Entry("symlink", text, None) for rel, text in texts.items()}
+    files.update({rel: Entry("file", "", data) for rel, data in sentinels.items()})
+    files.update(state_entries())
+    created = parents(texts) - parents((*STATE_FILES, *sentinels))
+    return files, {**{rel: "F" for rel in texts}, **{rel: "E" for rel in created}}
+
+
+def check_links_home(home: Path, texts: Mapping[str, str], sentinels: Mapping[str, bytes], empty_ok: Sequence[str] = ()) -> None:
+    files, records = links_layout(texts, sentinels)
+    check_home(Path(os.path.realpath(home)), files, records, "linked home", empty_ok)
+
+
+def tools_layout(home: Path, sentinels: Mapping[str, bytes]) -> tuple[dict[str, Entry], dict[str, str]]:
+    files = {rel: Entry("file", "", data) for rel, data in sentinels.items()}
+    files.update(state_entries())
+    records: dict[str, str] = {}
+    for key, (_, _, members) in LOCKED.items():
+        for member in members:
+            files[f"{CACHE}/{key}/{digest(key)}/{member}"] = Entry("file", "", PAYLOAD, True)
+    files[f"{CACHE}/cpython/{digest('cpython')}/bin/python3"] = Entry("symlink", "python3.15", None)
+    for tool in TOOLS:
+        key, shared, launchers = TOOL_LAYOUT[tool]
+        payload = f"{CACHE}/{key}/{digest(key)}"
+        records[payload] = "D"
+        records[f".local/state/dl/{tool}"] = "F"
+        files[f".local/state/dl/{tool}"] = Entry("file", "", (digest(key) + "\n").encode())
+        if shared:
+            current = f".local/share/{shared}/current"
+            files[current] = Entry("symlink", str(home / payload), None)
+            records[current] = "F"
+            records[f".local/share/{shared}"] = "E"
+        for name, member in launchers:
+            base = current if shared else payload
+            files[f".local/bin/{name}"] = Entry("symlink", str(home / base / member), None)
+            records[f".local/bin/{name}"] = "F"
+    return files, records
+
+
+def check_tools_home(home: Path, sentinels: Mapping[str, bytes]) -> None:
+    real = Path(os.path.realpath(home))
+    files, records = tools_layout(real, sentinels)
+    check_home(real, files, records, "tools home")
+
+
+def check_unchanged(before: Mapping[str, tuple[Any, ...]], after: Mapping[str, tuple[Any, ...]]) -> None:
+    changed = [f"missing {rel}" for rel in sorted(before.keys() - after.keys())]
+    changed += [f"unexpected {rel}" for rel in sorted(after.keys() - before.keys())]
+    changed += [f"changed {rel}" for rel in sorted(before.keys() & after.keys()) if before[rel] != after[rel]]
+    reject(changed, "converged home was modified")
+
+
+@dataclass(frozen=True)
+class LinkDecl:
+    source: Path
+    directory: bool
+    text: Optional[str] = None
+
+
+def link_manifest(root: Path, platform: str, enabled: Callable[[PurePosixPath], bool]) -> dict[str, LinkDecl]:
+    specs: dict[str, LinkDecl] = {}
+
+    def add(rel: str, decl: LinkDecl) -> None:
+        expect(rel not in specs, f"link {rel} is declared twice")
+        specs[rel] = decl
+
+    for layer in (root / "dotfiles/base", root / "dotfiles" / platform):
+        if not layer.is_dir():
+            continue
+        base = layer.resolve(strict=True)
+        listing = subprocess.run(["git", "-C", str(layer), "-c", "core.quotePath=false", "ls-files", "-z", "--cached", "--others",
+                                  "--exclude-standard", "--", "."], check=True, capture_output=True).stdout
+        names = sorted(os.fsdecode(raw) for raw in listing.split(b"\0") if raw)
+        tops: list[str] = []
+        for marker in sorted({posixpath.dirname(name) for name in names if posixpath.basename(name) == ".sym-dir"}, key=lambda p: (p.count("/"), p)):
+            if not any(marker == top or marker.startswith(top + "/") for top in tops):
+                tops.append(marker)
+        for top in tops:
+            add(top, LinkDecl(base / top, True))
+        for name in names:
+            inside = any(name == top or name.startswith(top + "/") for top in tops)
+            if posixpath.basename(name) != ".sym-dir" and not inside and ((layer / name).is_file() or (layer / name).is_symlink()):
+                add(name, LinkDecl(base / name, False))
+    for rel, target in CODE_DECLARED_LINKS:
+        if target in specs:
+            add(rel, LinkDecl(specs[target].source, False, posixpath.relpath(target, posixpath.dirname(rel))))
+    return {rel: decl for rel, decl in specs.items() if enabled(PurePosixPath(rel))}
+
+
+def link_texts(specs: Mapping[str, LinkDecl], home: Path) -> dict[str, str]:
+    real = os.path.realpath(home)
+    texts: dict[str, str] = {}
+    for rel, decl in specs.items():
+        parent = os.path.join(real, posixpath.dirname(rel))
+        if decl.text is not None:
+            texts[rel] = decl.text
+        elif not decl.directory and decl.source.is_symlink():
+            raw = os.readlink(decl.source)
+            texts[rel] = raw if not os.path.isabs(raw) else os.path.relpath(raw, parent)
+        else:
+            texts[rel] = os.path.relpath(decl.source, parent)
+    return texts
+
+
+def plan_expectation(declared: Iterable[str], platform: str, alpine: bool, bridge: bool,
+                     tool_enabled: Callable[[str], bool] = lambda tool: True) -> dict[str, frozenset[str]]:
+    wanted = {"links": frozenset({"current"})}
+    if platform == "linux" and alpine:
+        wanted["host:alpine"] = frozenset({"apply", "check"})
+    if platform == "darwin":
+        wanted["host:mac-packages"] = frozenset({"apply", "check"})
+        wanted["kache"] = frozenset({"apply", "check", "current"})
+    for tool in set(declared) - RETIRED_SERVER_ENTRIES - ({"zzz"} if platform != "linux" else set()):
+        if tool_enabled(tool):
+            wanted[f"tool:{tool}"] = frozenset({"apply"})
+    if not bridge:
+        wanted.update({name: frozenset({"current"}) for name in BRIDGE_CLEANUP_TASKS})
+    return wanted
+
+
+def check_plan(report: Mapping[str, Any], wanted: Mapping[str, frozenset[str]]) -> None:
+    tasks = report.get("tasks")
+    expect(isinstance(tasks, list) and all(isinstance(task, dict) for task in tasks), "plan report has no task list")
+    seen = Counter(task.get("name") for task in tasks)
+    problems = [f"task {name} appears {count} times" for name, count in sorted(seen.items(), key=str) if count != 1]
+    problems += [f"task {name} is missing" for name in sorted(wanted.keys() - seen.keys())]
+    problems += [f"task {name} is unexpected" for name in sorted(seen.keys() - wanted.keys(), key=str)]
+    for task in tasks:
+        if task.get("name") in wanted and task.get("state") not in wanted[task["name"]]:
+            problems.append(f"task {task['name']} is {task.get('state')}, expected {'/'.join(sorted(wanted[task['name']]))}")
+        if task.get("name") == "links" and task.get("detail") != "links match":
+            problems.append(f"links detail is {task.get('detail')}")
+    counts = report.get("counts", {})
+    tally = Counter(task.get("state") for task in tasks)
+    if {key: value for key, value in counts.items() if value} != dict(tally) or counts.get("conflict") != 0:
+        problems.append(f"plan counts {counts} do not match its tasks {dict(tally)}")
+    reject(problems, "sync plan")
 
 
 def git(cwd: Path, *args: str) -> None:
@@ -195,7 +456,8 @@ class Fixture:
         self.misses = 0
         self.rounds = 0
         self.built: dict[str, Path] = {}
-        self.expected_links = 0
+        self.manifest: dict[str, LinkDecl] | None = None
+        self.wanted: dict[str, frozenset[str]] | None = None
         self.backlog_text = ""
         self.default_tools: list[str] = []
 
@@ -257,9 +519,11 @@ class Fixture:
             for member in members:
                 program = payload / member
                 program.parent.mkdir(parents=True, exist_ok=True)
-                program.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+                program.write_bytes(PAYLOAD)
                 program.chmod(0o755)
         (cache / "cpython" / hashlib.sha256(b"cpython").hexdigest() / "bin/python3").symlink_to("python3.15")
+        (home / BIN_SENTINEL).parent.mkdir(parents=True, exist_ok=True)
+        (home / BIN_SENTINEL).write_bytes(SENTINEL_DATA)
         if installed:
             expect_exit(measure(Run(("/bin/sh", "sync", "tools", *installed, "--json"), ROOT, self.sync_env(home, "python"))), 0)
         return home
@@ -279,6 +543,35 @@ class Fixture:
         path.mkdir(parents=True)
         return path
 
+    def clean_home(self, name: str) -> Path:
+        home = self.fresh(name)
+        (home / HOME_SENTINEL).write_bytes(SENTINEL_DATA)
+        return home
+
+    def link_texts(self, home: Path) -> dict[str, str]:
+        if self.manifest is None:
+            switches = sync_module("harnesses").read_switches(ROOT)
+            context_enabled = sync_module("harnesses").context_enabled
+            self.manifest = link_manifest(ROOT, os.uname().sysname.lower(), lambda rel: context_enabled(rel, switches))
+        return link_texts(self.manifest, home)
+
+    def check_links(self, home: Path, empty_ok: Sequence[str] = ()) -> None:
+        check_links_home(home, self.link_texts(home), {HOME_SENTINEL: SENTINEL_DATA}, empty_ok)
+
+    def plan_wanted(self) -> dict[str, frozenset[str]]:
+        if self.wanted is None:
+            harnesses = sync_module("harnesses")
+            switches = harnesses.read_switches(ROOT)
+            release = Path("/etc/os-release")
+            alpine = release.is_file() and any(line.strip() == "ID=alpine" for line in release.read_text().splitlines())
+            declared = (ROOT / "host/alpine/tools-server.txt").read_text(encoding="utf-8").split()
+            wanted = plan_expectation(declared, os.uname().sysname.lower(), alpine, harnesses.bridge_enabled(switches),
+                                      lambda tool: harnesses.install_enabled(tool, switches))
+            listed = {name[5:] for name in wanted if name.startswith("tool:")}
+            expect(listed == set(self.tool_list()), f"expected server tools {sorted(listed)} differ from sync list {self.tool_list()}")
+            self.wanted = wanted
+        return self.wanted
+
     def once(self, name: str, build: Callable[[Path], None]) -> Path:
         if name not in self.built:
             path = self.scratch / name
@@ -297,10 +590,12 @@ class Fixture:
             expect(report.get("counts", {}).get("conflict") == 0, "sync plan of an empty home reports conflicts")
             links = next((t for t in report.get("tasks", []) if t["name"] == "links"), {})
             expect(links.get("state") == "apply", "sync plan of an empty home has no links to apply")
-            self.expected_links = links["detail"].count("LINK: ")
-            expect(self.expected_links > 0, "sync plan of an empty home lists no LINK actions")
+            planned = {os.path.relpath(part[6:].partition(" -> ")[0], os.path.realpath(empty)) for part in links["detail"].split("; ") if part.startswith("LINK: ")}
+            declared = set(self.link_texts(empty))
+            expect(planned == declared, f"sync plan lists links {sorted(planned ^ declared)[:5]} that the link manifest does not, or the reverse")
+            (home / HOME_SENTINEL).write_bytes(SENTINEL_DATA)
             expect_exit(measure(Run(("/bin/sh", "sync", "links", "--json"), ROOT, self.env(home))), 0)
-            expect(symlinks(home) == self.expected_links, "fixture home link count differs from the plan")
+            self.check_links(home)
         return self.once("linked-home", build)
 
     def workflows(self) -> list[str]:
@@ -331,7 +626,7 @@ class Fixture:
 
     def links_home(self) -> Run:
         self.linked_home()
-        return Run(("/bin/sh", "sync", "links", "--json"), ROOT, self.env(self.fresh("links-home")))
+        return Run(("/bin/sh", "sync", "links", "--json"), ROOT, self.env(self.clean_home("links-home")))
 
     def todo_copy(self) -> Run:
         self.backlog()
@@ -354,30 +649,34 @@ def executor_workloads(f: Fixture, executor: str) -> tuple[Workload, ...]:
 
     def fresh_valid(r: Result) -> None:
         expect(tasks(r) == {"links": "applied"}, f"sync links on an empty home: {r.stdout[-300:]}")
-        made = symlinks(f.scratch / f"links-fresh-{f.rounds}")
-        expect(made == f.expected_links, f"sync links made {made} links, plan expected {f.expected_links}")
+        f.check_links(f.scratch / f"links-fresh-{f.rounds}")
 
     def converged_valid(r: Result) -> None:
         expect(tasks(r) == {"links": "current"}, f"sync links on a linked home: {r.stdout[-300:]}")
+        home = f.linked_home()
+        f.check_links(home, PLAN_STATE_DIRS)
+        check_unchanged(before, identities(home))
 
     def tools_valid(name: str) -> Callable[[Result], None]:
         def check(r: Result) -> None:
             expect(tasks(r) == {f"tool:{tool}": "applied" for tool in TOOLS}, f"sync tools: {r.stdout[-300:]}")
-            launchers = f.scratch / f"{name}-{f.rounds}/.local/bin"
-            missing = [tool for tool in ("fd", "git", "gluon-build", "python3") if not os.access(launchers / tool, os.X_OK)]
-            expect(not missing, f"sync tools left launchers missing: {missing}")
+            check_tools_home(f.scratch / f"{name}-{f.rounds}", {BIN_SENTINEL: SENTINEL_DATA})
         return check
 
     def plan_valid(r: Result) -> None:
         expect_exit(r, 0)
-        report = last_json(r.stdout)
-        expect(report.get("counts", {}).get("conflict") == 0, f"sync plan reports conflicts: {report.get('counts')}")
-        links = next((t for t in report.get("tasks", []) if t["name"] == "links"), {})
-        expect(links.get("state") == "current", f"links task is {links.get('state')}, expected current")
+        check_plan(last_json(r.stdout), f.plan_wanted())
+
+    before: dict[str, tuple[Any, ...]] = {}
 
     def fresh() -> Run:
         f.linked_home()
-        return Run(("/bin/sh", "sync", "links", "--json"), ROOT, f.sync_env(f.fresh("links-fresh"), executor))
+        return Run(("/bin/sh", "sync", "links", "--json"), ROOT, f.sync_env(f.clean_home("links-fresh"), executor))
+
+    def converged() -> Run:
+        before.clear()
+        before.update(identities(f.linked_home()))
+        return Run(("/bin/sh", "sync", "links", "--json"), ROOT, f.sync_env(f.linked_home(), executor))
 
     def mixed() -> Run:
         return Run(("/bin/sh", "sync", "tools", *TOOLS, "--json"), ROOT, f.sync_env(f.seeded_home("tools-mixed", TOOLS[:2]), executor))
@@ -388,7 +687,7 @@ def executor_workloads(f: Fixture, executor: str) -> tuple[Workload, ...]:
     return (
         Workload(f"sync-list.{executor}", "list the server profile's default tools", run("list"), list_valid),
         Workload(f"sync-links-fresh.{executor}", "apply layer links into an empty scratch home", fresh, fresh_valid),
-        Workload(f"sync-links-converged.{executor}", "reconcile links on an already linked home", run("links", "--json"), converged_valid),
+        Workload(f"sync-links-converged.{executor}", "reconcile links on an already linked home", converged, converged_valid),
         Workload(f"sync-tools-warm.{executor}", "install four locked tools from a warm buildlib cache",
                  lambda: Run(("/bin/sh", "sync", "tools", *TOOLS, "--json"), ROOT, f.sync_env(f.seeded_home("tools-warm", ()), executor)),
                  tools_valid("tools-warm")),
@@ -403,8 +702,7 @@ def workloads(f: Fixture) -> tuple[Workload, ...]:
         report = last_json(r.stdout)
         expect(report.get("counts", {}).get("failed") == 0, f"sync links reports failures: {report.get('counts')}")
         expect(report["tasks"][0]["state"] == "applied", f"links task is {report['tasks'][0]['state']}, expected applied")
-        made = symlinks(f.scratch / f"links-home-{f.rounds}")
-        expect(made == f.expected_links, f"sync links made {made} links, plan expected {f.expected_links}")
+        f.check_links(f.scratch / f"links-home-{f.rounds}")
 
     def plan_valid(r: Result) -> None:
         expect_exit(r, 0)
