@@ -147,6 +147,7 @@ proc publish(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
   let file = fp"{stage.host_path()?}/record"
   file.write(value)?
   file.chmod(mode)?
+  fs.fsync(file)?
   file.rename(to: dest, overwrite: true)
 }
 

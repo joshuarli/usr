@@ -146,7 +146,9 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         return lambda: self.ready(**options)
 
     def sha(self) -> str:
-        return str(self.parts["entry"]["sha256"])  # type: ignore[index]
+        entry = self.parts["entry"]
+        assert isinstance(entry, dict)
+        return str(entry["sha256"])
 
     def pi_paths(self, tree: dict) -> list[str]:
         return sorted(name for name in tree if "pi-runtime" in name or name in (".local/bin/pi", ".local/state/dl/pi") or "pi-releases" in name)
@@ -392,10 +394,10 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
                                       ("foreign link", elsewhere, "already exists outside dl management"),
                                       ("link without state", without_state, "already exists outside dl management")):
             self.refuses(name, prepare, detail)
-        for name, prepare in (("no node", no_node), ("old node", old_node)):
+        for name, prepare, state in (("no node", no_node, "blocked"), ("old node", old_node, "blocked")):
             with self.subTest(case=name):
                 outcome = self.journey([(("pi",), 1)], prepare)[0]
-                self.assertEqual(outcome["report"][-1]["state"], "blocked" if name == "no node" else outcome["report"][-1]["state"])
+                self.assertEqual(outcome["report"][-1]["state"], state)
         for env in (self.env, self.xsh_env):
             env.pop("PI_CODING_AGENT_DIR")
         installed = self.journey([(("pi",), 0)], self.prepared())[0]
@@ -442,7 +444,8 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
             (self.root / "home/.cache/usr/pi-releases").symlink_to(self.root)
 
         wrong_sha = "0" * 64
-        name = lambda: f"pi-headless-usr-1.8.0-{TRIPLES[self.key]}.tar.xz"  # noqa: E731
+        def name() -> str:
+            return f"pi-headless-usr-1.8.0-{TRIPLES[self.key]}.tar.xz"
         cases = (
             ("no provenance", unlisted("provenance.json"), "offline fixture has no https://pi.example.test/release/provenance.json"),
             ("provenance 404", status("provenance.json", 404), "cannot download the pinned Pi release from https://pi.example.test/release/ (Not Found); the existing Pi installation is unchanged"),

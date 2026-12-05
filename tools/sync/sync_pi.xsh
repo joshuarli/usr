@@ -870,7 +870,12 @@ export proc link_bridge(project: Path, prefix: Path, legacy: Path) -> Result[Boo
   match sync_locked.link_symlink(link, target) {
     Ok(_) => {}
     Err(failure) => {
-      if real { let _ = backup.rename(to: link) }
+      if real {
+        match backup.rename(to: link) {
+          Ok(_) => {}
+          Err(restore) => { return Err(refused(f"{failure.message}; restoring {link} from {backup} also failed: {restore.message}")) }
+        }
+      }
       return Err(failure)
     }
   }
