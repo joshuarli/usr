@@ -538,6 +538,17 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.assertEqual(self.report("python", *tools), python)
         self.assertEqual(self.home_state(), python_state)
 
+    def test_a_killed_run_leaves_no_claims_lease_behind(self):
+        """A claims lease left by a killed run is removed by the next writer, since no live run can own it."""
+        state = self.root / "home/.local/state/sync"
+        state.mkdir(parents=True)
+        stale = state / "dl-owned.999999.claims"
+        stale.write_text("")
+        unrelated = state / "dl-owned.notes"
+        unrelated.write_text("kept")
+        self.report("xsh", "fd")
+        self.assertEqual(sorted(path.name for path in state.iterdir()), ["dl-owned", "dl-owned.lock", "dl-owned.notes", "dl-owned.verified.json"])
+
     def test_retired_git_layout_and_legacy_releases_match_python(self):
         def legacy():
             home = self.root / "home"

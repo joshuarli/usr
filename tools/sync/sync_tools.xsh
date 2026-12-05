@@ -28,6 +28,19 @@ export pure claims_lease(ownership: Path, pid: Int) -> Path {
   Path(f"{ownership.display()}.{pid}.claims")
 }
 
+proc drop_stale_claims(ownership: Path) -> Result[Unit, Error] {
+  let prefix = ownership.basename() + "."
+  let digits = regex.compile("^[0-9]+$")?
+  for child in fs.children(ownership.parent())? {
+    let name = child.name
+    if !name.starts_with(prefix) or !name.ends_with(".claims") or name.count_chars() <= prefix.count_chars() + 7 { continue }
+    if digits.matches(name[prefix.count_chars()..name.count_chars() - 7]) and fs.stat(child.path, follow_symlinks: false)?.kind == "file" {
+      child.path.remove()?
+    }
+  }
+  Ok()
+}
+
 ## Observe one tool as Python sync's `installed` probe does.
 export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check_graph.Probe, Error] {
   site.dest.mkdir(parents: true)?
@@ -188,6 +201,7 @@ export proc execute(command: Str, arguments: List[Str], writer: Path, ownership:
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
   ownership.parent().mkdir(parents: true)?
+  drop_stale_claims(ownership)?
   let claims = claims_lease(ownership, process.current_pid()?)
   return Err(ToolsError.Invalid(f"symlinked claims lease: {claims}")) when claims.is_symlink() ?? false
   claims.write("")?
