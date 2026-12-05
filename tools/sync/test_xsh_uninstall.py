@@ -3,6 +3,7 @@
 import json
 import sys
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -17,14 +18,14 @@ class XshUninstallTests(XshHomeFixture):
     def owned(self) -> Path:
         return self.root / "home/.local/state/sync/dl-owned"
 
-    def installed(self, prepare=None) -> dict[str, str]:
+    def installed(self, prepare: Callable[[], None] | None = None) -> dict[str, str]:
         self.reset_home()
         self.sync_with("python", "tools", "fd")
         if prepare:
             prepare()
         return self.home_files()
 
-    def compare(self, status: int = 0, prepare=None):
+    def compare(self, status: int = 0, prepare: Callable[[], None] | None = None):
         results = []
         for executor in ("python", "xsh"):
             before = self.installed(prepare)
@@ -75,12 +76,14 @@ class XshUninstallTests(XshHomeFixture):
             f"F\t{self.root}/home/../outside/victim": "unsafe recorded uninstall path",
             "F\trelative/victim": "unsafe recorded uninstall path",
             f"F\t{self.root}/home/escape/victim": "recorded uninstall path escapes its owner",
+            f"F\t{self.root}/home/dangling/victim": "recorded uninstall path escapes its owner",
             f"K\t{self.root}/home/.local/bin/kache": "unrecognized kache ownership path",
         }
         for line, message in cases.items():
             with self.subTest(line=line):
-                def unsafe(line=line):
+                def unsafe(line: str = line) -> None:
                     (self.root / "home/escape").symlink_to(outside)
+                    (self.root / "home/dangling").symlink_to(outside / "missing")
                     self.record(line)
                 before, after, xsh = self.compare(status=1, prepare=unsafe)
                 self.assertEqual(after, before)

@@ -758,7 +758,6 @@ class XshHomeFixture(XshToolsFixture):
         self.assertEqual(json.loads(xsh.stdout.splitlines()[-1]), json.loads(python.stdout.splitlines()[-1]))
 
 
-
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
 class XshHomeIntegrationTests(XshHomeFixture):
     """`sync plan`, `doctor`, `apply` and `bridge` through the public launcher, compared with the Python executor."""

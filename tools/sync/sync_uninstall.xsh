@@ -34,12 +34,20 @@ export proc records(ownership: Path) -> Result[List[Entry], Error] {
   Ok([entry.item for entry in keyed])
 }
 
-proc lenient_resolve(location: Path) -> Path {
+proc lenient_resolve(location: Path, hops: Int) -> Path {
   match location.resolve() {
     Ok(found) => found
     Err(_) => {
       let parent = location.parent()
-      if parent == location { location } else { fp"{lenient_resolve(parent)}/{location.name()}" }
+      if parent == location { return location }
+      let base = lenient_resolve(parent, hops)
+      if hops < 40 and (location.is_symlink() ?? false) {
+        match location.readlink() {
+          Ok(target) => { return lenient_resolve(if target.display().starts_with("/") { target } else { fp"{base}/{target}" }, hops + 1) }
+          Err(_) => {}
+        }
+      }
+      fp"{base}/{location.name()}"
     }
   }
 }
@@ -53,7 +61,7 @@ proc proven(manifest: Map[sync_ownership.Claim], item: Entry, identity: Str) -> 
 
 ## Refuse unless every recorded path lies in `home` or `/Applications`, a kache record names `kache`, and each present object matches its verified fingerprint.
 export proc verify(home: Path, kache: Path, inventory: List[Entry], manifest: Map[sync_ownership.Claim], scratch: Path) -> Result[Unit, Error] {
-  let resolved_home = lenient_resolve(home)
+  let resolved_home = lenient_resolve(home, 0)
   for item in inventory {
     if item.kind == "K" and item.path != kache {
       return Err(UninstallError.Refused(f"unrecognized kache ownership path: {item.path.display()}"))
@@ -63,7 +71,7 @@ export proc verify(home: Path, kache: Path, inventory: List[Entry], manifest: Ma
     if !allowed or ".." in item.path.display().split("/") {
       return Err(UninstallError.Refused(f"unsafe recorded uninstall path: {item.path.display()}"))
     }
-    let parent = lenient_resolve(item.path.parent())
+    let parent = lenient_resolve(item.path.parent(), 0)
     if !(parent.starts_with(resolved_home) or parent.starts_with(p"/Applications")) {
       return Err(UninstallError.Refused(f"recorded uninstall path escapes its owner: {item.path.display()}"))
     }
