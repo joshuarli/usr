@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Offline Pi Code Mode qualification against the installed runtime: a loopback provider scripts
-// the model's tool calls, so no request leaves the host and no credential is read.
+// the model's tool calls, and fetch to any other host throws.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -11,6 +11,8 @@ import { pathToFileURL } from "node:url";
 if (!process.argv[2]) throw new Error("usage: test_pi_codemode.mjs RUNTIME_DIRECTORY");
 const runtime = resolve(process.argv[2]);
 const root = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "pi-codemode-"));
+let server;
+try {
 const agentDir = join(root, "agent");
 const cwd = join(root, "workspace");
 mkdirSync(agentDir, { recursive: true });
@@ -27,13 +29,18 @@ globalThis.fetch = (input, init) => {
 
 let plan = [];
 const requests = [];
-const server = createServer(async (request, response) => {
+const providerErrors = [];
+server = createServer(async (request, response) => {
   let raw = "";
   for await (const chunk of request) raw += chunk;
   const body = JSON.parse(raw);
   requests.push(body);
   const step = plan.shift();
-  assert.ok(step, "provider fixture received an unplanned request");
+  if (!step) {
+    providerErrors.push("provider fixture received an unplanned request");
+    response.writeHead(500).end();
+    return;
+  }
   response.writeHead(200, { "content-type": "text/event-stream" });
   const send = (delta, finish_reason = null) => response.write("data: " + JSON.stringify({ id: "fixture", object: "chat.completion.chunk",
     created: 1, model: body.model, choices: [{ index: 0, delta, finish_reason }] }) + "\n\n");
@@ -78,19 +85,20 @@ async function run({ tools, mode = "on", code, blockBash = false }) {
   assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await createAgentSession({ cwd, agentDir, modelRuntime, model: modelRuntime.getModel("fixture", "fixture-model"),
     settingsManager, sessionManager: SessionManager.inMemory(cwd), resourceLoader: loader, tools });
-  await session.bindExtensions({});
   try {
+    await session.bindExtensions({});
     await session.prompt("Run the fixture script.");
   } finally {
     await session.extensionRunner.emit({ type: "session_shutdown" });
     session.dispose();
   }
+  assert.deepEqual(providerErrors, []);
   assert.equal(plan.length, 0, "the agent did not consume every planned response");
   return { offered: toolNames(requests[0]), result: toolMessage(requests[1]), toolMessages: requests[1].messages.filter(m => m.role === "tool").length, hooks };
 }
 
 const results = {};
-try {
+{
   // Hybrid: ordinary tools stay declared; one script batches reads and a command, and only its output returns.
   const hybrid = await run({ tools: ["read", "bash", "codemode"], code: [
     "const [ok, missing] = await Promise.allSettled([tools.read({ path: 'alpha.txt' }), tools.read({ path: 'missing.txt' })]);",
@@ -137,7 +145,8 @@ try {
   assert.match(only.result, /alpha contents/);
   results.only = { offered: only.offered };
   console.log(JSON.stringify({ ok: true, node: process.version, platform: process.platform + "-" + process.arch, results }));
+}
 } finally {
-  await new Promise(done => server.close(done));
+  if (server?.listening) await new Promise(done => server.close(done));
   rmSync(root, { recursive: true, force: true });
 }

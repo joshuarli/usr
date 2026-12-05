@@ -6,7 +6,7 @@
     python3 -I tools/code-mode/probe.py check --claude --native  # real interactive startup, no prompt sent
     python3 -I tools/code-mode/probe.py check --tools       # agent-mail MCP and todo CLI pilots, loopback only
     python3 -I tools/code-mode/probe.py check --pi          # Pi codemode in the installed runtime, loopback provider
-    python3 -I tools/code-mode/probe.py check --all         # every offline check
+    python3 -I tools/code-mode/probe.py check --all         # every offline check except --pi, which needs an installed runtime
 
 Exit status: 0 passed, 1 failed, 2 usage, 3 blocked on an environment or owner gate (the JSON
 `gate` field names it). A blocked check is never reported as passed.
@@ -104,11 +104,19 @@ def check_pi() -> tuple[int, dict[str, object]]:
         return GATED, {"gate": "node is not on PATH"}
     env = {**os.environ, "TMPDIR": os.environ.get("TMPDIR") or str(ROOT / ".work/tmp")}
     Path(env["TMPDIR"]).mkdir(parents=True, exist_ok=True)
-    result = subprocess.run([node, str(HERE / "test_pi_codemode.mjs"), str(runtime)],
-                            capture_output=True, text=True, env=env, timeout=300)
-    if result.returncode != 0:
+    try:
+        result = subprocess.run([node, str(HERE / "test_pi_codemode.mjs"), str(runtime)],
+                                capture_output=True, text=True, env=env, timeout=300)
+    except subprocess.TimeoutExpired:
+        return 1, {"runtime": str(runtime), "detail": "test_pi_codemode.mjs exceeded 300 s"}
+    lines = result.stdout.strip().splitlines()
+    if result.returncode != 0 or not lines:
         return 1, {"runtime": str(runtime), "detail": (result.stdout + result.stderr).strip()[-4000:]}
-    return 0, {"runtime": str(runtime), **json.loads(result.stdout.strip().splitlines()[-1])}
+    try:
+        report = json.loads(lines[-1])
+    except json.JSONDecodeError:
+        return 1, {"runtime": str(runtime), "detail": f"unparseable report: {lines[-1][:400]}"}
+    return 0, {"runtime": str(runtime), **report}
 
 
 def check_native() -> tuple[int, dict[str, object]]:
