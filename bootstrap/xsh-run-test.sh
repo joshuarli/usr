@@ -47,6 +47,7 @@ touch -t 202001010000 "$product"
 if run 2>/dev/null; then exit 1; fi
 [ "$(count)" = 4 ]
 cp "$work/original" "$product"
+touch -t 202001010000 "$product"
 rm "$stamp"
 run
 cp -p "$product" "$work/original"
@@ -55,19 +56,30 @@ touch -r "$work/original" "$product"
 run 2>/dev/null || :
 [ "$(count)" = 5 ]
 cp "$work/original" "$product"
+touch -t 202001010000 "$product"
+rm "$stamp"
+run
+run
+[ "$(count)" = 6 ]
+touch -r "$product" "$stamp"
+printf X | dd of="$product" bs=1 seek=10 conv=notrunc 2>/dev/null
+touch -r "$stamp" "$product"
+if run 2>/dev/null; then exit 1; fi
+[ "$(count)" = 7 ]
+cp "$work/original" "$product"
 rm "$stamp"
 run
 printf malformed > "$stamp"
 run
-[ "$(count)" = 7 ]
+[ "$(count)" = 9 ]
 rm "$stamp"
 ln -s "$work/original" "$stamp"
 run
-[ ! -L "$stamp" ] && [ "$(count)" = 8 ]
+[ ! -L "$stamp" ] && [ "$(count)" = 10 ]
 printf '%s\n' '#!/bin/sh' 'printf "999999999\n"' > "$work/bin/id"
 chmod 700 "$work/bin/id"
 run
-[ "$(count)" = 9 ]
+[ "$(count)" = 11 ]
 rm "$work/bin/id"
 rm "$product"
 ln -s "$work/original" "$product"

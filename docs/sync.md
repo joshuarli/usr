@@ -366,12 +366,20 @@ Set `SYNC_XSH_LOCK` to an absolute runtime lock path in the format above and
 (`src/buildlib/xsh` in a buildlib checkout from 0.12.0, `xsh` before it). Set
 `SYNC_XSH_ASSET` to preseed the raw executable.
 
-The launcher verifies the pinned length and SHA-256 before caching a runtime.
-Later launches reuse an owner-only verification stamp when the runtime's listed
-identity is unchanged and its modification time is no newer than the stamp.
-This detects filesystem writes that change the listed identity or advance the
-modification time past the stamp, but not silent storage corruption or a rewrite
-that restores the listed identity and an older modification time.
+The launcher verifies the pinned length and SHA-256 before caching a runtime,
+and gives a fresh runtime a modification time of 2000-01-01. Later launches
+reuse an owner-only verification stamp when the runtime's listed identity is
+unchanged and `find -newer` reports the stamp strictly newer than the runtime.
+BusyBox `find -newer` compares whole seconds, so a write in the stamp's own
+second counts as not older and forces a full verification. A runtime written
+after the stamp, including one written in the same second, is therefore
+rehashed. A runtime whose time was not backdated, such as one rehashed after a
+change, may be rehashed once more before its stamp is strictly newer. This
+detects filesystem writes that change the listed identity or the modification
+time, but not silent storage corruption or a rewrite that restores the listed
+identity and a modification time older than the stamp. Because `ls -l` lists
+only the day for a date that old, a fresh runtime's listed identity survives a
+same-size rewrite that restores any time on 2000-01-01.
 Deleting the stamp forces a full verification. The stamp does not defend
 against the same user, who can also replace the launcher.
 
@@ -448,9 +456,7 @@ flipping a byte with the time restored. Each of these runs must be refused, and
 the last three must go through full verification. An intact runtime without a
 stamp must run and be restamped. A same-size rewrite with the inode and
 modification time restored under a valid stamp is printed as an observation,
-not judged, because the stamp does not detect it by design. BusyBox `find
--newer` compares whole seconds, so on Alpine an ordinary write in the same
-second as the stamp also goes undetected.
+not judged, because the stamp does not detect it by design.
 
 Run it with `TMPDIR` under `.work/tmp`. `SYNC_FD_XSH_ENTRY` names `install.xsh`
 in buildlib's `xsh` module directory, which is `src/buildlib/xsh` since buildlib

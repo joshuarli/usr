@@ -67,8 +67,8 @@ EOF
     case "$inode:$links" in *[!0-9:]*|:*|*:) return 1 ;; esac
     [ "$owner" = "$user" ] || return 1
     printf '%s %s %s\n' "$digest" "$size" "$current" | cmp -s - "$stamp" || return 1
-    newer=$(find "$product" -newer "$stamp" -print) || return 1
-    [ -z "$newer" ]
+    newer=$(find "$stamp" -newer "$product" -print) || return 1
+    [ -n "$newer" ]
 }
 write_stamp() (
     temporary=$(mktemp "$cache/.xsh-stamp.XXXXXXXX" 2>/dev/null) || exit 0
@@ -108,6 +108,7 @@ else
     fi
     verify "$candidate" || fail 'runtime size or SHA-256 mismatch'
     chmod 700 "$candidate"
+    touch -t 200001010000 "$candidate"
     "$candidate" --startup || fail 'verified runtime failed its startup smoke check'
     # An exclusive hard link publishes only complete bytes, without replacing
     # a concurrent verified install or moving into a directory at this name.
