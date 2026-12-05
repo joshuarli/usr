@@ -35,7 +35,7 @@ python3 -I tools/code-mode/probe.py check --claude --native   # real interactive
 
 ## Pi
 
-Pi 1.8.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. It is inactive until `--tools +codemode` or `defaultTools` selects it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`).
+Pi 1.8.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. It is inactive until `--tools +codemode` or `defaultTools` selects it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for new sessions through the [policy template](../policy/README.md).
 
 ```sh
 python3 -I tools/code-mode/probe.py check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another

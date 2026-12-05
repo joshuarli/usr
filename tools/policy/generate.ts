@@ -500,13 +500,14 @@ function destination(root: string, path: string): string {
   return full
 }
 
-export function renderOutputs(root: string, policy: Policy = POLICY): Output[] {
+/** Render projections; `sources` substitutes authored input text not yet written to `root`. */
+export function renderOutputs(root: string, policy: Policy = POLICY, sources: ReadonlyMap<string, string> = new Map()): Output[] {
   const nativeProfiles = validatePolicy(policy)
   validateCapabilities(policy)
   const outputs: Output[] = []
   const inputs = new Map<string, string>()
   function read(path: string): string {
-    if (!inputs.has(path)) inputs.set(path, readFileSync(destination(root, path), "utf8"))
+    if (!inputs.has(path)) inputs.set(path, sources.get(path) ?? readFileSync(destination(root, path), "utf8"))
     return inputs.get(path)!
   }
   function emit(path: string, content: string, previous: string | null): void {

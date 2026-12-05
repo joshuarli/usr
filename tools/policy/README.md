@@ -39,6 +39,15 @@ family and removes the default subagent override. Both modes bypass the shared
 is enabled globally. This switch changes no other harness or Pi provider.
 See [Devin modes](../../docs/agent-setup.md#devin-free-and-fusion-modes).
 
+`make toggle-pi-code-mode` uses the same transaction for Pi's Code Mode. It
+adds `"defaultTools": ["+codemode"]` and `"codemode": {"mode": "on"}` to
+`templates/pi-settings.json`, or removes both, then regenerates and stages the
+template and its settings projection. Hybrid mode keeps the direct tools
+declared beside `codemode`. Any other value of either key is the owner's, so the
+toggle refuses it and leaves it to be edited by hand. `pi-codex-api-interactive`
+builds its own tool list, so this setting does not reach it; whether native
+subagents inherit it is PCM-3 in the [roadmap](../../docs/roadmap.md).
+
 Root admission plans and native exceptions are authored in
 [`policy.ts`](../pi-subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
 `RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: Codex,

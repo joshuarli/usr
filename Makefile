@@ -4,7 +4,7 @@ SHELL := /bin/sh
 CF ?= cf
 NODE ?= node
 
-.PHONY: help deploy-setup.sh generate check-generated toggle-pi-subagent-bridge toggle-devin-free toggle-claude-code-mode policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
+.PHONY: help deploy-setup.sh generate check-generated toggle-pi-subagent-bridge toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
 
 help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9.-]*:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
@@ -28,6 +28,9 @@ toggle-devin-free: ## Switch Devin between SWE-2.1 Max only and native Fusion; s
 
 toggle-claude-code-mode: ## Turn Claude Code's experimental Code Mode on or off for new sessions; stage the settings
 	@python3 -I tools/code-mode/toggle.py
+
+toggle-pi-code-mode: ## Turn Pi's hybrid Code Mode on or off for new sessions; regenerate and stage the settings
+	@$(NODE) tools/policy/toggle-pi-code-mode.ts
 
 policy: ## Export approved model policy as JSON without provider probes
 	@$(NODE) tools/policy/generate.ts --json
