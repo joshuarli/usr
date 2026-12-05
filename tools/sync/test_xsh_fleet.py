@@ -373,8 +373,17 @@ class FleetPolicyTests(FleetFixture):
 
     def test_a_missing_tailscale_leaves_every_host_remote(self):
         (self.root / "bin/tailscale").unlink()
-        search = os.pathsep.join(entry for entry in self.env["PATH"].split(os.pathsep)
-                                 if entry and not (Path(entry) / "tailscale").exists())
+        entries = []
+        for index, entry in enumerate(filter(None, self.env["PATH"].split(os.pathsep))):
+            if (Path(entry) / "tailscale").exists():
+                mirror = self.root / f"path-{index}"
+                mirror.mkdir()
+                for program in Path(entry).iterdir():
+                    if program.name != "tailscale":
+                        (mirror / program.name).symlink_to(program)
+                entry = str(mirror)
+            entries.append(entry)
+        search = os.pathsep.join(entries)
         self.assertIsNone(shutil.which("tailscale", path=search))
         self.env["PATH"] = self.xsh_env["PATH"] = search
         for name in ("work", "ok"):

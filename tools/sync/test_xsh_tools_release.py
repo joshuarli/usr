@@ -940,10 +940,12 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
                 self.assertEqual([line for line in step["commands"] if line.startswith("launchctl")], [])
 
     def thaw(self):
-        subprocess.run(["chflags", "-R", "nouchg", str(self.root / "home")], check=False, capture_output=True)
+        if sys.platform == "darwin":
+            subprocess.run(["chflags", "-R", "nouchg", str(self.root / "home")], check=False, capture_output=True)
+        subprocess.run(["chmod", "-R", "u+w", str(self.root / "home")], check=False, capture_output=True)
 
     def compare_frozen(self, tools: list[str], steps) -> list[list[dict[str, Any]]]:
-        """Run both executors on steps that leave immutable files, thaw them, and require equal observations apart from error text."""
+        """Run both executors on steps that leave immutable or unwritable files, thaw them, and require equal observations apart from error text."""
         self.addCleanup(self.thaw)
         outcomes = []
         for executor in ("python", "xsh"):
@@ -958,6 +960,8 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
             self.assertEqual(loose(xsh), loose(python), f"step {index}")
         return outcomes
 
+    @unittest.skipUnless(sys.platform == "darwin", "only macOS lets an unprivileged user fail a same-directory rename: chflags uchg; "
+                         "Linux chattr +i needs CAP_LINUX_IMMUTABLE")
     def test_a_swap_that_fails_restores_the_previous_app_like_python(self):
         self.app_stubs()
         tags = [("v2", "2026-02-01T00:00:00Z"), ("v1", "2026-01-02T00:00:00Z")]
@@ -976,6 +980,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
                              self.app_files(installed))
             self.assertEqual([name for name in self.hidden(failed) if "/." in name and not name.startswith("Applications/.mactop.<stage>")], [])
 
+    @unittest.skipIf(os.geteuid() == 0, "root removes entries from unwritable directories")
     def test_a_new_bundle_that_cannot_be_removed_is_reported_like_python(self):
         self.app_stubs()
         apps = self.root / "home/Applications"
@@ -988,12 +993,12 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
             self.release("mactop", tag="v2", etag='"two"', tags=tags)
             self.bootstrap.write_text("5")
             self.bootstrap_once.write_text("")
-            self.launchctl_hook.write_text(f"chflags -R uchg '{apps}/mactop.app'\n")
+            self.launchctl_hook.write_text(f"chmod -R a-w '{apps}/mactop.app'\n")
 
         outcomes = self.compare_frozen(["mactop"], [(self.serve_apps(("mactop", "v1", '"one"')), 0), (stuck, 1)])
         command = f"command failed (5): launchctl bootstrap {domain} {agent}"
         expected = (f"InstallError: {command}; rollback failed: cannot remove {apps}/mactop.app: "
-                    f"Operation not permitted (os error 1); previous bundle is at {apps}/.mactop-previous.<stage>")
+                    f"Permission denied (os error 13); previous bundle is at {apps}/.mactop-previous.<stage>")
         for installed, failed in outcomes:
             self.assertEqual(self.details(failed), [expected])
             self.assertEqual(failed["home"]["Library/LaunchAgents/com.mactop.plist"], installed["home"]["Library/LaunchAgents/com.mactop.plist"])
