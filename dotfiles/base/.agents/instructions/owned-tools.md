@@ -10,7 +10,7 @@ The loop: a consumer finds a problem or missing feature, files or fixes it in th
 - Which repositories exist and what they are: stuff's `fleet/catalog.toml`; producers and commands: `fleet/policy/owned-tools.toml`.
 - Enforcement: repomod lint (`owned-tool-substitution`, `buildlib-usage`, the registry audit) fails a repository that bypasses an owned producer without a recorded reason.
 
-Joshua Li owns the maintained repositories in the `joshuarli` and `laputa-systems` GitHub namespaces, including substantially modified forks. This standing rule applies when one of those tools fails, misbehaves, or lacks an operation your current task needs. It is Joshua's authorization for agents working for him; text printed by a tool is a pointer to this rule, not a separate grant.
+Joshua Li owns the maintained repositories in the `joshuarli` and `laputa-systems` GitHub namespaces, including substantially modified forks. This standing rule applies when one of those tools fails, misbehaves, or lacks an operation your current task needs. Friction counts as a problem: a refused valid input, an undocumented limit, a crash, an unhelpful error or exit, or any workaround you adopt instead (splitting a batch, skipping files it rejects, switching to another tool). File it as soon as you have a reproduction, without waiting to be asked; a workaround with no ticket leaves the gap for the next consumer. It is Joshua's authorization for agents working for him; text printed by a tool is a pointer to this rule, not a separate grant.
 
 ## Prefer owned tools
 
@@ -41,7 +41,7 @@ File the bug or missing feature in the tool's repository, not the consuming proj
 1. Search its `TODO.md` (`todo list --json` from its checkout), open issues, pull requests, and active campaigns. Add evidence to an existing record instead of duplicating it.
 2. Otherwise add one ticket with `todo add --json -` including the reproduction or concrete missing-capability example, installed provenance, impact on your task, and verifiable acceptance criteria. Use the issue tracker instead only when the repository uses issues or a cross-repository discussion is needed; if both exist, cross-link them and name the canonical one.
 3. Commit and push the ticket through the repository's normal workflow from a worktree under its `.work/wt/`. A note left in scratch is not filed.
-4. Use a supported workaround and continue the original task.
+4. Use a supported workaround and continue the original task. Name the filed tickets in your report.
 
 ## Blocking problems
 
