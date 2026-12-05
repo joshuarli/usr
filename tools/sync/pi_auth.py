@@ -2,8 +2,10 @@
 
 The key is a runtime command, not a copied token: Pi runs
 `opencode auth export opencode` when it needs the credential, so sync never
-sees, stores or refreshes access tokens. Existing entries are preserved; an
-unreadable or non-object auth file is a conflict and is never rewritten.
+sees, stores or refreshes access tokens. Existing entries are preserved, except
+the entry sync seeded for the retired opencode2 launcher, which can no longer
+run; an unreadable or non-object auth file is a conflict and is never
+rewritten.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ ENTRY = {
     "type": "api_key",
     "key": "!opencode auth export opencode | jaq -r '.[] | select(.active) | .value.access'",
 }
+LEGACY_ENTRY = {**ENTRY, "key": ENTRY["key"].replace("!opencode ", "!opencode2 ", 1)}
 MAX_AUTH_BYTES = 1_000_000
 
 
@@ -51,6 +54,8 @@ def status(home: Path, env: dict[str, str]) -> Probe:
         data = _load(path)
     except (OSError, UnicodeError, ValueError) as exc:
         return Probe(False, f"unreadable Pi credential file: {exc}", True)
+    if data.get(PROVIDER) == LEGACY_ENTRY:
+        return Probe(False, "Pi credential file runs the retired opencode2 launcher")
     if PROVIDER in data:
         return Probe(True, "opencode-go provider configured")
     return Probe(False, "Pi credential file missing the opencode-go provider")
@@ -67,7 +72,7 @@ def apply(home: Path, env: dict[str, str]) -> None:
             data = _load(path)
         except (OSError, UnicodeError, ValueError) as exc:
             raise RuntimeError(f"refusing to rewrite unreadable Pi credential file: {exc}") from exc
-        if PROVIDER in data:
+        if PROVIDER in data and data[PROVIDER] != LEGACY_ENTRY:
             return
     agent.mkdir(parents=True, exist_ok=True)
     merged = {**data, PROVIDER: ENTRY}

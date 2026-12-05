@@ -50,6 +50,18 @@ class PiAuthTests(unittest.TestCase):
         pi_auth.apply(self.home, self.env)
         self.assertEqual(json.loads(self.auth_file().read_text())["opencode-go"], mine)
 
+    def test_entry_seeded_for_the_retired_opencode2_launcher_is_migrated(self):
+        self.agent.mkdir(parents=True)
+        legacy = {"type": "api_key", "key": "!opencode2 auth export opencode | jaq -r '.[] | select(.active) | .value.access'"}
+        devin = {"type": "oauth", "access": "x"}
+        self.auth_file().write_text(json.dumps({"opencode-go": legacy, "devin": devin}))
+        probe = pi_auth.status(self.home, self.env)
+        self.assertFalse(probe.current)
+        self.assertFalse(probe.conflict)
+        pi_auth.apply(self.home, self.env)
+        self.assertEqual(json.loads(self.auth_file().read_text()), {"opencode-go": pi_auth.ENTRY, "devin": devin})
+        self.assertTrue(pi_auth.status(self.home, self.env).current)
+
     def test_invalid_json_is_a_conflict_and_never_rewritten(self):
         self.agent.mkdir(parents=True)
         self.auth_file().write_text("{not json")
