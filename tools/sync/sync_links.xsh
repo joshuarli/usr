@@ -686,9 +686,10 @@ proc open_parent(root: FsRoot, target: Path, parent: Path, owner: Ledger) -> Res
   var updated = owner
   var relative: RelPath? = null
   if resolved != target {
+    let mode = 511 - 511.bit_and(fs.umask()?)
     for part in resolved.strip_prefix(target)?.components() {
       let next = rooted_name(relative, part.display())?
-      match root.mkdir(next) {
+      match root.mkdir(next, mode: mode) {
         Ok(_) => { updated = own(updated, "E", fp"{target}/{next}")? }
         Err(failure) => { return Err(failure) when failure.errno != 17 }
       }

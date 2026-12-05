@@ -397,6 +397,18 @@ class XshLinksIntegrationTests(SyncFixture):
             self.assertEqual(xsh.stdout, python.stdout)
         self.assertEqual((self.root / "home/.bashrc").read_text(), "custom")
 
+    def test_links_create_parent_directories_with_python_modes(self):
+        modes = []
+        for executor in ("python", "xsh"):
+            self.reset_home()
+            self.sync_with(executor, "links")
+            home = self.root / "home"
+            modes.append({str(path.relative_to(home)): path.stat().st_mode & 0o7777
+                          for path in sorted(home.rglob("*")) if path.is_dir() and not path.is_symlink()})
+        self.assertEqual(modes[1], modes[0])
+        self.assertTrue(modes[0])
+        self.assertFalse({name: mode for name, mode in modes[1].items() if mode & 0o022})
+
     def test_layers_matches_python(self):
         self.sync_with("xsh", "layers")
         (self.root / "dotfiles/linux/.bashrc").write_text("duplicate")
