@@ -73,6 +73,13 @@ proc download(url: Str) -> Bytes? {
   }
 }
 
+proc download_file(url: Str, dest: Path) -> Bool {
+  match sync_fetch.download(url, MAX_BODY, dest) {
+    Ok(_) => true
+    Err(_) => false
+  }
+}
+
 proc latest_tag(feed: Str, prefix: Str) -> Result[Str, Error] {
   let tags = sync_release.release_tags(feed, prefix, "")?
   Ok(if tags.len() > 0 { tags[0] } else { "" })
@@ -164,12 +171,11 @@ pure trim_slashes(name: Str) -> Str {
 }
 
 proc mirror_script(site: sync_locked.Site, tool: Str, artifact: Str, digest: Str, scratch: Path) -> Result[Path, Error] {
-  let body = if let found = download(f"{MIRROR_BASE}/{artifact}.tar.xz") { found } else {
+  let archive_path = fp"{scratch}/{artifact}.tar.xz"
+  if !download_file(f"{MIRROR_BASE}/{artifact}.tar.xz", archive_path) {
     return Err(sync_locked.skip(site, tool, "the mirror installer is unavailable"))
   }
-  return Err(sync_locked.skip(site, tool, "the mirror installer checksum mismatch")) when body.sha256().hex() != digest
-  let archive_path = fp"{scratch}/{artifact}.tar.xz"
-  archive_path.write(body)?
+  return Err(sync_locked.skip(site, tool, "the mirror installer checksum mismatch")) when hash.sha256(archive_path)?.hex() != digest
   let member = if let found = member_bytes(archive_path, "install.sh")? { found } else {
     return Err(sync_locked.skip(site, tool, "the mirror installer archive is missing install.sh"))
   }
@@ -284,14 +290,13 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     return Ok(sync_locked.Effect(claims: current_claims(site, "fx"), removed: [], changed: false))
   }
   sync_locked.fetching(site, f"Downloading fx {tag} ({target}) ...")
-  let body = if let found = download(f"{base}/{asset}") { found } else {
-    return Err(sync_locked.skip(site, "fx", f"{asset} download failed"))
-  }
-  return Err(sync_locked.skip(site, "fx", f"{asset} checksum mismatch")) when body.sha256().hex() != expected
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{asset}"
-  archive_path.write(body)?
+  if !download_file(f"{base}/{asset}", archive_path) {
+    return Err(sync_locked.skip(site, "fx", f"{asset} download failed"))
+  }
+  return Err(sync_locked.skip(site, "fx", f"{asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
   let names = archive_names(archive_path, false) ?? []
   if [name for name in names if name == "fx"].len() != 1 {
     return Err(sync_locked.skip(site, "fx", f"{asset} does not contain exactly one fx binary"))
@@ -458,13 +463,12 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   let temporary = env.get_or("TMPDIR", "")?
   let scratch = fs.tempdir_in(Path(if temporary == "" { "/tmp" } else { temporary }))?
   let image = fp"{scratch.host_path()?}/ghostty-custom.dmg"
-  let body = if let found = download(url) { found } else { return Err(sync_locked.skip(site, tool, "download failed")) }
+  if !download_file(url, image) { return Err(sync_locked.skip(site, tool, "download failed")) }
   let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
     return Err(sync_locked.skip(site, tool, "SHA256SUMS download failed"))
   }
   let expected = sync_release.sums_for(sums.utf8() ?? "", GHOSTTY_ASSET)
-  if expected.count_chars() != 64 or body.sha256().hex() != expected { return Err(sync_locked.skip(site, tool, "checksum mismatch")) }
-  image.write(body)?
+  if expected.count_chars() != 64 or hash.sha256(image)?.hex() != expected { return Err(sync_locked.skip(site, tool, "checksum mismatch")) }
   var claims = sync_locked.missing_dirs(apps)
   apps.mkdir(parents: true)?
   let holder = fs.tempdir_in(apps)?
@@ -801,11 +805,10 @@ proc build_desktop(site: sync_locked.Site, plan: Plan) -> Result[Unit, Error] {
   let staged = holder.host_path()?
   let archive_path = fp"{staged}/archive.tar.gz"
   sync_locked.fetching(site, f"Downloading agent-desktop {plan.tag} ({plan.asset}) ...")
-  let body = if let found = download(f"https://github.com/vercel-labs/agent-desktop/releases/download/{plan.tag}/{plan.asset}") { found } else {
+  if !download_file(f"https://github.com/vercel-labs/agent-desktop/releases/download/{plan.tag}/{plan.asset}", archive_path) {
     return Err(sync_locked.skip(site, tool, f"{plan.asset} download failed"))
   }
-  archive_path.write(body)?
-  return Err(sync_locked.skip(site, tool, f"{plan.asset} checksum mismatch")) when body.sha256().hex() != plan.expected
+  return Err(sync_locked.skip(site, tool, f"{plan.asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != plan.expected
   let members = archive_names(archive_path, false) ?? []
   let regular = archive_names(archive_path, true) ?? []
   if members.len() != 2 or regular.len() != 2 or "agent-desktop" not in members or DESKTOP_HELPER not in members {

@@ -184,6 +184,13 @@ proc fetch_body(url: Str) -> Bytes? {
   }
 }
 
+proc fetch_file(url: Str, dest: Path) -> Bool {
+  match sync_fetch.download(url, MAX_BODY, dest) {
+    Ok(_) => true
+    Err(_) => false
+  }
+}
+
 pure trim_slashes(name: Str) -> Str {
   var text = name
   while text.ends_with("/") {
@@ -202,10 +209,14 @@ proc archive_names(file: Path) -> Result[List[Str], Error] {
 }
 
 proc is_zip(file: Path) -> Bool {
-  match file.read_bytes() {
-    Ok(body) => (body.slice(0, 4).utf8() ?? "") == "PK\u{3}\u{4}"
-    Err(_) => false
+  let found: Result[Bool, Error] = try {
+    let scratch = fs.tempdir()?
+    defer { let _ = scratch.close() }
+    let prefix = fp"{scratch.host_path()?}/prefix"
+    let _ = bytes.copy_file(file, prefix, length: 4, create: true)?
+    prefix.read_bytes()?.starts_with(bytes.from_ints([80, 75, 3, 4])?)
   }
+  found ?? false
 }
 
 proc tar_member(file: Path, member: Str) -> Result[Bytes?, Error] {
@@ -257,12 +268,11 @@ proc leave_staged(prefix: Str, root: Path, staged: Path) -> Result[Unit, Error] 
 }
 
 proc mirror_script(site: sync_locked.Site, tool: Str, artifact: Str, expected: Str, scratch: Path) -> Result[Path, Error] {
-  let body = if let found = fetch_body(f"{MIRROR_BASE}/{artifact}.tar.xz") { found } else {
+  let archive_path = fp"{scratch}/{artifact}.tar.xz"
+  if !fetch_file(f"{MIRROR_BASE}/{artifact}.tar.xz", archive_path) {
     return Err(sync_locked.skip(site, tool, "the mirror installer is unavailable"))
   }
-  let archive_path = fp"{scratch}/{artifact}.tar.xz"
-  archive_path.write(body)?
-  return Err(sync_locked.skip(site, tool, "the mirror installer checksum mismatch")) when body.sha256().hex() != expected
+  return Err(sync_locked.skip(site, tool, "the mirror installer checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
   let member = if let found = tar_member(archive_path, "install.sh")? { found } else {
     return Err(sync_locked.skip(site, tool, "the mirror installer archive is missing install.sh"))
   }
@@ -358,14 +368,13 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   }
   var claims = sync_locked.missing_dirs(releases)
   releases.mkdir(parents: true)?
-  let body = if let found = fetch_body(url) { found } else {
-    return Err(sync_locked.skip(site, "codex", f"{asset} download failed"))
-  }
-  return Err(sync_locked.skip(site, "codex", f"{asset} checksum mismatch")) when body.sha256().hex() != digest
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let file = fp"{scratch.host_path()?}/{asset}"
-  file.write(body)?
+  if !fetch_file(url, file) {
+    return Err(sync_locked.skip(site, "codex", f"{asset} download failed"))
+  }
+  return Err(sync_locked.skip(site, "codex", f"{asset} checksum mismatch")) when hash.sha256(file)?.hex() != digest
   let names = match archive_names(file) {
     Ok(found) => found
     Err(_) => { return Err(sync_locked.skip(site, "codex", f"{asset} contains an invalid path")) }
@@ -521,16 +530,15 @@ proc install_devin(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
     }
   } else {
     sync_locked.fetching(site, f"Downloading devin {version} ...")
-    let body = if let found = fetch_body(manifest.url) { found } else {
-      return Err(sync_locked.skip(site, "devin", "release download failed"))
-    }
-    return Err(sync_locked.skip(site, "devin", "release checksum mismatch")) when body.sha256().hex() != manifest.sha256
-    claims = sync_locked.missing_dirs(versions)
-    versions.mkdir(parents: true)?
     let scratch = fs.tempdir()?
     defer { scratch.close()? }
     let file = fp"{scratch.host_path()?}/archive"
-    file.write(body)?
+    if !fetch_file(manifest.url, file) {
+      return Err(sync_locked.skip(site, "devin", "release download failed"))
+    }
+    return Err(sync_locked.skip(site, "devin", "release checksum mismatch")) when hash.sha256(file)?.hex() != manifest.sha256
+    claims = sync_locked.missing_dirs(versions)
+    versions.mkdir(parents: true)?
     let holder = fs.tempdir_in(versions)?
     let staged = holder.host_path()?
     if !extract_tree(file, staged)? or !is_file(fp"{staged}/bin/devin") {
@@ -708,16 +716,15 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
   var claims = sync_locked.missing_dirs(bin_dir)
   bin_dir.mkdir(parents: true)?
   sync_locked.fetching(site, "Downloading opencode ...")
-  let body = if let found = fetch_body(url) { found } else {
-    return Err(sync_locked.skip(site, "opencode", "download failed"))
-  }
-  return Err(sync_locked.skip(site, "opencode", "checksum mismatch")) when body.sha256().hex() != digest
-  let staged = fs.temp_sibling(binary)?
-  staged.write("", mode: 384)?
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let file = fp"{scratch.host_path()?}/{asset}"
-  file.write(body)?
+  if !fetch_file(url, file) {
+    return Err(sync_locked.skip(site, "opencode", "download failed"))
+  }
+  return Err(sync_locked.skip(site, "opencode", "checksum mismatch")) when hash.sha256(file)?.hex() != digest
+  let staged = fs.temp_sibling(binary)?
+  staged.write("", mode: 384)?
   let member = tar_member(file, "opencode")?
   let content = if let found = member { found } else { bytes.from_text("") }
   if content.len() == 0 {

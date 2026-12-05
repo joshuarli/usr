@@ -191,10 +191,10 @@ proc fetch_failure(failure: Error) -> Str {
   failure.message
 }
 
-proc download(url: Str) -> Bytes? {
-  match sync_fetch.get(url, UNBOUNDED) {
-    Ok(response) => response.body
-    Err(_) => null
+proc download(url: Str, dest: Path) -> Bool {
+  match sync_fetch.download(url, UNBOUNDED, dest) {
+    Ok(_) => true
+    Err(_) => false
   }
 }
 
@@ -346,16 +346,15 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     }
   } else {
     sync_locked.fetching(site, f"Downloading Node.js {version} ({target}) ...")
-    let body = if let found = download(url) { found } else {
-      return Err(sync_locked.skip(site, "nodejs", f"{asset} download failed"))
-    }
-    if body.sha256().hex() != digest {
-      return Err(sync_locked.skip(site, "nodejs", f"{asset} checksum mismatch"))
-    }
     let scratch = fs.tempdir()?
     defer { scratch.close()? }
     let archive_path = fp"{scratch.host_path()?}/{asset}"
-    archive_path.write(body)?
+    if !download(url, archive_path) {
+      return Err(sync_locked.skip(site, "nodejs", f"{asset} download failed"))
+    }
+    if hash.sha256(archive_path)?.hex() != digest {
+      return Err(sync_locked.skip(site, "nodejs", f"{asset} checksum mismatch"))
+    }
     match archive.extract(archive_path, staged, .Tar, compression: .Xz, collision: .Replace, links: .Contained, special: .Refuse) {
       Ok(_) => {}
       Err(_) => { return Err(sync_locked.skip(site, "nodejs", f"{asset} could not be extracted")) }
@@ -682,11 +681,10 @@ proc install_pnpm(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let archive_path = fp"{staged}/archive"
   sync_locked.fetching(site, f"Downloading pnpm {version} ({asset}) ...")
   let url = f"https://github.com/pnpm/pnpm/releases/download/{tag}/{asset}"
-  let body = if let found = download(url) { found } else {
+  if !download(url, archive_path) {
     return Err(sync_locked.skip(site, "pnpm", f"{asset} download failed"))
   }
-  archive_path.write(body)?
-  if body.sha256().hex() != expected {
+  if hash.sha256(archive_path)?.hex() != expected {
     return Err(sync_locked.skip(site, "pnpm", f"{asset} checksum mismatch"))
   }
   let unpacked = fp"{staged}/payload"
@@ -909,11 +907,10 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
   binary.parent().mkdir(parents: true)?
   sync_locked.fetching(site, f"Downloading agent-browser {tag} ({asset}) ...")
   let url = f"https://github.com/vercel-labs/agent-browser/releases/download/{tag}/{asset}"
-  let body = if let found = download(url) { found } else {
+  if !download(url, binary) {
     return Err(sync_locked.skip(site, "agent-browser", f"{asset} download failed"))
   }
-  binary.write(body)?
-  if body.sha256().hex() != expected {
+  if hash.sha256(binary)?.hex() != expected {
     return Err(sync_locked.skip(site, "agent-browser", f"{asset} checksum mismatch"))
   }
   binary.chmod(493)?
@@ -929,11 +926,10 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
     return Err(sync_locked.skip(site, "agent-browser", f"no trustworthy skill bundle for {tag}"))
   }
   let bundle = fp"{staged}/.skills.tgz"
-  let skills_body = if let found = download(npm_url) { found } else {
+  if !download(npm_url, bundle) {
     return Err(sync_locked.skip(site, "agent-browser", f"{tag} skill bundle download failed"))
   }
-  bundle.write(skills_body)?
-  if skills_body.sha512().base64() != expected_skills.base64() {
+  if hash.sha512(bundle)?.base64() != expected_skills.base64() {
     return Err(sync_locked.skip(site, "agent-browser", f"{tag} skill bundle checksum mismatch"))
   }
   if !skills_valid(site, bundle, staged)? {

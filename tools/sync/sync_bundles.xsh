@@ -129,8 +129,8 @@ proc fetch_archive(site: sync_locked.Site, tool: Str, tag: Str, repository: Str,
   let url = f"https://github.com/{repository}/releases/download/{tag}/" + name.replace("+", with: "%2B")
   sync_locked.fetching(site, f"Downloading {tool} {tag} ({triple}) ...")
   let file = fp"{scratch}/archive"
-  match sync_release.download_pinned(name, url, size, expected) {
-    Ok(body) => { file.write(body)? }
+  match sync_release.download_pinned(name, url, size, expected, file) {
+    Ok(_) => {}
     Err(failure) => { return Err(sync_locked.skip(site, tool, failure.message)) }
   }
   let names = match archive_names(file) {
@@ -672,8 +672,8 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let file = fp"{scratch.host_path()?}/archive"
-  match sync_fetch.get(url, UNLIMITED) {
-    Ok(response) => { file.write(response.body)? }
+  match sync_fetch.download(url, UNLIMITED, file) {
+    Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, tool, "download failed")) }
   }
   let sums = match sync_fetch.get(url + ".sha256", UNLIMITED) {

@@ -89,6 +89,13 @@ proc download(url: Str) -> Bytes? {
   }
 }
 
+proc download_file(url: Str, dest: Path) -> Bool {
+  match sync_fetch.download(url, MAX_BODY, dest) {
+    Ok(_) => true
+    Err(_) => false
+  }
+}
+
 proc latest_tag(feed: Str, prefix: Str) -> Result[Str, Error] {
   let tags = sync_release.release_tags(feed, prefix, "")?
   Ok(if tags.len() > 0 { tags[0] } else { "" })
@@ -130,6 +137,12 @@ proc stage(site: sync_locked.Site, name: Str, body: Bytes) -> Result[Path, Error
   Ok(staged)
 }
 
+proc stage_file(site: sync_locked.Site, name: Str, source: Path) -> Result[Path, Error] {
+  let staged = fs.temp_sibling(fp"{site.dest}/{name}")?
+  let _ = fs.copy_file(source, staged, reflink: "never", mode: 384, overwrite: true)?
+  Ok(staged)
+}
+
 proc install_binary(site: sync_locked.Site, name: Str, staged: Path, record: Str) -> Result[sync_locked.Effect, Error] {
   if site.platform == "darwin" {
     command(site, ["xattr", "-d", "com.apple.quarantine", staged.display()], false)?
@@ -154,7 +167,10 @@ proc install_raw_release(site: sync_locked.Site, prog: Str, install_name: Str, o
     return Ok(sync_locked.Effect(claims: current_claims(site, install_name), removed: [], changed: false))
   }
   sync_locked.fetching(site, f"Downloading {asset} ...")
-  let body = if let found = download(url) { found } else {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let binary = fp"{scratch.host_path()?}/{asset}"
+  if !download_file(url, binary) {
     return Err(sync_locked.skip(site, prog, f"{asset} is not available in {tag}"))
   }
   let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
@@ -162,8 +178,8 @@ proc install_raw_release(site: sync_locked.Site, prog: Str, install_name: Str, o
   }
   let expected = sync_release.sums_for(sums.utf8() ?? "", asset)
   return Err(sync_locked.skip(site, prog, f"{asset} is not listed in SHA256SUMS")) when expected.count_chars() != 64
-  return Err(sync_locked.skip(site, prog, f"{asset} checksum mismatch")) when body.sha256().hex() != expected
-  install_binary(site, install_name, stage(site, install_name, body)?, record)
+  return Err(sync_locked.skip(site, prog, f"{asset} checksum mismatch")) when hash.sha256(binary)?.hex() != expected
+  install_binary(site, install_name, stage_file(site, install_name, binary)?, record)
 }
 
 proc owner_of(prog: Str) -> Str {
@@ -219,13 +235,12 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
     return Ok(sync_locked.Effect(claims: current_claims(site, install_name), removed: [], changed: false))
   }
   sync_locked.fetching(site, f"Downloading {file} ...")
-  let body = if let found = download(f"https://github.com/{owner}/{repo}/releases/download/{tag}/{file}") { found } else {
-    return Err(sync_locked.skip(site, prog, f"{file} is not available in {tag}"))
-  }
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{file}"
-  archive_path.write(body)?
+  if !download_file(f"https://github.com/{owner}/{repo}/releases/download/{tag}/{file}", archive_path) {
+    return Err(sync_locked.skip(site, prog, f"{file} is not available in {tag}"))
+  }
   let member = if let found = member_bytes(archive_path, !file.ends_with(".tar.xz"), inner)? { found } else {
     return Err(sync_locked.skip(site, prog, f"{file} does not contain {inner}"))
   }
@@ -260,14 +275,13 @@ proc install_sha_prerelease(site: sync_locked.Site, tool: Str, repo: Str, instal
   }
   let expected = sync_release.sums_for(sums.utf8() ?? "", archive_asset)
   return Err(sync_locked.skip(site, tool, f"{archive_asset} is not listed in SHA256SUMS")) when expected.count_chars() != 64
-  let body = if let found = download(f"{base}/{archive_asset}") { found } else {
-    return Err(sync_locked.skip(site, tool, f"{archive_asset} download failed"))
-  }
-  return Err(sync_locked.skip(site, tool, "release checksum mismatch")) when body.sha256().hex() != expected
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{archive_asset}"
-  archive_path.write(body)?
+  if !download_file(f"{base}/{archive_asset}", archive_path) {
+    return Err(sync_locked.skip(site, tool, f"{archive_asset} download failed"))
+  }
+  return Err(sync_locked.skip(site, tool, "release checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
   let member = if let found = member_bytes(archive_path, !archive_asset.ends_with(".tar.xz"), asset)? { found } else {
     return Err(sync_locked.skip(site, tool, f"{archive_asset} does not contain {asset}"))
   }
@@ -295,14 +309,13 @@ proc install_cargo_llvm_cov(site: sync_locked.Site) -> Result[sync_locked.Effect
     return Ok(sync_locked.Effect(claims: current_claims(site, name), removed: [], changed: false))
   }
   sync_locked.fetching(site, f"Downloading {asset} ...")
-  let body = if let found = download(url) { found } else {
-    return Err(sync_locked.skip(site, name, f"{asset} download failed"))
-  }
-  return Err(sync_locked.skip(site, name, f"{asset} checksum mismatch")) when body.sha256().hex() != release[1]
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{asset}"
-  archive_path.write(body)?
+  if !download_file(url, archive_path) {
+    return Err(sync_locked.skip(site, name, f"{asset} download failed"))
+  }
+  return Err(sync_locked.skip(site, name, f"{asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != release[1]
   let member = if let found = member_bytes(archive_path, false, name)? { found } else {
     return Err(sync_locked.skip(site, name, f"{asset} does not contain {name}"))
   }
@@ -327,14 +340,13 @@ proc install_zzz(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   }
   let expected = sync_release.sums_for(sync_release.fetch_text(f"{base}/SHA256SUMS"), archive_asset)
   return Err(sync_locked.skip(site, "zzz", f"{archive_asset} is not listed in SHA256SUMS")) when expected.count_chars() != 64
-  let body = if let found = download(f"{base}/{archive_asset}") { found } else {
-    return Err(sync_locked.skip(site, "zzz", f"{archive_asset} download failed"))
-  }
-  return Err(sync_locked.skip(site, "zzz", "release checksum mismatch")) when body.sha256().hex() != expected
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{archive_asset}"
-  archive_path.write(body)?
+  if !download_file(f"{base}/{archive_asset}", archive_path) {
+    return Err(sync_locked.skip(site, "zzz", f"{archive_asset} download failed"))
+  }
+  return Err(sync_locked.skip(site, "zzz", "release checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
   let member = if let found = member_bytes(archive_path, !archive_asset.ends_with(".tar.xz"), asset)? { found } else {
     return Err(sync_locked.skip(site, "zzz", f"{archive_asset} does not contain {asset}"))
   }

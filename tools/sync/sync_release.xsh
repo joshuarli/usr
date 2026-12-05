@@ -124,26 +124,32 @@ export pure archive_paths_bad(names: List[Str]) -> Bool {
   [name for name in names if name.starts_with("/") or ".." in name.split("/")].len() > 0
 }
 
-## Download one pinned asset, refusing with Python's `download failed` text when the bytes do not match.
-export proc download_pinned(name: Str, url: Str, size: Int?, sha256: Str) -> Result[Bytes, Error] {
+## Stream one pinned asset into `dest`, refusing with Python's `download failed` text when the bytes do not match.
+export proc download_pinned(name: Str, url: Str, size: Int?, sha256: Str, dest: Path) -> Result[Unit, Error] {
   let limit = if let pinned = size { pinned + 1 } else { 4294967296 }
-  let reason = match sync_fetch.get(url, limit) {
-    Ok(response) => {
-      let body = response.body
+  let reason = match sync_fetch.download(url, limit, dest) {
+    Ok(_) => {
       if let pinned = size {
-        if body.len() > pinned {
+        let served = fs.stat(dest)?.size
+        if served > pinned {
           f"{name}: {url} served more than the pinned {pinned} bytes"
-        } else if body.len() != pinned {
-          f"{name}: {url} served {body.len()} bytes, pinned {pinned}"
-        } else if body.sha256().hex() != sha256 {
-          f"{name}: {url} served sha256 {body.sha256().hex()}, pinned {sha256}"
+        } else if served != pinned {
+          f"{name}: {url} served {served} bytes, pinned {pinned}"
         } else {
-          return Ok(body)
+          let digest = hash.sha256(dest)?.hex()
+          if digest != sha256 {
+            f"{name}: {url} served sha256 {digest}, pinned {sha256}"
+          } else {
+            return Ok()
+          }
         }
-      } else if body.sha256().hex() != sha256 {
-        f"{name}: {url} served sha256 {body.sha256().hex()}, pinned {sha256}"
       } else {
-        return Ok(body)
+        let digest = hash.sha256(dest)?.hex()
+        if digest != sha256 {
+          f"{name}: {url} served sha256 {digest}, pinned {sha256}"
+        } else {
+          return Ok()
+        }
       }
     }
     Err(failure) => f"{name}: {url}: {failure.message}"
