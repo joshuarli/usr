@@ -50,26 +50,33 @@ proc paint(site: Site, code: Str, text: Str) -> Str {
   if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }
 
-proc ok(site: Site, message: Str) {
+## Print a verbose success line.
+export proc ok(site: Site, message: Str) {
   if site.verbose {
     let line = paint(site, "32", f"✓ {message}")
     print $line
   }
 }
 
-proc current(site: Site, message: Str) {
-  if site.verbose {
-    let line = paint(site, "2", f"· {message}")
-    print $line
-  }
+## Print a verbose up-to-date line.
+export proc current(site: Site, message: Str) {
+  if site.verbose { note(site, message) }
 }
 
-proc warn(site: Site, message: Str) {
+## Print a dimmed informational line.
+export proc note(site: Site, message: Str) {
+  let line = paint(site, "2", f"· {message}")
+  print $line
+}
+
+## Print a warning to stderr.
+export proc warn(site: Site, message: Str) {
   let line = paint(site, "33", f"! {message}")
   eprint $line
 }
 
-proc skip(site: Site, tool: Str, reason: Str) -> Error {
+## Report a refused install and return its error.
+export proc skip(site: Site, tool: Str, reason: Str) -> Error {
   let line = paint(site, "31", f"✗ Skipping {tool}: {reason}")
   eprint $line
   InstallError.Skip(reason)
@@ -112,15 +119,18 @@ proc targets(activation: Activation, bindir: Path) -> Map[Str] {
   wants
 }
 
-proc lexists(location: Path) -> Bool {
+## Whether a path exists without following a final symlink.
+export proc lexists(location: Path) -> Bool {
   fs.stat(location, follow_symlinks: false) is Ok(_)
 }
 
-proc link_text(location: Path) -> Str {
+## A symlink's target text, or empty for anything else.
+export proc link_text(location: Path) -> Str {
   if location.is_symlink() ?? false { (location.readlink() ?? p"").display() } else { "" }
 }
 
-proc state_text(site: Site, name: Str) -> Str {
+## A tool's state record without trailing newlines, or empty when unreadable.
+export proc state_text(site: Site, name: Str) -> Str {
   var text = fp"{site.state}/{name}".read_text() ?? ""
   while text.ends_with("\n") {
     text = text[0..text.count_chars() - 1]
@@ -185,7 +195,8 @@ proc bins(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Resu
   }
 }
 
-proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
+## Replace a path with a symlink in one rename.
+export proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
   let stage = fs.tempdir_in(link.parent())?
   defer { stage.close()? }
   let staged = fp"{stage.host_path()?}/link"
@@ -193,17 +204,20 @@ proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
   staged.rename(to: link, overwrite: true)
 }
 
-proc write_state(site: Site, name: Str, value: Str) -> Result[sync_ownership.Owned, Error] {
+## Record a tool's selected release and claim the record.
+export proc write_state(site: Site, name: Str, value: Str) -> Result[sync_ownership.Owned, Error] {
   let location = fp"{site.state}/{name}"
   location.write_atomic(value + "\n")?
   Ok(sync_ownership.Owned(kind: "F", path: location))
 }
 
-pure owned(kind: Str, location: Path) -> sync_ownership.Owned {
+## A claim of one path.
+export pure owned(kind: Str, location: Path) -> sync_ownership.Owned {
   sync_ownership.Owned(kind: kind, path: location)
 }
 
-proc followed_file(location: Path) -> Bool {
+## Whether a path is a regular file after following symlinks.
+export proc followed_file(location: Path) -> Bool {
   match fs.stat(location, follow_symlinks: true) {
     Ok(stat) => stat.kind == "file"
     Err(_) => false
@@ -221,7 +235,8 @@ proc missing_dirs(location: Path) -> List[sync_ownership.Owned] {
   claims
 }
 
-const UNCHANGED = Effect(claims: [], removed: [], changed: false)
+## An install that changed nothing.
+export const UNCHANGED = Effect(claims: [], removed: [], changed: false)
 
 proc install_command(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
   let got = bins(site, activation, fetch)?
@@ -325,8 +340,10 @@ proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetc
   var removed: List[Path] = []
   let legacy = fp"{home}/releases"
   if (legacy.is_dir() ?? false) and !(legacy.is_symlink() ?? false) {
-    let _ = legacy.remove()
-    removed = removed.push(legacy)
+    match legacy.remove() {
+      Ok(_) => { removed = removed.push(legacy) }
+      Err(failure) => { warn(site, f"Warning: keeping {legacy}: {failure.message}") }
+    }
   }
   claims = claims.push(owned("D", payload(found.bindir)))
   claims = claims.push(write_state(site, activation.state, found.record)?)

@@ -527,14 +527,14 @@ class XshToolsIntegrationTests(SyncFixture):
         other = "x86_64-unknown-linux-musl" if "darwin" in self.triple else "aarch64-apple-darwin"
         document["tools"]["fd"]["assets"][other] = {"name": f"fd-{other}.tar.xz", "size": 1, "sha256": "0" * 64}
         self.lock.write_text(json.dumps(document))
-        for tolerate, status in (("", 1), ("tool:fd", 0)):
+        for tolerate, status, state in (("", 1, "failed"), ("tool:fd", 0, "tolerated")):
             self.env["SYNC_TOLERATE"] = self.xsh_env["SYNC_TOLERATE"] = tolerate
             python = self.report("python", "fd", "gluon", status=status)
             self.reset_home()
             self.assertEqual(self.report("xsh", "fd", "gluon", status=status), python)
             self.reset_home()
-        self.assertEqual([task["state"] for task in python], ["tolerated", "applied"])
-        self.assertIn("tools.lock.json has no fd asset", python[0]["detail"])
+            self.assertEqual([task["state"] for task in python], [state, "applied"])
+            self.assertIn("tools.lock.json has no fd asset", python[0]["detail"])
 
     def test_disabled_and_unported_tools_fail_without_python(self):
         switches = json.loads((self.root / "harnesses.json").read_text())
