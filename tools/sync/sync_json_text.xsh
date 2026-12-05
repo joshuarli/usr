@@ -1,6 +1,6 @@
 ##! Edit JSON documents in key order and render them as Python's `json.dumps(indent=2)` does, which XSH's sorted maps cannot.
 
-## One lexical JSON token: punctuation, a decoded string (`str`), raw number text (`num`), or `true`, `false` and `null` (`lit`).
+## One lexical JSON token: punctuation, a decoded string (`str`), raw number text (`num`), or `true`, `false`, `null` and Python's `NaN`, `Infinity` and `-Infinity` (`lit`).
 export type Token = {kind: Str, text: Str}
 
 ## One object member: its key, the index of its key token, and its value's token range.
@@ -11,6 +11,8 @@ export error JsonTextError = Invalid
 
 const PUNCTUATION = ["{", "}", "[", "]", ":", ","]
 const HEX = "0123456789abcdef"
+
+const LITERALS = ["true", "false", "null", "NaN", "Infinity", "-Infinity"]
 
 proc invalid(detail: Str) -> Error {
   JsonTextError.Invalid(f"invalid JSON: {detail}")
@@ -63,7 +65,7 @@ proc validate(found: List[Token]) -> Result[Bool, Error] {
       } else if kind == "[" {
         stack = stack.push("[")
         expect = "value_or_end"
-      } else if kind == "str" or (kind == "lit" and token.text in ["true", "false", "null"]) or (kind == "num" and number.matches(token.text)) {
+      } else if kind == "str" or (kind == "lit" and token.text in LITERALS) or (kind == "num" and number.matches(token.text)) {
         expect = if stack.len() == 0 { "done" } else { "comma_or_end" }
       } else {
         return Err(invalid(f"unexpected token {token.text}"))
@@ -112,7 +114,7 @@ proc token(raw: Str, plain: Regex) -> Result[Token, Error] {
     }
     return Ok(Token(kind: "str", text: decoded.require(Str)?))
   }
-  Ok(Token(kind: if raw in ["true", "false", "null"] { "lit" } else { "num" }, text: raw))
+  Ok(Token(kind: if raw in LITERALS { "lit" } else { "num" }, text: raw))
 }
 
 ## Tokenize and validate a JSON document as Python's parser reads it: integers of any size, and a repeated key keeps its first position and last value.
@@ -339,4 +341,183 @@ export proc render(found: List[Token], ascii: Bool) -> Result[Str, Error] {
     index += 1
   }
   Ok(out)
+}
+
+pure is_digit(char: Str) -> Bool {
+  char in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+}
+
+pure hex_value(char: Str) -> Int {
+  let digits = "0123456789abcdef".split("")
+  var found = -1
+  var index = 0
+  for digit in digits {
+    if digit == char.lower() { found = index }
+    index += 1
+  }
+  found
+}
+
+proc is_control(char: Str) -> Bool {
+  (bytes.from_text(char).byte_at(0) ?? 255) < 32
+}
+
+proc json_failure(chars: List[Str], message: Str, at: Int) -> Error {
+  var line = 1
+  var last = -1
+  var index = 0
+  while index < at {
+    if chars[index] == "\n" {
+      line += 1
+      last = index
+    }
+    index += 1
+  }
+  let column = if line > 1 { at - last } else { at + 1 }
+  JsonTextError.Invalid(f"{message}: line {line} column {column} (char {at})")
+}
+
+pure skip_space(chars: List[Str], start: Int) -> Int {
+  var index = start
+  while index < chars.len() and chars[index] in [" ", "\t", "\n", "\r"] { index += 1 }
+  index
+}
+
+pure word_at(chars: List[Str], at: Int, word: Str) -> Bool {
+  let letters = word.split("")
+  return false when at + letters.len() > chars.len()
+  chars[at..at + letters.len()] == letters
+}
+
+proc scan_number(chars: List[Str], start: Int) -> Result[Int, Error] {
+  let size = chars.len()
+  var index = start
+  if chars[index] == "-" {
+    index += 1
+    return Err(json_failure(chars, "Expecting value", start)) when index >= size
+  }
+  if is_digit(chars[index]) and chars[index] != "0" {
+    index += 1
+    while index < size and is_digit(chars[index]) { index += 1 }
+  } else if chars[index] == "0" {
+    index += 1
+  } else {
+    return Err(json_failure(chars, "Expecting value", start))
+  }
+  if index + 1 < size and chars[index] == "." and is_digit(chars[index + 1]) {
+    index += 2
+    while index < size and is_digit(chars[index]) { index += 1 }
+  }
+  if index + 1 < size and chars[index] in ["e", "E"] {
+    let mark = index
+    index += 1
+    if index + 1 < size and chars[index] in ["-", "+"] { index += 1 }
+    while index < size and is_digit(chars[index]) { index += 1 }
+    if !is_digit(chars[index - 1]) { index = mark }
+  }
+  Ok(index)
+}
+
+proc scan_string(chars: List[Str], start: Int) -> Result[Int, Error] {
+  let size = chars.len()
+  let begin = start - 1
+  var index = start
+  while true {
+    var closed = false
+    while index < size {
+      let char = chars[index]
+      if char == "\"" or char == "\\" {
+        closed = true
+        break
+      }
+      return Err(json_failure(chars, "Invalid control character at", index)) when is_control(char)
+      index += 1
+    }
+    return Err(json_failure(chars, "Unterminated string starting at", begin)) when !closed
+    let next = index + 1
+    return Ok(next) when chars[index] == "\""
+    return Err(json_failure(chars, "Unterminated string starting at", begin)) when next == size
+    if chars[next] != "u" {
+      return Err(json_failure(chars, "Invalid \\escape", next - 1)) when chars[next] not in ["\"", "\\", "/", "b", "f", "n", "r", "t"]
+      index = next + 1
+      continue
+    }
+    let digits = next + 1
+    return Err(json_failure(chars, "Invalid \\uXXXX escape", next)) when digits + 4 >= size
+    var code = 0
+    for offset in range(4) {
+      let value = hex_value(chars[digits + offset])
+      return Err(json_failure(chars, "Invalid \\uXXXX escape", next)) when value < 0
+      code = code * 16 + value
+    }
+    index = digits + 4
+    if code >= 55296 and code < 56320 and index + 6 < size and chars[index] == "\\" and chars[index + 1] == "u" {
+      for offset in range(4) {
+        return Err(json_failure(chars, "Invalid \\uXXXX escape", index + 1)) when hex_value(chars[index + 2 + offset]) < 0
+      }
+      index += 6
+    }
+  }
+  Ok(index)
+}
+
+proc scan_object(chars: List[Str], start: Int) -> Result[Int, Error] {
+  let size = chars.len()
+  var index = skip_space(chars, start)
+  if index >= size or chars[index] != "}" {
+    while true {
+      return Err(json_failure(chars, "Expecting property name enclosed in double quotes", index)) when index >= size or chars[index] != "\""
+      index = skip_space(chars, scan_string(chars, index + 1)?)
+      return Err(json_failure(chars, "Expecting ':' delimiter", index)) when index >= size or chars[index] != ":"
+      index = skip_space(chars, index + 1)
+      index = skip_space(chars, scan_value(chars, index)?)
+      break when index < size and chars[index] == "}"
+      return Err(json_failure(chars, "Expecting ',' delimiter", index)) when index >= size or chars[index] != ","
+      let comma = index
+      index = skip_space(chars, index + 1)
+      return Err(json_failure(chars, "Illegal trailing comma before end of object", comma)) when index < size and chars[index] == "}"
+    }
+  }
+  Ok(index + 1)
+}
+
+proc scan_array(chars: List[Str], start: Int) -> Result[Int, Error] {
+  let size = chars.len()
+  var index = skip_space(chars, start)
+  if index >= size or chars[index] != "]" {
+    while true {
+      index = skip_space(chars, scan_value(chars, index)?)
+      break when index < size and chars[index] == "]"
+      return Err(json_failure(chars, "Expecting ',' delimiter", index)) when index >= size or chars[index] != ","
+      let comma = index
+      index = skip_space(chars, index + 1)
+      return Err(json_failure(chars, "Illegal trailing comma before end of array", comma)) when index < size and chars[index] == "]"
+    }
+  }
+  Ok(index + 1)
+}
+
+proc scan_value(chars: List[Str], at: Int) -> Result[Int, Error] {
+  return Err(json_failure(chars, "Expecting value", at)) when at >= chars.len()
+  let char = chars[at]
+  return scan_string(chars, at + 1) when char == "\""
+  return scan_object(chars, at + 1) when char == "{"
+  return scan_array(chars, at + 1) when char == "["
+  for word in ["null", "true", "false", "NaN", "Infinity", "-Infinity"] {
+    return Ok(at + word.count_chars()) when word_at(chars, at, word)
+  }
+  scan_number(chars, at)
+}
+
+## The message Python's `json.loads` raises for a document, or null when Python accepts it.
+export proc python_error(text: Str) -> Str? {
+  return "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)" when text.starts_with("\u{feff}")
+  let chars = text.split("")
+  match scan_value(chars, skip_space(chars, 0)) {
+    Err(failure) => failure.message
+    Ok(end) => {
+      let after = skip_space(chars, end)
+      if after == chars.len() { null } else { json_failure(chars, "Extra data", after).message }
+    }
+  }
 }

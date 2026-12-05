@@ -19,6 +19,7 @@ SAMPLES = (
     '  {\n"spaced" :\t[ 1 , 2 ]  }\n',
     '{"dup": 1, "x": 2, "dup": 3}',
     '[1, {"a": [{}]}, "s"]',
+    '{"special": [NaN, Infinity, -Infinity]}',
 )
 
 
