@@ -53,7 +53,9 @@ labeled as claims, and no workspace check is implied.
 
 Events are in source order and carry only fields the source actually records:
 `role`, `kind` (`message`, `tool_call`, `tool_result`, `summary`, `system`),
-`text`, `timestamp`, `tool`, `call_id`, `status`, and `truncated`. Text is capped
+`text`, `timestamp`, `tool`, `call_id`, `status`, `origin`, and `truncated`.
+`origin` is `script` for a call that a Claude Code Mode `REPL` script made rather
+than the model; the handoff draft labels those calls. Text is capped
 at 20,000 characters and tool input at 4,000; a cap sets `truncated`.
 
 `extent` states what was read: JSONL byte, line, record, and malformed-line

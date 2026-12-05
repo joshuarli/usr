@@ -99,7 +99,7 @@ def event(role: str, kind: str, text: str = "", **fields: object) -> dict[str, A
         value["text"] = body
     if truncated:
         value["truncated"] = True
-    for key in ("timestamp", "tool", "call_id", "parent_id", "agent_id", "status"):
+    for key in ("timestamp", "tool", "call_id", "parent_id", "agent_id", "status", "origin"):
         item = fields.get(key)
         if isinstance(item, str) and item:
             value[key] = item
@@ -211,6 +211,8 @@ def claude_events(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         if not isinstance(message, Mapping):
             continue
         role = message.get("role") if isinstance(message.get("role"), str) else kind
+        # Claude Code Mode records each call a REPL script makes as a virtual message pair.
+        origin = "script" if record.get("isVirtual") is True else None
         content = message.get("content")
         if isinstance(content, str):
             events.append(event(role, "message", content, timestamp=timestamp))
@@ -227,11 +229,12 @@ def claude_events(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
                 name = block.get("name") if isinstance(block.get("name"), str) else "unknown"
                 call_id = block.get("id") if isinstance(block.get("id"), str) else None
                 events.append(event(role, "tool_call", tool_value(block.get("input")), timestamp=timestamp,
-                                    tool=name, call_id=call_id))
+                                    tool=name, call_id=call_id, origin=origin))
             elif block_type == "tool_result":
                 call_id = block.get("tool_use_id") if isinstance(block.get("tool_use_id"), str) else None
                 events.append(event("tool", "tool_result", text_of(block.get("content")), timestamp=timestamp,
-                                    status=block.get("is_error") and "error" or "reported", call_id=call_id))
+                                    status=block.get("is_error") and "error" or "reported", call_id=call_id,
+                                    origin=origin))
     return events
 
 
@@ -691,11 +694,12 @@ def handoff(record: Mapping[str, Any]) -> str:
     if tools:
         lines += ["", "Source tool calls, in order:", ""]
         for item in tools:
-            lines.append(f"- `{item.get('tool', 'unknown')}`: " + excerpt(item.get("text", "")).replace("\n", "\n  "))
+            where = " (inside a script)" if item.get("origin") == "script" else ""
+            lines.append(f"- `{item.get('tool', 'unknown')}`{where}: " + excerpt(item.get("text", "")).replace("\n", "\n  "))
     if results:
         lines += ["", "Source tool results, in order:", ""]
         for item in results:
-            status = item.get("status", "reported")
+            status = item.get("status", "reported") + (" (inside a script)" if item.get("origin") == "script" else "")
             lines.append(f"- {status}: " + excerpt(item.get("text", "")).replace("\n", "\n  "))
     lines += ["", "## Verified progress", "",
               "No current-workspace check was run by this export. Verify the claims above with `git status`, the referenced files, and the relevant tests before continuing.",

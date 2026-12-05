@@ -75,6 +75,32 @@ class SessionTests(unittest.TestCase):
         child = self.inspect("claude", "agent-a1")
         self.assertEqual(child["lineage"], {"parent_id": "main1", "relation": "subagent", "agent_id": "a1"})
 
+    def test_claude_code_mode_inner_calls_are_marked_as_script_calls(self) -> None:
+        main = self.home / ".claude/projects/p/repl1.jsonl"
+        jsonl(main,
+              {"type": "assistant", "sessionId": "repl1", "cwd": "/repo", "timestamp": "t1",
+               "message": {"role": "assistant", "content": [
+                   {"type": "tool_use", "id": "toolu_outer", "name": "REPL", "input": {"code": "await $`ls`"}}]}},
+              {"type": "assistant", "sessionId": "repl1", "cwd": "/repo", "timestamp": "t2", "isVirtual": True,
+               "message": {"role": "assistant", "model": "<synthetic>", "content": [
+                   {"type": "tool_use", "id": "repl_inner", "name": "Bash", "input": {"command": "ls"}}]}},
+              {"type": "user", "sessionId": "repl1", "cwd": "/repo", "timestamp": "t3", "isVirtual": True,
+               "message": {"role": "user", "content": [
+                   {"type": "tool_result", "tool_use_id": "repl_inner", "content": "", "is_error": False}]}},
+              {"type": "user", "sessionId": "repl1", "cwd": "/repo", "timestamp": "t4",
+               "message": {"role": "user", "content": [
+                   {"type": "tool_result", "tool_use_id": "toolu_outer", "content": "a b", "is_error": False}]}})
+        events = self.inspect("claude", "repl1")["events"]
+        self.assertEqual([(event["kind"], event.get("tool"), event.get("origin")) for event in events],
+                         [("tool_call", "REPL", None), ("tool_call", "Bash", "script"),
+                          ("tool_result", None, "script"), ("tool_result", None, None)])
+        draft = self.run_tool("handoff", "claude", "repl1")
+        self.assertEqual(draft.returncode, 0, draft.stderr)
+        self.assertIn("- `REPL`: ", draft.stdout)
+        self.assertIn("- `Bash` (inside a script): ", draft.stdout)
+        self.assertIn("- reported (inside a script)", draft.stdout)
+        self.assertIn("- reported: a b", draft.stdout)
+
     def test_codex_records_tool_calls_and_extent(self) -> None:
         path = self.home / ".codex/sessions/2026/01/01/rollout-2026-01-01-codex1.jsonl"
         jsonl(path,
