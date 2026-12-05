@@ -77,6 +77,8 @@ class Interrupted(BaseException):
 
 
 def interrupt(signum: int, _frame: object) -> None:
+    for other in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(other, signal.SIG_IGN)
     raise Interrupted(signum)
 
 

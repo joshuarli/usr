@@ -94,14 +94,14 @@ python3 -I tools/code-mode/matrix.py   # Code Mode only; about 20 s
 - **Failing inner call:** it reads a missing file inside `try`/`catch`.
 
 The verdict, judged from the hook log, requires:
-- the turn ran as one outer `REPL` call;
+- the turn ran as exactly one outer `REPL` call;
 - every listed file was read;
-- the write followed every read, and the check followed the write;
+- `index.txt` was read before the files it lists, every read finished before the write started, and the write finished before the check started;
 - the sum is right;
-- all five edits landed;
-- the failed read reached the script as an error.
+- the five edits overlapped (every `PreToolUse` before the first `PostToolUse`), and all five landed;
+- the failed read reached the script as an error, both in the transcript's own tool result and in the reply.
 
-The run also reports whether the edits overlapped (every `PreToolUse` before the first `PostToolUse`). `test_matrix.py` checks that verdict offline against a mutant for each requirement.
+`test_matrix.py` checks that verdict offline against a mutant for each requirement.
 
 ## Recorded results
 

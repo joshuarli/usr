@@ -7,7 +7,8 @@ journey.py prepares, so it spends subscription usage. The scratch tree is remove
 ~/.claude/projects.
 
 Exit status: 0 passed, 1 failed, 2 usage, 3 gated (Code Mode did not start). SIGINT, SIGTERM or SIGHUP stops
-Claude, removes the scratch tree, and the run then dies by that signal.
+Claude, removes the scratch tree, and the run then dies by that signal. Further signals during that cleanup are
+ignored, so it always finishes: Claude gets SIGTERM, then SIGKILL after 5 s.
 """
 
 import importlib.util
@@ -74,51 +75,71 @@ def overlapped(hooks: Sequence[Mapping[str, Any]]) -> bool:
     return "PostToolUse" in events and events.index("PostToolUse") == SLOTS
 
 
+def script_errors(transcript: Sequence[Mapping[str, Any]], tool: str, suffix: str) -> list[bool]:
+    """is_error of each script call to `tool` on a path ending in `suffix`, from the transcript's own records."""
+    ids = {str(block.get("id")) for record in transcript if record.get("isVirtual") for block in journey.blocks(record)
+           if block.get("type") == "tool_use" and block.get("name") == tool
+           and str((block.get("input") or {}).get("file_path", "")).endswith(suffix)}
+    return [bool(block.get("is_error")) for record in transcript if record.get("isVirtual") for block in journey.blocks(record)
+            if block.get("type") == "tool_result" and str(block.get("tool_use_id")) in ids]
+
+
 def verdict(hooks: Sequence[Mapping[str, Any]], transcript: Sequence[Mapping[str, Any]], files: Mapping[str, str | None],
             workspace: str) -> list[str]:
     """Every way the run fails the matrix; empty when it passes."""
     problems: list[str] = []
-    inner = [hook for hook in hooks if str(hook.get("id", "")).startswith("repl_")]
-    pre = [hook for hook in inner if hook.get("event") == "PreToolUse"]
-    if any(hook.get("tool") == "REPL" for hook in inner) or not any(hook.get("tool") == "REPL" for hook in hooks):
-        problems.append("the turn did not run as one outer REPL call")
-    outer = [hook for hook in hooks if hook.get("tool") not in ("REPL", "Poll") and not str(hook.get("id", "")).startswith("repl_")]
-    if outer:
-        problems.append(f"{len(outer)} tool calls ran outside a script")
-    reads = {str(hook.get("path", "")).removeprefix(workspace + "/") for hook in pre if hook.get("tool") == "Read"}
-    for path in NUMBERS:
-        if path not in reads:
-            problems.append(f"{path}, named only in index.txt, was not read")
-    position = {}
-    for index, hook in enumerate(pre):
-        key = (hook.get("tool"), str(hook.get("path") or hook.get("command") or "").removeprefix(workspace + "/"))
-        position.setdefault(key, index)
-    write, check = position.get(("Write", "result.txt")), position.get(("Bash", "sh check.sh"))
-    if write is None or check is None:
+
+    def target(hook: Mapping[str, Any]) -> str:
+        return str(hook.get("path") or hook.get("command") or "").removeprefix(workspace + "/")
+
+    def first(event: str, tool: str, name: str) -> int | None:
+        return next((i for i, hook in enumerate(hooks) if hook.get("event") == event and hook.get("tool") == tool
+                     and str(hook.get("id", "")).startswith("repl_") and target(hook) == name), None)
+
+    outer = [hook for hook in hooks if not str(hook.get("id", "")).startswith("repl_") and hook.get("event") == "PreToolUse"]
+    if [hook.get("tool") for hook in outer if hook.get("tool") != "Poll"] != ["REPL"]:
+        problems.append("the turn did not run as exactly one outer REPL call")
+    if any(hook.get("tool") == "REPL" and str(hook.get("id", "")).startswith("repl_") for hook in hooks):
+        problems.append("a script started another REPL call")
+    for path in ("index.txt", *NUMBERS):
+        if first("PreToolUse", "Read", path) is None:
+            problems.append(f"{path} was not read" + (", though index.txt names it" if path != "index.txt" else ""))
+    index_done = first("PostToolUse", "Read", "index.txt")
+    write_start, write_done = first("PreToolUse", "Write", "result.txt"), first("PostToolUse", "Write", "result.txt")
+    check_start = first("PreToolUse", "Bash", "sh check.sh")
+    if write_start is None or write_done is None or check_start is None:
         problems.append("the dependent write and check did not both run")
-    elif check < write:
-        problems.append("check.sh started before result.txt was written")
-    elif any(position.get(("Read", path), write) > write for path in NUMBERS):
-        problems.append("result.txt was written before every input was read")
+    else:
+        if check_start < write_done:
+            problems.append("check.sh started before the write of result.txt finished")
+        reads_done = [first("PostToolUse", "Read", path) for path in NUMBERS]
+        if any(done is None or done > write_start for done in reads_done):
+            problems.append("result.txt was written before every input was read")
+    if index_done is not None and any(start is not None and start < index_done for start in (first("PreToolUse", "Read", path) for path in NUMBERS)):
+        problems.append("a listed file was read before index.txt was")
     if files.get("result.txt") != str(sum(NUMBERS.values())):
         problems.append(f"result.txt holds {files.get('result.txt')!r}, not the sum")
-    edits = [hook for hook in pre if hook.get("tool") == "Edit" and str(hook.get("path", "")).endswith("slots.txt")]
+    edits = [hook for hook in hooks if hook.get("tool") == "Edit" and target(hook) == "slots.txt" and hook.get("event") == "PreToolUse"]
     if len(edits) != SLOTS:
         problems.append(f"expected {SLOTS} edit calls on slots.txt, saw {len(edits)}")
-    expected = "".join(f"slot{i}=done\n" for i in range(SLOTS))
-    if files.get("slots.txt") != expected:
+    elif not overlapped(hooks):
+        problems.append("the slots.txt edits ran one at a time, so the concurrent case was not exercised")
+    if files.get("slots.txt") != "".join(f"slot{i}=done\n" for i in range(SLOTS)):
         problems.append("a concurrent edit to slots.txt was lost or duplicated")
     reply = answer(transcript)
     if reply is None:
         problems.append(f"no {MARKER} reply with a JSON object")
-    else:
-        if reply.get("check_exit") != 0 or "sum-ok" not in str(reply.get("check_output")):
-            problems.append("the script did not see check.sh pass")
-        if not reply.get("missing_error"):
-            problems.append("the failing read did not reach the script as an error")
-    if not any(hook.get("tool") == "Read" and str(hook.get("path", "")).endswith("missing.txt") for hook in pre):
+    elif type(reply.get("check_exit")) is not int or reply.get("check_exit") != 0 or "sum-ok" not in str(reply.get("check_output")):
+        problems.append("the script did not see check.sh pass")
+    if first("PreToolUse", "Read", "missing.txt") is None:
         problems.append("the failing read never ran")
+    if script_errors(transcript, "Read", "missing.txt") != [True] or not (reply or {}).get("missing_error"):
+        problems.append("the failing read did not reach the script as an error")
     return problems
+
+
+class Gated(Exception):
+    """An environment or owner gate stopped the run before any verdict."""
 
 
 def run(root: Path) -> tuple[list[str], list[dict[str, Any]], list[dict[str, Any]], dict[str, str | None]]:
@@ -129,7 +150,7 @@ def run(root: Path) -> tuple[list[str], list[dict[str, Any]], list[dict[str, Any
     try:
         state = session.admit()
         if state != "on":
-            return [f"gate: Code Mode did not start ({state})"], [], [], {}
+            raise Gated(f"Code Mode did not start ({state})")
         session.send(PROMPT)
 
         def done() -> bool:
@@ -147,33 +168,42 @@ def run(root: Path) -> tuple[list[str], list[dict[str, Any]], list[dict[str, Any
 
 
 def main(argv: list[str]) -> int:
+    if argv == ["--help"]:
+        print(__doc__)
+        return 0
     if argv:
-        print("usage: matrix.py", file=sys.stderr)
+        print("usage: matrix.py [--help]", file=sys.stderr)
         return 2
     if not os.access(Path.home() / ".local/lib/harness-shims/claude", os.X_OK):
         print(json.dumps({"gate": "~/.local/lib/harness-shims/claude is not installed"}))
         return 3
-    scratch = ROOT / ".work/tmp"
-    scratch.mkdir(parents=True, exist_ok=True)
-    root = Path(tempfile.mkdtemp(prefix="code-mode-matrix-", dir=scratch))
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, journey.interrupt)
+    root: Path | None = None
     try:
-        problems, hooks, transcript, files = run(root)
-        if problems and problems[0].startswith("gate: "):
-            print(json.dumps({"gate": problems[0].removeprefix("gate: ")}))
+        scratch = ROOT / ".work/tmp"
+        scratch.mkdir(parents=True, exist_ok=True)
+        root = Path(tempfile.mkdtemp(prefix="code-mode-matrix-", dir=scratch))
+        try:
+            problems, hooks, transcript, files = run(root)
+        except Gated as gate:
+            print(json.dumps({"gate": str(gate)}))
             return 3
         print(json.dumps({"ok": not problems, "problems": problems, "files": files, "reply": answer(transcript), "edits_overlapped": overlapped(hooks),
                           "transcripts": sorted(str(p) for p in journey.transcripts(root / "ws"))}, indent=2))
         return 0 if not problems else 1
     except journey.Interrupted as stop:
-        shutil.rmtree(root, ignore_errors=True)
-        print(f"matrix.py: interrupted by {signal.Signals(stop.signum).name}; stopped Claude and removed {root}", file=sys.stderr)
+        if root is not None:
+            shutil.rmtree(root, ignore_errors=True)
+        left = f"; could not remove {root}" if root is not None and root.exists() else ""
+        print(f"matrix.py: interrupted by {signal.Signals(stop.signum).name}; stopped Claude and removed the scratch tree{left}",
+              file=sys.stderr)
         signal.signal(stop.signum, signal.SIG_DFL)
         os.kill(os.getpid(), stop.signum)
         raise SystemExit(128 + stop.signum) from None
     finally:
-        shutil.rmtree(root, ignore_errors=True)
+        if root is not None:
+            shutil.rmtree(root, ignore_errors=True)
 
 
 if __name__ == "__main__":
