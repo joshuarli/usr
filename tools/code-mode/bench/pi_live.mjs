@@ -106,7 +106,7 @@ async function liveSession(pi, root, source, runtimeKey, { workload, arm, rep },
   const tree = readTree(cwd);
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   rmSync(credentials, { recursive: true, force: true, maxRetries: 5 });
-  const reasons = evaluate(workload, { tree, answerText, ops: operations.ops, errors: operations.errors });
+  const reasons = evaluate(workload, { tree, answerText, ops: operations.ops, errors: operations.errors }, { live: true });
   const fatal = timedOut ? undefined : (error ?? providerError);
   return { workload: workload.id, arm, rep, pass: !fatal && !timedOut && reasons.length === 0, reasons, error, providerError, timedOut, fatal: fatal !== undefined,
     requests, tokens: usage, toolResultBytes: bytes, underlyingOps: operations.total, outerCalls: operations.outer, elapsedMs };

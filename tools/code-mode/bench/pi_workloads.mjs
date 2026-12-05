@@ -232,15 +232,23 @@ export function expectedFor(workload) {
   return expectedAnswer(workload.id, snapshot());
 }
 
-export function evaluate(workload, observed) {
+const withoutEmptyAreas = answer => answer?.testFiles && typeof answer.testFiles === "object"
+  ? { ...answer, testFiles: Object.fromEntries(Object.entries(answer.testFiles).filter(([, count]) => count !== 0)) }
+  : answer;
+
+export function evaluate(workload, observed, { live = false } = {}) {
   const files = snapshot();
   const reasons = diffTree(expectedTree(workload.id, files), observed.tree).map(problem => "files: " + problem);
   const answer = parseAnswer(observed.answerText);
-  if (!isDeepStrictEqual(answer, expectedAnswer(workload.id, files))) {
+  if (!isDeepStrictEqual(withoutEmptyAreas(answer), expectedAnswer(workload.id, files))) {
     reasons.push("answer: expected " + JSON.stringify(expectedAnswer(workload.id, files)) + " got " + JSON.stringify(answer ?? null));
   }
-  for (const [tool, minimum] of Object.entries(workload.minOps)) {
-    if ((observed.ops[tool] ?? 0) < minimum) reasons.push("operations: " + tool + " ran " + (observed.ops[tool] ?? 0) + " times, expected at least " + minimum);
+  if (live) {
+    if (!Object.values(observed.ops).some(count => count > 0)) reasons.push("operations: no tool ran, so the answer was not derived");
+  } else {
+    for (const [tool, minimum] of Object.entries(workload.minOps)) {
+      if ((observed.ops[tool] ?? 0) < minimum) reasons.push("operations: " + tool + " ran " + (observed.ops[tool] ?? 0) + " times, expected at least " + minimum);
+    }
   }
   if (observed.errors > workload.allowedErrors) reasons.push("errors: " + observed.errors + " failed calls, allowed " + workload.allowedErrors);
   return reasons;

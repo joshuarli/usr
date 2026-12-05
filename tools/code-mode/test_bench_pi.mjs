@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ARMS, WORKLOADS, snapshot } from "./bench/pi_workloads.mjs";
+import { ARMS, WORKLOADS, evaluate, expectedFor, snapshot } from "./bench/pi_workloads.mjs";
 import { createHarness, installSignalCleanup, messageText, streamStep, toolMessages } from "./bench/pi_harness.mjs";
 import { scheduleFor } from "./bench/pi_stats.mjs";
 
@@ -350,6 +350,25 @@ try {
     assert.equal(hung.lines.filter(line => line.event === "session").length, 1);
     assert.deepEqual(benchScratch(), []);
     liveChecks.summaryOnSignal = true;
+  }
+  {
+    const files = snapshot();
+    const explore = workload("explore");
+    const expected = expectedFor(explore);
+    assert.ok(Object.keys(files).some(name => name.startsWith("src/handlers/")) && !("handlers" in expected.testFiles), "src/handlers exists without tests");
+    const withEmptyArea = { ...expected, testFiles: { ...expected.testFiles, handlers: 0 } };
+    assert.deepEqual(evaluate(explore, { tree: files, answerText: JSON.stringify(withEmptyArea), ops: { bash: 1 }, errors: 0 }), [],
+      "an area under src with no test files may be listed with 0");
+    const wrongCount = { ...expected, testFiles: { ...expected.testFiles, handlers: 1 } };
+    assert.equal(evaluate(explore, { tree: files, answerText: JSON.stringify(wrongCount), ops: { bash: 1 }, errors: 0 }).length, 1);
+    const control = workload("control");
+    const answerText = JSON.stringify(expectedFor(control));
+    assert.deepEqual(evaluate(control, { tree: files, answerText, ops: { bash: 1 }, errors: 0 }), ["operations: read ran 0 times, expected at least 1"],
+      "replay keeps each workload's per-tool minimum");
+    assert.deepEqual(evaluate(control, { tree: files, answerText, ops: { bash: 1 }, errors: 0 }, { live: true }), [],
+      "a live model may do the work with any tool");
+    assert.deepEqual(evaluate(control, { tree: files, answerText, ops: {}, errors: 0 }, { live: true }), ["operations: no tool ran, so the answer was not derived"],
+      "a live answer with no tool call is still rejected");
   }
   const leftovers = spawnSync("ps", ["-A", "-o", "command="], { encoding: "utf8" }).stdout.split("\n").filter(line => line.includes(scratch));
   assert.deepEqual(leftovers, [], "no child process survives the live checks");
