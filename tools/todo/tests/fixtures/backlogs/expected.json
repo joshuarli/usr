@@ -1,0 +1,492 @@
+{
+ "stuff.txt": [
+  {
+   "argv": [
+    "list",
+    "--json"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: STUF-148: line 53: field \"Fix with\" outside the field block\n"
+  },
+  {
+   "argv": [
+    "list",
+    "--priority",
+    "P1",
+    "--json"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: STUF-148: line 53: field \"Fix with\" outside the field block\n"
+  },
+  {
+   "argv": [
+    "check",
+    "--json"
+   ],
+   "exit": 1,
+   "stdout": "{\"ok\": false, \"errors\": [\"STUF-148: line 53: field \\\"Fix with\\\" outside the field block\"]}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "check"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: STUF-148: line 53: field \"Fix with\" outside the field block\n"
+  },
+  {
+   "argv": [
+    "fmt",
+    "--check"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: STUF-148: line 53: field \"Fix with\" outside the field block\n"
+  },
+  {
+   "argv": [
+    "show",
+    "STUF-75",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"STUF-75\",\n  \"priority\": \"P1\",\n  \"title\": \"Add integrity-verified S3 backup copies and isolated restore proof\",\n  \"area\": \"Native host durability\",\n  \"where\": \"deploy/native/store.openrc, deploy/replica-sync.sh, docs/native-host.md; the store's data and version directories are one recovery unit\",\n  \"problem\": \"Fenced backups and known off-host Mac copies are manually made. The native store unit installs log rotation but no recurring backup scheduler. There is no recurring independently verified S3 copy or restore freshness guarantee. Host or disk loss can lose writes after the latest independently verified off-host fence. The owner explicitly defers S3 backup implementation as P1.\",\n  \"recommendation\": \"Use existing fenced artifacts for protected recurring S3 copies, complete manifests, integrity checks, retention and freshness monitoring. Add a non-production full restore rehearsal measuring RPO/RTO. Keep store data and versions together, distinguish backup storage from the store backend, and resume scheduling and credential work when the owner resumes this P1.\",\n  \"fix_with\": \"durable-state\",\n  \"effort\": \"M\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "STUF-95",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"STUF-95\",\n  \"priority\": \"P3\",\n  \"title\": \"Qualify repomod performance comparisons and attribution\",\n  \"area\": \"repomod \\u00b7 benchmarks\",\n  \"where\": \"bench/deps_perf.py, bench/suite.py\",\n  \"problem\": \"The isolated preview workload verifies content and reports single-process resources, but has no reference comparison, regression gate, process-tree attribution, or isolated coverage of sync, snapshot and live status. Existing live workloads can access canonical checkouts and external services.\",\n  \"recommendation\": \"Add isolated representative workloads and process-tree attribution, then qualify interleaved comparisons and a regression gate on an appropriate host. Keep Full manual-only.\",\n  \"fix_with\": \"bench-pyramid\",\n  \"effort\": \"M\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "STUF-159",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"STUF-159\",\n  \"priority\": \"P3\",\n  \"title\": \"Mirror index 404s crates present upstream\",\n  \"area\": \"Cargo mirror coverage\",\n  \"where\": \"crates.17166969.xyz/current/crates-io sparse index; fleet consumers replacing crates-io\",\n  \"problem\": \"The mirror 404s index entries present upstream, so a consumer with [source.crates-io] replace-with = stuff cannot resolve ordinary dependencies. Reproduction (2026-12-04): https://crates.17166969.xyz/current/crates-io/3/c/clx returns 404 while https://index.crates.io/3/c/clx returns 200; same for us/ag/usage (ripgrep, at ri/pg/ripgrep, resolves), while se/rd/serde and to/ki/tokio are 200. Found benchmarking hk 1.56.1 (clx required) in the mr-boxington shootout lanes; worked around with direct crates-io. Likely the same root as the cargo publish 403 hold blocking the mirror backlog (435 crates unpublished); if the mirror is curated rather than complete by design, the replacement-source contract needs that documented because any uncached crate breaks resolution fleet-wide.\",\n  \"recommendation\": \"Publish the missing backlog once the publish-403 hold resolves, or document the curated-mirror contract and the supported fallback; acceptance: clx and usage return 200 from the mirror index.\",\n  \"fix_with\": \"durable-state\",\n  \"effort\": \"S\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "STUF-148",
+    "--json"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: <root>/TODO.md: STUF-148: line 53: field \"Fix with\" outside the field block\n"
+  },
+  {
+   "argv": [
+    "fmt"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: STUF-148: line 53: field \"Fix with\" outside the field block\n",
+   "file_sha256": "bdcdf5c7e0301f96b1653c7c281e6a6f8c16382c436696aa27d12a933ea3f1af"
+  },
+  {
+   "argv": [
+    "add",
+    "--json",
+    "-"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: STUF-148: line 53: field \"Fix with\" outside the field block\n",
+   "file_sha256": "bdcdf5c7e0301f96b1653c7c281e6a6f8c16382c436696aa27d12a933ea3f1af"
+  },
+  {
+   "argv": [
+    "edit",
+    "STUF-75",
+    "--json",
+    "-"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: STUF-148: line 53: field \"Fix with\" outside the field block\n",
+   "file_sha256": "bdcdf5c7e0301f96b1653c7c281e6a6f8c16382c436696aa27d12a933ea3f1af"
+  },
+  {
+   "argv": [
+    "close",
+    "STUF-159"
+   ],
+   "exit": 1,
+   "stdout": "",
+   "stderr": "todo: STUF-148: line 53: field \"Fix with\" outside the field block\n",
+   "file_sha256": "bdcdf5c7e0301f96b1653c7c281e6a6f8c16382c436696aa27d12a933ea3f1af"
+  }
+ ],
+ "usr.txt": [
+  {
+   "argv": [
+    "list",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"prefix\": \"USR\",\n  \"next\": 172,\n  \"tickets\": [\n    {\n      \"id\": \"USR-100\",\n      \"priority\": \"P2\",\n      \"title\": \"sync uninstall refuses to remove anything once managed trees have been used\",\n      \"area\": \"Sync \\u00b7 ownership and uninstall\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-101\",\n      \"priority\": \"P2\",\n      \"title\": \"Alpine wget-pipe bootstrap fails when USER_NAME is unset\",\n      \"area\": \"Alpine provisioner\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-105\",\n      \"priority\": \"P2\",\n      \"title\": \"A worker that leaves a background process stays running and cannot be cancelled\",\n      \"area\": \"pi-subagent-bridge \\u00b7 process lifecycle\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-114\",\n      \"priority\": \"P2\",\n      \"title\": \"Core tools install the newest prerelease with no pin, signature or hold\",\n      \"area\": \"Sync \\u00b7 installers and release trust\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-115\",\n      \"priority\": \"P2\",\n      \"title\": \"Changed-file check selection passes Python with lint only and omits five suites\",\n      \"area\": \"Tests \\u00b7 change-selected gate\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-116\",\n      \"priority\": \"P2\",\n      \"title\": \"Tracked sh shim overrides test fixtures' XDG directories with the host's\",\n      \"area\": \"Tests \\u00b7 host contamination\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-127\",\n      \"priority\": \"P2\",\n      \"title\": \"Live Codex bridge workers die silently on this Mac\",\n      \"area\": \"pi-subagent-bridge \\u00b7 test isolation\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-133\",\n      \"priority\": \"P2\",\n      \"title\": \"worktree-retire leaves a half-removed worktree when a delete fails\",\n      \"area\": \"Worktree lifecycle\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-136\",\n      \"priority\": \"P2\",\n      \"title\": \"setup-kache verifies under a stale default nightly, not the toolchain the target repo pins\",\n      \"area\": \"Dotfiles \\u00b7 setup-kache\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-137\",\n      \"priority\": \"P2\",\n      \"title\": \"Command Code's .commandcode/taste file blocks automatic provider fallback\",\n      \"area\": \"pi-subagent-bridge \\u00b7 fallback\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-155\",\n      \"priority\": \"P2\",\n      \"title\": \"aarch64 VM journey cannot log in on tty1 because QEMU sendkey input never arrives\",\n      \"area\": \"Alpine VM test\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-156\",\n      \"priority\": \"P2\",\n      \"title\": \"intercom and companion files fail the existing ty check\",\n      \"area\": \"Types \\u00b7 Intercom and sync\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-169\",\n      \"priority\": \"P2\",\n      \"title\": \"Only Claude consumes mail channel notifications\",\n      \"area\": \"agent-mail \\u00b7 harness delivery\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-170\",\n      \"priority\": \"P2\",\n      \"title\": \"sync never moves kache to a newer release\",\n      \"area\": \"Sync \\u00b7 kache task\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-75\",\n      \"priority\": \"P3\",\n      \"title\": \"clang plus mold host links intermittently segfault and leave truncated artifacts\",\n      \"area\": \"rust toolchain\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-87\",\n      \"priority\": \"P3\",\n      \"title\": \"FX ACP worker has no live-inference proof on the intended Go DeepSeek route\",\n      \"area\": \"Delegation\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-88\",\n      \"priority\": \"P3\",\n      \"title\": \"FX 0.0.17 built-in web_fetch cannot be prevented, giving read-only FX tiers public-URL egress\",\n      \"area\": \"Delegation\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-89\",\n      \"priority\": \"P3\",\n      \"title\": \"FX pin carries workarounds for three 0.0.17 upstream defects that need requalification on upgrade\",\n      \"area\": \"Delegation\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-102\",\n      \"priority\": \"P3\",\n      \"title\": \"Reusable Tailscale auth key leaks into argv and installer children\",\n      \"area\": \"Alpine provisioner \\u00b7 secrets\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-103\",\n      \"priority\": \"P3\",\n      \"title\": \"pinact template-injection check misses workflow_run fields and github-script\",\n      \"area\": \"pinact \\u00b7 security lint\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-104\",\n      \"priority\": \"P3\",\n      \"title\": \"Root setup.sh run drops GH_TOKEN and reports success without key upload\",\n      \"area\": \"Alpine provisioner \\u00b7 GitHub auth\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-106\",\n      \"priority\": \"P3\",\n      \"title\": \"An unacknowledged Pi steer freezes worker_status for the MCP server's life\",\n      \"area\": \"pi-subagent-bridge \\u00b7 steering\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-107\",\n      \"priority\": \"P3\",\n      \"title\": \"Bridge session lock can be stolen from a live holder and never recovers a dead one\",\n      \"area\": \"pi-subagent-bridge \\u00b7 locking\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-109\",\n      \"priority\": \"P3\",\n      \"title\": \"Pi runs record no process identity and only their starter can cancel them\",\n      \"area\": \"pi-subagent-bridge \\u00b7 Pi lifecycle\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-110\",\n      \"priority\": \"P3\",\n      \"title\": \"No test drives real Codex failure events through fallback classification\",\n      \"area\": \"pi-subagent-bridge \\u00b7 tests\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-111\",\n      \"priority\": \"P3\",\n      \"title\": \"Pre-existing owner end-to-end bridge test fails on this host at HEAD\",\n      \"area\": \"pi-subagent-bridge \\u00b7 owner protocol\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-117\",\n      \"priority\": \"P3\",\n      \"title\": \"make test and CI omit 29 registered checks, one red at HEAD\",\n      \"area\": \"Tests \\u00b7 tier shape\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-118\",\n      \"priority\": \"P3\",\n      \"title\": \"Suite runner stops at the first failure and records no per-check time\",\n      \"area\": \"Tests \\u00b7 cost and observability\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-119\",\n      \"priority\": \"P3\",\n      \"title\": \"The test suite is defined in three places that drift\",\n      \"area\": \"Tests \\u00b7 duplicated facts\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-120\",\n      \"priority\": \"P3\",\n      \"title\": \"Installed runtime generations accumulate with no retention\",\n      \"area\": \"Sync \\u00b7 operability\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-121\",\n      \"priority\": \"P3\",\n      \"title\": \"claude-or and claude-ds read one vault secret for two providers\",\n      \"area\": \"Dotfiles \\u00b7 provider launchers\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-122\",\n      \"priority\": \"P3\",\n      \"title\": \"ruff and ty run unpinned through uvx in lint and checks\",\n      \"area\": \"Build \\u00b7 lint dependencies\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-132\",\n      \"priority\": \"P3\",\n      \"title\": \"worktree-retire keeps lanes whose commits master carries as equal patches\",\n      \"area\": \"Worktree lifecycle\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-134\",\n      \"priority\": \"P3\",\n      \"title\": \"gpu-gate-ready counts an idle desktop's compositor as GPU contention\",\n      \"area\": \"Dotfiles \\u00b7 gpu-gate-ready\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-139\",\n      \"priority\": \"P3\",\n      \"title\": \"Triage first-party Python type diagnostics\",\n      \"area\": \"Types\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"USR-141\",\n      \"priority\": \"P3\",\n      \"title\": \"Verify su-exec privilege transition behavior\",\n      \"area\": \"Tests \\u00b7 privilege transitions\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-142\",\n      \"priority\": \"P3\",\n      \"title\": \"Verify tailnet policy operations in an isolated environment\",\n      \"area\": \"Tests \\u00b7 tailnet\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-143\",\n      \"priority\": \"P3\",\n      \"title\": \"Qualify external GitHub and download integrations\",\n      \"area\": \"Tests \\u00b7 external services\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-144\",\n      \"priority\": \"P3\",\n      \"title\": \"Qualify live provider and usage integrations\",\n      \"area\": \"Tests \\u00b7 providers\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"USR-149\",\n      \"priority\": \"P3\",\n      \"title\": \"standards hook is unverified against live Codex apply_patch events\",\n      \"area\": \"Agent setup\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-150\",\n      \"priority\": \"P3\",\n      \"title\": \"Install the owned ast-grep build on dev hosts\",\n      \"area\": \"sync \\u00b7 owned tools\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-153\",\n      \"priority\": \"P3\",\n      \"title\": \"Sync installer and integration suites fail on Alpine main\",\n      \"area\": \"Tests\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-154\",\n      \"priority\": \"P3\",\n      \"title\": \"Owned commands lack a standard terminal version response\",\n      \"area\": \"Owned-tool CLI\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-157\",\n      \"priority\": \"P3\",\n      \"title\": \"sync links fails on Muse lock files written into the dotfiles tree\",\n      \"area\": \"sync \\u00b7 links\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-162\",\n      \"priority\": \"P3\",\n      \"title\": \"sync hosts plan previews a behind host's old checkout as up to date\",\n      \"area\": \"sync\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-163\",\n      \"priority\": \"P3\",\n      \"title\": \"sync apply reports every tool task as applied even when its installer changed nothing\",\n      \"area\": \"sync\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-171\",\n      \"priority\": \"P3\",\n      \"title\": \"buildlib 0.10.0 release PR is unmerged and v0.10.0 is untagged\",\n      \"area\": \"Sync \\u00b7 buildlib integration\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-73\",\n      \"priority\": \"P4\",\n      \"title\": \"The refactor-web-ui skill has only been applied to agentctl\",\n      \"area\": \"Skills\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"USR-74\",\n      \"priority\": \"P4\",\n      \"title\": \"Designed UIs lack the required make preview and shared golden dataset\",\n      \"area\": \"Skills\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-90\",\n      \"priority\": \"P4\",\n      \"title\": \"Muse and Devin Pi routes have no FX-side replacement design\",\n      \"area\": \"Delegation\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"USR-91\",\n      \"priority\": \"P4\",\n      \"title\": \"FX worker budgets remain at experiment caps of 15 minutes and 20 steps\",\n      \"area\": \"Delegation\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-92\",\n      \"priority\": \"P4\",\n      \"title\": \"Retiring pi-build would still leave the pinned Pi runtime without a producer\",\n      \"area\": \"Sync\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-93\",\n      \"priority\": \"P4\",\n      \"title\": \"Pi-lane and FX workers lack the planned pinned research tools (pi-web-access MCP)\",\n      \"area\": \"Delegation\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"USR-112\",\n      \"priority\": \"P4\",\n      \"title\": \"Bridge fallback notices name OpenCode Go for Devin fallbacks\",\n      \"area\": \"pi-subagent-bridge \\u00b7 notices\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-113\",\n      \"priority\": \"P4\",\n      \"title\": \"Pi path still runs through an OpenCode-shaped port\",\n      \"area\": \"pi-subagent-bridge \\u00b7 maintainability\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"USR-123\",\n      \"priority\": \"P4\",\n      \"title\": \"make test silently skips the no-npm sync bridge case in a dev checkout\",\n      \"area\": \"Tests \\u00b7 verification\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-124\",\n      \"priority\": \"P4\",\n      \"title\": \"Doctor mislabels the bridge and its Codex check only greps the config\",\n      \"area\": \"Dotfiles \\u00b7 doctor and Codex config\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-125\",\n      \"priority\": \"P4\",\n      \"title\": \"check-parallel is a second full runner with different coverage\",\n      \"area\": \"Tests \\u00b7 tier shape\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-126\",\n      \"priority\": \"P4\",\n      \"title\": \"sync links --json mixes LINK lines into its JSON output\",\n      \"area\": \"Sync \\u00b7 CLI output\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"USR-140\",\n      \"priority\": \"P4\",\n      \"title\": \"Triage remaining dead-code scanner findings\",\n      \"area\": \"Maintainability\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"USR-146\",\n      \"priority\": \"P4\",\n      \"title\": \"Measure test coverage and repeatability\",\n      \"area\": \"Tests \\u00b7 assessment\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"USR-147\",\n      \"priority\": \"P4\",\n      \"title\": \"Verify macOS setup mutations on a disposable host\",\n      \"area\": \"Tests \\u00b7 macOS setup\",\n      \"effort\": \"M\"\n    }\n  ]\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "list",
+    "--priority",
+    "P1",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"prefix\": \"USR\",\n  \"next\": 172,\n  \"tickets\": []\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "check",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\"ok\": true, \"errors\": []}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "check"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "fmt",
+    "--check"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "USR-100",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"USR-100\",\n  \"priority\": \"P2\",\n  \"title\": \"sync uninstall refuses to remove anything once managed trees have been used\",\n  \"area\": \"Sync \\u00b7 ownership and uninstall\",\n  \"where\": \"tools/sync/uninstall.py:40; tools/sync/ownership.py:176; tools/sync/installer.py:3155, 3166, 1477, 3211, 3195; tools/sync/companions.py:197; tools/sync/main.py:375\",\n  \"problem\": \"Uninstall verifies every recorded path before removing any and aborts on one unverified or changed proof. Whole-directory (D) proofs hash entire trees that normal use rewrites: the managed Python writes __pycache__ into its release tree, companions-mcp writes archives and SHA256SUMS into the shared Pi cache without re-recording its proof, and records older than the proof file never get one. A read-only replay of uninstall's check on this Mac's live dl-owned reported 9 drifted and 106 unverified paths (Pi cache, Node.js and pnpm-npm roots, two python-build releases, ish, srv, stuff, opencode); a unit reproduction with merge_claims, capture_new and _uninstall_locked raised unverified or modified managed path for the Pi cache. sync doctor reports none of it.\",\n  \"recommendation\": \"Stop proving runtime-mutated trees by whole-tree hash: verify each release payload against its own manifest, or record caches as disposable. Give companions their own cache or re-record its proof. Add a doctor row counting paths uninstall would refuse, and a supported way to record proofs for existing records. Acceptance: an integration case that installs python3, runs it once, installs pi and companions, then uninstalls removes every managed path, and doctor reports drifted and unverified counts beforehand.\",\n  \"fix_with\": \"durable-state\",\n  \"effort\": \"M\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "USR-122",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"USR-122\",\n  \"priority\": \"P3\",\n  \"title\": \"ruff and ty run unpinned through uvx in lint and checks\",\n  \"area\": \"Build \\u00b7 lint dependencies\",\n  \"where\": \"lint:15; tools/sync/checks.py:109, 228, 229, 233; ty.toml\",\n  \"problem\": \"uvx resolves whatever ruff and ty version is cached or newest; ty is pre-1.0 and ty.toml enables many rules by name at error severity, so lint results can change or break on rule renames without a repository change and differ between hosts and CI.\",\n  \"recommendation\": \"Pin ruff and ty versions in one place that both ./lint and checks.py read. Acceptance: no unpinned uvx ruff or uvx ty invocation remains.\",\n  \"fix_with\": \"single-source-of-truth\",\n  \"effort\": \"S\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "USR-147",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"USR-147\",\n  \"priority\": \"P4\",\n  \"title\": \"Verify macOS setup mutations on a disposable host\",\n  \"area\": \"Tests \\u00b7 macOS setup\",\n  \"where\": \"host/macos/sync-test.py; host/macos/macos-test.py; host/macos/lean-test.py\",\n  \"problem\": \"Fixture tests mock preference writes and host commands, so actual macOS setup mutations and recovery are not established by them.\",\n  \"recommendation\": \"Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.\",\n  \"fix_with\": \"none\",\n  \"effort\": \"M\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "fmt"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": "",
+   "file_sha256": "c45a0646cb5099dc12f4671c692bccbc8749578209e063338102d758b15a1162"
+  },
+  {
+   "argv": [
+    "add",
+    "--json",
+    "-"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"id\": \"USR-172\",\n  \"priority\": \"P2\",\n  \"title\": \"Compatibility ticket\",\n  \"area\": \"Compatibility\",\n  \"where\": \"`a:1`\",\n  \"problem\": \"Broken\",\n  \"recommendation\": \"Fix it\",\n  \"fix_with\": \"none\",\n  \"effort\": \"S\"\n}\n",
+   "stderr": "",
+   "file_sha256": "ce45ac24e40ffaaa96fcd1b9a77f97c010b22bf57e2c1d531797a6ceea438dc1"
+  },
+  {
+   "argv": [
+    "edit",
+    "USR-100",
+    "--json",
+    "-"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"id\": \"USR-100\",\n  \"priority\": \"P2\",\n  \"title\": \"Changed title\",\n  \"area\": \"Sync \\u00b7 ownership and uninstall\",\n  \"where\": \"tools/sync/uninstall.py:40; tools/sync/ownership.py:176; tools/sync/installer.py:3155, 3166, 1477, 3211, 3195; tools/sync/companions.py:197; tools/sync/main.py:375\",\n  \"problem\": \"Uninstall verifies every recorded path before removing any and aborts on one unverified or changed proof. Whole-directory (D) proofs hash entire trees that normal use rewrites: the managed Python writes __pycache__ into its release tree, companions-mcp writes archives and SHA256SUMS into the shared Pi cache without re-recording its proof, and records older than the proof file never get one. A read-only replay of uninstall's check on this Mac's live dl-owned reported 9 drifted and 106 unverified paths (Pi cache, Node.js and pnpm-npm roots, two python-build releases, ish, srv, stuff, opencode); a unit reproduction with merge_claims, capture_new and _uninstall_locked raised unverified or modified managed path for the Pi cache. sync doctor reports none of it.\",\n  \"recommendation\": \"Stop proving runtime-mutated trees by whole-tree hash: verify each release payload against its own manifest, or record caches as disposable. Give companions their own cache or re-record its proof. Add a doctor row counting paths uninstall would refuse, and a supported way to record proofs for existing records. Acceptance: an integration case that installs python3, runs it once, installs pi and companions, then uninstalls removes every managed path, and doctor reports drifted and unverified counts beforehand.\",\n  \"fix_with\": \"durable-state\",\n  \"effort\": \"M\"\n}\n",
+   "stderr": "",
+   "file_sha256": "488025229e0c1962a6f6dcbf31418028d7f7e1b2dc22be2b59b2c87bededdc73"
+  },
+  {
+   "argv": [
+    "close",
+    "USR-147"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": "",
+   "file_sha256": "7eb2166c9b985abb42500592d456bc1d6d08557718af8d9ae5897bb6543ea9d8"
+  }
+ ],
+ "chromium-build.txt": [
+  {
+   "argv": [
+    "list",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"prefix\": \"CHB\",\n  \"next\": 39,\n  \"tickets\": [\n    {\n      \"id\": \"CHB-11\",\n      \"priority\": \"P1\",\n      \"title\": \"bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless\",\n      \"area\": \"Performance\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-21\",\n      \"priority\": \"P1\",\n      \"title\": \"Replace the Helium build with ungoogled Chromium for Wayland on arm64 and amd64\",\n      \"area\": \"Build\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-38\",\n      \"priority\": \"P1\",\n      \"title\": \"provide disk capacity for the macOS release runner\",\n      \"area\": \"Release\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"CHB-8\",\n      \"priority\": \"P2\",\n      \"title\": \"complete the Helium behavior acceptance matrix\",\n      \"area\": \"Tests\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-9\",\n      \"priority\": \"P2\",\n      \"title\": \"forward-port Helium's native adblock-rust experiment\",\n      \"area\": \"Build\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-16\",\n      \"priority\": \"P2\",\n      \"title\": \"make HarfRust Hydrogen's shaper, then remove HarfBuzz\",\n      \"area\": \"Build\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-18\",\n      \"priority\": \"P3\",\n      \"title\": \"qualify browser payload reductions against required appliance capabilities\",\n      \"area\": \"Build\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-20\",\n      \"priority\": \"P3\",\n      \"title\": \"native adblock refreshes its filter catalog from Helium's services at startup\",\n      \"area\": \"Helium\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"CHB-23\",\n      \"priority\": \"P3\",\n      \"title\": \"Share the helpers the build scripts copy (was DSLP-6)\",\n      \"area\": \"Build scripts \\u00b7 deduplication\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"CHB-24\",\n      \"priority\": \"P3\",\n      \"title\": \"Stop macos_backend.main rebinding module globals (was DSLP-7)\",\n      \"area\": \"macOS backend \\u00b7 types\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"CHB-25\",\n      \"priority\": \"P3\",\n      \"title\": \"Kill the whole process group when stream_command times out (was DSLP-8)\",\n      \"area\": \"macOS backend \\u00b7 lifecycle\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"CHB-26\",\n      \"priority\": \"P3\",\n      \"title\": \"Replace dict[str, Any] build documents with typed models (was DSLP-9)\",\n      \"area\": \"Build scripts \\u00b7 types\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-27\",\n      \"priority\": \"P3\",\n      \"title\": \"Test the macOS backend entry point and its exit codes (was DSLP-10)\",\n      \"area\": \"macOS backend \\u00b7 tests\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"CHB-28\",\n      \"priority\": \"P3\",\n      \"title\": \"Measure and test the Linux image scripts on a Linux host (was DSLP-11)\",\n      \"area\": \"Linux builder \\u00b7 tests\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-29\",\n      \"priority\": \"P3\",\n      \"title\": \"Add a mutation lane for the release-gating scripts (was DSLP-12)\",\n      \"area\": \"Release gates \\u00b7 tests\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"CHB-36\",\n      \"priority\": \"P3\",\n      \"title\": \"Test source lock digest resolution and download validation\",\n      \"area\": \"Source locks \\u00b7 tests\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"CHB-37\",\n      \"priority\": \"P3\",\n      \"title\": \"Hydrogen still builds and ships Crashpad, which the owner ruled out of scope\",\n      \"area\": \"Build\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"CHB-22\",\n      \"priority\": \"P4\",\n      \"title\": \"Hydrogen's allocator is unguarded and alternatives are unmeasured; keep PartitionAlloc unless a workload shows a large win\",\n      \"area\": \"Browser / Allocator\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"CHB-31\",\n      \"priority\": \"P4\",\n      \"title\": \"Share the Helium and Chromium adblock setup scripts or retire one (was DSLP-14)\",\n      \"area\": \"Adblock \\u00b7 deduplication\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"CHB-32\",\n      \"priority\": \"P4\",\n      \"title\": \"Lint the shell entrypoints (was DSLP-15)\",\n      \"area\": \"Build scripts \\u00b7 tooling\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"CHB-33\",\n      \"priority\": \"P4\",\n      \"title\": \"Read the Rust components list from the backend in the policy check (was DSLP-16)\",\n      \"area\": \"macOS release \\u00b7 configuration\",\n      \"effort\": \"S\"\n    },\n    {\n      \"id\": \"CHB-34\",\n      \"priority\": \"P4\",\n      \"title\": \"Needs owner \\u00b7 reconcile the no-linters rule with make lint (was DSLP-17)\",\n      \"area\": \"Needs owner \\u00b7 AGENTS.md rules\",\n      \"effort\": \"S\"\n    }\n  ]\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "list",
+    "--priority",
+    "P1",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"prefix\": \"CHB\",\n  \"next\": 39,\n  \"tickets\": [\n    {\n      \"id\": \"CHB-11\",\n      \"priority\": \"P1\",\n      \"title\": \"bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless\",\n      \"area\": \"Performance\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-21\",\n      \"priority\": \"P1\",\n      \"title\": \"Replace the Helium build with ungoogled Chromium for Wayland on arm64 and amd64\",\n      \"area\": \"Build\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"CHB-38\",\n      \"priority\": \"P1\",\n      \"title\": \"provide disk capacity for the macOS release runner\",\n      \"area\": \"Release\",\n      \"effort\": \"M\"\n    }\n  ]\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "check",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\"ok\": true, \"errors\": []}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "check"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "fmt",
+    "--check"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "CHB-11",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"CHB-11\",\n  \"priority\": \"P1\",\n  \"title\": \"bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless\",\n  \"area\": \"Performance\",\n  \"where\": \"`components/viz/common/frame_sinks/begin_frame_source.cc` (`BackToBackBeginFrameSource::DidFinishFrame`, `OnTimerTick`), `cc/scheduler/scheduler.cc` (frames skipped with `kRecoverLatency`), `config/patches/helium/`, `config/helium.patch-disposition.json`; consumer evidence in laputa-systems/bctl `tests/bench/results/2026-11-15-ui-begin-frame-flood/` and the switch list in bctl `guest/appliance/src/browser.rs`\",\n  \"problem\": \"bctl runs headless Helium with `--disable-frame-rate-limit`, which makes Viz use `BackToBackBeginFrameSource`. That source re-ticks as soon as every observer finishes a frame. During each navigation and click, the browser process's own `ui::Compositor` on Linux Aura/Ozone needs a main frame while an earlier frame awaits acknowledgement, so its cc scheduler drops every begin frame with `kRecoverLatency` and the next arrives at once. In five warm open-and-click cycles of the Speedometer news fixture, the browser main thread receives 10k\\u201328k `viz.mojom.CompositorFrameSinkClient` messages and 10k\\u201313k `DidNotProduceFrame` events, against about 200 messages for native macOS Chromium, which composites its UI through Cocoa. Renderer main-thread task time is at parity, yet guest news open and click are 39.4/22.0 ms against 22.4/12.6 ms for native Helium, on a two-vCPU VM where this spin competes with the renderer. Kiosk mode removes browser UI paints but not the flood, and no switch or feature bounds the source. That the flood causes the latency gap is unproven; it is consistent with warm news falling from 388.9 to 245.9 to 204.9 ms at one, two and four vCPUs.\",\n  \"recommendation\": \"Add a Helium patch that stops the back-to-back source spinning on an observer that did not produce a frame: either re-arm that observer only after its pending frame is acknowledged or new damage arrives, or apply a small minimum interval (for example 1 ms) between back-to-back ticks. Keep screenshot and input latency unthrottled, since bctl adopted the unbounded source for those. Build an archive, then A/B it in bctl with `tests/bench/kernel_experiment.py` on warm news open/click and VM CPU, and confirm with a trace that the browser-main `CompositorFrameSinkClient` count drops to native scale.\",\n  \"fix_with\": \"make-it-fast\",\n  \"effort\": \"L\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "CHB-26",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"CHB-26\",\n  \"priority\": \"P3\",\n  \"title\": \"Replace dict[str, Any] build documents with typed models (was DSLP-9)\",\n  \"area\": \"Build scripts \\u00b7 types\",\n  \"where\": \"scripts/macos_backend.py (about 90 dict[str, Any] sites), scripts/verify_macos_ci.py, scripts/macos_helium.py, JsonObject in scripts/script_support.py\",\n  \"problem\": \"Phase reports, locks and manifests are untyped JSON dicts, so ty at unsound-return-statement reports 17 sites where Any from json.loads is returned as str, list[str] or tuple[int, int, int]. The rule stays off for that reason (6 more hits are typeshed re.Match.group noise).\",\n  \"recommendation\": \"Model the lock, doctor report, package report and release manifest as TypedDict or dataclasses validated at the read boundary, then adopt unsound-return-statement. Accept: the 17 sites fixed with a witness each; rule at error.\",\n  \"fix_with\": \"typing-audit\",\n  \"effort\": \"L\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "CHB-34",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"CHB-34\",\n  \"priority\": \"P4\",\n  \"title\": \"Needs owner \\u00b7 reconcile the no-linters rule with make lint (was DSLP-17)\",\n  \"area\": \"Needs owner \\u00b7 AGENTS.md rules\",\n  \"where\": \"AGENTS.md Working rules and Commands\",\n  \"problem\": \"The working rules say not to run formatters, linters, hooks or CI, while Commands documents make check-py and make lint as the Python static checks and CI runs them. ruff check and ty check only read files; only formatters rewrite them.\",\n  \"recommendation\": \"Decide whether the rule means formatters and hooks only, and reword it; this pass ran ruff check and ty check and no formatter.\",\n  \"fix_with\": \"none\",\n  \"effort\": \"S\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "fmt"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": "",
+   "file_sha256": "bc88abf831f68810f0837c6d73b49f4594a23da3426586feb84d5a7f2fd4d62e"
+  },
+  {
+   "argv": [
+    "add",
+    "--json",
+    "-"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"id\": \"CHB-39\",\n  \"priority\": \"P2\",\n  \"title\": \"Compatibility ticket\",\n  \"area\": \"Compatibility\",\n  \"where\": \"`a:1`\",\n  \"problem\": \"Broken\",\n  \"recommendation\": \"Fix it\",\n  \"fix_with\": \"none\",\n  \"effort\": \"S\"\n}\n",
+   "stderr": "",
+   "file_sha256": "ee8ae8a09c7d589adcd9229013874a169d87d6adea36b3adf36209ed65f2a6af"
+  },
+  {
+   "argv": [
+    "edit",
+    "CHB-11",
+    "--json",
+    "-"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"id\": \"CHB-11\",\n  \"priority\": \"P1\",\n  \"title\": \"Changed title\",\n  \"area\": \"Performance\",\n  \"where\": \"`components/viz/common/frame_sinks/begin_frame_source.cc` (`BackToBackBeginFrameSource::DidFinishFrame`, `OnTimerTick`), `cc/scheduler/scheduler.cc` (frames skipped with `kRecoverLatency`), `config/patches/helium/`, `config/helium.patch-disposition.json`; consumer evidence in laputa-systems/bctl `tests/bench/results/2026-11-15-ui-begin-frame-flood/` and the switch list in bctl `guest/appliance/src/browser.rs`\",\n  \"problem\": \"bctl runs headless Helium with `--disable-frame-rate-limit`, which makes Viz use `BackToBackBeginFrameSource`. That source re-ticks as soon as every observer finishes a frame. During each navigation and click, the browser process's own `ui::Compositor` on Linux Aura/Ozone needs a main frame while an earlier frame awaits acknowledgement, so its cc scheduler drops every begin frame with `kRecoverLatency` and the next arrives at once. In five warm open-and-click cycles of the Speedometer news fixture, the browser main thread receives 10k\\u201328k `viz.mojom.CompositorFrameSinkClient` messages and 10k\\u201313k `DidNotProduceFrame` events, against about 200 messages for native macOS Chromium, which composites its UI through Cocoa. Renderer main-thread task time is at parity, yet guest news open and click are 39.4/22.0 ms against 22.4/12.6 ms for native Helium, on a two-vCPU VM where this spin competes with the renderer. Kiosk mode removes browser UI paints but not the flood, and no switch or feature bounds the source. That the flood causes the latency gap is unproven; it is consistent with warm news falling from 388.9 to 245.9 to 204.9 ms at one, two and four vCPUs.\",\n  \"recommendation\": \"Add a Helium patch that stops the back-to-back source spinning on an observer that did not produce a frame: either re-arm that observer only after its pending frame is acknowledged or new damage arrives, or apply a small minimum interval (for example 1 ms) between back-to-back ticks. Keep screenshot and input latency unthrottled, since bctl adopted the unbounded source for those. Build an archive, then A/B it in bctl with `tests/bench/kernel_experiment.py` on warm news open/click and VM CPU, and confirm with a trace that the browser-main `CompositorFrameSinkClient` count drops to native scale.\",\n  \"fix_with\": \"make-it-fast\",\n  \"effort\": \"L\"\n}\n",
+   "stderr": "",
+   "file_sha256": "630864d26bbf05edde1357315d06bf08fa6d624c6666be4396c161c71fa69e04"
+  },
+  {
+   "argv": [
+    "close",
+    "CHB-34"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": "",
+   "file_sha256": "710366ea79a1906b7738cd6d53e439d1b0cd8cddb3bed2cff484fa85e3f1905e"
+  }
+ ],
+ "big-pile-of-zig.txt": [
+  {
+   "argv": [
+    "list",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"prefix\": \"BPOZ\",\n  \"next\": 180,\n  \"tickets\": [\n    {\n      \"id\": \"BPOZ-11\",\n      \"priority\": \"P2\",\n      \"title\": \"Native crypto technical qualification complete; owner production sign-off pending\",\n      \"area\": \"XSH campaign M3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-21\",\n      \"priority\": \"P2\",\n      \"title\": \"HTTP/3 frame mutation failure is reported as a successful build\",\n      \"area\": \"HTTP fuzzing\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"BPOZ-22\",\n      \"priority\": \"P2\",\n      \"title\": \"Fastmem libc resolution test fails on Linux aarch64 with musl\",\n      \"area\": \"Native verification\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"BPOZ-24\",\n      \"priority\": \"P2\",\n      \"title\": \"QUIC loss-recovery test failed during the fresh offline aggregate\",\n      \"area\": \"QUIC verification\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"BPOZ-103\",\n      \"priority\": \"P2\",\n      \"title\": \"Process capture overflow is only visible after collection ends\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"BPOZ-104\",\n      \"priority\": \"P2\",\n      \"title\": \"SQLite wrapper does not implement XSH's sqlite module contract\",\n      \"area\": \"XSH campaign Z4\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-105\",\n      \"priority\": \"P2\",\n      \"title\": \"Verified extraction lacks XSH's formats, codecs, ownership and special files\",\n      \"area\": \"XSH campaign Z4\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-119\",\n      \"priority\": \"P2\",\n      \"title\": \"zxsh does not relay SIGTERM to a running command or clean up on cancellation\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"BPOZ-156\",\n      \"priority\": \"P2\",\n      \"title\": \"macOS Path.read_text hangs after a FIFO writer closes\",\n      \"area\": \"zxsh filesystem I/O\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"BPOZ-171\",\n      \"priority\": \"P2\",\n      \"title\": \"Launch unchanged local commands with redirected I/O\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-172\",\n      \"priority\": \"P2\",\n      \"title\": \"Match scoped directories and environments in local commands\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-173\",\n      \"priority\": \"P2\",\n      \"title\": \"Match applet file and descriptor ownership\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-174\",\n      \"priority\": \"P2\",\n      \"title\": \"Match child deadline and worker cancellation cleanup\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-176\",\n      \"priority\": \"P2\",\n      \"title\": \"Match try-block Result propagation and retry attempt failures\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-177\",\n      \"priority\": \"P2\",\n      \"title\": \"Match defer, loop-exit and guarded control flow forms\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-178\",\n      \"priority\": \"P2\",\n      \"title\": \"Match test declarations and assertion helper surface\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-179\",\n      \"priority\": \"P2\",\n      \"title\": \"Match remaining Z3 language refusals\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-15\",\n      \"priority\": \"P3\",\n      \"title\": \"Archive-based consumer route with URL and hash is unverified\",\n      \"area\": \"Consumer exports\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"BPOZ-17\",\n      \"priority\": \"P3\",\n      \"title\": \"Curated lint-rule backlog for imported sources is unfinished\",\n      \"area\": \"Lint gate\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-18\",\n      \"priority\": \"P3\",\n      \"title\": \"Documentation covers four packages with placeholder source URLs\",\n      \"area\": \"Docs\",\n      \"effort\": \"M\"\n    },\n    {\n      \"id\": \"BPOZ-106\",\n      \"priority\": \"P3\",\n      \"title\": \"libs/sys lacks XSH's partition writers, block-device discovery and supervisor loop\",\n      \"area\": \"XSH campaign Z6\",\n      \"effort\": \"L\"\n    },\n    {\n      \"id\": \"BPOZ-136\",\n      \"priority\": \"P3\",\n      \"title\": \"zxsh: Unit values as data (Unit?, List[Unit], Unit arguments)\",\n      \"area\": \"XSH campaign Z3\",\n      \"effort\": \"M\"\n    }\n  ]\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "list",
+    "--priority",
+    "P1",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"prefix\": \"BPOZ\",\n  \"next\": 180,\n  \"tickets\": []\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "check",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\"ok\": true, \"errors\": []}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "check"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "fmt",
+    "--check"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "BPOZ-11",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"BPOZ-11\",\n  \"priority\": \"P2\",\n  \"title\": \"Native crypto technical qualification complete; owner production sign-off pending\",\n  \"area\": \"XSH campaign M3\",\n  \"where\": \"build.zig:5,18; libs/tls/build.zig:48-54,85-121; libs/tls/PRODUCTION_READINESS.md; libs/tls/src/crypto; docs/architecture.md; laputa-systems/graviola@6c51949\",\n  \"problem\": \"The technical evidence for BPOZ-11 is now recorded on main: 4742 Wycheproof pass / 0 fail / 294 skip, 3611 graviola differential agreements, a Welch timing screen with 0 leaks, Ed25519 CertificateVerify, ReleaseFast benchmarks, and a native-root default that refuses libcrypto in release profiles. The roadmap decision requires the pure-Zig native backend for production, but the owner has not granted production approval. Formal dudect is unavailable on this host; no third-party audit or Linux native host run was performed.\",\n  \"recommendation\": \"Owner reviews libs/tls/QUALIFICATION_EVIDENCE.md and the merged qualification lanes, then either grants production sign-off explicitly or records the remaining concerns. This ticket stays open until that decision; do not close on implementation presence or recorded counts alone.\",\n  \"fix_with\": \"architect\",\n  \"effort\": \"L\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "BPOZ-173",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"BPOZ-173\",\n  \"priority\": \"P2\",\n  \"title\": \"Match applet file and descriptor ownership\",\n  \"area\": \"XSH campaign Z3\",\n  \"where\": \"core/tests/test-bb-cat.xsh, core/tests/test-bb-head.xsh, core/tests/support/uu.xsh\",\n  \"problem\": \"The two unchanged applet suites share a helper and have nine passing reference IDs but no recorded zxsh passes. Frontier labels include process.command_argv, raw Unix file I/O, descriptor redirection, and filesystem observations.\",\n  \"recommendation\": \"Match all nine applet IDs; preserve byte order, short reads, and descriptor cleanup while keeping the shared helper unchanged.\",\n  \"fix_with\": \"reference-parity\",\n  \"effort\": \"L\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "show",
+    "BPOZ-136",
+    "--json"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"repository_root\": \"<root>\",\n  \"id\": \"BPOZ-136\",\n  \"priority\": \"P3\",\n  \"title\": \"zxsh: Unit values as data (Unit?, List[Unit], Unit arguments)\",\n  \"area\": \"XSH campaign Z3\",\n  \"where\": \"apps/zxsh/src/types.zig:244-247, verify.zig:103,160,359, infer.zig\",\n  \"problem\": \"Z3 owns `tests/xsh/sugar-conditionals.xsh`, which exposes this refusal. The refusal is still reproduced at XSH 2c92eebef. Rust XSH types Unit as an ordinary value: `pure maybe(flag: Bool) { if flag { unit() } else { null } }` infers `Unit?`, and `pure box(value) { [value] }` accepts `box(unit())`. zxsh's typed IR rejects Unit in optionals and lists, and the verifier rejects Unit parameters, Unit value flow and Unit-call destinations. BPOZ-132 refuses these uses by name as `zxsh.unsupported` (a Unit value used as data).\",\n  \"recommendation\": \"Give Unit a value representation in the typed IR and verifier (a zero-size value with a destination), then drop BPOZ-132's refusal. This changes the IR/verifier contract, so land it with verifier unit tests for each newly admitted shape. Start only when a closing-set file's frontier row names the refusal; until then it blocks nothing.\",\n  \"fix_with\": \"reference-parity\",\n  \"effort\": \"M\"\n}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "fmt"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": "",
+   "file_sha256": "296fa3c5877ac41633adb72677c0b6298f6cac48e9def12c69fe7519fe912f6b"
+  },
+  {
+   "argv": [
+    "add",
+    "--json",
+    "-"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"id\": \"BPOZ-180\",\n  \"priority\": \"P2\",\n  \"title\": \"Compatibility ticket\",\n  \"area\": \"Compatibility\",\n  \"where\": \"`a:1`\",\n  \"problem\": \"Broken\",\n  \"recommendation\": \"Fix it\",\n  \"fix_with\": \"none\",\n  \"effort\": \"S\"\n}\n",
+   "stderr": "",
+   "file_sha256": "844d3c90157718e238f4cf45f2f534d4b030c196a2f22c74f3a7e3b7aa0fbf24"
+  },
+  {
+   "argv": [
+    "edit",
+    "BPOZ-11",
+    "--json",
+    "-"
+   ],
+   "exit": 0,
+   "stdout": "{\n  \"id\": \"BPOZ-11\",\n  \"priority\": \"P2\",\n  \"title\": \"Changed title\",\n  \"area\": \"XSH campaign M3\",\n  \"where\": \"build.zig:5,18; libs/tls/build.zig:48-54,85-121; libs/tls/PRODUCTION_READINESS.md; libs/tls/src/crypto; docs/architecture.md; laputa-systems/graviola@6c51949\",\n  \"problem\": \"The technical evidence for BPOZ-11 is now recorded on main: 4742 Wycheproof pass / 0 fail / 294 skip, 3611 graviola differential agreements, a Welch timing screen with 0 leaks, Ed25519 CertificateVerify, ReleaseFast benchmarks, and a native-root default that refuses libcrypto in release profiles. The roadmap decision requires the pure-Zig native backend for production, but the owner has not granted production approval. Formal dudect is unavailable on this host; no third-party audit or Linux native host run was performed.\",\n  \"recommendation\": \"Owner reviews libs/tls/QUALIFICATION_EVIDENCE.md and the merged qualification lanes, then either grants production sign-off explicitly or records the remaining concerns. This ticket stays open until that decision; do not close on implementation presence or recorded counts alone.\",\n  \"fix_with\": \"architect\",\n  \"effort\": \"L\"\n}\n",
+   "stderr": "",
+   "file_sha256": "267eb55b5a8621ef88904bc16115e419cc02c79cf09d41e21c2ce4e0aec68bed"
+  },
+  {
+   "argv": [
+    "close",
+    "BPOZ-136"
+   ],
+   "exit": 0,
+   "stdout": "",
+   "stderr": "",
+   "file_sha256": "e144595ce266fc383cff46bb9d3f625ae1f603833f07fadc5f78f6c007ebae2a"
+  }
+ ]
+}
