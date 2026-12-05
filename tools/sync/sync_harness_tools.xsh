@@ -237,7 +237,7 @@ proc tar_member(file: Path, member: Str) -> Result[Bytes?, Error] {
 proc normalize_modes(root: Path) -> Result[Unit, Error] {
   for child in fs.children(root, ordered: true)? {
     if fs.stat(child.path, follow_symlinks: false)?.kind == "dir" {
-      child.path.chmod(493)?
+      sync_ownership.set_directory_mode(child.path, 493)?
       normalize_modes(child.path)?
     }
   }

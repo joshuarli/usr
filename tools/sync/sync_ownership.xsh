@@ -76,14 +76,20 @@ export proc private_lease(lease: Path) -> Result[Unit, Error] {
   lease.write(b"", mode: 384)
 }
 
-## Restrict a directory just created to its owner, 0700, keeping the set-group-ID bit Linux gives a directory made under a
-## set-group-ID parent, as Python's `mkdir(mode=0o700)` leaves it; a chmod to 0700 alone clears that bit. Neither the stat
-## nor the chmod follows a final symlink, and anything but a directory is refused.
-export proc make_private(directory: Path) -> Result[Unit, Error] {
+## Give a directory the permission bits `mode` names, keeping a set-group-ID bit it already has: Linux sets that bit on a
+## directory made under a set-group-ID parent (Alpine's adduser makes homes 2755), and sync leaves it alone, as Python's
+## `mkdir(mode=...)` does, where a chmod to `mode` alone would clear it. Neither the stat nor the chmod follows a final
+## symlink, and anything but a directory is refused.
+export proc set_directory_mode(directory: Path, mode: Int) -> Result[Unit, Error] {
   let stat = fs.stat(directory, follow_symlinks: false)?
-  return Err(OwnershipError.Invalid(f"not a private directory: {directory}")) when stat.kind != "dir"
+  return Err(OwnershipError.Invalid(f"not a directory to set a mode on: {directory}")) when stat.kind != "dir"
   let inherited = if fs.setgid(stat.mode) { 1024 } else { 0 }
-  directory.chmod(448 + inherited, follow_symlinks: false)
+  directory.chmod(mode.bit_or(inherited), follow_symlinks: false)
+}
+
+## Restrict a directory just created to its owner, 0700, keeping an inherited set-group-ID bit (`set_directory_mode`).
+export proc make_private(directory: Path) -> Result[Unit, Error] {
+  set_directory_mode(directory, 448)
 }
 
 ## The verified fingerprint manifest beside an ownership record.

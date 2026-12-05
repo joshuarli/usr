@@ -163,15 +163,6 @@ Next: 185
 - **Fix with:** none
 - **Effort:** M
 
-### USR-184 · P2 · XSH tool differentials fail under a set-group-ID TMPDIR, as on an adduser home
-
-- **Area:** Sync · XSH differential tests
-- **Where:** tools/sync/test_xsh_tools_archive.py (expected directory modes such as `("dir", 0o700)` for release directories); tools/sync/test_xsh_tools_harness_a.py (codex and devin release fingerprints); tools/sync/test_xsh_tools_pi.py; tools/sync/sync_harness_tools.xsh `normalize_modes` (`chmod(493)` on every extracted directory); tools/sync/installer.py `stage_dir` and `extract_archive`
-- **Problem:** Alpine's `adduser -D` makes a 2755 home, so a TMPDIR under it passes the set-group-ID bit to every directory a test creates. With TMPDIR there, test_xsh_tools_archive.py fails 18 test methods (104 subtests) on lisa (x86_64, xsh 91046e622) with the USR-180 fix applied and 35 methods on origin/main e74b6a6d in a linux/arm64 container with a 2775 TMPDIR; every method failing on the branch also fails on main. The asserted mode is 0o2700 where the test expects 0o700, and ffmpeg and bctl release entries differ in home comparisons. test_xsh_tools_harness_a.py fails 5 methods (7 subtests) on lisa with the fix and 13 subtests on main in the container, including all 5, where the XSH and Python fingerprints of a codex or devin release directory differ. test_xsh_tools_pi.py fails the same 15 methods (35 subtests) with and without the fix in that container. On macOS, where new directories do not inherit the bit, all three modules pass at the same revision; in a Linux container whose TMPDIR lacks the bit, test_codex_follows_a_custom_home passes. Reproduction: run the module in alpine with `mkdir -p $TMPDIR && chmod 2775 $TMPDIR`, SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB set.
-- **Recommendation:** Separate the test assumption from executor divergence: make expected directory modes relative to what mkdir gives under the test's TMPDIR (as test_72 in test_links.py does), then compare the remaining XSH and Python modes and fix the executor that drops or adds the bit (normalize_modes clears it on extracted directories). Acceptance: the three modules pass with a 2775 TMPDIR on Linux and with a plain one.
-- **Fix with:** reference-parity
-- **Effort:** M
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain

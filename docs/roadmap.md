@@ -356,7 +356,6 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 ### Open before a default change
 
 - **Runtime pin:** publish the XSH release, then fill the lock with `python3 tools/sync/xsh_lock.py runtime release-<40 hex>`.
-- **Directory modes:** on a set-group-ID home, XSH's codex and devin release fingerprints differ from Python's, and the XSH tool differentials fail under such a TMPDIR (USR-184).
 - **Ownership gaps, both executors:** `tools` does not claim the parent directories it creates (USR-177); what a killed or failed install created stays unrecorded (USR-178); `plan` creates `~/.local/bin` and `~/.local/state/dl` (USR-179).
 - **Staging and cache, both executors:** staging a killed `tools` run leaves in buildlib's cache and the ctrs installer is never reclaimed (USR-176, BLIB-13). A corrupted installed payload is reported current and never repaired (USR-175, BLIB-12); USR-175 records it as an accepted limit, not a cutover blocker.
 - **Downloads, both executors:** no retry on a transient name-resolution failure (USR-174).

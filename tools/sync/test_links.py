@@ -992,9 +992,9 @@ class XshLinkTests(LinkTests):
         regular.write_text("")
         self.assertIsNone(self.driver("private", made)["refused"])
         self.assertEqual(oct(stat.S_IMODE(made.stat().st_mode)), "0o700")
-        self.assertIn("not a private directory", str(self.driver("private", swapped)["refused"]))
+        self.assertIn("not a directory to set a mode on", str(self.driver("private", swapped)["refused"]))
         self.assertEqual(oct(stat.S_IMODE(target.stat().st_mode)), "0o755")
-        self.assertIn("not a private directory", str(self.driver("private", regular)["refused"]))
+        self.assertIn("not a directory to set a mode on", str(self.driver("private", regular)["refused"]))
 
     def test_25_root_level_parent_confined(self):
         self.skipTest("unit test of a Python planner helper")

@@ -162,6 +162,21 @@ def version_at_least(have: str, need: str) -> bool:
     return have_parts >= need_parts
 
 
+def set_directory_mode(directory: Path, mode: int) -> None:
+    """Give a directory the permission bits `mode` names, keeping a set-group-ID bit it already has.
+
+    Linux sets that bit on a directory made under a set-group-ID parent (Alpine's adduser makes homes 2755), and
+    sync leaves it alone, as `mkdir(mode=...)` does; a chmod to `mode` alone would clear it. Anything but a
+    directory, including a symlink, is refused: the mode is read and set through one descriptor opened without
+    following a final symlink.
+    """
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fchmod(descriptor, mode | (os.fstat(descriptor).st_mode & stat.S_ISGID))
+    finally:
+        os.close(descriptor)
+
+
 def _agent_desktop_directory_problem(directory: Path) -> str | None:
     try:
         directory = directory.resolve(strict=True)
@@ -2290,7 +2305,7 @@ class Installer:
             elif ("E", path) in self.claims and not path.is_symlink():
                 # __init__ may have created HOME/.local under a permissive umask.
                 # Tighten only directories this installer created, never user data.
-                path.chmod(0o700)
+                set_directory_mode(path, 0o700)
         problem = _agent_desktop_directory_problem(directory)
         if problem:
             self.skip("agent-desktop", problem)
@@ -3529,7 +3544,7 @@ class Installer:
                                                   commit=tag[len("release-"):])
             except ffmpeg_runtime.RuntimeArchiveError as exc:
                 self.skip(tool, f"{asset}: {exc}")
-            staged.chmod(0o755)
+            set_directory_mode(staged, 0o755)
             problem = self.ffmpeg_runtime_problem(staged)
             if problem:
                 self.skip(tool, f"{asset}: {problem}")
@@ -3979,7 +3994,7 @@ class Installer:
             (staged / "bin/player").write_bytes(binary)
             (staged / "bin/player").chmod(0o755)
             os.symlink(runtime / "lib", staged / "lib")
-            staged.chmod(0o755)
+            set_directory_mode(staged, 0o755)
             self.player_smoke(staged / "bin/player")
             self.replace_dir("player", staged, release_dir)
         finally:

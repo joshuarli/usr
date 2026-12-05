@@ -194,7 +194,7 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
         release_dir = f"{self.root}/home/{data}/ssh/releases/release-{SHA}-{self.triple}"
         self.assertEqual(home[f"{data}/ssh/current"], ("link", release_dir))
         self.assertEqual(home[".local/bin/ssh"], ("link", f"{self.root}/home/{data}/ssh/current/ssh"))
-        self.assertEqual(home[f"{data}/ssh/releases/release-{SHA}-{self.triple}"], ("dir", 0o700))
+        self.assertEqual(home[f"{data}/ssh/releases/release-{SHA}-{self.triple}"], ("dir", self.made(0o700)))
         self.assertEqual(home[f"{data}/ssh/releases/release-{SHA}-{self.triple}/ssh"], ("file", 0o755, digest(release.program("ssh", "1.2.3"))))
         self.assertEqual(home[".local/state/dl/ssh"], ("record", '"one"\n'))
         self.assertIn(f"✓ Installed {self.root}/home/.local/bin/ssh", steps[0]["stdout"])
@@ -1143,6 +1143,24 @@ esac
         self.assertEqual(steps[1]["stdout"][-1], "· player is current (v1)")
         self.assertIn(".local/share/ffmpeg/pins/player", steps[2]["home"])
 
+
+    def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
+        """On an adduser home (2755) every directory ssh, bctl, ffmpeg and player install keeps the inherited bit, so modes and fingerprints match."""
+        self.player_host("linux")
+        self.setgid_home()
+
+        def fresh():
+            self.build(members={**{name: release.program(name, "1.2.3") for name in SSH_COMMANDS}, "share/doc/": (None, 0o700),
+                                "share/doc/note": (b"note", 0o644)})
+            self.bctl_release()
+            self.ffmpeg_release()
+            self.player_release()
+
+        home = self.compare(["ssh", "bctl", "ffmpeg", "player"], [(fresh, 0)])[0]["home"]
+        released = [name for name in home if name.startswith((".local/share/ssh/", ".local/share/bctl/", ".local/share/ffmpeg/", ".local/share/player/"))
+                    and home[name][0] == "dir"]
+        self.assertTrue(any(name.endswith("/share/doc") for name in released), released)
+        self.assertEqual({name: oct(home[name][1]) for name in released if not home[name][1] & stat.S_ISGID}, {})
 
     def test_player_refusals_and_kept_installs_match_python(self):
         for platform in ("darwin", "linux"):

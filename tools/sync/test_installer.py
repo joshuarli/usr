@@ -2980,3 +2980,34 @@ class FxSettingsTests(unittest.TestCase):
         self.path.write_text("{not json")
         self.inst.apply_fx_settings()
         self.assertEqual(self.path.read_text(), "{not json")
+
+
+class DirectoryModeTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def test_sets_the_permission_bits_and_keeps_a_set_group_id_bit(self):
+        directory = self.root / "release"
+        directory.mkdir()
+        directory.chmod(0o2700)
+        if not directory.stat().st_mode & stat.S_ISGID:
+            self.skipTest("this filesystem does not let the owner set a set-group-ID bit here")
+        installer.set_directory_mode(directory, 0o755)
+        self.assertEqual(oct(stat.S_IMODE(directory.stat().st_mode)), oct(0o2755))
+
+    def test_refuses_a_symlink_or_a_file_without_changing_either(self):
+        target = self.root / "target"
+        target.mkdir()
+        target.chmod(0o755)
+        link = self.root / "link"
+        link.symlink_to(target)
+        regular = self.root / "regular"
+        regular.write_text("")
+        regular.chmod(0o644)
+        for path in (link, regular):
+            with self.subTest(path=path.name), self.assertRaises(OSError):
+                installer.set_directory_mode(path, 0o700)
+        self.assertEqual(oct(stat.S_IMODE(target.stat().st_mode)), oct(0o755))
+        self.assertEqual(oct(stat.S_IMODE(regular.stat().st_mode)), oct(0o644))

@@ -512,6 +512,17 @@ class XshToolsFixture(SyncFixture):
         self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
         self.seed()
 
+    def made(self, mode: int) -> int:
+        """The mode of a new home directory given `mode`: Linux adds the set-group-ID bit under a set-group-ID TMPDIR, as on an adduser home."""
+        return mode | ((self.root / "home").stat().st_mode & stat.S_ISGID)
+
+    def setgid_home(self):
+        """Give every home this test creates the set-group-ID bit, as Alpine's adduser home passes it down, or skip where it is not inherited (macOS)."""
+        self.root.chmod(0o2755)
+        self.reset_home()
+        if not self.made(0):
+            self.skipTest("this filesystem does not pass a set-group-ID bit to new directories (macOS)")
+
     def seed(self):
         cache = self.root / "home/.local/share/buildlib/cache"
         for tool, members in self.BUNDLES.items():

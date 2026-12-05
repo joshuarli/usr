@@ -672,7 +672,7 @@ proc desktop_release(arch: Str) -> Result[Release?, Error] {
   Ok(Release(tag: tag, expected: expected))
 }
 
-proc prepare_directory(directory: Path) -> Result[Unit, Error] {
+proc prepare_directory(site: sync_locked.Site, directory: Path) -> Result[Unit, Error] {
   var missing: List[Path] = []
   for claim in sync_locked.missing_dirs(directory) {
     missing = missing.push(claim.path)
@@ -684,7 +684,7 @@ proc prepare_directory(directory: Path) -> Result[Unit, Error] {
     sync_ownership.make_private(missing[position])?
   }
   if let problem = directory_problem(directory)? {
-    return Err(sync_locked.InstallError.Skip(problem))
+    return Err(sync_locked.skip(site, "agent-desktop", problem))
   }
   Ok()
 }
@@ -842,7 +842,7 @@ proc build_desktop(site: sync_locked.Site, plan: Plan) -> Result[Unit, Error] {
     }
     if !loaded { return Err(sync_locked.skip(site, tool, f"{plan.tag} does not load its built-in {skill[0]} skill")) }
   }
-  prepare_directory(plan.releases)?
+  prepare_directory(site, plan.releases)?
   payload.rename(to: plan.release_dir, overwrite: false)?
   let installed_binary = fp"{plan.release_dir}/bin/agent-desktop"
   if let problem = bundle_problem(installed_binary)? { return Err(sync_locked.skip(site, tool, problem)) }
@@ -911,7 +911,7 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     return Err(sync_locked.skip(site, tool, f"{release_dir} already exists but is not a complete current install; move it aside and rerun 'sh sync tools agent-desktop'"))
   }
   let data_claims = sync_locked.missing_dirs(site.data)
-  prepare_directory(site.data)?
+  prepare_directory(site, site.data)?
   let tree_claims = sync_locked.missing_dirs(releases)
   var created: List[Path] = []
   for claim in tree_claims {

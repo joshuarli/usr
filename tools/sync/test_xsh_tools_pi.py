@@ -9,6 +9,7 @@ import lzma
 import os
 import re
 import shutil
+import stat
 import sys
 import tarfile
 import unittest
@@ -195,6 +196,15 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
             self.assertIn("F\t<root>/home/.local/bin/pi", outcome["ownership"][0])
             self.assertIn("F\t<root>/home/.local/state/dl/pi", outcome["ownership"][0])
         self.assertIn("D\t<root>/home/.cache/usr/pi-releases", installed["ownership"][0])
+
+    def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
+        """On an adduser home (2755) every Pi release directory keeps the inherited bit, so modes, receipts and fingerprints match."""
+        self.setgid_home()
+        self.pin_release()
+        tree = self.journey([(("pi",), 0)], self.prepared())[0]["tree"]
+        released = [name for name in tree if name.startswith(".local/share/pi-runtime/releases/") and tree[name][0] == "dir"]
+        self.assertTrue(any("/node_modules/" in name for name in released), released)
+        self.assertEqual({name: oct(tree[name][1]) for name in released if not tree[name][1] & stat.S_ISGID}, {})
 
     def test_receipt_and_launcher_bytes_match_python(self):
         self.pin_release()
