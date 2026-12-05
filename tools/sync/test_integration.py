@@ -156,6 +156,13 @@ class SyncIntegrationTests(SyncFixture):
             self.assertEqual(zig["state"], "apply")
             self.assertIn("zig", zig["detail"])
 
+    def test_doctor_helpers_run_on_the_interpreter_running_sync(self):
+        """The doctor's Python helpers run on sync's own interpreter, not whichever python3 PATH finds first, which a fresh Alpine lacks."""
+        self._script("dotfiles/doctor", "#!/bin/sh\npython3 -c 'import sys; print(sys.executable)' > \"$HOME/doctor-python\"\n")
+        self.run_sync("doctor", success=False)
+        self.assertEqual(Path((self.root / "home/doctor-python").read_text().strip()).resolve().parent,
+                         Path(sys.executable).resolve().parent)
+
     def test_cold_offline_plan_doctor_and_links(self):
         self._script("dotfiles/doctor", "#!/bin/sh\nexit 0\n")
         self._script("bin/curl", "#!/bin/sh\ntouch \"$HOME/network-attempt\"\nexit 1\n")
