@@ -439,20 +439,35 @@ same variables as `sh sync` (the `SYNC_FD_XSH` pair, or `SYNC_XSH_LOCK` and
 `SYNC_XSH_BUILDLIB` with an optional `SYNC_XSH_ASSET`), clones the repository
 at a revision into each disposable home under a scratch directory, and runs
 every sync command with `env -i`, so no inherited `XDG_*` variable can point a
-run at the invoking user's home. It prints one PASS or FAIL line per phase:
+run at the invoking user's home. It prints one PASS, LIMIT or FAIL line per phase:
 identity, Python-free exec chain, cold HTTPS, warm offline, corrupted tool
 payloads, corrupted runtime pins (through a lock it writes for the runtime under
 test, with an unreachable URL), SIGKILL during install, concurrent runs, and
 rollback through Python in both directions. The exit status is the number of
-failed phases. A failing phase whose runs logged a name-resolution error names
+FAIL phases. A failing phase whose runs logged a name-resolution error names
 those runs as an infrastructure failure, so a resolver outage is told apart from
 a sync defect, and the phase still fails.
+
+LIMIT marks a known limit both executors share. It is used only when the journey
+reproduced the same outcome with the Python executor in the same run and the
+line names the ticket. Any other failure, and any difference between the
+executors, is FAIL. Two phases can report LIMIT:
+
+- Corrupted payloads (5a): every corruption case must leave the same outcome
+  under Python on a separate home (USR-175, BLIB-12).
+- Interruption (6): a Python `tools` run, killed the same way, must leak staging
+  of every kind XSH leaked, with kinds compared by location (the launcher
+  directory, a buildlib tool cache, the ctrs data directory), and otherwise
+  converge to the uninterrupted install (USR-176, BLIB-13). The
+  homes are compared without staging entries, so a difference outside staging
+  stays FAIL.
 
 The runtime-pin phase checks `xsh-run`'s verification stamp. It rewrites a
 stamped runtime in place once its modification time has passed the stamp's. It
 also truncates or grows the runtime with its modification time restored,
-replaces it with a symlink, and removes, garbles or backdates the stamp before
-flipping a byte with the time restored. Each of these runs must be refused, and
+replaces it with a symlink. It also removes the stamp, garbles it, or gives it
+the runtime's modification time, before flipping a byte with the time
+restored. Each of these runs must be refused, and
 the last three must go through full verification. An intact runtime without a
 stamp must run and be restamped. A same-size rewrite with the inode and
 modification time restored under a valid stamp is printed as an observation,

@@ -4,9 +4,11 @@
 ## Qualify the XSH sync executor on this host: identity, a Python-free exec
 ## chain, cold HTTPS installs, warm offline runs, corrupted tool payloads and
 ## runtime pins, SIGKILL during install, concurrent runs, and rollback through
-## the Python executor in both directions. Every phase prints one PASS or FAIL
-## line with its evidence; the exit status is the number of failed phases
-## (capped at 99), or 100 when the journey cannot start.
+## the Python executor in both directions. Every phase prints one PASS, LIMIT
+## or FAIL line with its evidence. LIMIT is a failure the Python executor shows
+## identically in the same run, under a named ticket; any other failure, and
+## any divergence between the executors, is FAIL. The exit status is the number
+## of FAIL phases (capped at 99), or 100 when the journey cannot start.
 ##
 ## SCRATCH is an absolute directory that must be empty or absent; every home,
 ## cache and log lives under it, and the invoking user's home is never read or
@@ -88,6 +90,7 @@ stable() { awk -F '|' 'BEGIN { OFS = "|" } $2 ~ /^[Dd]irectory$/ { $5 = "-" } { 
 failures=0
 cold=''
 problems=''
+limit=''
 note() { problems="$problems${problems:+; }$*"; }
 unresolved_runs() {
   find "$S/log" -type f -newer "$S/tmp/phase-start" \( -name '*.out' -o -name '*.err' \) -exec grep -lE \
@@ -97,12 +100,15 @@ unresolved_runs() {
 verdict() {
   if [ -z "$problems" ]; then
     printf 'PASS %s: %s\n' "$1" "$2"
+  elif [ -n "$limit" ]; then
+    printf 'LIMIT %s: %s | %s | %s\n' "$1" "$problems" "$limit" "$2"
   else
     vd_infra=$(unresolved_runs)
     printf 'FAIL %s: %s | %s%s\n' "$1" "$problems" "${vd_infra:+infrastructure: name resolution failed in $vd_infra| }" "$2"
     failures=$((failures + 1))
   fi
   problems=''
+  limit=''
   touch "$S/tmp/phase-start"
 }
 info() { printf '     %s\n' "$*"; }
@@ -240,10 +246,31 @@ descendants() {
 
 changes() { diff "$1" "$2" | grep -E '^[-+<>]' | grep -vE '^(---|\+\+\+)' | head -n 6 | tr '\n' ' '; }
 
+find_staging() {
+  find "$1/.local" \( -name '.tmp*' -o -name '*.tmp' -o -name '*.part' -o -name '.xsh-run.*' -o \( -path '*/buildlib/cache/*/tmp*' ! -path '*/buildlib/cache/*/*/*' \) \) -print
+}
+
 staging_in() {
   [ -d "$1/.local" ] || return 0
-  find "$1/.local" \( -name '.tmp*' -o -name '*.tmp' -o -name '.xsh-run.*' \) -print > "$S/tmp/staging" || printf 'unlistable %s\n' "$1/.local"
+  find_staging "$1" > "$S/tmp/staging" || printf 'unlistable %s\n' "$1/.local"
   head -n 5 "$S/tmp/staging"
+}
+
+staging_kinds() {
+  awk -v home="$1/" 'NF { if (index($0, home) == 1) $0 = "~/" substr($0, length(home) + 1)
+    n = split($0, part, "/"); out = ""
+    for (i = 1; i <= n; i++) {
+      if (part[i] ~ /^\.tmp|\.tmp$|\.part$|^\.xsh-run\./ || (part[i] ~ /^tmp/ && i > 3 && part[i - 2] == "cache" && part[i - 3] == "buildlib")) { out = out "/STAGING"; break }
+      out = out (i > 1 ? "/" : "") (i > 2 && part[i - 1] == "cache" && part[i - 2] == "buildlib" ? "TOOL" : part[i])
+    }
+    print out }' "$2" > "$S/tmp/kinds" || return 1
+  LC_ALL=C sort -u "$S/tmp/kinds"
+}
+
+without_staging() {
+  awk '{ n = split($2, part, "/"); keep = 1
+         for (i = 1; i <= n; i++) if (part[i] ~ /^\.tmp|\.tmp$|\.part$|^\.xsh-run\./ || (part[i] ~ /^tmp/ && i > 3 && part[i - 2] == "cache" && part[i - 3] == "buildlib")) keep = 0
+         if (keep) print }' "$1"
 }
 
 phase_identity() {
@@ -445,33 +472,57 @@ resolved() {
   case $rs_target in /*) printf '%s\n' "$rs_target" ;; *) printf '%s/%s\n' "$(dirname -- "$1")" "$rs_target" ;; esac
 }
 
-phase_corruption() {
-  evidence=''
-  home=$(new_home corrupt) || { note 'cannot create the home'; verdict '5a corrupted payloads' ''; return; }
-  xsync online "$home" corrupt-install tools $tools --json || note "install exited $(rc_of corrupt-install)"
+corruption_case() {
+  cc_run=$1 cc_home=$2 cc_prefix=$3
+  : > "$S/log/$cc_prefix.signature"
   for tool in $tools; do
     name=$(launcher_of "$tool")
-    launcher=$home/.local/bin/${name:-$tool}
+    launcher=$cc_home/.local/bin/${name:-$tool}
     payload=$(resolved "$launcher")
     good=$(sha256 "$payload")
+    [ -n "$good" ] || { note "$cc_prefix: cannot hash $payload"; unticketed=yes; }
     for mode in flip truncate; do
-      label=corrupt-$tool-$mode
+      label=$cc_prefix-$tool-$mode
       corrupt "$payload" "$mode"
-      xsync offline "$home" "$label" tools "$tool" --json
-      rc=$(rc_of "$label")
+      "$cc_run" offline "$cc_home" "$label" tools "$tool" --json
       tasks=$(tasks_of "$label")
-      now=''
-      [ -e "$launcher" ] && now=$(sha256 "$(resolved "$launcher")")
-      case $tasks in *current*) note "$tool $mode: offline run reported corrupt bytes current ($tasks)" ;; esac
-      [ "$rc" != 0 ] || note "$tool $mode: offline run exited 0 ($tasks)"
-      [ -z "$now" ] || [ "$now" = "$good" ] || note "$tool $mode: launcher still resolves to corrupt bytes after the offline run"
-      xsync online "$home" "$label-repair" tools "$tool" --json || note "$tool $mode: online repair exited $(rc_of "$label-repair")"
-      [ -e "$launcher" ] && [ "$(sha256 "$(resolved "$launcher")")" = "$good" ] || note "$tool $mode: online run did not restore the verified bytes"
-      sh -c '"$0" --version; exit "$?"' "$launcher" > /dev/null 2>&1 || note "$tool $mode: repaired launcher does not run"
-      evidence="$evidence $tool/$mode: offline exit $rc [$tasks], repair exit $(rc_of "$label-repair") [$(tasks_of "$label-repair")];"
+      current=no exit0=no left=no repaired=no runs=no
+      case $tasks in *current*) current=yes ;; esac
+      [ "$(rc_of "$label")" != 0 ] || exit0=yes
+      if [ -e "$launcher" ] && [ "$(sha256 "$(resolved "$launcher")")" != "$good" ]; then left=yes; fi
+      "$cc_run" online "$cc_home" "$label-repair" tools "$tool" --json
+      if [ -e "$launcher" ] && [ "$(sha256 "$(resolved "$launcher")")" = "$good" ]; then repaired=yes; fi
+      if sh -c '"$0" --version; exit "$?"' "$launcher" > /dev/null 2>&1; then runs=yes; fi
+      printf '%s/%s offline-current=%s offline-exit0=%s corrupt-after-offline=%s repair-exit=%s repaired=%s runs=%s\n' \
+        "$tool" "$mode" "$current" "$exit0" "$left" "$(rc_of "$label-repair")" "$repaired" "$runs" >> "$S/log/$cc_prefix.signature"
     done
   done
-  verdict '5a corrupted payloads' "${evidence# }"
+}
+
+phase_corruption() {
+  home=$(new_home corrupt) || { note 'cannot create the home'; verdict '5a corrupted payloads' ''; return; }
+  unticketed=''
+  xsync online "$home" corrupt-install tools $tools --json || { note "install exited $(rc_of corrupt-install)"; unticketed=yes; }
+  corruption_case xsync "$home" corrupt
+  while read -r case_name current exit0 left repair repaired runs; do
+    [ "$current" = offline-current=no ] || note "$case_name: offline run reported corrupt bytes current"
+    [ "$exit0" = offline-exit0=no ] || note "$case_name: offline run exited 0"
+    [ "$left" = corrupt-after-offline=no ] || note "$case_name: launcher still resolves to corrupt bytes after the offline run"
+    [ "$repair" = repair-exit=0 ] || { note "$case_name: online repair exited ${repair#repair-exit=}"; unticketed=yes; }
+    [ "$repaired" = repaired=yes ] || note "$case_name: online run did not restore the verified bytes"
+    [ "$runs" = runs=yes ] || { note "$case_name: repaired launcher does not run"; [ "$repaired" = repaired=no ] || unticketed=yes; }
+  done < "$S/log/corrupt.signature"
+  if [ -n "$problems" ] && [ -z "$unticketed" ] && pyhome=$(new_home corrupt-python); then
+    psync online "$pyhome" corrupt-python-install tools $tools --json
+    corruption_case psync "$pyhome" corrupt-python
+    if [ "$(rc_of corrupt-install)" = 0 ] && [ "$(rc_of corrupt-python-install)" = 0 ] &&
+       cmp -s "$S/log/corrupt.signature" "$S/log/corrupt-python.signature"; then
+      limit='the Python executor shows the same outcome for every case; USR-175, BLIB-12'
+    else
+      note "the Python executor differs: $(changes "$S/log/corrupt.signature" "$S/log/corrupt-python.signature")"
+    fi
+  fi
+  verdict '5a corrupted payloads' "$(tr '\n' ';' < "$S/log/corrupt.signature")"
   phase_runtime_pins
 }
 
@@ -604,7 +655,7 @@ phase_runtime_pins() {
   if stamped stamp-stale; then
     corrupt "$st_product" flip
     restore_mtime stamp-stale
-    touch -t 202001010000 "$st_product.stamp"
+    touch -r "$st_product" "$st_product.stamp"
     pin_run pin-stamp-stale "$st_cache"
     pin_refused pin-stamp-stale 'corrupt cached runtime'
   fi
@@ -624,49 +675,77 @@ phase_runtime_pins() {
     left=$(ls -A "$cache") || { note "cannot list $cache"; continue; }
     [ -z "$left" ] || note "refused preseed left $(printf '%s' "$left" | tr '\n' ' ') in $cache"
   done
-  verdict '5b runtime pins' "local lock $triple $size $digest; verified preseed ran and published only $digest and its stamp; warm hit ran offline without a seed; stamp cases rewrite a stamped runtime in place after its mtime passes the stamp (write), or restore its mtime after truncating, growing, or flipping it with the stamp removed, garbled or backdated; an intact runtime without a stamp ran and was restamped; mtime-restored rewrite with a valid stamp: ${restored:-not run};${pin_evidence}"
+  verdict '5b runtime pins' "local lock $triple $size $digest; verified preseed ran and published only $digest and its stamp; warm hit ran offline without a seed; stamp cases rewrite a stamped runtime in place after its mtime passes the stamp (write), or restore its mtime after truncating, growing, or flipping it with the stamp removed, garbled or no newer than the runtime; an intact runtime without a stamp ran and was restamped; mtime-restored rewrite with a valid stamp: ${restored:-not run};${pin_evidence}"
 }
 
-phase_interrupt() {
-  attempt=0
-  killed=''
-  while [ "$attempt" -lt 3 ] && [ -z "$killed" ]; do
-    attempt=$((attempt + 1))
-    home=$(new_home "interrupt-$attempt") || { note 'cannot create the home'; break; }
-    xsync online "$home" "interrupt-$attempt-links" links --json
-    xsync online "$home" "interrupt-$attempt-killed" tools $tools --json &
+interrupt_case() {
+  ic_run=$1 ic_prefix=$2
+  ic_attempt=0
+  ic_killed=''
+  while [ "$ic_attempt" -lt 3 ] && [ -z "$ic_killed" ]; do
+    ic_attempt=$((ic_attempt + 1))
+    ic_home=$(new_home "$ic_prefix-$ic_attempt") || { note 'cannot create the home'; return 1; }
+    "$ic_run" online "$ic_home" "$ic_prefix-$ic_attempt-links" links --json
+    "$ic_run" online "$ic_home" "$ic_prefix-$ic_attempt-killed" tools $tools --json &
     job=$!
     while kill -0 "$job" 2>/dev/null; do
-      seen=$(find "$home/.local" \( -name '.tmp*' -o -name '*.tmp' -o -name '.xsh-run.*' \) -print 2>/dev/null | head -n 1)
+      seen=$(find_staging "$ic_home" 2>/dev/null | head -n 1)
       if [ -n "$seen" ]; then
         descendants "$job" > "$S/tmp/descendants"
         set -- "$job"
         while read -r pid; do set -- "$@" "$pid"; done < "$S/tmp/descendants"
         kill -s KILL "$@" 2>/dev/null
-        killed=$seen
+        ic_killed=$seen
         break
       fi
     done
     wait "$job" 2>/dev/null
-    if [ -n "$killed" ]; then
-      leftover=$(staging_in "$home")
-      [ -n "$leftover" ] || { info "attempt $attempt: staging vanished before the kill landed"; killed=''; }
+    if [ -n "$ic_killed" ]; then
+      ic_leftover=$(staging_in "$ic_home")
+      [ -n "$ic_leftover" ] || { info "$ic_prefix attempt $ic_attempt: staging vanished before the kill landed"; ic_killed=''; }
     else
-      info "attempt $attempt: the install finished before staging was observed"
+      info "$ic_prefix attempt $ic_attempt: the install finished before staging was observed"
     fi
   done
-  if [ -z "$killed" ]; then
+  [ -n "$ic_killed" ] || return 1
+  "$ic_run" online "$ic_home" "$ic_prefix-rerun" tools $tools --json
+  ic_leaked=$(staging_in "$ic_home")
+  cp "$S/tmp/staging" "$S/log/$ic_prefix.staging" 2>/dev/null || : > "$S/log/$ic_prefix.staging"
+  shape "$ic_home" > "$S/log/$ic_prefix.shape"
+  without_staging "$S/log/$ic_prefix.shape" > "$S/log/$ic_prefix.unstaged"
+  without_staging "$S/log/cold.shape" > "$S/log/cold.unstaged"
+}
+
+phase_interrupt() {
+  if ! interrupt_case xsync interrupt; then
     note 'no attempt observed staging before the install finished'
-    verdict '6 interruption' "$attempt attempts"
+    verdict '6 interruption' "$ic_attempt attempts"
     return
   fi
-  xsync online "$home" interrupt-rerun tools $tools --json || note "rerun exited $(rc_of interrupt-rerun)"
+  xsh_leftover=$ic_leftover
+  [ "$(rc_of interrupt-rerun)" = 0 ] || note "rerun exited $(rc_of interrupt-rerun)"
   clean_report interrupt-rerun || note "rerun report: $(tasks_of interrupt-rerun)"
-  leaked=$(staging_in "$home")
-  [ -z "$leaked" ] || note "staging leaked after the rerun: $(printf '%s' "$leaked" | tr '\n' ' ')"
-  shape "$home" > "$S/log/interrupt.shape"
-  cmp -s "$S/log/cold.shape" "$S/log/interrupt.shape" || note "home differs from the uninterrupted install: $(changes "$S/log/cold.shape" "$S/log/interrupt.shape")"
-  verdict '6 interruption' "attempt $attempt: SIGKILL of the run and its descendants while staging existed ($(printf '%s' "$leftover" | sed "s|$home|~|g" | tr '\n' ' ')); rerun exit $(rc_of interrupt-rerun): $(tasks_of interrupt-rerun); home equals the uninterrupted install"
+  cmp -s "$S/log/cold.unstaged" "$S/log/interrupt.unstaged" || note "home differs from the uninterrupted install outside staging: $(changes "$S/log/cold.unstaged" "$S/log/interrupt.unstaged")"
+  if [ -n "$ic_leaked" ]; then
+    leak_only=$([ -z "$problems" ] && printf yes)
+    staging_kinds "$ic_home" "$S/log/interrupt.staging" > "$S/log/interrupt.kinds" && [ -s "$S/log/interrupt.kinds" ] ||
+      { note 'cannot classify the leaked staging'; leak_only=''; }
+    note "staging leaked after the rerun: $(printf '%s' "$ic_leaked" | sed "s|$ic_home|~|g" | tr '\n' ' ')"
+    if [ "$leak_only" = yes ]; then
+      if ! interrupt_case psync interrupt-python; then
+        note 'the Python executor could not be killed while staging existed, so the differential is missing'
+      elif staging_kinds "$ic_home" "$S/log/interrupt-python.staging" > "$S/log/interrupt-python.kinds" &&
+           [ -s "$S/log/interrupt-python.kinds" ] &&
+           [ -z "$(LC_ALL=C comm -23 "$S/log/interrupt.kinds" "$S/log/interrupt-python.kinds")" ] &&
+           [ "$(rc_of interrupt-python-rerun)" = 0 ] && clean_report interrupt-python-rerun &&
+           cmp -s "$S/log/cold.unstaged" "$S/log/interrupt-python.unstaged"; then
+        limit="the Python executor, killed the same way, leaks staging of every kind XSH leaked ($(tr '\n' ' ' < "$S/log/interrupt-python.kinds")) and converges otherwise; USR-176, BLIB-13"
+      else
+        note "the Python executor differs: XSH leaked [$(tr '\n' ' ' < "$S/log/interrupt.kinds")], Python leaked [$(printf '%s' "$ic_leaked" | sed "s|$ic_home|~|g" | tr '\n' ' ')], rerun exit $(rc_of interrupt-python-rerun), outside staging: $(changes "$S/log/cold.unstaged" "$S/log/interrupt-python.unstaged")"
+      fi
+    fi
+  fi
+  verdict '6 interruption' "SIGKILL of the run and its descendants while staging existed ($(printf '%s' "$xsh_leftover" | sed "s|$S|SCRATCH|g" | tr '\n' ' ')); rerun exit $(rc_of interrupt-rerun): $(tasks_of interrupt-rerun)"
 }
 
 pair() {
