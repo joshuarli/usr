@@ -528,11 +528,12 @@ def render(rows: list[dict[str, object]]) -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="bench.py", description="Time representative sync, pinact, mdtool and todo journeys on scratch fixtures under .work/bench; every run's output is validated.")
+    parser = argparse.ArgumentParser(prog="bench.py", description="Time representative sync, pinact, mdtool and todo journeys on scratch fixtures under --work (default .work/bench); every run's output is validated.")
     parser.add_argument("--rounds", type=int, default=5, help="interleaved rounds per workload (default: 5)")
     parser.add_argument("--only", default="", help="comma-separated workload names to run")
     parser.add_argument("--json", action="store_true", help="print one JSON object instead of a table")
     parser.add_argument("--keep", action="store_true", help="keep the scratch fixture directory")
+    parser.add_argument("--work", type=Path, default=WORK, help="directory that holds the scratch fixture (default: .work/bench)")
     parser.add_argument("--list", action="store_true", help="list workload names and journeys")
     parser.add_argument("--experiment", action="store_true", help="emit one evaluation sample for the experiment runner")
     parser.add_argument("--xsh", type=Path, help="absolute xsh binary; adds paired Python and XSH sync executor rows")
@@ -550,8 +551,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         parser.error("--rounds must be at least 1")
     if args.experiment:
         args.rounds = 1
-    WORK.mkdir(parents=True, exist_ok=True)
-    scratch = Path(tempfile.mkdtemp(prefix="run-", dir=WORK))
+    work = args.work.resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix="run-", dir=work))
     fixture = Fixture(scratch, (args.xsh, args.xsh_buildlib) if args.xsh is not None else None, args.xsh_prepared)
     try:
         available = workloads(fixture)
