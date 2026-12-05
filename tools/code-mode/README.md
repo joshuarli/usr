@@ -1,6 +1,6 @@
 # Claude Code Mode
 
-[Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. Code Mode stays off by default; turning it on for the fleet is an owner decision (see [the roadmap](../../docs/roadmap.md#campaign-code-mode-qualification)).
+[Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. Code Mode is on by default for Claude Code and Pi (hybrid) by owner decision on 2026-12-05. The qualification evidence shows it safe, but the CM-3 comparison has not shown it faster. Turn either toggle off to revert (see [the roadmap](../../docs/roadmap.md#campaign-code-mode-qualification)).
 
 ## Toggle
 
