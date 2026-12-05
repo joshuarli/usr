@@ -622,27 +622,24 @@ fi
             self.expect_failure(result[0], fragment)
             self.assertEqual(result[0]["commands"], [])
 
-    def test_ghostty_custom_platform_refusals_and_applications_directory(self):
+    def test_ghostty_custom_platform_refusal_and_redirected_skip(self):
         self.ghostty_setup()
         self.use("linux")
         result = self.compare(["ghostty-custom"], [(lambda: None, 1)])
         self.expect_failure(result[0], "macOS only")
         self.use("darwin")
-        for value in (None, ""):
-            self.reset_home()
-            for env in (self.env, self.xsh_env):
-                if value is None:
-                    env.pop("GHOSTTY_APPLICATIONS_DIR")
-                else:
-                    env["GHOSTTY_APPLICATIONS_DIR"] = value
-            self.fixtures.clear()
-            self.publish()
-            python = self.sync_with("python", "tools", "ghostty", status=1)
-            xsh = self.sync_with("xsh", "tools", "ghostty", status=1)
-            self.assertIn("Skipping ghostty-custom: no prerelease found", python.stderr)
-            self.assertIn("Skipping ghostty-custom: no prerelease found", xsh.stderr)
-            self.assertNotIn("does not support", xsh.stderr)
-            self.assertFalse((self.root / "home/.local/state/sync/dl-owned").exists())
+        apps = Path(self.env["GHOSTTY_APPLICATIONS_DIR"])
+        self.assertTrue(apps.is_relative_to(self.root))
+        self.reset_home()
+        self.fixtures.clear()
+        self.publish()
+        python = self.sync_with("python", "tools", "ghostty", status=1)
+        xsh = self.sync_with("xsh", "tools", "ghostty", status=1)
+        self.assertIn("Skipping ghostty-custom: no prerelease found", python.stderr)
+        self.assertIn("Skipping ghostty-custom: no prerelease found", xsh.stderr)
+        self.assertNotIn("does not support", xsh.stderr)
+        self.assertFalse((self.root / "home/.local/state/sync/dl-owned").exists())
+        self.assertFalse(apps.exists() and any(apps.iterdir()))
 
     def desktop_payload(self, version: str = "1.3.1", *, bad_skill: bool = False, target: str = "aarch64", system: str = "macos", skill: str = "",
                         content: str = "") -> bytes:
