@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import shutil
@@ -41,6 +42,23 @@ class PiCheckTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["runtime"], str(runtime))
         self.assertIn("pi-coding-agent", report["detail"])
+
+
+class BoundedRunTests(unittest.TestCase):
+    def test_timeout_lets_the_test_clean_up_before_it_is_killed(self) -> None:
+        spec = importlib.util.spec_from_file_location("probe", PROBE)
+        assert spec is not None and spec.loader is not None
+        probe = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(probe)
+        root = Path(tempfile.mkdtemp(prefix="code-mode-bounded-", dir=os.environ.get("TMPDIR")))
+        self.addCleanup(shutil.rmtree, root)
+        marker = root / "cleaned"
+        script = f'trap "touch {marker}; exit 0" TERM; sleep 30 & wait'
+        self.assertIsNone(probe.run_bounded(["sh", "-c", script], dict(os.environ), 1))
+        self.assertTrue(marker.exists())
+        finished = probe.run_bounded(["sh", "-c", "echo ok"], dict(os.environ), 10)
+        assert finished is not None
+        self.assertEqual((finished.returncode, finished.stdout), (0, "ok\n"))
 
 
 if __name__ == "__main__":

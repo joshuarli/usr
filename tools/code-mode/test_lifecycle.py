@@ -35,7 +35,7 @@ def run():
         {"type": "attachment", "attachment": NOTICE},
         {"type": "system", "subtype": "stop_hook_summary", "hookErrors": [f"Unanswered asks: {ASK}"]},
         {"type": "attachment", "attachment": {"type": "queued_command", "prompt": LATE}},
-        prompt(lifecycle.TURN_DENY % "DENYTOKEN-1"), call("REPL"), reply('LIFECYCLE-D-DONE {"mcp_error": "not a function"}'),
+        prompt(lifecycle.TURN_DENY % "DENYTOKEN-1"), call("REPL"), reply('LIFECYCLE-D-DONE {"mcp_error": "tools[\\"mcp__agent-mail__send\\"] is not a function"}'),
         prompt(lifecycle.TURN2), call("REPL"),
         prompt(lifecycle.TURN3), call("REPL"), reply("LIFECYCLE-3-DONE one"),
         {"type": "system", "subtype": "compact_boundary"},
@@ -94,7 +94,13 @@ class VerdictTests(unittest.TestCase):
             "denied MCP call delivered": (lambda t, h, o: o.update(denied_delivered=True), "the denied MCP call delivered mail"),
             "denied MCP call succeeded": (lambda t, h, o: next(r for r in t if "LIFECYCLE-D-DONE" in json.dumps(r) and r["type"] == "assistant")
                                           ["message"]["content"][0].update(text='LIFECYCLE-D-DONE {"mcp_error": null}'),
-                                          "the denied MCP call did not reach the script as an error"),
+                                          "the denied MCP call did not reach the script as a missing or denied tool"),
+            "denied MCP call succeeded, compact JSON": (lambda t, h, o: next(r for r in t if "LIFECYCLE-D-DONE" in json.dumps(r) and r["type"] == "assistant")
+                                                        ["message"]["content"][0].update(text='LIFECYCLE-D-DONE {"mcp_error":null}'),
+                                                        "the denied MCP call did not reach the script as a missing or denied tool"),
+            "denied MCP call failed for another reason": (lambda t, h, o: next(r for r in t if "LIFECYCLE-D-DONE" in json.dumps(r) and r["type"] == "assistant")
+                                                          ["message"]["content"][0].update(text='LIFECYCLE-D-DONE {"mcp_error": "hub unreachable"}'),
+                                                          "the denied MCP call did not reach the script as a missing or denied tool"),
             "denied MCP call ran hooks": (lambda t, h, o: h.append({"event": "PostToolUse", "tool": lifecycle.DENIED_MCP, "id": "repl_mcp"}),
                                           "PostToolUse fired for the denied MCP call"),
             "resume left Code Mode": (lambda t, h, o: t[turn(t, "LIFECYCLE-3.") + 1]["message"]["content"][0].update(name="Read"),

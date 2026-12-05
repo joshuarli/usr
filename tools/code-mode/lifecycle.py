@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import secrets
+import re
 import shlex
 import shutil
 import signal
@@ -118,8 +119,9 @@ def verdict(transcript: Sequence[Mapping[str, Any]], hooks: Sequence[Mapping[str
         problems.append("the disk notice did not arrive on a script call's hook")
     if observed.get("denied_delivered"):
         problems.append("the denied MCP call delivered mail")
-    if '"mcp_error": null' in " ".join(replies(transcript, "LIFECYCLE-D-DONE")) or not replies(transcript, "LIFECYCLE-D-DONE"):
-        problems.append("the denied MCP call did not reach the script as an error")
+    denial = " ".join(replies(transcript, "LIFECYCLE-D-DONE"))
+    if not re.search(r'mcp_error\W*:\s*"(?:[^"\\]|\\.)*?(not a function|undefined|denied)', denial):
+        problems.append("the denied MCP call did not reach the script as a missing or denied tool")
     if any(hook.get("tool") == DENIED_MCP and hook.get("event") == "PostToolUse" for hook in hooks):
         problems.append("PostToolUse fired for the denied MCP call")
     if observed.get("e2") != "two":
@@ -143,12 +145,21 @@ def verdict(transcript: Sequence[Mapping[str, Any]], hooks: Sequence[Mapping[str
     return problems
 
 
-def fixture_hook() -> Path:
-    """Build usr-hook with the fixture feature, which reads its free-space counter from HOOK_FASTPATH_AVAILABLE."""
+def fixture_hook() -> Path | str:
+    """Build usr-hook with the fixture feature, which reads its free-space counter from HOOK_FASTPATH_AVAILABLE.
+
+    Returns the binary, or why it could not be built."""
     target = ROOT / ".work/hook-fastpath/target-fixture"
-    subprocess.run(["cargo", "build", "--quiet", "--release", "--locked", "--features", "fixture",
-                    "--manifest-path", str(ROOT / "tools/usr-hook/Cargo.toml")],
-                   env={**os.environ, "CARGO_TARGET_DIR": str(target)}, check=True, timeout=900)
+    try:
+        result = subprocess.run(["cargo", "build", "--quiet", "--release", "--locked", "--features", "fixture",
+                                 "--manifest-path", str(ROOT / "tools/usr-hook/Cargo.toml")],
+                                env={**os.environ, "CARGO_TARGET_DIR": str(target)}, capture_output=True, text=True, timeout=900)
+    except FileNotFoundError:
+        return "cargo is not on PATH"
+    except subprocess.TimeoutExpired:
+        return "the fixture usr-hook build exceeded 900 s"
+    if result.returncode != 0:
+        return "the fixture usr-hook build failed: " + result.stderr.strip()[-400:]
     return target / "release/usr-hook"
 
 
@@ -189,6 +200,8 @@ def sleeping() -> bool:
 
 def run(root: Path) -> tuple[list[str], dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
     binary = fixture_hook()
+    if isinstance(binary, str):
+        return [f"gate: {binary}"], {}, [], []
     workspace = journey.prepare(root)
     log = root / "hooks.jsonl"
 

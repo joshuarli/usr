@@ -18,6 +18,7 @@ import importlib.util
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -95,6 +96,33 @@ def check_tools() -> tuple[bool, str]:
                 f"{registration.stderr.strip().splitlines()[-1]}; todo journey {todo_detail}")
 
 
+def run_bounded(command: list[str], env: dict[str, str], seconds: float) -> subprocess.CompletedProcess[str] | None:
+    """Run a test in its own process group. On timeout, SIGTERM lets its handler stop its children and remove its scratch."""
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True) as child:
+        try:
+            stdout, stderr = child.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            for signum, grace in ((signal.SIGTERM, 15), (signal.SIGKILL, None)):
+                try:
+                    os.killpg(child.pid, signum)
+                except ProcessLookupError:
+                    break
+                try:
+                    child.communicate(timeout=grace)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+            child.wait()
+            return None
+        except BaseException:
+            try:
+                os.killpg(child.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            raise
+        return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
+
+
 PI_CHECKS = (("codemode", "test_pi_codemode.mjs"), ("mail", "test_pi_mail.mjs"), ("subagents", "test_pi_subagents.mjs"))
 
 
@@ -109,9 +137,8 @@ def check_pi() -> tuple[int, dict[str, object]]:
     Path(env["TMPDIR"]).mkdir(parents=True, exist_ok=True)
     reports: dict[str, object] = {}
     for name, script in PI_CHECKS:
-        try:
-            result = subprocess.run([node, str(HERE / script), str(runtime)], capture_output=True, text=True, env=env, timeout=300)
-        except subprocess.TimeoutExpired:
+        result = run_bounded([node, str(HERE / script), str(runtime)], env, 300)
+        if result is None:
             return 1, {"runtime": str(runtime), "check": name, "detail": f"{script} exceeded 300 s"}
         lines = result.stdout.strip().splitlines()
         if result.returncode != 0 or not lines:
