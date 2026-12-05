@@ -12,6 +12,29 @@ if (!process.argv[2]) throw new Error("usage: test_pi_subagents.mjs RUNTIME_DIRE
 const runtime = resolve(process.argv[2]);
 const source = resolve(process.argv[3] ?? fileURLToPath(new URL("../../", import.meta.url)));
 const root = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "pi-subagents-"));
+const children = new Set();
+const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
+const alive = child => child.exitCode === null && child.signalCode === null;
+let interrupted = false;
+function interrupt(signal) {
+  if (interrupted) return;
+  interrupted = true;
+  for (const name of ["uncaughtException", "unhandledRejection"]) process.on(name, () => {});
+  const running = [...children].filter(alive);
+  const pids = running.map(child => child.pid);
+  for (const child of running) child.kill("SIGTERM");
+  const started = Date.now();
+  const timer = setInterval(() => {
+    if (Date.now() - started > 1000) for (const child of running) if (alive(child)) child.kill("SIGKILL");
+    if (running.some(alive)) return;
+    clearInterval(timer);
+    rmSync(root, { recursive: true, force: true });
+    process.stderr.write("test_pi_subagents: interrupted by " + signal + "; stopped " + pids.length + " child process(es)" + (pids.length ? " (" + pids.join(", ") + ")" : "") + " and removed " + root + "\n");
+    for (const name of [...signals, "uncaughtException", "unhandledRejection"]) process.removeAllListeners(name);
+    process.kill(process.pid, signal);
+  }, 20);
+}
+for (const signal of signals) process.on(signal, () => interrupt(signal));
 let server;
 try {
 const agentDir = join(root, "agent");
@@ -183,7 +206,7 @@ for (const lane of Object.keys(contract)) {
   if (stronger[lane]) assert.match(delegated[0], /does not allow agent/i, lane + " must not spawn " + stronger[lane] + ": " + delegated[0]);
   assert.match(delegated.at(-1), /scope/i, lane + " must not override its model: " + delegated.at(-1));
   const grandchild = toolResults(shipped.requests[n + 2]).at(-1);
-  assert.match(grandchild, /depth|not allowed|not found/i, lane + " third generation must be refused: " + grandchild);
+  assert.match(grandchild, /Nested subagent call blocked \(depth=2, max=2\)/, lane + " third generation must be refused: " + grandchild);
   for (const name of undeclared) assert.equal(existsSync(marker(name)), false, lane + " " + name + " must not run");
   results.lanes[lane] = { shipped: { models, offered: toolNames(shipped.requests[1]), outcomes: outcomes.map(o => o.slice(0, 160)),
     nested: outcomes.at(-1).slice(0, 120), grandchild: grandchild.slice(0, 200) } };
@@ -323,9 +346,11 @@ async function runApi(name, steps, { prepare = () => {} } = {}) {
     cwd: apiWorkspace, killSignal: "SIGKILL", timeout: 60000,
     env: { HOME: apiHome, PATH: process.env.PATH, PI_OFFLINE: "1", FIXTURE_TRACE: trace, FIXTURE_STEPS: stepsFile, PI_CODEX_API_KEY_FD: "3" },
     stdio: ["ignore", "pipe", "pipe", "pipe"] });
+  children.add(child);
   child.stdio[3].end(apiKey);
   const collect = async stream => { let output = ""; for await (const chunk of stream) output += chunk; return output; };
   const [[status, signal], stdout, stderr] = await Promise.all([once(child, "close"), collect(child.stdout), collect(child.stderr)]);
+  children.delete(child);
   assert.equal(signal, null, stderr);
   assert(!stdout.includes(apiKey) && !stderr.includes(apiKey), "credential appeared in process output");
   const bodies = existsSync(trace) ? readFileSync(trace, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
