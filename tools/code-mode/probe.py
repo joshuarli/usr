@@ -123,7 +123,8 @@ def run_bounded(command: list[str], env: dict[str, str], seconds: float) -> subp
         return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
 
 
-PI_CHECKS = (("codemode", "test_pi_codemode.mjs"), ("mail", "test_pi_mail.mjs"), ("subagents", "test_pi_subagents.mjs"))
+PI_CHECKS = (("codemode", "test_pi_codemode.mjs"), ("mail", "test_pi_mail.mjs"), ("subagents", "test_pi_subagents.mjs"),
+             ("bench", "test_bench_pi.mjs"))
 
 
 def check_pi() -> tuple[int, dict[str, object]]:

@@ -60,6 +60,37 @@ python3 -I tools/code-mode/probe.py check --pi   # installed runtime; USR_PI_RUN
   - `pi-codex-api-interactive` offers no `codemode` and no ambient MCP.
   - One reach is outside the lane policy: a `codemode` script can list the session's classifier models and send them a request through `models.classify`. The parent session has that reach with the toggle on, and so would any lane profile that listed `codemode`. `modelScope` governs only subagent chat models.
 
+- `test_bench_pi.mjs` (PCM-4) checks the benchmark below.
+  - Every workload passes its oracle in each arm, and the arms do the same underlying operations.
+  - Scripted models that skip, cut short or fabricate work are rejected.
+  - The live runner refuses without its gates, and signals clean up.
+  - A stub-provider live run respects the session cap, streams one result line per session, hides the credentials from tools and stops at the first provider error.
+
+### Pi arms benchmark (PCM-4)
+
+```sh
+node tools/code-mode/bench/pi_bench.mjs ~/.local/share/pi-runtime/current            # transport replay, about 2 s
+node tools/code-mode/bench/pi_bench.mjs RUNTIME --live --model PROVIDER/MODEL --max-sessions N --agent-dir DIR
+```
+
+The replay arm compares conventional, hybrid and `only` on five workloads: explore, edit-test, multi-edit, diagnose and a one-tool control.
+- A loopback provider plays each arm's authored call plan.
+- An oracle checks every trial's files, answer and operation counts.
+- Arm order is counterbalanced, with 6 reps by default.
+- It measures model requests, tool-result bytes returned to the model, underlying operations and local wall time, not model quality, tokens or inference speed.
+
+On 2026-12-05, compared with conventional, the hybrid and `only` arms:
+- **Requests:** halved them on the chained workloads (edit-test 4 to 2, multi-edit 4 to 2).
+- **Tool-result bytes:** returned 4% to 19% of the bytes on the filtering workloads (explore 2813 to 107).
+- **Wall time:** added about 15 ms of script-worker time per session.
+- **Control:** were worse on the one-tool control (79 against 18 bytes).
+
+The live runner records a per-session JSON line and a summary.
+- **Gates:** it needs `--live`, a model, a positive session cap, and an agent directory holding `auth.json`.
+- **Credentials:** the model's tools get a scrubbed environment, and the credentials copy sits outside the workspace with mode 0600. A guard blocks tool calls that name the copy, but this is not a filesystem sandbox.
+- **Stopping:** the runner stops at the first authentication, model or provider error.
+- **Metrics:** it counts only sessions that pass the oracle, and any failure makes the run fail.
+
 ## Live lifecycle journey (CM-1)
 
 ```sh
