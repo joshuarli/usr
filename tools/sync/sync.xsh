@@ -12,6 +12,7 @@ use sync_ownership
 use sync_pi_tasks
 use sync_report
 use sync_tools
+use sync_uninstall
 use sync_usr_hook
 
 error DispatchError = Usage | Failed
@@ -371,6 +372,55 @@ proc home_command() -> Result[Int, Error] {
   Ok(if failures > 0 { 1 } else { 0 })
 }
 
+proc bridge_removal(outcome: Result[Unit, Error], what: Str) -> Result[Unit, Error] {
+  match outcome {
+    Ok(_) => Ok()
+    Err(failure) => {
+      eprint $failure.message
+      Err(DispatchError.Failed(f"{what} failed with status 1"))
+    }
+  }
+}
+
+proc remove_kache() -> Result[Int, Error] {
+  sync_host.kache_uninstall(host_context()?)
+}
+
+proc managed_kache() -> Result[Path, Error] {
+  match sync_host.kache_install_path(host_context()?) {
+    Ok(found) => Ok(found)
+    Err(failure) => Err(DispatchError.Failed(failure.message.replace("ValueError: ", with: "")))
+  }
+}
+
+proc uninstall() -> Result[Int, Error] {
+  for location in [home()?, link_target()?] {
+    return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
+  }
+  if (link_target()?.resolve() ?? link_target()?.normalize()) != (home()?.resolve() ?? home()?.normalize()) {
+    return Err(DispatchError.Failed("uninstall cannot mutate host tools with TARGET different from HOME; use sync links"))
+  }
+  let state = link_state()?
+  state.parent().mkdir(parents: true)?
+  let lease_path = Path(state.display() + ".lock")
+  return Err(DispatchError.Failed(f"symlinked ownership lease: {lease_path}")) when lease_path.is_symlink() ?? false
+  let lease = fs.lock(lease_path)?
+  defer { fs.unlock(lease)? }
+  let manifest = sync_ownership.load(state)?
+  let inventory = sync_uninstall.records(state)?
+  let stage = fs.tempdir()?
+  defer { stage.close()? }
+  let scratch = stage.host_path()?
+  let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
+  sync_uninstall.verify(home()?, kache, inventory, manifest, scratch)?
+  bridge_removal(sync_bridges.claude_run(worker_env()?, "remove", false), "Claude MCP removal")?
+  bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
+  bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?
+  bridge_removal(sync_bridges.mail_remove(mail_env()?), "agent-mail and Intercom removal")?
+  sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, scratch, remove_kache)?
+  Ok(0)
+}
+
 proc adopt_legacy_state() -> Result[Unit, Error] {
   if env.get_or("DL_OWNED_FILE", "")? != "" { return Ok() }
   let state_root = env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?
@@ -402,6 +452,7 @@ proc dispatch() -> Result[Int, Error] {
       adopt_legacy_state()?
       home_command()
     }
+    "uninstall" => uninstall()
     "layers" => {
       sync_links.layers(root, platform)?
       Ok(0)

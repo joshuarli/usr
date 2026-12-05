@@ -419,7 +419,7 @@ class XshLinksIntegrationTests(SyncFixture):
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: duplicate link owner: .bashrc")
 
     def test_unported_commands_fail_without_python(self):
-        for command in ("uninstall", "hosts"):
+        for command in ("hosts",):
             result = self.sync_with("xsh", command, status=2)
             self.assertIn(f"does not support {command}", result.stderr)
         self.assertIn("does not support --all", self.sync_with("xsh", "links", "--all", status=2).stderr)
@@ -714,8 +714,8 @@ class XshToolsIntegrationTests(XshToolsFixture):
 
 
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
-class XshHomeIntegrationTests(XshToolsFixture):
-    """`sync plan`, `doctor`, `apply` and `bridge` through the public launcher, compared with the Python executor."""
+class XshHomeFixture(XshToolsFixture):
+    """The tools fixture plus the host files and comparisons the home graph commands need."""
 
     maxDiff = 4000
 
@@ -756,6 +756,12 @@ class XshHomeIntegrationTests(XshToolsFixture):
     def same_report(self, xsh: subprocess.CompletedProcess[str], python: subprocess.CompletedProcess[str]) -> None:
         self.assertEqual(xsh.stdout.splitlines()[:-1], python.stdout.splitlines()[:-1])
         self.assertEqual(json.loads(xsh.stdout.splitlines()[-1]), json.loads(python.stdout.splitlines()[-1]))
+
+
+
+@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+class XshHomeIntegrationTests(XshHomeFixture):
+    """`sync plan`, `doctor`, `apply` and `bridge` through the public launcher, compared with the Python executor."""
 
     def test_plan_report_matches_python(self):
         python, xsh = self.both("plan", "--json")

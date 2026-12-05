@@ -194,7 +194,8 @@ The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitH
 
 The opt-in runs these commands without Python: `sh sync list`,
 `sh sync launchers`, `sh sync links`, `sh sync layers`, `sh sync tools`,
-`sh sync plan`, `sh sync doctor`, `sh sync apply` and `sh sync bridge`.
+`sh sync plan`, `sh sync doctor`, `sh sync apply`, `sh sync bridge` and
+`sh sync uninstall`.
 `tools/sync/sync.xsh` owns that command table; every other command, and
 `--all`, exits 2 instead of falling back. `plan`, `doctor`, `apply` and
 `bridge` declare the same home graph and select the same goals as Python
@@ -204,7 +205,10 @@ Pi extensions come from `sync_pi_tasks.xsh`, host packages and kache from
 `sync_host.xsh`, the Claude, Pi, OpenCode and agent-mail registrations from
 `sync_bridges.xsh` (`claude-mcp` and `pi-mcp` probe and apply through the
 ports of `claude-worker.py` and `pi-worker.py`), and the login and agent-desktop permission lines from
-`sync_auth.xsh`. `doctor` still runs `dotfiles/doctor`, which calls Python
+`sync_auth.xsh`. `uninstall` (`sync_uninstall.xsh`) applies Python's
+path, kache and fingerprint refusals to every record before removing the four
+bridge registrations, then removes the verified directories, files and kache
+and the empty recorded directories, with Python's messages. `doctor` still runs `dotfiles/doctor`, which calls Python
 for its bridge checks. A bridge helper that Python would let crash is
 reported with only the traceback's last line. `tools` selects the same inventory
 and prerequisite closure as Python (`sync_inventory.xsh`) and reconciles it

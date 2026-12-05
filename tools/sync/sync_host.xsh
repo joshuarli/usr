@@ -167,6 +167,11 @@ proc recorded(ownership: Path, binary: Path) -> Result[Bool, Error] {
   Ok([line for line in ownership.read_text()?.lines() if line == f"K\t{binary.display()}"].len() > 0)
 }
 
+## Run `setup-kache uninstall --purge` and return its exit status.
+export proc kache_uninstall(context: Context) -> Result[Int, Error] {
+  command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "uninstall", "--purge"], false)
+}
+
 ## Install kache through setup-kache and record the binary, refusing to adopt one sync did not install; the caller holds the writer and claims leases.
 export proc kache_apply(context: Context) -> Result[Unit, Error] {
   if context.platform == "linux" and on_path("rustup")? == null and !sync_inventory.runnable(fp"{context.home}/.cargo/bin/rustup") {

@@ -64,7 +64,8 @@ export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Er
   Ok((hash.sha256(spool)?).hex())
 }
 
-proc manifest_path(ownership: Path) -> Path {
+## The verified fingerprint manifest beside an ownership record.
+export proc manifest_path(ownership: Path) -> Path {
   Path(ownership.display() + ".verified.json")
 }
 
