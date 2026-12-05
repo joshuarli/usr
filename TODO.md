@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 180
+Next: 181
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -144,6 +144,15 @@ Next: 180
 - **Recommendation:** Reclaim stale staging at the start of the next run, under the writer lease, in both executors: buildlib's cache staging (BLIB-13) and sync's own installer staging. The next install of a launcher, `current` link or single-binary release tool already removes that path's stale `.NAME.` stages, and ffmpeg prunes its `.ffmpeg.*` stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
 - **Fix with:** durable-state
 - **Effort:** M
+
+### USR-180 · P2 · XSH clears an inherited setgid bit on the link parents it creates
+
+- **Area:** Sync · links
+- **Where:** tools/sync/sync_links.xsh `open_parent` (`root.mkdir(next, mode: mode)`); xsh src/modules/fs.rs `rooted_mkdir`, which calls `rooted_set_mode` after `mkdirat`; tools/sync/link_apply.py (`os.mkdir(component, dir_fd=fd)`)
+- **Problem:** Under a setgid parent, Linux gives a new directory the setgid bit. The Python executor keeps it, but XSH's `FsRoot.mkdir(mode:)` then sets the exact mode with `fchmod`, which clears it. In a home created by Alpine's `adduser -D` (mode 2755), XSH leaves `~/.agents`, `~/.config` and the other link parents at 755 while Python leaves 2755; buildlib cache directories stay 2755 under both. On linux/arm64 alpine:edge on 2026-12-05 (usr 0e5980d0, xsh 4c98de93), XS-5 journey phases 6 and 8 failed on exactly this difference. Reproduction: as an `adduser -D` user, run `SYNC_FD_XSH=... SYNC_FD_XSH_ENTRY=... strace -f -y sh sync links` and look for `mkdirat(</home/q>, ".agents", 0755)` followed by `fchmod(</home/q/.agents>, 0755)`; `stat -c %a ~/.agents` prints 755, but `mkdir ~/probe` gives 2755.
+- **Recommendation:** Make XSH create link parents the way `mkdir(2)` does, either by having usr call `mkdir` without an exact mode or by having xsh's `rooted_mkdir` keep a setgid bit the kernel inherited. Acceptance: the journey passes phases 6 and 8 in a setgid home, and an integration test with a setgid temporary home compares both executors' directory modes.
+- **Fix with:** reference-parity
+- **Effort:** S
 
 ### USR-177 · P2 · `sync tools` does not claim the parent directories it creates
 
@@ -464,7 +473,7 @@ Next: 180
 
 - **Area:** Sync · downloads
 - **Where:** buildlib `locks.fetch_input` and `tools._fetch` (Python, one attempt per URL); buildlib `xsh/install.xsh` `fetch_release` and tools/sync/sync_fetch.xsh `download` (XSH `net.download`, one attempt)
-- **Problem:** Neither executor retries a lookup or connect failure, so one EAI_AGAIN fails the tool (XSH: `buildlib install failed: failed to lookup address information: Try again`; Python: the `urlopen` error in the task detail). In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not either executor.
+- **Problem:** Neither executor retries a lookup or connect failure, so one EAI_AGAIN fails the tool (XSH: `buildlib install failed: failed to lookup address information: Try again`; Python: the `urlopen` error in the task detail). In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not either executor. After the engine's 21:15 UTC restart that day (an offline repair of a data disk with recorded ext4 errors), the same sampler in a fresh linux/arm64 alpine:edge container on the same resolver, running beside a full journey from 21:21 to 21:30 UTC, saw 0 failures in 90 samples for each of `nslookup`, `curl` and XSH, so the disk errors may account for the earlier windows.
 - **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give both executors the same small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch, with the same message; test it with a loopback fixture that fails the first attempt.
 - **Fix with:** none
 - **Effort:** S
