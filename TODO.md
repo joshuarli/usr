@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 173
+Next: 174
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -421,6 +421,15 @@ Next: 173
 - **Where:** docs/sync.md:167; https://github.com/laputa-systems/buildlib/pull/79
 - **Problem:** usr pins the published buildlib 0.10.0 wheel (SHA-256 9265054b…), but buildlib PR 79, which bumps buildlib to 0.10.0 and pins that wheel in its own bootstrap, was not merged and v0.10.0 was not tagged. buildlib main still reports 0.9.0, and the docs/sync.md link to the v0.10.0 bootstrap docs is dead until the tag exists.
 - **Recommendation:** Once PR 79 CI is green, merge it with a merge commit and push an annotated v0.10.0 tag on the merge commit, as for v0.8.0. Then retire the build/release-0.10.0 worktree in ~/repos/laputa-systems/buildlib/.work/wt.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-173 · P3 · The ownership fingerprint spools every header and file body to scratch before hashing
+
+- **Area:** Sync, hashing
+- **Where:** tools/sync/sync_ownership.xsh (spool file, header scratch file, two `copy_file` calls per entry, the `scratch` parameter)
+- **Problem:** The XSH fingerprint writes each header and file body into a scratch spool and hashes the spool, so it writes scratch equal to the logical input; the Python predecessor updated one hash incrementally. Measured on a rewritten copy with XSH's `dev/performance/fingerprint.py` (2026-12-05, verification build): the spool wrote 157 MB of scratch for 150 MiB of payload, and on 2,400 files of 64 KiB took 0.77 s of CPU against 0.48 s for a streamed digest. XSH master now has `hash.digest_stream(chunks: Stream[Bytes], algorithm)` and `FsRoot.read_chunks(path)` (XSH `487ddec75`); neither is in the pinned runtime yet.
+- **Recommendation:** After the pinned XSH carries both calls, replace the spool with a `stream` producer that yields each header and `yield @root.read_chunks(rel)?`, hashed by one `hash.digest_stream` call, and drop the spool, the header scratch file and the `scratch` parameter. A read failure partway through returns an error and no digest. Check the fingerprint against the independent fixture oracle on the metadata fixture and both payload shapes (one 150 MiB file; 2,400 files of 64 KiB).
 - **Fix with:** none
 - **Effort:** S
 
