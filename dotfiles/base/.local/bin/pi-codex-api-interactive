@@ -53,7 +53,8 @@ def parser() -> argparse.ArgumentParser:
 Defaults to openai/gpt-6.2-sol with medium reasoning. /model and /settings
 can select other direct OpenAI Responses models and supported reasoning levels.
 Astra is excluded from the catalog and rejected at the request boundary.
-Native Pi scout, mechanic, worker and expert roles use Sol/medium. They run
+Native Pi scout/mechanic use Luna/medium, worker uses Terra/high, and expert
+uses Sol/medium. No god tier or automatic model fallback. They run
 in the foreground; no remote/background workers,
 alternate harnesses, model overrides, or grandchildren are allowed.
 

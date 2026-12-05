@@ -2,12 +2,12 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { credentialPlaceholder, effort, modelId, provider, readCredential } from "./codex-api-guard.mjs";
-import { allowedModel, assertParent, codingTools, guardInteractiveResponses, policyExtension, roles } from "./codex-api-interactive-guard.mjs";
+import { allowedModel, assertLaneCatalog, assertParent, childModelScope, codingTools, guardInteractiveResponses, policyExtension, roles } from "./codex-api-interactive-guard.mjs";
 
 const [runtimeDir, agentDir, sessionDir, optionsJson, mode, ...extra] = process.argv.slice(2);
 const checkOnly = mode === "--check";
 const repo = fileURLToPath(new URL("../../", import.meta.url));
-const childGuard = fileURLToPath(new URL("./codex-api-guard.mjs", import.meta.url));
+const childGuard = fileURLToPath(new URL("./codex-api-interactive-child-guard.mjs", import.meta.url));
 const codingGuards = ["git-execution-guard.js", "disk-pressure.js"].map(name =>
     join(repo, "dotfiles/base/.pi/agent/extensions", name));
 let key;
@@ -44,10 +44,10 @@ function prepareProfile(options) {
         theme: "dark", quietStartup: true, lastChangelogVersion: "1.8.0",
         cacheWarming: "off", packages: [], skills: ["~/.agents/skills"],
         subagents: {
-            disableBuiltins: true, defaultProvider: provider, defaultModel: modelId,
-            defaultThinking: effort, maxThinking: effort, defaultExtensions: [],
+            disableBuiltins: true, defaultProvider: provider, defaultModel: roles["pi-codex-api-scout"].model,
+            defaultThinking: effort, maxThinking: "high", defaultExtensions: [],
             agentExcludeDirs: ["~/.agents"],
-            modelScope: { enforce: true, strict: true, allow: [`${provider}/${modelId}`] },
+            modelScope: childModelScope(),
         },
     });
     ownedJson(join(agentDir, "extensions/subagent/config.json"), {
@@ -104,7 +104,7 @@ async function run() {
         const models = await sdk.ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false });
         const stock = models.getProvider(provider);
         const allowed = stock.getModels().filter(allowedModel);
-        if (!allowed.some(model => model.id === modelId)) throw new Error("Pinned Pi runtime lacks the direct GPT-6.2 Sol API model");
+        assertLaneCatalog(allowed);
         for (const model of allowed) allowedIds.add(model.id);
         const selected = options.model ?? modelId;
         if (!allowedIds.has(selected)) throw new Error(`Model '${selected}' is not allowed; use --list-models (Astra is prohibited)`);
@@ -143,7 +143,7 @@ async function run() {
                 extensionFactories: [policyExtension({ stockProvider: filtered,
                     registerRequiredChildExtensions, registerSubagentCapabilityCeiling,
                     childExtensions: [childGuard, ...codingGuards], state })],
-                appendSystemPrompt: [`Use native subagent with one of ${Object.keys(roles).join(", ")} and task. All children use OpenAI Sol/medium. Delegate in the foreground without model, runner, or background overrides. Scout is read-only; other roles can edit. No further delegation.`],
+                appendSystemPrompt: [`Use native subagent with one of ${Object.entries(roles).map(([name, role]) => `${name} (${role.model}/${role.thinking})`).join(", ")} and task. This profile spends API credits: choose the cheapest capable lane, scout for read-only discovery, mechanic for mechanical edits, worker for substantive implementation, expert only for difficult judgment. Prefer doing trivial tasks directly to spawning a child. Do not automatically escalate or substitute a more expensive model on failure; report the failed lane and wait for explicit approval before escalating. No god tier. Delegate in the foreground without model, runner, or background overrides. Scout is read-only; other roles can edit. No further delegation.`],
             },
         });
         const errors = services.resourceLoader.getExtensions().errors;

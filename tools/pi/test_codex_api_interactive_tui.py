@@ -47,8 +47,8 @@ globalThis.fetch = async (input, init) => {
     const body = await request.json();
     assert.equal(request.url, "https://api.openai.com/v1/responses");
     assert.equal(request.headers.get("authorization"), `Bearer ${key}`);
-    assert.equal(body.model, "gpt-6.2-sol");
-    assert.equal(body.reasoning.effort, "medium");
+    assert.equal(body.model, requests === 1 ? "gpt-6.1-terra" : "gpt-6.2-sol");
+    assert.equal(body.reasoning.effort, requests === 1 ? "high" : "medium");
     assert(!Object.values(process.env).some(value => value.includes(key)));
     requests++;
     record("request");

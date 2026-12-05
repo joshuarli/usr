@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { assertChildSelection, assertLaneCatalog, childModelScope } from "./codex-api-interactive-guard.mjs";
 
 assert(process.argv[2], "usage: node test_codex_api_interactive_runtime.mjs RUNTIME_DIR [SOURCE_ROOT]");
 const runtime = resolve(process.argv[2]);
@@ -29,12 +30,20 @@ globalThis.fetch = async (input, init) => {
     assert.equal(request.redirect, "error");
     assert(!Object.values(process.env).some(value => value.includes("${key}")));
     assert.equal(process.env.PI_CODEX_API_KEY_FD, undefined);
-    assert.equal(body.model, "gpt-6.2-sol");
-    assert.equal(body.reasoning.effort, "medium");
+    const scenario = process.env.FIXTURE_SCENARIO;
+    const childPins = {
+        "delegated": ["gpt-6.1-terra", "high"],
+        "delegated-scout": ["gpt-6-luna", "medium"],
+        "delegated-mechanic": ["gpt-6-luna", "medium"],
+        "delegated-expert": ["gpt-6.2-sol", "medium"],
+        "child-error": ["gpt-6.1-terra", "high"],
+    };
+    const pin = requests === 1 && childPins[scenario] || ["gpt-6.2-sol", "medium"];
+    assert.equal(body.model, pin[0]);
+    assert.equal(body.reasoning.effort, pin[1]);
     appendFileSync(process.env.FIXTURE_TRACE, JSON.stringify(body) + "\\n");
     requests++;
-    const scenario = process.env.FIXTURE_SCENARIO;
-    if (scenario === "error") {
+    if (scenario === "error" || (scenario === "child-error" && requests === 2)) {
         return new Response(JSON.stringify({ error: {
             message: "fixture rejection ${key}", type: "invalid_request_error",
         } }), { status: 400, statusText: "fixture ${key}", headers: {
@@ -43,6 +52,9 @@ globalThis.fetch = async (input, init) => {
     }
     const overrides = {
         "blocked-astra": { model: "openai/gpt-6.2-astra" },
+        "blocked-model": { model: "openai/gpt-6.2-sol" },
+        "blocked-effort": { thinking: "max" },
+        "blocked-god": { agent: "pi-codex-api-god" },
         "blocked-async": { async: true },
         "blocked-workflow": { workflow: "fixture" },
         "blocked-runner": { runner: "other" },
@@ -54,7 +66,9 @@ globalThis.fetch = async (input, init) => {
             arguments: JSON.stringify({ command: "node fixture-tool-env.cjs" }) };
     } else if (isCall) {
         item = { type: "function_call", id: "fc_1", call_id: "call_1", name: "subagent",
-            arguments: JSON.stringify({ agent: "pi-codex-api-worker", task: "Return the child fixture proof.", ...overrides }) };
+            arguments: JSON.stringify({ agent: scenario.startsWith("delegated-") ?
+                "pi-codex-api-" + scenario.slice("delegated-".length) : "pi-codex-api-worker",
+                task: "Return the child fixture proof.", ...overrides }) };
     } else {
         item = { type: "message", id: "msg_" + requests, role: "assistant", status: "completed",
             content: [{ type: "output_text", text: "Fixture answer " + requests, annotations: [] }] };
@@ -122,6 +136,32 @@ function files(dir) {
 }
 
 try {
+    const pins = {
+        "pi-codex-api-scout": ["gpt-6-luna", "medium"],
+        "pi-codex-api-mechanic": ["gpt-6-luna", "medium"],
+        "pi-codex-api-worker": ["gpt-6.1-terra", "high"],
+        "pi-codex-api-expert": ["gpt-6.2-sol", "medium"],
+    };
+    const model = id => ({ provider: "openai", api: "openai-responses", baseUrl: "https://api.openai.com/v1", id });
+    const scope = childModelScope();
+    assert.equal(scope.enforce, true);
+    assert.equal(scope.strict, true);
+    assert.deepEqual(scope.agents, Object.fromEntries(Object.entries(pins).map(([name, [id]]) =>
+        [name, { allow: ["openai/" + id] }])));
+    assert.deepEqual(scope.allow, ["openai/gpt-6-luna", "openai/gpt-6.1-terra", "openai/gpt-6.2-sol"]);
+    const catalog = scope.allow.map(id => model(id.slice("openai/".length)));
+    assertLaneCatalog(catalog);
+    for (const missing of catalog) {
+        assert.throws(() => assertLaneCatalog(catalog.filter(entry => entry !== missing)), /no fallback/);
+    }
+    for (const [id, thinking] of Object.values(pins)) {
+        const context = { model: model(id), thinkingLevel: thinking, isProjectTrusted: () => false };
+        assertChildSelection(context);
+        assert.throws(() => assertChildSelection({ ...context, thinkingLevel: "max" }), /outside/);
+        assert.throws(() => assertChildSelection({ ...context, isProjectTrusted: () => true }), /outside/);
+    }
+    assert.throws(() => assertChildSelection({ model: model("gpt-6.2-astra"), thinkingLevel: "medium",
+        isProjectTrusted: () => false }), /outside/);
     for (const dir of ["workspace", "home", "sessions"]) mkdirSync(join(root, dir), { recursive: true });
     const profile = name => {
         const path = join(root, name);
@@ -143,7 +183,7 @@ console.log("tool environment proof");
 
     result = await run("models", profile("models"), sessions, { listModels: true });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /openai\/gpt-6\.2-sol/);
+    for (const id of scope.allow) assert(result.stdout.split("\n").includes(id), id);
     assert.doesNotMatch(result.stdout, /astra|anthropic|google/i);
     assert.equal(result.requests.length, 0);
 
@@ -157,13 +197,33 @@ console.log("tool environment proof");
     assert(tools.some(tool => tool.name === "bash"));
     assert(!tools.some(tool => tool.name === "subagent"));
 
+    for (const role of ["scout", "mechanic", "expert"]) {
+        const scenario = "delegated-" + role;
+        result = await run(scenario, profile(scenario), join(root, scenario + "-sessions"),
+            { print: true, prompt: "Fixture " + role + " prompt" });
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.requests.length, 3, JSON.stringify(result));
+        const child = result.requests[1];
+        assert.match(JSON.stringify(child.input), /Return the child fixture proof/);
+        const childTools = [...child.tools ?? [], ...child.input.flatMap(item => item.type === "additional_tools" ? item.tools : [])];
+        assert(!childTools.some(tool => tool.name === "subagent"));
+        assert.equal(childTools.some(tool => tool.name === "bash"), role !== "scout");
+        if (role === "scout") assert(!childTools.some(tool => ["edit", "write"].includes(tool.name)));
+    }
+
+    result = await run("child-error", profile("child-error"), join(root, "child-error-sessions"),
+        { print: true, prompt: "Fixture child failure" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.requests.length, 3, JSON.stringify(result));
+    assert.match(JSON.stringify(result.requests[2].input), /fixture rejection/);
+
     result = await run("tool-env", profile("tool-env"), join(root, "tool-env-sessions"),
         { print: true, prompt: "Check tool environment" });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.requests.length, 2);
     assert.match(JSON.stringify(result.requests[1].input), /tool environment proof/);
 
-    for (const scenario of ["blocked-astra", "blocked-async", "blocked-workflow", "blocked-runner"]) {
+    for (const scenario of ["blocked-astra", "blocked-model", "blocked-effort", "blocked-god", "blocked-async", "blocked-workflow", "blocked-runner"]) {
         const blockedSessions = join(root, scenario + "-sessions");
         mkdirSync(blockedSessions);
         result = await run(scenario, profile(scenario), blockedSessions, { print: true, prompt: "Fixture block prompt" });

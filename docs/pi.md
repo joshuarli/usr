@@ -60,10 +60,24 @@ excluded. The request guard independently checks the model, endpoint, API-key
 placeholder, and standard service tier before attaching the real vault key.
 `--list-models` lists that catalog without opening vault or making API requests.
 
-Native delegation exposes `pi-codex-api-scout`, `pi-codex-api-mechanic`,
-`pi-codex-api-worker`, and `pi-codex-api-expert`. All four use Sol/medium; the scout
-has only read/search/list tools. Children execute inside Pi in the foreground
-and share the guarded API transport. Background processes, remote runners,
+Native delegation uses an economical, interactive-only lane policy:
+
+| Agent | Direct OpenAI model | Reasoning |
+| --- | --- | --- |
+| `pi-codex-api-scout` | `gpt-6-luna` | medium |
+| `pi-codex-api-mechanic` | `gpt-6-luna` | medium |
+| `pi-codex-api-worker` | `gpt-6.1-terra` | high |
+| `pi-codex-api-expert` | `gpt-6.2-sol` | medium |
+
+There is no god tier. The parent retains its Sol/medium default and manual model
+picker. The scout has only read/search/list tools. Each role has a strict
+model scope, and the required child guard checks the selected model/effort pair.
+Preflight checks all three direct OpenAI IDs against the pinned offline catalog
+before unlocking vault; missing models fail closed, and actual account access is
+only established by a live API response. Model failures are reported without
+automatic fallback or escalation. The batch helper, normal Pi, and other
+harnesses retain their existing policy. Children execute inside Pi in the
+foreground and share the guarded API transport. Background processes, remote runners,
 launch overrides, workflows and grandchildren are disabled. The subagent
 extension's launch slash commands are disabled so they cannot bypass this policy;
 ask the parent to delegate through its native `subagent` tool. Ordinary Pi

@@ -305,7 +305,9 @@ Neither check proves API key validity, model access, or live billing.
 For Pi's full terminal UI and resumable sessions, use
 [`pi-codex-api-interactive`](pi.md#interactive-api-credit-sessions). It defaults to
 Sol/medium, offers an OpenAI-only model picker without Astra, and uses guarded
-native Pi workers. The batch helper below remains useful for one-shot jobs.
+native Pi lanes: Luna/medium scout and mechanic, Terra/high worker, and
+Sol/medium expert, with no god tier or automatic escalation. The batch helper
+below remains useful for one-shot jobs and retains its Sol/medium pins.
 
 `pi-codex-api` runs a Pi SDK coding job on OpenAI's ordinary Responses API. It
 uses the same `CODEX_API_KEY` vault entry as `codex-api`, but this API route is

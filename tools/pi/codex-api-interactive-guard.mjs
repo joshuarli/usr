@@ -1,12 +1,35 @@
 import { baseUrl, credentialPlaceholder, modelId, provider } from "./codex-api-guard.mjs";
 
 export const codingTools = ["read", "bash", "edit", "write", "grep", "find", "ls"];
+// Direct API credits only. Do not import the subscription-backed harness policy.
 export const roles = Object.freeze({
-    "pi-codex-api-scout": ["read", "grep", "find", "ls"],
-    "pi-codex-api-mechanic": codingTools,
-    "pi-codex-api-worker": codingTools,
-    "pi-codex-api-expert": codingTools,
+    "pi-codex-api-scout": { model: "gpt-6-luna", thinking: "medium", tools: ["read", "grep", "find", "ls"] },
+    "pi-codex-api-mechanic": { model: "gpt-6-luna", thinking: "medium", tools: codingTools },
+    "pi-codex-api-worker": { model: "gpt-6.1-terra", thinking: "high", tools: codingTools },
+    "pi-codex-api-expert": { model: modelId, thinking: "medium", tools: codingTools },
 });
+
+export function childModelScope() {
+    const agents = Object.fromEntries(Object.entries(roles).map(([name, role]) =>
+        [name, { allow: [`${provider}/${role.model}`] }]));
+    return { enforce: true, strict: true,
+        allow: [...new Set(Object.values(roles).map(role => `${provider}/${role.model}`))], agents };
+}
+
+export function assertLaneCatalog(models) {
+    for (const id of new Set(Object.values(roles).map(role => role.model))) {
+        if (!models.some(model => allowedModel(model) && model.id === id)) {
+            throw new Error(`Pinned Pi runtime lacks direct OpenAI lane model '${id}'; no fallback is allowed`);
+        }
+    }
+}
+
+export function assertChildSelection(ctx) {
+    if (!allowedModel(ctx.model) || ctx.isProjectTrusted() ||
+        !Object.values(roles).some(role => role.model === ctx.model.id && role.thinking === ctx.thinkingLevel)) {
+        throw new Error("Pi child selected a model or reasoning level outside the interactive API lane policy");
+    }
+}
 
 export function allowedModel(model) {
     return model?.provider === provider && model.api === "openai-responses" &&
@@ -94,12 +117,12 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
                 sessionId, source: "pi-codex-api-interactive",
                 ceiling: { allowedAgents: Object.keys(roles), allowedTools: codingTools },
             }));
-            for (const [name, tools] of Object.entries(roles)) {
+            for (const [name, role] of Object.entries(roles)) {
                 const request = { version: 1, name, definition: {
-                    description: `Native OpenAI Sol ${name.split("-").at(-1)} for focused coding tasks`,
+                    description: `Native OpenAI ${role.model}/${role.thinking} ${name.split("-").at(-1)} for focused coding tasks`,
                     systemPrompt: "Complete the assigned task and report findings, changes, and verification. Do not delegate further.",
-                    model: `${provider}/${modelId}`, thinking: "medium", runner: { type: "pi" },
-                    tools, extensions: [], defaultContext: "fresh", defaultAsync: false,
+                    model: `${provider}/${role.model}`, thinking: role.thinking, runner: { type: "pi" },
+                    tools: role.tools, extensions: [], defaultContext: "fresh", defaultAsync: false,
                     defaultTimeoutMs: 14_400_000, inheritProjectContext: true,
                 } };
                 pi.events.emit("pi-subagents:runtime-agent-register:v1", request);
@@ -107,7 +130,7 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
                 registrations.push(request.result.registration);
             }
             state.ready = true;
-            if (ctx.hasUI) ctx.ui.setStatus("pi-api", "OpenAI API · native Sol workers · no Astra");
+            if (ctx.hasUI) ctx.ui.setStatus("pi-api", "OpenAI API · Luna/Terra/Sol lanes · no Astra");
         });
         pi.on("before_agent_start", (_event, ctx) => {
             try {
