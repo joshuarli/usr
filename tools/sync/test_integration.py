@@ -616,7 +616,9 @@ class XshToolsIntegrationTests(SyncFixture):
         cases = (({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 0, "is current"),
                  ({stem: program, "THIRD-PARTY-NOTICES.txt": b"n\n", "extra": b""}, 1, "must contain exactly"),
                  ({stem: b"#!/bin/sh\necho nope\n", "THIRD-PARTY-NOTICES.txt": b"n\n"}, 1, "the release binary does not run"),
-                 ({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 1, "served sha256"))
+                 ({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 1, "served sha256"),
+                 ({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 1, "bytes, pinned"),
+                 ({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 1, "served more than the pinned"))
         for members, status, detail in cases:
             outcomes = []
             for executor in ("python", "xsh"):
@@ -624,6 +626,10 @@ class XshToolsIntegrationTests(SyncFixture):
                 archive = self.usr_hook_release(members)
                 if detail == "served sha256":
                     archive.write_bytes(archive.read_bytes()[:-1] + b"\0")
+                if detail == "bytes, pinned":
+                    archive.write_bytes(archive.read_bytes()[:-1])
+                if detail == "served more than the pinned":
+                    archive.write_bytes(archive.read_bytes() + b"\0")
                 if status == 0:
                     broken = self.root / "home/.local/share/buildlib/cache/usr-hook" / hashlib.sha256(archive.read_bytes()).hexdigest()
                     broken.mkdir(parents=True)

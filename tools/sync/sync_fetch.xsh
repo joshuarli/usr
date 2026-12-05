@@ -10,7 +10,9 @@ export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: 
 ## A fetch that did not produce a usable response.
 export error FetchError = Status | Offline
 
-proc offline(url: Str, fixture_map: Path, max_body_bytes: Int, ranged: Bool, authorization: Str) -> Result[Response, Error] {
+type Served = {target: Str, entry: Map[Any], status: Int}
+
+proc serve(url: Str, fixture_map: Path, ranged: Bool, authorization: Str) -> Result[Served, Error] {
   let fixtures = json.read(fixture_map)?.require(Map[Map[Any]])?
   var target = url
   var hops = 0
@@ -29,19 +31,37 @@ proc offline(url: Str, fixture_map: Path, max_body_bytes: Int, ranged: Bool, aut
     }
     let unranged = if !ranged and "status_unranged" in entry { entry.get("status_unranged")?.require(Int)? } else { 0 }
     let status = if unranged != 0 { unranged } else if "status" in entry { entry.get("status")?.require(Int)? } else { 200 }
-    let body = if "path" in entry { Path(entry.get("path")?.require(Str)?).read_bytes()? } else { bytes.from_text("") }
     return Err(FetchError.Status(f"HTTP status {status}")) when status < 200 or status >= 300
-    return Err(FetchError.Status(f"response body exceeds {max_body_bytes} bytes")) when body.len() > max_body_bytes
-    let etag = if "etag" in entry { entry.get("etag")?.require(Str)?.trim() } else { "" }
-    var headers: List[Header] = []
-    if "headers" in entry {
-      for pair in entry.get("headers")?.require(Map[Str])? {
-        headers = headers.push(Header(name: pair.key, value: pair.value))
-      }
-    }
-    return Ok(Response(status: status, body: body, url: target, etag: etag, headers: headers))
+    return Ok(Served(target: target, entry: entry, status: status))
   }
   Err(FetchError.Offline(f"too many redirects from {url}"))
+}
+
+proc offline(url: Str, fixture_map: Path, max_body_bytes: Int, ranged: Bool, authorization: Str) -> Result[Response, Error] {
+  let served = serve(url, fixture_map, ranged, authorization)?
+  let entry = served.entry
+  let body = if "path" in entry { Path(entry.get("path")?.require(Str)?).read_bytes()? } else { bytes.from_text("") }
+  return Err(FetchError.Status(f"response body exceeds {max_body_bytes} bytes")) when body.len() > max_body_bytes
+  let etag = if "etag" in entry { entry.get("etag")?.require(Str)?.trim() } else { "" }
+  var headers: List[Header] = []
+  if "headers" in entry {
+    for pair in entry.get("headers")?.require(Map[Str])? {
+      headers = headers.push(Header(name: pair.key, value: pair.value))
+    }
+  }
+  Ok(Response(status: served.status, body: body, url: served.target, etag: etag, headers: headers))
+}
+
+proc offline_download(url: Str, fixture_map: Path, max_body_bytes: Int, dest: Path, authorization: Str) -> Result[Unit, Error] {
+  let served = serve(url, fixture_map, false, authorization)?
+  if !("path" in served.entry) {
+    dest.write("")?
+    return Ok()
+  }
+  let source = Path(served.entry.get("path")?.require(Str)?)
+  return Err(FetchError.Status(f"response body exceeds {max_body_bytes} bytes")) when fs.stat(source, follow_symlinks: true)?.size > max_body_bytes
+  let _ = fs.copy_file(source, dest, reflink: "never")?
+  Ok()
 }
 
 proc host_of(url: Str) -> Result[Str, Error] {
@@ -60,10 +80,14 @@ proc authorization_for(url: Str, token: Str) -> Result[Str, Error] {
   Ok(f"Bearer {token}")
 }
 
-proc request(url: Str, max_body_bytes: Int, ranged: Bool) -> Result[Response, Error] {
+proc credential(url: Str) -> Result[Str, Error] {
   let github = env.get_or("GITHUB_TOKEN", "")?
   let token = if github != "" { github } else { env.get_or("GH_TOKEN", "")? }
-  let authorization = authorization_for(url, token)?
+  authorization_for(url, token)
+}
+
+proc request(url: Str, max_body_bytes: Int, ranged: Bool) -> Result[Response, Error] {
+  let authorization = credential(url)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline(url, Path(fixture_map), max_body_bytes, ranged, authorization) when fixture_map != ""
   let agent = {name: "User-Agent", value: "usr-sync"}
@@ -97,4 +121,15 @@ export proc asset_id(url: Str) -> Str {
     Ok(response) => response.etag
     Err(_) => ""
   }
+}
+
+## Stream a URL's body into `dest`, a new file, following redirects; fail on a non-2xx status or a body over the limit.
+export proc download(url: Str, max_body_bytes: Int, dest: Path) -> Result[Unit, Error] {
+  let authorization = credential(url)?
+  let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
+  return offline_download(url, Path(fixture_map), max_body_bytes, dest, authorization) when fixture_map != ""
+  var sent = [{name: "User-Agent", value: "usr-sync"}]
+  if authorization != "" { sent = sent.push({name: "Authorization", value: authorization}) }
+  let _ = net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, headers: sent})?
+  Ok()
 }

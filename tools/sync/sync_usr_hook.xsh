@@ -245,18 +245,20 @@ proc retire(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.Effec
   Ok(sync_locked.Effect(claims: [], removed: removed, changed: true))
 }
 
-proc download(site: sync_locked.Site, pin: Pin, asset: Asset, fetch: tool_install.Fetch) -> Result[Bytes, Error] {
+proc download(pin: Pin, asset: Asset, fetch: tool_install.Fetch, dest: Path) -> Result[Unit, Error] {
   let url = f"https://github.com/{REPOSITORY}/releases/download/{pin.tag}/{asset.name}"
-  let reason = match fetch(url, asset.size) {
-    Ok(body) => {
-      if body.len() > asset.size {
+  let reason = match fetch(url, asset.size, dest) {
+    Ok(_) => {
+      let size = fs.stat(dest)?.size
+      let digest = hash.sha256(dest)?.hex()
+      if size > asset.size {
         f"{asset.name}: {url} served more than the pinned {asset.size} bytes"
-      } else if body.len() != asset.size {
-        f"{asset.name}: {url} served {body.len()} bytes, pinned {asset.size}"
-      } else if body.sha256().hex() != asset.sha256 {
-        f"{asset.name}: {url} served sha256 {body.sha256().hex()}, pinned {asset.sha256}"
+      } else if size != asset.size {
+        f"{asset.name}: {url} served {size} bytes, pinned {asset.size}"
+      } else if digest != asset.sha256 {
+        f"{asset.name}: {url} served sha256 {digest}, pinned {asset.sha256}"
       } else {
-        return Ok(body)
+        return Ok()
       }
     }
     Err(failure) => f"{asset.name}: {url}: {failure.message}"
@@ -283,7 +285,7 @@ proc stage(site: sync_locked.Site, pin: Pin, asset: Asset, fetch: tool_install.F
   let staging = temporary.host_path()?
   let archive_path = fp"{staging}/{asset.name}"
   sync_locked.fetching(site, f"Downloading {asset.name} ({pin.tag}) ...")
-  archive_path.write_atomic(download(site, pin, asset, fetch)?)?
+  download(pin, asset, fetch, archive_path)?
   let member = asset.name[0..asset.name.count_chars() - 7]
   let names = match archive.list(archive_path, .Tar, compression: .Xz) {
     Ok(entries) => [entry.path.display() for entry in entries |> collect()] |> sort

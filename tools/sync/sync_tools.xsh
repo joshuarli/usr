@@ -18,8 +18,8 @@ use sync_usr_hook
 ## A tools request the XSH executor refuses.
 export error ToolsError = Unsupported | Invalid
 
-proc fetch_release(url: Str, size: Int) -> Result[Bytes, Error] {
-  Ok(sync_fetch.get(url, size + 1)?.body)
+proc fetch_release(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
+  sync_fetch.download(url, size + 1, dest)
 }
 
 ## The in-process lease that serializes ownership merges while the run holds the writer lease.
