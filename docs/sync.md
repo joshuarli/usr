@@ -224,7 +224,15 @@ Player tarball whose checksum still matches (XSH-226). `claude` runs the
 mirror's pinned install script, `codex` and `opencode` install their pinned
 mirror archives, and `devin` installs the release its manifest names, each
 with Python's legacy-launcher, ownership and refusal rules
-(`sync_harness_tools.xsh`). If the selected graph holds
+(`sync_harness_tools.xsh`). `antigravity` (`agy`), `muse`, `fx`,
+`agent-desktop` and `ghostty-custom` (`ghostty`) install from
+`sync_app_tools.xsh`: the first two run the pinned mirror installers with
+`bash`, `fx` also merges `fx-settings.json` into `~/.fx/settings.json`, and
+`agent-desktop` needs macOS 27 or newer on arm64 (read with `sw_vers`).
+`ghostty-custom` writes an applications directory, so the XSH executor accepts
+it only on Linux, where it refuses like Python, or when
+`GHOSTTY_APPLICATIONS_DIR` redirects that directory; otherwise it exits 2
+instead of writing `/Applications`. If the selected graph holds
 any other task, including a prerequisite or bare `tools` on a platform whose
 defaults include unported tools, it exits 2 before changing anything.
 Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`

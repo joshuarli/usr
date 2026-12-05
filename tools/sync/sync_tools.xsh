@@ -1,6 +1,7 @@
 ##! Reconcile sync's tool inventory as a dependency graph without starting the Python executor.
 
 use check_graph
+use sync_app_tools
 use sync_archive_tools
 use sync_bundles
 use sync_fetch
@@ -44,6 +45,11 @@ export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check
     let absent = sync_archive_tools.absent_ctrs_parts(site)?
     return Ok(check_graph.Probe(current: false, detail: "missing " + absent.join(separator: ", "), conflict: false)) when absent.len() > 0
   }
+  if tool == "agent-desktop" and site.platform == "darwin" and missing.len() == 0 {
+    if let problem = sync_app_tools.bundle_problem(fp"{site.dest}/agent-desktop")? {
+      return Ok(check_graph.Probe(current: false, detail: problem, conflict: false))
+    }
+  }
   Ok(check_graph.Probe(current: missing.len() == 0, detail: if missing.len() == 0 { "installed" } else { "missing " + missing.join(separator: ", ") },
                        conflict: false))
 }
@@ -55,6 +61,9 @@ proc python_message(tool: Str, failure: Error) -> Str {
   return f"InstallError: {failure.message}" when failure is sync_release_tools.ReleaseError.Command
   return f"FileNotFoundError: {failure.message}" when failure is sync_release_tools.ReleaseError.Missing
   return failure.message when failure is sync_harness_tools.HarnessError.Crash
+  return f"FileExistsError: {failure.message}" when failure is sync_app_tools.AppError.Exists
+  return f"IsADirectoryError: {failure.message}" when failure is sync_app_tools.AppError.IsDirectory
+  return f"ValueError: {failure.message}" when failure is sync_app_tools.AppError.Value
   return f"InstallError: {failure.message}" when failure is sync_bundles.BundleError.Command
   return f"FileNotFoundError: {failure.message}" when failure is sync_bundles.BundleError.Missing
   return f"PermissionError: {failure.message}" when failure is sync_bundles.BundleError.Denied
@@ -77,6 +86,8 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_node.install(site, root, tool)
   } else if sync_archive_tools.supported(site.platform, tool) {
     sync_archive_tools.install(site, root, tool)
+  } else if sync_app_tools.supported(site.platform, tool) {
+    sync_app_tools.install(site, root, tool)
   } else {
     sync_locked.install(site, tool, fetch_release)
   }
@@ -117,7 +128,7 @@ proc supported(platform: Str, tool: Str) -> Bool {
   return true when tool == "usr-hook"
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
-  sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool)
+  sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool)
 }
 
 ## Reconcile the named tools, or the platform defaults, and print the report; returns the exit status.
