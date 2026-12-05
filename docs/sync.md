@@ -273,6 +273,7 @@ Known limits, in both executors unless named:
 - `tools` does not claim the parent directories it creates (USR-177), and what a killed or failed install created stays unrecorded (USR-178).
 - `plan` creates `~/.local/bin` and `~/.local/state/dl` on an empty home (USR-179).
 - A transient name-resolution failure fails the tool; neither executor retries (USR-174).
+- On a set-group-ID home, the codex and devin release directories XSH installs get verified fingerprints that differ from Python's, and the XSH tool differentials expect directory modes that only hold under a TMPDIR without the bit (USR-184).
 
 #### Differential tests
 
