@@ -80,7 +80,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 
 `sh sync check` and `./lint` cover several repository areas. Use them for changes that cross areas; they do not replace checks omitted from `sync`.
 
-The XSH `sync` executor (`tools/sync/*.xsh`, the opt-in branch of `sync`) needs the XSH runtime, so its checks are not registered: run `python3 -I tools/sync/test_links.py` and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py`, each with `SYNC_LINKS_XSH` and `SYNC_LINKS_XSH_BUILDLIB` set, and `python3.15 tools/sync/test_xsh_tools_journey.py XSH INSTALL_XSH` (network) for `tools`.
+The XSH `sync` executor (`tools/sync/*.xsh`, the opt-in branch of `sync`) needs the XSH runtime, so its checks are not registered: run `python3 -I tools/sync/test_links.py` and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py`, each with `SYNC_LINKS_XSH` and `SYNC_LINKS_XSH_BUILDLIB` set, and `python3.15 tools/sync/test_xsh_tools_journey.py XSH INSTALL_XSH` (network) for `tools`. Each XSH test process keeps the XSH prepared-program cache in its own scratch directory (`tools/sync/xsh_prepared.py`) so it never lands in a test home or the real one; set `XSH_PREPARED_CACHE` to share one across processes.
 
 The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>`, `qemu-img`, `nc` with `-U`, and UEFI firmware for the VM architecture, which defaults to the host's (`VM_ARCH=x86_64` or `aarch64`). It provisions the committed HEAD in a disposable VM and requires a clean checkout.
 

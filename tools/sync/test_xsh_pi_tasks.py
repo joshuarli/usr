@@ -12,6 +12,9 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parent
 XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+sys.path.insert(0, str(SOURCE))
+import xsh_prepared  # noqa: E402
+xsh_prepared.pin()
 
 PYTHON_RUNNER = """
 import os

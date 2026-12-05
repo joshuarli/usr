@@ -21,6 +21,8 @@ sys.path.insert(0, str(SOURCE))
 SYNC = SOURCE.parents[1] / "sync"
 XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+import xsh_prepared  # noqa: E402
+xsh_prepared.pin()
 
 
 class SyncFixture(unittest.TestCase):

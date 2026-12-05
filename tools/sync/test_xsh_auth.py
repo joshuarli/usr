@@ -12,6 +12,8 @@ SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+import xsh_prepared  # noqa: E402
+xsh_prepared.pin()
 
 
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")

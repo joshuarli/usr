@@ -26,6 +26,8 @@ from ownership import records, read_manifest
 
 XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+import xsh_prepared  # noqa: E402
+xsh_prepared.pin()
 DRIVER = Path(__file__).resolve().parent / "test_links_driver.xsh"
 DRIVER_ERRORS: dict[str, type[Exception]] = {
     "LinkError": LinkError, "LinkApplyError": LinkApplyError, "ValueError": ValueError,

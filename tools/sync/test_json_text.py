@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import random
 import subprocess
 import tempfile
@@ -11,6 +12,9 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parent
 XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+sys.path.insert(0, str(SOURCE))
+import xsh_prepared  # noqa: E402
+xsh_prepared.pin()
 SAMPLES = (
     '{"z": 1, "a": {"y": [1, "é", null, true, false], "b": {}}, "m": [], "k": [[]]}',
     '{"floats": [0.01, 1.50, 100000.0, 1e5, 1.5e-7, 0.12345678901234567891, 1e22, 123456789012345678.0, -0.0, 0.0001, 1e16, 9.999e15, 1e400, -1e400]}',

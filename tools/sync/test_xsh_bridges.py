@@ -16,6 +16,9 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parent
 XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+sys.path.insert(0, str(SOURCE))
+import xsh_prepared  # noqa: E402
+xsh_prepared.pin()
 SCRIPTS = {"opencode": "opencode-worker.py", "mail": "mail_mcp.py", "claude": "claude-worker.py", "pi": "pi-worker.py"}
 SHIM = {"type": "local", "command": ["pi-subagent-bridge", "mcp"], "codemode": False}
 CLAUDE_ENTRY = {"type": "stdio", "command": "agent-mail", "args": ["mcp"]}
@@ -164,7 +167,8 @@ class BridgeTests(unittest.TestCase):
 
     def environment(self, home: Path, extra: dict[str, str]) -> dict[str, str]:
         env = {"HOME": str(home), "XDG_CONFIG_HOME": f"{home}/.config", "XDG_STATE_HOME": f"{home}/.local/state",
-               "XDG_DATA_HOME": f"{home}/.local/share", "PATH": f"{home}/bin:/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
+               "XDG_DATA_HOME": f"{home}/.local/share", "PATH": f"{home}/bin:/usr/bin:/bin", "LC_ALL": "C.UTF-8",
+               "XSH_PREPARED_CACHE": os.environ["XSH_PREPARED_CACHE"]}
         env.update(extra)
         return {key: value.replace("<HOME>", str(home)) for key, value in env.items() if value is not None}
 

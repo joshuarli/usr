@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -204,11 +205,12 @@ class FleetFixture(test_integration.SyncFixture):
         (python, python_logs), (xsh, xsh_logs) = found["python"], found["xsh"]
         self.assertEqual(xsh.stdout, python.stdout)
         self.assertEqual(xsh.returncode, python.returncode, xsh.stdout + xsh.stderr)
+        python_err, xsh_err = (re.sub(r"done in \d+s", "done in Ns", text) for text in (python.stderr, xsh.stderr))
         if strict_order:
-            self.assertEqual(xsh.stderr, python.stderr)
+            self.assertEqual(xsh_err, python_err)
         else:
-            first, *rest = python.stderr.splitlines()
-            other_first, *other_rest = xsh.stderr.splitlines()
+            first, *rest = python_err.splitlines()
+            other_first, *other_rest = xsh_err.splitlines()
             self.assertEqual((other_first, sorted(other_rest)), (first, sorted(rest)))
         self.assertEqual(xsh_logs, python_logs)
         if status is not None:
