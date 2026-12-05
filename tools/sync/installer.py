@@ -48,7 +48,7 @@ import pi_offline  # noqa: E402
 import pi_release  # noqa: E402
 import usr_hook_release  # noqa: E402
 from ctrs_release import CTRS_PIN, CTRS_TARGETS, CtrsAsset, CtrsPin, ctrs_pin_problem  # noqa: E402
-from ownership import OwnedKind, fingerprint, location, manifest_path, owns, read_manifest  # noqa: E402
+from ownership import OwnedKind, discard_temporaries, fingerprint, location, manifest_path, owns, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
 
 HTTP_TIMEOUT = 30
@@ -675,12 +675,14 @@ class Installer:
             self.run(["codesign", "-fs", "-", str(staged)], check=True)
         staged.chmod(staged.stat().st_mode | 0o111)
         os.replace(staged, self.dest / name)
+        discard_temporaries(self.dest, name)
         self.own_file(self.dest / name)
         self.write_state(name, record)
         self.changed = True
         self.ok(f"Installed {self.dest / name}")
 
     def link_symlink(self, link: Path, target: str) -> None:
+        discard_temporaries(link.parent, link.name)
         fd, tmp = tempfile.mkstemp(prefix=f".{link.name}.", dir=link.parent)
         os.close(fd)
         os.unlink(tmp)
@@ -693,6 +695,7 @@ class Installer:
         self.own_file(link)
 
     def switch_symlink(self, target: Path, link: Path) -> bool:
+        discard_temporaries(link.parent, link.name)
         fd, tmp = tempfile.mkstemp(prefix=f".{link.name}.", dir=link.parent)
         os.close(fd)
         os.unlink(tmp)

@@ -203,9 +203,9 @@ proc bins(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Resu
 
 ## Replace a path with a symlink in one rename.
 export proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
-  let stage = fs.tempdir_in(link.parent())?
-  defer { stage.close()? }
-  let staged = fp"{stage.host_path()?}/link"
+  sync_ownership.discard_temporaries(link.parent(), link.name())?
+  let staged = fs.temp_sibling(link)?
+  defer { let _ = staged.remove() }
   staged.symlink(to: Path(target))?
   staged.rename(to: link, overwrite: true)
 }

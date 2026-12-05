@@ -155,6 +155,7 @@ proc install_binary(site: sync_locked.Site, name: Str, staged: Path, record: Str
   staged.chmod(457)?
   let launcher = fp"{site.dest}/{name}"
   staged.rename(to: launcher, overwrite: true)?
+  sync_ownership.discard_temporaries(site.dest, name)?
   let recorded = sync_locked.write_state(site, name, record)?
   sync_locked.ok(site, f"Installed {launcher}")
   Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), recorded], removed: [], changed: true))

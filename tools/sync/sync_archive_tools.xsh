@@ -1490,9 +1490,9 @@ proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: 
   let claims = sync_locked.missing_dirs(releases)
   releases.mkdir(parents: true)?
   sync_locked.fetching(site, f"Downloading {resolved.asset} ...")
-  let stage = fs.tempdir_in(releases)?
-  defer { let _ = stage.close() }
-  let staged = stage.host_path()?
+  let staged = fs.temp_sibling(fp"{releases}/ffmpeg")?
+  defer { let _ = staged.remove() }
+  staged.mkdir()?
   let downloads = fs.tempdir()?
   defer { let _ = downloads.close() }
   let archive_path = fp"{downloads.host_path()?}/{resolved.asset}"

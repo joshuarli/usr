@@ -90,7 +90,7 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
     """`sync tools` for archive-bundle tools, compared with the Python executor over a served fixture."""
 
     def normalize(self, text: str) -> str:
-        text = re.sub(r"(/releases/\.)(?:(?:ssh|oxish|bctl|ffmpeg)\.\w+|tmp\w+)", r"\1<stage>", text)
+        text = re.sub(r"(/releases/\.)(?:(?:ssh|oxish|bctl|ffmpeg)\.\w+(?:\.tmp)?|tmp\w+)", r"\1<stage>", text)
         text = re.sub(r"(/\.local/bin/)\.([\w-]+)\.\w{6,}(?:\.tmp)?", r"\1.\2.<stage>", text)
         text = re.sub(r"(/Applications/\.)(?:player\.\w+|tmp\w+)", r"\1<stage>", text)
         text = re.sub(r"(/releases/\.)(?:player\.\w+|tmp\w+)", r"\1<stage>", text)
