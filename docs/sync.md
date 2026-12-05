@@ -292,6 +292,15 @@ to the absolute buildlib `xsh` module directory. Each lock row contains `TARGET
 HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`. Set `SYNC_XSH_ASSET` to preseed
 the raw executable. There is no shipped runtime lock yet.
 
+The launcher verifies the pinned length and SHA-256 before caching a runtime.
+Later launches reuse an owner-only verification stamp when the runtime's listed
+identity is unchanged and its modification time is no newer than the stamp.
+This detects filesystem writes that change the listed identity or advance the
+modification time past the stamp, but not silent storage corruption or a rewrite
+that restores the listed identity and an older modification time.
+Deleting the stamp forces a full verification. The stamp does not defend
+against the same user, who can also replace the launcher.
+
 The direct-runtime opt-in still accepts an absolute `SYNC_FD_XSH` binary and
 `SYNC_FD_XSH_ENTRY` pointing at buildlib's `install.xsh`. Do not combine the
 opt-ins. Unset both pairs to use or roll back to Python.

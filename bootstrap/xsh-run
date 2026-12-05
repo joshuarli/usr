@@ -45,10 +45,54 @@ umask 077
 [ ! -L "$cache" ] || fail 'runtime cache is a symlink'
 mkdir -p "$cache"
 product=$cache/$digest
+stamp=$product.stamp
+identity() {
+    LC_ALL=C ls -ilnd -- "$1"
+}
+stamp_matches() {
+    [ ! -L "$stamp" ] && [ -f "$stamp" ] && [ -r "$stamp" ] || return 1
+    listing=$(LC_ALL=C ls -lnd -- "$stamp") || return 1
+    read -r mode links owner rest <<EOF
+$listing
+EOF
+    case "$mode" in -*) ;; *) return 1 ;; esac
+    case "$links" in ''|*[!0-9]*) return 1 ;; esac
+    user=$(id -u) || return 1
+    [ "$owner" = "$user" ] || return 1
+    current=$(identity "$product") || return 1
+    read -r inode mode links owner rest <<EOF
+$current
+EOF
+    case "$mode" in -*) ;; *) return 1 ;; esac
+    case "$inode:$links" in *[!0-9:]*|:*|*:) return 1 ;; esac
+    [ "$owner" = "$user" ] || return 1
+    printf '%s %s %s\n' "$digest" "$size" "$current" | cmp -s - "$stamp" || return 1
+    newer=$(find "$product" -newer "$stamp" -print) || return 1
+    [ -z "$newer" ]
+}
+write_stamp() (
+    temporary=$(mktemp "$cache/.xsh-stamp.XXXXXXXX" 2>/dev/null) || exit 0
+    trap 'rm -f "$temporary"' 0
+    trap 'trap - HUP; kill -HUP "$$"; exit 1' HUP
+    trap 'trap - INT; kill -INT "$$"; exit 1' INT
+    trap 'trap - TERM; kill -TERM "$$"; exit 1' TERM
+    printf '%s %s %s\n' "$digest" "$size" "$after" > "$temporary" &&
+        mv -f "$temporary" "$stamp"
+)
+verify_and_stamp() {
+    before=$(identity "$product") || before=''
+    verify "$product" || return 1
+    after=$(identity "$product") || after=''
+    if [ -n "$before" ] && [ "$before" = "$after" ] && [ ! -d "$stamp" ]; then
+        write_stamp 2>/dev/null || :
+    fi
+}
 if [ -L "$product" ]; then
     fail 'cached runtime is a symlink'
 elif [ -f "$product" ]; then
-    verify "$product" && [ -x "$product" ] || fail "corrupt cached runtime: remove $product and retry"
+    if [ ! -x "$product" ] || ! { stamp_matches || verify_and_stamp; }; then
+        fail "corrupt cached runtime: remove $product and retry"
+    fi
 else
     [ ! -e "$product" ] || fail "unexpected runtime cache entry: $product"
     stage=$(mktemp -d "$cache/.xsh-run.XXXXXXXX")
@@ -69,11 +113,11 @@ else
     # a concurrent verified install or moving into a directory at this name.
     mv "$candidate" "$stage/$digest"
     ln "$stage/$digest" "$cache" 2>/dev/null || :
-    if [ -L "$product" ] || [ ! -f "$product" ] || [ ! -x "$product" ] || ! verify "$product"; then
-        fail 'failed to publish a verified runtime'
-    fi
     rm -rf "$stage"
     trap - 0 HUP INT TERM
+    if [ -L "$product" ] || [ ! -f "$product" ] || [ ! -x "$product" ] || ! verify_and_stamp; then
+        fail 'failed to publish a verified runtime'
+    fi
 fi
 umask "$saved_umask"
 exec "$product" "$@"

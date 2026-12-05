@@ -127,15 +127,6 @@ Next: 173
 - **Fix with:** none
 - **Effort:** S
 
-### USR-172 · P2 · xsh-run rehashes the whole runtime on every launch
-
-- **Area:** Bootstrap, sync
-- **Where:** bootstrap/xsh-run `verify` on the cached product (the `elif [ -f "$product" ]` branch)
-- **Problem:** Every launch through xsh-run reads the cached runtime twice before `exec`: `wc -c < file` for the length and `sha256sum` or `shasum` for the digest. Measured on Alpine with BusyBox tools (XSH harness `dev/performance/pinned_launch.py`, 2026-12-05, 3 interleaved pairs, host loaded so wall is indicative): a 29 MB dist xsh running `print "ok"` on a prepared-cache hit takes 1.6M user instructions and 51 ms directly, and 2,760M instructions and 710 ms through a launcher modelled on xsh-run; the 55 MB verification build takes 5,262M and 1,352 ms. BusyBox `wc -c` reads the whole file and its `sha256sum` is slow, so the fixed cost depends on the userland; macOS `shasum` is a Perl script and is unmeasured. Now that XSH reuses prepared programs, this check is the largest fixed cost of a short `sync` command on the XSH executor.
-- **Recommendation:** Decide what the per-launch check defends. The cached product lives in a 0700 directory under a name that is its digest, and a full verification already runs when it is staged. If the check is against a same-user rewrite or silent corruption, keep it but make a hit cheap: after a successful verification write a sibling stamp of the product's `ls -ln` line (size, mtime, inode), and on launch compare one `ls -ln` to the stamp, falling back to the full check on any difference. If only another user's tampering matters, the directory mode already covers it and the launch can check type, mode and executability alone. Either way read the size from metadata, not by reading the file. Measure both sync executors on short commands before and after with `tools/bench/bench.py`.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
