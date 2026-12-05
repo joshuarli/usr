@@ -152,15 +152,9 @@ proc read_policy(root: Path) -> Result[List[Host], Error] {
 
 proc local_ips() -> Result[Set[Str], Error] {
   let tailscale = if let found = on_path("tailscale")? { found } else { return Ok([].to_set()) }
-  let scratch = match fs.tempdir() {
-    Ok(found) => found
-    Err(_) => { return Ok([].to_set()) }
-  }
+  let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
-  let directory = match scratch.host_path() {
-    Ok(found) => found
-    Err(_) => { return Ok([].to_set()) }
-  }
+  let directory = scratch.host_path()?
   let out = fp"{directory}/stdout"
   let plan = process.command_argv(tailscale.display(), ["tailscale", "ip"], stdin: p"/dev/null", stdout: out, stderr: p"/dev/null", timeout: 10s)
   let status = match process.run(plan) {
@@ -168,11 +162,7 @@ proc local_ips() -> Result[Set[Str], Error] {
     Err(_) => { return Ok([].to_set()) }
   }
   return Ok([].to_set()) when !status.exited() and !status.signaled()
-  let text = match out.read_text() {
-    Ok(found) => found
-    Err(_) => { return Ok([].to_set()) }
-  }
-  Ok([line.trim() for line in text.lines() if line.trim() != ""].to_set())
+  Ok([line.trim() for line in out.read_text()?.lines() if line.trim() != ""].to_set())
 }
 
 proc select_hosts(policy: List[Host], mine: Set[Str], only: List[Str]) -> Result[List[Host], Error] {

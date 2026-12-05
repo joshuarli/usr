@@ -99,8 +99,9 @@ CURRENT = (("links", "current", "links match"), ("tool:fd", "check", "installed"
 
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
 class FleetFixture(test_integration.SyncFixture):
-    maxDiff = None
     """A scratch checkout whose policy, `ssh` and `tailscale` are fakes, run through both executors."""
+
+    maxDiff = None
 
     def setUp(self):
         super().setUp()
@@ -328,9 +329,9 @@ class FleetReportTests(FleetFixture):
             self.assertEqual(found.stderr, message)
 
     def test_stderr_lists_hosts_in_completion_order(self):
-        self.behave("ok", "repo", sleep="0.6")
-        self.behave("busy", "repo", sleep="0.1")
-        self.behave("down", "repo", sleep="0.35")
+        self.behave("ok", "repo", sleep="2.4")
+        self.behave("busy", "repo", sleep="0.2")
+        self.behave("down", "repo", sleep="1.2")
         found = self.hosts("plan", "ok", "busy", "down", status=1, strict_order=True)
         self.assertEqual([line.split()[1] for line in found.stderr.splitlines()[1:]], ["busy", "down", "ok"])
         self.assertEqual(found.stderr.splitlines()[0], "sync hosts plan: ok busy down")
@@ -370,6 +371,10 @@ class FleetPolicyTests(FleetFixture):
 
     def test_a_missing_tailscale_leaves_every_host_remote(self):
         (self.root / "bin/tailscale").unlink()
+        search = os.pathsep.join(entry for entry in self.env["PATH"].split(os.pathsep)
+                                 if entry and not (Path(entry) / "tailscale").exists())
+        self.assertIsNone(shutil.which("tailscale", path=search))
+        self.env["PATH"] = self.xsh_env["PATH"] = search
         for name in ("work", "ok"):
             self.behave(name, "repo", out=REPO_OK)
             self.behave(name, "sync", out=report("plan", *CURRENT))
