@@ -183,7 +183,7 @@ class OfflineTests(unittest.TestCase):
             result = subprocess.run([node, str(ROOT / "tools/pi" / filename), str(self.root)],
                                     env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        for flags in ([], ["--sigint"]):
+        for flags in ([], ["--sigint"], ["--cold-start"]):
             tui = subprocess.run([sys.executable, str(ROOT / "tools/pi/test_codex_api_interactive_tui.py"), str(self.root), *flags],
                                  env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(tui.returncode, 0, tui.stdout + tui.stderr)

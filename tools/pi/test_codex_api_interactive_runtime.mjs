@@ -20,6 +20,9 @@ const fixture = join(root, "fixture.mjs");
 writeFileSync(fixture, `
 import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
+// Explicit post-import override for these SDK fixtures. The cold-start TUI test
+// observes the real transport without importing Pi ahead of the launcher.
+await import(${JSON.stringify(new URL("./core/http-dispatcher.js", sdk).href)});
 assert(!Object.values(process.env).some(value => value.includes("${key}")));
 let requests = 0;
 globalThis.fetch = async (input, init) => {
@@ -40,7 +43,11 @@ globalThis.fetch = async (input, init) => {
     };
     const pin = requests === 1 && childPins[scenario] || ["gpt-6.2-sol", "medium"];
     assert.equal(body.model, pin[0]);
-    assert.equal(body.reasoning.effort, pin[1]);
+    // Models with mid-conversation effort put the effective setting in an input
+    // configuration update while keeping the request-level effort at medium.
+    const configuration = body.input.findLast(item => item.type === "configuration_update");
+    assert.equal(body.reasoning.effort, configuration ? "medium" : pin[1]);
+    assert.equal(configuration ? configuration.reasoning?.effort : body.reasoning.effort, pin[1]);
     appendFileSync(process.env.FIXTURE_TRACE, JSON.stringify(body) + "\\n");
     requests++;
     if (scenario === "error" || (scenario === "child-error" && requests === 2)) {

@@ -179,6 +179,10 @@ async function run() {
     });
     process.umask(0o077);
     prepareProfile();
+    // Initialize Pi's own fetch implementation first. Later dispatcher settings
+    // must preserve the guard as a deliberate override, including in children.
+    const { configureHttpDispatcher } = await importFile(join(piRoot, "dist/core/http-dispatcher.js"));
+    configureHttpDispatcher();
     let activeSession;
     const assertTransport = guardResponses(key, checkOnly, () => { void activeSession?.abort(); });
     const prompt = checkOnly ? undefined : await readPrompt();

@@ -22,6 +22,9 @@ writeFileSync(fixture, `
 import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 
+// Keep this fetch fixture as an explicit post-import override when Pi configures
+// its dispatcher. The cold-start TUI check mocks below fetch instead.
+await import(${JSON.stringify(new URL("./core/http-dispatcher.js", sdk).href)});
 if (process.env.FIXTURE_SCENARIO !== "missing-fd") {
     assert(!Object.values(process.env).some(value => value.includes("${key}")), "credential was present in the initial SDK environment");
 }

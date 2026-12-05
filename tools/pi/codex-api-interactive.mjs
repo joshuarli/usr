@@ -82,15 +82,20 @@ async function run() {
         PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", OPENAI_API_KEY: credentialPlaceholder,
     });
     prepareProfile(options);
-    const allowedIds = new Set();
-    let activeRuntime;
-    const assertTransport = guardInteractiveResponses(key, allowedIds, checkOnly, () => { void activeRuntime?.session.abort(); });
     const importFile = async path => {
         const url = pathToFileURL(path).href;
         if (!path.endsWith(".ts")) return import(url);
         const { tsImport } = await import(pathToFileURL(join(runtimeDir, "node_modules/tsx/dist/esm/api/index.mjs")).href);
         return tsImport(url, import.meta.url);
     };
+    // Pi records the current fetch on dispatcher import and may replace that
+    // baseline at TUI startup. Initialize its transport before wrapping it so
+    // startup, session changes and /settings preserve our credential guard.
+    const { configureHttpDispatcher } = await importFile(join(piRoot, "dist/core/http-dispatcher.js"));
+    configureHttpDispatcher();
+    const allowedIds = new Set();
+    let activeRuntime;
+    const assertTransport = guardInteractiveResponses(key, allowedIds, checkOnly, () => { void activeRuntime?.session.abort(); });
     const sdk = await importFile(join(piRoot, "dist/index.js"));
     const { createSessionManager } = await importFile(join(piRoot, "dist/main.js"));
     const manifest = JSON.parse(readFileSync(join(subagents, "package.json"), "utf8"));
