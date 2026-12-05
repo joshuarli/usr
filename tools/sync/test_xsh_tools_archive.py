@@ -822,7 +822,7 @@ esac
 
     def ffmpeg_release(self, tag: str = R1, *, configure=None, tags: list[tuple[str, str]] | None = None, feed: bool = True, body: bytes | None = None,
                        sums_digest: str = "", sums: bool = True, status: int = 0, version: str = "9.0.2", listed: bool = True, manifest: bytes | None = None,
-                       etag: str = '"one"') -> runtime.Spec:
+                       etag: str = '"one"', extra_sums: dict[str, str] | None = None) -> runtime.Spec:
         """Serve an ffmpeg-build runtime release: feed, archive, SHA256SUMS and release manifest; `configure` edits the archive spec first."""
         spec = runtime.Spec(self.platform, tag, version)
         for name in spec.programs:
@@ -841,10 +841,10 @@ esac
         document = manifest if manifest is not None else json.dumps(spec.release_manifest).encode()
         self.put(f"{base}/{spec.manifest_name()}", document)
         if sums:
-            lines = {spec.manifest_name(): digest(document)}
+            lines = {spec.manifest_name(): digest(document)} if spec.build_tag else {}
             if listed:
                 lines[spec.asset] = sums_digest or digest(packed)
-            self.sums(base, lines)
+            self.sums(base, lines | (extra_sums or {}))
         return spec
 
     def ffmpeg_files(self, tag: str = R1) -> Path:
@@ -1157,6 +1157,7 @@ esac
         refusals = {
             "no declaration": (served(pin=None), "does not declare its FFmpeg runtime" if darwin else "README must declare exactly one FFmpeg runtime"),
             "malformed declaration": (served(pin="nine+release-1"), "does not declare its FFmpeg runtime"),
+            "declaration without a plus": (served(pin="9.0.2"), "does not declare its FFmpeg runtime"),
             "declaration without version": (served(pin=f"+{R1}"), "does not declare its FFmpeg runtime"),
             "two pluses": (served(pin=f"9.0.2+{R1}+x"), "does not declare its FFmpeg runtime"),
             "dated runtime": (served(pin="9.0.2+20250101"), "SHA256SUMS is unavailable in 20250101"),
@@ -1371,6 +1372,38 @@ esac
         with mock.patch.dict(runtime.TRIPLES, {"linux": triple}):
             refused = self.compare(["player"], [(served, 1)])
         self.assertIn("no Player release for linux/aarch64", "\n".join(self.details(refused[0])))
+
+
+    def test_player_installs_a_dated_runtime_like_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.player_host(platform)
+                triple = self.triple
+                dated = "20250101"
+                asset = f"ffmpeg-9.0.2+{dated}-{triple}-runtime.tar.gz"
+
+                def served(**options):
+                    def prepare():
+                        self.ffmpeg_release()
+                        self.ffmpeg_release(dated, feed=False, **options)
+                        self.player_release(pin=f"9.0.2+{dated}")
+                    return prepare
+
+                installed = self.compare(["player"], [(served(), 0), (lambda: None, 0)])
+                self.assertIn(f".local/share/ffmpeg/releases/{dated}-{triple}-runtime/bin/ffmpeg", installed[0]["home"])
+                self.assertEqual(installed[0]["home"][".local/share/ffmpeg/pins/player"][2], digest(f"{dated}\n".encode()))
+                refusals = {
+                    "bad digest": (served(sums_digest="1" * 64), f"{asset} checksum mismatch"),
+                    "unlisted": (served(listed=False), "runtime archive is not listed in"),
+                    "listed twice": (served(extra_sums={f"ffmpeg-9.0.2+{dated}-other-{triple}-runtime.tar.gz": "0" * 64}), "runtime archive is not listed in"),
+                    "other version": (served(version="9.0.1"), "runtime archive is not listed in"),
+                    "no checksums": (served(sums=False), "SHA256SUMS is unavailable in"),
+                    "download": (served(status=500), f"{asset} download failed"),
+                }
+                for label, (prepare, fragment) in refusals.items():
+                    with self.subTest(refusal=label):
+                        refused = self.compare(["player"], [(prepare, 1)])
+                        self.assertIn(fragment, "\n".join(self.details(refused[0])), label)
 
 
 def load_tests(loader, standard_tests, pattern):
