@@ -398,6 +398,26 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
         found = self.compare(["ssh"], [(listed_in(2), 0)])
         self.assertIn(f"release-{2:040x}", "".join(found[0]["home"][".local/share/ssh/current"]))
 
+    def test_mold_installs_its_locked_tar_xz_release_like_python(self):
+        self.use("linux")
+        tag, top = "mold-musl-3.0.0-967cac2", f"mold-3.0.0-{self.arch}-linux-musl"
+        body = archived({f"{top}/bin/mold": release.program("mold", "3.0.0"), f"link:{top}/bin/ld.mold=mold": None,
+                         f"link:{top}/libexec/mold/ld=../../bin/mold": None, f"{top}/share/doc/mold/LICENSE": (b"license\n", 0o644)})
+        document = json.loads(self.lock.read_text())
+        document["tools"]["mold"] = {"repository": "joshuarli/mold", "tag": tag, "product": "mold", "version": "3.0.0",
+                                     "assets": {self.triple: {"name": f"{top}.tar.xz", "size": len(body), "sha256": digest(body)}}}
+        self.lock.write_text(json.dumps(document))
+        def served():
+            self.put(f"https://github.com/joshuarli/mold/releases/download/{tag}/{top}.tar.xz", body)
+
+        steps = self.compare(["mold"], [(served, 0), (lambda: None, 0)])
+        self.assertEqual([self.states(step) for step in steps], [["applied"], ["applied"]])
+        self.assertEqual(self.details(steps[1]), [f"mold {digest(body)[:12]} is current"])
+        cache = self.root / f"home/.local/share/buildlib/cache/mold/{digest(body)}/bin"
+        self.assertEqual(steps[0]["home"][".local/bin/mold"], ("link", str(cache / "mold")))
+        self.assertEqual(steps[0]["home"][".local/bin/ld.mold"], ("link", "mold"))
+        self.assertEqual(steps[1]["home"], steps[0]["home"])
+
 
     def host(self, system: str, machine: str):
         """Emulate a host the harness has no preset for."""

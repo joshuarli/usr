@@ -165,19 +165,19 @@
     "mold": {
       "assets": {
         "aarch64-unknown-linux-musl": {
-          "name": "mold-3.0.0-aarch64-linux-musl.tar.gz",
-          "sha256": "c2e8e5a14c397036e070630d758956913ce4318834f3ff9000bd95809d3c1090",
-          "size": 7667019
+          "name": "mold-3.0.0-aarch64-linux-musl.tar.xz",
+          "sha256": "aa5f79f53724025e158e500f01bdabe08b7ecbf61672a7fb34aa8d43f42c80b9",
+          "size": 3176980
         },
         "x86_64-unknown-linux-musl": {
-          "name": "mold-3.0.0-x86_64-linux-musl.tar.gz",
-          "sha256": "4ff71e43c5a73a7c46e7ac93c676e78c22981eb9b54218268aef01949dab92ab",
-          "size": 7979082
+          "name": "mold-3.0.0-x86_64-linux-musl.tar.xz",
+          "sha256": "906086a5a1ee4243685a06d8f3a74eeda870e05eb5e4b0b527e4accd58dfaf57",
+          "size": 3759328
         }
       },
       "product": "mold",
       "repository": "joshuarli/mold",
-      "tag": "mold-musl-3.0.0-5d3f385",
+      "tag": "mold-musl-3.0.0-967cac2",
       "version": "3.0.0"
     },
     "node": {

@@ -121,7 +121,7 @@ def library_rows(version: str) -> list[str]:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Fill the XSH executor's runtime or library lock from a release.",
-        epilog="examples:\n  python3 tools/sync/xsh_lock.py runtime release-<40 hex>\n  python3 tools/sync/xsh_lock.py library 0.12.0",
+        epilog="examples:\n  python3 tools/sync/xsh_lock.py runtime release-<40 hex>\n  python3 tools/sync/xsh_lock.py library 0.13.0",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kind", choices=("runtime", "library"))
     parser.add_argument("release", help="XSH release tag for runtime, laputa-buildlib version for library")
