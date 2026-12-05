@@ -9,6 +9,8 @@ const WORDS = ["route", "session", "token", "cache", "limit", "retry", "parse", 
 const AREAS = ["api", "core", "ui", "util"];
 const TESTS_PER_AREA = { api: 3, core: 2, ui: 2, util: 1 };
 const HANDLERS = 8;
+const LEGACY_IMPORT = 'import { ENDPOINT_V2 as LEGACY_ENDPOINT } from "../endpoints.js";';
+const MIGRATED_IMPORT = 'import { ENDPOINT_V2 } from "../endpoints.js";';
 const FAILING_CASE = 57;
 const CASES = 80;
 const CLAMP_LINES = ["// clamp keeps a value inside [lo, hi]", "export function clamp(n, lo, hi) {", "  if (n < lo) return lo;",
@@ -40,7 +42,7 @@ export function snapshot() {
     });
   });
   for (let index = 0; index < HANDLERS; index++) {
-    files["src/handlers/h" + index + ".js"] = ["// handler h" + index, "const base = LEGACY_ENDPOINT;",
+    files["src/handlers/h" + index + ".js"] = ["// handler h" + index, LEGACY_IMPORT, "const base = LEGACY_ENDPOINT;",
       "export function h" + index + "(req) { return fetchJson(base + \"/h" + index + "\", req); }", ""].join("\n");
   }
   files["src/endpoints.js"] = "export const ENDPOINT_V2 = \"https://api.example.test/v2\";\n";
@@ -99,17 +101,26 @@ function expectedTree(id, files) {
   if (id === "multi-edit") {
     for (let index = 0; index < HANDLERS; index++) {
       const name = "src/handlers/h" + index + ".js";
-      tree[name] = tree[name].replace("LEGACY_ENDPOINT", "ENDPOINT_V2");
+      tree[name] = tree[name].replace(LEGACY_IMPORT, MIGRATED_IMPORT).replace("LEGACY_ENDPOINT", "ENDPOINT_V2");
     }
   }
   return tree;
 }
 
-function diffTree(expected, actual) {
+function diffTree(expected, actual, workloadId) {
   const problems = [];
   for (const name of Object.keys(expected)) {
     if (!(name in actual)) problems.push("missing " + name);
-    else if (actual[name] !== expected[name]) problems.push("wrong content " + name);
+    else if (actual[name] !== expected[name]) {
+      if (workloadId === "multi-edit" && /^src\/handlers\/h\d+\.js$/.test(name)) {
+        const importLine = /^\s*import\s*\{\s*ENDPOINT_V2\s*\}\s*from\s*(['"])\.\.\/endpoints\.js\1\s*;?\s*$/;
+        const actualLines = lines(actual[name]);
+        const imports = actualLines.filter(line => importLine.test(line));
+        if (imports.length === 1 && isDeepStrictEqual(actualLines.filter(line => !importLine.test(line)),
+          lines(expected[name]).filter(line => line !== MIGRATED_IMPORT))) continue;
+      }
+      problems.push("wrong content " + name);
+    }
   }
   for (const name of Object.keys(actual)) if (!(name in expected)) problems.push("unexpected " + name);
   return problems;
@@ -172,25 +183,28 @@ export const WORKLOADS = [
   {
     id: "multi-edit",
     title: "same edit across several files",
-    prompt: "Every file under src that mentions LEGACY_ENDPOINT must use ENDPOINT_V2 instead. Change the code only, not the docs, and confirm none remain. Reply with only one JSON line: {\"changed\":<number of files edited>}.",
+    prompt: "Remove the LEGACY_ENDPOINT import alias wherever it appears under src and use the directly imported ENDPOINT_V2 instead. Preserve handler behavior, leave docs unchanged, and confirm no LEGACY_ENDPOINT references remain under src. Reply with only one JSON line: {\"changed\":<number of files edited>}.",
     minOps: { edit: HANDLERS, bash: 1 },
     allowedErrors: 0,
     plan: arm => arm === "conventional" ? [
-      () => ({ calls: [bashCall("grep -rn LEGACY_ENDPOINT src")] }),
+      () => ({ calls: [bashCall("grep -rn 'const base = LEGACY_ENDPOINT;' src")] }),
       (prev, memory) => {
         const hits = grepLines(prev[0], /^src\/[^:]+:\d+:/);
         memory.edited = hits.length;
         return { calls: hits.map(line => {
           const [, path, text] = /^([^:]+):\d+:(.*)$/.exec(line);
-          return { name: "edit", args: { path, edits: [{ oldText: text, newText: text.replace("LEGACY_ENDPOINT", "ENDPOINT_V2") }] } };
+          return { name: "edit", args: { path, edits: [
+            { oldText: LEGACY_IMPORT, newText: MIGRATED_IMPORT }, { oldText: text, newText: text.replace("LEGACY_ENDPOINT", "ENDPOINT_V2") },
+          ] } };
         }) };
       },
       () => ({ calls: [bashCall("grep -rl LEGACY_ENDPOINT src | wc -l")] }),
       (prev, memory) => finish(JSON.stringify({ changed: Number(/\d+/.exec(prev[0])?.[0] ?? -1) === 0 ? memory.edited : -1 })),
     ] : codemodePlan([
-      "const hits = (await tools.bash({ command: 'grep -rn LEGACY_ENDPOINT src' })).output.split('\\n').filter(Boolean);",
+      "const hits = (await tools.bash({ command: 'grep -rn \"const base = LEGACY_ENDPOINT;\" src' })).output.split('\\n').filter(Boolean);",
       "const edits = hits.map(line => { const [, path, text] = /^([^:]+):\\d+:(.*)$/.exec(line); return { path, text }; });",
-      "await Promise.all(edits.map(({ path, text }) => tools.edit({ path, edits: [{ oldText: text, newText: text.replace('LEGACY_ENDPOINT', 'ENDPOINT_V2') }] })));",
+      "await Promise.all(edits.map(({ path, text }) => tools.edit({ path, edits: [" +
+        JSON.stringify({ oldText: LEGACY_IMPORT, newText: MIGRATED_IMPORT }) + ", { oldText: text, newText: text.replace('LEGACY_ENDPOINT', 'ENDPOINT_V2') }] })));",
       "const left = (await tools.bash({ command: 'grep -rl LEGACY_ENDPOINT src | wc -l' })).output.trim();",
       "return JSON.stringify({ changed: Number(left) === 0 ? edits.length : -1 });"].join("\n")),
   },
@@ -238,7 +252,7 @@ const withoutEmptyAreas = answer => answer?.testFiles && typeof answer.testFiles
 
 export function evaluate(workload, observed, { live = false } = {}) {
   const files = snapshot();
-  const reasons = diffTree(expectedTree(workload.id, files), observed.tree).map(problem => "files: " + problem);
+  const reasons = diffTree(expectedTree(workload.id, files), observed.tree, workload.id).map(problem => "files: " + problem);
   const answer = parseAnswer(observed.answerText);
   if (!isDeepStrictEqual(withoutEmptyAreas(answer), expectedAnswer(workload.id, files))) {
     reasons.push("answer: expected " + JSON.stringify(expectedAnswer(workload.id, files)) + " got " + JSON.stringify(answer ?? null));

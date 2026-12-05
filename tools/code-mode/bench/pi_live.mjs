@@ -108,7 +108,9 @@ async function liveSession(pi, root, source, runtimeKey, { workload, arm, rep },
   rmSync(credentials, { recursive: true, force: true, maxRetries: 5 });
   const reasons = evaluate(workload, { tree, answerText, ops: operations.ops, errors: operations.errors }, { live: true });
   const fatal = timedOut ? undefined : (error ?? providerError);
-  return { workload: workload.id, arm, rep, pass: !fatal && !timedOut && reasons.length === 0, reasons, error, providerError, timedOut, fatal: fatal !== undefined,
+  const pass = !fatal && !timedOut && reasons.length === 0;
+  const toolTrace = pass ? undefined : hookLog.map(({ phase, name, parent, isError }) => ({ phase, name, nested: parent !== null, isError }));
+  return { workload: workload.id, arm, rep, pass, reasons, error, providerError, timedOut, fatal: fatal !== undefined, toolTrace,
     requests, tokens: usage, toolResultBytes: bytes, underlyingOps: operations.total, outerCalls: operations.outer, elapsedMs };
 }
 

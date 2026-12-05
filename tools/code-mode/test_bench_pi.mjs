@@ -352,6 +352,20 @@ try {
     liveChecks.summaryOnSignal = true;
   }
   {
+    const migration = workload("multi-edit");
+    const tree = snapshot();
+    const handlerPaths = Object.keys(tree).filter(name => name.startsWith("src/handlers/"));
+    for (const path of handlerPaths) {
+      tree[path] = tree[path].replace(/import .*\n/, "import {ENDPOINT_V2} from '../endpoints.js'\n\n")
+        .replace("const base = LEGACY_ENDPOINT;", "const base = ENDPOINT_V2;");
+    }
+    const observed = { tree, answerText: JSON.stringify({ changed: handlerPaths.length }), ops: { bash: 1 }, errors: 0 };
+    assert.deepEqual(evaluate(migration, observed, { live: true }), []);
+    const path = handlerPaths[0];
+    tree[path] = tree[path].replace(/import .*\n/, "");
+    assert.deepEqual(evaluate(migration, observed, { live: true }), ["files: wrong content " + path]);
+  }
+  {
     const files = snapshot();
     const explore = workload("explore");
     const expected = expectedFor(explore);

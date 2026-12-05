@@ -90,7 +90,9 @@ The live runner records a per-session JSON line and a summary.
 - **Gates:** it needs `--live`, a model, a positive session cap, and an agent directory holding `auth.json`.
 - **Credentials:** the model's tools get a scrubbed environment, and the credentials copy sits outside the workspace with mode 0600. A guard blocks tool calls that name the copy, but this is not a filesystem sandbox.
 - **Stopping:** the runner stops at the first authentication, model or provider error.
-- **Metrics:** it counts only sessions that pass the oracle, and any failure makes the run fail.
+- **Metrics:** latency and token summaries cover passing sessions. Cost per success charges every attempt to the successes. In hybrid, count records with `outerCalls > 0` to measure voluntary adoption.
+- **Failures:** each failed session records oracle reasons and a tool trace with names, nesting and error flags. Tool arguments and results are excluded from the trace.
+- **Multi-edit:** the handlers start with a valid legacy import alias. The oracle requires a direct import of the replacement and an updated reference in each handler, allows import formatting changes and rejects unrelated edits.
 
 ## Live lifecycle journey (CM-1)
 
