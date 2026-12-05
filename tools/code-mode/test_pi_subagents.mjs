@@ -155,10 +155,10 @@ async function run({ steps, agents = {}, prompt = "Run the fixture." }) {
 }
 
 const contract = {
-  scout: { model: "muse-spark-1.3-contributor", tools: ["find", "grep", "ls", "read", "subagent", "subagent_supervisor"], allowedAgents: ["scout"] },
-  mechanic: { model: "muse-spark-1.3-contributor", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout"] },
-  worker: { model: "deepseek-v4.1-flash", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout", "worker"] },
-  expert: { model: "deepseek-v4.1-flash", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["expert", "mechanic", "scout", "worker"] },
+  scout: { model: "muse-spark-1.3-contributor", tools: ["codemode", "find", "grep", "ls", "read", "subagent", "subagent_supervisor"], allowedAgents: ["scout"] },
+  mechanic: { model: "muse-spark-1.3-contributor", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout"] },
+  worker: { model: "deepseek-v4.1-flash", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout", "worker"] },
+  expert: { model: "deepseek-v4.1-flash", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["expert", "mechanic", "scout", "worker"] },
 };
 const stronger = { scout: "worker", mechanic: "expert", worker: "expert" };
 const otherModel = lane => contract[lane].model === "deepseek-v4.1-flash" ? "muse-spark-1.3-contributor" : "deepseek-v4.1-flash";
@@ -166,9 +166,7 @@ for (const [name, expected] of Object.entries(contract)) {
   assert.equal(lanes[name].model, "opencode-go/" + expected.model, name + " model pin");
   assert.deepEqual([...lanes[name].tools].sort(), expected.tools, name + " declared tools");
   assert.deepEqual([...lanes[name].allowedAgents].sort(), expected.allowedAgents, name + " allowedAgents");
-  assert(!lanes[name].tools.includes("codemode"), name + " must not list codemode");
 }
-const withCodemode = name => lanes[name].text.replace("tools:\n", "tools:\n  - codemode\n");
 const childOffered = name => [...contract[name].tools, "contact_supervisor"].sort();
 const finalResults = list => toolResults(list.at(-1));
 const scriptJson = result => JSON.parse(result.slice(result.indexOf("{"), result.lastIndexOf("}") + 1));
@@ -182,7 +180,7 @@ const modelOnly = ["codemode", "contact_supervisor", "subagent", "subagent_super
 for (const lane of Object.keys(contract)) {
   const pin = contract[lane].model;
   const undeclared = ["bash", "edit", "write"].filter(name => !contract[lane].tools.includes(name));
-  const attempts = [["codemode", { code: "text('x')" }], ...undeclared.map(name => [name, direct[name]])];
+  const attempts = undeclared.map(name => [name, direct[name]]);
   const delegations = [
     ...(stronger[lane] ? [{ agent: stronger[lane], task, async: false }] : []),
     { agent: lane, model: "opencode-go/" + otherModel(lane), task, async: false }];
@@ -273,12 +271,12 @@ for (const lane of Object.keys(contract)) {
     "for (const name of ['mcp__fixture__ping', 'subagent', 'subagent_supervisor', 'contact_supervisor', 'codemode', 'subagent_launch', 'bg_wait']) out[name] = await attempt(name, name === 'codemode' ? { code: '1' } : name === 'subagent' ? { agent: " + JSON.stringify(lane) + ", task: 'x', async: false } : {});",
     "try { const result = await models.classify({ provider: 'opencode-go', id: 'gpt-6-luna-decision' }, { state: { x: 1 }, questions: { q: { type: 'bool', instructions: 'Is x one?', criteria: { true: 'yes', false: 'no' } } } }); out.classify = result.stopReason ?? 'returned'; } catch (error) { out.classify = 'failed: ' + String(error.message).slice(0, 120); }",
     "return JSON.stringify(out);"].join("\n");
-  const reach = await run({ agents: { [lane]: withCodemode(lane) }, steps: [
+  const reach = await run({ steps: [
     { call: "subagent", args: { agent: lane, task, async: false } },
     { call: "codemode", args: { code: script } },
     { text: "child done" }, { text: "parent done" }] });
   assert.deepEqual(reach.requests.map(body => body.model), ["deepseek-v4.1-flash", contract[lane].model, contract[lane].model, "deepseek-v4.1-flash"]);
-  assert.deepEqual(toolNames(reach.requests[1]), [...contract[lane].tools, "codemode", "contact_supervisor"].sort(), lane + " must offer its declared tools plus codemode");
+  assert.deepEqual(toolNames(reach.requests[1]), childOffered(lane), lane + " must offer its declared tools, codemode included");
   const out = scriptJson(toolResults(reach.requests[2])[0]);
   assert.deepEqual(out.all, contract[lane].tools.filter(name => !modelOnly.includes(name)), lane + " script reach must equal its declared direct tools");
   for (const name of [...undeclared, "mcp__fixture__ping", "subagent", "subagent_supervisor", "contact_supervisor", "codemode", "subagent_launch", "bg_wait"]) {
@@ -291,17 +289,20 @@ assert.equal(readFileSync(mcpLog, "utf8"), "ping\n");
 
 {
   const classifierLeak = Object.values(results.lanes).map(lane => lane.codemodeListed.classifierRequests);
-  assert.deepEqual(classifierLeak, Array(4).fill(["gpt-6-luna-decision"]),
-    "upstream limit changed: a script in a lane that lists codemode reaches a classifier model outside the lane's pin; revisit the PCM-3 policy");
+  assert.deepEqual(classifierLeak, Array(4).fill([]), "a lane script must not reach a classifier model outside the lane's pin");
+  for (const [lane, { codemodeListed }] of Object.entries(results.lanes)) {
+    assert.deepEqual(codemodeListed.classifiers, [], lane + " scripts must list no unadmitted classifier");
+    assert.match(codemodeListed.classify, /refused "opencode-go\/gpt-6-luna-decision" and sent no request/, lane + " classify must be refused: " + codemodeListed.classify);
+  }
 }
 
 const hostPath = join(source, "tools/pi/codex-api-interactive.mjs");
 const apiKey = "sk-fixture-only";
 const apiRoles = {
-  "pi-codex-api-scout": { model: "gpt-6-luna", tools: ["find", "grep", "ls", "read"] },
-  "pi-codex-api-mechanic": { model: "gpt-6-luna", tools: ["bash", "edit", "find", "grep", "ls", "read", "write"] },
-  "pi-codex-api-worker": { model: "gpt-6.1-terra", tools: ["bash", "edit", "find", "grep", "ls", "read", "write"] },
-  "pi-codex-api-expert": { model: "gpt-6.2-sol", tools: ["bash", "edit", "find", "grep", "ls", "read", "write"] },
+  "pi-codex-api-scout": { model: "gpt-6-luna", tools: ["codemode", "find", "grep", "ls", "read"] },
+  "pi-codex-api-mechanic": { model: "gpt-6-luna", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
+  "pi-codex-api-worker": { model: "gpt-6.1-terra", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
+  "pi-codex-api-expert": { model: "gpt-6.2-sol", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
 };
 const apiFixture = join(root, "api-fixture.mjs");
 writeFileSync(apiFixture, "import { appendFileSync, readFileSync } from 'node:fs';\n" +
@@ -357,32 +358,48 @@ async function runApi(name, steps, { prepare = () => {} } = {}) {
   return { status, stdout, stderr, bodies };
 }
 const apiTools = body => [...(body.tools ?? []), ...body.input.flatMap(item => item.type === "additional_tools" ? item.tools : [])].map(tool => tool.name).sort();
-const apiOutputs = body => body.input.filter(item => item.type === "function_call_output").map(item => typeof item.output === "string" ? item.output : JSON.stringify(item.output));
+const apiOutputs = body => body.input.filter(item => item.type === "function_call_output" || item.type === "custom_tool_call_output").map(item => typeof item.output === "string" ? item.output : JSON.stringify(item.output));
 
 {
   const parent = await runApi("parent", [
-    { call: "codemode", args: { code: "return 1" } },
+    { call: "codemode", args: { code: "const attempt = async (name, args) => { try { await tools[name](args); return 'ran'; } catch (error) { return 'failed: ' + String(error.message).slice(0, 120); } };\n" +
+      "return JSON.stringify({ models: typeof models, all: ALL_TOOLS.map(tool => tool.name).sort(), subagent: await attempt('subagent', { agent: 'pi-codex-api-scout', task: 'x' }), ping: await attempt('mcp__fixture__ping', {}) });" } },
     { call: "mcp__fixture__ping", args: {} },
     { text: "done" }]);
   assert.equal(parent.status, 0, parent.stderr);
   assert.equal(parent.bodies.length, 3);
   assert.equal(parent.bodies[0].model, "gpt-6.2-sol");
-  assert.deepEqual(apiTools(parent.bodies[0]), ["bash", "edit", "find", "grep", "ls", "read", "subagent", "write"], "the interactive profile must not offer codemode");
-  assert.deepEqual(apiOutputs(parent.bodies[2]).map(output => output.trim()), ["Tool codemode not found", "Tool mcp__fixture__ping not found"]);
+  assert.deepEqual(apiTools(parent.bodies[0]), ["bash", "codemode", "edit", "find", "grep", "ls", "read", "subagent", "write"], "the interactive profile offers codemode");
+  const [scriptOutput, pingOutput] = apiOutputs(parent.bodies[2]);
+  assert.match(scriptOutput, /\{[\s\S]*\}/, "the parent script must return its probe: " + scriptOutput);
+  const parentReach = scriptJson(scriptOutput);
+  assert.equal(parentReach.models, "undefined", "parent scripts must get no models global");
+  assert.deepEqual(parentReach.all, ["bash", "edit", "find", "grep", "ls", "read", "write"], "parent scripts reach only the coding tools");
+  assert.match(parentReach.subagent, absent, "parent scripts must not reach subagent");
+  assert.match(parentReach.ping, absent, "parent scripts must not reach ambient MCP tools");
+  assert.equal(pingOutput.trim(), "Tool mcp__fixture__ping not found");
   assert.equal(existsSync(spawnMarker), false, "ambient MCP servers must not start in the interactive profile");
-  results.interactive = { parentTools: apiTools(parent.bodies[0]), outputs: apiOutputs(parent.bodies[2]) };
+  results.interactive = { parentTools: apiTools(parent.bodies[0]), parentReach };
   results.interactive.roles = {};
   for (const [agent, role] of Object.entries(apiRoles)) {
     const run = await runApi(agent, [
       { call: "subagent", args: { agent, task: "Probe the lane.", async: false } },
-      { call: "codemode", args: { code: "return 1" } },
+      { call: "codemode", args: { code: [
+        "let classify;",
+        "try { await models.classify({ provider: 'openai', id: 'gpt-6-luna-decision' }, { state: { x: 1 }, questions: { q: { type: 'bool', instructions: 'Is x one?', criteria: { true: 'yes', false: 'no' } } } }); classify = 'returned'; } catch (error) { classify = String(error.message).slice(0, 160); }",
+        "return JSON.stringify({ models: typeof models, classifiers: (await models.getAvailableOfType('classifier')).length, all: ALL_TOOLS.map(tool => tool.name).sort(), classify });"].join("\n") } },
       { text: "child done" }, { text: "parent done" }]);
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.bodies.length, 4);
     assert.deepEqual(run.bodies.map(body => body.model), ["gpt-6.2-sol", role.model, role.model, "gpt-6.2-sol"]);
     assert.deepEqual(apiTools(run.bodies[1]), role.tools, agent + " child tools");
-    assert.deepEqual(apiOutputs(run.bodies[2]).map(output => output.trim()), ["Tool codemode not found"]);
-    results.interactive.roles[agent] = { model: role.model, tools: apiTools(run.bodies[1]) };
+    const [childScript] = apiOutputs(run.bodies[2]);
+    assert.match(childScript, /\{[\s\S]*\}/, agent + " script must return its probe: " + childScript);
+    const childReach = scriptJson(childScript);
+    assert.deepEqual({ classifiers: childReach.classifiers, all: childReach.all }, { classifiers: 0, all: role.tools.filter(name => name !== "codemode") },
+      agent + " scripts reach exactly the declared direct tools and list no classifier");
+    assert.match(childReach.classify, /refused "openai\/gpt-6-luna-decision" and sent no request/, agent + " classify must be refused by admission: " + childReach.classify);
+    results.interactive.roles[agent] = { model: role.model, tools: apiTools(run.bodies[1]), reach: childReach };
   }
   assert.equal(existsSync(spawnMarker), false);
   for (const [name, file] of [["settings", "settings.json"], ["mcp", "mcp.json"]]) {

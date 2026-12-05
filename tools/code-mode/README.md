@@ -55,12 +55,11 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
   - A failed nested `bash` resolves to `{output, exit_code}` instead of throwing.
   - Pi coerces wrongly typed scalars (`text: 5` is sent as `"5"`) rather than rejecting them.
 - `test_pi_subagents.mjs` (PCM-3) runs the real `pi-subagents` extension and agent profiles with the toggle's settings.
-  - The scout, mechanic, worker and expert lanes do not get `codemode`, because each child receives an explicit tool list. A scout cannot reach `bash`, `edit` or `write`.
+  - The scout, mechanic, worker and expert lanes declare `codemode` (each child receives an explicit tool list, so it comes from the tier tool list, not the toggle). A lane's scripts reach exactly its declared direct tools; a scout cannot reach `bash`, `edit` or `write` directly or from a script.
   - Model pins, capability ceilings and the depth limit hold.
-  - A profile that did list `codemode` would give scripts its declared tools only.
   - In the parent, scripts cannot spawn a child: `subagent` is model-only, and `subagent_launch` only records an approval and starts nothing. `bg_wait` only waits on existing work.
-  - `pi-codex-api-interactive` offers no `codemode` and no ambient MCP.
-  - One reach is outside the lane policy: a `codemode` script can list the session's classifier models and send them a request through `models.classify`. The parent session has that reach with the toggle on, and so would any lane profile that listed `codemode`. `modelScope` governs only subagent chat models.
+  - Script model admission: the pinned pi-build runtime lets a `codemode` script run only classifier and image models listed in `codemode.admittedModels` of the global agent settings, and usr lists none. In every lane, `models.classify` is refused before any request, and no classifier request reaches the fixture provider. `modelScope` governs only subagent chat models, so this setting is the control for script inference.
+  - `pi-codex-api-interactive` offers `codemode` and no ambient MCP. Its parent scripts get no `models` global, and its four OpenAI lanes' scripts reach only their declared tools; their `classify` calls are refused because the profile's own settings admit no model.
 
 - `test_bench_pi.mjs` (PCM-4) checks the benchmark below.
   - Every workload passes its oracle in each arm, and the arms do the same underlying operations.

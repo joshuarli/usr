@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "release_url": "https://github.com/joshuarli/pi-build/releases/download/release-headless-usr-8db13c1f71cb383aa61d5aa41543225e098913b7/",
-  "builder_revision": "8db13c1f71cb383aa61d5aa41543225e098913b7",
+  "release_url": "https://github.com/joshuarli/pi-build/releases/download/release-headless-usr-1541f25f6d54397d3d55d62c3d5ee84abd1ef055/",
+  "builder_revision": "1541f25f6d54397d3d55d62c3d5ee84abd1ef055",
   "profile": "headless-usr",
   "version": "1.8.0",
-  "provenance_sha256": "26bedec1871cf9a0454b60b4f5b81680ba563d479a0ee8ea1a3f3dac9dcbe1ec",
+  "provenance_sha256": "180f0eeae0b3e3d668363a6c30e1c4d69ddc01ab78ee69094e9a50512a9324ac",
   "targets": {
     "darwin-arm64": {
       "archive": "pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz",
-      "sha256": "7a98c97c90bcab3ed8afe750ae8ab7dc4da915ca29fcfc67fa74c80c7f2ceddf",
-      "bytes": 14184124
+      "sha256": "45da9b861ee7ba76f28ad4042cca64a3c7368f63e4f159ab597bf775fb663edd",
+      "bytes": 14185296
     },
     "linux-x64": {
       "archive": "pi-headless-usr-1.8.0-x86_64-unknown-linux-musl.tar.xz",
-      "sha256": "0896ff4746a2d7ed120442aeca73b7b33bf83f34995880bb07c703bf8647f69e",
-      "bytes": 14170504
+      "sha256": "175ff491a90b4a90c9ce9ecbcaa8e538472d0dca95b361d8ccb3653929f1c4ab",
+      "bytes": 14171060
     },
     "linux-arm64": {
       "archive": "pi-headless-usr-1.8.0-aarch64-unknown-linux-musl.tar.xz",
-      "sha256": "72f39b579b82484172c63fbc7dc7831701f17dca7d7e5e1b40cc81a57d51244b",
-      "bytes": 14170932
+      "sha256": "562dab314aff774df23db676678870dddd625fc4ad35291ce4f0017f55e76f1a",
+      "bytes": 14170920
     }
   }
 }

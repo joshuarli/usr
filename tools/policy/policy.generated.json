@@ -126,7 +126,8 @@
         "find",
         "ls",
         "subagent",
-        "subagent_supervisor"
+        "subagent_supervisor",
+        "codemode"
       ],
       "mechanic": [
         "read",
@@ -137,7 +138,8 @@
         "find",
         "ls",
         "subagent",
-        "subagent_supervisor"
+        "subagent_supervisor",
+        "codemode"
       ],
       "worker": [
         "read",
@@ -148,7 +150,8 @@
         "find",
         "ls",
         "subagent",
-        "subagent_supervisor"
+        "subagent_supervisor",
+        "codemode"
       ],
       "expert": [
         "read",
@@ -159,7 +162,8 @@
         "find",
         "ls",
         "subagent",
-        "subagent_supervisor"
+        "subagent_supervisor",
+        "codemode"
       ]
     },
     "maxSubagentDepth": 2,

@@ -79,7 +79,8 @@ export function isDevinTier(tier: Tier): tier is DevinTier {
   return tier in DEVIN_TIER_MODELS
 }
 
-const DISCOVERY_TOOLS = ["grep", "find", "ls", "subagent", "subagent_supervisor"] as const
+// codemode scripts call only the lane's direct tools; pi-build admits no script model unless global settings list it.
+const DISCOVERY_TOOLS = ["grep", "find", "ls", "subagent", "subagent_supervisor", "codemode"] as const
 const WRITER_TOOLS = ["read", "bash", "edit", "write", ...DISCOVERY_TOOLS] as const
 export const TIER_TOOLS = {
   scout: ["read", ...DISCOVERY_TOOLS],

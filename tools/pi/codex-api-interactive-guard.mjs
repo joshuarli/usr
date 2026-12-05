@@ -1,12 +1,13 @@
 import { baseUrl, credentialPlaceholder, modelId, provider } from "./codex-api-guard.mjs";
 
 export const codingTools = ["read", "bash", "edit", "write", "grep", "find", "ls"];
+const laneTools = [...codingTools, "codemode"];
 // Direct API credits only. Do not import the subscription-backed harness policy.
 export const roles = Object.freeze({
-    "pi-codex-api-scout": { model: "gpt-6-luna", thinking: "medium", tools: ["read", "grep", "find", "ls"] },
-    "pi-codex-api-mechanic": { model: "gpt-6-luna", thinking: "medium", tools: codingTools },
-    "pi-codex-api-worker": { model: "gpt-6.1-terra", thinking: "high", tools: codingTools },
-    "pi-codex-api-expert": { model: modelId, thinking: "medium", tools: codingTools },
+    "pi-codex-api-scout": { model: "gpt-6-luna", thinking: "medium", tools: ["read", "grep", "find", "ls", "codemode"] },
+    "pi-codex-api-mechanic": { model: "gpt-6-luna", thinking: "medium", tools: laneTools },
+    "pi-codex-api-worker": { model: "gpt-6.1-terra", thinking: "high", tools: laneTools },
+    "pi-codex-api-expert": { model: modelId, thinking: "medium", tools: laneTools },
 });
 
 export function childModelScope() {
@@ -115,7 +116,7 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
             }));
             registrations.push(registerSubagentCapabilityCeiling({
                 sessionId, source: "pi-codex-api-interactive",
-                ceiling: { allowedAgents: Object.keys(roles), allowedTools: codingTools },
+                ceiling: { allowedAgents: Object.keys(roles), allowedTools: laneTools },
             }));
             for (const [name, role] of Object.entries(roles)) {
                 const request = { version: 1, name, definition: {
