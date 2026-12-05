@@ -25,13 +25,8 @@ while read -r row_target row_url row_size row_digest row_revision extra || [ -n 
     fi
 done < "$lock"
 [ -n "$revision" ] || fail "no runtime pinned for $target in $lock"
-if command -v sha256sum >/dev/null 2>&1; then
-    checksum() { sha256sum < "$1"; }
-elif command -v shasum >/dev/null 2>&1; then
-    checksum() { shasum -a 256 < "$1"; }
-else
-    fail 'need sha256sum or shasum'
-fi
+command -v sha256sum >/dev/null 2>&1 || fail 'need sha256sum'
+checksum() { sha256sum < "$1"; }
 verify() {
     actual=$(wc -c < "$1") || return 1
     [ "$((actual + 0))" = "$size" ] || return 1
