@@ -326,6 +326,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("code-mode-admission", (CODE_MODE,), py("tools/code-mode/test_admission.py"), ("tools/code-mode/",), tmpdir=True),
     Check("code-mode-probe", (CODE_MODE,), py("tools/code-mode/test_probe.py"), ("tools/code-mode/",), tmpdir=True),
     Check("code-mode-journey", (CODE_MODE,), py("tools/code-mode/test_journey.py"), ("tools/code-mode/",), tmpdir=True),
+    Check("code-mode-lifecycle", (CODE_MODE,), py("tools/code-mode/test_lifecycle.py"), ("tools/code-mode/",), tmpdir=True),
     Check("code-mode-tools", (CODE_MODE,), py("tools/code-mode/test_tools.py"),
           ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),

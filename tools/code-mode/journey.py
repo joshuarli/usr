@@ -61,7 +61,8 @@ e = json.load(sys.stdin)
 tool_input = e.get("tool_input") or {}
 with open(%r, "a") as log:
     log.write(json.dumps({"event": e.get("hook_event_name"), "tool": e.get("tool_name"), "id": e.get("tool_use_id"),
-                          "agent": e.get("agent_id"), "path": tool_input.get("file_path")}) + "\\n")
+                          "agent": e.get("agent_id"), "path": tool_input.get("file_path"),
+                          "command": tool_input.get("command")}) + "\\n")
 if e.get("hook_event_name") == "PreToolUse" and e.get("tool_name") == "Write" and \
         str(tool_input.get("file_path", "")).endswith("blocked.txt"):
     print("fixture hook blocks blocked.txt", file=sys.stderr)
@@ -166,84 +167,109 @@ def verdict(mode: str, hooks: Sequence[Mapping[str, Any]], transcript: Sequence[
     return problems
 
 
-def drive(workspace: Path, mode: str, timeout: float) -> tuple[str, Path | None, str]:
-    """Run one turn; return (state, transcript, screen) with state "on", "ordinary" or an admission state."""
-    env = {key: value for key, value in os.environ.items() if not (key.startswith("CLAUDE_CODE_") or key == "CLAUDECODE")}
-    env.update({"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1" if mode == "code" else "0", "TERM": "xterm-256color"})
-    shim = Path.home() / ".local/lib/harness-shims/claude"
-    projects = project_dir(workspace)
-    master, slave = pty.openpty()
-    try:
-        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 160, 0, 0))
-        process = subprocess.Popen([str(shim)], cwd=workspace, env=env, stdin=slave, stdout=slave, stderr=slave,
-                                   start_new_session=True)
-    finally:
-        os.close(slave)
-    raw = bytearray()
+class Session:
+    """One interactive Claude process on a PTY, launched through the harness shim."""
 
-    def pump(seconds: float) -> None:
+    def __init__(self, workspace: Path, code_mode: bool, args: Sequence[str] = (), env: Mapping[str, str] | None = None) -> None:
+        clean = {key: value for key, value in os.environ.items() if not (key.startswith("CLAUDE_CODE_") or key == "CLAUDECODE")}
+        clean.update({"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1" if code_mode else "0", "TERM": "xterm-256color", **(env or {})})
+        self.code_mode = code_mode
+        self.raw = bytearray()
+        self.master, slave = pty.openpty()
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 160, 0, 0))
+            self.process = subprocess.Popen([str(Path.home() / ".local/lib/harness-shims/claude"), *args], cwd=workspace,
+                                            env=clean, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+        except BaseException:
+            os.close(self.master)
+            raise
+        finally:
+            os.close(slave)
+
+    def pump(self, seconds: float) -> None:
         until = time.monotonic() + seconds
-        while time.monotonic() < until and process.poll() is None:
-            if not select.select([master], [], [], 0.1)[0]:
+        while time.monotonic() < until and self.process.poll() is None:
+            if not select.select([self.master], [], [], 0.1)[0]:
                 continue
             try:
-                chunk = os.read(master, 65536)
+                chunk = os.read(self.master, 65536)
             except OSError:
                 return  # EIO: the child closed its side of the terminal, so nothing more can arrive.
-            raw.extend(chunk)
+            self.raw.extend(chunk)
             if b"\x1b[6n" in chunk:
-                os.write(master, b"\x1b[1;1R")
+                os.write(self.master, b"\x1b[1;1R")
 
-    def screen() -> str:
-        return admission.squeeze(admission.text_of(bytes(raw)))
+    def screen(self) -> str:
+        return admission.text_of(bytes(self.raw))
 
-    def wait(done: Callable[[], bool], seconds: float) -> bool:
+    def wait(self, done: Callable[[], bool], seconds: float) -> bool:
         until = time.monotonic() + seconds
-        while time.monotonic() < until and process.poll() is None:
-            pump(0.5)
+        while time.monotonic() < until and self.process.poll() is None:
+            self.pump(0.5)
             if done():
                 return True
         return done()
 
-    def transcript() -> Path | None:
-        for path in sorted(projects.glob("*.jsonl")) if projects.is_dir() else []:
-            if final_text(records(path)) is not None:
-                return path
-        return None
+    def admit(self) -> str:
+        """Answer the scratch folder's trust dialog; return "on", "ordinary" or the admission state."""
+        def trusted() -> bool:
+            return "Itrustthisfolder" in admission.squeeze(self.screen())
 
-    state, found = "no-banner", None
-    try:
-        wait(lambda: "Itrustthisfolder" in screen() or admission.classify(admission.text_of(bytes(raw))) is not None, 60)
-        if "Itrustthisfolder" in screen():
-            os.write(master, b"\x1b[B")
-            pump(1)
-            os.write(master, b"\r")
-        if mode == "code":
-            wait(lambda: admission.classify(admission.text_of(bytes(raw))) is not None, 60)
-            classified = admission.classify(admission.text_of(bytes(raw)))
-            state = classified.state if classified else "no-banner"
-            if state != "on":
-                return state, None, admission.text_of(bytes(raw))
-        else:
-            pump(10)
-            state = "ordinary"
-        os.write(master, PROMPT.encode())
-        pump(1)
-        os.write(master, b"\r")
-        wait(lambda: transcript() is not None, timeout)
-        found = transcript()
-    finally:
+        self.wait(lambda: trusted() or admission.classify(self.screen()) is not None, 60)
+        if trusted():
+            self.key(b"\x1b[B")
+            self.key(b"\r")
+        if not self.code_mode:
+            self.pump(10)
+            return "ordinary"
+        self.wait(lambda: admission.classify(self.screen()) is not None, 60)
+        classified = admission.classify(self.screen())
+        return classified.state if classified else "no-banner"
+
+    def key(self, data: bytes) -> None:
+        os.write(self.master, data)
+        self.pump(1)
+
+    def send(self, prompt: str) -> None:
+        self.key(prompt.encode())
+        self.key(b"\r")
+
+    def close(self) -> None:
         for sig in (signal.SIGTERM, signal.SIGKILL):
-            if process.poll() is not None:
+            if self.process.poll() is not None:
                 break
             try:
-                os.killpg(process.pid, sig)
+                os.killpg(self.process.pid, sig)
             except ProcessLookupError:
                 break
-            pump(5)
-        os.close(master)
-        process.wait()
-    return state, found, admission.text_of(bytes(raw))
+            self.pump(5)
+        if self.master >= 0:
+            os.close(self.master)
+            self.master = -1
+        self.process.wait()
+
+
+def transcripts(workspace: Path) -> list[Path]:
+    projects = project_dir(workspace)
+    return sorted(projects.glob("*.jsonl")) if projects.is_dir() else []
+
+
+def drive(workspace: Path, mode: str, timeout: float) -> tuple[str, Path | None, str]:
+    """Run one turn; return (state, transcript, screen) with state "on", "ordinary" or an admission state."""
+    session = Session(workspace, mode == "code")
+
+    def transcript() -> Path | None:
+        return next((path for path in transcripts(workspace) if final_text(records(path)) is not None), None)
+
+    try:
+        state = session.admit()
+        if state not in ("on", "ordinary"):
+            return state, None, session.screen()
+        session.send(PROMPT)
+        session.wait(lambda: transcript() is not None, timeout)
+        return state, transcript(), session.screen()
+    finally:
+        session.close()
 
 
 def main(argv: list[str]) -> int:
@@ -283,7 +309,7 @@ def main(argv: list[str]) -> int:
               file=sys.stderr)
         signal.signal(stop.signum, signal.SIG_DFL)
         os.kill(os.getpid(), stop.signum)
-        raise SystemExit(128 + stop.signum)
+        raise SystemExit(128 + stop.signum) from None
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

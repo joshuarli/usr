@@ -52,6 +52,19 @@ python3 -I tools/code-mode/journey.py ordinary   # the comparison arm, Code Mode
 
 Each run sends one prompt to the account's model through the harness shim, so it spends subscription usage; it is not part of `check --all`. The scratch workspace has a deny rule for `Read(./secret.txt)` and `Bash(cat:*)`, and logging `PreToolUse`/`PostToolUse` hooks, one of which blocks a `Write` to `blocked.txt` with exit 2. The run trusts that scratch folder only. The prompt reads two files concurrently, writes a third, tries both denied operations and the hook-blocked write, and asks a read-only Explore subagent to write a file. The verdict requires the joined file written once, both denials returning errors, no `PostToolUse` for a denied call, the secret absent from the transcript, no file from the blocked write or the subagent, and the expected hooks. In Code Mode it also requires a hook on every script call (`repl_` ID) and on the outer `REPL` call. `test_journey.py` checks the verdict offline against mutants: a missing inner hook, a duplicated write, a swallowed denial, a broadened subagent, an ignored hook block, a script call recorded as a model call, and a missing outer hook.
 
+```sh
+python3 -I tools/code-mode/lifecycle.py   # Code Mode only; about six minutes
+```
+
+`lifecycle.py` covers the session lifecycle in one Code Mode session. It runs a private agent-mail hub on loopback, with scratch `XDG_CONFIG_HOME` and `XDG_STATE_HOME`, so no live mailbox is touched. The session runs four turns:
+
+1. One script writes `e1.txt`, runs a command past its timeout and waits 20 s. While it waits, the hub delivers a mail and an ask. The verdict requires the command to move to the background, the mail to surface on a script call's hook (`repl_` ID), and the ask to block `Stop` until the model answers it.
+2. A script writes `e2.txt`, then blocks on `sleep 117`, and the run presses Escape. `e2.txt` must stay, and `e3.txt` must never appear, even after the sleep would have finished. The sleep process must be gone.
+3. The session is closed and resumed with `--resume`. The resumed turn must run through `REPL` and read `e1.txt`.
+4. After `/compact`, the transcript must record a compact boundary, and the next turn must run through `REPL`.
+
+`test_lifecycle.py` checks that verdict offline against a mutant for each requirement.
+
 ## Recorded results
 
 2026-12-04, macOS arm64, Claude Code 2.1.337 (native build), Opus 5.5 at medium effort on a Claude Max subscription, telemetry disabled, bypass-permissions default: the CLI reached the first-use confirmation in 2.4 s. The model, account, version and settings meet the documented requirements. Admission waits on the owner answering that dialog once.
