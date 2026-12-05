@@ -128,6 +128,7 @@ proc writer_lease(record: Path) -> Result[FsLock, Error] {
   record.parent().mkdir(parents: true)?
   let lease = Path(record.display() + ".lock")
   return Err(OwnershipError.Invalid(f"symlinked ownership lease: {lease}")) when lease.is_symlink() ?? false
+  private_lease(lease)?
   fs.lock(lease)
 }
 

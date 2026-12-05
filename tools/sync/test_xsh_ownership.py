@@ -125,7 +125,11 @@ class XshOwnershipTests(XshHomeFixture):
                 self.assertIn(f"F\t{home}/.local/bin/fd", self.lines(self.record))
                 claims = set(self.lines(self.previous)) | set(self.lines(self.record))
                 proofs = self.proofs(self.previous) | self.proofs(self.record)
+                leases = {"previous": Path(str(self.previous) + ".lock"), "record": Path(str(self.record) + ".lock")}
+                for lease in leases.values():
+                    lease.unlink()
                 self.sync_with(executor, "links")
+                self.assertEqual({name: lease.stat().st_mode & 0o777 for name, lease in leases.items()}, {"previous": 0o600, "record": 0o600})
                 self.assertFalse(self.previous.exists() or manifest_path(self.previous).exists())
                 self.assertEqual(set(self.lines(self.record)), claims)
                 self.assertEqual(self.proofs(self.record), proofs)
