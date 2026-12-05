@@ -329,7 +329,7 @@ sys.exit(1)
         import hashlib
         for os_name, arch, target in (
             ("linux", "x86_64", "x86_64-unknown-linux-musl-static"),
-            ("darwin", "x86_64", "x86_64-apple-darwin"),
+            ("darwin", "aarch64", "aarch64-apple-darwin"),
         ):
             with self.subTest(os_name=os_name, arch=arch), tempfile.TemporaryDirectory(dir=self.root) as home:
                 self.home = Path(home)
@@ -1581,8 +1581,7 @@ sys.exit(1)
         import hashlib
         asset = {("linux", "x86_64"): "pnpm-linux-x64-musl.tar.gz",
                  ("linux", "aarch64"): "pnpm-linux-arm64-musl.tar.gz",
-                 ("darwin", "aarch64"): "pnpm-darwin-arm64.tar.gz",
-                 ("darwin", "x86_64"): "pnpm-darwin-x64.tar.gz"}[(os_name, arch)]
+                 ("darwin", "aarch64"): "pnpm-darwin-arm64.tar.gz"}[(os_name, arch)]
         payload = make_tar({"pnpm": f'#!/bin/sh\n[ "$1" = "--version" ] && echo {version}\n'.encode()})
         digest = digest or hashlib.sha256(payload).hexdigest()
         tag = f"v{version}"

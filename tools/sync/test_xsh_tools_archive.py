@@ -613,7 +613,7 @@ exit 2
         listed = {name: (digests or {}).get(name, digest(body)) for name, body in bodies.items()}
         document: dict[str, Any] = {
             "schema": 1, "repo": "joshuarli/ctrs", "tag": tag, "release_url": base,
-            "targets": {"x86_64-apple-darwin": {"binary": {"archive": "ctrs-x86_64-apple-darwin.zip", "sha256": "0" * 64}},
+            "targets": {"aarch64-unknown-linux-musl": {"binary": {"archive": "ctrs-aarch64-unknown-linux-musl.zip", "sha256": "0" * 64}},
                         triple: {"binary": {"archive": binary, "sha256": listed[binary]}, "init": {"archive": init, "sha256": listed[init]}}
                         if "linux" in triple else {"binary": {"archive": binary, "sha256": listed[binary]}}},
             "guest": {"archive": guest_name, "sha256": listed[guest_name]},
@@ -741,7 +741,7 @@ esac
                            f"target {triple} init: each asset needs exactly an archive and a sha256"),
             "guest asset": (lambda: self.ctrs_release(pin={"guest": {"archive": "ctrs-guest.tar.gz"}}),
                             "guest: each asset needs exactly an archive and a sha256"),
-            "no host target": (lambda: self.ctrs_release(pin={"targets": {"x86_64-apple-darwin": {"binary": archive_entry}}}),
+            "no host target": (lambda: self.ctrs_release(pin={"targets": {"aarch64-unknown-linux-musl": {"binary": archive_entry}}}),
                                f"release-{SHA} publishes no ctrs release for linux/x86_64"),
             "no init": (lambda: self.ctrs_release(pin={"targets": {triple: {"binary": archive_entry}}}),
                         f"release-{SHA} pins no {triple} engine or agent asset"),
