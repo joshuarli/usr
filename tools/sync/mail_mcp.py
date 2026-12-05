@@ -99,7 +99,7 @@ def mail_entry(entry: object, *, pi: bool) -> bool:
         fields.add("exposure")
     if not isinstance(entry, dict) or not set(entry).issubset(fields):
         return False
-    if "exposure" in entry and entry["exposure"] != "direct":
+    if entry.get("exposure", "direct") != "direct":
         return False
     if entry.get("type", "stdio") != "stdio" or entry.get("env"):
         return False
@@ -198,8 +198,8 @@ def sync_servers(file: Path, label: str, desired: dict[str, object], action: str
     if retired is not None:
         del servers[LEGACY_MCP_NAME]
         changed = True
-    if needs_exposure and isinstance(current, dict):
-        current["exposure"] = desired["exposure"]
+    if needs_exposure:
+        cast(dict[str, object], current)["exposure"] = desired["exposure"]
         changed = True
     if current is None:
         servers[NAME] = desired
