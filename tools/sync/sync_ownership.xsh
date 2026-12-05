@@ -114,18 +114,40 @@ proc writer_lease(record: Path) -> Result[FsLock, Error] {
   fs.lock(lease)
 }
 
+proc folding(record: Path, previous: Path) -> Result[Bool, Error] {
+  Ok(present(previous)? and (previous.parent().resolve() ?? previous.parent().normalize()) != (record.parent().resolve() ?? record.parent().normalize()))
+}
+
+proc refuse_symlinked_legacy(legacy: Path) -> Result[Unit, Error] {
+  return Err(OwnershipError.Invalid(f"symlinked legacy ownership record: {legacy}")) when legacy.is_symlink() ?? false
+  Ok()
+}
+
 ## Fold the record earlier syncs kept at `previous` into `record` under both writer leases, then adopt the pre-sync `legacy` record when none exists; disagreeing proofs or pending links are refused before any change.
 export proc settle(record: Path, previous: Path, legacy: Path) -> Result[Unit, Error] {
-  let folding = present(previous)? and (previous.parent().resolve() ?? previous.parent().normalize()) != (record.parent().resolve() ?? record.parent().normalize())
-  return Ok() when !folding and !adoptable(record, legacy)?
+  let fold_previous = folding(record, previous)?
+  return Ok() when !fold_previous and !adoptable(record, legacy)?
   let lease = writer_lease(record)?
   defer { fs.unlock(lease)? }
-  if folding { fold_leased(record, previous)? }
+  if fold_previous { fold_leased(record, previous)? }
   if adoptable(record, legacy)? {
-    return Err(OwnershipError.Invalid(f"symlinked legacy ownership record: {legacy}")) when legacy.is_symlink() ?? false
+    refuse_symlinked_legacy(legacy)?
     legacy.rename(to: record, overwrite: false)?
   }
   Ok()
+}
+
+## What `settle` would change, without changing anything: a line naming the record the next mutating run folds or adopts, or null; returns the error `settle` would return for state it refuses.
+export proc migration(record: Path, previous: Path, legacy: Path) -> Result[Str?, Error] {
+  if folding(record, previous)? {
+    let _ = compared(record, previous)?
+    return Ok(f"{previous} is not folded into {record}; run apply to migrate")
+  }
+  if adoptable(record, legacy)? {
+    refuse_symlinked_legacy(legacy)?
+    return Ok(f"{legacy} is not adopted as {record}; run apply to migrate")
+  }
+  Ok(null)
 }
 
 proc fold_leased(record: Path, previous: Path) -> Result[Unit, Error] {
@@ -162,7 +184,9 @@ proc settle_write(dest: Path, data: Bytes, mode: Int) -> Result[Unit, Error] {
   root.write_atomic(Path(dest.name()).require(RelPath)?, data, mode: mode, replace: "regular_or_absent")
 }
 
-proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
+type Compared = {old_proofs: Map[Claim], proofs: Map[Claim], old_pending: Map[Bytes], journal: Map[Bytes]}
+
+proc compared(record: Path, previous: Path) -> Result[Compared, Error] {
   for pair in [[previous, record], [manifest_path(previous), manifest_path(record)]] {
     for location in pair { checked(location, "file")? }
   }
@@ -187,6 +211,15 @@ proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
   if disputed.len() > 0 {
     return Err(OwnershipError.Invalid(f"ownership records conflict: {previous} and {record} disagree on {disputed.join(separator: ", ")}; reconcile them by hand or set DL_OWNED_FILE to one record"))
   }
+  Ok(Compared(old_proofs: old_proofs, proofs: proofs, old_pending: old_pending, journal: journal))
+}
+
+proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
+  let both = compared(record, previous)?
+  let old_proofs = both.old_proofs
+  let proofs = both.proofs
+  let old_pending = both.old_pending
+  let journal = both.journal
   if entry_kind(manifest_path(previous))? == "file" {
     var merged = proofs
     for key in old_proofs.keys() { merged = merged.set(key, old_proofs.get(key)?) }

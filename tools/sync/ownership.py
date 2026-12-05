@@ -156,10 +156,8 @@ def settle(env: Mapping[str, str], home: Path) -> None:
     """
     if env.get("DL_OWNED_FILE"):
         return
-    record = location(env, home)
-    previous = home / ".local/state" / RECORD
-    legacy = record.parent.parent / "make/dl-owned"
-    folding = _present(previous) and previous.parent.resolve() != record.parent.resolve()
+    record, previous, legacy = _locations(env, home)
+    folding = _folding(record, previous)
     if not folding and not _adoptable(record, legacy):
         return
     with ownership_lock(record):
@@ -167,9 +165,39 @@ def settle(env: Mapping[str, str], home: Path) -> None:
             with ownership_lock(previous):
                 _fold(record, previous)
         if _adoptable(record, legacy):
-            if legacy.is_symlink():
-                raise ValueError(f"symlinked legacy ownership record: {legacy}")
+            _refuse_symlinked_legacy(legacy)
             os.rename(legacy, record)
+
+
+def migration(env: Mapping[str, str], home: Path) -> str | None:
+    """What `settle` would change, without changing anything: the record the next mutating run folds or adopts, if any.
+
+    Raises what `settle` would raise for state it refuses.
+    """
+    if env.get("DL_OWNED_FILE"):
+        return None
+    record, previous, legacy = _locations(env, home)
+    if _folding(record, previous):
+        _compare(record, previous)
+        return f"{previous} is not folded into {record}; run apply to migrate"
+    if _adoptable(record, legacy):
+        _refuse_symlinked_legacy(legacy)
+        return f"{legacy} is not adopted as {record}; run apply to migrate"
+    return None
+
+
+def _locations(env: Mapping[str, str], home: Path) -> tuple[Path, Path, Path]:
+    record = location(env, home)
+    return record, home / ".local/state" / RECORD, record.parent.parent / "make/dl-owned"
+
+
+def _folding(record: Path, previous: Path) -> bool:
+    return _present(previous) and previous.parent.resolve() != record.parent.resolve()
+
+
+def _refuse_symlinked_legacy(legacy: Path) -> None:
+    if legacy.is_symlink():
+        raise ValueError(f"symlinked legacy ownership record: {legacy}")
 
 
 def _present(ownership: Path) -> bool:
@@ -187,20 +215,7 @@ def _fold(record: Path, previous: Path) -> None:
     a state the next run folds again to the same result. Proofs or pending links that disagree for one path are
     refused before any write.
     """
-    for source, dest, directory in ((previous, record, False), (manifest_path(previous), manifest_path(record), False),
-                                    (journal_path(previous), journal_path(record), True)):
-        for path in (source, dest):
-            if path.is_symlink():
-                raise ValueError(f"refusing symlinked ownership state: {path}")
-            if path.exists() and not (path.is_dir() if directory else path.is_file()):
-                raise ValueError(f"invalid ownership state: {path}")
-    old_proofs, proofs = read_manifest(previous), read_manifest(record)
-    old_pending, pending = _pending(journal_path(previous)), _pending(journal_path(record))
-    disputed = [key for key in sorted(old_proofs) if key in proofs and proofs[key] != old_proofs[key]]
-    disputed += [str(journal_path(previous) / name) for name in old_pending if name in pending and pending[name] != old_pending[name]]
-    if disputed:
-        raise RuntimeError(f"ownership records conflict: {previous} and {record} disagree on {', '.join(disputed)}; "
-                           "reconcile them by hand or set DL_OWNED_FILE to one record")
+    old_proofs, proofs, old_pending, pending = _compare(record, previous)
     if manifest_path(previous).exists():
         merged = proofs | old_proofs
         if merged != proofs or not manifest_path(record).exists():
@@ -227,6 +242,25 @@ def _fold(record: Path, previous: Path) -> None:
             mode = stat.S_IMODE((record if record.exists() else previous).stat().st_mode)
             _publish(record, b"".join(line + b"\n" for line in lines + added), mode)
         previous.unlink()
+
+
+def _compare(record: Path, previous: Path) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]], dict[str, bytes], dict[str, bytes]]:
+    """Both records' proofs and pending links, refusing symlinked or misshapen state and any that disagree."""
+    for source, dest, directory in ((previous, record, False), (manifest_path(previous), manifest_path(record), False),
+                                    (journal_path(previous), journal_path(record), True)):
+        for path in (source, dest):
+            if path.is_symlink():
+                raise ValueError(f"refusing symlinked ownership state: {path}")
+            if path.exists() and not (path.is_dir() if directory else path.is_file()):
+                raise ValueError(f"invalid ownership state: {path}")
+    old_proofs, proofs = read_manifest(previous), read_manifest(record)
+    old_pending, pending = _pending(journal_path(previous)), _pending(journal_path(record))
+    disputed = [key for key in sorted(old_proofs) if key in proofs and proofs[key] != old_proofs[key]]
+    disputed += [str(journal_path(previous) / name) for name in old_pending if name in pending and pending[name] != old_pending[name]]
+    if disputed:
+        raise RuntimeError(f"ownership records conflict: {previous} and {record} disagree on {', '.join(disputed)}; "
+                           "reconcile them by hand or set DL_OWNED_FILE to one record")
+    return old_proofs, proofs, old_pending, pending
 
 
 def _pending(directory: Path) -> dict[str, bytes]:

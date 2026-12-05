@@ -24,7 +24,7 @@ import pi_auth
 from pi_extensions import missing as missing_pi_extensions
 from report import TaskLine, render, render_json
 from ownership import (capture_new, claims_lock, merge_claims, records, ownership_lock, fingerprint, read_manifest,
-                       link_location, location, settle)
+                       link_location, location, migration, settle)
 
 ROOT = Path(__file__).resolve().parents[2]
 BRIDGE = ROOT / "tools/sync/claude-worker.py"
@@ -101,6 +101,15 @@ def tool_list(ctx: Context) -> list[str]:
                          ctx.root / "host/alpine/tools-server.txt",
                          rustup=os.access(ctx.home / ".cargo/bin/rustup", os.X_OK),
                          harness_switches=read_switches(ctx.root))
+
+
+def migration_line(ctx: Context) -> TaskLine | None:
+    """The ownership record the next mutating run would fold or adopt, or why it would refuse; plan and doctor never migrate."""
+    try:
+        detail = migration(ctx.env, ctx.home)
+    except (OSError, ValueError, RuntimeError) as exc:
+        return TaskLine("ownership", "conflict", str(exc))
+    return None if detail is None else TaskLine("ownership", "apply", detail)
 
 
 def _link_plan(ctx: Context):
@@ -631,6 +640,10 @@ def main(argv: list[str]) -> int:
                 failures += 1
             if command_name == "plan" and probe.conflict:
                 failures += 1
+        unsettled = migration_line(ctx) if ctx.link_state == ctx.state else None
+        if unsettled is not None:
+            lines.append(unsettled)
+            failures += int(command_name == "doctor" or unsettled.state == "conflict")
         lines.extend(resolve_auth())
         if command_name == "doctor":
             lines.extend(desktop_warnings(ctx))

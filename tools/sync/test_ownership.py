@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ownership
-from ownership import journal_path, link_location, location, manifest_path, settle
+from ownership import journal_path, link_location, location, manifest_path, migration, settle
 
 
 class Crash(Exception):
@@ -272,6 +272,28 @@ class SettleTests(unittest.TestCase):
         settle(self.env, self.home)
         self.assertEqual(self.record.read_text(), "F\t/home/legacy\n")
         self.assertFalse(legacy.exists())
+
+    def test_migration_reports_what_settle_would_do_without_changing_anything(self):
+        legacy = self.root / "state/make/dl-owned"
+        self.assertIsNone(migration(self.env, self.home))
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("F\t/home/legacy\n")
+        self.assertEqual(migration(self.env, self.home), f"{legacy} is not adopted as {self.record}; run apply to migrate")
+        self.both()
+        (journal_path(self.record) / "a.json").write_bytes(b"other\n")
+        state = sorted(self.root.rglob("*"))
+        before = self.files()
+        with self.assertRaisesRegex(RuntimeError, f"^ownership records conflict: {self.previous} and {self.record} disagree on "):
+            migration(self.env, self.home)
+        (journal_path(self.record) / "a.json").unlink()
+        state.remove(journal_path(self.record) / "a.json")
+        del before[str((journal_path(self.record) / "a.json").relative_to(self.root))]
+        self.assertEqual(migration(self.env, self.home), f"{self.previous} is not folded into {self.record}; run apply to migrate")
+        self.assertIsNone(migration({**self.env, "DL_OWNED_FILE": str(self.root / "custom")}, self.home))
+        self.assertIsNone(migration({"HOME": str(self.home)}, self.home))
+        self.assertEqual((sorted(self.root.rglob("*")), self.files()), (state, before))
+        settle(self.env, self.home)
+        self.assertIsNone(migration(self.env, self.home))
 
 
 if __name__ == "__main__":

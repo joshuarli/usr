@@ -177,6 +177,46 @@ class XshOwnershipTests(XshHomeFixture):
                                           "reconcile them by hand or set DL_OWNED_FILE to one record"])
                 self.assertEqual(outcomes["xsh"], outcomes["python"])
 
+    def ownership_paths(self) -> list[Path]:
+        """Every path of both ownership record families and the pre-sync record, leases included."""
+        return sorted(path for base in (self.record.parent, self.previous.parent, self.state / "make") if base.exists() for path in base.rglob("*"))
+
+    def ownership_tasks(self, executor: str, command: str, status: int) -> list[dict[str, str]]:
+        tasks = json.loads(self.sync_with(executor, command, "--json", status=status).stdout.splitlines()[-1])["tasks"]
+        return [task for task in tasks if task["name"] == "ownership"]
+
+    def test_plan_and_doctor_report_an_unfolded_record_and_never_migrate_it(self):
+        self._script("dotfiles/doctor", (SOURCE.parents[1] / "dotfiles/doctor").read_text())
+        legacy = self.state / "make/dl-owned"
+        for case in ("fold", "adopt", "conflict"):
+            reports = {}
+            for executor in EXECUTORS:
+                with self.subTest(case=case, executor=executor):
+                    self.reset_home()
+                    if case == "fold":
+                        self.sync_with("python", "tools", "fd")
+                        self.old_layout("python", "links")
+                        expected = {"name": "ownership", "state": "apply",
+                                    "detail": f"{self.previous} is not folded into {self.record}; run apply to migrate"}
+                    elif case == "adopt":
+                        legacy.parent.mkdir(parents=True)
+                        legacy.write_text(f"F\t{self.root}/home/.bashrc\n")
+                        expected = {"name": "ownership", "state": "apply",
+                                    "detail": f"{legacy} is not adopted as {self.record}; run apply to migrate"}
+                    else:
+                        disputed = self.disagreeing("proof")
+                        expected = {"name": "ownership", "state": "conflict",
+                                    "detail": f"ownership records conflict: {self.previous} and {self.record} disagree on {disputed}; "
+                                              "reconcile them by hand or set DL_OWNED_FILE to one record"}
+                    state = self.ownership_paths()
+                    before = self.state_files()
+                    reports[executor] = (self.ownership_tasks(executor, "plan", int(case == "conflict")),
+                                         self.ownership_tasks(executor, "doctor", 1))
+                    self.assertEqual(reports[executor], ([expected], [expected]))
+                    self.assertEqual(self.ownership_paths(), state)
+                    self.assertEqual(self.state_files(), before)
+            self.assertEqual(reports["xsh"], reports["python"])
+
     def test_every_interrupted_fold_completes_identically(self):
         """Each state a fold killed between two writes leaves, made by Python's fold, is finished the same way by both executors."""
         def prepare() -> None:

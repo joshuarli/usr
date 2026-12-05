@@ -61,6 +61,18 @@ proc settle_state() -> Result[Unit, Error] {
   sync_ownership.settle(record, fp"{home()?}/.local/state/sync/dl-owned", fp"{record.parent().parent()}/make/dl-owned")
 }
 
+proc migration_lines() -> Result[List[sync_report.TaskLine], Error] {
+  return Ok([]) when env.get_or("DL_OWNED_FILE", "")? != "" or !same_home()?
+  let record = ownership_file()?
+  match sync_ownership.migration(record, fp"{home()?}/.local/state/sync/dl-owned", fp"{record.parent().parent()}/make/dl-owned") {
+    Ok(found) => {
+      if let detail = found { return Ok([sync_report.TaskLine(name: "ownership", state: "apply", detail: detail)]) }
+      Ok([])
+    }
+    Err(failure) => Ok([sync_report.TaskLine(name: "ownership", state: "conflict", detail: failure.message)])
+  }
+}
+
 proc python_class(failure: Error) -> Str {
   return "LinkApplyError" when failure is sync_links.LinkError.Apply
   return "LinkError" when failure is sync_links.LinkError.Invalid
@@ -355,6 +367,10 @@ proc home_command() -> Result[Int, Error] {
     let state = if probe.conflict { "conflict" } else if !probe.current { "apply" } else if name in full.reconcile { "check" } else { "current" }
     lines = lines.push(sync_report.TaskLine(name: name, state: state, detail: probe.detail))
     if probe.conflict or (command == "doctor" and !probe.current) { failures += 1 }
+  }
+  for unsettled in migration_lines()? {
+    lines = lines.push(unsettled)
+    if command == "doctor" or unsettled.state == "conflict" { failures += 1 }
   }
   lines = lines + auth_lines()
   if command == "doctor" { lines = lines + sync_auth.desktop_warnings(home()?, platform) }
