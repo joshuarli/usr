@@ -192,12 +192,12 @@ proc owner_of(prog: Str) -> Str {
   ""
 }
 
-proc artifact_target(site: sync_locked.Site, prog: Str) -> Str {
+proc artifact_target(site: sync_locked.Site, prog: Str) -> Result[Str, Error] {
   let arch = arch_of(site)
-  if site.platform == "linux" and prog in STATIC_TOOLS { return f"{arch}-unknown-linux-musl-static" }
-  if site.platform == "linux" and prog in MUSL_TOOLS { return f"{arch}-unknown-linux-musl" }
-  if site.platform == "linux" { return f"{arch}-unknown-linux-gnu" }
-  f"{arch}-apple-darwin"
+  if site.platform == "linux" and prog in STATIC_TOOLS { return Ok(f"{arch}-unknown-linux-musl-static") }
+  if site.platform == "linux" and prog in MUSL_TOOLS { return Ok(f"{arch}-unknown-linux-musl") }
+  return Err(sync_locked.skip(site, prog, "no linux musl release is published")) when site.platform == "linux"
+  Ok(f"{arch}-apple-darwin")
 }
 
 ## Install a release binary by its latest GitHub tag, as Python's `install_release` does.
@@ -209,7 +209,7 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
   let prefix = if prog in ["vault", "syncthing", "shuck"] { "release-" } else { "" }
   let tag = latest_tag(f"https://github.com/{owner}/{repo}/releases.atom", prefix)?
   return unchecked(site, prog, "no release found") when tag == ""
-  let target = artifact_target(site, prog)
+  let target = artifact_target(site, prog)?
   let asset_base = f"{prog}-{target}"
   return install_raw_release(site, prog, install_name, owner, repo, tag, asset_base) when prog == "stuff"
   var candidates = [asset_base]

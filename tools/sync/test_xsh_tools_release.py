@@ -300,6 +300,8 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
     def generic_release_tools_install_repeat_and_replace_like_python_on(self, platform: str):
         self.use(platform)
         tools = ["fastermod", "tm", "fz", "ish", "bylaws", "shuck", "vault", "e", "rage", "gh"]
+        if platform == "linux":
+            tools.remove("bylaws")
         keygen = self.root / "home/.local/bin/rage-keygen"
         elsewhere = self.root / "elsewhere"
         elsewhere.write_text("kept")
@@ -310,7 +312,8 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
             self.release("tm", extension="zip", members={f"tm-{self.target('tm')}": program("tm", "v1"), **extras})
             self.release("fz", candidate=f"fz-{self.target('fz')}-static" if platform == "linux" else "")
             self.release("ish")
-            self.release("bylaws")
+            if platform == "darwin":
+                self.release("bylaws")
             self.release("shuck", tag="release-7", tags=[("v9", "2026-03-01T00:00:00Z"), ("release-7", "2026-01-02T00:00:00Z"),
                                                          ("release-6", "2026-01-01T00:00:00Z")])
             self.release("vault", tag="release-3", tags=[("v9", "2026-03-01T00:00:00Z"), ("release-3", "2026-01-02T00:00:00Z")])
@@ -335,9 +338,9 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         steps = self.compare(tools, [(fresh, 0), (repeat, 0), (newer, 0), (repaired, 0)])
         self.assertEqual([line for line in steps[3]["stdout"] if line.startswith("✓ Installed ")], [f"✓ Installed {self.root}/home/.local/bin/fz"], platform)
         self.assertEqual(steps[3]["home"][".local/bin/fz"], steps[0]["home"][".local/bin/fz"])
-        self.assertEqual(self.states(steps[0]), ["applied"] * 10, platform)
-        self.assertEqual(len([line for line in steps[0]["stdout"] if line.startswith("✓ Installed ")]), 10, platform)
-        self.assertEqual(len([line for line in steps[1]["stdout"] if " is current (" in line]), 10, platform)
+        self.assertEqual(self.states(steps[0]), ["applied"] * len(tools), platform)
+        self.assertEqual(len([line for line in steps[0]["stdout"] if line.startswith("✓ Installed ")]), len(tools), platform)
+        self.assertEqual(len([line for line in steps[1]["stdout"] if " is current (" in line]), len(tools), platform)
         self.assertEqual([line for line in steps[1]["stdout"] if line.startswith(("✓", "↓"))], [], platform)
         self.assertEqual(sorted(line.split(" ")[-1] for line in steps[2]["stdout"] if line.startswith("✓ Installed ")),
                          sorted(str(self.root / "home/.local/bin" / tool) for tool in ("fastermod", "ish", "rage")), platform)
@@ -611,13 +614,14 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         absent = self.compare(["cargo-llvm-cov"], [(lambda: None, 1)])
         self.expect_failure(absent[0], f"{asset} download failed")
 
-    def test_mactop_and_view_install_without_an_app_on_linux(self):
+    def test_macos_only_tools_are_skipped_on_linux_like_python(self):
         self.use("linux")
-        steps = self.compare(["mactop", "view"], [(lambda: [self.release("mactop"), self.release("view")], 0)] * 2)
-        self.assertEqual(self.states(steps[0]), ["applied"] * 2)
-        self.assertIn(f"↓ Downloading mactop-{self.target('mactop')}.tar.xz ...", steps[0]["stdout"])
-        self.assertIn("gnu", self.target("view"))
-        self.assertEqual([name for name in steps[0]["home"] if name.startswith(("Applications", "Library"))], [])
+        tools = ["mactop", "view", "bylaws"]
+        steps = self.compare(tools, [(lambda: [self.release(tool) for tool in tools], 1)])
+        self.assertEqual(self.states(steps[0]), ["failed"] * 3)
+        for tool, detail in zip(tools, self.details(steps[0])):
+            self.assertIn(f"install {tool} skipped: no linux musl release is published", detail)
+        self.assertEqual([name for name in steps[0]["home"] if name.startswith((".local/bin", "Applications", "Library"))], [])
         self.assertEqual(steps[0]["commands"], [])
 
     def app_stubs(self):
