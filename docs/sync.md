@@ -190,6 +190,29 @@ Examples: `sh sync tools cmd` resolves Node.js first; `sh sync tools python3` in
 
 The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitHub Actions step. `USR_PNPM_RELEASE_METADATA` supplies the release tag and asset digests to sync so it can verify the standalone archive without an unauthenticated API lookup. The GitHub token lives in the metadata step.
 
+### Experimental XSH executor
+
+The opt-in runs `sh sync tools` for explicitly named `ast-grep`, `fd`, `jaq`, and
+`rg` tools without Python. Other operations fail rather than falling back.
+Set `SYNC_XSH_LOCK` to an absolute runtime lock path and `SYNC_XSH_BUILDLIB`
+to the absolute buildlib `xsh` module directory. Each lock row contains `TARGET
+HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`. Set `SYNC_XSH_ASSET` to preseed
+the raw executable. There is no shipped runtime lock yet.
+
+The direct-runtime opt-in still accepts an absolute `SYNC_FD_XSH` binary and
+`SYNC_FD_XSH_ENTRY` pointing at buildlib's `install.xsh`. Do not combine the
+opt-ins. Unset both pairs to use or roll back to Python.
+
+Compare both paths on a disposable home with:
+
+```sh
+python3.15 tools/sync/test_xsh_tools_journey.py /absolute/xsh /absolute/buildlib/xsh/install.xsh
+```
+
+The verifier uses a cached Python and wheel only for the oracle and rollback.
+It checks the pinned runtime, live tool releases, report, executable content,
+ownership fingerprints, repeat, and rollback.
+
 ### Safe uninstall provenance
 
 The leaf installer declares changed objects before sync fingerprints them. `sync uninstall` preflights recorded files and directories against those fingerprints before removing registrations. Unknown legacy path-only records and modified recorded objects cause refusal. Reinstalling or upgrading through sync can establish fresh provenance.

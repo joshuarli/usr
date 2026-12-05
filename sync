@@ -103,6 +103,49 @@ case ${1:-} in
     ;;
 esac
 
+if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ]; then
+  if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}" ]; then
+    case "${SYNC_XSH_LOCK:-}:${SYNC_XSH_BUILDLIB:-}" in
+      /*:/*) ;;
+      *) printf '%s\n' 'sync: set SYNC_XSH_LOCK and SYNC_XSH_BUILDLIB to absolute paths' >&2; exit 2 ;;
+    esac
+    if [ ! -f "$SYNC_XSH_LOCK" ] || [ ! -d "$SYNC_XSH_BUILDLIB" ] || [ -n "${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ]; then
+      printf '%s\n' 'sync: provide one complete XSH configuration, not both' >&2
+      exit 2
+    fi
+    XSH_MODULE_PATH=$SYNC_XSH_BUILDLIB
+  else
+    case "${SYNC_FD_XSH:-}:${SYNC_FD_XSH_ENTRY:-}" in
+      /*:/*) ;;
+      *) printf '%s\n' 'sync: set both SYNC_FD_XSH and SYNC_FD_XSH_ENTRY to absolute paths' >&2; exit 2 ;;
+    esac
+    if [ ! -x "$SYNC_FD_XSH" ] || [ ! -f "$SYNC_FD_XSH_ENTRY" ]; then
+      printf '%s\n' 'sync: the configured XSH runtime or buildlib entry point is unavailable' >&2
+      exit 2
+    fi
+    XSH_MODULE_PATH=$(dirname -- "$SYNC_FD_XSH_ENTRY")
+  fi
+  if [ "${1:-}" != tools ]; then
+    printf '%s\n' 'sync: the XSH opt-in currently supports only named locked tools' >&2
+    exit 2
+  fi
+  shift
+  system=$(uname -s)
+  machine=$(uname -m)
+  case "$system:$machine" in
+    Darwin:arm64) triple=aarch64-apple-darwin ;;
+    Linux:x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux:aarch64|Linux:arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'sync: unsupported XSH host: %s %s\n' "$system" "$machine" >&2; exit 2 ;;
+  esac
+  export XSH_MODULE_PATH
+  set -- "$root/tools/sync/sync_tools.xsh" -- "$root/tools/sync/tools.lock.json" "$triple" "$@"
+  if [ -n "${SYNC_XSH_LOCK:-}" ]; then
+    exec sh "$root/bootstrap/xsh-run" "$triple" "$SYNC_XSH_LOCK" "$@"
+  fi
+  exec "$SYNC_FD_XSH" "$@"
+fi
+
 home=${HOME:?HOME is required}
 state=${DL_OWNED_FILE:-${XDG_STATE_HOME:-$home/.local/state}/sync/dl-owned}
 legacy=${XDG_STATE_HOME:-$home/.local/state}/make/dl-owned

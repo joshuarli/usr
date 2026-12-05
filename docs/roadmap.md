@@ -15,6 +15,7 @@ This is the single plan for this repository: all current and future work, and th
 - **Code Mode Qualification:** CM-0 offline, the CM-2 pilots and the CM-4 guidance landed through `bd121afe`. Native Claude admission passed on 2026-12-04, so CM-1 is unblocked. Pi joined as an equal target (PCM-0..5); PCM-0 passed offline on macOS and musl. See its [state](#campaign-code-mode-qualification).
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
+- **XSH sync executor:** the opt-in runs `sync tools` for named `ast-grep`, `fd`, `jaq`, and `rg` without Python. Next is XS-1 (`layers` and `links`); see its [state](#campaign-xsh-sync-executor).
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
 - **Next:** get Pi offline CI green on `ubuntu-26.04-arm` (the interactive-API TUI SIGINT case), then dispatch `usr-hook-release` on that commit, pin it and update the installer to the archive with `THIRD-PARTY-NOTICES.txt` (both commits of that step land together). In parallel: PCM-1 (`make toggle-pi-code-mode`, hybrid) and CM-1 on the real Claude `REPL`. Use `TMPDIR=$PWD/.work/tmp`. Do not sync a real home.
 
@@ -279,6 +280,25 @@ Freeze workload and thresholds at CM-0; no post-hoc exclusion of failed tasks. A
 - **Follow-up:** a second `elf.soname()` caller, ffmpeg-build's `readelf` parsing, belongs to that repository.
 - **Not planned:** shared activation or recovery machinery. Revisit only after slices 3 to 5 expose a concrete common contract.
 
+
+## Campaign: XSH sync executor
+
+### State
+
+- **Goal:** a separately selectable executor for the full `sh sync` command surface. On that path the launcher, task policy, callbacks, installers, reporting and operational child commands must not require Python. Python stays as a test oracle and an explicit rollback path, and `python3` may still be an explicitly selected tool. An unsupported XSH command fails; it never falls back to Python implicitly.
+- **Done:** only `sync tools ast-grep fd jaq rg` (any non-empty subset). The default `sync` path is unchanged. No runtime release or default pin is published.
+- **Launcher:** `sync` opts in before the Python bootstrap when `SYNC_XSH_LOCK` and `SYNC_XSH_BUILDLIB` are set (pinned runtime through `bootstrap/xsh-run`), or `SYNC_FD_XSH` and `SYNC_FD_XSH_ENTRY` (pre-provisioned runtime). Setting both pairs is an error. `xsh-run` selects the host row of the lock (`TARGET HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`), verifies size and SHA-256 before running, smoke-tests cold startup, publishes with an exclusive hard link, re-verifies warm hits, and refuses corrupted or symlinked entries. `SYNC_XSH_ASSET` preseeds the executable; otherwise a miss fetches the locked HTTPS URL. Only the preseed path has live qualification; no public raw asset or checked-in runtime lock exists.
+- **Tools:** `tools/sync/sync_tools.xsh` validates the whole selection before starting any tool, runs them serially, and emits the existing JSON task report. `sync tools` without names, other tools, and other commands fail closed under the opt-in.
+- **Ownership:** `tools/sync/sync_ownership.xsh` uses the existing writer lease, cache and state layout and both ownership formats; its fingerprints match Python on the tested archives. Limits: multi-file activation is not one transaction, and the XSH `fs.lock` at `cd30aa848` has no `O_NOFOLLOW` open, so the path rejects a visible lock symlink but requires a trusted state directory. Address interrupted writes and contention before widening the default.
+- **Proof:** `tools/sync/test_xsh_tools_journey.py` (see [sync.md](sync.md#experimental-xsh-executor)) passed on native macOS arm64 and native Alpine x86-64 musl with XSH `cd30aa848` and buildlib `install.xsh`. Linux arm64 is untested. These are behavior checks, not performance qualification.
+
+### Remaining sequence and acceptance
+
+1. **XS-1 `layers` and `links`.** Make the XSH dispatcher own the operation table; the shell keeps only help, runtime selection and `exec`. Port `layers` with link discovery, then `links`, against `links.py`, `link_plan.py`, `link_apply.py` and `link_recovery.py`. Preserve Git tracked-and-unignored discovery, `.sym-dir`, disabled harness paths, foreign-object refusal and link transaction recovery. Acceptance: the numbered `test_links.py` cases run against both executors.
+2. **XS-2 tool inventory and dependency policy.** Port task closure from `main.py` and the leaf operations from `installer.py`, using buildlib's XSH graph library for dependencies, resource bounds and failure propagation. Keep layout, activation and claims separate. Migrate the remaining locked layouts first, then each platform's default-tool profile. `list`, `launchers`, bare `tools` and `SYNC_JOBS` must reflect the inventory. An unsupported layout is open work, not a parity pass.
+3. **XS-3 home workflow.** Port `plan`, `doctor`, default `apply` and `bridge` with the same goal selection, report schema, login and capability observations, and system-operation boundaries. Audit shell and Node callbacks for transitive Python. Port `uninstall` with verified-manifest and foreign-file refusal tests. Never run real host setup or uninstall in tests.
+4. **XS-4 remaining commands.** Port `hosts` and `--all` with scratch transport tests. Decide whether `check` and `check-parallel` belong to the parity gate; Python tests may need Python, but no operational XSH command may. Never dispatch them back to Python silently. Alpine provisioning is a separate entry point and needs its own closure audit.
+5. **XS-5 acquisition and adoption.** Publish reproducible raw runtime assets only with owner approval. Exercise cold HTTPS, warm offline, corrupted pins, concurrency and interruption on native macOS arm64, Linux x86-64 musl and Linux arm64 musl separately. Trace the full exec chain with no Python executable or cache. Require a successful Python rollback against XSH-produced state before any default changes.
 
 ## Campaign: Pi build
 

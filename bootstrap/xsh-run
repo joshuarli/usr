@@ -1,0 +1,79 @@
+#!/bin/sh
+# Acquire a raw, pinned XSH executable before loading any XSH code.
+set -eu
+fail() { printf 'xsh-run: %s\n' "$*" >&2; exit 1; }
+[ "$#" -ge 3 ] || fail 'expected TARGET LOCK ENTRY [ARGS...]'
+target=$1
+lock=$2
+shift 2
+url='' size='' digest='' revision=''
+while read -r row_target row_url row_size row_digest row_revision extra || [ -n "$row_target" ]; do
+    [ -z "$extra" ] || fail 'invalid runtime lock record'
+    case "$row_target" in
+        aarch64-apple-darwin|aarch64-unknown-linux-musl|x86_64-unknown-linux-musl) ;;
+        *) fail "unknown target in runtime lock: $row_target" ;;
+    esac
+    case "$row_url" in https://?*) ;; *) fail 'runtime URL must use HTTPS' ;; esac
+    case "$row_size" in ''|0|0*|*[!0-9]*) fail 'invalid runtime size' ;; esac
+    [ "${#row_digest}" -eq 64 ] || fail 'invalid runtime SHA-256'
+    case "$row_digest" in *[!0-9a-f]*) fail 'invalid runtime SHA-256' ;; esac
+    [ "${#row_revision}" -eq 40 ] || fail 'invalid runtime source revision'
+    case "$row_revision" in *[!0-9a-f]*) fail 'invalid runtime source revision' ;; esac
+    if [ "$row_target" = "$target" ]; then
+        [ -z "$url" ] || fail "duplicate runtime for $target"
+        url=$row_url size=$row_size digest=$row_digest revision=$row_revision
+    fi
+done < "$lock"
+[ -n "$revision" ] || fail "no runtime pinned for $target"
+if command -v sha256sum >/dev/null 2>&1; then
+    checksum() { sha256sum < "$1"; }
+elif command -v shasum >/dev/null 2>&1; then
+    checksum() { shasum -a 256 < "$1"; }
+else
+    fail 'need sha256sum or shasum'
+fi
+verify() {
+    actual=$(wc -c < "$1") || return 1
+    [ "$((actual + 0))" = "$size" ] || return 1
+    sum=$(checksum "$1") || return 1
+    [ "${sum%% *}" = "$digest" ]
+}
+cache=${SYNC_XSH_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME is required}/.cache}/usr-xsh}
+case "$cache" in /*) ;; *) fail 'runtime cache must be an absolute path' ;; esac
+saved_umask=$(umask)
+umask 077
+[ ! -L "$cache" ] || fail 'runtime cache is a symlink'
+mkdir -p "$cache"
+product=$cache/$digest
+if [ -L "$product" ]; then
+    fail 'cached runtime is a symlink'
+elif [ -f "$product" ]; then
+    verify "$product" && [ -x "$product" ] || fail "corrupt cached runtime: remove $product and retry"
+else
+    [ ! -e "$product" ] || fail "unexpected runtime cache entry: $product"
+    stage=$(mktemp -d "$cache/.xsh-run.XXXXXXXX")
+    trap 'rm -rf "$stage"' 0
+    trap 'exit 1' HUP INT TERM
+    candidate=$stage/xsh
+    if [ -n "${SYNC_XSH_ASSET:-}" ]; then
+        [ -f "$SYNC_XSH_ASSET" ] || fail 'preseeded XSH asset is not a regular file'
+        cp "$SYNC_XSH_ASSET" "$candidate"
+    else
+        curl --fail --location --max-time 120 --proto '=https' --proto-redir '=https' \
+            --max-filesize "$size" --output "$candidate" "$url"
+    fi
+    verify "$candidate" || fail 'runtime size or SHA-256 mismatch'
+    chmod 700 "$candidate"
+    "$candidate" --startup || fail 'verified runtime failed its startup smoke check'
+    # An exclusive hard link publishes only complete bytes, without replacing
+    # a concurrent verified install or moving into a directory at this name.
+    mv "$candidate" "$stage/$digest"
+    ln "$stage/$digest" "$cache" 2>/dev/null || :
+    if [ -L "$product" ] || [ ! -f "$product" ] || [ ! -x "$product" ] || ! verify "$product"; then
+        fail 'failed to publish a verified runtime'
+    fi
+    rm -rf "$stage"
+    trap - 0 HUP INT TERM
+fi
+umask "$saved_umask"
+exec "$product" "$@"
