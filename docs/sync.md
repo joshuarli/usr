@@ -192,10 +192,18 @@ The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitH
 
 ### Experimental XSH executor
 
-The opt-in runs three commands without Python: `sh sync tools` for explicitly
-named `ast-grep`, `fd`, `jaq`, and `rg` tools, `sh sync links`, and
-`sh sync layers`. `tools/sync/sync.xsh` owns that command table; every other
-command, and `--all`, exits 2 instead of falling back. `links` keeps the
+The opt-in runs these commands without Python: `sh sync list`,
+`sh sync launchers`, `sh sync links`, `sh sync layers`, and `sh sync tools`.
+`tools/sync/sync.xsh` owns that command table; every other command, and
+`--all`, exits 2 instead of falling back. `tools` selects the same inventory
+and prerequisite closure as Python (`sync_inventory.xsh`) and reconciles it
+with buildlib's graph library under `SYNC_JOBS` and `SYNC_TOLERATE`. It
+installs the locked tools `ast-grep`, `bun`, `fd`, `git`, `gluon`, `jaq`,
+`mold`, `python3` and `rg` (`sync_locked.xsh`). If the selected graph holds
+any other task, including a prerequisite or bare `tools` on a platform whose
+defaults include unported tools, it exits 2 before changing anything.
+Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`
+or later; earlier runtimes drop `print` from graph tasks. `links` keeps the
 Python executor's discovery, plan, report, ownership and pending-link journal
 formats, so either executor can repeat, recover or roll back the other's
 work. It applies through a descriptor rooted at the physical home: each
@@ -228,7 +236,11 @@ set, `test_links.py` also runs every applicable link case through
 `test_links_driver.xsh`; interrupted states come from Python's apply, so XSH
 recovers Python's journal. `test_integration.py` compares `links` and `layers`
 reports, home links and ownership records with Python through the public
-launcher, and checks rollback in both directions. Without the variables these
+launcher, and checks rollback in both directions. It also runs `tools` for
+the locked layouts offline, from a synthetic lock and a preseeded buildlib
+cache, and compares reports, launchers, state records, ownership records and
+manifests with Python, including legacy git cleanup, a missing-asset failure
+with and without tolerance, and refusal of disabled and unported tools. Without the variables these
 classes are skipped.
 
 ### Safe uninstall provenance

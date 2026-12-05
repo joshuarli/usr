@@ -1,10 +1,13 @@
 ##! Dispatch the sync commands the XSH executor supports; every other command fails without falling back to Python.
 
 use check_graph
+use sync_inventory
 use sync_links
+use sync_locked
 use sync_ownership
 use sync_report
 use sync_tools
+use sync_usr_hook
 
 error DispatchError = Usage | Failed
 
@@ -18,6 +21,7 @@ let triple = args[2]
 let command = if args.len() > 3 { args[3] } else { "apply" }
 let arguments: List[Str] = args[4..]
 let platform = if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }
+let arch = triple.split("-")[0]
 
 proc home() -> Result[Path, Error] {
   env.path("HOME")
@@ -116,6 +120,63 @@ proc links() -> Result[Int, Error] {
   Ok(if hard > 0 { 1 } else { 0 })
 }
 
+proc launchers() -> Result[Int, Error] {
+  for tool in arguments {
+    let names = if tool == "usr-hook" {
+      if sync_usr_hook.read_pin(sync_usr_hook.pin_path(root)?)?.pin != null { ["usr-hook"] } else { [] }
+    } else {
+      sync_inventory.executables(tool)
+    }
+    let line = ([tool] + names).join(separator: " ")
+    print $line
+  }
+  Ok(0)
+}
+
+proc tool_list() -> Result[List[Str], Error] {
+  let host = sync_inventory.host(platform, arch, home()?)?
+  sync_inventory.default_tools(host, fp"{root}/host/alpine/tools-server.txt", sync_links.read_switches(root)?)
+}
+
+proc list() -> Result[Int, Error] {
+  for location in [home()?, link_target()?] {
+    return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
+  }
+  return Err(DispatchError.Failed("sync list does not take arguments")) when arguments.len() > 0
+  for tool in tool_list()? {
+    print $tool
+  }
+  Ok(0)
+}
+
+proc ownership_file() -> Result[Path, Error] {
+  let custom = env.get_or("DL_OWNED_FILE", "")?
+  if custom != "" { return Ok(Path(custom)) }
+  Ok(fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/sync/dl-owned")
+}
+
+proc tool_site() -> Result[sync_locked.Site, Error] {
+  sync_locked.site(home()?, tools_lock, triple)
+}
+
+proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
+  sync_tools.probe(tool_site()?, name[5..])
+}
+
+proc install_tool(name: Str) -> Result[Unit, Error] {
+  sync_tools.apply(tool_site()?, ownership_file()?, name[5..])
+}
+
+proc tools() -> Result[Int, Error] {
+  for location in [home()?, link_target()?] {
+    return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
+  }
+  if (link_target()?.resolve() ?? link_target()?.normalize()) != (home()?.resolve() ?? home()?.normalize()) {
+    return Err(DispatchError.Failed("tools cannot mutate host tools with TARGET different from HOME; use sync links"))
+  }
+  sync_tools.tools(root, triple, ownership_file()?, arguments, observe_tool, install_tool)
+}
+
 proc adopt_legacy_state() -> Result[Unit, Error] {
   if env.get_or("DL_OWNED_FILE", "")? != "" { return Ok() }
   let state_root = env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?
@@ -129,12 +190,14 @@ proc dispatch() -> Result[Int, Error] {
   match command {
     "tools" => {
       adopt_legacy_state()?
-      sync_tools.tools(tools_lock, triple, arguments)
+      tools()
     }
     "links" => {
       adopt_legacy_state()?
       links()
     }
+    "launchers" => launchers()
+    "list" => list()
     "layers" => {
       sync_links.layers(root, platform)?
       Ok(0)
@@ -147,6 +210,6 @@ match dispatch() {
   Ok(status) => { exit status }
   Err(failure) => {
     eprint f"sync: {failure.message}"
-    exit if failure is DispatchError.Usage { 2 } else { 1 }
+    exit if failure is DispatchError.Usage or failure is sync_tools.ToolsError.Unsupported { 2 } else { 1 }
   }
 }

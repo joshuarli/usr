@@ -1,13 +1,14 @@
-##! Reconcile named locked bare tools without starting the Python executor.
+##! Reconcile sync's tool inventory as a dependency graph without starting the Python executor.
 
+use check_graph
+use sync_inventory
+use sync_links
+use sync_locked
 use sync_ownership
 use sync_report
-use tool_cache
-use tool_install
 
-error SyncError = Invalid
-
-const BARE_TOOLS = ["ast-grep", "fd", "jaq", "rg"]
+## A tools request the XSH executor refuses.
+export error ToolsError = Unsupported | Invalid
 
 proc fetch_release(url: Str, size: Int) -> Result[Bytes, Error] {
   let response: NetResponse = net.request({url: url, method: "GET", max_body_bytes: size + 1, fail_status: true})?
@@ -15,95 +16,133 @@ proc fetch_release(url: Str, size: Int) -> Result[Bytes, Error] {
   Ok(body)
 }
 
-proc selected(launcher: Path, program: Path, state: Path, digest: Str) -> Bool {
-  (launcher.is_symlink() ?? false) and (launcher.readlink() ?? Path(".")) == program and
-    (state.read_text() ?? "").split("\n")[0] == digest
+## The in-process lease that serializes ownership merges while the run holds the writer lease.
+export pure claims_lease(ownership: Path, pid: Int) -> Path {
+  Path(f"{ownership.display()}.{pid}.claims")
 }
 
-proc reconcile(tool: Str, lock: Path, home: Path, cache: Path, state: Path, ownership: Path, triple: Str) -> Result[Str, Error] {
-  let {sha256} = tool_cache.installation_asset(lock, tool, triple)?
-  let launcher = fp"{home}/.local/bin/{tool}"
-  let detail = f"{tool} {bytes.from_text(sha256).slice(0, 12).utf8()?} is current"
+## Observe one tool as Python sync's `installed` probe does.
+export proc probe(site: sync_locked.Site, tool: Str) -> Result[check_graph.Probe, Error] {
+  site.dest.mkdir(parents: true)?
+  site.state.mkdir(parents: true)?
+  let selected = sync_locked.activation(site, tool)?
+  if let found = selected {
+    let observed = sync_locked.observe(site, found)?
+    return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
+  }
+  let missing = [name for name in sync_inventory.executables(tool) if !sync_inventory.runnable(fp"{site.dest}/{name}")]
+  Ok(check_graph.Probe(current: missing.len() == 0, detail: if missing.len() == 0 { "installed" } else { "missing " + missing.join(separator: ", ") },
+                       conflict: false))
+}
+
+proc python_message(tool: Str, failure: Error) -> Str {
+  return f"RuntimeError: install {tool} skipped: {failure.message}" when failure is sync_locked.InstallError.Skip
+  let kind = if failure.errno == 2 { "FileNotFoundError" } else if failure.errno != 0 { "OSError" } else { "RuntimeError" }
+  f"{kind}: {failure.message}"
+}
+
+## Install one tool and merge its claims under the in-process claims lease.
+export proc apply(site: sync_locked.Site, ownership: Path, tool: Str) -> Result[Unit, Error] {
+  let effect = match sync_locked.install(site, tool, fetch_release) {
+    Ok(found) => found
+    Err(failure) => { return Err(ToolsError.Invalid(python_message(tool, failure))) }
+  }
+  if effect.changed {
+    let lease = fs.lock(claims_lease(ownership, process.current_pid()?))?
+    defer { fs.unlock(lease)? }
+    sync_ownership.merge(ownership, effect.claims, effect.removed)?
+  }
+  Ok()
+}
+
+proc jobs() -> Result[Int, Error] {
+  let configured = env.get_or("SYNC_JOBS", "")?
+  let count = if configured == "" { cpu.count() } else { configured.parse_int()? }
+  return Err(ToolsError.Invalid("jobs must be positive")) when count < 1
+  Ok(count)
+}
+
+proc soft_names(order: List[Str], needs: Map[List[Str]], outcomes: Map[check_graph.Outcome], tolerated: List[Str]) -> Result[Set[Str], Error] {
+  var soft = tolerated.to_set()
+  for name in order {
+    let outcome = outcomes.get(name)?
+    if outcome.state == "blocked" and name not in soft {
+      let bad = [need for need in needs.get(name)? if outcomes.get(need)?.state in ["failed", "blocked"]]
+      if bad.len() > 0 and [need for need in bad if need not in soft].len() == 0 {
+        soft = soft.add(name)
+      }
+    }
+  }
+  Ok(soft)
+}
+
+## Reconcile the named tools, or the platform defaults, and print the report; returns the exit status.
+export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str], observe: check_graph.Observe,
+                  install: check_graph.Apply) -> Result[Int, Error] {
+  let names = [name for name in arguments if name not in ["--json", "--show-all"]]
+  let home = env.path("HOME")?
+  let platform = if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }
+  let switches = sync_links.read_switches(root)?
+  let chosen = if names.len() > 0 { names } else {
+    sync_inventory.default_tools(sync_inventory.host(platform, triple.split("-")[0], home)?, fp"{root}/host/alpine/tools-server.txt", switches)?
+  }
+  if names.len() > 0 {
+    var disabled: List[Str] = []
+    for name in names {
+      if !sync_inventory.install_enabled(name, switches)? { disabled = disabled.push(name) }
+    }
+    return Err(ToolsError.Invalid(f"disabled in harnesses.json: {disabled.join(separator: ", ")}")) when disabled.len() > 0
+  }
+  let declared = sync_inventory.declared(chosen)
+  var needs: Map[List[Str]] = {}
+  for tool in declared {
+    needs = needs.set(f"tool:{tool}", [f"tool:{need}" for need in sync_inventory.prerequisites(tool)])
+  }
+  needs = needs.set("pi-auth", ["tool:pi"])
+  var goals = [f"tool:{name}" for name in chosen]
+  if "pi" in chosen and switches.get("pi")? and switches.get("opencode-go")? and env.get_or("PI_CODING_AGENT_DIR", "")? == "" {
+    goals = goals.push("pi-auth")
+  }
+  let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
+  for name in graph.order {
+    if !name.starts_with("tool:") or name[5..] not in sync_locked.TOOLS {
+      return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
+    }
+  }
+  let count = jobs()?
+  let tolerated = [part.trim() for part in (env.get_or("SYNC_TOLERATE", "")?).split(",") if part.trim() != ""]
   ownership.parent().mkdir(parents: true)?
   let lease_path = Path(ownership.display() + ".lock")
-  if lease_path.is_symlink() ?? false {
-    return Err(SyncError.Invalid(f"symlinked ownership lease: {lease_path}"))
-  }
+  return Err(ToolsError.Invalid(f"symlinked ownership lease: {lease_path}")) when lease_path.is_symlink() ?? false
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
-  if (state.is_symlink() ?? false) or (state.exists()? and !state.is_file()?) {
-    return Err(SyncError.Invalid(f"invalid {tool} state path: {state}"))
+  let claims = claims_lease(ownership, process.current_pid()?)
+  return Err(ToolsError.Invalid(f"symlinked claims lease: {claims}")) when claims.is_symlink() ?? false
+  claims.write("")?
+  defer { claims.remove()? }
+  var tasks: Map[check_graph.Task] = {}
+  for name in graph.order {
+    tasks = tasks.set(name, check_graph.Task(probe: observe, apply: install, verify: observe, resources: [], reconcile: true))
   }
-  match tool_cache.cached_directory(lock, tool, cache, triple) {
-    Ok(directory) => {
-      if selected(launcher, fp"{directory}/{tool}", state, sha256) {
-        return Ok(detail)
-      }
-    }
-    Err(_) => {}
+  let outcomes = check_graph.reconcile(graph, tasks, count)?
+  var finished: Map[check_graph.Outcome] = {}
+  for outcome in outcomes {
+    finished = finished.set(outcome.name, outcome)
   }
-  let entries = sync_ownership.load(ownership)?
-  if launcher.is_dir() ?? false {
-    if !(launcher.is_symlink() ?? false) {
-      return Err(SyncError.Invalid(f"{tool} launcher is a directory: {launcher}"))
-    }
+  let soft = soft_names(graph.order, graph.needs, finished, tolerated)?
+  var lines: List[sync_report.TaskLine] = []
+  var hard = 0
+  for outcome in outcomes {
+    let failing = outcome.state in ["failed", "blocked"]
+    if failing and outcome.name not in soft { hard += 1 }
+    lines = lines.push(sync_report.TaskLine(name: outcome.name, state: if failing and outcome.name in soft { "tolerated" } else { outcome.state },
+                                            detail: outcome.detail))
   }
-  let _ = tool_install.install(lock, tool, cache, triple, fetch_release)?
-  # The installer fast path permits a partial directory. Never activate one.
-  let payload = tool_cache.cached_directory(lock, tool, cache, triple)?
-  launcher.parent().mkdir(parents: true)?
-  state.parent().mkdir(parents: true)?
-  let stage = fs.tempdir_in(launcher.parent())?
-  defer { stage.close()? }
-  let link = fp"{stage.host_path()?}/launcher"
-  link.symlink(to: fp"{payload}/{tool}")?
-  link.rename(to: launcher, overwrite: true)?
-  state.write_atomic(sha256 + "\n")?
-  sync_ownership.capture(ownership, entries, payload, launcher, state)?
-  Ok(detail)
-}
-
-## Reconcile the named tools and print the report; returns the exit status.
-export proc tools(lock: Path, triple: Str, arguments: List[Str]) -> Result[Int, Error] {
-  var names: List[Str] = []
-  for name in arguments {
-    if name not in ["--json", "--show-all"] {
-      if name not in BARE_TOOLS {
-        return Err(SyncError.Invalid(f"tool {name} is not supported by the XSH executor"))
-      }
-      names = names.push(name)
-    }
-  }
-  if names.len() == 0 {
-    return Err(SyncError.Invalid(f"select a supported locked tool explicitly: {BARE_TOOLS.join(separator: ", ")}"))
-  }
-  let home = env.path("HOME")?
-  let target = env.path("TARGET", fallback: home)?
-  if !home.display().starts_with("/") or target != home {
-    return Err(SyncError.Invalid("sync tools needs absolute HOME and TARGET equal to HOME"))
-  }
-  let data = env.path("XDG_DATA_HOME", fallback: fp"{home}/.local/share")?
-  let state_root = env.path("XDG_STATE_HOME", fallback: fp"{home}/.local/state")?
-  let custom_ownership = env.get_or("DL_OWNED_FILE", "")?
-  let ownership = if custom_ownership == "" { fp"{state_root}/sync/dl-owned" } else { Path(custom_ownership) }
-  let tolerated_names = [part.trim() for part in (env.get_or("SYNC_TOLERATE", "")?).split(",")]
-  var tasks: List[sync_report.TaskLine] = []
-  for tool in BARE_TOOLS {
-    if tool in names {
-      let name = f"tool:{tool}"
-      let task = match reconcile(tool, lock, home, fp"{data}/buildlib/cache", fp"{state_root}/dl/{tool}", ownership, triple) {
-        Ok(detail) => sync_report.TaskLine(name: name, state: "applied", detail: detail),
-        Err(error) => sync_report.TaskLine(name: name, state: if name in tolerated_names { "tolerated" } else { "failed" }, detail: error.message),
-      }
-      tasks = tasks.push(task)
-    }
-  }
-  let failed = [task for task in tasks if task.state == "failed"].len()
   let host = sync_report.host()?
   if "--json" in arguments {
-    sync_report.render_json("tools", host, tasks)?
+    sync_report.render_json("tools", host, lines)?
   } else {
-    sync_report.render("tools", host, tasks, "--show-all" in arguments)?
+    sync_report.render("tools", host, lines, "--show-all" in arguments)?
   }
-  Ok(if failed == 0 { 0 } else { 1 })
+  Ok(if hard > 0 { 1 } else { 0 })
 }

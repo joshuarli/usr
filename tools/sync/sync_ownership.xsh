@@ -4,6 +4,7 @@
 export type Claim = {kind: Str, fingerprint: Str}
 type Manifest = {schema: Int, entries: Map[Claim]}
 error OwnershipError = Invalid
+const RECORD_KINDS = ["F", "D", "E", "K", "S"]
 
 proc octal(mode: Int) -> Str {
   let digits = "01234567".split("")
@@ -16,27 +17,23 @@ proc octal(mode: Int) -> Str {
   text
 }
 
-proc fingerprint_input(item: Path, label: Str, spool: Path, header: Path, offset: Int) -> Result[Int, Error] {
+proc fingerprint_input(item: Path, label: Str, sparse: Bool, spool: Path, header: Path, offset: Int) -> Result[Int, Error] {
   let stat = fs.stat(item, follow_symlinks: false)?
   let mode = octal(stat.mode)
-  let line = if item.is_symlink()? {
-    f"L {label} {mode} {item.readlink()?}\n"
-  } else if item.is_dir()? {
-    f"D {label} {mode}\n"
-  } else if item.is_file()? {
-    f"F {label} {mode} {stat.size}\n"
-  } else {
-    return Err(OwnershipError.Invalid(f"unverifiable special file: {item}"))
+  let line = match stat.kind {
+    "symlink" => f"L {label} {mode} {item.readlink()?}\n"
+    "dir" => f"D {label} {mode}\n"
+    "file" => f"F {label} {mode} {stat.size}\n"
+    else => { return Err(OwnershipError.Invalid(f"unverifiable special file: {item}")) }
   }
   header.write(line)?
   let copied = bytes.copy_file(header, spool, dest_offset: offset, truncate: false)?
   var end = offset + copied.bytes
-  if item.is_symlink()? { return Ok(end) }
-  if item.is_dir()? {
+  if stat.kind == "dir" {
     for child in fs.children(item, ordered: true)? {
-      end = fingerprint_input(child.path, f"{label}/{child.name}", spool, header, end)?
+      end = fingerprint_input(child.path, f"{label}/{child.name}", sparse, spool, header, end)?
     }
-  } else {
+  } else if stat.kind == "file" and !sparse {
     let body = bytes.copy_file(item, spool, dest_offset: end, truncate: false)?
     end += body.bytes
   }
@@ -50,10 +47,19 @@ export proc link_fingerprint(item: Path) -> Result[Str, Error] {
   Ok(bytes.from_text(f"L . {octal(stat.mode)} {item.readlink()?}\n").sha256().hex())
 }
 
-proc fingerprint(item: Path, scratch: Path) -> Result[Str, Error] {
+proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
+  let stat = match fs.stat(item, follow_symlinks: false) {
+    Ok(found) => found
+    Err(failure) => {
+      return Ok(null) when failure.errno == 2
+      return Err(failure)
+    }
+  }
+  return Ok(null) when kind == "D" and stat.kind != "dir"
+  return Ok(null) when kind != "D" and stat.kind == "dir"
   let spool = fp"{scratch}/fingerprint"
   spool.write("")?
-  let _ = fingerprint_input(item, ".", spool, fp"{scratch}/header", 0)?
+  let _ = fingerprint_input(item, ".", kind == "S", spool, fp"{scratch}/header", 0)?
   Ok((hash.sha256(spool)?).hex())
 }
 
@@ -108,27 +114,63 @@ proc publish(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
   file.rename(to: dest, overwrite: true)
 }
 
-## Merge only the files or directory actually installed, under the caller's writer lease.
-export proc capture(ownership: Path, entries: Map[Claim], payload: Path, launcher: Path, state: Path) -> Result[Unit, Error] {
-  var manifest = entries
-  var records = if ownership.exists()? { ownership.read_text()? } else { "" }
-  let stage = fs.tempdir_in(ownership.parent())?
-  defer { stage.close()? }
-  let scratch = stage.host_path()?
-  for item in [{kind: "D", path: payload}, {kind: "F", path: launcher}, {kind: "F", path: state}] {
+## One path a successful install claims, with its ownership record kind.
+export type Owned = {kind: Str, path: Path}
+
+pure record_line(kind: Str, location: Path) -> Str {
+  f"{kind}\t{location.display()}"
+}
+
+## Persist an install's claims and drop superseded paths, then prove the claimed objects; the caller holds the writer lease.
+export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) -> Result[Unit, Error] {
+  let valid = [item for item in claimed if item.kind in RECORD_KINDS]
+  for item in valid {
     let name = item.path.display()
     if "\n" in name or "\r" in name {
       return Err(OwnershipError.Invalid("sync ownership paths cannot contain a line break"))
     }
-    let line = f"{item.kind}\t{name}"
-    if line not in records.split("\n") {
-      if records != "" and !records.ends_with("\n") { records += "\n" }
-      records += line + "\n"
-    }
-    let identity = fingerprint(item.path, scratch)?
-    manifest = manifest.set(name, Claim(kind: item.kind, fingerprint: identity))
   }
-  let mode = if ownership.exists()? { (fs.stat(ownership)?).mode.bit_and(4095) } else { 420 }
-  publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
-  publish(ownership, records, mode)
+  let dropped = [item.display() for item in removed].to_set()
+  let present = ownership.is_file() ?? false
+  var existing: Set[Str] = set.empty()
+  var kept: List[Str] = []
+  var changed = false
+  for line in if present { ownership.read_text()?.lines() } else { [] } {
+    let parts = line.split("\t", maxsplit: 1)
+    if parts.len() == 2 and parts[0] in RECORD_KINDS and parts[1] != "" {
+      existing = existing.add(record_line(parts[0], Path(parts[1])))
+      if Path(parts[1]).display() in dropped {
+        changed = true
+        continue
+      }
+    }
+    kept = kept.push(line)
+  }
+  let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
+  let additions = [line for line in wanted.to_list() if line not in existing] |> sort
+  if additions.len() > 0 { changed = true }
+  if changed {
+    ownership.parent().mkdir(parents: true)?
+    let mode = if ownership.exists()? { (fs.stat(ownership)?).mode.bit_and(4095) } else { 420 }
+    publish(ownership, [line + "\n" for line in kept + additions].join(separator: ""), mode)?
+  }
+  var manifest = load(ownership)?
+  var proved = false
+  let stage = fs.tempdir_in(ownership.parent())?
+  defer { stage.close()? }
+  let scratch = stage.host_path()?
+  let recorded = [line for line in wanted.to_list() if line not in existing or line.split("\t", maxsplit: 1)[1] not in dropped]
+  for line in recorded |> sort {
+    let parts = line.split("\t", maxsplit: 1)
+    if parts[0] in ["F", "D", "K", "S"] {
+      if let identity = fingerprint(Path(parts[1]), parts[0], scratch)? {
+        manifest = manifest.set(Path(parts[1]).display(), Claim(kind: parts[0], fingerprint: identity))
+        proved = true
+      }
+    }
+  }
+  if proved {
+    publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
+  }
+  Ok()
 }

@@ -1,0 +1,377 @@
+##! Install and select the tools sync pins in tools.lock.json, as Python sync's installer does.
+
+use sync_inventory
+use sync_ownership
+use tool_cache
+use tool_install
+
+const COMMAND_TOOLS = ["fd", "rg", "ast-grep", "bun", "jaq", "mold"]
+const GIT_COMMANDS = ["git", "git-shell", "git-upload-archive", "git-upload-pack", "git-receive-pack"]
+const GLUON_COMMANDS = ["meson", "ninja", "gluon-build"]
+const FLAT_GIT_HELPERS = ["git-submodule", "git-submodule--helper", "git-sh-setup", "git-sh-i18n", "git-sh-i18n--envsubst"]
+const FLAT_GIT_EXCLUDE_TEMPLATE = "# git ls-files --others --exclude-from=.git/info/exclude\n# Lines that start with '#' are comments."
+const PYTHON_SMOKE = "import sqlite3, ssl, subprocess; subprocess.run([\"/bin/sh\", \"-c\", \":\"], check=True)"
+
+## A locked install sync refuses, with the reason Python sync reports.
+export error InstallError = Skip
+
+## Where sync installs, selects and records tools for one home.
+export type Site = {home: Path, dest: Path, state: Path, cache: Path, data: Path, lock: Path, triple: Str, platform: Str,
+                    verbose: Bool, color: Bool}
+
+## How sync selects one locked tool.
+export type Activation = {tool: Str, lock_tool: Str, state: Str, launchers: List[Str], program: Str, home: Path?}
+
+## What sync finds for one locked tool without network access: `current`, `usable` or `missing`.
+export type Observation = {state: Str, detail: Str, record: Str, bindir: Path?}
+
+## What one install changed and claimed.
+export type Effect = {claims: List[sync_ownership.Owned], removed: List[Path], changed: Bool}
+
+type Bins = {bindir: Path, record: Str}
+
+## The tools this module installs.
+export const TOOLS = ["ast-grep", "bun", "fd", "git", "gluon", "jaq", "mold", "python3", "rg"]
+
+## Resolve sync's install locations from the environment.
+export proc site(home: Path, lock: Path, triple: Str) -> Result[Site, Error] {
+  let data = env.path("XDG_DATA_HOME", fallback: fp"{home}/.local/share")?
+  let state_home = env.path("XDG_STATE_HOME", fallback: fp"{home}/.local/state")?
+  let custom_lock = env.get_or("USR_BUILDLIB_LOCK", "")?
+  let verbose = env.get_or("SYNC_VERBOSE", "")?.lower() in ["1", "true", "yes", "on"]
+  let setting = env.get_or("DL_COLOR", "auto")?
+  let color = setting in ["1", "true", "yes", "always"] or (setting == "auto" and env.get("NO_COLOR") is Err(_) and unix.isatty(1))
+  Ok(Site(home: home, dest: fp"{home}/.local/bin", state: fp"{state_home}/dl", cache: fp"{data}/buildlib/cache", data: data,
+          lock: if custom_lock == "" { lock } else { Path(custom_lock) }, triple: triple,
+          platform: if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }, verbose: verbose, color: color))
+}
+
+proc paint(site: Site, code: Str, text: Str) -> Str {
+  if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
+}
+
+proc ok(site: Site, message: Str) {
+  if site.verbose {
+    let line = paint(site, "32", f"✓ {message}")
+    print $line
+  }
+}
+
+proc current(site: Site, message: Str) {
+  if site.verbose {
+    let line = paint(site, "2", f"· {message}")
+    print $line
+  }
+}
+
+proc warn(site: Site, message: Str) {
+  let line = paint(site, "33", f"! {message}")
+  eprint $line
+}
+
+proc skip(site: Site, tool: Str, reason: Str) -> Error {
+  let line = paint(site, "31", f"✗ Skipping {tool}: {reason}")
+  eprint $line
+  InstallError.Skip(reason)
+}
+
+proc home_dir(site: Site, variable: Str, name: Str) -> Result[Path, Error] {
+  env.path(variable, fallback: fp"{site.data}/{name}")
+}
+
+## How sync selects a locked tool, or null for a tool it installs another way.
+export proc activation(site: Site, tool: Str) -> Result[Activation?, Error] {
+  if tool in COMMAND_TOOLS {
+    return Ok(Activation(tool: tool, lock_tool: tool, state: tool, launchers: [tool], program: "", home: null))
+  }
+  match tool {
+    "python3" => Ok(Activation(tool: tool, lock_tool: "cpython", state: "python3", launchers: ["python3", "python3.15"],
+                               program: "python3.15", home: null))
+    "git" => Ok(Activation(tool: tool, lock_tool: "git", state: "git", launchers: GIT_COMMANDS, program: "",
+                           home: home_dir(site, "GIT_HOME", "git")?))
+    "gluon" => Ok(Activation(tool: tool, lock_tool: "gluon", state: "gluon", launchers: GLUON_COMMANDS, program: "",
+                             home: home_dir(site, "GLUON_HOME", "gluon")?))
+    else => Ok(null)
+  }
+}
+
+pure payload(bindir: Path) -> Path {
+  if bindir.basename() == "bin" { bindir.parent() } else { bindir }
+}
+
+proc targets(activation: Activation, bindir: Path) -> Map[Str] {
+  var wants: Map[Str] = {}
+  for name in activation.launchers {
+    let want = if let home = activation.home {
+      if bindir.basename() == "bin" { fp"{home}/current/bin/{name}" } else { fp"{home}/current/{name}" }
+    } else {
+      fp"{bindir}/{if activation.program == "" { name } else { activation.program }}"
+    }
+    wants = wants.set(name, want.display())
+  }
+  wants
+}
+
+proc lexists(location: Path) -> Bool {
+  fs.stat(location, follow_symlinks: false) is Ok(_)
+}
+
+proc link_text(location: Path) -> Str {
+  if location.is_symlink() ?? false { (location.readlink() ?? p"").display() } else { "" }
+}
+
+proc state_text(site: Site, name: Str) -> Str {
+  var text = fp"{site.state}/{name}".read_text() ?? ""
+  while text.ends_with("\n") {
+    text = text[0..text.count_chars() - 1]
+  }
+  text
+}
+
+proc pinned_digest(site: Site, tool: Str) -> Result[Str, Error] {
+  let document = json.read(site.lock)?.require(Map[Any])?
+  let entry = document.get("tools")?.require(Map[Any])?.get(tool)?.require(Map[Any])?
+  entry.get("assets")?.require(Map[Any])?.get(site.triple)?.require(Map[Any])?.get("sha256")?.require(Str)
+}
+
+proc abbreviated(record: Str) -> Str {
+  bytes.from_text(record).slice(0, 12).utf8() ?? record
+}
+
+## Observe a locked tool exactly as Python sync's observe_locked does.
+export proc observe(site: Site, activation: Activation) -> Result[Observation, Error] {
+  let runnable = [name for name in activation.launchers if sync_inventory.runnable(fp"{site.dest}/{name}")].len() == activation.launchers.len()
+  let kept = if runnable { "usable" } else { "missing" }
+  let record = pinned_digest(site, activation.lock_tool) ?? ""
+  if record == "" {
+    return Ok(Observation(state: kept, detail: f"tools.lock.json has no {activation.lock_tool} asset for {site.triple}", record: "", bindir: null))
+  }
+  let bindir: Path? = match tool_cache.cached_directory(site.lock, activation.lock_tool, site.cache, site.triple) {
+    Ok(found) => found
+    Err(failure) => {
+      if !(failure is tool_cache.CacheError.Unavailable) {
+        return Ok(Observation(state: kept, detail: f"invalid tools.lock.json: {failure.message}", record: record, bindir: null))
+      }
+      null
+    }
+  }
+  if let found = bindir {
+    let wants = targets(activation, found)
+    let linked = [name for name in activation.launchers if link_text(fp"{site.dest}/{name}") == (wants.get(name) ?? "")].len() == activation.launchers.len()
+    let selected = if let home = activation.home { link_text(fp"{home}/current") == payload(found).display() } else { true }
+    if state_text(site, activation.state) == record and linked and selected {
+      return Ok(Observation(state: "current", detail: f"{activation.tool} {abbreviated(record)} is current", record: record, bindir: found))
+    }
+  }
+  let missing = [name for name in activation.launchers if !sync_inventory.runnable(fp"{site.dest}/{name}")]
+  let detail = if runnable { f"keeps the installed {activation.tool}; the locked {abbreviated(record)} is not selected yet" } else { "missing " + missing.join(separator: ", ") }
+  Ok(Observation(state: kept, detail: detail, record: record, bindir: bindir))
+}
+
+proc bins(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Bins?, Error] {
+  let record = pinned_digest(site, activation.lock_tool) ?? ""
+  if record == "" {
+    return Err(skip(site, activation.tool, f"tools.lock.json has no {activation.lock_tool} asset for {site.triple}"))
+  }
+  match tool_install.install(site.lock, activation.lock_tool, site.cache, site.triple, fetch) {
+    Ok(bindir) => Ok(Bins(bindir: bindir, record: record))
+    Err(failure) => {
+      if observe(site, activation)?.state != "missing" {
+        warn(site, f"Warning: keeping installed {activation.lock_tool} ({failure.message}; will retry next run)")
+        return Ok(null)
+      }
+      Err(skip(site, activation.lock_tool, f"buildlib install failed: {failure.message}"))
+    }
+  }
+}
+
+proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
+  let stage = fs.tempdir_in(link.parent())?
+  defer { stage.close()? }
+  let staged = fp"{stage.host_path()?}/link"
+  staged.symlink(to: Path(target))?
+  staged.rename(to: link, overwrite: true)
+}
+
+proc write_state(site: Site, name: Str, value: Str) -> Result[sync_ownership.Owned, Error] {
+  let location = fp"{site.state}/{name}"
+  location.write_atomic(value + "\n")?
+  Ok(sync_ownership.Owned(kind: "F", path: location))
+}
+
+pure owned(kind: Str, location: Path) -> sync_ownership.Owned {
+  sync_ownership.Owned(kind: kind, path: location)
+}
+
+proc followed_file(location: Path) -> Bool {
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(stat) => stat.kind == "file"
+    Err(_) => false
+  }
+}
+
+proc missing_dirs(location: Path) -> List[sync_ownership.Owned] {
+  var claims: List[sync_ownership.Owned] = []
+  var cursor = location
+  while !(match fs.stat(cursor, follow_symlinks: true) { Ok(stat) => stat.kind == "dir", Err(_) => false }) {
+    claims = claims.push(owned("E", cursor))
+    if cursor.parent() == cursor { break }
+    cursor = cursor.parent()
+  }
+  claims
+}
+
+const UNCHANGED = Effect(claims: [], removed: [], changed: false)
+
+proc install_command(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
+  let got = bins(site, activation, fetch)?
+  let found = if let value = got { value } else { return Ok(UNCHANGED) }
+  let command = activation.launchers[0]
+  let target = fp"{found.bindir}/{command}"
+  let launcher = fp"{site.dest}/{command}"
+  let state = fp"{site.state}/{activation.state}"
+  if observe(site, activation)?.state == "current" and followed_file(target) {
+    current(site, f"{command} is current")
+    return Ok(Effect(claims: [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)], removed: [], changed: false))
+  }
+  if !followed_file(target) {
+    return Err(skip(site, activation.tool, f"the buildlib payload has no {command}"))
+  }
+  link_symlink(launcher, target.display())?
+  let recorded = write_state(site, activation.state, found.record)?
+  ok(site, f"Installed {launcher}")
+  Ok(Effect(claims: [owned("F", launcher), recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
+}
+
+proc install_mold(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
+  if site.platform != "linux" {
+    return Err(skip(site, "mold", "only x86_64 and aarch64 Linux are published"))
+  }
+  let effect = install_command(site, activation, fetch)?
+  if !(fp"{site.dest}/mold".is_symlink() ?? false) {
+    return Ok(effect)
+  }
+  let ld_mold = fp"{site.dest}/ld.mold"
+  if lexists(ld_mold) { ld_mold.remove()? }
+  ld_mold.symlink(to: p"mold")?
+  Ok(Effect(claims: effect.claims.push(owned("F", ld_mold)), removed: effect.removed, changed: true))
+}
+
+proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
+  let got = bins(site, activation, fetch)?
+  let found = if let value = got { value } else { return Ok(UNCHANGED) }
+  let interpreter = fp"{found.bindir}/python3.15"
+  if !followed_file(interpreter) {
+    return Err(skip(site, "python3", "the cpython payload has no bin/python3.15"))
+  }
+  let smoke = process.run(process.command_argv(interpreter.display(), [interpreter.display(), "-c", PYTHON_SMOKE],
+                                               stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null"))?
+  if !smoke.exited_with(0) {
+    return Err(skip(site, "python3", "the cpython interpreter failed its sqlite3/ssl/subprocess smoke test (built for a newer OS?)"))
+  }
+  let launchers = [fp"{site.dest}/python3", fp"{site.dest}/python3.15"]
+  if observe(site, activation)?.state == "current" {
+    current(site, "python3 is current")
+    return Ok(Effect(claims: [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")],
+                     removed: [], changed: false))
+  }
+  for item in launchers {
+    link_symlink(item, interpreter.display())?
+  }
+  let recorded = write_state(site, "python3", found.record)?
+  ok(site, f"Installed {site.dest}/python3")
+  Ok(Effect(claims: [owned("F", item) for item in launchers] + [recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
+}
+
+proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetch, ok_message: Str, install_message: Str) -> Result[Effect, Error] {
+  let got = bins(site, activation, fetch)?
+  let found = if let value = got { value } else { return Ok(UNCHANGED) }
+  let home = activation.home ?? p"/"
+  let tool = activation.tool
+  if [name for name in activation.launchers if !lexists(fp"{found.bindir}/{name}")].len() > 0 {
+    return Err(skip(site, tool, f"the buildlib payload is missing the {tool} bundle"))
+  }
+  let current_link = fp"{home}/current"
+  let wants = targets(activation, found.bindir)
+  for name in activation.launchers {
+    let launcher = fp"{site.dest}/{name}"
+    if lexists(launcher) {
+      let have = link_text(launcher)
+      if !have.starts_with(current_link.display() + "/") and !have.starts_with(fp"{home}/releases".display() + "/") {
+        return Err(skip(site, tool, f"{launcher} is not a dl-managed symlink"))
+      }
+    }
+  }
+  let launchers = [owned("F", fp"{site.dest}/{name}") for name in activation.launchers]
+  if observe(site, activation)?.state == "current" {
+    current(site, ok_message)
+    return Ok(Effect(claims: [owned("D", payload(found.bindir)), owned("F", current_link), owned("F", fp"{site.state}/{activation.state}")] + launchers,
+                     removed: [], changed: false))
+  }
+  if (home.is_symlink() ?? false) or (lexists(home) and !(home.is_dir() ?? false)) {
+    return Err(skip(site, tool, f"{home} is not a directory"))
+  }
+  var claims = missing_dirs(home)
+  home.mkdir(parents: true)?
+  match link_symlink(current_link, payload(found.bindir).display()) {
+    Ok(_) => {}
+    Err(_) => { return Err(skip(site, tool, f"could not switch {current_link}")) }
+  }
+  claims = claims.push(owned("F", current_link))
+  for name in activation.launchers {
+    link_symlink(fp"{site.dest}/{name}", wants.get(name)?)?
+  }
+  claims = claims + launchers
+  var removed: List[Path] = []
+  let legacy = fp"{home}/releases"
+  if (legacy.is_dir() ?? false) and !(legacy.is_symlink() ?? false) {
+    let _ = legacy.remove()
+    removed = removed.push(legacy)
+  }
+  claims = claims.push(owned("D", payload(found.bindir)))
+  claims = claims.push(write_state(site, activation.state, found.record)?)
+  ok(site, install_message)
+  Ok(Effect(claims: claims, removed: removed, changed: true))
+}
+
+proc retire_flat_git(site: Site, home: Path) -> Result[Unit, Error] {
+  for name in FLAT_GIT_HELPERS {
+    let launcher = fp"{site.dest}/{name}"
+    if link_text(launcher) == fp"{home}/current/{name}".display() and (launcher.is_symlink() ?? false) {
+      launcher.remove()?
+    }
+  }
+  let templates = fp"{site.dest.parent()}/share/git-core/templates"
+  let exclude = fp"{templates}/info/exclude"
+  if followed_file(exclude) and !(exclude.is_symlink() ?? false) {
+    var text = exclude.read_text()?
+    while text.ends_with("\n") { text = text[0..text.count_chars() - 1] }
+    if text == FLAT_GIT_EXCLUDE_TEMPLATE {
+      exclude.remove()?
+      for directory in [fp"{templates}/info", templates, templates.parent()] {
+        match directory.remove_dir() {
+          Ok(_) => {}
+          Err(_) => { break }
+        }
+      }
+    }
+  }
+  Ok()
+}
+
+## Install one locked tool; the caller merges the effect's claims under the writer lease when it changed.
+export proc install(site: Site, tool: Str, fetch: tool_install.Fetch) -> Result[Effect, Error] {
+  let found = activation(site, tool)?
+  let selected = if let value = found { value } else { return Err(skip(site, tool, "not a locked tool")) }
+  match tool {
+    "mold" => install_mold(site, selected, fetch)
+    "python3" => install_python3(site, selected, fetch)
+    "git" => {
+      let effect = install_bundle(site, selected, fetch, "git is current", f"Installed {site.dest}/git")?
+      retire_flat_git(site, selected.home ?? p"/")?
+      Ok(effect)
+    }
+    "gluon" => install_bundle(site, selected, fetch, "gluon is current", "Installed meson, ninja, and gluon-build")
+    else => install_command(site, selected, fetch)
+  }
+}

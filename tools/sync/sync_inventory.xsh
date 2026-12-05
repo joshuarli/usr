@@ -1,0 +1,130 @@
+##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
+
+const NODE_RUNTIME_TOOLS = ["cmd", "cf", "pi", "dsh"]
+const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "cmd", "pi"]
+const CLI_HARNESSES = [
+  ["claude", "claude"], ["codex", "codex"], ["cmd", "command-code"], ["pi", "pi"], ["opencode", "opencode"],
+  ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
+  ["fx", "fx"], ["muse", "muse"], ["dsh", "deepseek"],
+]
+const TOOL_EXECUTABLES = [
+  ["nodejs", "node", "npm"], ["ffmpeg", "ffmpeg", "ffprobe"], ["shuck", "shellcheck"], ["opencode", "opencode"],
+  ["lz", "less"], ["ghostty", "ghostty-custom"], ["ghostty-custom", "ghostty-custom"], ["player", "player"],
+  ["antigravity", "agy"], ["bctl", "bctl"], ["ssh", "ssh"],
+]
+const DESKTOP_HOSTS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
+
+## The host facts that select the default tool profile.
+export type Host = {platform: Str, arch: Str, profile: Str, rustup: Bool, musl: Bool}
+
+error InventoryError = Invalid
+
+## Whether the harness switchboard lets sync install a tool.
+export proc install_enabled(tool: Str, switches: Map[Bool]) -> Result[Bool, Error] {
+  for pair in CLI_HARNESSES {
+    if pair[0] == tool {
+      return Ok(switches.get(pair[1])? or (tool == "opencode" and switches.get("pi")? and switches.get("opencode-go")?))
+    }
+  }
+  Ok(true)
+}
+
+## The launchers a tool provides under `~/.local/bin`.
+export pure executables(tool: Str) -> List[Str] {
+  for entry in TOOL_EXECUTABLES {
+    if entry[0] == tool { return entry[1..] }
+  }
+  [tool]
+}
+
+## The tools a tool's installer needs before it runs.
+export pure prerequisites(tool: Str) -> List[Str] {
+  var needs: List[Str] = []
+  if tool in NODE_RUNTIME_TOOLS { needs = needs.push("nodejs") }
+  if tool == "dsh" { needs = needs.push("pnpm") }
+  if tool == "player" { needs = needs.push("ffmpeg") }
+  needs
+}
+
+## Every tool the graph declares for the chosen names, sorted.
+export pure declared(names: List[Str]) -> List[Str] {
+  var found: Set[Str] = (names + ALWAYS_DECLARED).to_set()
+  var pending = found.to_list()
+  while pending.len() > 0 {
+    let tool = pending[pending.len() - 1]
+    pending = pending[0..pending.len() - 1]
+    for need in prerequisites(tool) {
+      if need not in found {
+        found = found.add(need)
+        pending = pending.push(need)
+      }
+    }
+  }
+  found.to_list() |> sort
+}
+
+pure desktop(host: Host) -> Bool {
+  [pair for pair in DESKTOP_HOSTS if pair[0] == host.platform and pair[1] == host.arch].len() > 0
+}
+
+## The platform's default tools, filtered by the server profile and the switchboard.
+export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -> Result[List[Str], Error] {
+  var tools = ["fd", "rg"]
+  if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
+  tools += "codex claude devin opencode pi agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
+  if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz", "ctrs", "zig"] }
+  if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools = tools.push("zzz") }
+  if host.platform == "darwin" {
+    tools += ["mactop", "view", "ghostty-custom"]
+    if host.arch == "aarch64" { tools = tools.push("agent-desktop") }
+  }
+  if host.platform == "darwin" or host.rustup { tools += ["cargo-mutants", "cargo-llvm-cov"] }
+  tools = tools.push("gh")
+  if host.platform == "linux" and host.arch == "x86_64" {
+    tools = tools.push("mold")
+    if host.musl { tools = tools.push("player") }
+  } else if host.platform == "linux" and host.arch == "aarch64" {
+    tools = tools.push("mold")
+  }
+  if host.profile == "server" {
+    if !(server_tools.is_file() ?? false) {
+      return Err(InventoryError.Invalid(f"server tool profile is missing: {server_tools}"))
+    }
+    let allowed = server_tools.read_text()?.words()
+    tools = [tool for tool in tools if tool in allowed]
+  }
+  var enabled: List[Str] = []
+  for tool in tools {
+    if install_enabled(tool, switches)? { enabled = enabled.push(tool) }
+  }
+  Ok(enabled)
+}
+
+## Whether a path is an executable file after following links.
+export proc runnable(location: Path) -> Bool {
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(stat) => stat.kind == "file" and fs.executable(stat.mode)
+    Err(_) => false
+  }
+}
+
+proc musl_userland() -> Result[Bool, Error] {
+  return Ok(true) when p"/etc/alpine-release".exists() ?? false
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let out = fp"{scratch.host_path()?}/ldd"
+  match process.run(process.command_argv("ldd", ["ldd", "--version"], stdin: p"/dev/null", stdout: out, stderr: out, timeout: 10s)) {
+    Ok(_) => Ok("musl" in (out.read_text() ?? "").lower())
+    Err(_) => Ok(false)
+  }
+}
+
+## Observe the host the way Python sync's context does.
+export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
+  var profile = env.get_or("DL_PROFILE", "")?
+  if profile == "" and (p"/etc/home/install-mode".is_file() ?? false) {
+    profile = p"/etc/home/install-mode".read_text()?.trim()
+  }
+  let musl = if platform == "linux" and arch == "x86_64" { musl_userland()? } else { false }
+  Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))
+}

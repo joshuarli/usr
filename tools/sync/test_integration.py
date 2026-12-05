@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import time
@@ -407,6 +408,147 @@ class XshLinksIntegrationTests(SyncFixture):
             result = self.sync_with("xsh", command, status=2)
             self.assertIn(f"does not support {command}", result.stderr)
         self.assertIn("does not support --all", self.sync_with("xsh", "links", "--all", status=2).stderr)
+
+
+
+@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+class XshToolsIntegrationTests(SyncFixture):
+    """`sync tools` for locked layouts through the public launcher, offline, compared with the Python executor."""
+
+    BUNDLES = {
+        "fd": ["fd"],
+        "gluon": ["gluon-build", "meson", "ninja"],
+        "git": ["bin/git", "bin/git-shell", "bin/git-upload-archive", "bin/git-upload-pack", "bin/git-receive-pack"],
+        "cpython": ["bin/python3.15"],
+    }
+    REPOSITORIES = {"fd": "laputa-systems/fd", "gluon": "laputa-systems/gluon", "git": "laputa-systems/git-build",
+                    "cpython": "laputa-systems/python-build"}
+    VERSIONS = {"fd": "", "gluon": "", "git": "2.50.0", "cpython": "3.15.1"}
+
+    def setUp(self):
+        super().setUp()
+        for source in [*SOURCE.glob("*.py"), *SOURCE.glob("*.xsh"), SOURCE / "usr-hook.pin.json"]:
+            shutil.copy2(source, self.root / "tools/sync" / source.name)
+        (self.root / "bin/uname").unlink()
+        self._script("bootstrap/buildlib-run", f'#!/bin/sh\n[ -z "$SYNC_FD_XSH" ] || {{ echo python-attempted >&2; exit 99; }}\n'
+                                               f'[ "$1" != -- ] || shift\nexec "{sys.executable}" "$@"\n')
+        machine = {"arm64": "aarch64"}.get(os.uname().machine, os.uname().machine)
+        self.triple = f"{machine}-apple-darwin" if sys.platform == "darwin" else f"{machine}-unknown-linux-musl"
+        self.lock = self.root / "tools.lock.json"
+        entries = {}
+        for tool in self.BUNDLES:
+            version = self.VERSIONS[tool]
+            name = f"{tool}-{version}-{self.triple}.tar.xz" if version else f"{tool}-{self.triple}.tar.xz"
+            digest = hashlib.sha256(tool.encode()).hexdigest()
+            entries[tool] = {"repository": self.REPOSITORIES[tool], "tag": "release-test", "product": tool,
+                             "version": version, "assets": {self.triple: {"name": name, "size": 1, "sha256": digest}}}
+        self.lock.write_text(json.dumps({"schema": 1, "tools": entries}))
+        self.env.update(USR_BUILDLIB_LOCK=str(self.lock), SYNC_JOBS="4")
+        self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
+        self.seed()
+
+    def seed(self):
+        cache = self.root / "home/.local/share/buildlib/cache"
+        for tool, members in self.BUNDLES.items():
+            payload = cache / tool / hashlib.sha256(tool.encode()).hexdigest()
+            for member in members:
+                program = payload / member
+                program.parent.mkdir(parents=True, exist_ok=True)
+                program.write_text("#!/bin/sh\nexit 0\n")
+                program.chmod(0o755)
+        (cache / "cpython" / hashlib.sha256(b"cpython").hexdigest() / "bin/python3").symlink_to("python3.15")
+
+    def reset_home(self):
+        shutil.rmtree(self.root / "home")
+        (self.root / "home").mkdir()
+        self.seed()
+
+    def sync_with(self, executor: str, *args: str, status: int = 0):
+        env = self.xsh_env if executor == "xsh" else self.env
+        result = subprocess.run(["sh", str(self.root / "sync"), *args], env=env, text=True, capture_output=True, timeout=120)
+        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        self.assertNotIn("python-attempted", result.stderr)
+        return result
+
+    def home_state(self):
+        home = self.root / "home"
+        links = {str(path.relative_to(home)): os.readlink(path) for path in sorted(home.rglob("*")) if path.is_symlink()}
+        states = {path.name: path.read_text() for path in sorted((home / ".local/state/dl").iterdir())}
+        owned = home / ".local/state/sync/dl-owned"
+        manifest = Path(str(owned) + ".verified.json")
+        return links, states, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text())
+
+    def report(self, executor: str, *args: str, status: int = 0):
+        return json.loads(self.sync_with(executor, "tools", *args, "--json", status=status).stdout)["tasks"]
+
+    def test_locked_layouts_match_python(self):
+        tools = ["python3", "git", "gluon", "fd"]
+        python = self.report("python", *tools)
+        python_state = self.home_state()
+        self.reset_home()
+        xsh = self.report("xsh", *tools)
+        self.assertEqual(xsh, python)
+        self.assertEqual([task["state"] for task in xsh], ["applied"] * 4)
+        self.assertEqual(self.home_state(), python_state)
+        self.assertEqual(self.report("xsh", *tools), python)
+        self.assertEqual(self.home_state(), python_state)
+        self.assertEqual(self.report("python", *tools), python)
+        self.assertEqual(self.home_state(), python_state)
+
+    def test_retired_git_layout_and_legacy_releases_match_python(self):
+        def legacy():
+            home = self.root / "home"
+            (home / ".local/share/git/releases/old").mkdir(parents=True)
+            (home / ".local/bin").mkdir(parents=True)
+            (home / ".local/bin/git-sh-setup").symlink_to(home / ".local/share/git/current/git-sh-setup")
+            exclude = home / ".local/share/git-core/templates/info/exclude"
+            exclude.parent.mkdir(parents=True)
+            exclude.write_text("# git ls-files --others --exclude-from=.git/info/exclude\n# Lines that start with '#' are comments.\n")
+            owned = home / ".local/state/sync/dl-owned"
+            owned.parent.mkdir(parents=True)
+            owned.write_text(f"D\t{home}/.local/share/git/releases\nF\t{home}/.bashrc\n")
+        legacy()
+        python = self.report("python", "git")
+        python_state = self.home_state()
+        self.reset_home()
+        legacy()
+        self.assertEqual(self.report("xsh", "git"), python)
+        self.assertEqual(self.home_state(), python_state)
+        home = self.root / "home"
+        self.assertFalse((home / ".local/share/git/releases").exists())
+        self.assertFalse((home / ".local/bin/git-sh-setup").is_symlink())
+        self.assertFalse((home / ".local/share/git-core").exists())
+        self.assertIn(f"F\t{home}/.bashrc", python_state[2])
+        self.assertNotIn(f"D\t{home}/.local/share/git/releases", python_state[2])
+
+    def test_missing_asset_failure_and_tolerance_match_python(self):
+        document = json.loads(self.lock.read_text())
+        del document["tools"]["fd"]["assets"][self.triple]
+        other = "x86_64-unknown-linux-musl" if "darwin" in self.triple else "aarch64-apple-darwin"
+        document["tools"]["fd"]["assets"][other] = {"name": f"fd-{other}.tar.xz", "size": 1, "sha256": "0" * 64}
+        self.lock.write_text(json.dumps(document))
+        for tolerate, status in (("", 1), ("tool:fd", 0)):
+            self.env["SYNC_TOLERATE"] = self.xsh_env["SYNC_TOLERATE"] = tolerate
+            python = self.report("python", "fd", "gluon", status=status)
+            self.reset_home()
+            self.assertEqual(self.report("xsh", "fd", "gluon", status=status), python)
+            self.reset_home()
+        self.assertEqual([task["state"] for task in python], ["tolerated", "applied"])
+        self.assertIn("tools.lock.json has no fd asset", python[0]["detail"])
+
+    def test_disabled_and_unported_tools_fail_without_python(self):
+        switches = json.loads((self.root / "harnesses.json").read_text())
+        (self.root / "harnesses.json").write_text(json.dumps(dict(switches, codex=False)))
+        python = self.sync_with("python", "tools", "codex", status=1)
+        xsh = self.sync_with("xsh", "tools", "codex", status=1)
+        self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
+        self.assertEqual(xsh.stderr.splitlines()[-1], "sync: disabled in harnesses.json: codex")
+        self.assertIn("does not support tool:uv", self.sync_with("xsh", "tools", "uv", status=2).stderr)
+        self.assertIn("does not support tool:nodejs", self.sync_with("xsh", "tools", "cf", status=2).stderr)
+        (self.root / "host/alpine").mkdir(parents=True)
+        (self.root / "host/alpine/tools-server.txt").write_text("fd\nuv\n")
+        self.assertIn("does not support tool:uv", self.sync_with("xsh", "tools", status=2).stderr)
+        self.assertFalse((self.root / "home/.local/bin").exists())
 
 
 if __name__ == "__main__":
