@@ -105,7 +105,13 @@ proc collapsed(found: List[Token], start: Int) -> List[Token] {
 proc token(raw: Str, plain: Regex) -> Result[Token, Error] {
   return Ok(Token(kind: raw, text: raw)) when raw in PUNCTUATION
   return Ok(Token(kind: "str", text: raw[1..raw.count_chars() - 1])) when plain.matches(raw)
-  return Ok(Token(kind: "str", text: json.decode(raw)?.require(Str)?)) when raw.starts_with("\"")
+  if raw.starts_with("\"") {
+    let decoded = match json.decode(raw) {
+      Ok(found) => found
+      Err(failure) => { return Err(invalid(failure.message)) }
+    }
+    return Ok(Token(kind: "str", text: decoded.require(Str)?))
+  }
   Ok(Token(kind: if raw in ["true", "false", "null"] { "lit" } else { "num" }, text: raw))
 }
 
@@ -266,6 +272,7 @@ proc python_float(raw: Str) -> Result[Str, Error] {
   let negative = shown.starts_with("-")
   let body = if negative { shown[1..shown.count_chars()] } else { shown }
   let sign = if negative { "-" } else { "" }
+  return Ok(sign + "Infinity") when body == "Infinity"
   let parts = body.split(".")
   let whole = parts[0]
   let fraction = if parts.len() > 1 { parts[1] } else { "" }

@@ -13,7 +13,7 @@ XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 SAMPLES = (
     '{"z": 1, "a": {"y": [1, "é", null, true, false], "b": {}}, "m": [], "k": [[]]}',
-    '{"floats": [0.01, 1.50, 100000.0, 1e5, 1.5e-7, 0.12345678901234567891, 1e22, 123456789012345678.0, -0.0, 0.0001, 1e16, 9.999e15]}',
+    '{"floats": [0.01, 1.50, 100000.0, 1e5, 1.5e-7, 0.12345678901234567891, 1e22, 123456789012345678.0, -0.0, 0.0001, 1e16, 9.999e15, 1e400, -1e400]}',
     '{"ints": [0, -0, -12, 12345678901234567890123]}',
     '{"text": "quote \\" slash \\\\ / \\b\\f\\n\\r\\t \\u0001 \\u001f \\u007f é 中 \\ud83d\\ude00 \\u2028"}',
     '  {\n"spaced" :\t[ 1 , 2 ]  }\n',
@@ -49,10 +49,10 @@ class JsonTextTests(unittest.TestCase):
         self.file = Path(self.temp.name) / "doc.json"
 
     def xsh(self, text: str, *args: str) -> str:
-        self.file.write_text(text)
+        self.file.write_text(text, encoding="utf-8")
         env = dict(os.environ, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
         result = subprocess.run([XSH, str(SOURCE / "test_json_text_driver.xsh"), "--", args[0], str(self.file), *args[1:]],
-                                env=env, text=True, capture_output=True, timeout=60, check=False)
+                                env=env, encoding="utf-8", capture_output=True, timeout=60, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.removesuffix("\n")
 
@@ -71,13 +71,13 @@ class JsonTextTests(unittest.TestCase):
             self.assert_render(json.dumps(document(rng), ensure_ascii=rng.random() < 0.5))
 
     def test_invalid_documents_are_refused_like_python(self):
-        for text in ('{"a": 1,}', '[1 2]', '{"a" 1}', '"open', '{"a": 01}', '[1] [2]', '', '{"a": tru}', '[-]', '{1: 2}'):
+        for text in ('{"a": 1,}', '[1 2]', '{"a" 1}', '"open', '{"a": 01}', '[1] [2]', '', '{"a": tru}', '[-]', '{1: 2}', '{"a": "x\ty"}', '["\n"]'):
             with self.assertRaises(ValueError):
                 json.loads(text)
-            self.file.write_text(text)
+            self.file.write_text(text, encoding="utf-8")
             env = dict(os.environ, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
             result = subprocess.run([XSH, str(SOURCE / "test_json_text_driver.xsh"), "--", "render", str(self.file), "utf8"],
-                                    env=env, text=True, capture_output=True, timeout=60, check=False)
+                                    env=env, encoding="utf-8", capture_output=True, timeout=60, check=False)
             self.assertNotEqual(result.returncode, 0, text)
             self.assertIn("invalid JSON", result.stderr, text)
 

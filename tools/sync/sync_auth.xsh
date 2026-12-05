@@ -29,7 +29,7 @@ proc read_object(location: Path) -> Map[Any]? {
     Ok(found) => found
     Err(_) => { return null }
   }
-  return null when stat.size > MAX_JSON_BYTES
+  return null when stat.kind != "file" or stat.size > MAX_JSON_BYTES
   match location.read_text() {
     Ok(text) => object_of(text)
     Err(_) => null
@@ -77,7 +77,10 @@ proc launch(home: Path, binary: Path, arguments: List[Str], limit: Duration) -> 
     Err(_) => { return null }
   }
   defer { let _ = scratch.close() }
-  let directory = scratch.host_path() ?? p"/nonexistent"
+  let directory = match scratch.host_path() {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
   let out = fp"{directory}/stdout"
   let err = fp"{directory}/stderr"
   let argv = [binary.display()] + arguments
@@ -88,7 +91,15 @@ proc launch(home: Path, binary: Path, arguments: List[Str], limit: Duration) -> 
     Err(_) => { return null }
   }
   return null when !status.exited()
-  Ran(code: status.exit_code() ?? 1, stdout: out.read_text() ?? "", stderr: err.read_text() ?? "")
+  let stdout = match out.read_text() {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  let stderr = match err.read_text() {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  Ran(code: status.exit_code() ?? 1, stdout: stdout, stderr: stderr)
 }
 
 pure lowered(found: Ran) -> Str {
