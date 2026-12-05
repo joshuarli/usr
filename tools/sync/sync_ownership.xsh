@@ -103,8 +103,25 @@ proc present(ownership: Path) -> Result[Bool, Error] {
   Ok(false)
 }
 
+proc same_directory(first: Path, second: Path) -> Result[Bool, Error] {
+  var identities: List[Str] = []
+  for location in [first, second] {
+    match fs.stat(location, follow_symlinks: true) {
+      Ok(found) => { identities = identities.push(f"{found.dev}:{found.ino}") }
+      Err(failure) => {
+        return Ok(false) when failure.errno == 2 or failure.errno == 20
+        return Err(failure)
+      }
+    }
+  }
+  Ok(identities[0] == identities[1])
+}
+
 proc adoptable(record: Path, legacy: Path) -> Result[Bool, Error] {
-  Ok(entry_kind(record)? == "missing" and (legacy.is_file() ?? false))
+  return Ok(false) when entry_kind(record)? != "missing"
+  let found = entry_kind(legacy)?
+  return Err(OwnershipError.Invalid(f"symlinked legacy ownership record: {legacy}")) when found == "symlink"
+  Ok(found == "file")
 }
 
 proc writer_lease(record: Path) -> Result[FsLock, Error] {
@@ -115,12 +132,7 @@ proc writer_lease(record: Path) -> Result[FsLock, Error] {
 }
 
 proc folding(record: Path, previous: Path) -> Result[Bool, Error] {
-  Ok(present(previous)? and (previous.parent().resolve() ?? previous.parent().normalize()) != (record.parent().resolve() ?? record.parent().normalize()))
-}
-
-proc refuse_symlinked_legacy(legacy: Path) -> Result[Unit, Error] {
-  return Err(OwnershipError.Invalid(f"symlinked legacy ownership record: {legacy}")) when legacy.is_symlink() ?? false
-  Ok()
+  Ok(present(previous)? and !same_directory(previous.parent(), record.parent())?)
 }
 
 ## Fold the record earlier syncs kept at `previous` into `record` under both writer leases, then adopt the pre-sync `legacy` record when none exists; disagreeing proofs or pending links are refused before any change.
@@ -129,11 +141,8 @@ export proc settle(record: Path, previous: Path, legacy: Path) -> Result[Unit, E
   return Ok() when !fold_previous and !adoptable(record, legacy)?
   let lease = writer_lease(record)?
   defer { fs.unlock(lease)? }
-  if fold_previous { fold_leased(record, previous)? }
-  if adoptable(record, legacy)? {
-    refuse_symlinked_legacy(legacy)?
-    legacy.rename(to: record, overwrite: false)?
-  }
+  if fold_previous { fold(record, previous)? }
+  if adoptable(record, legacy)? { legacy.rename(to: record, overwrite: false)? }
   Ok()
 }
 
@@ -143,17 +152,8 @@ export proc migration(record: Path, previous: Path, legacy: Path) -> Result[Str?
     let _ = compared(record, previous)?
     return Ok(f"{previous} is not folded into {record}; run apply to migrate")
   }
-  if adoptable(record, legacy)? {
-    refuse_symlinked_legacy(legacy)?
-    return Ok(f"{legacy} is not adopted as {record}; run apply to migrate")
-  }
+  return Ok(f"{legacy} is not adopted as {record}; run apply to migrate") when adoptable(record, legacy)?
   Ok(null)
-}
-
-proc fold_leased(record: Path, previous: Path) -> Result[Unit, Error] {
-  let lease = writer_lease(previous)?
-  defer { fs.unlock(lease)? }
-  fold(record, previous)
 }
 
 proc checked(location: Path, wanted: Str) -> Result[Unit, Error] {
@@ -173,9 +173,22 @@ proc pending(directory: Path) -> Result[Map[Bytes], Error] {
   Ok(found)
 }
 
-proc record_lines(location: Path) -> Result[List[Str], Error] {
-  return Ok([]) when entry_kind(location)? != "file"
-  Ok([line for line in location.read_text()?.split("\n") if line != ""])
+proc record_lines(location: Path) -> Result[List[Bytes], Error] {
+  var found: List[Bytes] = []
+  return Ok(found) when entry_kind(location)? != "file"
+  let data = location.read_bytes()?
+  let size = data.len()
+  var start = 0
+  var index = 0
+  while index < size {
+    if data.byte_at(index) == 10 {
+      if index > start { found = found.push(data.slice(start, index - start)) }
+      start = index + 1
+    }
+    index += 1
+  }
+  if size > start { found = found.push(data.slice(start, size - start)) }
+  Ok(found)
 }
 
 proc settle_write(dest: Path, data: Bytes, mode: Int) -> Result[Unit, Error] {
@@ -215,6 +228,9 @@ proc compared(record: Path, previous: Path) -> Result[Compared, Error] {
 }
 
 proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
+  return Err(OwnershipError.Invalid(f"refusing to fold {previous} into itself as {record}")) when same_directory(record.parent(), previous.parent())?
+  let lease = writer_lease(previous)?
+  defer { fs.unlock(lease)? }
   let both = compared(record, previous)?
   let old_proofs = both.old_proofs
   let proofs = both.proofs
@@ -242,7 +258,7 @@ proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
   if entry_kind(previous)? == "file" {
     let lines = record_lines(record)?
     var known = lines.to_set()
-    var added: List[Str] = []
+    var added: List[Bytes] = []
     for line in record_lines(previous)? {
       if line not in known {
         known = known.add(line)
@@ -251,8 +267,11 @@ proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
     }
     let kept = entry_kind(record)? == "file"
     if added.len() > 0 or !kept {
+      let newline = bytes.from_text("\n")
+      var chunks: List[Bytes] = []
+      for line in lines + added { chunks = chunks + [line, newline] }
       let mode = (fs.stat(if kept { record } else { previous })?).mode.bit_and(4095)
-      settle_write(record, bytes.from_text([line + "\n" for line in lines + added].join(separator: "")), mode)?
+      settle_write(record, bytes.concat(chunks), mode)?
     }
     previous.unlink()?
   }

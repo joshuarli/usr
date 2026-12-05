@@ -1,10 +1,13 @@
 """One ownership record under a non-default `XDG_STATE_HOME`, compared between both executors through the launcher."""
 
+import fcntl
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -149,20 +152,22 @@ class XshOwnershipTests(XshHomeFixture):
                 self.assertEqual(self.proofs(self.previous).keys() - {f"{home}/.bashrc"}, proofs.keys())
 
     def disagreeing(self, kind: str) -> str:
-        """Write records at both locations that disagree on one proof or one pending link, and return the disputed item."""
-        for record, fingerprint in ((self.previous, "old"), (self.record, "new")):
+        """Write records at both locations that disagree on one proof, its kind alone, or one pending link, and return the disputed item."""
+        for record, fingerprint, claimed in ((self.previous, "old", "F"), (self.record, "new", "D")):
             record.parent.mkdir(parents=True, exist_ok=True)
             record.write_text(f"F\t{self.root}/outside/{fingerprint}\n")
             if kind == "proof":
                 manifest_path(record).write_text(json.dumps({"schema": 1, "entries": {"/outside/x": {"kind": "F", "fingerprint": fingerprint}}}))
+            elif kind == "proof-kind":
+                manifest_path(record).write_text(json.dumps({"schema": 1, "entries": {"/outside/x": {"kind": claimed, "fingerprint": "same"}}}))
             else:
                 journal_path(record).mkdir()
                 (journal_path(record) / "a.json").write_text(fingerprint)
-        return "/outside/x" if kind == "proof" else f"{journal_path(self.previous)}/a.json"
+        return f"{journal_path(self.previous)}/a.json" if kind == "journal" else "/outside/x"
 
     def test_a_conflict_is_refused_identically_and_leaves_both_records(self):
-        for kind in ("proof", "journal"):
-            for command in ("links", "tools", "uninstall"):
+        for kind, commands in (("proof", ("links", "tools", "uninstall")), ("journal", ("links", "tools", "uninstall")), ("proof-kind", ("links",))):
+            for command in commands:
                 outcomes = {}
                 for executor in EXECUTORS:
                     with self.subTest(kind=kind, command=command, executor=executor):
@@ -221,9 +226,9 @@ class XshOwnershipTests(XshHomeFixture):
         """Each state a fold killed between two writes leaves, made by Python's fold, is finished the same way by both executors."""
         def prepare() -> None:
             for record, lines, proofs, pending in (
-                    (self.previous, ["F\t/outside/link", "E\t/outside/dir", "D\t/outside/shared"],
+                    (self.previous, ["F\t/outside/link", "E\t/outside/dir", "D\t/outside/shared", "D\t/outside/kind"],
                      {"/outside/link": "l", "/outside/shared": "s"}, {"a.json": "pending-a\n"}),
-                    (self.record, ["D\t/outside/tool", "D\t/outside/shared"], {"/outside/tool": "t", "/outside/shared": "s"},
+                    (self.record, ["D\t/outside/tool", "D\t/outside/shared", "F\t/outside/kind"], {"/outside/tool": "t", "/outside/shared": "s"},
                      {"b.json": "pending-b\n"})):
                 record.parent.mkdir(parents=True, exist_ok=True)
                 record.write_text("".join(line + "\n" for line in lines))
@@ -250,12 +255,214 @@ class XshOwnershipTests(XshHomeFixture):
                     result = self.sync_with(executor, "uninstall", status=1)
                     self.assertFalse(self.previous.exists() or manifest_path(self.previous).exists() or journal_path(self.previous).exists())
                     self.assertEqual(self.lines(self.record),
-                                     ["D\t/outside/tool", "D\t/outside/shared", "F\t/outside/link", "E\t/outside/dir"])
+                                     ["D\t/outside/tool", "D\t/outside/shared", "F\t/outside/kind", "F\t/outside/link", "E\t/outside/dir",
+                                      "D\t/outside/kind"])
                     self.assertEqual(sorted(path.name for path in journal_path(self.record).iterdir()), ["a.json", "b.json"])
                     outcomes[executor] = (self.state_files(), result.stderr.splitlines()[-1:])
             self.assertEqual(outcomes["xsh"], outcomes["python"])
             step += 1
         self.assertGreaterEqual(step, 7)
+
+
+    def spellings(self) -> dict[str, Path]:
+        """Other names this host gives the home's `.local/state` without a symlink: the macOS firmlink and a case variant."""
+        state = self.root / "home/.local/state"
+        state.mkdir(parents=True, exist_ok=True)
+        identity = (state.stat().st_dev, state.stat().st_ino)
+        found = {}
+        for name, path in (("firmlink", Path("/System/Volumes/Data" + str(state))), ("case", self.root / "home/.local/State")):
+            try:
+                if (path.stat().st_dev, path.stat().st_ino) == identity:
+                    found[name] = path
+            except OSError:
+                pass
+        return found
+
+    def test_one_state_directory_under_two_spellings_is_one_record(self):
+        home = self.root / "home"
+        for name in ("firmlink", "case"):
+            outcomes = {}
+            for executor in EXECUTORS:
+                with self.subTest(name, executor=executor):
+                    self.reset_home()
+                    spelling = self.spellings().get(name)
+                    if spelling is None:
+                        self.skipTest(f"no {name} spelling of {home / '.local/state'} on this filesystem")
+                    self.env["XDG_STATE_HOME"] = self.xsh_env["XDG_STATE_HOME"] = str(spelling)
+                    self.sync_with("python", "tools", "fd")
+                    claims, proofs = self.lines(self.previous), self.proofs(self.previous)
+                    self.assertIn(f"F\t{home}/.local/bin/fd", claims)
+                    self.assertEqual(self.ownership_tasks(executor, "plan", 0), [])
+                    self.sync_with(executor, "links")
+                    self.assertEqual(set(self.lines(self.previous)), {*claims, f"F\t{home}/.bashrc"})
+                    self.assertEqual(self.proofs(self.previous).keys() - {f"{home}/.bashrc"}, proofs.keys())
+                    outcomes[executor] = self.state_files()
+            if len(outcomes) == 2:
+                self.assertEqual(outcomes["xsh"], outcomes["python"])
+
+    def test_unsafe_or_unreadable_state_is_refused_identically_by_plan_and_a_mutating_run(self):
+        legacy = self.state / "make/dl-owned"
+        elsewhere = self.root / "home/elsewhere"
+        cases = {
+            "legacy symlink": (lambda: (legacy.parent.mkdir(parents=True), elsewhere.write_text("F\t/outside/x\n"), legacy.symlink_to(elsewhere)),
+                               f"symlinked legacy ownership record: {legacy}"),
+            "previous directory": (lambda: self.previous.mkdir(parents=True), f"invalid ownership state: {self.previous}"),
+            "record symlink": (lambda: (self.previous.parent.mkdir(parents=True), self.previous.write_text("F\t/outside/x\n"),
+                                        self.record.parent.mkdir(parents=True), elsewhere.write_text("F\t/outside/y\n"),
+                                        self.record.symlink_to(elsewhere)),
+                               f"refusing symlinked ownership state: {self.record}"),
+            "manifest schema": (lambda: (self.previous.parent.mkdir(parents=True), self.previous.write_text("F\t/outside/x\n"),
+                                         manifest_path(self.previous).write_text('{"schema": 2, "entries": {}}')),
+                                f"unrecognized ownership manifest: {manifest_path(self.previous)}"),
+            "unreadable": (lambda: (self.previous.parent.mkdir(parents=True), self.previous.write_text("F\t/outside/x\n")),
+                           f"{self.previous}: Permission denied (os error 13)"),
+        }
+        for name, (prepare, message) in cases.items():
+            outcomes = {}
+            for executor in EXECUTORS:
+                with self.subTest(name, executor=executor):
+                    if name == "unreadable" and os.geteuid() == 0:
+                        self.skipTest("root reads a directory whatever its mode")
+                    self.reset_home()
+                    prepare()
+                    before = (self.ownership_paths(), self.state_files())
+                    if name == "unreadable":
+                        self.previous.parent.chmod(0)
+                    try:
+                        plan = self.ownership_tasks(executor, "plan", 1)
+                        run = self.sync_with(executor, "links", status=1)
+                    finally:
+                        if name == "unreadable":
+                            self.previous.parent.chmod(0o755)
+                    self.assertEqual(plan, [{"name": "ownership", "state": "conflict", "detail": message}])
+                    self.assertEqual(run.stderr.splitlines()[-1:], [f"sync: {message}"])
+                    self.assertEqual(([path for path in self.ownership_paths() if path.suffix != ".lock"], self.state_files()),
+                                     ([path for path in before[0] if path.suffix != ".lock"], before[1]))
+                    outcomes[executor] = (plan, run.stdout, run.stderr.splitlines()[-1:])
+            if len(outcomes) == 2:
+                self.assertEqual(outcomes["xsh"], outcomes["python"])
+
+    def test_state_home_spelled_with_a_trailing_slash_or_dot_names_the_same_record(self):
+        for spelling in (f"{self.state}/", f"{self.root}/home/./.xdg-state", f"{self.root}/home//.xdg-state/."):
+            outcomes = {}
+            for executor in EXECUTORS:
+                with self.subTest(spelling, executor=executor):
+                    self.env["XDG_STATE_HOME"] = self.xsh_env["XDG_STATE_HOME"] = spelling
+                    self.reset_home()
+                    disputed = self.disagreeing("proof")
+                    outcomes[executor] = self.ownership_tasks(executor, "plan", 1)
+                    self.assertEqual(outcomes[executor], [{
+                        "name": "ownership", "state": "conflict",
+                        "detail": f"ownership records conflict: {self.previous} and {self.record} disagree on {disputed}; "
+                                  "reconcile them by hand or set DL_OWNED_FILE to one record"}])
+            self.assertEqual(outcomes["xsh"], outcomes["python"])
+
+    def test_record_bytes_that_are_not_utf8_fold_unchanged(self):
+        outcomes = {}
+        for executor in EXECUTORS:
+            with self.subTest(executor=executor):
+                self.reset_home()
+                self.previous.parent.mkdir(parents=True)
+                self.previous.write_bytes(b"F\t/outside/caf\xe9\nF\t/outside/cr\r\nF\t/outside/x\n")
+                self.record.parent.mkdir(parents=True)
+                self.record.write_bytes(b"F\t/outside/x\n")
+                self.assertEqual(self.ownership_tasks(executor, "plan", 0), [{
+                    "name": "ownership", "state": "apply", "detail": f"{self.previous} is not folded into {self.record}; run apply to migrate"}])
+                self.sync_with(executor, "uninstall", status=1)
+                self.assertFalse(self.previous.exists())
+                self.assertEqual(self.record.read_bytes(), b"F\t/outside/x\nF\t/outside/caf\xe9\nF\t/outside/cr\r\n")
+                outcomes[executor] = self.state_files()
+        self.assertEqual(outcomes["xsh"], outcomes["python"])
+
+    def test_a_fold_that_cannot_publish_keeps_everything_it_has_not_moved(self):
+        """A write the fold cannot make stops it before it removes what that write would have moved, in each executor's own fold."""
+        def manifest() -> Path:
+            self.previous.parent.mkdir(parents=True)
+            self.previous.write_text("F\t/outside/x\n")
+            manifest_path(self.previous).write_text(json.dumps({"schema": 1, "entries": {"/outside/x": {"kind": "F", "fingerprint": "x"}}}))
+            self.record.parent.mkdir(parents=True)
+            return self.record.parent
+
+        def journal() -> Path:
+            self.previous.parent.mkdir(parents=True)
+            self.previous.write_text("F\t/outside/x\n")
+            journal_path(self.previous).mkdir()
+            (journal_path(self.previous) / "a.json").write_text("pending-a\n")
+            journal_path(self.record).mkdir(parents=True)
+            return journal_path(self.record)
+
+        def record() -> Path:
+            self.previous.parent.mkdir(parents=True)
+            self.previous.write_text("F\t/outside/old\n")
+            self.record.parent.mkdir(parents=True)
+            self.record.write_text("F\t/outside/new\n")
+            return self.record.parent
+
+        for name, prepare in (("manifest", manifest), ("journal", journal), ("record", record)):
+            outcomes = {}
+            for executor in EXECUTORS:
+                with self.subTest(name, executor=executor):
+                    if os.geteuid() == 0:
+                        self.skipTest("root writes a directory whatever its mode")
+                    self.reset_home()
+                    blocked = prepare()
+                    for lease in (self.record, self.previous):
+                        Path(str(lease) + ".lock").touch()
+                    before = self.state_files()
+                    blocked.chmod(0o555)
+                    try:
+                        self.sync_with(executor, "links", status=1)
+                    finally:
+                        blocked.chmod(0o755)
+                    self.assertEqual(self.state_files(), before)
+                    self.sync_with(executor, "uninstall", status=1)
+                    self.assertFalse(self.previous.exists() or manifest_path(self.previous).exists() or journal_path(self.previous).exists())
+                    outcomes[executor] = self.state_files()
+            if len(outcomes) == 2:
+                self.assertEqual(outcomes["xsh"], outcomes["python"])
+
+    def test_both_executors_wait_for_the_lease_on_the_earlier_record(self):
+        for executor in EXECUTORS:
+            with self.subTest(executor=executor):
+                self.reset_home()
+                self.previous.parent.mkdir(parents=True)
+                self.previous.write_text("F\t/outside/old\n")
+                held = os.open(str(self.previous) + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+                try:
+                    fcntl.flock(held, fcntl.LOCK_EX)
+                    env = self.xsh_env if executor == "xsh" else self.env
+                    run = subprocess.Popen(["sh", str(self.root / "sync"), "uninstall"], env=env, text=True,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    try:
+                        self.assertTrue(self.lease_taken(Path(str(self.record) + ".lock"), run), "the run never took the record's lease")
+                        time.sleep(2)
+                        self.assertIsNone(run.poll())
+                        self.assertEqual(self.lines(self.previous), ["F\t/outside/old"])
+                        self.assertFalse(self.record.exists())
+                    finally:
+                        fcntl.flock(held, fcntl.LOCK_UN)
+                        out, err = run.communicate(timeout=120)
+                finally:
+                    os.close(held)
+                self.assertEqual(run.returncode, 1, out + err)
+                self.assertFalse(self.previous.exists())
+                self.assertEqual(self.lines(self.record), ["F\t/outside/old"])
+
+    def lease_taken(self, lease: Path, run: subprocess.Popen) -> bool:
+        """Whether `run` holds `lease` before it exits or a minute passes."""
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and run.poll() is None:
+            if lease.exists():
+                probe = os.open(lease, os.O_RDWR)
+                try:
+                    fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(probe, fcntl.LOCK_UN)
+                except BlockingIOError:
+                    return True
+                finally:
+                    os.close(probe)
+            time.sleep(0.1)
+        return False
 
 
 if __name__ == "__main__":

@@ -43,28 +43,37 @@ proc same_home() -> Result[Bool, Error] {
   Ok((link_target()?.resolve() ?? link_target()?.normalize()) == (home()?.resolve() ?? home()?.normalize()))
 }
 
+pure lexical(raw: Str) -> Path {
+  let root = if raw.starts_with("//") and !raw.starts_with("///") { "//" } else if raw.starts_with("/") { "/" } else { "" }
+  Path(root + [part for part in raw.split("/") if part != "" and part != "."].join(separator: "/"))
+}
+
 proc ownership_file() -> Result[Path, Error] {
   let custom = env.get_or("DL_OWNED_FILE", "")?
-  return Ok(Path(custom)) when custom != ""
+  return Ok(lexical(custom)) when custom != ""
   let state = env.get_or("XDG_STATE_HOME", "")?
-  Ok(fp"{if state == "" { fp"{home()?}/.local/state" } else { Path(state) }}/sync/dl-owned")
+  Ok(lexical(f"{if state == "" { f"{home()?}/.local/state" } else { state }}/sync/dl-owned"))
 }
 
 proc link_state() -> Result[Path, Error] {
   return ownership_file() when env.get_or("DL_OWNED_FILE", "")? != "" or same_home()?
-  Ok(fp"{link_target()?}/.local/state/sync/dl-owned")
+  Ok(lexical(f"{link_target()?}/.local/state/sync/dl-owned"))
+}
+
+proc previous_state() -> Result[Path, Error] {
+  Ok(lexical(f"{home()?}/.local/state/sync/dl-owned"))
 }
 
 proc settle_state() -> Result[Unit, Error] {
   return Ok() when env.get_or("DL_OWNED_FILE", "")? != ""
   let record = ownership_file()?
-  sync_ownership.settle(record, fp"{home()?}/.local/state/sync/dl-owned", fp"{record.parent().parent()}/make/dl-owned")
+  sync_ownership.settle(record, previous_state()?, fp"{record.parent().parent()}/make/dl-owned")
 }
 
 proc migration_lines() -> Result[List[sync_report.TaskLine], Error] {
   return Ok([]) when env.get_or("DL_OWNED_FILE", "")? != "" or !same_home()?
   let record = ownership_file()?
-  match sync_ownership.migration(record, fp"{home()?}/.local/state/sync/dl-owned", fp"{record.parent().parent()}/make/dl-owned") {
+  match sync_ownership.migration(record, previous_state()?, fp"{record.parent().parent()}/make/dl-owned") {
     Ok(found) => {
       if let detail = found { return Ok([sync_report.TaskLine(name: "ownership", state: "apply", detail: detail)]) }
       Ok([])

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+import errno
 import fcntl
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -212,9 +214,9 @@ class SettleTests(unittest.TestCase):
     def test_the_fold_holds_both_writer_leases(self):
         self.both()
         held = []
-        fold = ownership._fold
+        compare = ownership._compare
 
-        def probe(record: Path, previous: Path) -> None:
+        def probe(record: Path, previous: Path):
             for lock in (Path(str(record) + ".lock"), Path(str(previous) + ".lock")):
                 fd = os.open(lock, os.O_RDWR)
                 try:
@@ -223,21 +225,57 @@ class SettleTests(unittest.TestCase):
                     held.append(lock)
                 finally:
                     os.close(fd)
-            fold(record, previous)
+            return compare(record, previous)
 
-        with patch.object(ownership, "_fold", probe):
+        with patch.object(ownership, "_compare", probe):
             settle(self.env, self.home)
         self.assertEqual(held, [Path(str(self.record) + ".lock"), Path(str(self.previous) + ".lock")])
         self.assertFalse(self.previous.exists())
 
+    def spellings(self) -> dict[str, Path]:
+        """Other names this host gives `$HOME/.local/state` without a symlink: the macOS firmlink and a case variant."""
+        state = self.home / ".local/state"
+        state.mkdir(parents=True, exist_ok=True)
+        identity = (state.stat().st_dev, state.stat().st_ino)
+        found = {}
+        for name, path in (("firmlink", Path("/System/Volumes/Data" + str(state))), ("case", self.home / ".local/State")):
+            try:
+                if (path.stat().st_dev, path.stat().st_ino) == identity:
+                    found[name] = path
+            except OSError:
+                pass
+        return found
+
+    def settle_in_child(self, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        """Settle in a child process, so a fold that waits on its own lease fails this test instead of hanging the suite."""
+        code = "import json, sys; from pathlib import Path; import ownership; ownership.settle(json.loads(sys.argv[1]), Path(sys.argv[2]))"
+        return subprocess.run([sys.executable, "-c", code, json.dumps(env), str(self.home)], text=True, capture_output=True, timeout=60,
+                              env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent)})
+
     def test_one_directory_under_two_names_is_never_folded_into_itself(self):
-        self.family(self.previous, ["F\t/home/link"], {"/home/link": proof("l")})
+        self.family(self.previous, ["F\t/home/link"], {"/home/link": proof("l")}, {"a.json": b"pending\n"})
         (self.root / "alias").symlink_to(self.home / ".local/state")
         before = self.files()
-        for state in (None, self.home / ".local/state", self.root / "alias"):
+        names = {"unset": None, "explicit": self.home / ".local/state", "symlink": self.root / "alias", **self.spellings()}
+        for name, state in names.items():
             env = {"HOME": str(self.home)} | ({} if state is None else {"XDG_STATE_HOME": str(state)})
-            with self.subTest(state=state):
-                settle(env, self.home)
+            with self.subTest(name):
+                self.assertIsNone(migration(env, self.home))
+                settled = self.settle_in_child(env)
+                self.assertEqual(settled.returncode, 0, settled.stderr)
+                self.assertEqual(self.files(), before)
+        for name in ("firmlink", "case"):
+            with self.subTest(name):
+                if name not in names:
+                    self.skipTest(f"no {name} spelling of {self.home / '.local/state'} on this filesystem")
+
+    def test_the_fold_refuses_one_record_under_two_names_before_any_write(self):
+        self.family(self.previous, ["F\t/home/link"], {"/home/link": proof("l")}, {"a.json": b"pending\n"})
+        before = self.files()
+        for name, record in {"same": self.previous, **{name: path / "sync/dl-owned" for name, path in self.spellings().items()}}.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(ValueError, f"^refusing to fold {self.previous} into itself as {record}$"):
+                    ownership._fold(record, self.previous)
                 self.assertEqual(self.files(), before)
 
     def test_dl_owned_file_is_never_settled(self):
@@ -294,6 +332,102 @@ class SettleTests(unittest.TestCase):
         self.assertEqual((sorted(self.root.rglob("*")), self.files()), (state, before))
         settle(self.env, self.home)
         self.assertIsNone(migration(self.env, self.home))
+
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a directory whatever its mode")
+    def test_an_unreadable_earlier_state_directory_fails_closed(self):
+        self.family(self.previous, ["F\t/home/link"], {"/home/link": proof("l")})
+        self.previous.parent.chmod(0)
+        self.addCleanup(self.previous.parent.chmod, 0o755)
+        for operation in (migration, settle):
+            with self.assertRaises(OSError) as refused:
+                operation(self.env, self.home)
+            self.assertEqual((refused.exception.errno, refused.exception.filename), (errno.EACCES, str(self.previous)))
+            self.assertEqual(str(refused.exception), f"{self.previous}: Permission denied (os error 13)")
+        self.previous.parent.chmod(0o755)
+        self.assertEqual(self.previous.read_text(), "F\t/home/link\n")
+        self.assertFalse(self.record.exists())
+
+    def test_record_lines_fold_byte_for_byte(self):
+        self.previous.parent.mkdir(parents=True)
+        self.previous.write_bytes(b"F\t/home/caf\xe9\nF\t/home/cr\r\nF\t/home/x\n")
+        self.record.parent.mkdir(parents=True)
+        self.record.write_bytes(b"F\t/home/x\n")
+        settle(self.env, self.home)
+        self.assertEqual(self.record.read_bytes(), b"F\t/home/x\nF\t/home/caf\xe9\nF\t/home/cr\r\n")
+
+    def test_a_path_claimed_as_two_kinds_keeps_both_as_one_shared_record_would(self):
+        self.family(self.previous, ["D\t/home/x"], {"/home/x": {"kind": "D", "fingerprint": "d"}})
+        self.family(self.record, ["F\t/home/x"])
+        settle(self.env, self.home)
+        self.assertEqual(self.record.read_text(), "F\t/home/x\nD\t/home/x\n")
+        self.assertEqual(ownership.records(self.record), {("F", Path("/home/x")), ("D", Path("/home/x"))})
+        self.assertEqual(ownership.read_manifest(self.record), {"/home/x": {"kind": "D", "fingerprint": "d"}})
+
+    def test_a_pre_sync_record_is_never_adopted_over_one_that_appeared(self):
+        legacy = self.root / "state/make/dl-owned"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("F\t/home/legacy\n")
+        self.record.parent.mkdir(parents=True)
+        self.record.write_text("F\t/home/new\n")
+        with patch.object(ownership, "_adoptable", lambda record, legacy: True), self.assertRaises(FileExistsError):
+            settle(self.env, self.home)
+        self.assertEqual((self.record.read_text(), legacy.read_text()), ("F\t/home/new\n", "F\t/home/legacy\n"))
+
+    def test_a_failed_publish_closes_its_descriptor_removes_its_temporary_and_keeps_the_first_error(self):
+        target = self.root / "published"
+        for name, failing in (("fchmod", "fchmod"), ("replace", "replace")):
+            with self.subTest(name):
+                before = len(os.listdir("/dev/fd"))
+                with patch.object(os, failing, side_effect=OSError(f"{name} failed")), \
+                        patch.object(os, "unlink", side_effect=OSError("unlink failed")), \
+                        self.assertRaisesRegex(OSError, f"^{name} failed$"):
+                    ownership._publish(target, b"payload", 0o600)
+                self.assertEqual(len(os.listdir("/dev/fd")), before)
+                for leftover in self.root.glob(".sync-settle-*"):
+                    leftover.unlink()
+        ownership._publish(target, b"payload", 0o600)
+        self.assertEqual((target.read_bytes(), target.stat().st_mode & 0o777), (b"payload", 0o600))
+        self.assertEqual(list(self.root.glob(".sync-settle-*")), [])
+
+    def test_unsafe_or_unknown_state_is_refused_untouched(self):
+        legacy = self.root / "state/make/dl-owned"
+        cases = {
+            "legacy symlink": (lambda: (legacy.parent.mkdir(parents=True), (self.root / "elsewhere").write_text("F\t/home/x\n"),
+                                        legacy.symlink_to(self.root / "elsewhere")),
+                               ValueError, f"symlinked legacy ownership record: {legacy}"),
+            "previous directory": (lambda: self.previous.mkdir(parents=True), ValueError, f"invalid ownership state: {self.previous}"),
+            "record symlink": (lambda: (self.family(self.previous, ["F\t/home/x"]), self.record.parent.mkdir(parents=True),
+                                        (self.root / "elsewhere").write_text("F\t/home/y\n"), self.record.symlink_to(self.root / "elsewhere")),
+                               ValueError, f"refusing symlinked ownership state: {self.record}"),
+            "manifest schema": (lambda: (self.family(self.previous, ["F\t/home/x"]),
+                                         manifest_path(self.previous).write_text('{"schema": 2, "entries": {}}')),
+                                ValueError, f"unrecognized ownership manifest: {manifest_path(self.previous)}"),
+            "proof kind": (lambda: (self.family(self.previous, ["F\t/home/x"], {"/home/x": {"kind": "F", "fingerprint": "same"}}),
+                                    self.family(self.record, ["D\t/home/x"], {"/home/x": {"kind": "D", "fingerprint": "same"}})),
+                           RuntimeError, f"ownership records conflict: {self.previous} and {self.record} disagree on /home/x; "
+                                         "reconcile them by hand or set DL_OWNED_FILE to one record"),
+        }
+        for name, (prepare, error, message) in cases.items():
+            with self.subTest(name):
+                for path in sorted(self.root.rglob("*"), reverse=True):
+                    path.rmdir() if path.is_dir() and not path.is_symlink() else path.unlink()
+                prepare()
+                state = sorted(self.root.rglob("*"))
+                before = self.files()
+                for operation in (migration, settle):
+                    with self.assertRaises(error) as refused:
+                        operation(self.env, self.home)
+                    self.assertEqual(str(refused.exception), message)
+                    if operation is migration:
+                        self.assertEqual(sorted(self.root.rglob("*")), state)
+                    self.assertEqual(self.files(), before)
+
+    def test_extra_manifest_keys_are_read_and_not_carried_into_the_fold(self):
+        self.family(self.previous, ["F\t/home/x"])
+        manifest_path(self.previous).write_text(json.dumps({"schema": 1, "entries": {"/home/x": proof("x")}, "note": "kept by hand"}))
+        settle(self.env, self.home)
+        self.assertEqual(json.loads(manifest_path(self.record).read_text()), {"schema": 1, "entries": {"/home/x": proof("x")}})
 
 
 if __name__ == "__main__":

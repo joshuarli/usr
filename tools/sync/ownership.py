@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import fcntl
 from collections.abc import Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import json
 import os
 from pathlib import Path
@@ -162,11 +162,10 @@ def settle(env: Mapping[str, str], home: Path) -> None:
         return
     with ownership_lock(record):
         if folding:
-            with ownership_lock(previous):
-                _fold(record, previous)
+            _fold(record, previous)
         if _adoptable(record, legacy):
-            _refuse_symlinked_legacy(legacy)
-            os.rename(legacy, record)
+            os.link(legacy, record)
+            legacy.unlink()
 
 
 def migration(env: Mapping[str, str], home: Path) -> str | None:
@@ -181,7 +180,6 @@ def migration(env: Mapping[str, str], home: Path) -> str | None:
         _compare(record, previous)
         return f"{previous} is not folded into {record}; run apply to migrate"
     if _adoptable(record, legacy):
-        _refuse_symlinked_legacy(legacy)
         return f"{legacy} is not adopted as {record}; run apply to migrate"
     return None
 
@@ -191,67 +189,106 @@ def _locations(env: Mapping[str, str], home: Path) -> tuple[Path, Path, Path]:
     return record, home / ".local/state" / RECORD, record.parent.parent / "make/dl-owned"
 
 
+class StateAccessError(OSError):
+    """Ownership state that exists but cannot be inspected; it reads as the XSH executor reports the same failure."""
+
+    def __str__(self) -> str:
+        return f"{self.filename}: {self.strerror} (os error {self.errno})"
+
+
+def _kind(path: Path) -> str:
+    """The entry at `path` without following it; only a missing entry or parent is absent, any other failure is raised."""
+    try:
+        mode = os.lstat(path).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return "missing"
+    except OSError as error:
+        raise StateAccessError(error.errno, os.strerror(error.errno or 0), str(path)) from error
+    return "symlink" if stat.S_ISLNK(mode) else "dir" if stat.S_ISDIR(mode) else "file" if stat.S_ISREG(mode) else "other"
+
+
+def _same_directory(first: Path, second: Path) -> bool:
+    """Whether two names reach one directory, by device and inode, so a firmlink, a case variant or a bind mount is one directory."""
+    identities = []
+    for path in (first, second):
+        try:
+            found = os.stat(path)
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError as error:
+            raise StateAccessError(error.errno, os.strerror(error.errno or 0), str(path)) from error
+        identities.append((found.st_dev, found.st_ino))
+    return identities[0] == identities[1]
+
+
 def _folding(record: Path, previous: Path) -> bool:
-    return _present(previous) and previous.parent.resolve() != record.parent.resolve()
-
-
-def _refuse_symlinked_legacy(legacy: Path) -> None:
-    if legacy.is_symlink():
-        raise ValueError(f"symlinked legacy ownership record: {legacy}")
+    return _present(previous) and not _same_directory(previous.parent, record.parent)
 
 
 def _present(ownership: Path) -> bool:
-    return any(os.path.lexists(path) for path in (ownership, manifest_path(ownership), journal_path(ownership)))
+    return any(_kind(path) != "missing" for path in (ownership, manifest_path(ownership), journal_path(ownership)))
 
 
 def _adoptable(record: Path, legacy: Path) -> bool:
-    return not os.path.lexists(record) and legacy.is_file()
+    """Whether a pre-sync record waits to be adopted because no record exists; a symlinked one is refused."""
+    if _kind(record) != "missing":
+        return False
+    found = _kind(legacy)
+    if found == "symlink":
+        raise ValueError(f"symlinked legacy ownership record: {legacy}")
+    return found == "file"
 
 
 def _fold(record: Path, previous: Path) -> None:
-    """Merge `previous`'s records, proofs and pending links into `record`, then remove them; the caller holds both leases.
+    """Merge `previous`'s records, proofs and pending links into `record` holding `previous`'s lease, then remove them; the caller holds `record`'s.
 
+    One record under two names is refused before its lease is taken, since folding a record into itself would delete it.
     Each part is published to `record` before its source is removed, so a run killed between any two writes leaves
     a state the next run folds again to the same result. Proofs or pending links that disagree for one path are
     refused before any write.
     """
-    old_proofs, proofs, old_pending, pending = _compare(record, previous)
-    if manifest_path(previous).exists():
-        merged = proofs | old_proofs
-        if merged != proofs or not manifest_path(record).exists():
-            payload = json.dumps({"schema": 1, "entries": merged}, sort_keys=True) + "\n"
-            _publish(manifest_path(record), payload.encode(), 0o600)
-        manifest_path(previous).unlink()
-    if journal_path(previous).exists():
-        if old_pending:
-            journal_path(record).mkdir(mode=0o700, exist_ok=True)
-        for name, payload in old_pending.items():
-            if name not in pending:
-                _publish(journal_path(record) / name, payload, 0o600)
-            (journal_path(previous) / name).unlink()
-        journal_path(previous).rmdir()
-    if previous.exists():
-        lines = _lines(record)
-        known = set(lines)
-        added = []
-        for line in _lines(previous):
-            if line not in known:
-                known.add(line)
-                added.append(line)
-        if added or not record.exists():
-            mode = stat.S_IMODE((record if record.exists() else previous).stat().st_mode)
-            _publish(record, b"".join(line + b"\n" for line in lines + added), mode)
-        previous.unlink()
+    if _same_directory(record.parent, previous.parent):
+        raise ValueError(f"refusing to fold {previous} into itself as {record}")
+    with ownership_lock(previous):
+        old_proofs, proofs, old_pending, pending = _compare(record, previous)
+        if _kind(manifest_path(previous)) == "file":
+            merged = proofs | old_proofs
+            if merged != proofs or _kind(manifest_path(record)) == "missing":
+                payload = json.dumps({"schema": 1, "entries": merged}, sort_keys=True) + "\n"
+                _publish(manifest_path(record), payload.encode(), 0o600)
+            manifest_path(previous).unlink()
+        if _kind(journal_path(previous)) == "dir":
+            if old_pending and _kind(journal_path(record)) == "missing":
+                journal_path(record).mkdir(mode=0o700)
+            for name, payload in old_pending.items():
+                if name not in pending:
+                    _publish(journal_path(record) / name, payload, 0o600)
+                (journal_path(previous) / name).unlink()
+            journal_path(previous).rmdir()
+        if _kind(previous) == "file":
+            lines = _lines(record)
+            known = set(lines)
+            added = []
+            for line in _lines(previous):
+                if line not in known:
+                    known.add(line)
+                    added.append(line)
+            kept = _kind(record) == "file"
+            if added or not kept:
+                mode = stat.S_IMODE((record if kept else previous).stat().st_mode)
+                _publish(record, b"".join(line + b"\n" for line in lines + added), mode)
+            previous.unlink()
 
 
 def _compare(record: Path, previous: Path) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]], dict[str, bytes], dict[str, bytes]]:
     """Both records' proofs and pending links, refusing symlinked or misshapen state and any that disagree."""
-    for source, dest, directory in ((previous, record, False), (manifest_path(previous), manifest_path(record), False),
-                                    (journal_path(previous), journal_path(record), True)):
-        for path in (source, dest):
-            if path.is_symlink():
+    for paths, wanted in (((previous, record), "file"), ((manifest_path(previous), manifest_path(record)), "file"),
+                          ((journal_path(previous), journal_path(record)), "dir")):
+        for path in paths:
+            found = _kind(path)
+            if found == "symlink":
                 raise ValueError(f"refusing symlinked ownership state: {path}")
-            if path.exists() and not (path.is_dir() if directory else path.is_file()):
+            if found not in ("missing", wanted):
                 raise ValueError(f"invalid ownership state: {path}")
     old_proofs, proofs = read_manifest(previous), read_manifest(record)
     old_pending, pending = _pending(journal_path(previous)), _pending(journal_path(record))
@@ -264,33 +301,34 @@ def _compare(record: Path, previous: Path) -> tuple[dict[str, dict[str, str]], d
 
 
 def _pending(directory: Path) -> dict[str, bytes]:
-    if not directory.exists():
+    if _kind(directory) != "dir":
         return {}
     entries = {}
     for entry in sorted(directory.iterdir()):
-        if entry.is_symlink() or not entry.is_file():
+        if _kind(entry) != "file":
             raise ValueError(f"invalid ownership state: {entry}")
         entries[entry.name] = entry.read_bytes()
     return entries
 
 
 def _lines(path: Path) -> list[bytes]:
-    return [line for line in path.read_bytes().split(b"\n") if line] if path.exists() else []
+    return [line for line in path.read_bytes().split(b"\n") if line] if _kind(path) == "file" else []
 
 
 def _publish(path: Path, payload: bytes, mode: int) -> None:
     """Replace `path` durably: a synced temporary sibling, an atomic rename, then a synced directory."""
     fd, temporary = tempfile.mkstemp(prefix=".sync-settle-", dir=path.parent)
     try:
-        os.fchmod(fd, mode)
         with os.fdopen(fd, "wb") as stream:
+            os.fchmod(stream.fileno(), mode)
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
     finally:
         if os.path.lexists(temporary):
-            os.unlink(temporary)
+            with suppress(OSError):
+                os.unlink(temporary)
     directory = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
     try:
         os.fsync(directory)

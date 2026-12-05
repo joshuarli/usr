@@ -2,6 +2,7 @@
 from pathlib import Path
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -254,6 +255,25 @@ class MainTests(unittest.TestCase):
                 patch.object(main, "graph", side_effect=AssertionError("constructed install graph")):
             with self.assertRaisesRegex(main.GraphError, "disabled in harnesses.json: cmd"):
                 main.main(["tools", "cmd"])
+
+    def test_an_unmigrated_ownership_record_alone_fails_doctor_but_not_plan(self):
+        home = self.ctx.home
+        ctx = main.Context(self.ctx.root, home, "darwin", "desktop", {"HOME": str(home), "XDG_STATE_HOME": str(self.ctx.root / "state")})
+        previous = home / ".local/state/sync/dl-owned"
+        passing = subprocess.CompletedProcess([], 0, "", "")
+        statuses = {}
+        with patch.object(main, "context", return_value=ctx), patch.object(main, "tool_list", return_value=[]), \
+                patch.object(main, "default_goals", return_value=[]), patch.object(main, "desktop_warnings", return_value=[]), \
+                patch.object(main, "command", return_value=passing), patch("auth.login_lines", return_value=[]), \
+                patch("sys.stdout", io.StringIO()):
+            for unmigrated in (False, True):
+                if unmigrated:
+                    previous.parent.mkdir(parents=True)
+                    previous.write_text("F\t/x\n")
+                statuses[unmigrated] = (main.main(["plan"]), main.main(["doctor"]))
+        self.assertEqual(statuses, {False: (0, 0), True: (0, 1)})
+        self.assertEqual(previous.read_text(), "F\t/x\n")
+        self.assertFalse((self.ctx.root / "state").exists())
 
     def test_alternate_target_links_never_touch_home(self):
         target = self.ctx.root / "fixture-home"
