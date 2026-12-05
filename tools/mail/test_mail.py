@@ -434,12 +434,13 @@ int main(void) {
     def test_mcp_rejects_arguments_outside_the_advertised_schema(self):
         proc = subprocess.Popen([str(MAIL), 'mcp'], env={**self.env, 'AGENT_MAIL_SESSION': 'recipient'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
         assert proc.stdin is not None and proc.stdout is not None
+        stdin, stdout = proc.stdin, proc.stdout
         self.addCleanup(lambda: proc.poll() is None and proc.kill())
         def call(number, name, arguments):
-            proc.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': number, 'method': 'tools/call', 'params': {'name': name, 'arguments': arguments}}) + '\n')
-            proc.stdin.flush()
+            stdin.write(json.dumps({'jsonrpc': '2.0', 'id': number, 'method': 'tools/call', 'params': {'name': name, 'arguments': arguments}}) + '\n')
+            stdin.flush()
             while True:
-                message = json.loads(proc.stdout.readline())
+                message = json.loads(stdout.readline())
                 if message.get('id') == number:
                     return message
         proc.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': 0, 'method': 'initialize', 'params': {}}) + '\n')

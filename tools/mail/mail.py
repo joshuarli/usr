@@ -517,21 +517,22 @@ class MailParser(argparse.ArgumentParser):
         return result
 
 
-def tool_arguments(tool, arguments):
+def tool_arguments(tool: str, arguments: object) -> dict[str, object]:
     """Exactly the advertised inputSchema: known names, required fields present, JSON types matched."""
     fields = TOOLS[tool]
     if not isinstance(arguments, dict):
         raise ValueError('arguments must be an object')
-    unknown = sorted(set(arguments) - set(fields))
+    checked = {str(name): value for name, value in arguments.items()}
+    unknown = sorted(set(checked) - set(fields))
     if unknown:
         raise ValueError('unknown argument: ' + ', '.join(unknown))
-    missing = sorted(name for name in fields if name != 'ack' and name not in arguments)
+    missing = sorted(name for name in fields if name != 'ack' and name not in checked)
     if missing:
         raise ValueError('missing argument: ' + ', '.join(missing))
-    for name, value in arguments.items():
+    for name, value in checked.items():
         if not isinstance(value, {'string': str, 'boolean': bool}[fields[name]]):
             raise ValueError(f'{name} must be a {fields[name]}')
-    return arguments
+    return checked
 
 
 def mcp(client):
