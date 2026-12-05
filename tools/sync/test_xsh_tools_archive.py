@@ -19,6 +19,7 @@ from typing import Any
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
+import test_ffmpeg_runtime as runtime  # noqa: E402
 import test_xsh_tools_release as release  # noqa: E402
 
 SHA = "a" * 40
@@ -26,6 +27,8 @@ OTHER = "b" * 40
 SSH_COMMANDS = ["ssh", "ssh-keygen", "ssh-agent", "ssh-add", "sftp", "scp"]
 OXISH_COMMANDS = ["oxish-server", "oxish-session"]
 BUILD = "laputa-systems/ssh-build"
+FFMPEG = "laputa-systems/ffmpeg-build"
+R1, R2, R3 = (f"release-{digit * 40}" for digit in "123")
 
 
 def digest(body: bytes) -> str:
@@ -85,8 +88,9 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
     """`sync tools` for archive-bundle tools, compared with the Python executor over a served fixture."""
 
     def normalize(self, text: str) -> str:
-        text = re.sub(r"(/releases/\.)(?:(?:ssh|oxish|bctl)\.\w+|tmp\w+)", r"\1<stage>", text)
+        text = re.sub(r"(/releases/\.)(?:(?:ssh|oxish|bctl|ffmpeg)\.\w+|tmp\w+)", r"\1<stage>", text)
         text = re.sub(r"(/\.local/bin/)\.([\w-]+)\.\w{6,}(?:\.tmp)?", r"\1.\2.<stage>", text)
+        text = re.sub(r"(\.tar\.xz: )tmp\w+(: )", r"\1<archive>\2", text)
         return re.sub(r"-D \S+", "-D <tmp>", text)
 
     def snapshot(self) -> dict[str, tuple[Any, ...]]:
@@ -805,6 +809,238 @@ esac
         self.assertEqual((elsewhere / "Image").read_text(), "image")
         self.assertEqual(self.states(steps[0]), ["applied"])
         self.assertNotIn(".local/share/ctrs/guest/Image", steps[0]["home"])
+
+
+    def ffmpeg_release(self, tag: str = R1, *, configure=None, tags: list[tuple[str, str]] | None = None, feed: bool = True, body: bytes | None = None,
+                       sums_digest: str = "", sums: bool = True, status: int = 0, version: str = "9.0.2", listed: bool = True, manifest: bytes | None = None,
+                       etag: str = '"one"') -> runtime.Spec:
+        """Serve an ffmpeg-build runtime release: feed, archive, SHA256SUMS and release manifest; `configure` edits the archive spec first."""
+        spec = runtime.Spec(self.platform, tag, version)
+        for name in spec.programs:
+            spec.programs[name] = f"#!/bin/sh\nprintf '{name} %s\\n' \"$*\" >> '{self.commands}'\nexit 0\n".encode()
+        if configure:
+            configure(spec)
+        base = f"https://github.com/{FFMPEG}/releases/download/{tag}"
+        if feed:
+            self.feed(FFMPEG, tags or [(tag, "2026-01-02T00:00:00Z")])
+        packed = body if body is not None else spec.build()
+        location = f"{base}/{spec.asset.replace('+', '%2B')}"
+        if status:
+            self.refuse(location, status)
+        else:
+            self.put(location, packed, etag=etag)
+        document = manifest if manifest is not None else json.dumps(spec.release_manifest).encode()
+        self.put(f"{base}/{spec.manifest_name()}", document)
+        if sums:
+            lines = {spec.manifest_name(): digest(document)}
+            if listed:
+                lines[spec.asset] = sums_digest or digest(packed)
+            self.sums(base, lines)
+        return spec
+
+    def ffmpeg_files(self, tag: str = R1) -> Path:
+        return self.root / "home/.local/share/ffmpeg/releases" / f"{tag}-{self.triple}-runtime"
+
+    def test_ffmpeg_installs_repeats_and_replaces_like_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.ffmpeg_installs_repeats_and_replaces_like_python_on(platform)
+
+    def ffmpeg_installs_repeats_and_replaces_like_python_on(self, platform: str):
+        self.use(platform)
+        home = self.root / "home"
+
+        def fresh():
+            self.ffmpeg_release()
+
+        def newer():
+            self.ffmpeg_release(R2, tags=[(R2, "2026-02-02T00:00:00Z"), (R1, "2026-01-02T00:00:00Z")])
+
+        def damaged():
+            library = self.ffmpeg_files(R2) / ("lib/libavcodec.63.1.102.dylib" if platform == "darwin" else "lib/libavcodec.so.63.1.102")
+            library.write_bytes(library.read_bytes() + b"x")
+
+        def forgotten():
+            (home / ".local/state/dl/ffmpeg").unlink()
+            (home / ".local/bin/ffprobe").unlink()
+
+        steps = self.compare(["ffmpeg"], [(fresh, 0), (lambda: None, 0), (newer, 0), (damaged, 0), (forgotten, 0)])
+        self.assertEqual(self.states(steps[0]), ["applied"])
+        self.assertEqual(steps[1]["stdout"], [f"· ffmpeg is current ({R1})"])
+        self.assertIn(f".local/share/ffmpeg/releases/{R1}-{self.triple}-runtime/bin/ffprobe", steps[0]["home"])
+        self.assertEqual(self.states(steps[2]), ["applied"])
+        self.assertEqual(sorted(path.name for path in (home / ".local/share/ffmpeg/releases").iterdir()), [f"{R2}-{self.triple}-runtime"])
+
+
+    def test_ffmpeg_runtime_problems_and_refusals_match_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.ffmpeg_runtime_problems_and_refusals_match_python_on(platform)
+
+    def ffmpeg_runtime_problems_and_refusals_match_python_on(self, platform: str):
+        self.use(platform)
+        triple = self.triple
+        asset = f"ffmpeg-runtime-9.0.2-{triple}.tar.xz"
+        refusals = {
+            "bad digest": (lambda: self.ffmpeg_release(sums_digest="1" * 64), f"{asset} checksum mismatch"),
+            "download": (lambda: self.ffmpeg_release(status=500), f"{asset} download failed"),
+            "wrong release manifest": (lambda: self.ffmpeg_release(configure=lambda s: s.release_manifest.update(source_revision="f" * 40)), "does not describe"),
+            "producer commit": (lambda: self.ffmpeg_release(configure=lambda s: s.manifest_overrides.update(producer={"commit": "f" * 40})), "producer.commit is 'ffffffffffffffffffffffffffffffffffffffff'"),
+            "archive name": (lambda: self.ffmpeg_release(configure=lambda s: s.manifest_overrides.update(release={"archive": "other"})), "release.archive is 'other'"),
+            "ffmpeg version": (lambda: self.ffmpeg_release(configure=lambda s: s.manifest_overrides.update(sources={"ffmpeg": {"version": "9.0.1"}})), "sources.ffmpeg.version is '9.0.1'"),
+            "ffmpeg sources missing": (lambda: self.ffmpeg_release(configure=lambda s: s.manifest_overrides.update(sources={"ffmpeg": 3})), "sources.ffmpeg.version is None"),
+            "target": (lambda: self.ffmpeg_release(configure=lambda s: s.manifest_overrides.update(target="other")), "target is 'other'"),
+            "profile": (lambda: self.ffmpeg_release(configure=lambda s: s.manifest_overrides.update(profile="full")), "profile is 'full'"),
+            "missing library": (lambda: self.ffmpeg_release(configure=lambda s: s.omit.add("libswscale")), "libswscale"),
+            "wrong identity": (lambda: self.ffmpeg_release(configure=lambda s: s.identity.update(libavutil="libavutil.so.99" if platform == "linux" else "@rpath/libavutil.99.dylib")),
+                               "libavutil"),
+            "wrong sha": (lambda: self.ffmpeg_release(configure=lambda s: s.manifest_sha.update(libavcodec="0" * 64)), "libavcodec: sha256 does not match the manifest"),
+            "changed library": (lambda: self.ffmpeg_release(configure=lambda s: s.corrupt_after_manifest.add("libavformat")), "libavformat: sha256 does not match the manifest"),
+            "missing program": (lambda: self.ffmpeg_release(configure=lambda s: s.programs.pop("ffprobe")), "bin/ffprobe is missing or not a regular file"),
+            "program fails": (lambda: self.ffmpeg_release(configure=lambda s: s.programs.update(ffmpeg=b"#!/bin/sh\necho 'libva.so.2: not found' >&2\nexit 3\n")), "ffmpeg does not run"),
+            "silent failure": (lambda: self.ffmpeg_release(configure=lambda s: s.programs.update(ffprobe=b"#!/bin/sh\nexit 4\n")), "ffprobe does not run: exit status 4"),
+            "bundled libva": (lambda: self.ffmpeg_release(configure=lambda s: setattr(s, "bundled", ("libva",))),
+                              "libraries must be exactly" if platform == "darwin" else "libva"),
+            "unsafe link": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("lib/evil", "link", "../bin/ffmpeg"))), "not a sibling filename"),
+            "absolute link": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("lib/evil", "link", "/etc/passwd"))), "unsafe archive link target: '/etc/passwd'"),
+            "escaping link": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("lib/evil", "link", "../../../../x"))), "archive link escapes the root: '../../../../x'"),
+            "dangling link": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("lib/evil", "link", "gone"))), "symlink 'ffmpeg-runtime-9.0.2-%s/lib/evil' is dangling" % triple),
+            "link cycle": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.extend([("lib/a", "link", "b"), ("lib/b", "link", "a")])), "is cyclic"),
+            "link outside lib": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("bin/evil", "link", "ffmpeg"))), "is not directly in lib/"),
+            "hard link": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("lib/hard", "hardlink", "bin/ffmpeg"))), "is neither a file, a directory, nor a symlink"),
+            "fifo": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("lib/pipe", "fifo", None))), "unsupported member type"),
+            "traversal": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("../escape", "raw", b"x"))), "unsafe archive member path: '../escape'"),
+            "absolute member": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("/abs/escape", "raw", b"x"))), "unsafe archive member path: '/abs/escape'"),
+            "outside top": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("other/x", "raw", b"x"))), "is outside ffmpeg-runtime-9.0.2-%s/" % triple),
+            "duplicate": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("bin/ffmpeg", "file", b"again"))), "duplicate member"),
+            "below a file": (lambda: self.ffmpeg_release(configure=lambda s: s.extra.append(("bin/ffmpeg/inner", "file", b"x"))), "lies below non-directory"),
+        }
+        for name, (prepare, fragment) in refusals.items():
+            with self.subTest(refusal=name):
+                refused = self.compare(["ffmpeg"], [(prepare, 1)])
+                self.assertEqual(self.states(refused[0]), ["failed"], name)
+                self.assertIn(fragment, self.details(refused[0])[0], name)
+                self.assertNotIn(".local/bin/ffmpeg", refused[0]["home"], name)
+
+
+    def test_ffmpeg_layout_conflicts_pins_and_pruning_match_python(self):
+        self.use("linux")
+        home = self.root / "home"
+        ffmpeg = home / ".local/share/ffmpeg"
+        bin_dir = home / ".local/bin"
+        triple = self.triple
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+
+        def seed(prepare):
+            def seeded():
+                self.ffmpeg_release()
+                bin_dir.mkdir(parents=True, exist_ok=True)
+                prepare()
+            return seeded
+
+        def file_at(path: Path, text: str = "x"):
+            def made():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            return made
+
+        def link_at(path: Path, target: Path):
+            def made():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.symlink_to(target)
+            return made
+
+        def directory_at(path: Path):
+            return lambda: path.mkdir(parents=True)
+
+        unmanaged = "is not a dl-managed symlink"
+        refused = {
+            "launcher file": (file_at(bin_dir / "ffmpeg"), unmanaged),
+            "launcher elsewhere": (link_at(bin_dir / "ffprobe", elsewhere), unmanaged),
+            "launcher through a missing current": (link_at(bin_dir / "ffmpeg", ffmpeg / "current/bin/other"), unmanaged),
+            "releases file": (file_at(ffmpeg / "releases"), f"{ffmpeg}/releases is not a directory"),
+            "releases link": (link_at(ffmpeg / "releases", elsewhere), f"{ffmpeg}/releases is not a directory"),
+            "current directory": (directory_at(ffmpeg / "current"), f"{ffmpeg}/current is not a dl-managed symlink"),
+            "current file": (file_at(ffmpeg / "current"), f"{ffmpeg}/current is not a dl-managed symlink"),
+            "release is a file": (file_at(self.ffmpeg_files()), "is not a release directory"),
+            "release is a link": (link_at(self.ffmpeg_files(), elsewhere), "is not a release directory"),
+            "pin names no release": (file_at(ffmpeg / "pins/player", "nonsense\n"), "pins/player does not name a release"),
+        }
+        for name, (prepare, fragment) in refused.items():
+            with self.subTest(refusal=name):
+                result = self.compare(["ffmpeg"], [(seed(prepare), 1)])
+                self.expect_failure(result[0], fragment)
+
+        def retired():
+            for name in (f"20241231-{triple}", f"20250101-r2-{triple}", f"{R3}-{triple}", f"{R3}-{triple}-runtime", ".ffmpeg.stale"):
+                (ffmpeg / "releases" / name).mkdir(parents=True)
+                (ffmpeg / "releases" / name / "file").write_text(name)
+            for name in ("kept-dir", "20241231-other-triple", f"{R3}-{triple}-runtime-extra"):
+                (ffmpeg / "releases" / name).mkdir(parents=True)
+            (ffmpeg / "releases/loose-file").write_text("x")
+            (ffmpeg / "releases/20241231-link").symlink_to(elsewhere)
+
+        def pinned():
+            file_at(ffmpeg / "pins/player", f"{R3}\n20250101\n")()
+            file_at(ffmpeg / "pins/empty", "")()
+            (ffmpeg / "pins/folder").mkdir()
+            retired()
+
+        def old_current():
+            old = ffmpeg / "releases" / f"20241231-{triple}"
+            (old / "bin").mkdir(parents=True)
+            (old / "bin/ffmpeg").write_text("old")
+            (ffmpeg / "current").symlink_to(old)
+            (bin_dir / "ffmpeg").symlink_to(ffmpeg / "current/bin/ffmpeg")
+            (bin_dir / "ffprobe").symlink_to(ffmpeg / "current/bin/ffprobe")
+
+        accepted = {
+            "retired and foreign releases": retired,
+            "pins keep their releases": pinned,
+            "migrating from a static release": old_current,
+            "dangling current": link_at(ffmpeg / "current", ffmpeg / "releases/vanished"),
+            "launchers into a release": link_at(bin_dir / "ffmpeg", ffmpeg / "releases" / f"{R2}-{triple}-runtime/bin/ffmpeg"),
+            "unrelated state": file_at(home / ".local/state/dl/ffmpeg", "stale"),
+        }
+        for name, prepare in accepted.items():
+            with self.subTest(accepted=name):
+                result = self.compare(["ffmpeg"], [(seed(prepare), 0)])
+                self.assertEqual(self.states(result[0]), ["applied"], name)
+        kept = self.compare(["ffmpeg"], [(seed(pinned), 0)])[0]["home"]
+        self.assertIn(f".local/share/ffmpeg/releases/{R3}-{triple}-runtime/file", kept)
+        self.assertIn(".local/share/ffmpeg/releases/kept-dir", kept)
+        self.assertNotIn(f".local/share/ffmpeg/releases/{R3}-{triple}", kept)
+        self.assertNotIn(f".local/share/ffmpeg/releases/20241231-{triple}", kept)
+        self.assertNotIn(".local/share/ffmpeg/releases/.ffmpeg.stale", kept)
+
+    def test_ffmpeg_without_a_usable_release_keeps_the_install_like_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.use(platform)
+                def unlisted():
+                    self.ffmpeg_release(R2, listed=False, tags=[(R2, "2026-02-02T00:00:00Z"), (R1, "2026-01-02T00:00:00Z")])
+
+                cases = {
+                    "no feed": lambda: (self.fixtures.pop(f"https://github.com/{FFMPEG}/releases.atom", None), self.publish()),
+                    "empty feed": lambda: self.feed(FFMPEG, []),
+                    "no checksums": lambda: self.ffmpeg_release(R2, sums=False, tags=[(R2, "2026-02-02T00:00:00Z")]),
+                    "unlisted newest": unlisted,
+                }
+                for name, prepare in cases.items():
+                    with self.subTest(case=name):
+                        steps = self.compare(["ffmpeg"], [(lambda: self.ffmpeg_release(), 0), (prepare, 0)])
+                        self.assertEqual(steps[1]["home"], steps[0]["home"], name)
+                        fresh = self.compare(["ffmpeg"], [(prepare, 1)])
+                        self.assertNotIn(".local/bin/ffmpeg", fresh[0]["home"], name)
+
+    def test_ffmpeg_darwin_signatures_are_checked_like_python(self):
+        self.use("darwin")
+        steps = self.compare(["ffmpeg"], [(lambda: (self.ffmpeg_release(), self.signing.write_text("1")), 1)])
+        self.assertIn("code signature check failed for", self.details(steps[0])[0])
+        self.signing.unlink()
+        steps = self.compare(["ffmpeg"], [(lambda: self.ffmpeg_release(), 0)])
+        self.assertTrue(any(line.startswith("codesign --verify --strict") for line in steps[0]["commands"]))
 
 
 def load_tests(loader, standard_tests, pattern):

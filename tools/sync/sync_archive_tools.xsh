@@ -8,6 +8,7 @@ use sync_release
 use sync_release_tools
 
 const MAX_BODY = 4294967296
+const MAX_TEXT = 16777216
 const SSH_COMMANDS = ["ssh", "ssh-keygen", "ssh-agent", "ssh-add", "sftp", "scp"]
 const OXISH_COMMANDS = ["oxish-server", "oxish-session"]
 const BCTL_COMMANDS = ["bctl"]
@@ -16,9 +17,15 @@ const BUILD_REPOSITORY = "laputa-systems/ssh-build"
 const BUILD_RELEASE_CANDIDATES = 5
 const CTRS_REPOSITORY = "joshuarli/ctrs"
 const CTRS_GUEST_FILES = ["Image", "initramfs.cpio", "data.img"]
+const FFMPEG_REPOSITORY = "laputa-systems/ffmpeg-build"
+const FFMPEG_COMMANDS = ["ffmpeg", "ffprobe"]
+const FFMPEG_LIBRARIES = ["libavcodec", "libavdevice", "libavfilter", "libavformat", "libavutil", "libswresample", "libswscale"]
+const FFMPEG_BUNDLED = ["libva", "libva-drm"]
+const FFMPEG_MANIFEST = "share/ffmpeg-build/manifest.json"
+const MAX_EXTRACTED_BYTES = 1073741824
 
 ## The tools this module installs.
-export const TOOLS = ["ssh", "oxish", "bctl", "ctrs"]
+export const TOOLS = ["ssh", "oxish", "bctl", "ctrs", "ffmpeg"]
 
 ## Whether this module installs a tool.
 export pure supported(platform: Str, tool: Str) -> Bool {
@@ -27,8 +34,13 @@ export pure supported(platform: Str, tool: Str) -> Bool {
 
 type Own = {ok: Bool, claims: List[sync_ownership.Owned]}
 type Release = {tag: Str, asset: Str, version: Str, base: Str, sums: Str}
-type Ran = {code: Int, stdout: Str}
+type Ran = {code: Int, stdout: Str, stderr: Str}
 type Asset = {archive: Str, sha256: Str}
+type Member = {name: Str, kind: Str, size: Int, link: Str}
+
+error RuntimeArchiveError = Invalid
+
+error FfmpegUnavailable = Missing
 type Needed = {name: Str, asset: Asset}
 type Spec = {tool: Str, home: Path, commands: List[Str], state_name: Str, in_bin: Bool, asset: Str, url: Str, sums_url: Str, release_dir: Path,
              ok_message: Str, install_message: Str, release: Release, product: Str, triple: Str, image_zip: Str, image: Str, top: Str}
@@ -83,14 +95,14 @@ proc run_program(site: sync_locked.Site, argv: List[Str], capture: Bool) -> Resu
   }
   if !capture {
     let status = process.run(process.command_argv(program.display(), argv, env: {PATH: search}))?
-    return Ok(Ran(code: exit_code(status)?, stdout: ""))
+    return Ok(Ran(code: exit_code(status)?, stdout: "", stderr: ""))
   }
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let out = fp"{scratch.host_path()?}/stdout"
   let err = fp"{scratch.host_path()?}/stderr"
   let status = process.run(process.command_argv(program.display(), argv, env: {PATH: search}, stdout: out, stderr: err))?
-  Ok(Ran(code: exit_code(status)?, stdout: out.read_text() ?? ""))
+  Ok(Ran(code: exit_code(status)?, stdout: out.read_text() ?? "", stderr: err.read_text() ?? ""))
 }
 
 proc home_of(site: sync_locked.Site, variable: Str, name: Str) -> Result[Path, Error] {
@@ -841,6 +853,770 @@ export proc absent_ctrs_parts(site: sync_locked.Site) -> Result[List[Str], Error
   Ok(absent)
 }
 
+proc invalid(message: Str) -> Error {
+  RuntimeArchiveError.Invalid(message)
+}
+
+proc is_invalid(failure: Error) -> Bool {
+  failure is RuntimeArchiveError.Invalid
+}
+
+pure hex_digits(value: Int) -> Str {
+  let digits = "0123456789abcdef".split("")
+  var n = value
+  var text = digits[n % 16]
+  while n >= 16 {
+    n = n / 16
+    text = digits[n % 16] + text
+  }
+  text
+}
+
+pure hex_byte(value: Int) -> Str {
+  let text = hex_digits(value)
+  if text.count_chars() < 2 { "0" + text } else { text }
+}
+
+proc size_of(location: Path) -> Result[Int, Error] {
+  Ok(fs.stat(location)?.size)
+}
+
+proc head_bytes(location: Path, count: Int) -> Result[Bytes, Error] {
+  let size = size_of(location)?
+  Ok(bytes.read_at(location, 0, if size < count { size } else { count })?)
+}
+
+proc ranged(location: Path, offset: Int, length: Int, what: Str) -> Result[Bytes, Error] {
+  return Err(invalid(f"{location}: invalid {what} range")) when offset < 0 or length < 0
+  match bytes.read_at(location, offset, length) {
+    Ok(data) => Ok(data)
+    Err(_) => Err(invalid(f"{location}: truncated {what}"))
+  }
+}
+
+proc c_string(table: Bytes, offset: Int) -> Result[Str, Error] {
+  return Err(invalid(f"dynamic string offset {offset} outside strtab")) when offset < 0 or offset >= table.len()
+  var end = offset
+  while end < table.len() and (table.byte_at(end) ?? 0) != 0 { end += 1 }
+  Ok(table.slice(offset, end - offset).utf8() ?? "")
+}
+
+proc elf_soname(location: Path) -> Result[Str?, Error] {
+  let raw = head_bytes(location, 64)?
+  let magic = bytes.from_ints([127, 69, 76, 70])?
+  return Err(invalid(f"{location}: not an ELF file")) when raw.len() < 64 or !raw.starts_with(magic)
+  let elf_class = raw.byte_at(4) ?? 0
+  return Err(invalid(f"{location}: only 64-bit ELF is supported (class {elf_class})")) when elf_class != 2
+  return Err(invalid(f"{location}: only little-endian ELF is supported")) when (raw.byte_at(5) ?? 0) != 1
+  let version = raw.byte_at(6) ?? 0
+  return Err(invalid(f"{location}: bad ELF version {version}")) when version != 1
+  let table_offset = bytes.unpack_le(raw, 8, 32)?
+  let entry_size = bytes.unpack_le(raw, 2, 54)?
+  let count = bytes.unpack_le(raw, 2, 56)?
+  return Err(invalid(f"{location}: unexpected program header size {entry_size}")) when count != 0 and entry_size != 56
+  let table = if count != 0 { ranged(location, table_offset, count * 56, "program headers")? } else { bytes.zero(0)? }
+  var loads: List[List[Int]] = []
+  var dynamic: List[Int] = []
+  var index = 0
+  while index < count {
+    let at = index * 56
+    let kind = bytes.unpack_le(table, 4, at)?
+    let offset = bytes.unpack_le(table, 8, at + 8)?
+    let vaddr = bytes.unpack_le(table, 8, at + 16)?
+    let filesz = bytes.unpack_le(table, 8, at + 32)?
+    if kind == 1 { loads = loads.push([offset, vaddr, filesz]) }
+    if kind == 2 and dynamic.len() == 0 { dynamic = [offset, filesz] }
+    index += 1
+  }
+  var tags: List[Int] = []
+  var values: List[Int] = []
+  if dynamic.len() > 0 {
+    let blob = ranged(location, dynamic[0], dynamic[1], "dynamic section")?
+    var at = 0
+    while at + 16 <= blob.len() {
+      let tag = bytes.unpack_le(blob, 8, at)?
+      tags = tags.push(tag)
+      values = values.push(bytes.unpack_le(blob, 8, at + 8)?)
+      if tag == 0 { break }
+      at += 16
+    }
+  }
+  var strtab = 0
+  var strsz = 0
+  var soname_at = -1
+  var seen_strtab = false
+  var seen_strsz = false
+  var position = 0
+  while position < tags.len() {
+    if tags[position] == 5 and !seen_strtab {
+      strtab = values[position]
+      seen_strtab = true
+    }
+    if tags[position] == 10 and !seen_strsz {
+      strsz = values[position]
+      seen_strsz = true
+    }
+    if tags[position] == 14 and soname_at < 0 { soname_at = position }
+    position += 1
+  }
+  var strings = bytes.zero(0)?
+  if strtab != 0 and strsz != 0 {
+    var mapped = -1
+    for load in loads {
+      if mapped < 0 and load[1] <= strtab and strtab + strsz <= load[1] + load[2] { mapped = load[0] + (strtab - load[1]) }
+    }
+    return Err(invalid(f"{location}: STRTAB 0x{hex_digits(strtab)} is not mapped by any LOAD segment")) when mapped < 0
+    strings = ranged(location, mapped, strsz, "string table")?
+  }
+  return Ok(null) when soname_at < 0
+  Ok(c_string(strings, values[soname_at])?)
+}
+
+pure big_endian_magic(magic: List[Int]) -> Bool {
+  magic == [254, 237, 250, 206] or magic == [254, 237, 250, 207]
+}
+
+proc macho_dylib_id(location: Path) -> Result[Str?, Error] {
+  let first = head_bytes(location, 4)?
+  let magic = [first.byte_at(index) ?? 0 for index in [0, 1, 2, 3] if index < first.len()]
+  let spelled = [hex_byte(value) for value in magic].join(separator: "")
+  if magic in [[202, 254, 186, 190], [190, 186, 254, 202], [202, 254, 186, 191], [191, 186, 254, 202]] {
+    return Err(invalid(f"{location}: fat/universal Mach-O is not supported; build outputs are thin images"))
+  }
+  let wide = magic in [[207, 250, 237, 254], [254, 237, 250, 207]]
+  let narrow = magic in [[206, 250, 237, 254], [254, 237, 250, 206]]
+  return Err(invalid(f"{location}: not a Mach-O file (magic {spelled})")) when !wide and !narrow
+  let big = big_endian_magic(magic)
+  let header_size = if wide { 32 } else { 28 }
+  let raw = head_bytes(location, header_size)?
+  return Err(invalid(f"{location}: truncated Mach-O header")) when raw.len() < header_size
+  let count = if big { bytes.unpack_be(raw, 4, 16)? } else { bytes.unpack_le(raw, 4, 16)? }
+  let total = if big { bytes.unpack_be(raw, 4, 20)? } else { bytes.unpack_le(raw, 4, 20)? }
+  let blob = match bytes.read_at(location, header_size, total) {
+    Ok(data) => data
+    Err(_) => { return Err(invalid(f"{location}: truncated load commands")) }
+  }
+  var offset = 0
+  var found_at = -1
+  var found_size = 0
+  var index = 0
+  while index < count {
+    return Err(invalid(f"{location}: load command {index} runs past the header")) when offset + 8 > blob.len()
+    let cmd = if big { bytes.unpack_be(blob, 4, offset)? } else { bytes.unpack_le(blob, 4, offset)? }
+    let size = if big { bytes.unpack_be(blob, 4, offset + 4)? } else { bytes.unpack_le(blob, 4, offset + 4)? }
+    return Err(invalid(f"{location}: malformed load command size {size}")) when size < 8 or offset + size > blob.len()
+    if cmd == 13 and found_at < 0 {
+      found_at = offset
+      found_size = size
+    }
+    offset += size
+    index += 1
+  }
+  return Ok(null) when found_at < 0
+  let payload = blob.slice(found_at + 8, found_size - 8)
+  return Err(invalid(f"{location}: load command 0xd is too short for its fields")) when payload.len() < 4
+  let string_offset = if big { bytes.unpack_be(payload, 4, 0)? } else { bytes.unpack_le(payload, 4, 0)? }
+  let rebased = string_offset - 8
+  return Err(invalid(f"load command string offset {string_offset} is outside the command")) when rebased < 0 or rebased >= payload.len()
+  var end = rebased
+  while end < payload.len() and (payload.byte_at(end) ?? 0) != 0 { end += 1 }
+  Ok(payload.slice(rebased, end - rebased).utf8() ?? "")
+}
+
+proc library_identity(location: Path, platform: Str) -> Result[Str, Error] {
+  let key = if platform == "darwin" { "install_name" } else { "soname" }
+  let found = match if platform == "darwin" { macho_dylib_id(location) } else { elf_soname(location) } {
+    Ok(identity) => identity
+    Err(failure) => {
+      return Err(invalid(f"{location.basename()}: {failure.message}")) when is_invalid(failure)
+      return Err(failure)
+    }
+  }
+  if let identity = found { return Ok(identity) }
+  Err(invalid(f"{location.basename()} declares no {key}"))
+}
+
+proc regular_file(root: Path, relative: Str) -> Result[Path, Error] {
+  let location = fp"{root}/{relative}"
+  return Err(invalid(f"{relative} is missing or not a regular file")) when (location.is_symlink() ?? false) or !(location.is_file() ?? false)
+  Ok(location)
+}
+
+pure list_repr(items: List[Str]) -> Str {
+  "[" + [python_repr(item) for item in items].join(separator: ", ") + "]"
+}
+
+pure link_names(library: Str, major: Str, platform: Str) -> List[Str] {
+  if platform == "darwin" { [f"{library}.{major}.dylib", f"{library}.dylib"] } else { [f"{library}.so.{major}", f"{library}.so"] }
+}
+
+proc manifest_of(root: Path) -> Result[Any, Error] {
+  let location = regular_file(root, FFMPEG_MANIFEST)?
+  match json.decode(location.read_text() ?? "") {
+    Ok(found) => Ok(found)
+    Err(_) => Err(invalid(f"{FFMPEG_MANIFEST} is not valid JSON"))
+  }
+}
+
+proc check_manifest_entry(root: Path, library: Str, entry: Map[Any], platform: Str) -> Result[Path, Error] {
+  let key = if platform == "darwin" { "install_name" } else { "soname" }
+  let digest_pattern = regex.compile("^[0-9a-f]{64}$")?
+  let file_value = entry.get("file")?
+  let identity_value = entry.get(key)?
+  let sha_value = entry.get("sha256")?
+  let file = file_value.require(Str) ?? ""
+  let pattern = if platform == "darwin" { f"^lib/{library}\\.([0-9]+)(\\.[0-9]+)*\\.dylib$" } else { f"^lib/{library}\\.so\\.([0-9]+)(\\.[0-9]+)*$" }
+  let selected = regex.compile(pattern)?
+  if file_value.require(Str) is Err(_) or !selected.matches(file) {
+    return Err(invalid(f"{library}: {repr_of(file_value)} is not a versioned library file in lib/"))
+  }
+  let major = selected.captures(file)[1]
+  let wanted_identity = if platform == "darwin" { f"@rpath/{library}.{major}.dylib" } else { f"{library}.so.{major}" }
+  if (identity_value.require(Str) ?? "\u{0}") != wanted_identity {
+    return Err(invalid(f"{library}: manifest {key} {repr_of(identity_value)} does not match its major version"))
+  }
+  let wanted_links = [f"lib/{name}" for name in link_names(library, major, platform)] |> sort
+  let listed = match entry.get("links")?.require(List[Any]) {
+    Ok(found) => [item.require(Str) ?? json.encode(item) ?? "" for item in found] |> sort
+    Err(_) => []
+  }
+  if entry.get("links")?.require(List[Any]) is Err(_) or listed != wanted_links {
+    return Err(invalid(f"{library}: manifest links must be {list_repr(wanted_links)}"))
+  }
+  if sha_value.require(Str) is Err(_) or !digest_pattern.matches(sha_value.require(Str) ?? "") {
+    return Err(invalid(f"{library}: manifest sha256 is malformed"))
+  }
+  let location = regular_file(root, file)?
+  let actual = library_identity(location, platform)?
+  if actual != (identity_value.require(Str) ?? "") {
+    return Err(invalid(f"{library}: library reports {key} {python_repr(actual)}, expected {repr_of(identity_value)}"))
+  }
+  if location.read_bytes()?.sha256().hex() != (sha_value.require(Str) ?? "") {
+    return Err(invalid(f"{library}: sha256 does not match the manifest"))
+  }
+  for link in wanted_links {
+    let link_path = fp"{root}/{link}"
+    let resolved = link_path.resolve() ?? link_path
+    let same = (link_path.is_symlink() ?? false) and sync_locked.link_text(link_path) == fp"{file}".basename() and
+               fs.stat(resolved, follow_symlinks: true)?.ino == fs.stat(location, follow_symlinks: true)?.ino
+    return Err(invalid(f"{library}: {link} is not a symlink to {fp"{file}".basename()}")) when !same
+  }
+  Ok(location)
+}
+
+proc check_bundled_entry(root: Path, library: Str, entry: Map[Any], platform: Str) -> Result[Path, Error] {
+  let key = "soname"
+  let file_value = entry.get("file")?
+  let identity_value = entry.get(key)?
+  let sha_value = entry.get("sha256")?
+  let file = file_value.require(Str) ?? ""
+  let selected = regex.compile(f"^lib/({library}\\.so\\.[0-9]+)$")?
+  let identity = identity_value.require(Str) ?? "\u{0}"
+  if file_value.require(Str) is Err(_) or !selected.matches(file) or identity != selected.captures(file)[1] {
+    return Err(invalid(f"{library}: {repr_of(file_value)} must be lib/<{key}> with {key} {repr_of(identity_value)}"))
+  }
+  let links = entry.get("links")?.require(List[Any]) ?? [json.decode("0")?]
+  return Err(invalid(f"{library}: a bundled library has no links")) when links.len() != 0
+  if sha_value.require(Str) is Err(_) or !regex.compile("^[0-9a-f]{64}$")?.matches(sha_value.require(Str) ?? "") {
+    return Err(invalid(f"{library}: manifest sha256 is malformed"))
+  }
+  let location = regular_file(root, file)?
+  let actual = library_identity(location, platform)?
+  if actual != identity {
+    return Err(invalid(f"{library}: library reports {key} {python_repr(actual)}, expected {repr_of(identity_value)}"))
+  }
+  return Err(invalid(f"{library}: sha256 does not match the manifest")) when location.read_bytes()?.sha256().hex() != (sha_value.require(Str) ?? "")
+  Ok(location)
+}
+
+proc verified_libraries(root: Path, platform: Str) -> Result[List[Path], Error] {
+  let manifest = manifest_of(root)?
+  let object = match manifest.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return Err(invalid(f"{FFMPEG_MANIFEST} libraries must be an object")) }
+  }
+  let libraries = match object.get("libraries") {
+    Ok(found) => match found.require(Map[Any]) {
+      Ok(entries) => entries
+      Err(_) => { return Err(invalid(f"{FFMPEG_MANIFEST} libraries must be an object")) }
+    }
+    Err(_) => { return Err(invalid(f"{FFMPEG_MANIFEST} libraries must be an object")) }
+  }
+  let names = libraries.keys().to_set()
+  let carries_bundled = platform == "linux" and [name for name in FFMPEG_BUNDLED if name in names].len() > 0
+  let bundled = if carries_bundled { FFMPEG_BUNDLED } else { [] }
+  if names != (FFMPEG_LIBRARIES + bundled).to_set() {
+    let also = if platform == "linux" { ", optionally with both libva and libva-drm" } else { "" }
+    return Err(invalid(f"{FFMPEG_MANIFEST} libraries must be exactly {FFMPEG_LIBRARIES.join(separator: ", ")}{also}"))
+  }
+  let key = if platform == "darwin" { "install_name" } else { "soname" }
+  var files: List[Path] = []
+  for library in FFMPEG_LIBRARIES + bundled {
+    let shape = f"{library}: manifest entry must have file, links, {key}, and sha256"
+    let entry = match libraries.get(library)?.require(Map[Any]) {
+      Ok(found) => found
+      Err(_) => { return Err(invalid(shape)) }
+    }
+    return Err(invalid(shape)) when entry.keys().to_set() != ["file", "links", key, "sha256"].to_set()
+    files = files.push(if library in FFMPEG_LIBRARIES { check_manifest_entry(root, library, entry, platform)? } else { check_bundled_entry(root, library, entry, platform)? })
+  }
+  Ok(files)
+}
+
+proc verified_programs(root: Path) -> Result[List[Path], Error] {
+  var programs: List[Path] = []
+  for name in FFMPEG_COMMANDS {
+    let location = regular_file(root, f"bin/{name}")?
+    return Err(invalid(f"bin/{name} is not executable")) when !(fs.access(location, execute: true) ?? false)
+    programs = programs.push(location)
+  }
+  Ok(programs)
+}
+
+proc runtime_problem(site: sync_locked.Site, release: Path) -> Result[Str, Error] {
+  return Ok(f"{release} is not a release directory") when (release.is_symlink() ?? false) or !(release.is_dir() ?? false)
+  let libraries = match verified_libraries(release, site.platform) {
+    Ok(found) => found
+    Err(failure) => { return Ok(failure.message) }
+  }
+  let programs = match verified_programs(release) {
+    Ok(found) => found
+    Err(failure) => { return Ok(failure.message) }
+  }
+  if site.platform == "darwin" {
+    for checked in programs + libraries {
+      if run_program(site, ["codesign", "--verify", "--strict", checked.display()], true)?.code != 0 {
+        return Ok(f"code signature check failed for {checked.relative_to(release)}")
+      }
+    }
+  }
+  for program in programs {
+    let result = run_program(site, [program.display(), "-version"], true)?
+    if result.code != 0 {
+      let output = result.stderr + result.stdout
+      let lines = output.trim().lines()
+      let detail = if lines.len() > 0 { lines[0] } else { f"exit status {result.code}" }
+      let hint = if site.platform == "linux" and "libva" in output { "; ffmpeg needs the system libva and libva-drm (Alpine: apk add libva)" } else { "" }
+      return Ok(f"{program.basename()} does not run: {detail}{hint}")
+    }
+  }
+  Ok("")
+}
+
+pure normalized_member(name: Str) -> Str? {
+  return null when name.starts_with("/") or "\u{0}" in name
+  let parts = [part for part in name.split("/") if part not in ["", "."]]
+  return null when parts.len() == 0 or ".." in parts
+  parts.join(separator: "/")
+}
+
+pure escapes_root(name: Str, link: Str) -> Bool {
+  let directory = name.split("/")[0..name.split("/").len() - 1]
+  var stack: List[Str] = []
+  for part in directory + link.split("/") {
+    if part in ["", "."] { continue }
+    if part == ".." {
+      if stack.len() > 0 and stack[stack.len() - 1] != ".." { stack = stack[0..stack.len() - 1] } else { stack = stack.push("..") }
+    } else {
+      stack = stack.push(part)
+    }
+  }
+  stack.len() > 0 and stack[0] == ".."
+}
+
+proc runtime_members(body: Bytes, zipped: Bool, label: Str) -> Result[List[Member], Error] {
+  let entries = if zipped { archive.list(body, .Zip)? |> collect() } else { archive.list(body, .Tar, compression: .Auto)? |> collect() }
+  var members: List[Member] = []
+  for entry in entries {
+    let raw = entry.path.display()
+    let name = if let found = normalized_member(raw) { found } else {
+      return Err(invalid(f"unsafe archive member path: {python_repr(raw)}"))
+    }
+    let link = (entry.link_name ?? p"").display()
+    if entry.kind == .File {
+      members = members.push(Member(name: name, kind: "file", size: entry.size ?? 0, link: ""))
+    } else if entry.kind == .Directory {
+      members = members.push(Member(name: name, kind: "directory", size: 0, link: ""))
+    } else if entry.kind == .Symlink {
+      if link == "" or link.starts_with("/") or "\u{0}" in link { return Err(invalid(f"unsafe archive link target: {python_repr(link)}")) }
+      return Err(invalid(f"archive link escapes the root: {python_repr(link)}")) when escapes_root(name, link)
+      members = members.push(Member(name: name, kind: "symlink", size: 0, link: link))
+    } else if entry.kind == .Hardlink {
+      members = members.push(Member(name: name, kind: "hardlink", size: 0, link: normalized_member(link) ?? ""))
+    } else {
+      let code = if zipped {
+        if entry.kind == .Fifo { "'0o10000'" } else if entry.kind == .CharDevice { "'0o20000'" } else { "'0o60000'" }
+      } else {
+        if entry.kind == .Fifo { "b'6'" } else if entry.kind == .CharDevice { "b'3'" } else { "b'4'" }
+      }
+      return Err(invalid(f"{label}: unsupported member type {code} in {python_repr(raw)}"))
+    }
+  }
+  Ok(members)
+}
+
+proc plan_members(members: List[Member], top: Str) -> Result[Unit, Error] {
+  var by_name: Map[Member] = {}
+  var order: List[Str] = []
+  var total = 0
+  for member in members {
+    return Err(invalid(f"member {python_repr(member.name)} is outside {top}/")) when member.name.split("/")[0] != top
+    return Err(invalid(f"duplicate member {python_repr(member.name)}")) when member.name in by_name
+    if member.kind == "hardlink" {
+      return Err(invalid(f"member {python_repr(member.name)} is neither a file, a directory, nor a symlink"))
+    }
+    total += member.size
+    by_name = by_name.set(member.name, member)
+    order = order.push(member.name)
+  }
+  return Err(invalid("archive expands beyond the size limit")) when total > MAX_EXTRACTED_BYTES
+  var top_is_not_directory = false
+  if top in by_name { top_is_not_directory = by_name.get(top)?.kind != "directory" }
+  return Err(invalid(f"archive has no {top}/ directory")) when order.len() == 0 or top_is_not_directory
+  for name in order {
+    let parts = name.split("/")
+    var depth = 1
+    while depth < parts.len() {
+      let ancestor_name = parts[0..depth].join(separator: "/")
+      if ancestor_name in by_name {
+        let ancestor = by_name.get(ancestor_name)?
+        if ancestor.kind != "directory" {
+          return Err(invalid(f"member {python_repr(name)} lies below non-directory {python_repr(ancestor.name)}"))
+        }
+      }
+      depth += 1
+    }
+  }
+  for name in order {
+    let member = by_name.get(name)?
+    if member.kind != "symlink" { continue }
+    let relative = if name.count_chars() > top.count_chars() { name[top.count_chars() + 1..] } else { "" }
+    let parts = relative.split("/")
+    return Err(invalid(f"symlink {python_repr(name)} is not directly in lib/")) when parts.len() != 2 or parts[0] != "lib"
+    var seen: List[Str] = [name]
+    var current = member
+    while current.kind == "symlink" {
+      let target = current.link
+      if target in [".", ".."] or "/" in target {
+        return Err(invalid(f"symlink {python_repr(current.name)} target {python_repr(target)} is not a sibling filename"))
+      }
+      let resolved = f"{top}/lib/{target}"
+      return Err(invalid(f"symlink {python_repr(name)} is cyclic")) when resolved in seen
+      seen = seen.push(resolved)
+      return Err(invalid(f"symlink {python_repr(current.name)} is dangling")) when resolved not in by_name
+      current = by_name.get(resolved)?
+    }
+    return Err(invalid(f"symlink {python_repr(name)} does not resolve to a regular file")) when current.kind != "file"
+  }
+  Ok()
+}
+
+proc check_identity(root: Path, triple: Str, version: Str, commit: Str, asset: Str) -> Result[Unit, Error] {
+  let manifest = manifest_of(root)?
+  expect_field(manifest, ["profile"], "runtime")?
+  expect_field(manifest, ["target"], triple)?
+  expect_field(manifest, ["sources", "ffmpeg", "version"], version)?
+  expect_field(manifest, ["producer", "commit"], commit)?
+  expect_field(manifest, ["release", "archive"], asset)
+}
+
+proc expect_field(manifest: Any, keys: List[Str], expected: Str) -> Result[Unit, Error] {
+  let found = lookup_repr(manifest, keys)
+  if found != python_repr(expected) {
+    return Err(invalid(f"{FFMPEG_MANIFEST} {keys.join(separator: ".")} is {found}, expected {python_repr(expected)}"))
+  }
+  Ok()
+}
+
+proc lookup_repr(root: Any, keys: List[Str]) -> Str {
+  var current = root
+  var missing = false
+  for key in keys {
+    if missing { continue }
+    match current.require(Map[Any]) {
+      Ok(object) => {
+        match object.get(key) {
+          Ok(next) => { current = next }
+          Err(_) => { missing = true }
+        }
+      }
+      Err(_) => { missing = true }
+    }
+  }
+  if missing { "None" } else { repr_of(current) }
+}
+
+proc extract_runtime(body: Bytes, top: Str, staged: Path, releases: Path) -> Result[Unit, Error] {
+  let scratch = fs.tempdir_in(releases)?
+  defer { let _ = scratch.close() }
+  let tree = scratch.host_path()?
+  let named = tree.basename()
+  let label = if named.starts_with(".") { named[1..] } else { named }
+  let zipped = body.starts_with(bytes.from_ints([80, 75, 3, 4])?)
+  let extracted = if zipped {
+    archive.extract(body, tree, .Zip, collision: .Replace, links: .Verbatim, special: .Refuse)
+  } else {
+    archive.extract(body, tree, .Tar, compression: .Auto, collision: .Replace, links: .Verbatim, special: .Refuse)
+  }
+  match extracted {
+    Ok(_) => {}
+    Err(failure) => {
+      if failure is ArchiveError.Corrupt or failure is ArchiveError.Truncated {
+        return Err(invalid(f"{label}: not a readable {if zipped { "zip" } else { "tar" }} archive: {failure.message}"))
+      }
+      plan_members(runtime_members(body, zipped, label)?, top)?
+      return Err(invalid(f"cannot extract: {failure.message}"))
+    }
+  }
+  plan_members(runtime_members(body, zipped, label)?, top)?
+  settle_directories(tree, 511 - fs.umask()?.bit_and(511))?
+  let root = fp"{tree}/{top}"
+  return Err(invalid(f"archive has no {top}/ directory")) when !(root.is_dir() ?? false)
+  let children = fs.children(root)? |> collect()
+  for child in children {
+    child.path.rename(to: fp"{staged}/{child.name}", overwrite: true)?
+  }
+  Ok()
+}
+
+type Resolved = {asset: Str, url: Str, expected: Str, top: Str}
+
+pure regex_escaped(text: Str) -> Str {
+  var escaped = ""
+  for part in text.split("") {
+    escaped += if part in ["\\", ".", "+", "*", "?", "(", ")", "[", "]", "{", "}", "^", "$", "|"] { "\\" + part } else { part }
+  }
+  escaped
+}
+
+proc runtime_asset(site: sync_locked.Site, tool: Str, tag: Str, triple: Str, upstream: Str) -> Result[Resolved, Error] {
+  let base = f"https://github.com/{FFMPEG_REPOSITORY}/releases/download/{tag}"
+  let missing = f"the {triple} runtime archive is not listed in {tag}"
+  if regex.compile("^release-[0-9a-f]{40}$")?.matches(tag) {
+    let found = if let listing = sync_release.release_listing(base, "ffmpeg-runtime", triple, upstream)? { listing } else {
+      return Err(FfmpegUnavailable.Missing(missing))
+    }
+    sync_release.check_release_manifest(site, tool, base, tag, "ffmpeg-runtime", triple, found.version, found.asset, found.sums)?
+    return Err(FfmpegUnavailable.Missing(missing)) when found.sha256.count_chars() != 64
+    var top = found.asset
+    if top.ends_with(".tar.xz") { top = top[0..top.count_chars() - 7] }
+    if top.ends_with(".zip") { top = top[0..top.count_chars() - 4] }
+    return Ok(Resolved(asset: found.asset, url: f"{base}/{found.asset}", expected: found.sha256, top: top))
+  }
+  let sums = match sync_fetch.get(f"{base}/SHA256SUMS", MAX_TEXT) {
+    Ok(response) => response.body.utf8() ?? ""
+    Err(_) => { return Err(FfmpegUnavailable.Missing(f"SHA256SUMS is unavailable in {tag}")) }
+  }
+  let suffix = f"-{triple}-runtime.tar.gz"
+  var listed: List[List[Str]] = []
+  for line in sums.lines() {
+    let fields = line.words()
+    if fields.len() == 2 and fields[0].count_chars() == 64 and fields[1].starts_with("ffmpeg-") and fields[1].ends_with(suffix) {
+      listed = listed.push(fields)
+    }
+  }
+  return Err(FfmpegUnavailable.Missing(missing)) when listed.len() != 1
+  let expected = listed[0][0]
+  let asset = listed[0][1]
+  let name = if upstream != "" { regex_escaped(upstream) } else { ".*" }
+  let shaped = regex.compile(f"^ffmpeg-{name}\\+{regex_escaped(tag)}-{regex_escaped(triple)}-runtime\\.tar\\.gz$")?
+  let clean = regex.compile("^[A-Za-z0-9._+-]*$")?
+  return Err(FfmpegUnavailable.Missing(missing)) when !shaped.matches(asset) or !clean.matches(asset)
+  Ok(Resolved(asset: asset, url: f"{base}/{asset.replace("+", with: "%2B")}", expected: expected, top: asset[0..asset.count_chars() - 7]))
+}
+
+proc replace_directory(site: sync_locked.Site, tool: Str, staged: Path, target: Path) -> Result[Unit, Error] {
+  var old: Path? = null
+  if sync_locked.lexists(target) {
+    let aside = fp"{target.parent()}/.{tool}-old.{process.current_pid()?}"
+    let _ = aside.remove(missing_ok: true)
+    match target.rename(to: aside, overwrite: false) {
+      Ok(_) => { old = aside }
+      Err(_) => { return Err(sync_locked.skip(site, tool, f"could not replace {target}")) }
+    }
+  }
+  match staged.rename(to: target, overwrite: false) {
+    Ok(_) => {}
+    Err(_) => {
+      if let aside = old { aside.rename(to: target, overwrite: true)? }
+      return Err(sync_locked.skip(site, tool, f"could not install {target}"))
+    }
+  }
+  if let aside = old { let _ = aside.remove(missing_ok: true) }
+  Ok()
+}
+
+type Runtime = {directory: Path, claims: List[sync_ownership.Owned], changed: Bool}
+
+proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: Str, triple: Str, upstream: Str) -> Result[Runtime, Error] {
+  let releases = fp"{home}/releases"
+  if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !(releases.is_dir() ?? false)) {
+    return Err(sync_locked.skip(site, tool, f"{releases} is not a directory"))
+  }
+  let release_dir = fp"{releases}/{tag}-{triple}-runtime"
+  let exists = sync_locked.lexists(release_dir)
+  if exists and runtime_problem(site, release_dir)? == "" {
+    return Ok(Runtime(directory: release_dir, claims: [], changed: false))
+  }
+  if (release_dir.is_symlink() ?? false) or (exists and !(release_dir.is_dir() ?? false)) {
+    return Err(sync_locked.skip(site, tool, f"{release_dir} is not a release directory"))
+  }
+  let resolved = runtime_asset(site, tool, tag, triple, upstream)?
+  let claims = sync_locked.missing_dirs(releases)
+  releases.mkdir(parents: true)?
+  sync_locked.fetching(site, f"Downloading {resolved.asset} ...")
+  let stage = fs.tempdir_in(releases)?
+  defer { let _ = stage.close() }
+  let staged = stage.host_path()?
+  let body = match sync_fetch.get(resolved.url, MAX_BODY) {
+    Ok(response) => response.body
+    Err(_) => { return Err(sync_locked.skip(site, tool, f"{resolved.asset} download failed")) }
+  }
+  return Err(sync_locked.skip(site, tool, f"{resolved.asset} checksum mismatch")) when body.sha256().hex() != resolved.expected
+  match extract_runtime(body, resolved.top, staged, releases) {
+    Ok(_) => {}
+    Err(failure) => {
+      return Err(sync_locked.skip(site, tool, f"{resolved.asset}: {failure.message}")) when is_invalid(failure)
+      return Err(failure)
+    }
+  }
+  if regex.compile("^release-[0-9a-f]{40}$")?.matches(tag) {
+    let version = resolved.top[15..resolved.top.count_chars() - triple.count_chars() - 1]
+    match check_identity(staged, triple, version, tag[8..], resolved.asset) {
+      Ok(_) => {}
+      Err(failure) => {
+        return Err(sync_locked.skip(site, tool, f"{resolved.asset}: {failure.message}")) when is_invalid(failure)
+        return Err(failure)
+      }
+    }
+  }
+  staged.chmod(493)?
+  let problem = runtime_problem(site, staged)?
+  return Err(sync_locked.skip(site, tool, f"{resolved.asset}: {problem}")) when problem != ""
+  replace_directory(site, tool, staged, release_dir)?
+  Ok(Runtime(directory: release_dir, claims: claims + [sync_locked.owned("D", release_dir)], changed: true))
+}
+
+proc ffmpeg_pinned_tags(site: sync_locked.Site, pin: Path) -> Result[List[Str], Error] {
+  let tags = if pin.is_file() ?? false { pin.read_text()?.words() } else { [] }
+  let shape = regex.compile("^([0-9]{8}(-r[0-9]+)?|release-[0-9a-f]{40})$")?
+  for tag in tags {
+    return Err(sync_locked.skip(site, "ffmpeg", f"{pin} does not name a release")) when !shape.matches(tag)
+  }
+  Ok(tags)
+}
+
+proc prune_ffmpeg_releases(site: sync_locked.Site, home: Path, triple: Str) -> Result[sync_locked.Effect, Error] {
+  let releases = fp"{home}/releases"
+  let idle = sync_locked.Effect(claims: [], removed: [], changed: false)
+  if !(releases.is_dir() ?? false) or (releases.is_symlink() ?? false) { return Ok(idle) }
+  var keep: List[Str] = []
+  var claims: List[sync_ownership.Owned] = []
+  let current = fp"{home}/current"
+  if current.is_symlink() ?? false { keep = keep.push((current.readlink() ?? p"").basename()) }
+  let pins = fp"{home}/pins"
+  if pins.is_dir() ?? false {
+    let pin_entries = fs.children(pins)? |> collect()
+    for pin in pin_entries {
+      for tag in ffmpeg_pinned_tags(site, pin.path)? {
+        keep = keep.push(f"{tag}-{triple}-runtime")
+      }
+      claims = claims + [sync_locked.owned("F", pin.path)]
+    }
+  }
+  let retired = regex.compile(f"^([0-9]{{8}}(-r[0-9]+)?|release-[0-9a-f]{{40}})-{regex_escaped(triple)}(-runtime)?$")?
+  var removed: List[Path] = []
+  let names = [entry.name for entry in fs.children(releases)? |> collect()] |> sort
+  for name in names {
+    let entry = fp"{releases}/{name}"
+    if (entry.is_symlink() ?? false) or !(entry.is_dir() ?? false) { continue }
+    if name in keep {
+      claims = claims + [sync_locked.owned("D", entry)]
+    } else if name.starts_with(".ffmpeg.") or retired.matches(name) {
+      let _ = entry.remove()
+      removed = removed.push(entry)
+    }
+  }
+  Ok(sync_locked.Effect(claims: claims, removed: removed, changed: removed.len() > 0))
+}
+
+proc ffmpeg_spec(site: sync_locked.Site, home: Path) -> Spec {
+  Spec(tool: "ffmpeg", home: home, commands: FFMPEG_COMMANDS, state_name: "ffmpeg", in_bin: true, asset: "", url: "", sums_url: "", release_dir: home,
+       ok_message: "", install_message: "", release: Release(tag: "", asset: "", version: "", base: "", sums: ""), product: "", triple: "",
+       image_zip: "", image: "", top: "")
+}
+
+proc activate_ffmpeg_release(site: sync_locked.Site, home: Path, release_dir: Path, tag: Str) -> Result[sync_locked.Effect, Error] {
+  let current = fp"{home}/current"
+  let pointed = sync_locked.link_text(current)
+  var linked = true
+  for command in FFMPEG_COMMANDS {
+    let launcher = fp"{site.dest}/{command}"
+    if !(launcher.is_symlink() ?? false) or sync_locked.link_text(launcher) != fp"{home}/current/bin/{command}".display() or !(launcher.exists() ?? false) {
+      linked = false
+    }
+  }
+  if pointed == release_dir.display() and linked and sync_locked.state_text(site, "ffmpeg") == tag {
+    let claims = [sync_locked.owned("F", fp"{site.dest}/{command}") for command in FFMPEG_COMMANDS] +
+                 [sync_locked.owned("D", release_dir), sync_locked.owned("F", current), sync_locked.owned("F", fp"{site.state}/ffmpeg")]
+    sync_locked.current(site, f"ffmpeg is current ({tag})")
+    return Ok(sync_locked.Effect(claims: claims, removed: [], changed: false))
+  }
+  if pointed != release_dir.display() {
+    match sync_locked.link_symlink(current, release_dir.display()) {
+      Ok(_) => {}
+      Err(_) => { return Err(sync_locked.skip(site, "ffmpeg", f"could not switch {current}")) }
+    }
+  }
+  var claims = [sync_locked.owned("D", release_dir), sync_locked.owned("F", current)]
+  claims = claims.push(sync_locked.write_state(site, "ffmpeg", tag)?)
+  for command in FFMPEG_COMMANDS {
+    claims = claims + ensure_bundle_link(site, ffmpeg_spec(site, home), command)?
+  }
+  sync_locked.ok(site, f"Installed {site.dest}/ffmpeg and {site.dest}/ffprobe ({tag})")
+  Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
+}
+
+proc install_ffmpeg(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
+  let triple = build_triple(site.platform, arch_of(site))
+  return Err(sync_locked.skip(site, "ffmpeg", f"no ffmpeg-build release for {site.platform}/{arch_of(site)}")) when triple == ""
+  let found = if let release = build_release(FFMPEG_REPOSITORY, "ffmpeg-runtime", triple)? { release } else {
+    return unchecked(site, "ffmpeg", "no release found")
+  }
+  let home = home_of(site, "FFMPEG_HOME", "ffmpeg")?
+  var claims: List[sync_ownership.Owned] = []
+  for command in FFMPEG_COMMANDS {
+    let existing = fp"{site.dest}/{command}"
+    if sync_locked.lexists(existing) {
+      let target = sync_locked.link_text(existing)
+      let by_release = release_target(home.display(), FFMPEG_COMMANDS, target, true)
+      claims = claims + by_release.claims
+      if !by_release.ok {
+        let by_current = current_target(home, FFMPEG_COMMANDS, target, true)
+        claims = claims + by_current.claims
+        if !by_current.ok and target != fp"{home}/current/bin/{command}".display() {
+          return Err(sync_locked.skip(site, "ffmpeg", f"{existing} is not a dl-managed symlink"))
+        }
+      }
+    }
+  }
+  let current = fp"{home}/current"
+  if sync_locked.lexists(current) and !(current.is_symlink() ?? false) {
+    return Err(sync_locked.skip(site, "ffmpeg", f"{current} is not a dl-managed symlink"))
+  }
+  let installed_release = match install_ffmpeg_release(site, home, "ffmpeg", found.tag, triple, "") {
+    Ok(runtime) => runtime
+    Err(failure) => {
+      return unchecked(site, "ffmpeg", failure.message) when failure is FfmpegUnavailable.Missing
+      return Err(failure)
+    }
+  }
+  let activated = activate_ffmpeg_release(site, home, installed_release.directory, found.tag)?
+  let pruned = prune_ffmpeg_releases(site, home, triple)?
+  Ok(sync_locked.Effect(claims: claims + installed_release.claims + activated.claims + pruned.claims, removed: activated.removed + pruned.removed,
+                        changed: installed_release.changed or activated.changed or pruned.changed))
+}
+
 ## Install one archive-bundle tool; the caller merges the effect's claims under the writer lease when it changed.
 export proc install(site: sync_locked.Site, root: Path, tool: Str) -> Result[sync_locked.Effect, Error] {
   site.dest.mkdir(parents: true)?
@@ -850,6 +1626,7 @@ export proc install(site: sync_locked.Site, root: Path, tool: Str) -> Result[syn
     "oxish" => install_build_tool(site, "oxish")
     "bctl" => install_bctl(site)
     "ctrs" => install_ctrs(site, root)
+    "ffmpeg" => install_ffmpeg(site)
     else => Err(sync_locked.skip(site, tool, "not an archive-bundle tool"))
   }
 }
