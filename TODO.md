@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 178
+Next: 180
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -433,6 +433,24 @@ Next: 178
 - **Fix with:** none
 - **Effort:** S
 
+### USR-178 · P3 · What a killed or failed tool install created stays unrecorded
+
+- **Area:** Sync · ownership records (both executors)
+- **Where:** tools/sync/installer.py:405 own_missing_dirs; tools/sync/main.py:195 apply_tool merges only `if leaf.changed`; tools/sync/sync_locked.xsh:242 missing_dirs; tools/sync/sync_tools.xsh:101 apply merges only `if effect.changed`
+- **Problem:** An install records what it created only through the claims merged after it succeeds. A run killed or failed after creating `~/.local/share/<tool>` or its `releases` directory never records those `E` claims, and the next run finds the directories existing and does not claim them. A run killed after a finished activation but before its claims were published (the record write) leaves the tool current, so the next run reports no change and records nothing. Either way uninstall leaves what sync created. Recording the claims of any current, unrecorded install is not a fix: it adopts installs sync never performed, such as an existing devin or opencode, which the harness differentials in test_xsh_tools_harness_a.py reject. test_xsh_recovery.py proves the gap for bctl, ffmpeg and git (directories) and fd (the record write) under SIGKILL with either executor recovering; its `unclaimed` arguments list the claims.
+- **Recommendation:** Record each claim as an intent before creating or activating the path, under the writer lease the run already holds, and prove it after activation; a later run then proves only intents sync recorded, and an `E` intent for an absent directory is harmless to uninstall. That needs the ownership path in `Installer` and in XSH's `Site` so `own_missing_dirs`, `missing_dirs` and the launcher writes can merge eagerly. Acceptance: drop the `unclaimed` arguments from test_xsh_recovery.py and it still passes, and the harness differentials still pass. USR-177 covers the parents a successful run creates.
+- **Fix with:** durable-state
+- **Effort:** M
+
+### USR-179 · P4 · sync plan creates ~/.local/bin and ~/.local/state/dl
+
+- **Area:** Sync · plan and doctor
+- **Where:** docs/sync.md:552; tools/sync/installer.py:283 Installer.__init__ (main.py:142 builds one per probe); tools/sync/sync_tools.xsh:33 probe
+- **Problem:** docs/sync.md says plans and doctor remain read-only, but `sh sync plan` on an empty home leaves `~/.local/bin` and `~/.local/state/dl` behind with either executor; test_xsh_recovery.py has to run `plan` in its reference homes so they compare equal.
+- **Recommendation:** Make the tool probes treat a missing directory as an absent install instead of creating it, in both executors, or document the directories as plan's only writes. Acceptance: `sh sync plan` on an empty home leaves it empty. Related: USR-177, since a directory `plan` created is never claimed by a later `tools`.
+- **Fix with:** none
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -592,7 +610,7 @@ Next: 178
 - **Area:** Sync · tools
 - **Where:** buildlib tools.install (`tempfile.mkdtemp(dir=cache)`) and xsh/tool_install.xsh (`fs.tempdir_in`); the ctrs archive installer's `~/.local/share/ctrs/.tmpXXXX` staging; launcher writes in `~/.local/bin/.NAME.XXXX.tmp`
 - **Problem:** Killing a `tools` run while it stages leaves `~/.local/share/buildlib/cache/<tool>/.tmpXXXX` (XSH) or `tmpXXXX` (Python) directories, holding partial archives and extracted trees. Depending on where the kill lands, it also leaves ctrs' staging with its 1 TiB sparse `data.img` and a launcher temporary. The rerun converges but never removes them. Reproduction: the XS-5 journey's phase 6, or in a scratch home run `sh sync tools rg fd jaq`, SIGKILL the run and its children once `find ~/.local -name '.tmp*'` prints, then rerun and list the cache. Reproduced on macOS arm64, Alpine x86-64 and Alpine arm64.
-- **Recommendation:** Reclaim stale staging at the start of the next run, under the writer lease, in both executors: buildlib's cache staging (BLIB-13) and sync's own installer and launcher staging. Acceptance: journey phase 6 passes with no staging left after the rerun.
+- **Recommendation:** Reclaim stale staging at the start of the next run, under the writer lease, in both executors: buildlib's cache staging (BLIB-13) and sync's own installer staging. The next install of a launcher, `current` link or single-binary release tool already removes that path's stale `.NAME.` stages, and ffmpeg prunes its `.ffmpeg.*` stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
 - **Fix with:** durable-state
 - **Effort:** M
 
