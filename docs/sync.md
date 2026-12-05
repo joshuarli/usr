@@ -209,7 +209,18 @@ and `zzz`) from their GitHub feeds and SHA256SUMS (`sync_release_tools.xsh`);
 writes `/Applications`. `zig`, `node-build` and `uv` install from their
 verified release manifests and checksums (`sync_bundles.xsh`). `nodejs`, `pnpm`, `cmd`, `cf`,
 `agent-browser` and `dsh` install through the npm-tool path (`sync_node.xsh`);
-requests to `api.github.com` carry `GITHUB_TOKEN` or `GH_TOKEN` as Python's do. If the selected graph holds
+requests to `api.github.com` carry `GITHUB_TOKEN` or `GH_TOKEN` as Python's do.
+`ssh`, `oxish`, `bctl`, `ctrs`, `ffmpeg` and `player`
+install through `sync_archive_tools.xsh`, which ports Python's archive-bundle
+path: staged extraction, the `current` and `releases` layout checks, state
+records and the same `gh`, `codesign`, `xattr`, `install_name_tool` and
+`ldd` commands. `ffmpeg` verifies the runtime's libraries (ELF soname or
+Mach-O install name), manifest and programs before selecting it. `player`
+pins its declared runtime and restores the pin when the install fails. Two
+Python paths are not reproduced exactly: a malformed `Info.plist` makes the
+XSH executor skip `player` with "Info.plist is unreadable" where Python fails
+with an expat error, and `archive.list` aborts the process on a corrupt
+Player tarball whose checksum still matches. If the selected graph holds
 any other task, including a prerequisite or bare `tools` on a platform whose
 defaults include unported tools, it exits 2 before changing anything.
 Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`
