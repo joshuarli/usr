@@ -11,6 +11,7 @@ use sync_links
 use sync_locked
 use sync_node
 use sync_ownership
+use sync_pi
 use sync_release_tools
 use sync_report
 use sync_usr_hook
@@ -80,6 +81,8 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_bundles.install(site, tool, ownership)
   } else if tool in sync_harness_tools.TOOLS {
     sync_harness_tools.install(site, tool)
+  } else if tool == "pi" {
+    sync_pi.install(site, root)
   } else if sync_release_tools.supported(site.platform, tool) {
     sync_release_tools.install(site, tool)
   } else if tool in sync_node.TOOLS {
@@ -129,6 +132,7 @@ export proc supported(platform: Str, tool: Str) -> Bool {
   return true when tool == "usr-hook"
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
+  return true when tool == "pi"
   sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool)
 }
 

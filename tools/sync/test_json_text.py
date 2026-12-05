@@ -71,6 +71,14 @@ class JsonTextTests(unittest.TestCase):
         for _ in range(40):
             self.assert_render(json.dumps(document(rng), ensure_ascii=rng.random() < 0.5))
 
+    def test_flat_rendering_matches_json_dumps_defaults(self):
+        rng = random.Random(20261205)
+        texts = list(SAMPLES) + [json.dumps(document(rng), ensure_ascii=rng.random() < 0.5) for _ in range(40)]
+        for text in texts:
+            for ascii_only in (False, True):
+                expected = json.dumps(json.loads(text), ensure_ascii=ascii_only)
+                self.assertEqual(self.xsh(text, "flat", "ascii" if ascii_only else "utf8"), expected, text)
+
     def test_invalid_documents_are_refused_like_python(self):
         for text in ('{"a": 1,}', '[1 2]', '{"a" 1}', '"open', '{"a": 01}', '[1] [2]', '', '{"a": tru}', '[-]', '{1: 2}', '{"a": "x\ty"}', '["\n"]'):
             with self.assertRaises(ValueError):

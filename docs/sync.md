@@ -244,7 +244,13 @@ with Python's legacy-launcher, ownership and refusal rules
 `ghostty-custom` writes an applications directory, so the XSH executor accepts
 it only on Linux, where it refuses like Python, or when
 `GHOSTTY_APPLICATIONS_DIR` redirects that directory; otherwise it exits 2
-instead of writing `/Applications`. If the selected graph holds
+instead of writing `/Applications`. `pi` installs, keeps or refuses the pinned Pi
+release (`sync_pi.xsh`): it checks the pin, the provenance and `SHA256SUMS`,
+extracts only a layout-checked closure, and writes the receipt, the launcher
+and the generation selection with Python's bytes. Python's `EOFError` on a
+release whose compressed stream ends inside the archive is reproduced; one
+that loses only the stream footer after a complete archive installs under
+Python and is refused by the XSH executor. If the selected graph holds
 any other task, including a prerequisite or bare `tools` on a platform whose
 defaults include unported tools, it exits 2 before changing anything.
 Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`

@@ -521,3 +521,21 @@ export proc python_error(text: Str) -> Str? {
     }
   }
 }
+
+## Render tokens as Python's `json.dumps(value)` text, with its default `", "` and `": "` separators and no indentation.
+export proc render_flat(found: List[Token], ascii: Bool) -> Result[Str, Error] {
+  let plain = regex.compile(if ascii { "^[ !#-\\[\\]-~]*$" } else { "^[^\"\\\\\u{0}-\u{1f}]*$" })?
+  var out = ""
+  for item in found {
+    if item.kind == "," {
+      out += ", "
+    } else if item.kind == ":" {
+      out += ": "
+    } else if item.kind in PUNCTUATION {
+      out += item.kind
+    } else {
+      out += scalar(item, ascii, plain)?
+    }
+  }
+  Ok(out)
+}

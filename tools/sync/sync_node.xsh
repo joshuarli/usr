@@ -121,6 +121,16 @@ proc npm_view(search: Str, spec: Str) -> Result[Str, Error] {
   Ok(if ran.code == 0 { ran.out.trim() } else { "" })
 }
 
+## Whether the managed or inherited Node.js meets sync's minimum version.
+export proc node_ready(site: sync_locked.Site) -> Result[Bool, Error] {
+  node_meets_minimum(search_path(site)?)
+}
+
+## The message Python sync gives when Node.js is too old or missing.
+export pure node_required() -> Str {
+  f"Node.js {NODE_MINIMUM} or newer is required"
+}
+
 proc installed(site: sync_locked.Site, name: Str) -> Bool {
   let launcher = fp"{site.dest}/{name}"
   match fs.stat(launcher, follow_symlinks: true) {
@@ -213,7 +223,8 @@ proc node_target(site: sync_locked.Site, search: Str) -> Result[Str, Error] {
   Ok("")
 }
 
-proc normalize_modes(tree: Path, include_root: Bool) -> Result[Unit, Error] {
+## Give every directory below a tree the mode the umask yields and every mode-0 file 0644, as Python's archive extraction leaves them.
+export proc normalize_modes(tree: Path, include_root: Bool) -> Result[Unit, Error] {
   let directories = 511 - fs.umask()?.bit_and(511)
   var directory_paths: List[Path] = []
   var bare_files: List[Path] = []
@@ -472,12 +483,14 @@ proc npm_tool(site: sync_locked.Site, tool: Str, root: Path, package: Str, bin_n
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
 }
 
-proc python_type(value: Any) -> Str {
+## The name Python gives the type of a decoded JSON value.
+export proc python_type(value: Any) -> Str {
   if value.require(Bool) is Ok(_) { return "bool" }
   if value.require(Int) is Ok(_) { return "int" }
   if value.require(Float) is Ok(_) { return "float" }
   if value.require(List[Any]) is Ok(_) { return "list" }
   if value.require(Map[Any]) is Ok(_) { return "dict" }
+  if value.require(Str) is Ok(_) { return "str" }
   "NoneType"
 }
 

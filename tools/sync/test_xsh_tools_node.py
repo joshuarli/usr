@@ -577,8 +577,8 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertIn("Warning: leaving <root>/home/.local/share/pnpm-npm; it holds files the npm install did not create", "\n".join(kept["stderr"]))
         self.assertIn(".local/share/pnpm-npm/stray", kept["tree"])
 
-    def test_pi_stays_refused_by_the_xsh_executor(self):
-        self.assertIn("does not support tool:pi", self.sync_with("xsh", "tools", "pi", status=2).stderr)
+    def test_muse_stays_refused_by_the_xsh_executor(self):
+        self.assertIn("does not support tool:muse", self.sync_with("xsh", "tools", "muse", status=2).stderr)
 
     def test_legacy_layouts_reached_through_symlinks_match_python(self):
         retired = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm(linked=True)))[0]
