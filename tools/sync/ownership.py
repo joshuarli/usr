@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import sys
 import tempfile
 import threading
 from typing import Literal
@@ -19,7 +20,38 @@ from typing import Literal
 KINDS = ("F", "D", "E", "K", "S")
 OwnedKind = Literal["D", "F"]
 EntryKind = Literal["missing", "symlink", "dir", "file", "other"]
+Durability = Literal["barrier", "full"]
 RECORD = "sync/dl-owned"
+F_BARRIERFSYNC = getattr(fcntl, "F_BARRIERFSYNC", 85)
+
+
+def ordering(state: os.stat_result, link: os.stat_result) -> Durability:
+    """The durability that puts a write in the `state` directory on disk before later writes in the `link` directory.
+
+    A barrier orders writes on one device only, so directories on different devices need a full flush.
+    """
+    return "barrier" if state.st_dev == link.st_dev else "full"
+
+
+def ordering_for(state: Path, link: Path) -> Durability:
+    """`ordering` for two directories; a link directory that cannot be read gets a full flush."""
+    try:
+        linked = os.stat(link)
+    except OSError:
+        return "full"
+    return ordering(os.stat(state), linked)
+
+
+def durable_sync(fd: int, durability: Durability) -> None:
+    """Synchronize `fd` at `durability`: F_BARRIERFSYNC or F_FULLFSYNC on macOS, fsync elsewhere.
+
+    macOS fsync neither orders later writes nor flushes the drive cache. Python's fcntl does not export
+    F_BARRIERFSYNC, which is 85 in <sys/fcntl.h>.
+    """
+    if sys.platform == "darwin":
+        fcntl.fcntl(fd, F_BARRIERFSYNC if durability == "barrier" else fcntl.F_FULLFSYNC)
+    else:
+        os.fsync(fd)
 
 
 def location(env: Mapping[str, str], home: Path) -> Path:

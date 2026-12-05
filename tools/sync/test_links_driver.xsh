@@ -24,6 +24,10 @@ proc unwire(plan: WirePlan) -> sync_links.Plan {
                             for action in plan.actions])
 }
 
+pure named(durability: fs.Durability) -> Str {
+  if durability == .Barrier { "barrier" } else { "full" }
+}
+
 proc operate() -> Result[Str, Error] {
   match args[0] {
     "discover" => {
@@ -38,6 +42,8 @@ proc operate() -> Result[Str, Error] {
       let plan = unwire(json.read(Path(args[1]))?.require(WirePlan)?)
       json.encode({performed: sync_links.apply(plan, Path(args[2]))?})
     }
+    "ordering" => json.encode({durability: named(sync_links.ordering(args[1].parse_int()?, args[2].parse_int()?))})
+    "ordering_for" => json.encode({durability: named(sync_links.ordering_for(Path(args[1]), Path(args[2]))?)})
     else => Err(sync_links.LinkError.Invalid(f"unknown driver operation {args[0]}"))
   }
 }

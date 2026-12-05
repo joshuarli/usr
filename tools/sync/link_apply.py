@@ -14,7 +14,7 @@ import stat
 import tempfile
 
 from link_plan import LinkPlan, Snapshot, snapshot
-from ownership import fingerprint, manifest_path, read_manifest, records
+from ownership import durable_sync, fingerprint, manifest_path, ordering_for, read_manifest, records
 from link_recovery import discard_strays, finish, pending_links, stage_link
 
 
@@ -22,21 +22,22 @@ class LinkApplyError(RuntimeError):
     """A filesystem precondition changed or an unsafe mutation was refused."""
 
 
-def _atomic_bytes(path: Path, payload: bytes) -> None:
+def _atomic_bytes(path: Path, payload: bytes, link: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         raise LinkApplyError(f"ownership state is a symlink: {path}")
+    durability = ordering_for(path.parent, link)
     fd, temporary = tempfile.mkstemp(prefix=".sync-ownership-", dir=path.parent)
     try:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as stream:
             stream.write(payload)
             stream.flush()
-            os.fsync(stream.fileno())
+            durable_sync(stream.fileno(), durability)
         os.replace(temporary, path)
         dir_fd = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
         try:
-            os.fsync(dir_fd)
+            durable_sync(dir_fd, durability)
         finally:
             os.close(dir_fd)
     finally:
@@ -54,29 +55,29 @@ class Ownership:
 
     def add(self, kind: str, path: Path) -> None:
         self.entries.add((kind, path))
-        self._save_records()
+        self._save_records(path.parent)
         if kind == "F":
             identity = fingerprint(path, kind)
             if identity is None:
                 raise LinkApplyError(f"cannot fingerprint linked path: {path}")
             self.proofs[str(path)] = {"kind": kind, "fingerprint": identity}
-            self._save_proofs()
+            self._save_proofs(path.parent)
 
     def remove(self, kind: str, path: Path) -> None:
         self.entries.discard((kind, path))
-        self._save_records()
+        self._save_records(path.parent)
         if kind == "F" and str(path) in self.proofs:
             del self.proofs[str(path)]
-            self._save_proofs()
+            self._save_proofs(path.parent)
 
-    def _save_records(self) -> None:
+    def _save_records(self, link: Path) -> None:
         payload = "".join(f"{kind}\t{path}\n" for kind, path in sorted(self.entries, key=lambda e: (e[0], str(e[1]))))
-        _atomic_bytes(self.path, payload.encode())
+        _atomic_bytes(self.path, payload.encode(), link)
 
-    def _save_proofs(self) -> None:
+    def _save_proofs(self, link: Path) -> None:
         path = manifest_path(self.path)
         payload = json.dumps({"schema": 1, "entries": self.proofs}, sort_keys=True) + "\n"
-        _atomic_bytes(path, payload.encode())
+        _atomic_bytes(path, payload.encode(), link)
 
 
 def _observed(fd: int, name: str) -> Snapshot:

@@ -154,15 +154,6 @@ Next: 184
 - **Fix with:** durable-state
 - **Effort:** S
 
-### USR-180 · P2 · XSH clears an inherited setgid bit on the link parents it creates
-
-- **Area:** Sync · links
-- **Where:** tools/sync/sync_links.xsh `open_parent` (`root.mkdir(next, mode: mode)`); xsh src/modules/fs.rs `rooted_mkdir`, which calls `rooted_set_mode` after `mkdirat`; tools/sync/link_apply.py (`os.mkdir(component, dir_fd=fd)`)
-- **Problem:** Under a setgid parent, Linux gives a new directory the setgid bit. The Python executor keeps it, but XSH's `FsRoot.mkdir(mode:)` then sets the exact mode with `fchmod`, which clears it. In a home created by Alpine's `adduser -D` (mode 2755), XSH leaves `~/.agents`, `~/.config` and the other link parents at 755 while Python leaves 2755; buildlib cache directories stay 2755 under both. On linux/arm64 alpine:edge on 2026-12-05 (usr 0e5980d0, xsh 4c98de93), XS-5 journey phases 6 and 8 failed on exactly this difference. Reproduction: as an `adduser -D` user, run `SYNC_FD_XSH=... SYNC_FD_XSH_ENTRY=... strace -f -y sh sync links` and look for `mkdirat(</home/q>, ".agents", 0755)` followed by `fchmod(</home/q/.agents>, 0755)`; `stat -c %a ~/.agents` prints 755, but `mkdir ~/probe` gives 2755.
-- **Recommendation:** Make XSH create link parents the way `mkdir(2)` does, either by having usr call `mkdir` without an exact mode or by having xsh's `rooted_mkdir` keep a setgid bit the kernel inherited. Acceptance: the journey passes phases 6 and 8 in a setgid home, and an integration test with a setgid temporary home compares both executors' directory modes.
-- **Fix with:** reference-parity
-- **Effort:** S
-
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
 - **Area:** Sync · XSH qualification

@@ -356,8 +356,6 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 ### Open before a default change
 
 - **Runtime pin:** publish the XSH release, then fill the lock with `python3 tools/sync/xsh_lock.py runtime release-<40 hex>`.
-- **Durability:** the links journal and the state records need write ordering, not a device flush (XSH-228's consumer contract). Move both executors to barrier durability; XSH-262 covers a filesystem that refuses `F_BARRIERFSYNC`.
-- **Directory modes:** XSH clears an inherited setgid bit on the link parents it creates (USR-180).
 - **Ownership gaps, both executors:** `tools` does not claim the parent directories it creates (USR-177); what a killed or failed install created stays unrecorded (USR-178); `plan` creates `~/.local/bin` and `~/.local/state/dl` (USR-179).
 - **Staging and cache, both executors:** staging a killed `tools` run leaves in buildlib's cache and the ctrs installer is never reclaimed (USR-176, BLIB-13). A corrupted installed payload is reported current and never repaired (USR-175, BLIB-12); USR-175 records it as an accepted limit, not a cutover blocker.
 - **Downloads, both executors:** no retry on a transient name-resolution failure (USR-174).
@@ -369,12 +367,11 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 ### Remaining sequence
 
 1. Fill `bootstrap/xsh-runtime.lock` from the published release and commit it.
-2. Land barrier durability and the setgid fix (USR-180) in both executors.
-3. With the pinned runtime, run the sync suites with the XSH classes enabled ([development.md](development.md)) on macOS arm64, Linux x86-64 musl and Linux arm64 musl, including the three crash and contention modules natively on Linux.
-4. Run `tools/sync/xsh-qualify` on each platform with `SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock"` and no `SYNC_XSH_ASSET`, so phase 3 fetches the public asset. Record the table here, replacing the one above.
-5. Run a live XSH `apply`, `bridge` and Python `uninstall` per platform (USR-183).
-6. Rerun the shootout and record it.
-7. Close or explicitly accept each open ticket above, then write the cutover-readiness report for the owner's decision on the default.
+2. With the pinned runtime, run the sync suites with the XSH classes enabled ([development.md](development.md)) on macOS arm64, Linux x86-64 musl and Linux arm64 musl, including the three crash and contention modules natively on Linux.
+3. Run `tools/sync/xsh-qualify` on each platform with `SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock"` and no `SYNC_XSH_ASSET`, so phase 3 fetches the public asset. Record the table here, replacing the one above.
+4. Run a live XSH `apply`, `bridge` and Python `uninstall` per platform (USR-183).
+5. Rerun the shootout and record it.
+6. Close or explicitly accept each open ticket above, then write the cutover-readiness report for the owner's decision on the default.
 
 ## Campaign: Pi build
 

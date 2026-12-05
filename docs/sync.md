@@ -263,7 +263,7 @@ Two variable pairs run the XSH executor from a local runtime instead of the chec
 
 - **Ownership state:** both executors keep the one record described under [Every host](#every-host), fold the earlier `$HOME/.local/state/sync` record into it, and report a record still to fold as an `ownership` task in `plan` and `doctor`. `tools/sync/test_xsh_ownership.py` compares them through the launcher.
 - **Crash and contention:** both executors serialize on `dl-owned.lock`, and the next lease holder removes what a killed writer left, as [Ownership writer serialization](#ownership-writer-serialization) describes. `test_xsh_recovery.py`, `test_xsh_concurrency.py` and `test_xsh_rollback.py` drive real runs of both executors.
-- **Durability:** both executors write the link journal and the ownership records to a temporary file, flush it and rename it into place, then flush the directory. Python flushes with `os.fsync`. XSH uses its default `.Full` durability, which issues `F_FULLFSYNC` on macOS and makes a fresh `links` run there many times slower than Python's.
+- **Durability:** both executors write the link journal and the ownership records to a temporary file, flush it and rename it into place, then flush the directory. The journal is write-ahead, so each of those writes must reach the disk no later than the next write in the link's directory; losing the newest step whole is safe because the next sync recovers or redoes it. Both executors therefore ask for write order, not an immediate cache flush: `F_BARRIERFSYNC` on macOS (XSH `durability: .Barrier`) and `fsync` on Linux. A barrier orders writes on one device only, so each journal or ownership write compares the device of the state directory with that of the link's directory and asks for `F_FULLFSYNC` (`.Full`) when they differ or the link's directory cannot be examined. A filesystem that refuses the request fails the write with its errno; neither executor falls back to the other call (XSH-262 asks whether XSH should). `test_links.py` checks the device rule on given device numbers and on real directories; no test has a second volume, so a cross-device run is unverified.
 - **Release identity:** a release asset's identity is the ETag of a ranged `GET` (`Range: bytes=0-0`). Both executors read at most 64 KiB of that response, so a server that ignores `Range` costs one header read, not a download. XSH's `net.request` returns no headers for a body over its limit, so `sync_fetch.probe` repeats the request as `HEAD` with the same `Range` header and reads the ETag from that.
 
 Known limits, in both executors unless named:
@@ -273,7 +273,6 @@ Known limits, in both executors unless named:
 - `tools` does not claim the parent directories it creates (USR-177), and what a killed or failed install created stays unrecorded (USR-178).
 - `plan` creates `~/.local/bin` and `~/.local/state/dl` on an empty home (USR-179).
 - A transient name-resolution failure fails the tool; neither executor retries (USR-174).
-- XSH only: on a set-group-ID home, the link parents XSH creates lose the inherited set-group-ID bit (USR-180).
 
 #### Differential tests
 
@@ -356,8 +355,6 @@ SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock" SYNC_XSH_BUILDLIB=/absolute/buil
       su q -c "mkdir -p ~/.work/tmp && TMPDIR=~/.work/tmp SYNC_FD_XSH=/xsh/xsh SYNC_FD_XSH_ENTRY=/buildlib/src/buildlib/xsh/install.xsh \
         sh /journey/xsh-qualify /home/q/.work/tmp/qualify /src/usr.git REVISION"'
   ```
-
-  `adduser -D` makes a set-group-ID home, so this container shows USR-180.
 
 The journey compares homes by entry, mode, normalized link target and content digest. It replaces the home path with `~`, sorts ownership record lines (tasks finish in any order), compares the verified manifest as sorted entries with the fingerprint of a symlink whose target lies in the home marked home-dependent, ignores directory modification times (each `tools` run creates and removes its claims lease), and compares `plan` and `doctor` output as sorted lines without elapsed-time suffixes. The XSH prepared-program cache and the runtime cache live in the scratch directory, outside the homes.
 
