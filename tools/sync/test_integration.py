@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 import json
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -386,6 +387,16 @@ class XshLinksIntegrationTests(SyncFixture):
         self.assertEqual((repeated.st_ino, repeated.st_mtime_ns), (lease.st_ino, lease.st_mtime_ns))
         self.assertEqual(self.sync_with("xsh", "links", "--show-all").stdout,
                          self.sync_with("python", "links", "--show-all").stdout)
+
+    def test_a_world_readable_writer_lease_is_narrowed_in_place(self):
+        lease = self.root / "home/.local/state/sync/dl-owned.lock"
+        lease.parent.mkdir(parents=True)
+        lease.write_text("")
+        lease.chmod(0o644)
+        before = lease.stat()
+        self.sync_with("xsh", "links")
+        after = lease.stat()
+        self.assertEqual((stat.S_IMODE(after.st_mode), after.st_ino), (0o600, before.st_ino))
 
     def test_rollback_between_executors_converges_without_changes(self):
         self.sync_with("xsh", "links")
