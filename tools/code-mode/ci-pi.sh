@@ -45,7 +45,7 @@ host() {
 }
 
 in_container() {
-    apk add --no-cache bash ca-certificates curl git procps-ng python3 tar xz >/dev/null
+    apk add --no-cache bash ca-certificates curl git grep procps-ng python3 tar xz >/dev/null
     CI_PI_WORK=${CI_PI_WORK:-/tmp/ci-pi}; export CI_PI_WORK
     host
 }
