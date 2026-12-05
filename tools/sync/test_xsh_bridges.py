@@ -1,0 +1,771 @@
+"""sync_bridges.xsh against opencode-worker.py and mail_mcp.py in twin disposable homes with a faked opencode service."""
+
+import hashlib
+import json
+import os
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections.abc import Callable
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parent
+XSH = os.environ.get("SYNC_LINKS_XSH", "")
+XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+SCRIPTS = {"opencode": "opencode-worker.py", "mail": "mail_mcp.py"}
+SHIM = {"type": "local", "command": ["pi-subagent-bridge", "mcp"], "codemode": False}
+CLAUDE_ENTRY = {"type": "stdio", "command": "agent-mail", "args": ["mcp"]}
+PI_ENTRY = {"command": "agent-mail", "args": ["mcp"]}
+OPENCODE_CONFIG = ".config/opencode/opencode.json"
+OWNER = ".local/state/sync/opencode-mcp-owner.json"
+SCHEMA = "https://opencode.ai/config.json"
+SERVICES = {
+    "stopped": 'if [ "$2" = status ]; then echo stopped; exit 0; fi\nexit 9\n',
+    "running": 'if [ "$2" = status ]; then echo Running; exit 0; fi\nexit 0\n',
+    "status-fails": 'echo "no daemon" >&2\nexit 3\n',
+    "status-silent": "exit 3\n",
+    "restart-fails": 'if [ "$2" = status ]; then echo running; exit 0; fi\necho "restart refused" >&2\nexit 4\n',
+}
+
+
+def node(server: str) -> dict[str, object]:
+    return {"type": "local", "command": ["node", "--experimental-strip-types", server], "codemode": False}
+
+
+def fingerprint(entry: object) -> str:
+    return hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+Outcome = tuple[int, str, str]
+
+
+class Home:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def put(self, relative: str, content: str | bytes = "", mode: int | None = None) -> Path:
+        target = self.path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content if isinstance(content, bytes) else content.encode())
+        if mode is not None:
+            target.chmod(mode)
+        return target
+
+    def json(self, relative: str, value: object, mode: int | None = None, indent: int | None = 2) -> Path:
+        return self.put(relative, json.dumps(value, indent=indent, ensure_ascii=False) + "\n", mode)
+
+    def mkdir(self, relative: str) -> None:
+        (self.path / relative).mkdir(parents=True, exist_ok=True)
+
+    def link(self, relative: str, target: str | Path) -> None:
+        (self.path / relative).parent.mkdir(parents=True, exist_ok=True)
+        (self.path / relative).symlink_to(target)
+
+    def opencode(self, servers: dict[str, object], **extra: object) -> Path:
+        return self.json(OPENCODE_CONFIG, {**extra, "mcp": {"servers": servers}})
+
+
+def snapshot(home: Path, hide: str) -> dict[str, tuple[object, ...]]:
+    entries = {}
+    for directory, names, files in os.walk(home):
+        for name in sorted(names + files):
+            location = Path(directory, name)
+            relative = str(location.relative_to(home))
+            status = location.lstat()
+            if stat.S_ISLNK(status.st_mode):
+                entries[relative] = ("link", os.readlink(location).replace(hide, "<HOME>"))
+            elif stat.S_ISDIR(status.st_mode):
+                entries[relative] = ("dir", stat.S_IMODE(status.st_mode))
+            elif stat.S_ISREG(status.st_mode):
+                entries[relative] = ("file", stat.S_IMODE(status.st_mode), location.read_bytes().replace(hide.encode(), b"<HOME>"))
+            else:
+                entries[relative] = ("special", stat.S_IFMT(status.st_mode))
+    return entries
+
+
+Setup = Callable[[Home], object]
+
+
+@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+class BridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="usr-bridges-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.usr = self.root / "usr"
+        (self.usr / "tools/sync").mkdir(parents=True)
+        for name in (*SCRIPTS.values(), "harnesses.py"):
+            shutil.copy2(SOURCE / name, self.usr / "tools/sync" / name)
+        (self.usr / "tools/pi-subagent-bridge/src").mkdir(parents=True)
+        (self.usr / "tools/pi-subagent-bridge/src/server.ts").write_text("export {}\n")
+        self.switches = json.loads((SOURCE.parents[1] / "harnesses.json").read_text())
+        self.switches.update(claude=True, pi=True)
+        self.rounds = 0
+        self.server = str(self.usr / "tools/pi-subagent-bridge/src/server.ts")
+
+    def environment(self, home: Path, extra: dict[str, str]) -> dict[str, str]:
+        env = {"HOME": str(home), "XDG_CONFIG_HOME": f"{home}/.config", "XDG_STATE_HOME": f"{home}/.local/state",
+               "XDG_DATA_HOME": f"{home}/.local/share", "PATH": f"{home}/bin:/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
+        env.update(extra)
+        return {key: value.replace("<HOME>", str(home)) for key, value in env.items() if value is not None}
+
+    def twin(self, setup: Setup, service: str | None) -> list[Path]:
+        homes = []
+        self.rounds += 1
+        for side in ("python", "xsh"):
+            home = self.root / f"round{self.rounds}" / side / "home"
+            home.mkdir(parents=True)
+            if service:
+                stub = Home(home).put("bin/opencode", f'#!/bin/sh\necho "$@" >> "$HOME/opencode.log"\n{SERVICES[service]}', 0o755)
+                self.assertTrue(stub.exists())
+            setup(Home(home))
+            homes.append(home)
+        return homes
+
+    def execute(self, side: str, home: Path, helper: str, action: list[str], extra: dict[str, str]) -> Outcome:
+        env = self.environment(home, extra)
+        if side == "python":
+            command = [sys.executable, "-I", str(self.usr / "tools/sync" / SCRIPTS[helper]), *action]
+            run_env = env
+        else:
+            command = [XSH, str(SOURCE / "test_bridges_driver.xsh"), "--", helper, *action]
+            run_env = dict(env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}", BRIDGE_ROOT=str(self.usr))
+        done = subprocess.run(command, env=run_env, cwd=self.usr, text=True, capture_output=True, timeout=120, check=False)
+        return done.returncode, done.stdout.replace(str(home), "<HOME>"), done.stderr.replace(str(home), "<HOME>")
+
+    def play(self, setup: Setup, *steps: tuple[str, ...], service: str | None = "stopped", env: dict[str, str] | None = None,
+             crash: bool = False, switches: dict[str, bool] | None = None) -> list[Outcome]:
+        (self.usr / "harnesses.json").write_text(json.dumps(switches or self.switches))
+        python_home, xsh_home = self.twin(setup, service)
+        outcomes = []
+        for helper, *action in steps:
+            python = self.execute("python", python_home, helper, action, env or {})
+            xsh = self.execute("xsh", xsh_home, helper, action, env or {})
+            label = f"{helper} {action}"
+            self.assertEqual(xsh[0], python[0], (label, python, xsh))
+            if crash and python[0]:
+                self.assertEqual(xsh[1], python[1], label)
+                self.assertTrue(xsh[2].strip(), label)
+                self.assertEqual(xsh[2].strip().splitlines()[-1], python[2].strip().splitlines()[-1], label)
+            else:
+                self.assertEqual(xsh[1:], python[1:], label)
+            self.assertEqual(snapshot(xsh_home, str(xsh_home)), snapshot(python_home, str(python_home)), label)
+            outcomes.append(python)
+        return outcomes
+
+    def opencode_remove_and_verify(self, setup: Setup, service: str | None = "stopped", env: dict[str, str] | None = None) -> list[Outcome]:
+        return self.play(setup, ("opencode", "verify-absent"), ("opencode", "remove"), ("opencode", "verify-absent"),
+                         service=service, env=env)
+
+    def test_usage_errors_exit_like_the_helpers(self):
+        for steps in ((("opencode",), ("opencode", "sync"), ("opencode", "remove", "extra")),
+                      (("mail",), ("mail", "reinstall"), ("mail", "check", "extra"))):
+            outcomes = self.play(lambda home: None, *steps)
+            self.assertEqual([item[0] for item in outcomes], [1, 1, 1] if steps[0][0] == "opencode" else [2, 2, 2])
+
+    def test_opencode_absent_configuration_is_a_noop(self):
+        outcomes = self.opencode_remove_and_verify(lambda home: None)
+        self.assertEqual([item[0] for item in outcomes], [0, 0, 0])
+
+    def test_opencode_removes_owned_registration_and_owner_record(self):
+        def setup(home):
+            home.opencode({"pi-subagent-bridge": SHIM, "other": {"type": "local", "command": ["other"]}}, theme="dark")
+            home.json(OWNER, {"schema": 1, "fingerprint": "a" * 64})
+        outcomes = self.opencode_remove_and_verify(setup)
+        self.assertEqual([item[0] for item in outcomes], [1, 0, 0])
+        self.assertIn("sync: unregistered pi-subagent-bridge", outcomes[1][1])
+
+    def test_opencode_removes_both_names_in_sorted_order(self):
+        def setup(home):
+            home.opencode({"usr-opencode-worker": node(str(Path(home.path) / "usr/tools/opencode-worker/src/server.ts")),
+                           "keep": {"command": ["keep"]}, "pi-subagent-bridge": node(self.server)})
+        outcomes = self.opencode_remove_and_verify(setup)
+        self.assertIn("unregistered pi-subagent-bridge, usr-opencode-worker", outcomes[1][1])
+
+    def test_opencode_recognizes_node_servers_under_known_homes_and_names(self):
+        def setup(home):
+            home.opencode({"pi-subagent-bridge": node(f"{home.path}/usr/tools/pi-subagent-bridge/src/server.ts"),
+                           "usr-opencode-worker": node("/Users/" + home.path.name + "/usr/tools/opencode-worker/src/server.ts")})
+        outcomes = self.opencode_remove_and_verify(setup)
+        self.assertEqual(outcomes[1][0], 0)
+
+    def test_opencode_preserves_foreign_registrations(self):
+        servers = {"pi-subagent-bridge": {"type": "remote", "url": "https://example.com"},
+                   "usr-opencode-worker": node("/elsewhere/usr/tools/opencode-worker/src/server.ts")}
+        for variant in ({"type": "local", "command": ["pi-subagent-bridge", "mcp"], "extra": 1},
+                        {"type": "local", "command": ["pi-subagent-bridge", "mcp", "more"]},
+                        {"type": "local", "command": ["pi-subagent-bridge", "mcp"], "codemode": True},
+                        {"type": None, "command": ["pi-subagent-bridge", "mcp"]},
+                        {"command": "pi-subagent-bridge"}, {"command": ["node", "--other", self.server]},
+                        {"command": ["node", "--experimental-strip-types", "relative/tools/pi-subagent-bridge/src/server.ts"]},
+                        {"command": ["node", "--experimental-strip-types", "/x/y.ts"]},
+                        {"command": ["node", "--experimental-strip-types", 3]}, {"command": ["bash", "--experimental-strip-types", self.server]},
+                        {"command": ["node", "a"]}, [1], None, "text"):
+            with self.subTest(variant=variant):
+                self.opencode_remove_and_verify(lambda home, variant=variant: home.opencode({**servers, "pi-subagent-bridge": variant}))
+
+    def test_opencode_codemode_zero_counts_as_disabled(self):
+        for codemode in (0, 0.0, None, False):
+            entry = {"type": "local", "command": ["pi-subagent-bridge", "mcp"], "codemode": codemode}
+            self.opencode_remove_and_verify(lambda home, entry=entry: home.opencode({"pi-subagent-bridge": entry}))
+
+    def test_opencode_non_string_node_command_is_an_uncaught_type_error(self):
+        for first in (7, None, True, 1.5, [], {}):
+            entry = {"command": [first, "--experimental-strip-types", self.server]}
+            outcomes = self.play(lambda home, entry=entry: home.opencode({"pi-subagent-bridge": entry}), ("opencode", "remove"), crash=True)
+            self.assertEqual(outcomes[0][0], 1)
+
+    def test_opencode_owner_record_adopts_an_unrecognized_server(self):
+        entry = node("/opt/custom/tools/pi-subagent-bridge/src/server.ts")
+        records = (
+            {"schema": 1, "fingerprint": fingerprint(entry)},
+            {"schema": 1.0, "fingerprint": fingerprint(entry)},
+            {"schema": True, "fingerprint": fingerprint(entry)},
+            {"schema": 1, "fingerprint": "b" * 64},
+            {"schema": 1, "fingerprint": 1234567890123456789012345678901234567890123456789012345678901234},
+            {"schema": 2, "fingerprint": fingerprint(entry)},
+            {"fingerprint": fingerprint(entry)},
+            {"schema": 1},
+            {"schema": 1, "fingerprint": fingerprint(entry).upper()},
+            {"schema": 1, "fingerprint": None},
+            [1],
+        )
+        for record in records:
+            with self.subTest(record=record):
+                def setup(home, record=record):
+                    home.opencode({"pi-subagent-bridge": entry})
+                    home.json(OWNER, record)
+                self.opencode_remove_and_verify(setup)
+
+    def test_opencode_unreadable_owner_records(self):
+        entry = node("/opt/custom/tools/pi-subagent-bridge/src/server.ts")
+
+        def symlinked(home):
+            home.opencode({"pi-subagent-bridge": entry})
+            home.put("elsewhere.json", "{}")
+            home.link(OWNER, f"{home.path}/elsewhere.json")
+
+        def symlinked_without_candidates(home):
+            home.opencode({"pi-subagent-bridge": SHIM})
+            home.put("elsewhere.json", "{}")
+            home.link(OWNER, f"{home.path}/elsewhere.json")
+
+        def directory(home):
+            home.opencode({"pi-subagent-bridge": entry})
+            home.mkdir(OWNER)
+
+        def dangling(home):
+            home.opencode({})
+            home.link(OWNER, "missing.json")
+
+        def directory_with_owned_entry(home):
+            home.opencode({"pi-subagent-bridge": SHIM})
+            home.put(OWNER + "/inner", "x")
+
+        for setup in (symlinked, symlinked_without_candidates, directory, dangling, directory_with_owned_entry):
+            with self.subTest(setup=setup.__name__):
+                self.opencode_remove_and_verify(setup)
+
+    def test_opencode_empty_servers_cleanup_removes_the_sections_it_empties(self):
+        cases = (
+            {"mcp": {"servers": {"pi-subagent-bridge": SHIM}}},
+            {"mcp": {"servers": {"pi-subagent-bridge": SHIM}, "keep": {"a": [1, 2]}}, "z": 1},
+            {"a": 1, "mcp": {"servers": {"pi-subagent-bridge": SHIM}}, "b": 2},
+            {"mcp": {"servers": {}}, "x": 1},
+            {"mcp": {"servers": {}, "y": 1}},
+            {"mcp": {"servers": {"other": {}}}},
+        )
+        for value in cases:
+            with self.subTest(value=value):
+                self.opencode_remove_and_verify(lambda home, value=value: home.json(OPENCODE_CONFIG, value, indent=None))
+
+    def test_opencode_remove_without_a_servers_key_is_an_uncaught_key_error(self):
+        for value in ({"mcp": {}}, {"mcp": {"other": 1}}, {"x": 1, "mcp": {"a": {}}}):
+            with self.subTest(value=value):
+                outcomes = self.play(lambda home, value=value: home.json(OPENCODE_CONFIG, value),
+                                     ("opencode", "verify-absent"), ("opencode", "remove"), crash=True)
+                self.assertEqual([item[0] for item in outcomes], [0, 1])
+                self.assertIn("KeyError: 'servers'", outcomes[1][2])
+
+    def test_opencode_remove_leaves_configurations_without_mcp_alone(self):
+        for value in ({}, {"theme": "dark"}, {"theme": [1]}):
+            with self.subTest(value=value):
+                self.opencode_remove_and_verify(lambda home, value=value: home.json(OPENCODE_CONFIG, value, indent=4))
+
+    def test_opencode_rejects_configurations_of_the_wrong_shape(self):
+        for value in ([], "text", 3, None, {"mcp": []}, {"mcp": None}, {"mcp": {"servers": []}}, {"mcp": {"servers": None}},
+                      {"mcp": {"servers": "x"}}):
+            with self.subTest(value=value):
+                outcomes = self.opencode_remove_and_verify(lambda home, value=value: home.json(OPENCODE_CONFIG, value))
+                self.assertEqual([item[0] for item in outcomes], [1, 1, 1])
+
+    def test_opencode_rejects_unparseable_configurations(self):
+        for text in ("", "   \n", "{", "}", "[1, 2", "{'a': 1}", '{"a": 1,}', '{"a" 1}', '{"a": }', "nope", '{"a": 1} x', '{"a": 1}{',
+                     '{"a": "unterminated', '{"a": "x\ty"}', '{"a": "bad \\q"}', '{"a": 01}', '{"a": [1,]}', '{"a": tru}',
+                     "{\n  \"a\": 1,\n  // comment\n}\n", '{"a": 1,\n"b"}', '["a" "b"]', '{"a": "\\u12"}', '{"a": 1.}',
+                     '{"a": -}', '{1: 2}', '[,]', '{,}', '{"é": nul}', '{"é": 1}  \n  x'):
+            with self.subTest(text=text):
+                outcomes = self.opencode_remove_and_verify(lambda home, text=text: home.put(OPENCODE_CONFIG, text))
+                self.assertEqual(outcomes[1][0], 1)
+
+    def test_opencode_byte_order_mark_is_accepted_in_configurations_and_refused_in_the_owner_record(self):
+        bom = "\ufeff"
+
+        def configuration(home):
+            home.put(OPENCODE_CONFIG, bom + json.dumps({"mcp": {"servers": {"pi-subagent-bridge": SHIM}}, "a": 1}))
+
+        def plain(home):
+            home.put(OPENCODE_CONFIG, bom + "{}")
+
+        def owner(home):
+            home.opencode({"pi-subagent-bridge": node("/opt/custom/tools/pi-subagent-bridge/src/server.ts")})
+            home.put(OWNER, bom + json.dumps({"schema": 1, "fingerprint": "a" * 64}))
+
+        for setup in (configuration, plain, owner):
+            with self.subTest(setup=setup.__name__):
+                self.opencode_remove_and_verify(setup)
+
+    def test_opencode_unreadable_configuration_and_owner_text(self):
+        def directory(home):
+            home.mkdir(OPENCODE_CONFIG)
+
+        def invalid_owner(home):
+            home.opencode({"pi-subagent-bridge": node("/opt/custom/tools/pi-subagent-bridge/src/server.ts")})
+            home.put(OWNER, "{nope")
+
+        for setup in (directory, invalid_owner):
+            with self.subTest(setup=setup.__name__):
+                self.opencode_remove_and_verify(setup)
+
+    def test_opencode_edits_the_target_of_a_symlinked_configuration_and_keeps_its_mode(self):
+        def setup(home):
+            home.mkdir(".config/opencode")
+            target = home.opencode({"pi-subagent-bridge": SHIM, "keep": {}}, theme="dark")
+            target.rename(home.path / "dotfiles.json")
+            (home.path / "dotfiles.json").chmod(0o640)
+            home.link(OPENCODE_CONFIG, "../../dotfiles.json")
+
+        def chained(home):
+            home.put("real/opencode.json", json.dumps({"mcp": {"servers": {"pi-subagent-bridge": SHIM}}}), 0o600)
+            home.link("middle.json", f"{home.path}/real/opencode.json")
+            home.link(OPENCODE_CONFIG, f"{home.path}/middle.json")
+
+        def dangling(home):
+            home.link(OPENCODE_CONFIG, "nowhere/opencode.json")
+
+        for build in (setup, chained, dangling):
+            with self.subTest(build=build.__name__):
+                self.opencode_remove_and_verify(build)
+
+    def test_opencode_preserves_json_values_the_way_python_renders_them(self):
+        text = ('{"mcp": {"servers": {"pi-subagent-bridge": {"type": "local", "command": ["pi-subagent-bridge", "mcp"]}}},\n'
+                ' "unicode": "caf\\u00e9 \\ud83d\\ude00 é 😀", "esc": "a\\"b\\\\c\\n\\t\\u0001\\u007f/", "num": [1, -0, 1.50, 1e5, 2E-3, -0.0, 12345678901234567890, 0.1],\n'
+                ' "dup": 1, "dup": 2, "empty": {}, "list": [], "nest": [[], [{}], {"a": [null, true, false]}], "é": 1}')
+        outcomes = self.opencode_remove_and_verify(lambda home: home.put(OPENCODE_CONFIG, text))
+        self.assertEqual(outcomes[1][0], 0)
+
+    def test_opencode_service_restart_variants(self):
+        def setup(home):
+            home.opencode({"pi-subagent-bridge": SHIM})
+            home.json(OWNER, {"schema": 1, "fingerprint": "c" * 64})
+        for service in ("stopped", "running", "status-fails", "status-silent", "restart-fails", None):
+            with self.subTest(service=service):
+                outcomes = self.opencode_remove_and_verify(setup, service=service)
+                self.assertEqual(outcomes[1][0], 1 if service and "fails" in service or service == "status-silent" else 0)
+
+    def test_opencode_session_never_restarts_the_service(self):
+        def setup(home):
+            home.opencode({"pi-subagent-bridge": SHIM})
+        outcomes = self.opencode_remove_and_verify(setup, service="running", env={"OPENCODE": "1"})
+        self.assertIn("not restarting the service", outcomes[1][1])
+        self.opencode_remove_and_verify(setup, service="running", env={"OPENCODE": ""})
+
+    def test_opencode_service_lookup_follows_the_search_path(self):
+        def setup(home):
+            home.opencode({"pi-subagent-bridge": SHIM})
+            home.put("other/opencode", "#!/bin/sh\necho elsewhere >> \"$HOME/opencode.log\"\necho stopped\n", 0o755)
+            home.put("plain/opencode", "not executable\n", 0o644)
+        for path in ("<HOME>/plain:<HOME>/other:<HOME>/bin", "<HOME>/plain:/usr/bin:/bin", "", "<HOME>/other:/nonexistent"):
+            with self.subTest(path=path):
+                self.opencode_remove_and_verify(setup, service="running", env={"PATH": path})
+
+    def test_mail_fresh_install_check_and_remove(self):
+        outcomes = self.play(lambda home: None, ("mail", "check"), ("mail", "install"), ("mail", "install"), ("mail", "check"),
+                             ("mail", "remove"), ("mail", "remove"))
+        self.assertEqual([item[0] for item in outcomes], [1, 0, 0, 0, 0, 0])
+        self.assertIn("registered agent-mail MCP server for Claude Code", outcomes[1][1])
+        self.assertEqual(outcomes[2][1], "")
+
+    def test_mail_enrolled_host_has_no_warning(self):
+        def setup(home):
+            home.put(".config/agent-mail/host.json", "{}")
+        outcomes = self.play(setup, ("mail", "install"))
+        self.assertEqual(outcomes[0][2], "")
+
+        def unenrolled(home):
+            home.put("elsewhere.json", "{}")
+            home.link(".config/agent-mail/host.json", f"{home.path}/elsewhere.json")
+        self.play(unenrolled, ("mail", "install"))
+        self.play(lambda home: home.mkdir(".config/agent-mail/host.json"), ("mail", "install"))
+
+    def test_mail_install_preserves_other_configuration_and_file_modes(self):
+        def setup(home):
+            home.json(".claude.json", {"mcpServers": {"other": {"command": "other", "args": []}},
+                                       "projects": {"/repo": {"allowedTools": [], "n": 1.5}}, "ü": "é"}, 0o644)
+            home.json(".pi/agent/mcp.json", {"settings": {"a": 1}, "mcpServers": {}}, 0o640)
+        self.play(setup, ("mail", "install"), ("mail", "check"), ("mail", "remove"))
+
+    def test_mail_install_appends_servers_to_documents_without_them(self):
+        def setup(home):
+            home.put(".claude.json", '{"a": 1}')
+            home.put(".pi/agent/mcp.json", "{}")
+        self.play(setup, ("mail", "install"), ("mail", "install"), ("mail", "remove"))
+
+    def test_mail_equivalent_and_foreign_entries(self):
+        equivalent = (
+            {"command": "/opt/bin/agent-mail", "args": ["mcp"]},
+            {"type": "stdio", "command": "agent-mail", "args": ["mcp"], "env": {}},
+            {"type": "stdio", "command": "agent-mail/", "args": ["mcp"], "env": ""},
+            {"command": "./agent-mail", "args": ["mcp"], "env": []},
+            {"command": "agent-mail", "args": ["mcp"], "env": 0},
+            {"command": "agent-mail", "args": ["mcp"], "env": False},
+        )
+        foreign = (
+            {"command": "someone-elses-mail", "args": ["serve"]}, {"command": "agent-mail", "args": ["mcp", "x"]},
+            {"command": "agent-mail", "args": []}, {"command": "agent-mail"}, {"args": ["mcp"]},
+            {"type": "http", "command": "agent-mail", "args": ["mcp"]}, {"type": None, "command": "agent-mail", "args": ["mcp"]},
+            {"command": "agent-mail", "args": ["mcp"], "env": {"A": "b"}}, {"command": "agent-mail", "args": ["mcp"], "env": 1},
+            {"command": "agent-mail", "args": ["mcp"], "cwd": "/"}, {"command": ["agent-mail"], "args": ["mcp"]},
+            {"command": "agent-mail", "args": "mcp"}, [1], "text", 5, True,
+        )
+        for entry in equivalent:
+            with self.subTest(equivalent=entry):
+                def setup(home, entry=entry):
+                    home.json(".claude.json", {"mcpServers": {"agent-mail": entry}})
+                    home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": entry}})
+                self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "remove"))
+        for entry in foreign:
+            with self.subTest(foreign=entry):
+                def setup(home, entry=entry):
+                    home.json(".claude.json", {"mcpServers": {"agent-mail": entry}})
+                outcomes = self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "remove"))
+                self.assertEqual([item[0] for item in outcomes], [1, 1, 1])
+
+    def test_mail_null_entries_count_as_absent(self):
+        def setup(home):
+            home.put(".claude.json", '{"mcpServers": {"agent-mail": null, "claude-intercom": null, "z": 1}}')
+            home.put(".pi/agent/mcp.json", '{"mcpServers": {"agent-mail": null}}')
+        self.play(setup, ("mail", "check"), ("mail", "remove"), ("mail", "install"), ("mail", "check"))
+
+    def test_mail_retired_intercom_registrations(self):
+        shims = ("claude-intercom-mcp", "cci", "ccim", "coi", "codex-intercom-mcp", "claude-intercom-hook")
+        retired = [{"command": f"/home/x/.local/bin/{name}", "args": []} for name in shims]
+        retired += [{"command": "node", "args": ["/x/agent-intercom-claude/dist/claude-server.mjs"]},
+                    {"command": "/usr/bin/node", "args": ["/x/agent-intercom-claude/dist/claude-server.mjs"]}]
+        foreign = [{"command": "node", "args": ["/x/other.mjs"]}, {"command": "node", "args": []}, {"command": "node", "args": [1]},
+                   {"command": "node", "args": ["a", "b"]}, {"command": "other"}, {"command": 4}, {"args": []}, [1], "text"]
+        for entry in retired:
+            with self.subTest(retired=entry):
+                def setup(home, entry=entry):
+                    home.json(".claude.json", {"mcpServers": {"claude-intercom": entry, "agent-mail": CLAUDE_ENTRY}})
+                    home.json(".pi/agent/mcp.json", {"mcpServers": {"claude-intercom": entry}})
+                outcomes = self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "check"))
+                self.assertEqual([item[0] for item in outcomes], [1, 0, 0])
+        for entry in foreign:
+            with self.subTest(foreign=entry):
+                def setup(home, entry=entry):
+                    home.json(".claude.json", {"mcpServers": {"claude-intercom": entry, "agent-mail": CLAUDE_ENTRY}})
+                    home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": PI_ENTRY}})
+                self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "remove"))
+
+    def test_mail_remove_only_retired_entries_drops_empty_servers(self):
+        def setup(home):
+            home.json(".claude.json", {"x": 1, "mcpServers": {"claude-intercom": {"command": "cci"}}, "y": 2})
+        self.play(setup, ("mail", "remove"), ("mail", "remove"))
+
+    def test_mail_switches_select_the_harnesses(self):
+        for claude, pi in ((True, False), (False, True), (False, False)):
+            with self.subTest(claude=claude, pi=pi):
+                self.play(lambda home: None, ("mail", "check"), ("mail", "install"), ("mail", "check"), ("mail", "remove"),
+                          switches=dict(self.switches, claude=claude, pi=pi))
+
+    def test_mail_malformed_and_misshapen_configurations(self):
+        texts = ("", "{", "{nope}", "[]", "3", "null", '{"mcpServers": []}', '{"mcpServers": null}', '{"mcpServers": 1}', "{'a': 1}",
+                 '{"a": 1,}', '{"mcpServers": {"agent-mail": }}', '{"a": 1} {', '{"mcpServers": {"agent-mail": {"command": "x",}}}')
+        for text in texts:
+            for target in (".claude.json", ".pi/agent/mcp.json"):
+                with self.subTest(text=text, target=target):
+                    outcomes = self.play(lambda home, text=text, target=target: home.put(target, text),
+                                         ("mail", "check"), ("mail", "install"), ("mail", "remove"))
+                    self.assertEqual(outcomes[1][0], 1)
+
+    def test_mail_byte_order_marks_are_accepted_in_configurations(self):
+        def setup(home):
+            home.put(".claude.json", "\ufeff" + json.dumps({"mcpServers": {"other": {}}}))
+            home.put(".pi/agent/mcp.json", "\ufeff{}")
+        self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "check"), ("mail", "remove"))
+
+    def test_mail_symlinked_and_unreadable_configurations_are_refused(self):
+        def link(target):
+            def setup(home):
+                home.put("elsewhere.json", "{}")
+                home.link(target, f"{home.path}/elsewhere.json")
+            return setup
+
+        def directory(home):
+            home.mkdir(".claude.json")
+
+        for setup in (link(".claude.json"), link(".pi/agent/mcp.json"), link(".config/opencode/opencode.jsonc"), directory):
+            with self.subTest(setup=setup):
+                outcomes = self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "remove"))
+                self.assertEqual(outcomes[1][0], 1)
+
+    def test_mail_removes_only_launchers_that_belong_to_intercom(self):
+        def setup(home):
+            home.put(".local/bin/claude-intercom-mcp", '#!/bin/sh\nexec node "/x/agent-intercom-claude/dist/claude-server.mjs" "$@"\n', 0o755)
+            home.put(".local/bin/claude-intercom-hook", "// agent-intercom hook\n", 0o755)
+            home.put(".local/bin/claude-intercom-worker", "plain claude-intercom text\n")
+            home.put(".local/bin/cci", "#!/bin/sh\necho mine\n", 0o755)
+            home.put(".local/bin/codex-intercom-mcp", "codex-server.mjs and codex-intercom\n")
+            home.put(".local/bin/coi", b"\xff\xfe binary " + b"x" * 70000)
+            home.mkdir(".local/bin/codex-intercom-bridge")
+            home.link(".local/bin/ccim", f"{home.path}/.local/share/agent-intercom/agent-intercom-claude/dist/claude-server.mjs")
+            home.put(".local/bin/unrelated", "keep\n")
+        outcomes = self.play(setup, ("mail", "install"), ("mail", "check"), ("mail", "remove"))
+        self.assertIn("keeping unrecognized launcher", outcomes[0][2])
+
+    def test_mail_launcher_links(self):
+        def setup(home):
+            home.link(".local/bin/cci", "/usr/bin/true")
+            home.link(".local/bin/ccim", "dangling-agent-intercom")
+            home.link(".local/bin/coi", "/nonexistent-target")
+            home.put("note.txt", "claude-intercom\n")
+            home.link(".local/bin/codex-intercom-bridge", f"{home.path}/note.txt")
+        self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "check"))
+
+    def legacy_installation(self, home: Home) -> None:
+        root = home.path / ".local/share/agent-intercom"
+        for name in ("agent-intercom-claude", "agent-intercom-codex"):
+            home.put(f".local/share/agent-intercom/{name}/package.json", json.dumps({"name": f"@dataforxyz/{name}"}))
+            home.put(f".local/share/agent-intercom/{name}/dist/claude-server.mjs", "// companion\n")
+        home.put(".local/share/agent-intercom/agent-intercom-claude/.usr-companion.json",
+                 json.dumps({"companion": "agent-intercom-claude", "pin": {}, "files": {}}))
+        home.json(".claude.json", {"mcpServers": {"claude-intercom": {
+            "command": str(home.path / ".local/bin/claude-intercom-mcp"), "args": []}}})
+        home.put(".local/bin/claude-intercom-mcp", f'#!/bin/sh\nexec node "{root}/agent-intercom-claude/dist/claude-server.mjs" "$@"\n', 0o755)
+        home.link(".local/bin/ccim", root / "agent-intercom-claude/dist/claude-server.mjs")
+        home.put(".local/bin/claude-intercom-hook", "#!/usr/bin/env node\n// agent-intercom hook\n", 0o755)
+        home.json(".pi/agent/intercom/config.json", {"brokerCommand": "node", "brokerArgs": [], "inboundTrigger": "never",
+                                                       "confirmSend": True, "usrBrokerProfile": "headless-usr"})
+        home.json(".config/opencode/opencode.jsonc", {"$schema": SCHEMA, "plugins": [str(root / "agent-intercom-opencode")]})
+
+    def test_mail_migration_retires_the_whole_intercom_installation(self):
+        outcomes = self.play(self.legacy_installation, ("mail", "check"), ("mail", "install"), ("mail", "check"))
+        self.assertEqual([item[0] for item in outcomes], [1, 0, 0])
+        self.assertIn("removed retired OpenCode Intercom plugin registration", outcomes[1][1])
+
+    def test_mail_remove_retires_the_installation_too(self):
+        outcomes = self.play(self.legacy_installation, ("mail", "remove"), ("mail", "check"))
+        self.assertEqual([item[0] for item in outcomes], [0, 1])
+
+    def test_mail_install_trees_with_receipts_manifests_and_foreign_contents(self):
+        def setup(home):
+            self.legacy_installation(home)
+            base = ".local/share/agent-intercom"
+            home.put(f"{base}/agent-intercom-codex/package.json", "{not json")
+            home.put(f"{base}/agent-intercom-opencode/package.json", json.dumps({"name": "@dataforxyz/other"}))
+            home.put(f"{base}/agent-intercom-claude/.usr-companion.json", json.dumps({"companion": "someone"}))
+            home.put(f"{base}/agent-intercom-claude/package.json", json.dumps({"name": "@dataforxyz/agent-intercom-claude"}))
+            home.put(f"{base}/notes/keep.txt", "keep\n")
+            home.put(f"{base}/loose.txt", "loose\n")
+            home.link(f"{base}/agent-intercom-claude/dist/loop", "..")
+            home.put(f"{base}/agent-intercom-claude/dist/deep/a/b.txt", "x")
+        self.play(setup, ("mail", "install"), ("mail", "check"), ("mail", "install"))
+
+    def test_mail_install_removes_trees_by_receipt_alone(self):
+        def setup(home):
+            for name in ("agent-intercom-claude", "agent-intercom-codex", "agent-intercom-opencode"):
+                home.put(f".local/share/agent-intercom/{name}/.usr-companion.json", json.dumps({"companion": name}))
+                home.put(f".local/share/agent-intercom/{name}/sub/file", "x")
+        outcomes = self.play(setup, ("mail", "install"), ("mail", "check"))
+        self.assertEqual(outcomes[1][0], 0)
+
+    def test_mail_install_install_root_oddities(self):
+        def symlinked_root(home):
+            home.mkdir("elsewhere")
+            home.link(".local/share/agent-intercom", f"{home.path}/elsewhere")
+
+        def symlinked_tree(home):
+            home.mkdir("elsewhere")
+            home.link(".local/share/agent-intercom/agent-intercom-claude", f"{home.path}/elsewhere")
+
+        def file_tree(home):
+            home.put(".local/share/agent-intercom/agent-intercom-claude", "file")
+
+        def file_root(home):
+            home.put(".local/share/agent-intercom", "file")
+
+        def empty_root(home):
+            home.mkdir(".local/share/agent-intercom")
+
+        for setup in (symlinked_root, symlinked_tree, file_tree, file_root, empty_root):
+            with self.subTest(setup=setup.__name__):
+                self.play(setup, ("mail", "check"), ("mail", "install"), ("mail", "check"))
+
+    def test_mail_pi_broker_state_and_foreign_contents(self):
+        message = "0" * 64 + ".json"
+
+        def setup(home):
+            self.legacy_installation(home)
+            for name in ("broker-access.json", "broker-admin.json"):
+                home.put(f".pi/agent/intercom/{name}", "{}")
+            for name in ("inbox", "outbox"):
+                home.put(f".pi/agent/intercom/{name}/{message}", "{}")
+            home.mkdir(".pi/agent/intercom/opencode-control")
+
+        def foreign(home):
+            self.legacy_installation(home)
+            home.put(".pi/agent/intercom/inbox/notes.txt", "mine\n")
+            home.mkdir(".pi/agent/intercom/broker-access.json")
+            home.put(".pi/agent/intercom/other.txt", "mine\n")
+            home.put(".pi/agent/intercom/outbox/" + "A" * 64 + ".json", "{}")
+            home.mkdir(".pi/agent/intercom/opencode-control/sub")
+            home.link(".pi/agent/intercom/broker-admin.json", "config.json")
+
+        for build in (setup, foreign):
+            with self.subTest(build=build.__name__):
+                self.play(build, ("mail", "install"), ("mail", "check"), ("mail", "remove"))
+
+    def test_mail_pi_socket_state_is_removed(self):
+        def setup(home):
+            self.legacy_installation(home)
+            location = home.path / ".pi/agent/intercom/remote-gateway.sock"
+            previous = os.getcwd()
+            try:
+                os.chdir(location.parent)
+                with socket.socket(socket.AF_UNIX) as server:
+                    server.bind(location.name)
+            finally:
+                os.chdir(previous)
+            self.assertTrue(stat.S_ISSOCK(location.lstat().st_mode))
+            home.put(".pi/agent/intercom/inbox", "a file, not a directory")
+        outcomes = self.play(setup, ("mail", "install"), ("mail", "check"))
+        self.assertEqual(outcomes[1][0], 1)
+
+    def test_mail_pi_configuration_variants(self):
+        variants = ("{}", "[]", "{nope", '{"brokerArgs": []}', '{"other": 1}', "", '{"usrBrokerProfile": null}')
+        for text in variants:
+            with self.subTest(text=text):
+                self.play(lambda home, text=text: home.put(".pi/agent/intercom/config.json", text),
+                          ("mail", "install"), ("mail", "check"), ("mail", "remove"))
+
+        def directory(home):
+            home.mkdir(".pi/agent/intercom/config.json")
+
+        def symlinked_config(home):
+            home.put("elsewhere.json", "{}")
+            home.link(".pi/agent/intercom/config.json", f"{home.path}/elsewhere.json")
+
+        def symlinked_directory(home):
+            home.mkdir("elsewhere")
+            home.link(".pi/agent/intercom", f"{home.path}/elsewhere")
+
+        def file_directory(home):
+            home.put(".pi/agent/intercom", "file")
+
+        for setup in (directory, symlinked_config, symlinked_directory, file_directory):
+            with self.subTest(setup=setup.__name__):
+                self.play(setup, ("mail", "install"), ("mail", "check"), ("mail", "remove"))
+
+    def test_mail_legacy_opencode_plugin_registration(self):
+        root = "<HOME>/.local/share/agent-intercom"
+        cases = (
+            {"$schema": SCHEMA, "plugins": [f"{root}/agent-intercom-opencode"]},
+            {"$schema": SCHEMA, "plugins": [f"{root}/agent-intercom-opencode/dist/x.mjs", "/opt/custom-plugin.mjs"]},
+            {"$schema": SCHEMA, "plugins": [f"{root}/agent-intercom-opencode/dist/x.js"]},
+            {"$schema": SCHEMA, "plugins": [f"{root}/agent-intercom-opencode/sub/x.mjs"]},
+            {"$schema": SCHEMA, "plugins": [f"{root}/agent-intercom-opencode"], "theme": "dark"},
+            {"plugins": [f"{root}/agent-intercom-opencode"]},
+            {"$schema": "https://other", "plugins": [f"{root}/agent-intercom-opencode"]},
+            {"$schema": SCHEMA, "plugins": []}, {"$schema": SCHEMA}, {"$schema": SCHEMA, "plugins": "x"},
+            {"$schema": SCHEMA, "plugins": [1]}, {"$schema": SCHEMA, "plugins": {}}, {"$schema": SCHEMA, "plugins": [None]},
+            {"plugins": [f"{root}/agent-intercom-opencode", "z", f"{root}/agent-intercom-opencode"], "$schema": SCHEMA},
+            [], {},
+        )
+        for value in cases:
+            with self.subTest(value=value):
+                def setup(home, value=value):
+                    text = json.dumps(value, indent=2).replace("<HOME>", str(home.path))
+                    home.put(".config/opencode/opencode.jsonc", text + "\n", 0o640)
+                self.play(setup, ("mail", "install"), ("mail", "check"), ("mail", "remove"))
+
+    def test_mail_legacy_opencode_configuration_failures(self):
+        for text in ("", "{", "// c\n{}", '{"plugins": [}'):
+            with self.subTest(text=text):
+                self.play(lambda home, text=text: home.put(".config/opencode/opencode.jsonc", text),
+                          ("mail", "install"), ("mail", "remove"))
+
+    def test_mail_environment_must_be_absolute(self):
+        for extra in ({"HOME": "relative/home"}, {"HOME": ""}, {"XDG_DATA_HOME": "relative"}, {"XDG_CONFIG_HOME": "relative"},
+                      {"XDG_DATA_HOME": ""}, {"XDG_CONFIG_HOME": ""}):
+            with self.subTest(extra=extra):
+                outcomes = self.play(lambda home: None, ("mail", "check"), ("mail", "install"), ("mail", "remove"), env=extra)
+                self.assertTrue(any(item[0] for item in outcomes))
+
+    def test_mail_environment_overrides_relocate_the_data_and_config_roots(self):
+        def setup(home):
+            home.put("data/agent-intercom/agent-intercom-claude/.usr-companion.json", json.dumps({"companion": "agent-intercom-claude"}))
+            home.put("conf/agent-mail/host.json", "{}")
+            home.json("conf/opencode/opencode.jsonc", {"$schema": SCHEMA, "plugins": [str(home.path / "data/agent-intercom/agent-intercom-opencode")]})
+        self.play(setup, ("mail", "install"), ("mail", "check"),
+                  env={"XDG_DATA_HOME": "<HOME>/data", "XDG_CONFIG_HOME": "<HOME>/conf"})
+
+    def test_mail_home_with_extra_slashes_is_normalized(self):
+        self.play(self.legacy_installation, ("mail", "install"), ("mail", "check"), env={"HOME": "<HOME>//", "XDG_DATA_HOME": "<HOME>/./.local//share/"})
+
+    def test_mail_check_failure_modes(self):
+        def claude_only(home):
+            home.json(".claude.json", {"mcpServers": {"agent-mail": CLAUDE_ENTRY}})
+
+        def both_but_shim(home):
+            claude_only(home)
+            home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": PI_ENTRY}})
+            home.put(".local/bin/cci", "agent-intercom\n")
+
+        def both_but_root(home):
+            claude_only(home)
+            home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": PI_ENTRY}})
+            home.mkdir(".local/share/agent-intercom")
+
+        def both_but_pi_directory(home):
+            claude_only(home)
+            home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": PI_ENTRY}})
+            home.mkdir(".pi/agent/intercom")
+
+        def both_but_foreign_shim(home):
+            claude_only(home)
+            home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": PI_ENTRY}})
+            home.put(".local/bin/cci", "mine\n")
+
+        def retired_listed(home):
+            home.json(".claude.json", {"mcpServers": {"agent-mail": CLAUDE_ENTRY, "claude-intercom": {"command": "cci"}}})
+            home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": PI_ENTRY}})
+
+        def clean(home):
+            claude_only(home)
+            home.json(".pi/agent/mcp.json", {"mcpServers": {"agent-mail": PI_ENTRY}})
+
+        expected = {claude_only: 1, both_but_shim: 1, both_but_root: 1, both_but_pi_directory: 1, both_but_foreign_shim: 0,
+                    retired_listed: 1, clean: 0}
+        for setup, status in expected.items():
+            with self.subTest(setup=setup.__name__):
+                outcomes = self.play(setup, ("mail", "check"))
+                self.assertEqual(outcomes[0][0], status)
+
+
+if __name__ == "__main__":
+    unittest.main()
