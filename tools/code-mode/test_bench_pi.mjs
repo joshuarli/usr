@@ -261,6 +261,7 @@ try {
     assert.equal(summary.ok, true);
     assert.match(summary.verdict, /^partial, inconclusive/);
     assert.deepEqual(summary.cells.control.hybrid.requests, { median: 2, min: 2, max: 2 });
+    assert.equal(typeof summary.cells.control.hybrid.costPerSuccess, "number", "every session's spend is charged to the cell's successes");
     assert.equal(mock.started.good, 3, "the provider saw exactly the capped sessions");
     assert.deepEqual(mock.credentialDirs, [1, 1, 1], "each session's credential copy is gone before the next starts");
     assert.deepEqual(benchScratch(), [], "the run removes its scratch and credential copies");
@@ -286,6 +287,7 @@ try {
     assert.equal(summary.cells.control.conventional.failedOracle, 1);
     assert.equal(summary.cells.control.conventional.passed, 0);
     assert.equal(summary.cells.control.conventional.requests, null, "metrics cover passing sessions only");
+    assert.equal(summary.cells.control.conventional.costPerSuccess, null, "a cell with no success has no cost per success");
     assert.deepEqual(benchScratch(), []);
     liveChecks.credentialsHidden = true;
   }
@@ -302,6 +304,18 @@ try {
     assert.ok(mock.auth.length > 0 && mock.auth.every(header => header === "Bearer " + SECRET), "a command-valued key resolves with the caller's environment: " + JSON.stringify(mock.auth));
     assert.deepEqual(benchScratch(), []);
     liveChecks.commandKey = true;
+    resetMock();
+    writeFileSync(join(commandAgent, "auth.json"), JSON.stringify({ mock: { type: "api_key", key: "!echo " + SECRET + " >/dev/null; exit 3" } }));
+    const failing = await live(commandAgent, ["--model", "mock/good", "--max-sessions", "1", "--only", "control", "--arms", "hybrid", "--reps", "1"]);
+    const stopped = failing.lines.at(-1);
+    assert.equal(failing.code, 1);
+    assert.equal(stopped.event, "summary", "a failing key command still ends with a summary line");
+    assert.equal(stopped.stoppedEarly.reason, "the API key command for provider mock failed with exit 3");
+    assert.equal(stopped.sessionsRun, 0);
+    assert.equal(mock.started.good, undefined, "no request is sent without a key");
+    assert.doesNotMatch(JSON.stringify(failing.lines) + failing.stderr, new RegExp(SECRET), "the command text stays out of the report");
+    assert.deepEqual(benchScratch(), []);
+    liveChecks.commandKeyFailure = true;
   }
   for (const model of ["mock/broken", "mock/missing"]) {
     resetMock();

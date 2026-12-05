@@ -30,8 +30,15 @@ export function refusal(options) {
 export function commandApiKey(authPath, provider, env) {
   const entry = JSON.parse(readFileSync(authPath, "utf8"))[provider];
   if (entry?.type !== "api_key" || typeof entry.key !== "string" || !entry.key.startsWith("!")) return undefined;
-  const key = execFileSync("/bin/sh", ["-c", entry.key.slice(1)], { env: { ...env, ...entry.env }, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
-    timeout: 30000 }).trim();
+  const extra = entry.env === undefined ? {} : entry.env;
+  if (typeof extra !== "object" || extra === null || Array.isArray(extra) || !Object.values(extra).every(value => typeof value === "string"))
+    throw new Error("the API key entry for provider " + provider + " has an env that is not an object of strings");
+  let key;
+  try {
+    key = execFileSync("/bin/sh", ["-c", entry.key.slice(1)], { env: { ...env, ...extra }, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 30000 }).trim();
+  } catch (caught) {
+    throw new Error("the API key command for provider " + provider + " failed" + (caught?.status != null ? " with exit " + caught.status : caught?.code ? " (" + caught.code + ")" : ""));
+  }
   if (!key) throw new Error("the API key command for provider " + provider + " printed nothing");
   return key;
 }
@@ -124,6 +131,8 @@ function summarize(sessions, workloads, arms, base) {
         totalTokens: spreadOf(passing.map(session => session.tokens.totalTokens)),
         toolResultBytes: spreadOf(passing.map(session => session.toolResultBytes)),
         elapsedMs: spreadOf(passing.map(session => session.elapsedMs)),
+        cost: spreadOf(passing.map(session => session.tokens.cost)),
+        costPerSuccess: passing.length ? own.reduce((sum, session) => sum + session.tokens.cost, 0) / passing.length : null,
       };
     }
   }
@@ -156,15 +165,20 @@ export async function runLive(options) {
   const saved = { ...process.env };
   const kept = new Set([...KEEP_ENV, ...(options["env-allow"]?.split(",") ?? [])]);
   let stoppedEarly;
-  let runtimeKey;
   try {
-    runtimeKey = commandApiKey(join(source, "auth.json"), options.model.split("/")[0], saved);
     mkdirSync(join(root, "home"));
     for (const name of Object.keys(process.env)) if (!kept.has(name)) delete process.env[name];
     Object.assign(process.env, { HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "home/config"), XDG_DATA_HOME: join(root, "home/data"),
       XDG_STATE_HOME: join(root, "home/state"), PI_SKIP_VERSION_CHECK: "1" });
     for (const [index, item] of chosen.entries()) {
       let record;
+      let runtimeKey;
+      try {
+        runtimeKey = commandApiKey(join(source, "auth.json"), options.model.split("/")[0], saved);
+      } catch (caught) {
+        stoppedEarly = { reason: String(caught?.message ?? caught), sessionIndex: index };
+        break;
+      }
       try {
         record = await liveSession(pi, root, source, runtimeKey, item, options, index);
       } catch (caught) {
