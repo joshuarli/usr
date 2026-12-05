@@ -187,6 +187,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-dag", (DAG,), bl("tools/sync/test_dag.py"), (*BOOTSTRAP, "tools/sync/test_dag.py")),
     Check("sync-hosts", (DAG,), py("tools/sync/test_fleet.py"), ("tools/sync/fleet.py", "tools/sync/report.py", "tools/sync/test_fleet.py", "tailscale/policy.json")),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
+    Check("xsh-lock", (DAG,), py("tools/sync/test_xsh_lock.py"), ("tools/sync/xsh_lock.py", "tools/sync/test_xsh_lock.py", "tools/sync/offline/sitecustomize.py", "tools/sync/*.xsh")),
     Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), (*SYNC_CORE, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
     Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py", "tools/sync/usr_hook_release.py", "tools/sync/usr-hook.pin.json", "host/alpine/tools-server.txt")),
     Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/scripts/require-green-ci.mts", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),

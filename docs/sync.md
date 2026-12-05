@@ -287,10 +287,82 @@ mutation uses the resolved, symlink-free parent path, and a component swapped
 for a symlink after planning makes the operation fail. A new link is staged
 and then moved into place with a no-replace rename, so an existing entry is
 never overwritten.
-Set `SYNC_XSH_LOCK` to an absolute runtime lock path and `SYNC_XSH_BUILDLIB`
-to the absolute buildlib `xsh` module directory. Each lock row contains `TARGET
-HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`. Set `SYNC_XSH_ASSET` to preseed
-the raw executable. There is no shipped runtime lock yet.
+#### Selecting the pinned XSH executor
+
+`SYNC_EXECUTOR=xsh sh sync COMMAND` runs the XSH executor from two checked-in
+locks, with no Python, buildlib checkout or path variables. `SYNC_EXECUTOR=python`,
+or leaving it unset, runs the Python executor. Any other value, or
+`SYNC_EXECUTOR` together with `SYNC_XSH_LOCK`, `SYNC_XSH_BUILDLIB`,
+`SYNC_FD_XSH` or `SYNC_FD_XSH_ENTRY`, exits 2 before anything runs. A failure
+on the XSH path never falls back to Python.
+
+- `bootstrap/xsh-runtime.lock` pins one raw `xsh` executable per target:
+  `TARGET HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`.
+- `bootstrap/xsh-library.lock` pins buildlib's XSH modules: one
+  `wheel HTTPS_URL BYTE_COUNT SHA256` row for the laputa-buildlib wheel, which
+  ships them under `buildlib/xsh/` from 0.12.0, and one `module NAME SHA256`
+  row per module.
+
+The library lock pins laputa-buildlib 0.12.0. The runtime lock is empty until an
+XSH release with raw assets qualifies, so the selector fails closed with
+`xsh-run: no runtime pinned for TARGET in .../bootstrap/xsh-runtime.lock`
+(exit 1).
+
+`bootstrap/xsh-library-run` reads the library lock and looks for the directory
+`buildlib-WHEEL_SHA256` in the runtime cache (`SYNC_XSH_CACHE`, default
+`${XDG_CACHE_HOME:-~/.cache}/usr-xsh`). A warm launch accepts it only when it is a
+real directory holding exactly the locked modules, each a regular file with the
+locked SHA-256, then runs `xsh-run` in the same shell with `XSH_MODULE_PATH` on
+that directory. It makes no network request. A symlinked cache, a symlinked
+library directory, or any missing, extra, linked or modified file is refused with
+the path to remove; the launcher never repairs a cache entry.
+
+On a miss the launcher creates a private staging directory in the cache and runs
+`xsh-run` on `tools/sync/sync_library.xsh`, which imports nothing from buildlib.
+It fetches the wheel through `sync_fetch` with the locked byte count as the body
+limit, or copies `SYNC_XSH_LIBRARY_ASSET` (an absolute path to the wheel), and
+checks the byte count and SHA-256. It then extracts only the locked members with
+XSH's zip support, which refuses `..` and absolute member names, links, special
+files and duplicate names anywhere in the archive. It checks the extracted set
+and digests and publishes the directory with a no-replace rename. When two
+launches race, the first rename wins and both verify the winner. A failed
+acquisition, or one stopped by HUP, INT or TERM, removes its staging directory;
+the launcher then dies by the same signal. SIGKILL leaves a `.buildlib.*` staging
+directory that no launch reads; delete it at will. The runtime follows the same
+rules through `xsh-run`, and `SYNC_XSH_ASSET` preseeds it, so a cold launch with
+both preseeds set makes no network request.
+
+Not verified: the library download may follow an HTTPS-to-HTTP redirect,
+because XSH's `net` does not restrict redirect schemes; the digest still decides
+what is used. Nothing defends against the same user, who can also rewrite the
+launcher. The pins are as trustworthy as the release that filled them.
+
+Fill both locks from published releases, then run the tests below:
+
+```sh
+python3 tools/sync/xsh_lock.py runtime release-<40-hex XSH revision>
+python3 tools/sync/xsh_lock.py library <laputa-buildlib version>
+```
+
+`runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to
+match the release's `.sha256` sidecar. `library` downloads the wheel from the
+stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh`
+against the wheel's `RECORD`, and fails unless the wheel holds every buildlib
+module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.py` covers both
+offline. `tools/sync/test_xsh_acquire.py` runs the selector through
+`sh sync list` on disposable homes with `SYNC_LINKS_XSH` and
+`SYNC_LINKS_XSH_BUILDLIB` set. It covers cold and warm launches, wrong size and
+digest, a truncated or oversized wheel, symlinked and corrupted entries, escaping
+members, interruption, concurrent first launches, selector conflicts and
+unsupported hosts. It also checks that no Python runs: on Linux with `strace`
+it traces every `execve`, and elsewhere recording shims sit on `PATH`.
+
+#### Opt-in variables and differential tests
+
+Set `SYNC_XSH_LOCK` to an absolute runtime lock path in the format above and
+`SYNC_XSH_BUILDLIB` to an absolute buildlib XSH module directory
+(`src/buildlib/xsh` in a buildlib checkout from 0.12.0, `xsh` before it). Set
+`SYNC_XSH_ASSET` to preseed the raw executable.
 
 The launcher verifies the pinned length and SHA-256 before caching a runtime.
 Later launches reuse an owner-only verification stamp when the runtime's listed
@@ -308,9 +380,9 @@ opt-ins. Unset both pairs to use or roll back to Python.
 Compare both paths on a disposable home with:
 
 ```sh
-python3.15 tools/sync/test_xsh_tools_journey.py /absolute/xsh /absolute/buildlib/xsh/install.xsh
-SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/xsh python3 -I tools/sync/test_links.py
-SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/xsh \
+python3.15 tools/sync/test_xsh_tools_journey.py /absolute/xsh /absolute/buildlib/src/buildlib/xsh/install.xsh
+SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh python3 -I tools/sync/test_links.py
+SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh \
   sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py
 ```
 

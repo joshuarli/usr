@@ -1,0 +1,108 @@
+#!/bin/sh
+# Usage: xsh-library-run TARGET RUNTIME_LOCK LIBRARY_LOCK ENTRY [ARGS...]
+# Verify the buildlib XSH modules pinned by LIBRARY_LOCK, acquiring them on a miss, then run ENTRY through xsh-run with them on XSH_MODULE_PATH.
+set -eu
+fail() { printf 'xsh-library-run: %s\n' "$*" >&2; exit 1; }
+[ "$#" -ge 4 ] || fail 'expected TARGET RUNTIME_LOCK LIBRARY_LOCK ENTRY [ARGS...]'
+case "$0" in /*/*) here=${0%/*} ;; *) fail 'run xsh-library-run by its absolute path' ;; esac
+target=$1
+runtime_lock=$2
+library_lock=$3
+shift 3
+newline='
+'
+is_digest() {
+    [ "${#1}" -eq 64 ] || return 1
+    case "$1" in *[!0-9a-f]*) return 1 ;; esac
+}
+url='' size='' digest='' listed='' sums='' modules=0
+while read -r kind first second third extra || [ -n "$kind" ]; do
+    case "$kind" in
+        wheel)
+            [ -z "$extra" ] && [ -n "$third" ] || fail 'invalid library lock record'
+            [ -z "$url" ] || fail 'duplicate library wheel'
+            case "$first" in https://?*) ;; *) fail 'library URL must use HTTPS' ;; esac
+            case "$second" in ''|0|0*|*[!0-9]*) fail 'invalid library size' ;; esac
+            is_digest "$third" || fail 'invalid library SHA-256'
+            url=$first size=$second digest=$third
+            ;;
+        module)
+            [ -z "$third$extra" ] && [ -n "$second" ] || fail 'invalid library lock record'
+            case "$first" in [A-Za-z0-9_]*.xsh) ;; *) fail "invalid library module name: $first" ;; esac
+            case "$first" in *[!A-Za-z0-9_.]*) fail "invalid library module name: $first" ;; esac
+            is_digest "$second" || fail "invalid SHA-256 for library module $first"
+            case "$newline$listed" in *"$newline$first "*) fail "duplicate library module: $first" ;; esac
+            listed="$listed$first $second$newline" sums="$sums$second  ./$first$newline"
+            modules=$((modules + 1))
+            ;;
+        *) fail "invalid library lock record: $kind" ;;
+    esac
+done < "$library_lock"
+[ -n "$url" ] || fail "no buildlib XSH library pinned in $library_lock"
+[ "$modules" -gt 0 ] || fail "no library modules pinned in $library_lock"
+command -v sha256sum >/dev/null 2>&1 || fail 'need sha256sum'
+checksum() { sha256sum -- "$@"; }
+library_matches() {
+    [ ! -L "$1" ] && [ -d "$1" ] || return 1
+    found=0
+    for entry in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        [ ! -L "$entry" ] && [ -f "$entry" ] || return 1
+        found=$((found + 1))
+    done
+    [ "$found" -eq "$modules" ] || return 1
+    actual=$(cd -- "$1" && checksum ./*) || return 1
+    while IFS= read -r line; do
+        case "$newline$sums" in *"$newline$line$newline"*) ;; *) return 1 ;; esac
+    done <<EOF
+$actual
+EOF
+}
+acquire() {
+    set --
+    while read -r name sum; do
+        set -- "$@" "$name" "$sum"
+    done <<EOF
+${listed%"$newline"}
+EOF
+    sh "$here/xsh-run" "$target" "$runtime_lock" "${here%/*}/tools/sync/sync_library.xsh" -- \
+        "$stage" "$library" "$url" "$size" "$digest" "$@"
+}
+cache=${SYNC_XSH_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME is required}/.cache}/usr-xsh}
+case "$cache" in /*) ;; *) fail 'runtime cache must be an absolute path' ;; esac
+[ ! -L "$cache" ] || fail 'runtime cache is a symlink'
+library=$cache/buildlib-$digest
+if [ -L "$library" ]; then
+    fail "cached library is a symlink: $library"
+elif [ -e "$library" ]; then
+    library_matches "$library" || fail "corrupt cached library: remove $library and retry"
+else
+    saved_umask=$(umask)
+    umask 077
+    mkdir -p "$cache"
+    stage=$(mktemp -d "$cache/.buildlib.XXXXXXXX")
+    trap 'rm -rf "$stage"' 0
+    interrupted() {
+        rm -rf "$stage"
+        printf 'xsh-library-run: interrupted by SIG%s; no library was published\n' "$1" >&2
+        trap - "$1" 0
+        kill -"$1" "$$"
+        exit "$2"
+    }
+    trap 'interrupted HUP 129' HUP
+    trap 'interrupted INT 130' INT
+    trap 'interrupted QUIT 131' QUIT
+    trap 'interrupted TERM 143' TERM
+    acquire || fail 'buildlib XSH library acquisition failed'
+    rm -rf "$stage"
+    trap - 0 HUP INT QUIT TERM
+    umask "$saved_umask"
+    if [ -L "$library" ] || ! library_matches "$library"; then
+        fail "published library failed verification: remove $library and retry"
+    fi
+fi
+XSH_MODULE_PATH=$library
+export XSH_MODULE_PATH
+set -- "$target" "$runtime_lock" "$@"
+# shellcheck source-path=SCRIPTDIR source=xsh-run
+. "$here/xsh-run"

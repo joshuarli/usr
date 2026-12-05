@@ -24,7 +24,7 @@ while read -r row_target row_url row_size row_digest row_revision extra || [ -n 
         url=$row_url size=$row_size digest=$row_digest revision=$row_revision
     fi
 done < "$lock"
-[ -n "$revision" ] || fail "no runtime pinned for $target"
+[ -n "$revision" ] || fail "no runtime pinned for $target in $lock"
 if command -v sha256sum >/dev/null 2>&1; then
     checksum() { sha256sum < "$1"; }
 elif command -v shasum >/dev/null 2>&1; then

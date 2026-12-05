@@ -68,6 +68,8 @@ Environment:
   DL_OWNED_FILE   Override the ownership record path.
   DL_PROFILE      Select the host profile; defaults to /etc/home/install-mode.
   SYNC_JOBS       Maximum concurrent tasks; defaults to the CPU count.
+  SYNC_EXECUTOR   python (default) or xsh: the XSH runtime and buildlib modules
+                  pinned in bootstrap/xsh-runtime.lock and xsh-library.lock.
   NO_COLOR        Disable terminal color.
 
 Examples:
@@ -103,6 +105,31 @@ case ${1:-} in
     ;;
 esac
 
+xsh_triple() {
+  system=$(uname -s)
+  machine=$(uname -m)
+  case "$system:$machine" in
+    Darwin:arm64) triple=aarch64-apple-darwin ;;
+    Linux:x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux:aarch64|Linux:arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'sync: unsupported XSH host: %s %s\n' "$system" "$machine" >&2; exit 2 ;;
+  esac
+}
+
+if [ -n "${SYNC_EXECUTOR:-}" ] && [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ]; then
+  printf '%s\n' 'sync: SYNC_EXECUTOR cannot be combined with SYNC_XSH_LOCK, SYNC_XSH_BUILDLIB, SYNC_FD_XSH or SYNC_FD_XSH_ENTRY' >&2
+  exit 2
+fi
+case ${SYNC_EXECUTOR:-python} in
+  python) ;;
+  xsh)
+    xsh_triple
+    exec sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" \
+      "$root/tools/sync/sync.xsh" -- "$root" "$root/tools/sync/tools.lock.json" "$triple" "$@"
+    ;;
+  *) printf 'sync: unknown SYNC_EXECUTOR %s: use xsh or python\n' "$SYNC_EXECUTOR" >&2; exit 2 ;;
+esac
+
 if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ]; then
   if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}" ]; then
     case "${SYNC_XSH_LOCK:-}:${SYNC_XSH_BUILDLIB:-}" in
@@ -125,14 +152,7 @@ if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_E
     fi
     XSH_MODULE_PATH=$(dirname -- "$SYNC_FD_XSH_ENTRY")
   fi
-  system=$(uname -s)
-  machine=$(uname -m)
-  case "$system:$machine" in
-    Darwin:arm64) triple=aarch64-apple-darwin ;;
-    Linux:x86_64) triple=x86_64-unknown-linux-musl ;;
-    Linux:aarch64|Linux:arm64) triple=aarch64-unknown-linux-musl ;;
-    *) printf 'sync: unsupported XSH host: %s %s\n' "$system" "$machine" >&2; exit 2 ;;
-  esac
+  xsh_triple
   export XSH_MODULE_PATH
   set -- "$root/tools/sync/sync.xsh" -- "$root" "$root/tools/sync/tools.lock.json" "$triple" "$@"
   if [ -n "${SYNC_XSH_LOCK:-}" ]; then

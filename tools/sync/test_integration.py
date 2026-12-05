@@ -113,7 +113,7 @@ class Installer:
         for name in (["node", "npm"] if tool == "nodejs" else [tool]):
             self._write(name)
 ''')
-        opt_in = {"SYNC_XSH_LOCK", "SYNC_XSH_BUILDLIB", "SYNC_XSH_ASSET", "SYNC_FD_XSH", "SYNC_FD_XSH_ENTRY"}
+        opt_in = {"SYNC_EXECUTOR", "SYNC_XSH_LOCK", "SYNC_XSH_BUILDLIB", "SYNC_XSH_ASSET", "SYNC_XSH_LIBRARY_ASSET", "SYNC_FD_XSH", "SYNC_FD_XSH_ENTRY"}
         self.env = dict({name: value for name, value in os.environ.items() if name not in opt_in}, HOME=str(self.root / "home"),
                         XDG_CONFIG_HOME=str(self.root / "home/.config"),
                         XDG_CACHE_HOME=str(self.root / "home/.cache"),

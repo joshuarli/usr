@@ -1,0 +1,72 @@
+##! Acquire the pinned buildlib wheel into STAGE, verify its byte count and SHA-256, extract the locked XSH modules and publish them at DEST.
+##! Usage: sync_library.xsh -- STAGE DEST URL BYTE_COUNT SHA256 MODULE SHA256 [MODULE SHA256]...
+##! `SYNC_XSH_LIBRARY_ASSET` names a local copy of the wheel to verify instead of fetching URL. A concurrent launch that published DEST first wins; the caller verifies DEST.
+
+use sync_fetch
+
+error LibraryError = Usage | Mismatch
+
+type Pinned = {name: Str, sha256: Str}
+
+const MEMBER_PREFIX = "buildlib/xsh"
+
+proc fetch(url: Str, size: Int, wheel: Path) -> Result[Unit, Error] {
+  let preseed = env.get_or("SYNC_XSH_LIBRARY_ASSET", "")?
+  if preseed == "" {
+    return sync_fetch.download(url, size, wheel)
+  }
+  return Err(LibraryError.Usage("SYNC_XSH_LIBRARY_ASSET must be an absolute path")) when !preseed.starts_with("/")
+  return Err(LibraryError.Usage("preseeded library asset is not a regular file")) when fs.stat(Path(preseed), follow_symlinks: true)?.kind != "file"
+  let _ = fs.copy_file(Path(preseed), wheel, reflink: "never")?
+  Ok()
+}
+
+proc verify_tree(tree: Path, modules: List[Pinned]) -> Result[Unit, Error] {
+  let names = [pinned.name for pinned in modules] |> sort
+  let present = fs.children(tree, stat: false)? |> map .name |> sort
+  return Err(LibraryError.Mismatch(f"the wheel's {MEMBER_PREFIX} modules differ from the lock")) when present != names
+  for pinned in modules {
+    let file = fp"{tree}/{pinned.name}"
+    return Err(LibraryError.Mismatch(f"{pinned.name} is not a regular file")) when fs.stat(file)?.kind != "file"
+    return Err(LibraryError.Mismatch(f"{pinned.name} SHA-256 differs from the lock")) when hash.sha256(file)?.hex() != pinned.sha256
+  }
+  Ok()
+}
+
+proc acquire(stage: Path, dest: Path, url: Str, size: Int, digest: Str, modules: List[Pinned]) -> Result[Unit, Error] {
+  let wheel = fp"{stage}/buildlib.whl"
+  fetch(url, size, wheel)?
+  if fs.stat(wheel)?.size != size or hash.sha256(wheel)?.hex() != digest {
+    return Err(LibraryError.Mismatch("library size or SHA-256 mismatch"))
+  }
+  let tree = fp"{stage}/library"
+  let members = [Path(f"{MEMBER_PREFIX}/{pinned.name}") for pinned in modules]
+  archive.extract(wheel, tree, .Zip, members: members, strip_components: 2, collision: .Refuse, links: .Refuse, special: .Refuse)?
+  verify_tree(tree, modules)?
+  match fs.rename_noreplace(tree, dest) {
+    Ok(_) => Ok()
+    Err(failure) => if dest.exists() { Ok() } else { Err(failure) }
+  }
+}
+
+proc parse() -> Result[Unit, Error] {
+  if args.len() < 7 or args.len() % 2 == 0 {
+    return Err(LibraryError.Usage("usage: sync_library.xsh -- STAGE DEST URL BYTE_COUNT SHA256 MODULE SHA256 [MODULE SHA256]..."))
+  }
+  let size = args[3].parse_int()?
+  var modules: List[Pinned] = []
+  var index = 5
+  while index < args.len() {
+    modules = modules.push(Pinned(name: args[index], sha256: args[index + 1]))
+    index += 2
+  }
+  acquire(Path(args[0]), Path(args[1]), args[2], size, args[4], modules)
+}
+
+match parse() {
+  Ok(_) => { exit 0 }
+  Err(failure) => {
+    eprint f"sync_library: {failure.message}"
+    exit if failure is LibraryError.Usage { 2 } else { 1 }
+  }
+}
