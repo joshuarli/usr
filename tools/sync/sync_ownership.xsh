@@ -64,6 +64,18 @@ export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Er
   Ok((hash.sha256(spool)?).hex())
 }
 
+## Create the writer lease owner-only, as Python sync does, or narrow an existing one in place so a holder's lock keeps its inode.
+export proc private_lease(lease: Path) -> Result[Unit, Error] {
+  match fs.stat(lease, follow_symlinks: false) {
+    Ok(stat) => {
+      return Err(OwnershipError.Invalid(f"not a regular ownership lease: {lease}")) when stat.kind != "file"
+      return Ok() when stat.mode.bit_and(511) == 384
+    }
+    Err(failure) => { return Err(failure) when failure.errno != 2 }
+  }
+  lease.write(b"", mode: 384)
+}
+
 ## The verified fingerprint manifest beside an ownership record.
 export proc manifest_path(ownership: Path) -> Path {
   Path(ownership.display() + ".verified.json")

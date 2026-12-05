@@ -357,7 +357,8 @@ class XshLinksIntegrationTests(SyncFixture):
         links = {str(path.relative_to(home)): os.readlink(path) for path in sorted(home.rglob("*")) if path.is_symlink()}
         owned = home / ".local/state/sync/dl-owned"
         manifest = Path(str(owned) + ".verified.json")
-        return links, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text())
+        lease = Path(str(owned) + ".lock").stat().st_mode & 0o777
+        return links, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text()), lease
 
     def reset_home(self):
         shutil.rmtree(self.root / "home")
@@ -371,8 +372,11 @@ class XshLinksIntegrationTests(SyncFixture):
         self.assertEqual(xsh[:-1], python[:-1])
         self.assertEqual(json.loads(xsh[-1]), json.loads(python[-1]))
         self.assertEqual(self.home_state(), python_state)
+        lease = (self.root / "home/.local/state/sync/dl-owned.lock").stat()
         repeat = json.loads(self.sync_with("xsh", "links", "--json").stdout)
         self.assertEqual([(task["name"], task["state"]) for task in repeat["tasks"]], [("links", "current")])
+        repeated = (self.root / "home/.local/state/sync/dl-owned.lock").stat()
+        self.assertEqual((repeated.st_ino, repeated.st_mtime_ns), (lease.st_ino, lease.st_mtime_ns))
         self.assertEqual(self.sync_with("xsh", "links", "--show-all").stdout,
                          self.sync_with("python", "links", "--show-all").stdout)
 
@@ -502,7 +506,8 @@ class XshToolsFixture(SyncFixture):
         states = {path.name: path.read_text() for path in sorted((home / ".local/state/dl").iterdir())}
         owned = home / ".local/state/sync/dl-owned"
         manifest = Path(str(owned) + ".verified.json")
-        return links, states, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text())
+        lease = Path(str(owned) + ".lock").stat().st_mode & 0o777
+        return links, states, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text()), lease
 
     def report(self, executor: str, *args: str, status: int = 0):
         return json.loads(self.sync_with(executor, "tools", *args, "--json", status=status).stdout.splitlines()[-1])["tasks"]

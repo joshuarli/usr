@@ -184,6 +184,7 @@ export proc execute(command: Str, arguments: List[Str], writer: Path, ownership:
   writer.parent().mkdir(parents: true)?
   let lease_path = Path(writer.display() + ".lock")
   return Err(ToolsError.Invalid(f"symlinked ownership lease: {lease_path}")) when lease_path.is_symlink() ?? false
+  sync_ownership.private_lease(lease_path)?
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
   ownership.parent().mkdir(parents: true)?
