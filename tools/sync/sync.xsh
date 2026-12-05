@@ -109,6 +109,7 @@ proc links() -> Result[Int, Error] {
   state.parent().mkdir(parents: true)?
   let lease_path = Path(state.display() + ".lock")
   return Err(DispatchError.Usage(f"symlinked ownership lease: {lease_path}")) when lease_path.is_symlink() ?? false
+  sync_ownership.private_lease(lease_path)?
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
   let outcomes = [execute_links()?]
@@ -387,6 +388,7 @@ proc uninstall() -> Result[Int, Error] {
   state.parent().mkdir(parents: true)?
   let lease_path = Path(state.display() + ".lock")
   return Err(DispatchError.Failed(f"symlinked ownership lease: {lease_path}")) when lease_path.is_symlink() ?? false
+  sync_ownership.private_lease(lease_path)?
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
   let manifest = sync_ownership.load(state)?
