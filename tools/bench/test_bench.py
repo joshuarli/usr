@@ -47,6 +47,19 @@ class BenchTests(unittest.TestCase):
             self.assertGreater(row["cpu_median_ms"], 0)
             self.assertGreater(row["maxrss_mib"], 1)
 
+    def test_work_directory_holds_the_scratch_fixture_and_is_left_empty(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+            work = Path(tmp) / "bench"
+            kept = run(BENCH, "--list", "--keep", "--work", str(work))
+            self.assertEqual(0, kept.returncode, kept.stderr)
+            [scratch] = os.listdir(work)
+            self.assertIn(f"fixture kept: {work / scratch}", kept.stderr)
+            shutil.rmtree(work / scratch)
+            removed = run(BENCH, "--list", "--work", str(work))
+            self.assertEqual(0, removed.returncode, removed.stderr)
+            self.assertEqual([], os.listdir(work))
+
     def test_executor_rows_need_a_complete_xsh_runtime(self):
         WORK.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=WORK) as tmp:
@@ -62,6 +75,9 @@ class BenchTests(unittest.TestCase):
             names = [line.split()[0] for line in listed.stdout.splitlines()]
             self.assertIn("sync-links-fresh.python", names)
             self.assertIn("sync-links-fresh.xsh", names)
+            self.assertEqual(2, run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime), "--xsh-prepared", "warm").returncode)
+            for state in ("off", "miss", "hit"):
+                self.assertEqual(0, run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime), "--xsh-prepared", state).returncode)
             plain = [line.split()[0] for line in run(BENCH, "--list").stdout.splitlines()]
             self.assertFalse([name for name in plain if name.endswith((".python", ".xsh"))])
 
