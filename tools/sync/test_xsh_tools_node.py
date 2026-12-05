@@ -11,8 +11,10 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
+import tempfile
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -555,6 +557,24 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 self.assertIn(detail, "\n".join(outcome["stdout"] + outcome["stderr"]) + json.dumps(outcome["report"]))
         for env in (self.env, self.xsh_env):
             del env["USR_PNPM_RELEASE_METADATA"]
+
+    def test_pnpm_sends_the_github_token_to_the_metadata_api_only(self):
+        asset = PNPM_ASSETS[self.target]
+        self.pnpm()
+        fixtures = json.loads((self.root / "urls.json").read_text())
+        fixtures[PNPM_API]["authorization"] = "Bearer tok-a"
+        fixtures[f"https://github.com/pnpm/pnpm/releases/download/v10.1.0/{asset}"]["authorization"] = ""
+        (self.root / "urls.json").write_text(json.dumps(fixtures))
+        self.reset_home()
+        (self.root / "home/.local/bin").mkdir(parents=True)
+        self.xsh_env["GITHUB_TOKEN"] = "tok-a"
+        installed = self.sync_with("xsh", "tools", "pnpm", "--json")
+        self.assertIn("Installed pnpm 10.1.0", installed.stdout)
+        self.reset_home()
+        (self.root / "home/.local/bin").mkdir(parents=True)
+        del self.xsh_env["GITHUB_TOKEN"]
+        refused = self.sync_with("xsh", "tools", "pnpm", "--json", status=1)
+        self.assertIn("cannot fetch pnpm release metadata: HTTP Error 401: Unauthorized", refused.stdout + refused.stderr)
 
     def test_pnpm_refusals_match_python(self):
         asset = PNPM_ASSETS[self.target]
@@ -1122,6 +1142,72 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             with self.subTest(kept=version):
                 outcome = self.refusal(("dsh",), keeping(version), "Warning: keeping installed dsh (no npm release found; will retry next run)")
                 self.assertEqual(outcome["tree"][".local/bin/dsh"][0], "link")
+
+
+@unittest.skipUnless(test_integration.XSH and test_integration.XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+class XshFetchAuthorizationTests(unittest.TestCase):
+    """The GitHub token reaches api.github.com and no other host, exactly where Python's `fetch` sends it."""
+
+    URLS = (
+        "https://api.github.com/repos/pnpm/pnpm/releases/latest", "https://API.GITHUB.COM/x", "https://user@api.github.com/x",
+        "http://api.github.com:8080/x", "https://api.github.com:443", "https://api.github.com?x=1", "https://api.github.com/",
+        "https://github.com/pnpm/pnpm/releases/download/v1/asset", "https://api.github.com.evil.example/x",
+        "https://evil.example/api.github.com", "https://evil.example/?next=//api.github.com/x", "https://api.github.com@evil.example/x",
+        "https://objects.githubusercontent.com/x", "https://sub.api.github.com/x", "https://api.github.com./x", "api.github.com/x",
+        "https://[::1]/api.github.com",
+    )
+
+    def fetch(self, urls: tuple[str, ...], **env: str) -> list[str]:
+        from urllib.parse import urlsplit
+
+        directory = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
+        fixtures = {}
+        for url in urls:
+            token = env.get("GITHUB_TOKEN") or env.get("GH_TOKEN")
+            sent = f"Bearer {token}" if token and urlsplit(url).hostname == "api.github.com" else ""
+            fixtures[url] = {"authorization": sent}
+        (directory / "urls.json").write_text(json.dumps(fixtures))
+        environment = {key: value for key, value in os.environ.items() if key not in {"GITHUB_TOKEN", "GH_TOKEN"}}
+        environment.update(env, SYNC_XSH_OFFLINE_URLS=str(directory / "urls.json"),
+                           XSH_MODULE_PATH=f"{test_integration.XSH_BUILDLIB}:{test_integration.SOURCE}")
+        result = subprocess.run([test_integration.XSH, str(test_integration.SOURCE / "test_fetch_driver.xsh"), "--", *urls], env=environment,
+                                text=True, capture_output=True, timeout=60, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.splitlines()
+
+    def requiring(self, url: str, authorization: str, **env: str) -> str:
+        """Fetch `url` from a fixture that answers only a request carrying exactly this Authorization header."""
+        directory = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
+        (directory / "urls.json").write_text(json.dumps({url: {"authorization": authorization}}))
+        environment = {key: value for key, value in os.environ.items() if key not in {"GITHUB_TOKEN", "GH_TOKEN"}}
+        environment.update(env, SYNC_XSH_OFFLINE_URLS=str(directory / "urls.json"),
+                           XSH_MODULE_PATH=f"{test_integration.XSH_BUILDLIB}:{test_integration.SOURCE}")
+        result = subprocess.run([test_integration.XSH, str(test_integration.SOURCE / "test_fetch_driver.xsh"), "--", url], env=environment,
+                                text=True, capture_output=True, timeout=60, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def test_the_token_is_sent_only_where_python_sends_it(self):
+        for env in ({"GITHUB_TOKEN": "tok-a"}, {"GH_TOKEN": "tok-b"}, {"GITHUB_TOKEN": "tok-a", "GH_TOKEN": "tok-b"}, {}):
+            with self.subTest(env=sorted(env)):
+                self.assertEqual(self.fetch(self.URLS, **env), ["ok 200"] * len(self.URLS))
+
+    def test_the_header_is_present_on_api_github_com_and_absent_elsewhere(self):
+        api = "https://api.github.com/repos/pnpm/pnpm/releases/latest"
+        elsewhere = "https://github.com/pnpm/pnpm/releases/download/v1/asset"
+        self.assertEqual(self.requiring(api, "Bearer tok-a", GITHUB_TOKEN="tok-a"), "ok 200")
+        self.assertEqual(self.requiring(api, "Bearer tok-b", GH_TOKEN="tok-b"), "ok 200")
+        self.assertEqual(self.requiring(api, "Bearer tok-a", GITHUB_TOKEN="tok-a", GH_TOKEN="tok-b"), "ok 200")
+        self.assertEqual(self.requiring(api, "Bearer tok-b", GITHUB_TOKEN="tok-a", GH_TOKEN="tok-b"), "err HTTP status 401")
+        self.assertEqual(self.requiring(api, "Bearer tok-a"), "err HTTP status 401")
+        self.assertEqual(self.requiring(api, "", GITHUB_TOKEN="tok-a"), "err HTTP status 401")
+        self.assertEqual(self.requiring(api, "", GITHUB_TOKEN=""), "ok 200")
+        self.assertEqual(self.requiring(elsewhere, "", GITHUB_TOKEN="tok-a"), "ok 200")
+        self.assertEqual(self.requiring(elsewhere, "Bearer tok-a", GITHUB_TOKEN="tok-a"), "err HTTP status 401")
+        self.assertEqual(self.requiring("https://api.github.com.evil.example/x", "", GITHUB_TOKEN="tok-a"), "ok 200")
+        self.assertEqual(self.requiring("https://api.github.com@evil.example/x", "", GITHUB_TOKEN="tok-a"), "ok 200")
 
 
 for _name in dir(test_integration.XshToolsIntegrationTests):
