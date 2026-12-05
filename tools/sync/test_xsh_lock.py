@@ -11,11 +11,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
+sys.path.insert(0, str(SOURCE))
+import xsh_lock  # noqa: E402
+
 TAG = "release-" + "a" * 40
 SUFFIXES = {"aarch64-apple-darwin": "aarch64-apple-darwin", "aarch64-unknown-linux-musl": "aarch64-linux-musl",
             "x86_64-unknown-linux-musl": "x86_64-linux-musl"}
@@ -113,6 +117,24 @@ class XshLockTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("buildlib/xsh/check_graph.xsh does not match the wheel's RECORD", result.stderr)
         self.assertFalse(lock.exists())
+
+    def test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept(self):
+        modules = {"check_graph.xsh": b"graph", "tool_cache.xsh": b"cache", "tool_install.xsh": b"install"}
+        self.serve("http://mirror.invalid/wheel.whl", self.wheel(modules))
+        self.urls[WHEEL] = {"location": "http://mirror.invalid/wheel.whl"}
+        lock = self.root / "library.lock"
+        lock.write_text("previous\n")
+        result, lock = self.run_lock("library", "9.0.0")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{WHEEL} was answered from a non-HTTPS location: http://mirror.invalid/wheel.whl", result.stderr)
+        self.assertEqual(lock.read_text(), "previous\n")
+        self.assertEqual(sorted(path.name for path in self.root.iterdir() if path.name.startswith(".")), [])
+        request = urllib.request.Request(WHEEL)
+        with self.assertRaisesRegex(xsh_lock.LockError, "to a non-HTTPS location: http://mirror.invalid/w"):
+            xsh_lock.HttpsRedirects().redirect_request(request, None, 302, "Found", {}, "http://mirror.invalid/w")
+        followed = xsh_lock.HttpsRedirects().redirect_request(request, None, 302, "Found", {}, "https://mirror.invalid/w")
+        assert followed is not None
+        self.assertEqual(followed.full_url, "https://mirror.invalid/w")
 
 
 if __name__ == "__main__":

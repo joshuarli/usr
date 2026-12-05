@@ -3,8 +3,9 @@
 # Verify the buildlib XSH modules pinned by LIBRARY_LOCK, acquiring them on a miss, then run ENTRY through xsh-run with them on XSH_MODULE_PATH.
 set -eu
 fail() { printf 'xsh-library-run: %s\n' "$*" >&2; exit 1; }
-[ "$#" -ge 4 ] || fail 'expected TARGET RUNTIME_LOCK LIBRARY_LOCK ENTRY [ARGS...]'
-case "$0" in /*/*) here=${0%/*} ;; *) fail 'run xsh-library-run by its absolute path' ;; esac
+usage() { printf 'xsh-library-run: %s\n' "$*" >&2; exit 2; }
+[ "$#" -ge 4 ] || usage 'expected TARGET RUNTIME_LOCK LIBRARY_LOCK ENTRY [ARGS...]'
+case "$0" in /*/*) here=${0%/*} ;; *) usage 'run xsh-library-run by its absolute path' ;; esac
 target=$1
 runtime_lock=$2
 library_lock=$3
@@ -15,7 +16,7 @@ is_digest() {
     [ "${#1}" -eq 64 ] || return 1
     case "$1" in *[!0-9a-f]*) return 1 ;; esac
 }
-url='' size='' digest='' listed='' sums='' modules=0
+url='' size='' digest='' listed='' names='' sums='' modules=0
 while read -r kind first second third extra || [ -n "$kind" ]; do
     case "$kind" in
         wheel)
@@ -32,7 +33,7 @@ while read -r kind first second third extra || [ -n "$kind" ]; do
             case "$first" in *[!A-Za-z0-9_.]*) fail "invalid library module name: $first" ;; esac
             is_digest "$second" || fail "invalid SHA-256 for library module $first"
             case "$newline$listed" in *"$newline$first "*) fail "duplicate library module: $first" ;; esac
-            listed="$listed$first $second$newline" sums="$sums$second  ./$first$newline"
+            listed="$listed$first $second$newline" names="$names $first" sums="$sums$second  ./$first$newline"
             modules=$((modules + 1))
             ;;
         *) fail "invalid library lock record: $kind" ;;
@@ -41,22 +42,52 @@ done < "$library_lock"
 [ -n "$url" ] || fail "no buildlib XSH library pinned in $library_lock"
 [ "$modules" -gt 0 ] || fail "no library modules pinned in $library_lock"
 command -v sha256sum >/dev/null 2>&1 || fail 'need sha256sum'
-checksum() { sha256sum -- "$@"; }
+checksum() { sha256sum "$@"; }
+user=$(id -u)
+private() {
+    listing=$(LC_ALL=C ls -lnd -- "$@") || return 1
+    count=0
+    while read -r mode _ owner rest; do
+        count=$((count + 1))
+        case "$mode" in ?????w*|????????w*) return 1 ;; esac
+        [ "$owner" = "$user" ] || return 1
+    done <<EOF
+$listing
+EOF
+    [ "$count" -eq "$#" ]
+}
 library_matches() {
-    [ ! -L "$1" ] && [ -d "$1" ] || return 1
+    [ ! -L "$library" ] && [ -d "$library" ] || return 1
     found=0
-    for entry in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    for entry in "$library"/* "$library"/.[!.]* "$library"/..?*; do
         [ -e "$entry" ] || [ -L "$entry" ] || continue
-        [ ! -L "$entry" ] && [ -f "$entry" ] || return 1
         found=$((found + 1))
     done
     [ "$found" -eq "$modules" ] || return 1
-    actual=$(cd -- "$1" && checksum ./*) || return 1
-    while IFS= read -r line; do
-        case "$newline$sums" in *"$newline$line$newline"*) ;; *) return 1 ;; esac
-    done <<EOF
-$actual
-EOF
+    set --
+    for name in $names; do
+        [ ! -L "$library/$name" ] && [ -f "$library/$name" ] || return 1
+        set -- "$@" "./$name"
+    done
+    cd -- "$library" || return 1
+    private "$cache" . "$@" && actual=$(checksum "$@") || actual=''
+    cd -- "$origin" || fail "cannot return to $origin"
+    [ "$actual$newline" = "$sums" ]
+}
+not_private() {
+    fail "$1 must be owned by uid $user and not group- or world-writable: $2"
+}
+refuse_library() {
+    private "$cache" || not_private 'runtime cache' "$cache"
+    if [ -d "$library" ]; then
+        private "$library" || not_private 'cached library' "$library"
+        for name in $names; do
+            if [ ! -L "$library/$name" ] && [ -f "$library/$name" ]; then
+                private "$library/$name" || not_private 'cached library module' "$library/$name"
+            fi
+        done
+    fi
+    fail "corrupt cached library: remove $library and retry"
 }
 acquire() {
     set --
@@ -65,26 +96,39 @@ acquire() {
     done <<EOF
 ${listed%"$newline"}
 EOF
-    sh "$here/xsh-run" "$target" "$runtime_lock" "${here%/*}/tools/sync/sync_library.xsh" -- \
+    exec sh "$here/xsh-run" "$target" "$runtime_lock" "${here%/*}/tools/sync/sync_library.xsh" -- \
         "$stage" "$library" "$url" "$size" "$digest" "$@"
 }
+origin=$PWD
 cache=${SYNC_XSH_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME is required}/.cache}/usr-xsh}
 case "$cache" in /*) ;; *) fail 'runtime cache must be an absolute path' ;; esac
 [ ! -L "$cache" ] || fail 'runtime cache is a symlink'
-library=$cache/buildlib-$digest
+key=$(checksum < "$library_lock")
+library=$cache/buildlib-${key%% *}
 if [ -L "$library" ]; then
     fail "cached library is a symlink: $library"
 elif [ -e "$library" ]; then
-    library_matches "$library" || fail "corrupt cached library: remove $library and retry"
+    library_matches || refuse_library
 else
     saved_umask=$(umask)
     umask 077
     mkdir -p "$cache"
+    private "$cache" || not_private 'runtime cache' "$cache"
     stage=$(mktemp -d "$cache/.buildlib.XXXXXXXX")
+    child=''
     trap 'rm -rf "$stage"' 0
     interrupted() {
+        if [ -n "$child" ]; then
+            kill -TERM "$child" 2>/dev/null || :
+            wait "$child" 2>/dev/null || :
+        fi
         rm -rf "$stage"
-        printf 'xsh-library-run: interrupted by SIG%s; no library was published\n' "$1" >&2
+        if [ -e "$library" ] || [ -L "$library" ]; then
+            outcome="the library at $library was published before it stopped"
+        else
+            outcome='no library was published'
+        fi
+        printf 'xsh-library-run: interrupted by SIG%s; %s\n' "$1" "$outcome" >&2
         trap - "$1" 0
         kill -"$1" "$$"
         exit "$2"
@@ -93,11 +137,14 @@ else
     trap 'interrupted INT 130' INT
     trap 'interrupted QUIT 131' QUIT
     trap 'interrupted TERM 143' TERM
-    acquire || fail 'buildlib XSH library acquisition failed'
+    acquire &
+    child=$!
+    wait "$child" || fail 'buildlib XSH library acquisition failed'
+    child=''
     rm -rf "$stage"
     trap - 0 HUP INT QUIT TERM
     umask "$saved_umask"
-    if [ -L "$library" ] || ! library_matches "$library"; then
+    if [ -L "$library" ] || ! library_matches; then
         fail "published library failed verification: remove $library and retry"
     fi
 fi

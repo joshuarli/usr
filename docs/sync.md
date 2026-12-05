@@ -292,11 +292,13 @@ never overwritten.
 #### Selecting the pinned XSH executor
 
 `SYNC_EXECUTOR=xsh sh sync COMMAND` runs the XSH executor from two checked-in
-locks, with no Python, buildlib checkout or path variables. `SYNC_EXECUTOR=python`,
-or leaving it unset, runs the Python executor. Any other value, or
-`SYNC_EXECUTOR` together with `SYNC_XSH_LOCK`, `SYNC_XSH_BUILDLIB`,
-`SYNC_FD_XSH` or `SYNC_FD_XSH_ENTRY`, exits 2 before anything runs. A failure
-on the XSH path never falls back to Python.
+locks, with no Python, buildlib checkout or path variables. `SYNC_EXECUTOR=python`
+runs the Python executor, as does leaving it unset or empty. Any other value
+exits 2 before anything runs, and so does a set, nonempty `SYNC_EXECUTOR`
+(`python` included) together with `SYNC_XSH_LOCK`, `SYNC_XSH_BUILDLIB`,
+`SYNC_FD_XSH` or `SYNC_FD_XSH_ENTRY`. An empty `SYNC_EXECUTOR` counts as unset,
+so the opt-in variables below still apply. A failure on the XSH path never falls
+back to Python.
 
 - `bootstrap/xsh-runtime.lock` pins one raw `xsh` executable per target:
   `TARGET HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`.
@@ -311,33 +313,52 @@ XSH release with raw assets qualifies, so the selector fails closed with
 (exit 1).
 
 `bootstrap/xsh-library-run` reads the library lock and looks for the directory
-`buildlib-WHEEL_SHA256` in the runtime cache (`SYNC_XSH_CACHE`, default
-`${XDG_CACHE_HOME:-~/.cache}/usr-xsh`). A warm launch accepts it only when it is a
-real directory holding exactly the locked modules, each a regular file with the
-locked SHA-256, then runs `xsh-run` in the same shell with `XSH_MODULE_PATH` on
-that directory. It makes no network request. A symlinked cache, a symlinked
-library directory, or any missing, extra, linked or modified file is refused with
-the path to remove; the launcher never repairs a cache entry.
+`buildlib-LOCK_SHA256`, keyed by the SHA-256 of the whole library lock file, in the
+runtime cache (`SYNC_XSH_CACHE`, default `${XDG_CACHE_HOME:-~/.cache}/usr-xsh`).
+Any change to the lock, including dropping or reordering a `module` row for the
+same wheel, therefore selects a new directory and acquires it once. The previous
+directory stays until you remove it; nothing reads it, and deleting the whole
+cache directory is always safe. A warm launch accepts the directory only when it
+is a real directory whose entries, dotfiles included, are exactly the locked
+modules, each a regular file whose SHA-256 matches the lock. The cache, the
+library directory and each module must be owned by the current user and not
+group- or world-writable. The launcher then runs `xsh-run` in the same shell with
+`XSH_MODULE_PATH` on that directory and makes no network request. A symlinked
+cache or library directory, a missing, extra, linked or modified file, or an
+entry another user could write is refused with the path; the launcher never
+repairs a cache entry. Checksums use `sha256sum`, as `xsh-run` does.
 
-On a miss the launcher creates a private staging directory in the cache and runs
-`xsh-run` on `tools/sync/sync_library.xsh`, which imports nothing from buildlib.
-It fetches the wheel through `sync_fetch` with the locked byte count as the body
-limit, or copies `SYNC_XSH_LIBRARY_ASSET` (an absolute path to the wheel), and
-checks the byte count and SHA-256. It then extracts only the locked members with
-XSH's zip support, which refuses `..` and absolute member names, links, special
-files and duplicate names anywhere in the archive. It checks the extracted set
-and digests and publishes the directory with a no-replace rename. When two
-launches race, the first rename wins and both verify the winner. A failed
-acquisition, or one stopped by HUP, INT or TERM, removes its staging directory;
-the launcher then dies by the same signal. SIGKILL leaves a `.buildlib.*` staging
-directory that no launch reads; delete it at will. The runtime follows the same
-rules through `xsh-run`, and `SYNC_XSH_ASSET` preseeds it, so a cold launch with
+On a miss the launcher creates the cache with mode 0700 if needed, creates a
+private staging directory in it and runs `xsh-run` on
+`tools/sync/sync_library.xsh`, which imports nothing from buildlib and re-checks
+its arguments with the same rules as the lock parser. It fetches the wheel with
+`sync_fetch.download_https`, or copies `SYNC_XSH_LIBRARY_ASSET` (an absolute path
+to the wheel), and checks the byte count and SHA-256. The fetch uses the locked
+byte count as the body limit, fails on a non-2xx status, follows at most three
+redirects and only to HTTPS locations, and fails a request that runs longer than
+120 seconds (as `xsh-run`'s `curl --max-time 120` does) or whose body stalls for
+30 seconds. It then extracts only the locked members with XSH's zip support, which
+refuses `..` and absolute member names, links, special files and duplicate names
+anywhere in the archive. It sets the directory to 0700 and every module to 0600
+whatever modes the wheel records, checks the extracted set and digests, and
+publishes the directory with a no-replace rename, so a module that differs from
+its lock row is refused before anything is published. When two launches race,
+the first rename wins and both verify the winner.
+
+The acquisition runs as a background child of the launcher. HUP, INT, QUIT or
+TERM, whether sent to the launcher alone or to its process group, makes the
+launcher send TERM to the child and wait for it, remove the staging directory,
+print whether a library was published, and die by the same signal. busybox `sh`
+cannot re-raise QUIT, so there the launcher exits 131. A cold runtime fetch in
+`xsh-run` runs `curl` the same way and dies by the signal too. SIGKILL leaves a
+`.buildlib.*` or `.xsh-run.*` staging directory that no launch reads; delete it at
+will. The runtime follows the same rules through `xsh-run`, which also requires
+its cache directory and cached runtime to be owned by the current user and not
+group- or world-writable, and `SYNC_XSH_ASSET` preseeds it, so a cold launch with
 both preseeds set makes no network request.
 
-Not verified: the library download may follow an HTTPS-to-HTTP redirect,
-because XSH's `net` does not restrict redirect schemes; the digest still decides
-what is used. Nothing defends against the same user, who can also rewrite the
-launcher. The pins are as trustworthy as the release that filled them.
+Nothing defends against the same user, who can also rewrite the launcher. The
+pins are as trustworthy as the release that filled them.
 
 Fill both locks from published releases, then run the tests below:
 
@@ -346,7 +367,8 @@ python3 tools/sync/xsh_lock.py runtime release-<40-hex XSH revision>
 python3 tools/sync/xsh_lock.py library <laputa-buildlib version>
 ```
 
-`runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to
+Both refuse a download or redirect that leaves HTTPS and replace the lock only
+whole. `runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to
 match the release's `.sha256` sidecar. `library` downloads the wheel from the
 stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh`
 against the wheel's `RECORD`, and fails unless the wheel holds every buildlib
@@ -354,9 +376,15 @@ module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.py` covers both
 offline. `tools/sync/test_xsh_acquire.py` runs the selector through
 `sh sync list` on disposable homes with `SYNC_LINKS_XSH` and
 `SYNC_LINKS_XSH_BUILDLIB` set. It covers cold and warm launches, wrong size and
-digest, a truncated or oversized wheel, symlinked and corrupted entries, escaping
-members, interruption, concurrent first launches, selector conflicts and
-unsupported hosts. It also checks that no Python runs: on Linux with `strace`
+digest, a truncated or oversized wheel, a module row the wheel does not match,
+malformed locks (refused alike by the launcher and the acquisition entry),
+symlinked, corrupted and other-user-writable entries, published modes, a lock
+change, escaping members, interruption of the library and runtime fetches by
+signals sent to the launcher alone or its group, concurrent first launches,
+selector conflicts and unsupported hosts. With `openssl`
+available it also serves the wheel from an HTTPS loopback server whose test CA
+`SSL_CERT_FILE` names, to cover redirects, a refused downgrade to HTTP, error
+statuses, an oversized body and a stalled body through XSH's `net.download`. It also checks that no Python runs: on Linux with `strace`
 it traces every `execve`, and elsewhere recording shims sit on `PATH`.
 
 #### Opt-in variables and differential tests

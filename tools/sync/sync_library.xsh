@@ -1,6 +1,7 @@
 ##! Acquire the pinned buildlib wheel into STAGE, verify its byte count and SHA-256, extract the locked XSH modules and publish them at DEST.
 ##! Usage: sync_library.xsh -- STAGE DEST URL BYTE_COUNT SHA256 MODULE SHA256 [MODULE SHA256]...
 ##! `SYNC_XSH_LIBRARY_ASSET` names a local copy of the wheel to verify instead of fetching URL. A concurrent launch that published DEST first wins; the caller verifies DEST.
+##! Arguments follow the library lock rules `bootstrap/xsh-library-run` enforces. Published modules are mode 0600 in a 0700 directory.
 
 use sync_fetch
 
@@ -9,11 +10,15 @@ error LibraryError = Usage | Mismatch
 type Pinned = {name: Str, sha256: Str}
 
 const MEMBER_PREFIX = "buildlib/xsh"
+const FETCH_TIMEOUT = 120s
+const FETCH_IDLE = 30s
+const MODULE_MODE = 0o600
+const LIBRARY_MODE = 0o700
 
 proc fetch(url: Str, size: Int, wheel: Path) -> Result[Unit, Error] {
   let preseed = env.get_or("SYNC_XSH_LIBRARY_ASSET", "")?
   if preseed == "" {
-    return sync_fetch.download(url, size, wheel)
+    return sync_fetch.download_https(url, size, wheel, FETCH_TIMEOUT, FETCH_IDLE)
   }
   return Err(LibraryError.Usage("SYNC_XSH_LIBRARY_ASSET must be an absolute path")) when !preseed.starts_with("/")
   return Err(LibraryError.Usage("preseeded library asset is not a regular file")) when fs.stat(Path(preseed), follow_symlinks: true)?.kind != "file"
@@ -25,9 +30,11 @@ proc verify_tree(tree: Path, modules: List[Pinned]) -> Result[Unit, Error] {
   let names = [pinned.name for pinned in modules] |> sort
   let present = fs.children(tree, stat: false)? |> map .name |> sort
   return Err(LibraryError.Mismatch(f"the wheel's {MEMBER_PREFIX} modules differ from the lock")) when present != names
+  tree.chmod(LIBRARY_MODE)?
   for pinned in modules {
     let file = fp"{tree}/{pinned.name}"
     return Err(LibraryError.Mismatch(f"{pinned.name} is not a regular file")) when fs.stat(file)?.kind != "file"
+    file.chmod(MODULE_MODE)?
     return Err(LibraryError.Mismatch(f"{pinned.name} SHA-256 differs from the lock")) when hash.sha256(file)?.hex() != pinned.sha256
   }
   Ok()
@@ -49,18 +56,30 @@ proc acquire(stage: Path, dest: Path, url: Str, size: Int, digest: Str, modules:
   }
 }
 
+proc usage(problem: Str) -> Result[Unit, Error] {
+  Err(LibraryError.Usage(problem))
+}
+
 proc parse() -> Result[Unit, Error] {
   if args.len() < 7 or args.len() % 2 == 0 {
-    return Err(LibraryError.Usage("usage: sync_library.xsh -- STAGE DEST URL BYTE_COUNT SHA256 MODULE SHA256 [MODULE SHA256]..."))
+    return usage("usage: sync_library.xsh -- STAGE DEST URL BYTE_COUNT SHA256 MODULE SHA256 [MODULE SHA256]...")
   }
-  let size = args[3].parse_int()?
+  let digest = regex.compile("^[0-9a-f]{64}$")?
+  let module_name = regex.compile("^[A-Za-z0-9_][A-Za-z0-9_.]*[.]xsh$")?
+  return usage("library URL must use HTTPS") when !regex.compile("^https://.")?.matches(args[2])
+  return usage("invalid library size") when !regex.compile("^[1-9][0-9]*$")?.matches(args[3])
+  return usage("invalid library SHA-256") when !digest.matches(args[4])
   var modules: List[Pinned] = []
   var index = 5
   while index < args.len() {
-    modules = modules.push(Pinned(name: args[index], sha256: args[index + 1]))
+    let name = args[index]
+    return usage(f"invalid library module name: {name}") when !module_name.matches(name)
+    return usage(f"invalid SHA-256 for library module {name}") when !digest.matches(args[index + 1])
+    return usage(f"duplicate library module: {name}") when name in [pinned.name for pinned in modules]
+    modules = modules.push(Pinned(name: name, sha256: args[index + 1]))
     index += 2
   }
-  acquire(Path(args[0]), Path(args[1]), args[2], size, args[4], modules)
+  acquire(Path(args[0]), Path(args[1]), args[2], args[3].parse_int()?, args[4], modules)
 }
 
 match parse() {

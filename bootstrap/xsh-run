@@ -39,6 +39,22 @@ saved_umask=$(umask)
 umask 077
 [ ! -L "$cache" ] || fail 'runtime cache is a symlink'
 mkdir -p "$cache"
+[ -n "${user:-}" ] || user=$(id -u)
+private() {
+    listing=$(LC_ALL=C ls -lnd -- "$@") || return 1
+    count=0
+    while read -r mode _ owner rest; do
+        count=$((count + 1))
+        case "$mode" in ?????w*|????????w*) return 1 ;; esac
+        [ "$owner" = "$user" ] || return 1
+    done <<EOF
+$listing
+EOF
+    [ "$count" -eq "$#" ]
+}
+not_private() {
+    fail "$1 must be owned by uid $user and not group- or world-writable: $2"
+}
 product=$cache/$digest
 stamp=$product.stamp
 identity() {
@@ -52,7 +68,6 @@ $listing
 EOF
     case "$mode" in -*) ;; *) return 1 ;; esac
     case "$links" in ''|*[!0-9]*) return 1 ;; esac
-    user=$(id -u) || return 1
     [ "$owner" = "$user" ] || return 1
     current=$(identity "$product") || return 1
     read -r inode mode links owner rest <<EOF
@@ -85,21 +100,44 @@ verify_and_stamp() {
 if [ -L "$product" ]; then
     fail 'cached runtime is a symlink'
 elif [ -f "$product" ]; then
+    if ! private "$cache" "$product"; then
+        private "$cache" || not_private 'runtime cache' "$cache"
+        not_private 'cached runtime' "$product"
+    fi
     if [ ! -x "$product" ] || ! { stamp_matches || verify_and_stamp; }; then
         fail "corrupt cached runtime: remove $product and retry"
     fi
 else
     [ ! -e "$product" ] || fail "unexpected runtime cache entry: $product"
+    private "$cache" || not_private 'runtime cache' "$cache"
     stage=$(mktemp -d "$cache/.xsh-run.XXXXXXXX")
+    fetching=''
     trap 'rm -rf "$stage"' 0
-    trap 'exit 1' HUP INT TERM
+    interrupted() {
+        if [ -n "$fetching" ]; then
+            kill -TERM "$fetching" 2>/dev/null || :
+            wait "$fetching" 2>/dev/null || :
+        fi
+        rm -rf "$stage"
+        printf 'xsh-run: interrupted by SIG%s; no runtime was published\n' "$1" >&2
+        trap - "$1" 0
+        kill -"$1" "$$"
+        exit "$2"
+    }
+    trap 'interrupted HUP 129' HUP
+    trap 'interrupted INT 130' INT
+    trap 'interrupted QUIT 131' QUIT
+    trap 'interrupted TERM 143' TERM
     candidate=$stage/xsh
     if [ -n "${SYNC_XSH_ASSET:-}" ]; then
         [ -f "$SYNC_XSH_ASSET" ] || fail 'preseeded XSH asset is not a regular file'
         cp "$SYNC_XSH_ASSET" "$candidate"
     else
         curl --fail --location --max-time 120 --proto '=https' --proto-redir '=https' \
-            --max-filesize "$size" --output "$candidate" "$url"
+            --max-filesize "$size" --output "$candidate" "$url" &
+        fetching=$!
+        wait "$fetching"
+        fetching=''
     fi
     verify "$candidate" || fail 'runtime size or SHA-256 mismatch'
     chmod 700 "$candidate"
@@ -110,7 +148,7 @@ else
     mv "$candidate" "$stage/$digest"
     ln "$stage/$digest" "$cache" 2>/dev/null || :
     rm -rf "$stage"
-    trap - 0 HUP INT TERM
+    trap - 0 HUP INT QUIT TERM
     if [ -L "$product" ] || [ ! -f "$product" ] || [ ! -x "$product" ] || ! verify_and_stamp; then
         fail 'failed to publish a verified runtime'
     fi
