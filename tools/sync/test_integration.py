@@ -447,7 +447,10 @@ class XshToolsIntegrationTests(SyncFixture):
                              "version": version, "assets": {self.triple: {"name": name, "size": 1, "sha256": digest}}}
         self.lock.write_text(json.dumps({"schema": 1, "tools": entries}))
         offline = os.pathsep.join(filter(None, [str(SOURCE / "offline"), os.environ.get("PYTHONPATH", "")]))
-        self.env.update(USR_BUILDLIB_LOCK=str(self.lock), SYNC_JOBS="4", PYTHONPATH=offline)
+        unserved = self.root / "unserved.json"
+        unserved.write_text("{}")
+        self.env.update(USR_BUILDLIB_LOCK=str(self.lock), SYNC_JOBS="4", PYTHONPATH=offline,
+                        SYNC_XSH_OFFLINE_URLS=str(unserved))
         self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
         self.seed()
 
@@ -679,11 +682,11 @@ class XshToolsIntegrationTests(SyncFixture):
         xsh = self.sync_with("xsh", "tools", "codex", status=1)
         self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: disabled in harnesses.json: codex")
-        self.assertIn("does not support tool:lz", self.sync_with("xsh", "tools", "lz", status=2).stderr)
+        self.assertIn("does not support tool:unported-example", self.sync_with("xsh", "tools", "unported-example", status=2).stderr)
         self.assertIn("does not support tool:nodejs", self.sync_with("xsh", "tools", "cf", status=2).stderr)
         (self.root / "host/alpine").mkdir(parents=True)
-        (self.root / "host/alpine/tools-server.txt").write_text("fd\nlz\n")
-        self.assertIn("does not support tool:lz", self.sync_with("xsh", "tools", status=2).stderr)
+        (self.root / "host/alpine/tools-server.txt").write_text("fd\nopencode\n")
+        self.assertIn("does not support tool:opencode", self.sync_with("xsh", "tools", status=2).stderr)
         self.assertFalse((self.root / "home/.local/bin").exists())
 
 
