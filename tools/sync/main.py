@@ -627,7 +627,9 @@ def main(argv: list[str]) -> int:
             lines.extend(desktop_warnings(ctx))
         emit(lines)
         if command_name == "doctor":
-            legacy = command(ctx, "sh", str(ctx.root / "dotfiles/doctor"), capture=as_json)
+            interpreter = os.path.dirname(sys.executable)
+            legacy = command(ctx, "sh", str(ctx.root / "dotfiles/doctor"), capture=as_json,
+                             extra={"PATH": os.pathsep.join(filter(None, (interpreter, ctx.env.get("PATH", ""))))})
             if legacy.returncode != 0 and as_json:
                 text = (legacy.stderr or legacy.stdout or "").strip()
                 for line in (text.splitlines() if text else [f"exit {legacy.returncode}"])[-20:]:
