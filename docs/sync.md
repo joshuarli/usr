@@ -434,12 +434,39 @@ identity, Python-free exec chain, cold HTTPS, warm offline, corrupted tool
 payloads, corrupted runtime pins (through a lock it writes for the runtime under
 test, with an unreachable URL), SIGKILL during install, concurrent runs, and
 rollback through Python in both directions. The exit status is the number of
-failed phases. Run it with `TMPDIR` under `.work/tmp`:
+failed phases. A failing phase whose runs logged a name-resolution error names
+those runs as an infrastructure failure, so a resolver outage is told apart from
+a sync defect, and the phase still fails.
+
+The runtime-pin phase checks `xsh-run`'s verification stamp. It rewrites a
+stamped runtime in place once its modification time has passed the stamp's. It
+also truncates or grows the runtime with its modification time restored,
+replaces it with a symlink, and removes, garbles or backdates the stamp before
+flipping a byte with the time restored. Each of these runs must be refused, and
+the last three must go through full verification. An intact runtime without a
+stamp must run and be restamped. A same-size rewrite with the inode and
+modification time restored under a valid stamp is printed as an observation,
+not judged, because the stamp does not detect it by design. BusyBox `find
+-newer` compares whole seconds, so on Alpine an ordinary write in the same
+second as the stamp also goes undetected.
+
+Run it with `TMPDIR` under `.work/tmp`. `SYNC_FD_XSH_ENTRY` names `install.xsh`
+in buildlib's `xsh` module directory, which is `src/buildlib/xsh` since buildlib
+0.12.0 and `xsh` before it:
 
 ```sh
-SYNC_FD_XSH=/absolute/xsh SYNC_FD_XSH_ENTRY=/absolute/buildlib/xsh/install.xsh \
+SYNC_FD_XSH=/absolute/xsh SYNC_FD_XSH_ENTRY=/absolute/buildlib/src/buildlib/xsh/install.xsh \
   XSH_QUALIFY_XSH_REVISION=<40-hex xsh revision> \
   sh tools/sync/xsh-qualify "$PWD/.work/tmp/qualify" [REPOSITORY [REVISION]]
+```
+
+Once `bootstrap/xsh-runtime.lock` pins a published runtime, the same journey
+qualifies the public-asset path. Leave `SYNC_XSH_ASSET` unset, so the cold phase
+fetches the locked URL, and the runtime-pin phase reuses the fetched bytes:
+
+```sh
+SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock" SYNC_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh \
+  sh tools/sync/xsh-qualify "$PWD/.work/tmp/qualify"
 ```
 
 - **macOS:** every run is under `sandbox-exec`: writes outside the scratch
@@ -460,7 +487,7 @@ SYNC_FD_XSH=/absolute/xsh SYNC_FD_XSH_ENTRY=/absolute/buildlib/xsh/install.xsh \
     -v "$HOME/usr/.git:/src/usr.git:ro" -v /absolute/buildlib:/buildlib:ro -v /absolute/xsh-dir:/xsh:ro \
     -v "$PWD/tools/sync/xsh-qualify:/journey/xsh-qualify:ro" alpine:edge sh -c '
       apk add -q strace util-linux-misc git curl && adduser -D q &&
-      su q -c "mkdir -p ~/.work/tmp && TMPDIR=~/.work/tmp SYNC_FD_XSH=/xsh/xsh SYNC_FD_XSH_ENTRY=/buildlib/xsh/install.xsh \
+      su q -c "mkdir -p ~/.work/tmp && TMPDIR=~/.work/tmp SYNC_FD_XSH=/xsh/xsh SYNC_FD_XSH_ENTRY=/buildlib/src/buildlib/xsh/install.xsh \
         sh /journey/xsh-qualify /home/q/.work/tmp/qualify /src/usr.git REVISION"'
   ```
 
