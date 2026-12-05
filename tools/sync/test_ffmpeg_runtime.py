@@ -213,6 +213,10 @@ class RuntimeFixture(unittest.TestCase):
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.codesign_status = "0"
+        # These fixtures model musl-target installs regardless of the host libc.
+        musl_probe = patch("installer._host_userland_is_musl", return_value=True)
+        self.addCleanup(musl_probe.stop)
+        musl_probe.start()
 
     def installer(self, specs, os_name="linux", listed=None, tags=None):
         for name in ("codesign",):
