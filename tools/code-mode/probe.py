@@ -95,6 +95,9 @@ def check_tools() -> tuple[bool, str]:
                 f"{registration.stderr.strip().splitlines()[-1]}; todo journey {todo_detail}")
 
 
+PI_CHECKS = (("codemode", "test_pi_codemode.mjs"), ("mail", "test_pi_mail.mjs"), ("subagents", "test_pi_subagents.mjs"))
+
+
 def check_pi() -> tuple[int, dict[str, object]]:
     runtime = Path(os.environ.get("USR_PI_RUNTIME_DIR") or Path.home() / ".local/share/pi-runtime/current")
     node = shutil.which("node")
@@ -104,19 +107,20 @@ def check_pi() -> tuple[int, dict[str, object]]:
         return GATED, {"gate": "node is not on PATH"}
     env = {**os.environ, "TMPDIR": os.environ.get("TMPDIR") or str(ROOT / ".work/tmp")}
     Path(env["TMPDIR"]).mkdir(parents=True, exist_ok=True)
-    try:
-        result = subprocess.run([node, str(HERE / "test_pi_codemode.mjs"), str(runtime)],
-                                capture_output=True, text=True, env=env, timeout=300)
-    except subprocess.TimeoutExpired:
-        return 1, {"runtime": str(runtime), "detail": "test_pi_codemode.mjs exceeded 300 s"}
-    lines = result.stdout.strip().splitlines()
-    if result.returncode != 0 or not lines:
-        return 1, {"runtime": str(runtime), "detail": (result.stdout + result.stderr).strip()[-4000:]}
-    try:
-        report = json.loads(lines[-1])
-    except json.JSONDecodeError:
-        return 1, {"runtime": str(runtime), "detail": f"unparseable report: {lines[-1][:400]}"}
-    return 0, {"runtime": str(runtime), **report}
+    reports: dict[str, object] = {}
+    for name, script in PI_CHECKS:
+        try:
+            result = subprocess.run([node, str(HERE / script), str(runtime)], capture_output=True, text=True, env=env, timeout=300)
+        except subprocess.TimeoutExpired:
+            return 1, {"runtime": str(runtime), "check": name, "detail": f"{script} exceeded 300 s"}
+        lines = result.stdout.strip().splitlines()
+        if result.returncode != 0 or not lines:
+            return 1, {"runtime": str(runtime), "check": name, "detail": (result.stdout + result.stderr).strip()[-4000:]}
+        try:
+            reports[name] = json.loads(lines[-1])
+        except json.JSONDecodeError:
+            return 1, {"runtime": str(runtime), "check": name, "detail": f"unparseable report: {lines[-1][:400]}"}
+    return 0, {"runtime": str(runtime), **reports}
 
 
 def check_native() -> tuple[int, dict[str, object]]:

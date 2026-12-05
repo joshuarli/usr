@@ -41,7 +41,24 @@ Pi 1.8.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS
 python3 -I tools/code-mode/probe.py check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another
 ```
 
-`test_pi_codemode.mjs` drives an SDK session against a loopback provider that scripts the model's calls. It checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`; MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
+`check --pi` runs three Node tests in turn. Each drives SDK sessions against a loopback provider that scripts the model's calls:
+
+- `test_pi_codemode.mjs` checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`. MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
+- `test_pi_mail.mjs` (PCM-2) registers the shipped agent-mail MCP entry against a scratch loopback hub.
+  - One script composes `whoami`, `send`, `ask` and `list`, and feeds returned ids into later calls.
+  - Seven schema-invalid calls are rejected inside the script, and no mail moves.
+  - The `todo` CLI composes through `bash` with `--json`, and its invalid inputs leave `TODO.md` unchanged.
+  - The model is offered only `bash` and `codemode`. Per-tool `toolExposure` can declare a tool directly or hide it from scripts.
+  - Scripts get MCP results as `{content: [{type: "text", text: JSON}]}` with no `structuredContent`.
+  - A failed nested `bash` resolves to `{output, exit_code}` instead of throwing.
+  - Pi coerces wrongly typed scalars (`text: 5` is sent as `"5"`) rather than rejecting them.
+- `test_pi_subagents.mjs` (PCM-3) runs the real `pi-subagents` extension and agent profiles with the toggle's settings.
+  - The scout, mechanic, worker and expert lanes do not get `codemode`, because each child receives an explicit tool list. A scout cannot reach `bash`, `edit` or `write`.
+  - Model pins, capability ceilings and the depth limit hold.
+  - A profile that did list `codemode` would give scripts its declared tools only.
+  - In the parent, scripts cannot spawn a child: `subagent` is model-only, and `subagent_launch` only records an approval and starts nothing. `bg_wait` only waits on existing work.
+  - `pi-codex-api-interactive` offers no `codemode` and no ambient MCP.
+  - One reach is outside the lane policy: a `codemode` script can list the session's classifier models and send them a request through `models.classify`. The parent session has that reach with the toggle on, and so would any lane profile that listed `codemode`. `modelScope` governs only subagent chat models.
 
 ## Live lifecycle journey (CM-1)
 
