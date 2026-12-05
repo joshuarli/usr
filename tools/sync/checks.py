@@ -117,7 +117,8 @@ USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
 HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
                      "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
 CODE_MODE = Area("Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
-                 "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup")
+                 "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; "
+                 "`sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
 MARKDOWN = Area("Markdown", "see below for `mdtool refs`, `router`, and `check`")
 
 SKILL_PATHS = ("dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md")
