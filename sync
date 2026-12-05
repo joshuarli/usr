@@ -64,7 +64,8 @@ Environment:
   HOME            Required absolute home directory for tools and default target.
   TARGET          Absolute link destination; defaults to HOME. Apply, tools,
                   bridge, and uninstall require it to equal HOME.
-  XDG_STATE_HOME  State directory; defaults to HOME/.local/state.
+  XDG_STATE_HOME  State directory, holding the ownership record sync/dl-owned;
+                  defaults to HOME/.local/state.
   DL_OWNED_FILE   Override the ownership record path.
   DL_PROFILE      Select the host profile; defaults to /etc/home/install-mode.
   SYNC_JOBS       Maximum concurrent tasks; defaults to the CPU count.
@@ -161,17 +162,6 @@ if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_E
   exec "$SYNC_FD_XSH" "$@"
 fi
 
-home=${HOME:?HOME is required}
-state=${DL_OWNED_FILE:-${XDG_STATE_HOME:-$home/.local/state}/sync/dl-owned}
-legacy=${XDG_STATE_HOME:-$home/.local/state}/make/dl-owned
-case ${1:-} in
-  plan|doctor|check|check-parallel|layers|hosts) ;;
-  *)
-    if [ -z "${DL_OWNED_FILE:-}" ] && [ ! -e "$state" ] && [ -f "$legacy" ]; then
-      mkdir -p "$(dirname -- "$state")"
-      mv "$legacy" "$state"
-    fi
-    ;;
-esac
+: "${HOME:?HOME is required}"
 
 exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/main.py" "$@"

@@ -81,14 +81,149 @@ export proc manifest_path(ownership: Path) -> Path {
   Path(ownership.display() + ".verified.json")
 }
 
-## Move the pre-sync `make/dl-owned` record into place when no current record exists.
-export proc adopt_legacy(ownership: Path, legacy: Path) -> Result[Unit, Error] {
-  if ownership.exists()? or (ownership.is_symlink() ?? false) or !(legacy.is_file() ?? false) {
-    return Ok()
+## The pending link journal directory beside an ownership record.
+export proc journal_path(ownership: Path) -> Path {
+  Path(ownership.display() + ".pending-links")
+}
+
+proc entry_kind(location: Path) -> Result[Str, Error] {
+  match fs.stat(location, follow_symlinks: false) {
+    Ok(found) => Ok(found.kind)
+    Err(failure) => {
+      return Ok("missing") when failure.errno == 2 or failure.errno == 20
+      Err(failure)
+    }
   }
-  return Err(OwnershipError.Invalid(f"symlinked legacy ownership record: {legacy}")) when legacy.is_symlink() ?? false
-  ownership.parent().mkdir(parents: true)?
-  legacy.rename(to: ownership, overwrite: false)
+}
+
+proc present(ownership: Path) -> Result[Bool, Error] {
+  for location in [ownership, manifest_path(ownership), journal_path(ownership)] {
+    return Ok(true) when entry_kind(location)? != "missing"
+  }
+  Ok(false)
+}
+
+proc adoptable(record: Path, legacy: Path) -> Result[Bool, Error] {
+  Ok(entry_kind(record)? == "missing" and (legacy.is_file() ?? false))
+}
+
+proc writer_lease(record: Path) -> Result[FsLock, Error] {
+  record.parent().mkdir(parents: true)?
+  let lease = Path(record.display() + ".lock")
+  return Err(OwnershipError.Invalid(f"symlinked ownership lease: {lease}")) when lease.is_symlink() ?? false
+  fs.lock(lease)
+}
+
+## Fold the record earlier syncs kept at `previous` into `record` under both writer leases, then adopt the pre-sync `legacy` record when none exists; disagreeing proofs or pending links are refused before any change.
+export proc settle(record: Path, previous: Path, legacy: Path) -> Result[Unit, Error] {
+  let folding = present(previous)? and (previous.parent().resolve() ?? previous.parent().normalize()) != (record.parent().resolve() ?? record.parent().normalize())
+  return Ok() when !folding and !adoptable(record, legacy)?
+  let lease = writer_lease(record)?
+  defer { fs.unlock(lease)? }
+  if folding { fold_leased(record, previous)? }
+  if adoptable(record, legacy)? {
+    return Err(OwnershipError.Invalid(f"symlinked legacy ownership record: {legacy}")) when legacy.is_symlink() ?? false
+    legacy.rename(to: record, overwrite: false)?
+  }
+  Ok()
+}
+
+proc fold_leased(record: Path, previous: Path) -> Result[Unit, Error] {
+  let lease = writer_lease(previous)?
+  defer { fs.unlock(lease)? }
+  fold(record, previous)
+}
+
+proc checked(location: Path, wanted: Str) -> Result[Unit, Error] {
+  let found = entry_kind(location)?
+  return Err(OwnershipError.Invalid(f"refusing symlinked ownership state: {location}")) when found == "symlink"
+  return Err(OwnershipError.Invalid(f"invalid ownership state: {location}")) when found != "missing" and found != wanted
+  Ok()
+}
+
+proc pending(directory: Path) -> Result[Map[Bytes], Error] {
+  var found: Map[Bytes] = {}
+  return Ok(found) when entry_kind(directory)? != "dir"
+  for child in fs.children(directory, ordered: true)? {
+    return Err(OwnershipError.Invalid(f"invalid ownership state: {child.path}")) when entry_kind(child.path)? != "file"
+    found = found.set(child.name, child.path.read_bytes()?)
+  }
+  Ok(found)
+}
+
+proc record_lines(location: Path) -> Result[List[Str], Error] {
+  return Ok([]) when entry_kind(location)? != "file"
+  Ok([line for line in location.read_text()?.split("\n") if line != ""])
+}
+
+proc settle_write(dest: Path, data: Bytes, mode: Int) -> Result[Unit, Error] {
+  let root = fs.open_root(dest.parent())?
+  defer { root.close()? }
+  root.write_atomic(Path(dest.name()).require(RelPath)?, data, mode: mode, replace: "regular_or_absent")
+}
+
+proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
+  for pair in [[previous, record], [manifest_path(previous), manifest_path(record)]] {
+    for location in pair { checked(location, "file")? }
+  }
+  for location in [journal_path(previous), journal_path(record)] { checked(location, "dir")? }
+  let old_proofs = load(previous)?
+  let proofs = load(record)?
+  let old_pending = pending(journal_path(previous))?
+  let journal = pending(journal_path(record))?
+  var disputed: List[Str] = []
+  for key in old_proofs.keys() |> sort {
+    if key in proofs.keys() {
+      let mine = proofs.get(key)?
+      let theirs = old_proofs.get(key)?
+      if mine.kind != theirs.kind or mine.fingerprint != theirs.fingerprint { disputed = disputed.push(key) }
+    }
+  }
+  for name in old_pending.keys() |> sort {
+    if name in journal.keys() and journal.get(name)? != old_pending.get(name)? {
+      disputed = disputed.push(fp"{journal_path(previous)}/{name}".display())
+    }
+  }
+  if disputed.len() > 0 {
+    return Err(OwnershipError.Invalid(f"ownership records conflict: {previous} and {record} disagree on {disputed.join(separator: ", ")}; reconcile them by hand or set DL_OWNED_FILE to one record"))
+  }
+  if entry_kind(manifest_path(previous))? == "file" {
+    var merged = proofs
+    for key in old_proofs.keys() { merged = merged.set(key, old_proofs.get(key)?) }
+    if merged.len() != proofs.len() or entry_kind(manifest_path(record))? == "missing" {
+      settle_write(manifest_path(record), bytes.from_text(json.encode(Manifest(schema: 1, entries: merged))? + "\n"), 384)?
+    }
+    manifest_path(previous).unlink()?
+  }
+  if entry_kind(journal_path(previous))? == "dir" {
+    if old_pending.len() > 0 and entry_kind(journal_path(record))? == "missing" {
+      journal_path(record).mkdir()?
+      journal_path(record).chmod(448)?
+    }
+    for name in old_pending.keys() |> sort {
+      if name not in journal.keys() { settle_write(fp"{journal_path(record)}/{name}", old_pending.get(name)?, 384)? }
+      fp"{journal_path(previous)}/{name}".unlink()?
+    }
+    journal_path(previous).remove_dir()?
+  }
+  if entry_kind(previous)? == "file" {
+    let lines = record_lines(record)?
+    var known = lines.to_set()
+    var added: List[Str] = []
+    for line in record_lines(previous)? {
+      if line not in known {
+        known = known.add(line)
+        added = added.push(line)
+      }
+    }
+    let kept = entry_kind(record)? == "file"
+    if added.len() > 0 or !kept {
+      let mode = (fs.stat(if kept { record } else { previous })?).mode.bit_and(4095)
+      settle_write(record, bytes.from_text([line + "\n" for line in lines + added].join(separator: "")), mode)?
+    }
+    previous.unlink()?
+  }
+  Ok()
 }
 
 ## Read the existing manifest before mutating the installation.

@@ -39,9 +39,26 @@ proc link_target() -> Result[Path, Error] {
   env.path("TARGET", fallback: home()?)
 }
 
-proc link_state() -> Result[Path, Error] {
+proc same_home() -> Result[Bool, Error] {
+  Ok((link_target()?.resolve() ?? link_target()?.normalize()) == (home()?.resolve() ?? home()?.normalize()))
+}
+
+proc ownership_file() -> Result[Path, Error] {
   let custom = env.get_or("DL_OWNED_FILE", "")?
-  Ok(if custom == "" { fp"{link_target()?}/.local/state/sync/dl-owned" } else { Path(custom) })
+  return Ok(Path(custom)) when custom != ""
+  let state = env.get_or("XDG_STATE_HOME", "")?
+  Ok(fp"{if state == "" { fp"{home()?}/.local/state" } else { Path(state) }}/sync/dl-owned")
+}
+
+proc link_state() -> Result[Path, Error] {
+  return ownership_file() when env.get_or("DL_OWNED_FILE", "")? != "" or same_home()?
+  Ok(fp"{link_target()?}/.local/state/sync/dl-owned")
+}
+
+proc settle_state() -> Result[Unit, Error] {
+  return Ok() when env.get_or("DL_OWNED_FILE", "")? != ""
+  let record = ownership_file()?
+  sync_ownership.settle(record, fp"{home()?}/.local/state/sync/dl-owned", fp"{record.parent().parent()}/make/dl-owned")
 }
 
 proc python_class(failure: Error) -> Str {
@@ -105,6 +122,7 @@ proc links() -> Result[Int, Error] {
   let jobs = env.get_or("SYNC_JOBS", "1")?.parse_int()?
   return Err(DispatchError.Usage("jobs must be positive")) when jobs < 1
   let tolerated = [part.trim() for part in (env.get_or("SYNC_TOLERATE", "")?).split(",") if part.trim() != ""]
+  if same_home()? { settle_state()? }
   let state = link_state()?
   state.parent().mkdir(parents: true)?
   let lease_path = Path(state.display() + ".lock")
@@ -158,12 +176,6 @@ proc list() -> Result[Int, Error] {
   Ok(0)
 }
 
-proc ownership_file() -> Result[Path, Error] {
-  let custom = env.get_or("DL_OWNED_FILE", "")?
-  if custom != "" { return Ok(Path(custom)) }
-  Ok(fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/sync/dl-owned")
-}
-
 proc tool_site() -> Result[sync_locked.Site, Error] {
   sync_locked.site(home()?, tools_lock, triple)
 }
@@ -182,9 +194,8 @@ proc tools() -> Result[Int, Error] {
   for location in [home()?, link_target()?] {
     return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
   }
-  if (link_target()?.resolve() ?? link_target()?.normalize()) != (home()?.resolve() ?? home()?.normalize()) {
-    return Err(DispatchError.Failed("tools cannot mutate host tools with TARGET different from HOME; use sync links"))
-  }
+  return Err(DispatchError.Failed("tools cannot mutate host tools with TARGET different from HOME; use sync links")) when !same_home()?
+  settle_state()?
   sync_tools.tools(root, triple, ownership_file()?, arguments, observe_tool, install_tool)
 }
 
@@ -296,7 +307,7 @@ proc auth_lines() -> List[sync_report.TaskLine] {
 }
 
 proc doctor_context() -> Result[sync_doctor.Context, Error] {
-  Ok(sync_doctor.Context(root: root, target: link_target()?, owned: ownership_file()?, platform: platform, switches: sync_links.read_switches(root)?,
+  Ok(sync_doctor.Context(root: root, target: link_target()?, owned: link_state()?, platform: platform, switches: sync_links.read_switches(root)?,
                          worker: worker_env()?, mail: mail_env()?, opencode: opencode_env()?))
 }
 
@@ -304,8 +315,9 @@ proc home_command() -> Result[Int, Error] {
   for location in [home()?, link_target()?] {
     return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
   }
-  if command in ["apply", "bridge"] and (link_target()?.resolve() ?? link_target()?.normalize()) != (home()?.resolve() ?? home()?.normalize()) {
-    return Err(DispatchError.Failed(f"{command} cannot mutate host tools with TARGET different from HOME; use sync links"))
+  if command in ["apply", "bridge"] {
+    return Err(DispatchError.Failed(f"{command} cannot mutate host tools with TARGET different from HOME; use sync links")) when !same_home()?
+    settle_state()?
   }
   let setup = command in ["apply", "plan", "doctor"]
   let switches = sync_links.read_switches(root)?
@@ -381,10 +393,9 @@ proc uninstall() -> Result[Int, Error] {
   for location in [home()?, link_target()?] {
     return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
   }
-  if (link_target()?.resolve() ?? link_target()?.normalize()) != (home()?.resolve() ?? home()?.normalize()) {
-    return Err(DispatchError.Failed("uninstall cannot mutate host tools with TARGET different from HOME; use sync links"))
-  }
-  let state = link_state()?
+  return Err(DispatchError.Failed("uninstall cannot mutate host tools with TARGET different from HOME; use sync links")) when !same_home()?
+  settle_state()?
+  let state = ownership_file()?
   state.parent().mkdir(parents: true)?
   let lease_path = Path(state.display() + ".lock")
   return Err(DispatchError.Failed(f"symlinked ownership lease: {lease_path}")) when lease_path.is_symlink() ?? false
@@ -406,12 +417,6 @@ proc uninstall() -> Result[Int, Error] {
   Ok(0)
 }
 
-proc adopt_legacy_state() -> Result[Unit, Error] {
-  if env.get_or("DL_OWNED_FILE", "")? != "" { return Ok() }
-  let state_root = env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?
-  sync_ownership.adopt_legacy(fp"{state_root}/sync/dl-owned", fp"{state_root}/make/dl-owned")
-}
-
 proc dispatch() -> Result[Int, Error] {
   return sync_fleet.hosts(root, arguments) when command == "hosts"
   return Err(DispatchError.Failed("--all needs a command; use 'sh sync apply --all' to sync every machine")) when command == "--all"
@@ -419,26 +424,14 @@ proc dispatch() -> Result[Int, Error] {
     return sync_fleet.hosts(root, fleet)
   }
   match command {
-    "tools" => {
-      adopt_legacy_state()?
-      tools()
-    }
-    "links" => {
-      adopt_legacy_state()?
-      links()
-    }
+    "tools" => tools()
+    "links" => links()
     "launchers" => launchers()
     "list" => list()
     "plan" => home_command()
     "doctor" => home_command()
-    "apply" => {
-      adopt_legacy_state()?
-      home_command()
-    }
-    "bridge" => {
-      adopt_legacy_state()?
-      home_command()
-    }
+    "apply" => home_command()
+    "bridge" => home_command()
     "uninstall" => uninstall()
     "layers" => {
       sync_links.layers(root, platform)?

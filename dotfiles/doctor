@@ -4,6 +4,11 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 target=${TARGET:-$HOME}
 owned=${DL_OWNED_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/sync/dl-owned}
+if [ -z "${DL_OWNED_FILE:-}" ] && [ "$target" != "$HOME" ]; then
+    physical_target=$(CDPATH='' cd -- "$target" 2>/dev/null && pwd -P) || physical_target=$target
+    physical_home=$(CDPATH='' cd -- "$HOME" 2>/dev/null && pwd -P) || physical_home=$HOME
+    [ "$physical_target" = "$physical_home" ] || owned=$target/.local/state/sync/dl-owned
+fi
 issues=0
 
 ok() { printf 'ok: %s\n' "$1"; }

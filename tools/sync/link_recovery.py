@@ -17,6 +17,8 @@ import stat
 import tempfile
 from uuid import uuid4
 
+from ownership import journal_path
+
 
 @dataclass(frozen=True)
 class PendingLink:
@@ -29,13 +31,9 @@ class PendingLink:
     journal: Path
 
 
-def _directory(ownership: Path) -> Path:
-    return Path(str(ownership) + ".pending-links")
-
-
 def _path_for(ownership: Path, destination: Path) -> Path:
     key = hashlib.sha256(os.fsencode(str(destination))).hexdigest()
-    return _directory(ownership) / (key + ".json")
+    return journal_path(ownership) / (key + ".json")
 
 
 def _write_record(path: Path, payload: dict[str, object]) -> None:
@@ -63,7 +61,7 @@ def _write_record(path: Path, payload: dict[str, object]) -> None:
 
 
 def pending_links(ownership: Path) -> tuple[PendingLink, ...]:
-    directory = _directory(ownership)
+    directory = journal_path(ownership)
     if directory.is_symlink():
         raise ValueError(f"refusing symlinked link journal directory: {directory}")
     if not directory.exists():

@@ -23,7 +23,8 @@ from harnesses import bridge_enabled, install_enabled, read_switches
 import pi_auth
 from pi_extensions import missing as missing_pi_extensions
 from report import TaskLine, render, render_json
-from ownership import capture_new, claims_lock, merge_claims, records, ownership_lock, fingerprint, read_manifest
+from ownership import (capture_new, claims_lock, merge_claims, records, ownership_lock, fingerprint, read_manifest,
+                       link_location, location, settle)
 
 ROOT = Path(__file__).resolve().parents[2]
 BRIDGE = ROOT / "tools/sync/claude-worker.py"
@@ -56,7 +57,13 @@ class Context:
 
     @property
     def state(self) -> Path:
-        return Path(self.env.get("DL_OWNED_FILE", str(self.link_target / ".local/state/sync/dl-owned")))
+        """The home's ownership record, which tools, kache and uninstall use."""
+        return location(self.env, self.home)
+
+    @property
+    def link_state(self) -> Path:
+        """The record `links` writes: the home's record, or one inside an alternate `TARGET`."""
+        return link_location(self.env, self.home, self.link_target)
 
 
 def context() -> Context:
@@ -97,7 +104,7 @@ def tool_list(ctx: Context) -> list[str]:
 
 
 def _link_plan(ctx: Context):
-    return plan_links(discover(ctx.root, ctx.link_target, ctx.platform), ctx.state)
+    return plan_links(discover(ctx.root, ctx.link_target, ctx.platform), ctx.link_state)
 
 
 def link_status(ctx: Context) -> Probe:
@@ -112,13 +119,13 @@ def link_status(ctx: Context) -> Probe:
 def apply_links(ctx: Context) -> None:
     # The retired pinact launcher is the only pre-link migration; do not run
     # unrelated host setup from the filesystem link task.
-    with ownership_lock(ctx.state), claims_lock():
+    with ownership_lock(ctx.link_state), claims_lock():
         required(command(ctx, "sh", str(ctx.root / "dotfiles/migrate-pinact.sh"),
-                         str(ctx.link_target), str(ctx.state)), "pinact migration")
+                         str(ctx.link_target), str(ctx.link_state)), "pinact migration")
         plan = _link_plan(ctx)
         if plan.conflicts:
             raise LinkApplyError("link conflicts: " + "; ".join(plan.conflicts))
-        for line in apply_link_plan(plan, ctx.state):
+        for line in apply_link_plan(plan, ctx.link_state):
             print(line)
 
 
@@ -527,6 +534,8 @@ def main(argv: list[str]) -> int:
     ctx = context()
     if ctx.link_target.resolve() != ctx.home.resolve() and command_name in {"apply", "tools", "bridge", "uninstall"}:
         raise GraphError(f"{command_name} cannot mutate host tools with TARGET different from HOME; use sync links")
+    if command_name in {"apply", "tools", "bridge", "links", "uninstall"} and ctx.link_state == ctx.state:
+        settle(ctx.env, ctx.home)
 
     auth_future: Future[list[TaskLine]] | None = None
     auth_pool: ThreadPoolExecutor | None = None
@@ -639,7 +648,7 @@ def main(argv: list[str]) -> int:
     jobs = int(ctx.env["SYNC_JOBS"]) if "SYNC_JOBS" in ctx.env else default_jobs()
     tolerated = {part.strip() for part in os.environ.get("SYNC_TOLERATE", "").split(",") if part.strip()}
     try:
-        with ownership_lock(ctx.state):
+        with ownership_lock(ctx.link_state):
             results = selected.run(jobs=jobs)
     except OSError as exc:
         results = [Result(task.name, "failed", f"{type(exc).__name__}: {exc}")

@@ -48,7 +48,7 @@ import pi_offline  # noqa: E402
 import pi_release  # noqa: E402
 import usr_hook_release  # noqa: E402
 from ctrs_release import CTRS_PIN, CTRS_TARGETS, CtrsAsset, CtrsPin, ctrs_pin_problem  # noqa: E402
-from ownership import OwnedKind, fingerprint, manifest_path, owns, read_manifest  # noqa: E402
+from ownership import OwnedKind, fingerprint, location, manifest_path, owns, read_manifest  # noqa: E402
 from harnesses import install_enabled, read_switches, tool_enabled  # noqa: E402
 
 HTTP_TIMEOUT = 30
@@ -4050,7 +4050,7 @@ class Installer:
         self.ok(f"Installed {self.ghostty_app} ({tag})")
 
     def ownership_file(self) -> Path:
-        return Path(self.env.get("DL_OWNED_FILE") or self.state_home / "sync/dl-owned")
+        return location(self.env, self.home)
 
     def require_managed(self, tool: str, path: Path, kind: OwnedKind) -> None:
         if not (path.is_symlink() or path.exists()):

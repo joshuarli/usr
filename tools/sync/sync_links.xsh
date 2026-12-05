@@ -380,16 +380,12 @@ export proc layers(root: Path, platform: Str) -> Result[Unit, Error] {
   Ok()
 }
 
-proc journal_directory(ownership: Path) -> Path {
-  Path(ownership.display() + ".pending-links")
-}
-
 proc journal_for(ownership: Path, destination: Path) -> Path {
-  fp"{journal_directory(ownership)}/{destination.bytes().sha256().hex()}.json"
+  fp"{sync_ownership.journal_path(ownership)}/{destination.bytes().sha256().hex()}.json"
 }
 
 proc pending_links(ownership: Path) -> Result[List[Pending], Error] {
-  let directory = journal_directory(ownership)
+  let directory = sync_ownership.journal_path(ownership)
   return Err(LinkError.Journal(f"refusing symlinked link journal directory: {directory}")) when is_symlink(directory)
   if !lexists(directory) { return Ok([]) }
   let stage_name = regex.compile("^\\.sync-link-[0-9a-f]{32}$")?

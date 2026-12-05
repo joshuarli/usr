@@ -15,7 +15,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | --- | --- |
 | `sync check` planner and check registry | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_checks.py` |
 | `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py` and on macOS `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py --live` |
-| Python link discovery, planning or apply | `python3 -I tools/sync/test_links.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_main.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py` |
+| Python link discovery, planning or apply | `python3 -I tools/sync/test_links.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_main.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_ownership.py` |
 | `sync` DAG/bootstrap | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_main.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py`, `sh dotfiles/doctor-test.sh`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_auth.py`, `sh bootstrap/buildlib-run -- -P -s tools/sync/test_dag.py`, `python3 -I tools/sync/test_fleet.py`, `sh -n sync`, `python3 -I tools/sync/test_xsh_lock.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_launcher.py` |
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py` and `uvx ruff check tools/decide/src/decide.py tools/decide/tests/test_decide.py` |
 | `sync doctor` and default tool inventory | `sh dotfiles/doctor-test.sh`, `sh -n dotfiles/doctor`, `sh -n dotfiles/doctor-test.sh`, `dash -n dotfiles/doctor`, `dash -n dotfiles/doctor-test.sh`, and `python3 -I tools/sync/test_capabilities.py` |
@@ -31,7 +31,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | `cpu-guard` | `python3 -I dotfiles/cpu-guard-test.py` |
 | `cpu-slot` | on Linux `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cpu-slot-test.py` |
 | Private tool installer | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_usr_hook_release.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py` |
-| `sync uninstall` | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_uninstall.py` |
+| `sync uninstall` | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_ownership.py` and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_uninstall.py` |
 | owned shell tool help | `sh dotfiles/owned-help-test.sh` |
 | `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/ctrs-docker-test.py` |
 | `kache` setup | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_kache.py`, `python3 -I dotfiles/setup-kache-test.py`, and `sh dotfiles/cargo-wrappers-test.sh` |

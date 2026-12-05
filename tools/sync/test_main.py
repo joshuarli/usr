@@ -261,14 +261,18 @@ class MainTests(unittest.TestCase):
         source = self.ctx.root / "dotfiles/base/.profile"
         source.parent.mkdir(parents=True)
         source.write_text("managed")
-        ctx = main.Context(self.ctx.root, self.ctx.home, "darwin", "desktop", self.ctx.env, target)
+        env = {**self.ctx.env, "XDG_STATE_HOME": str(self.ctx.root / "state")}
+        ctx = main.Context(self.ctx.root, self.ctx.home, "darwin", "desktop", env, target)
         # Only the pinact migration is external; planning and application are Python.
         with patch.object(main, "command") as run:
             run.return_value.returncode = 0
             main.apply_links(ctx)
-        self.assertEqual(ctx.state, target / ".local/state/sync/dl-owned")
+        self.assertEqual(ctx.link_state, target / ".local/state/sync/dl-owned")
+        self.assertEqual(ctx.state, self.ctx.root / "state/sync/dl-owned")
+        self.assertIn(("F", target / ".profile"), main.records(ctx.link_state))
         self.assertTrue((target / ".profile").is_symlink())
         self.assertFalse((self.ctx.home / ".profile").exists())
+        self.assertFalse((self.ctx.root / "state").exists())
 
     def test_alt_target_blocks_host_mutations(self):
         target = self.ctx.root / "fixture-home"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import fcntl
+from collections.abc import Mapping
 from contextlib import contextmanager
 import json
 import os
@@ -15,6 +16,22 @@ from typing import Literal
 
 KINDS = ("F", "D", "E", "K", "S")
 OwnedKind = Literal["D", "F"]
+RECORD = "sync/dl-owned"
+
+
+def location(env: Mapping[str, str], home: Path) -> Path:
+    """The home's one ownership record: `DL_OWNED_FILE`, else `sync/dl-owned` in the XDG state directory."""
+    custom = env.get("DL_OWNED_FILE")
+    if custom:
+        return Path(custom)
+    return Path(env.get("XDG_STATE_HOME") or home / ".local/state") / RECORD
+
+
+def link_location(env: Mapping[str, str], home: Path, target: Path) -> Path:
+    """The record for links into `target`: the home's record, or one inside an alternate target, which never writes the home's state."""
+    if env.get("DL_OWNED_FILE") or target.resolve() == home.resolve():
+        return location(env, home)
+    return target / ".local/state" / RECORD
 
 _lock_mutex = threading.Lock()
 _lock_entries: dict[str, list] = {}
@@ -126,6 +143,125 @@ def merge_claims(ownership: Path, claimed: set[tuple[str, Path]],
 
 def manifest_path(ownership: Path) -> Path:
     return Path(str(ownership) + ".verified.json")
+
+
+def journal_path(ownership: Path) -> Path:
+    return Path(str(ownership) + ".pending-links")
+
+
+def settle(env: Mapping[str, str], home: Path) -> None:
+    """Fold the record earlier syncs kept under `$HOME/.local/state` into the home's record, then adopt a pre-sync `make/dl-owned`.
+
+    `DL_OWNED_FILE` names its own record and is never settled.
+    """
+    if env.get("DL_OWNED_FILE"):
+        return
+    record = location(env, home)
+    previous = home / ".local/state" / RECORD
+    legacy = record.parent.parent / "make/dl-owned"
+    folding = _present(previous) and previous.parent.resolve() != record.parent.resolve()
+    if not folding and not _adoptable(record, legacy):
+        return
+    with ownership_lock(record):
+        if folding:
+            with ownership_lock(previous):
+                _fold(record, previous)
+        if _adoptable(record, legacy):
+            if legacy.is_symlink():
+                raise ValueError(f"symlinked legacy ownership record: {legacy}")
+            os.rename(legacy, record)
+
+
+def _present(ownership: Path) -> bool:
+    return any(os.path.lexists(path) for path in (ownership, manifest_path(ownership), journal_path(ownership)))
+
+
+def _adoptable(record: Path, legacy: Path) -> bool:
+    return not os.path.lexists(record) and legacy.is_file()
+
+
+def _fold(record: Path, previous: Path) -> None:
+    """Merge `previous`'s records, proofs and pending links into `record`, then remove them; the caller holds both leases.
+
+    Each part is published to `record` before its source is removed, so a run killed between any two writes leaves
+    a state the next run folds again to the same result. Proofs or pending links that disagree for one path are
+    refused before any write.
+    """
+    for source, dest, directory in ((previous, record, False), (manifest_path(previous), manifest_path(record), False),
+                                    (journal_path(previous), journal_path(record), True)):
+        for path in (source, dest):
+            if path.is_symlink():
+                raise ValueError(f"refusing symlinked ownership state: {path}")
+            if path.exists() and not (path.is_dir() if directory else path.is_file()):
+                raise ValueError(f"invalid ownership state: {path}")
+    old_proofs, proofs = read_manifest(previous), read_manifest(record)
+    old_pending, pending = _pending(journal_path(previous)), _pending(journal_path(record))
+    disputed = [key for key in sorted(old_proofs) if key in proofs and proofs[key] != old_proofs[key]]
+    disputed += [str(journal_path(previous) / name) for name in old_pending if name in pending and pending[name] != old_pending[name]]
+    if disputed:
+        raise RuntimeError(f"ownership records conflict: {previous} and {record} disagree on {', '.join(disputed)}; "
+                           "reconcile them by hand or set DL_OWNED_FILE to one record")
+    if manifest_path(previous).exists():
+        merged = proofs | old_proofs
+        if merged != proofs or not manifest_path(record).exists():
+            payload = json.dumps({"schema": 1, "entries": merged}, sort_keys=True) + "\n"
+            _publish(manifest_path(record), payload.encode(), 0o600)
+        manifest_path(previous).unlink()
+    if journal_path(previous).exists():
+        if old_pending:
+            journal_path(record).mkdir(mode=0o700, exist_ok=True)
+        for name, payload in old_pending.items():
+            if name not in pending:
+                _publish(journal_path(record) / name, payload, 0o600)
+            (journal_path(previous) / name).unlink()
+        journal_path(previous).rmdir()
+    if previous.exists():
+        lines = _lines(record)
+        known = set(lines)
+        added = []
+        for line in _lines(previous):
+            if line not in known:
+                known.add(line)
+                added.append(line)
+        if added or not record.exists():
+            mode = stat.S_IMODE((record if record.exists() else previous).stat().st_mode)
+            _publish(record, b"".join(line + b"\n" for line in lines + added), mode)
+        previous.unlink()
+
+
+def _pending(directory: Path) -> dict[str, bytes]:
+    if not directory.exists():
+        return {}
+    entries = {}
+    for entry in sorted(directory.iterdir()):
+        if entry.is_symlink() or not entry.is_file():
+            raise ValueError(f"invalid ownership state: {entry}")
+        entries[entry.name] = entry.read_bytes()
+    return entries
+
+
+def _lines(path: Path) -> list[bytes]:
+    return [line for line in path.read_bytes().split(b"\n") if line] if path.exists() else []
+
+
+def _publish(path: Path, payload: bytes, mode: int) -> None:
+    """Replace `path` durably: a synced temporary sibling, an atomic rename, then a synced directory."""
+    fd, temporary = tempfile.mkstemp(prefix=".sync-settle-", dir=path.parent)
+    try:
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.lexists(temporary):
+            os.unlink(temporary)
+    directory = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def fingerprint(path: Path, kind: str) -> str | None:
