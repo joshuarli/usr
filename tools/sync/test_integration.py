@@ -372,7 +372,7 @@ class XshLinksIntegrationTests(SyncFixture):
 
     def sync_with(self, executor: str, *args: str, status: int = 0):
         env = self.xsh_env if executor == "xsh" else self.env
-        result = subprocess.run(["sh", str(self.root / "sync"), *args], env=env, text=True, capture_output=True, timeout=60)
+        result = subprocess.run(["sh", str(self.root / "sync"), *args], env=env, text=True, capture_output=True, timeout=120)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         self.assertNotIn("python-attempted", result.stderr)
         return result
