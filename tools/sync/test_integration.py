@@ -418,11 +418,13 @@ class XshLinksIntegrationTests(SyncFixture):
         self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: duplicate link owner: .bashrc")
 
-    def test_unported_commands_fail_without_python(self):
-        for command in ("hosts",):
-            result = self.sync_with("xsh", command, status=2)
-            self.assertIn(f"does not support {command}", result.stderr)
-        self.assertIn("does not support --all", self.sync_with("xsh", "links", "--all", status=2).stderr)
+    def test_developer_runners_fail_without_python(self):
+        for command in (("check",), ("check", "docs"), ("check", "--plan"), ("check-parallel",)):
+            result = self.sync_with("xsh", *command, status=2)
+            self.assertIn(f"does not support {command[0]}", result.stderr)
+        refusal = self.sync_with("xsh", "links", "--all", status=1)
+        self.assertEqual(refusal.stderr.splitlines()[-1], self.sync_with("python", "links", "--all", status=1).stderr.splitlines()[-1])
+        self.assertIn("links --all: --all selects all machines", refusal.stderr)
 
 
 

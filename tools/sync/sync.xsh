@@ -4,6 +4,7 @@ use check_graph
 use sync_auth
 use sync_bridges
 use sync_doctor
+use sync_fleet
 use sync_home
 use sync_host
 use sync_inventory
@@ -410,8 +411,10 @@ proc adopt_legacy_state() -> Result[Unit, Error] {
 }
 
 proc dispatch() -> Result[Int, Error] {
-  if "--all" in arguments or command == "--all" {
-    return Err(DispatchError.Usage("the XSH executor does not support --all"))
+  return sync_fleet.hosts(root, arguments) when command == "hosts"
+  return Err(DispatchError.Failed("--all needs a command; use 'sh sync apply --all' to sync every machine")) when command == "--all"
+  if let fleet = sync_fleet.all_machines(arguments, command)? {
+    return sync_fleet.hosts(root, fleet)
   }
   match command {
     "tools" => {

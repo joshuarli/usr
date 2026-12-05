@@ -16,13 +16,16 @@ const COLORS: Map[Str] = {conflict: "31", failed: "31", blocked: "33", tolerated
                           applied: "32", current: "2", check: "2", login: "33", warn: "33"}
 const DETAIL_PREFIXES = ["LINK:", "CONFLICT:", "PRUNE:"]
 
-type Tally = {state: Str, count: Int}
+## One state and how many tasks are in it.
+export type Tally = {state: Str, count: Int}
 
-pure states_for(command: Str) -> List[Str] {
+## The states a command reports, in display order.
+export pure states_for(command: Str) -> List[Str] {
   if command in ["apply", "tools", "links", "bridge"] { APPLY_STATES } else { PLAN_STATES }
 }
 
-pure counts(lines: List[TaskLine], states: List[Str]) -> List[Tally] {
+## Count lines per state, the given states first.
+export pure counts(lines: List[TaskLine], states: List[Str]) -> List[Tally] {
   var order = states
   for line in lines {
     if line.state not in order { order = order.push(line.state) }
@@ -30,11 +33,13 @@ pure counts(lines: List[TaskLine], states: List[Str]) -> List[Tally] {
   [Tally(state: state, count: [line for line in lines if line.state == state].len()) for state in order]
 }
 
-pure paint(text: Str, code: Str, color: Bool) -> Str {
+## Wrap text in an ANSI color code when color is on.
+export pure paint(text: Str, code: Str, color: Bool) -> Str {
   if color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }
 
-pure pad(text: Str, width: Int) -> Str {
+## Pad text with spaces to a character width.
+export pure pad(text: Str, width: Int) -> Str {
   var padded = text
   var length = text.count_chars()
   while length < width {
@@ -44,7 +49,8 @@ pure pad(text: Str, width: Int) -> Str {
   padded
 }
 
-pure summary(tally: List[Tally], color: Bool) -> Str {
+## The one-line summary of a tally.
+export pure summary(tally: List[Tally], color: Bool) -> Str {
   var parts: List[Str] = []
   var settled = 0
   for item in tally {
@@ -59,12 +65,14 @@ pure summary(tally: List[Tally], color: Bool) -> Str {
   if parts.len() == 0 { "nothing to do" } else { parts.join(separator: " · ") }
 }
 
-pure healthy(tally: List[Tally], command: Str) -> Bool {
+## Whether a tally holds no state the command treats as unhealthy.
+export pure healthy(tally: List[Tally], command: Str) -> Bool {
   let unhealthy = if command == "doctor" { DOCTOR_UNHEALTHY } else { UNHEALTHY }
   [item for item in tally if item.state in unhealthy and item.count > 0].len() == 0
 }
 
-pure rows(lines: List[TaskLine], show_all: Bool, color: Bool) -> List[Str] {
+## The detail rows for the lines a report shows.
+export pure rows(lines: List[TaskLine], show_all: Bool, color: Bool) -> List[Str] {
   let shown = [line for line in lines if show_all or line.state not in HIDDEN]
   var width = 0
   for line in shown {
@@ -83,7 +91,8 @@ pure rows(lines: List[TaskLine], show_all: Bool, color: Bool) -> List[Str] {
   out
 }
 
-proc color_output() -> Result[Bool, Error] {
+## Whether standard output takes color.
+export proc color_output() -> Result[Bool, Error] {
   Ok(unix.isatty(1) and env.get("NO_COLOR") is Err(_) and env.get_or("TERM", "")? != "dumb")
 }
 

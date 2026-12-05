@@ -194,10 +194,28 @@ The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitH
 
 The opt-in runs these commands without Python: `sh sync list`,
 `sh sync launchers`, `sh sync links`, `sh sync layers`, `sh sync tools`,
-`sh sync plan`, `sh sync doctor`, `sh sync apply`, `sh sync bridge` and
-`sh sync uninstall`.
-`tools/sync/sync.xsh` owns that command table; every other command, and
-`--all`, exits 2 instead of falling back. `plan`, `doctor`, `apply` and
+`sh sync plan`, `sh sync doctor`, `sh sync apply`, `sh sync bridge`,
+`sh sync uninstall` and `sh sync hosts`, which `sh sync plan|doctor|apply --all`
+selects.
+`tools/sync/sync.xsh` owns that command table. `check`, `check docs` and
+`check-parallel` are developer test runners: they stay outside the XSH parity
+gate, and the XSH executor refuses them with exit 2 and no Python fallback, as
+it does any command it lacks. `hosts` and `--all` come from
+`sync_fleet.xsh`, which reads the policy `hosts` map in key order (comment
+lines and trailing commas allowed, repeated keys keep the first position and
+the last address), detects this machine from `tailscale ip`, and visits every
+host in parallel: the local host with `sh -c SCRIPT` in the checkout, the others
+with `ssh -o BatchMode=yes -o ConnectTimeout=8 NAME PREAMBLE+SCRIPT`, using
+Python's repository and pull scripts, per-step limits (120 s for the
+repository step; 300 s for `plan` and `doctor`, 1800 s for `apply`), error
+classes (timed out, unreachable, repository update failed, no output) and
+apply gating. It reads the key=value lines and the last schema-1 JSON line,
+and prints Python's table through `sync_report.xsh`. `--all` maps and refuses
+exactly as `main.py`'s `all_machines()` does. Not reproduced: Python's
+traceback for a policy whose top level is not an object (the XSH executor
+reports a missing hosts map) and any spawn failure other than a missing `ssh`.
+The `done in Ns` lines on stderr come in completion order, but print once every
+host has finished. `plan`, `doctor`, `apply` and
 `bridge` declare the same home graph and select the same goals as Python
 (`sync_home.xsh`). `apply` and `bridge` exit 2 for a tool the executor cannot
 install; the check runs before any task. Pi auth and
