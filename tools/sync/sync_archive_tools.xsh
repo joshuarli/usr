@@ -1580,7 +1580,7 @@ proc activate_ffmpeg_release(site: sync_locked.Site, home: Path, release_dir: Pa
   var linked = true
   for command in FFMPEG_COMMANDS {
     let launcher = fp"{site.dest}/{command}"
-    if !(launcher.is_symlink() ?? false) or sync_locked.link_text(launcher) != fp"{home}/current/bin/{command}".display() or !(launcher.exists() ?? false) {
+    if !(launcher.is_symlink() ?? false) or sync_locked.link_text(launcher) != fp"{home}/current/bin/{command}".display() or !(sync_locked.followed_file(launcher) or sync_locked.followed_dir(launcher)) {
       linked = false
     }
   }
