@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 182
+Next: 183
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -145,15 +145,6 @@ Next: 182
 - **Fix with:** durable-state
 - **Effort:** M
 
-### USR-180 · P2 · XSH clears an inherited setgid bit on the link parents it creates
-
-- **Area:** Sync · links
-- **Where:** tools/sync/sync_links.xsh `open_parent` (`root.mkdir(next, mode: mode)`); xsh src/modules/fs.rs `rooted_mkdir`, which calls `rooted_set_mode` after `mkdirat`; tools/sync/link_apply.py (`os.mkdir(component, dir_fd=fd)`)
-- **Problem:** Under a setgid parent, Linux gives a new directory the setgid bit. The Python executor keeps it, but XSH's `FsRoot.mkdir(mode:)` then sets the exact mode with `fchmod`, which clears it. In a home created by Alpine's `adduser -D` (mode 2755), XSH leaves `~/.agents`, `~/.config` and the other link parents at 755 while Python leaves 2755; buildlib cache directories stay 2755 under both. On linux/arm64 alpine:edge on 2026-12-05 (usr 0e5980d0, xsh 4c98de93), XS-5 journey phases 6 and 8 failed on exactly this difference. Reproduction: as an `adduser -D` user, run `SYNC_FD_XSH=... SYNC_FD_XSH_ENTRY=... strace -f -y sh sync links` and look for `mkdirat(</home/q>, ".agents", 0755)` followed by `fchmod(</home/q/.agents>, 0755)`; `stat -c %a ~/.agents` prints 755, but `mkdir ~/probe` gives 2755.
-- **Recommendation:** Make XSH create link parents the way `mkdir(2)` does, either by having usr call `mkdir` without an exact mode or by having xsh's `rooted_mkdir` keep a setgid bit the kernel inherited. Acceptance: the journey passes phases 6 and 8 in a setgid home, and an integration test with a setgid temporary home compares both executors' directory modes.
-- **Fix with:** reference-parity
-- **Effort:** S
-
 ### USR-177 · P2 · `sync tools` does not claim the parent directories it creates
 
 - **Area:** Sync · ownership
@@ -161,6 +152,15 @@ Next: 182
 - **Problem:** When `tools` creates a missing parent such as `~/.local/share` or `~/.local/bin`, neither executor records it in the ownership record. The record after a fresh home therefore depends on which command takes the writer lease first: `tools` then `links` records different directory entries from `links` then `tools`. The XS-5 journey's phase 7 accepts either serial order for this reason.
 - **Recommendation:** Claim the directories `tools` creates, in both executors. Acceptance: phase 7 compares every concurrent home with one serial reference.
 - **Fix with:** durable-state
+- **Effort:** S
+
+### USR-180 · P2 · XSH clears an inherited setgid bit on the link parents it creates
+
+- **Area:** Sync · links
+- **Where:** tools/sync/sync_links.xsh `open_parent` (`root.mkdir(next, mode: mode)`); xsh src/modules/fs.rs `rooted_mkdir`, which calls `rooted_set_mode` after `mkdirat`; tools/sync/link_apply.py (`os.mkdir(component, dir_fd=fd)`)
+- **Problem:** Under a setgid parent, Linux gives a new directory the setgid bit. The Python executor keeps it, but XSH's `FsRoot.mkdir(mode:)` then sets the exact mode with `fchmod`, which clears it. In a home created by Alpine's `adduser -D` (mode 2755), XSH leaves `~/.agents`, `~/.config` and the other link parents at 755 while Python leaves 2755; buildlib cache directories stay 2755 under both. On linux/arm64 alpine:edge on 2026-12-05 (usr 0e5980d0, xsh 4c98de93), XS-5 journey phases 6 and 8 failed on exactly this difference. Reproduction: as an `adduser -D` user, run `SYNC_FD_XSH=... SYNC_FD_XSH_ENTRY=... strace -f -y sh sync links` and look for `mkdirat(</home/q>, ".agents", 0755)` followed by `fchmod(</home/q/.agents>, 0755)`; `stat -c %a ~/.agents` prints 755, but `mkdir ~/probe` gives 2755.
+- **Recommendation:** Make XSH create link parents the way `mkdir(2)` does, either by having usr call `mkdir` without an exact mode or by having xsh's `rooted_mkdir` keep a setgid bit the kernel inherited. Acceptance: the journey passes phases 6 and 8 in a setgid home, and an integration test with a setgid temporary home compares both executors' directory modes.
+- **Fix with:** reference-parity
 - **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
@@ -639,3 +639,13 @@ Next: 182
 - **Recommendation:** Make the tool probes treat a missing directory as an absent install instead of creating it, in both executors, or document the directories as plan's only writes. Acceptance: `sh sync plan` on an empty home leaves it empty. Related: USR-177, since a directory `plan` created is never claimed by a later `tools`.
 - **Fix with:** none
 - **Effort:** S
+
+### USR-182 · P4 · ruff B023 in the Player archive differential fails ./lint
+
+- **Area:** Sync · XSH differential tests
+- **Where:** tools/sync/test_xsh_tools_archive.py: the dated-declaration loop at the end of the Player tests (closures over `dated` and `prepare`)
+- **Problem:** uvx ruff check reports three B023 errors (function definitions that do not bind loop variables `dated` and `prepare`), so ./lint fails on origin/main 781377e9. ty also reports pre-existing diagnostics in the same file (build() argument types, a None subscript).
+- **Recommendation:** Bind the loop variables as default arguments in the nested functions and narrow build()'s members type to what callers pass. Acceptance: uvx ruff check and uvx ty check report nothing for the file.
+- **Fix with:** gardening
+- **Effort:** S
+
