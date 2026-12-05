@@ -592,7 +592,6 @@ proc release_of(text: Str, asset: Str, strict_tag: Bool) -> Result[Release?, Err
 pure pnpm_asset(site: sync_locked.Site) -> Str {
   match f"{site.platform}/{arch_of(site)}" {
     "darwin/aarch64" => "pnpm-darwin-arm64.tar.gz"
-    "darwin/x86_64" => "pnpm-darwin-x64.tar.gz"
     "linux/x86_64" => "pnpm-linux-x64-musl.tar.gz"
     "linux/aarch64" => "pnpm-linux-arm64-musl.tar.gz"
     else => ""
@@ -824,7 +823,6 @@ proc remove_npm_agent_browser(site: sync_locked.Site) -> Result[Unit, Error] {
 pure agent_browser_asset(site: sync_locked.Site) -> Str {
   match f"{site.platform}/{arch_of(site)}" {
     "darwin/aarch64" => "agent-browser-darwin-arm64"
-    "darwin/x86_64" => "agent-browser-darwin-x64"
     "linux/x86_64" => "agent-browser-linux-musl-x64"
     "linux/aarch64" => "agent-browser-linux-musl-arm64"
     else => ""

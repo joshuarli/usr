@@ -28,7 +28,6 @@ pure opencode_shim() -> Str {
 
 pure codex_target(platform: Str, arch: Str) -> Str {
   match f"{platform}/{arch}" {
-    "darwin/x86_64" => "x86_64-apple-darwin"
     "darwin/aarch64" => "aarch64-apple-darwin"
     "linux/x86_64" => "x86_64-unknown-linux-musl"
     "linux/aarch64" => "aarch64-unknown-linux-musl"
@@ -40,7 +39,6 @@ pure codex_digest(target: Str) -> Str {
   match target {
     "aarch64-apple-darwin" => "c77ff50d0b360b5779d8ef707e2abf8b6fed0dd30c0fe8c4193f2c22a752536d"
     "aarch64-unknown-linux-musl" => "a25d183d51fae2cc8367becb73d07568f339b75351783169a36c44a27ab1cefd"
-    "x86_64-apple-darwin" => "f09658e8908285c53e1cd455031a2059674d216f54d929cf10f066be2c676357"
     "x86_64-unknown-linux-musl" => "929038efb8b04332822cb362f7f72fd854b666fb20c3baa1ccbd2e88de20d5f3"
     else => ""
   }
@@ -48,7 +46,6 @@ pure codex_digest(target: Str) -> Str {
 
 pure opencode_target(platform: Str, arch: Str) -> Str {
   match f"{platform}/{arch}" {
-    "darwin/x86_64" => "darwin-x64"
     "darwin/aarch64" => "darwin-arm64"
     "linux/x86_64" => "linux-x64"
     "linux/aarch64" => "linux-arm64"
@@ -59,7 +56,6 @@ pure opencode_target(platform: Str, arch: Str) -> Str {
 pure opencode_digest(target: Str) -> Str {
   match target {
     "darwin-arm64" => "e2bb644b159a76a20c1a0357fc9ca7d5b905ec97a8b6ed98330ec6582e5e4f3f"
-    "darwin-x64" => "7a3e2e3fed911d99b90f3a1a1f6c9d11646ba12e88f3d7cc00e462098d0862b7"
     "linux-arm64" => "82341539c40ddca53eea4d1499b9b20a40473ae440e4b9779c719b483d6a07fd"
     "linux-arm64-musl" => "865b9747382234847442f4901164da53a0cdcfa906efb0a71251d96f42183d93"
     "linux-x64" => "463accc8040c21df5b3faec859606a91213a8a9a2bdec2c5f7994dfab9b3d7cb"

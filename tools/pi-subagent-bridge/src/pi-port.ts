@@ -52,7 +52,7 @@ export type PiCancelHooks = {
   pollMs?: number
   beforeSignal?: (tree: ProcessRecord[]) => void
 }
-export type PiCancelResult = { interrupted: boolean; tree: ProcessRecord[]; unsupported: boolean }
+export type PiCancelResult = { interrupted: boolean; tree: ProcessRecord[] }
 
 const TERM_GRACE_MS = 500
 const KILL_VERIFY_MS = 500
@@ -78,7 +78,6 @@ function linuxProcesses(): PiProcessRow[] | null {
 }
 
 function posixProcesses(): PiProcessRow[] | null {
-  if (process.platform === "win32") return null
   if (process.platform === "linux") return linuxProcesses()
   try {
     const output = execFileSync("ps", ["-axo", "pid=,ppid=,pgid=,stat="], {
@@ -145,16 +144,14 @@ export async function cancelPiProcessTree(run: Run, hooks: PiCancelHooks = {}): 
     .filter((record) => record.pid !== run.pid)
     .map((record) => ({ ...record }))
 
-  if (process.platform === "win32" && !hooks.listProcesses)
-    return { interrupted: false, tree: treeSnapshot(), unsupported: true }
-  if (!run.proc_start) return { interrupted: false, tree: treeSnapshot(), unsupported: false }
+  if (!run.proc_start) return { interrupted: false, tree: treeSnapshot() }
 
   const currentRootStart = (() => { try { return startTime(run.pid) } catch { return null } })()
   const rootMatches = currentRootStart !== null && currentRootStart === run.proc_start
   if (rootMatches) tracked.set(run.pid, { pid: run.pid, proc_start: run.proc_start })
 
   const rows0 = listProcesses()
-  if (!rows0) return { interrupted: false, tree: treeSnapshot(), unsupported: false }
+  if (!rows0) return { interrupted: false, tree: treeSnapshot() }
 
   function currentStart(pid: number): string | null {
     try { return startTime(pid) } catch { return null }
@@ -243,30 +240,30 @@ export async function cancelPiProcessTree(run: Run, hooks: PiCancelHooks = {}): 
 
   addDescendants(rows0)
   try { hooks.beforeSignal?.(treeSnapshot()) } catch { /* cancellation must remain best-effort */ }
-  if (!rootMatches && tracked.size === 0) return { interrupted: false, tree: treeSnapshot(), unsupported: false }
-  if (!anyLive(rows0)) return { interrupted: false, tree: treeSnapshot(), unsupported: false }
+  if (!rootMatches && tracked.size === 0) return { interrupted: false, tree: treeSnapshot() }
+  if (!anyLive(rows0)) return { interrupted: false, tree: treeSnapshot() }
 
   signalTracked("SIGTERM")
   let rows = refresh()
-  if (!rows) return { interrupted: false, tree: treeSnapshot(), unsupported: false }
+  if (!rows) return { interrupted: false, tree: treeSnapshot() }
   const termDeadline = Date.now() + termGraceMs
   while (anyLive(rows) && Date.now() < termDeadline) {
     await delay(Math.min(pollMs, Math.max(1, termDeadline - Date.now())))
     rows = refresh()
-    if (!rows) return { interrupted: false, tree: treeSnapshot(), unsupported: false }
+    if (!rows) return { interrupted: false, tree: treeSnapshot() }
   }
-  if (!anyLive(rows)) return { interrupted: true, tree: treeSnapshot(), unsupported: false }
+  if (!anyLive(rows)) return { interrupted: true, tree: treeSnapshot() }
 
   signalTracked("SIGKILL")
   rows = refresh()
-  if (!rows) return { interrupted: false, tree: treeSnapshot(), unsupported: false }
+  if (!rows) return { interrupted: false, tree: treeSnapshot() }
   const killDeadline = Date.now() + killVerifyMs
   while (anyLive(rows) && Date.now() < killDeadline) {
     await delay(Math.min(pollMs, Math.max(1, killDeadline - Date.now())))
     rows = refresh()
-    if (!rows) return { interrupted: false, tree: treeSnapshot(), unsupported: false }
+    if (!rows) return { interrupted: false, tree: treeSnapshot() }
   }
-  return { interrupted: !anyLive(rows), tree: treeSnapshot(), unsupported: false }
+  return { interrupted: !anyLive(rows), tree: treeSnapshot() }
 }
 
 function statePath(directory: string, id: string): string {
@@ -340,7 +337,7 @@ function run(s: Stored, prompt: string, children: Map<number, ChildProcess>, wor
   const fd = openSync(errors, "wx", 0o600)
   try {
     const child = spawn(process.execPath, ["--experimental-strip-types", workerPath, jobPath], {
-      cwd: s.cwd, stdio: ["ignore", "ignore", fd], detached: process.platform !== "win32",
+      cwd: s.cwd, stdio: ["ignore", "ignore", fd], detached: true,
       env: { ...workerEnvironment(), PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_SUBAGENT_MAX_DEPTH: String(MAX_SUBAGENT_DEPTH) },
     })
     const pid = child.pid
@@ -352,7 +349,7 @@ function run(s: Stored, prompt: string, children: Map<number, ChildProcess>, wor
     if (pid === undefined) throw new Error("Cannot launch Pi SDK worker")
     const procStart = processStartTime(pid)
     if (!procStart) {
-      try { process.kill(process.platform === "win32" ? pid : -pid, "SIGKILL") } catch { /* best-effort admission rollback */ }
+      try { process.kill(-pid, "SIGKILL") } catch { /* best-effort admission rollback */ }
       throw new Error("Cannot record Pi SDK worker process identity")
     }
     children.set(pid, child)
@@ -492,7 +489,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
         s.run.tree = result.tree
         try { save(s) } catch { /* the caller still receives the truthful negative result */ }
       }
-      return { data: { interrupted: result.interrupted, ...(result.unsupported ? { error: "process groups are unsupported on this platform" } : {}) } }
+      return { data: { interrupted: result.interrupted } }
     },
     async steer(input) {
       const s = load(input.cwd, input.sessionID)

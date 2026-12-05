@@ -43,7 +43,7 @@ class PinTests(unittest.TestCase):
             "tag": mutate(lambda pin: pin.update(tag="release-" + "b" * 40)),
             "short tag": mutate(lambda pin: pin.update(tag="usr-hook-release-" + "b" * 39)),
             "empty assets": mutate(lambda pin: pin.update(assets={})),
-            "triple": mutate(lambda pin: pin["assets"].update({"x86_64-apple-darwin": pin["assets"].popitem()[1]})),
+            "triple": mutate(lambda pin: pin["assets"].update({"unsupported-target": pin["assets"].popitem()[1]})),
             "name": mutate(lambda pin: pin["assets"]["aarch64-apple-darwin"].update(name="usr-hook.tar.xz")),
             "bool size": mutate(lambda pin: pin["assets"]["aarch64-apple-darwin"].update(size=True)),
             "zero size": mutate(lambda pin: pin["assets"]["aarch64-apple-darwin"].update(size=0)),

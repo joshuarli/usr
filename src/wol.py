@@ -124,8 +124,6 @@ def main():
     
     if len(sys.argv) < 2:
         print(f'Usage:\n{sys.argv[0]} [<mac address> | -f macs-list.txt] [<broadcast address>] [<interface>]', file=sys.stderr)
-        if sys.platform != 'win32':
-            pass  # interface mentioned in usage
         sys.exit(1)
     
     mac_addresses = []
@@ -164,7 +162,7 @@ def main():
                     idx += 1
             except OSError:
                 pass
-        if idx < len(args.args) and sys.platform != 'win32':
+        if idx < len(args.args):
             interface = args.args[idx]
     else:
         # args.args[0] is MAC, args.args[1] might be broadcast, args.args[2] might be interface
@@ -175,7 +173,7 @@ def main():
                     broadcast_address = args.args[1]
             except OSError:
                 pass
-        if len(args.args) > 2 and sys.platform != 'win32':
+        if len(args.args) > 2:
             interface = args.args[2]
     
     # Create and send magic packets

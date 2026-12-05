@@ -13,7 +13,7 @@ const APP_TOOLS = ["mactop", "view"]
 const STATIC_TOOLS = ["ish", "rage", "slsk", "shuck"]
 const MUSL_TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "syncthing", "stuff", "gh"]
 const PRERELEASE_PLATFORMS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
-const MUTANTS_PLATFORMS = [["darwin", "aarch64"], ["darwin", "x86_64"], ["linux", "x86_64"], ["linux", "aarch64"]]
+const MUTANTS_PLATFORMS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
 
 ## A command the release installer ran or tried to run that failed as Python's `run` reports it.
 export error ReleaseError = Command | Missing
@@ -366,7 +366,6 @@ proc install_sha_prerelease(site: sync_locked.Site, tool: Str, repo: Str, instal
 pure llvm_cov_release(platform: Str, arch: Str) -> List[Str] {
   match f"{platform}/{arch}" {
     "darwin/aarch64" => ["aarch64-apple-darwin", "5cd0bf7da3ccedd8cfbd7bf4eaad9083d3f1d47e6633e0c5fab2aeae3d1b2d2e"]
-    "darwin/x86_64" => ["x86_64-apple-darwin", "07dbf196c2ad47ca6b30af993c19a6f487989c4986dc963d347d256bf814acd5"]
     "linux/aarch64" => ["aarch64-unknown-linux-musl", "dab1bfd1f25f7fcd3d6fc6abf9d71b40217a7a103e1da88c1a23111960aa4a40"]
     "linux/x86_64" => ["x86_64-unknown-linux-musl", "8d863ab2df1fb53d4f41052b3fa4627ac003d00c46a6388ce037d17472c504ef"]
     else => []

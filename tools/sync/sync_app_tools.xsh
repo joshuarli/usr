@@ -251,7 +251,6 @@ proc install_muse(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
 pure fx_platform(platform: Str, arch: Str) -> Str {
   match f"{platform}/{arch}" {
     "darwin/aarch64" => "macos-aarch64"
-    "darwin/x86_64" => "macos-x86_64"
     "linux/aarch64" => "linux-aarch64"
     "linux/x86_64" => "linux-x86_64"
     else => ""
