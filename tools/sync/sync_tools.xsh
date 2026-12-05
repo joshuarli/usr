@@ -6,6 +6,7 @@ use sync_inventory
 use sync_links
 use sync_locked
 use sync_ownership
+use sync_release_tools
 use sync_report
 use sync_usr_hook
 
@@ -41,13 +42,21 @@ export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check
 
 proc python_message(tool: Str, failure: Error) -> Str {
   return f"RuntimeError: install {tool} skipped: {failure.message}" when failure is sync_locked.InstallError.Skip
+  return f"InstallError: {failure.message}" when failure is sync_release_tools.ReleaseError.Command
+  return f"FileNotFoundError: {failure.message}" when failure is sync_release_tools.ReleaseError.Missing
   let kind = if failure.errno == 2 { "FileNotFoundError" } else if failure.errno != 0 { "OSError" } else { "RuntimeError" }
   f"{kind}: {failure.message}"
 }
 
 ## Install one tool and merge its claims under the in-process claims lease.
 export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str) -> Result[Unit, Error] {
-  let installed = if tool == "usr-hook" { sync_usr_hook.install(site, root, ownership, fetch_release) } else { sync_locked.install(site, tool, fetch_release) }
+  let installed = if tool == "usr-hook" {
+    sync_usr_hook.install(site, root, ownership, fetch_release)
+  } else if sync_release_tools.supported(site.platform, tool) {
+    sync_release_tools.install(site, tool)
+  } else {
+    sync_locked.install(site, tool, fetch_release)
+  }
   let effect = match installed {
     Ok(found) => found
     Err(failure) => { return Err(ToolsError.Invalid(python_message(tool, failure))) }
@@ -110,7 +119,7 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   }
   let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
   for name in graph.order {
-    if !name.starts_with("tool:") or name[5..] not in sync_locked.TOOLS + ["usr-hook"] {
+    if !name.starts_with("tool:") or !(name[5..] in sync_locked.TOOLS + ["usr-hook"] or sync_release_tools.supported(platform, name[5..])) {
       return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
     }
   }

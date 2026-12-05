@@ -1,0 +1,586 @@
+"""Compare Python sync's release installers with the XSH executor over served GitHub feeds, sums and assets."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+import tarfile
+import unittest
+import zipfile
+from pathlib import Path
+from typing import Any
+
+SOURCE = Path(__file__).resolve().parent
+sys.path.insert(0, str(SOURCE))
+import test_integration  # noqa: E402
+
+SHIM = '''"""Serve Python sync's urllib requests from `SYNC_XSH_OFFLINE_URLS` with ETags, ranged-only statuses and an emulated host."""
+
+import io
+import json
+import os
+import platform
+import urllib.error
+import urllib.request
+from email.message import Message
+
+_MAP = os.environ.get("SYNC_XSH_OFFLINE_URLS", "")
+_HOST = os.environ.get("SYNC_TEST_UNAME", "").split()
+
+
+class _Response(io.BytesIO):
+    def __init__(self, body, url, etag):
+        super().__init__(body)
+        self.url = url
+        self.status = 200
+        self.headers = Message()
+        if etag:
+            self.headers["ETag"] = etag
+
+    def geturl(self):
+        return self.url
+
+
+def _urlopen(request, data=None, timeout=None, **_):
+    target = request.full_url if isinstance(request, urllib.request.Request) else str(request)
+    ranged = isinstance(request, urllib.request.Request) and request.get_header("Range") is not None
+    with open(_MAP) as stream:
+        fixtures = json.load(stream)
+    for _ in range(10):
+        entry = fixtures.get(target)
+        if entry is None:
+            raise urllib.error.URLError(f"offline fixture has no {target}")
+        if "location" in entry:
+            target = entry["location"]
+            continue
+        status = entry.get("status", 200)
+        if not ranged and "status_unranged" in entry:
+            status = entry["status_unranged"]
+        if not 200 <= status < 300:
+            raise urllib.error.HTTPError(target, status, "fixture status", Message(), None)
+        body = b""
+        if "path" in entry:
+            with open(entry["path"], "rb") as stream:
+                body = stream.read()
+        return _Response(body, target, entry.get("etag", ""))
+    raise urllib.error.URLError(f"too many redirects from {target}")
+
+
+if _MAP:
+    urllib.request.urlopen = _urlopen
+if _HOST:
+    platform.system = lambda: _HOST[0]
+    platform.machine = lambda: _HOST[1]
+'''
+
+PLATFORMS = {"darwin": ("Darwin", "arm64", "aarch64"), "linux": ("Linux", "x86_64", "x86_64")}
+OWNERS = {"e": ("laputa-systems", "e"), "fz": ("laputa-systems", "fz"), "fastermod": ("laputa-systems", "fastermod"),
+          "tm": ("laputa-systems", "tm"), "srv": ("laputa-systems", "srv"), "diff-pretty": ("laputa-systems", "diff-pretty"),
+          "vault": ("laputa-systems", "vault"), "rage": ("laputa-systems", "rage"), "stuff": ("laputa-systems", "stuff"),
+          "ish": ("joshuarli", "ish"), "gh": ("joshuarli", "gh"), "syncthing": ("joshuarli", "syncthing"),
+          "slsk": ("joshuarli", "slsk"), "bylaws": ("joshuarli", "swift-bylaws"), "shuck": ("joshuarli", "shck"),
+          "mactop": ("joshuarli", "mactop"), "view": ("joshuarli", "view")}
+STATIC = ("ish", "rage", "slsk", "shuck")
+MUSL = ("e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "syncthing", "stuff", "gh")
+PREFIXED = ("vault", "syncthing", "shuck")
+INSTALL_NAMES = {"shuck": "shellcheck", "lz": "less"}
+SHA = "a" * 40
+
+
+def tar_xz(members: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:xz") as bundle:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), 0o644
+            bundle.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
+
+def tar_gz(members: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as bundle:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), 0o644
+            bundle.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
+
+def zipped(members: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as bundle:
+        for name, data in members.items():
+            bundle.writestr(name, data)
+    return buffer.getvalue()
+
+
+def program(tool: str, version: str) -> bytes:
+    return f"#!/bin/sh\nprintf '%s\\n' '{tool} {version}'\n".encode()
+
+
+class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
+    """`sync tools` for single-binary release tools, compared with the Python executor over a served fixture."""
+
+    maxDiff = None
+
+    def setUp(self):
+        super().setUp()
+        self.fixtures: dict[str, dict[str, Any]] = {}
+        self.files = self.root / "served"
+        self.files.mkdir()
+        shim = self.root / "shim"
+        shim.mkdir()
+        (shim / "sitecustomize.py").write_text(SHIM)
+        self.commands = self.root / "commands.log"
+        self.signing = self.root / "signing-status"
+        self._script("bin/xattr", f"#!/bin/sh\nprintf 'xattr %s\\n' \"$*\" >> '{self.commands}'\n"
+                                  "printf 'xattr: No such xattr: com.apple.quarantine\\n' >&2\nexit 1\n")
+        self._script("bin/codesign", f"#!/bin/sh\nprintf 'codesign %s\\n' \"$*\" >> '{self.commands}'\n"
+                                     f"cksum \"$3\" >> '{self.commands}'\n"
+                                     f"[ ! -f '{self.signing}' ] || exit \"$(cat '{self.signing}')\"\n")
+        self.setenv("SYNC_VERBOSE", "1")
+        self.setenv("SYNC_JOBS", "1")
+        self.env["PYTHONPATH"] = os.pathsep.join([str(shim), self.env["PYTHONPATH"]])
+        self.use("darwin")
+
+    def setenv(self, name: str, value: str):
+        self.env[name] = self.xsh_env[name] = value
+
+    def use(self, platform: str):
+        """Make both executors see this host: `uname` for the launcher and `platform` for Python's installer."""
+        self.platform = platform
+        system, machine, self.arch = PLATFORMS[platform]
+        self._script("bin/uname", f"#!/bin/sh\ncase \"$1\" in -s) echo {system} ;; -m) echo {machine} ;; *) exec /usr/bin/uname \"$@\" ;; esac\n")
+        self.setenv("SYNC_TEST_UNAME", f"{system} {machine}")
+        self.triple = f"{self.arch}-apple-darwin" if platform == "darwin" else f"{self.arch}-unknown-linux-musl"
+
+    def publish(self):
+        fixtures = self.root / "urls.json"
+        fixtures.write_text(json.dumps(self.fixtures))
+        self.setenv("SYNC_XSH_OFFLINE_URLS", str(fixtures))
+
+    def put(self, url: str, body: bytes, **extra: object):
+        path = self.files / hashlib.sha256(url.encode()).hexdigest()
+        path.write_bytes(body)
+        self.fixtures[url] = {"path": str(path), **extra}
+        self.publish()
+
+    def refuse(self, url: str, status: int, **extra: object):
+        self.fixtures[url] = {"status": status, **extra}
+        self.publish()
+
+    def unserve(self, url: str):
+        self.fixtures.pop(url)
+        self.publish()
+
+    def feed(self, repository: str, tags: list[tuple[str, str]]):
+        entries = "".join(f'<entry><updated>{updated}</updated><link rel="alternate" href="https://github.com/{repository}/releases/tag/{tag}"/></entry>'
+                          for tag, updated in tags)
+        self.put(f"https://github.com/{repository}/releases.atom", f'<?xml version="1.0"?><feed>{entries}</feed>'.encode())
+
+    def sums(self, base: str, lines: dict[str, str]):
+        self.put(f"{base}/SHA256SUMS", "".join(f"{digest}  {name}\n" for name, digest in lines.items()).encode())
+
+    def target(self, tool: str) -> str:
+        if self.platform == "darwin":
+            return f"{self.arch}-apple-darwin"
+        if tool in STATIC:
+            return f"{self.arch}-unknown-linux-musl-static"
+        return f"{self.arch}-unknown-linux-musl" if tool in MUSL else f"{self.arch}-unknown-linux-gnu"
+
+    def release(self, tool: str, tag: str = "v1", etag: str = '"one"', *, extension: str = "tar.xz", candidate: str = "",
+                members: dict[str, bytes] | None = None, tags: list[tuple[str, str]] | None = None, feed: bool = True,
+                body: bytes | None = None, **extra: object) -> str:
+        """Serve a tool's feed and archive; returns the archive URL."""
+        owner, repository = OWNERS[tool]
+        if feed:
+            self.feed(f"{owner}/{repository}", tags or [(tag, "2026-01-02T00:00:00Z")])
+        stem = candidate or f"{tool}-{self.target(tool)}"
+        inner = "bylaws" if tool == "bylaws" else stem
+        content = {inner: program(tool, tag)} if members is None else members
+        packed = body if body is not None else (tar_xz(content) if extension == "tar.xz" else zipped(content))
+        url = f"https://github.com/{owner}/{repository}/releases/download/{tag}/{stem}.{extension}"
+        self.put(url, packed, etag=etag, **extra)
+        return url
+
+    def prerelease(self, tool: str, repository: str, *, tag: str = f"release-{SHA}", etag: str = '"one"', extension: str = "tar.xz",
+                   members: dict[str, bytes] | None = None, listed: bool = True, digest: str = "", sums: bool = True,
+                   feed: bool = True, **extra: object) -> str:
+        """Serve a sha prerelease feed, archive and SHA256SUMS; returns the archive name."""
+        if feed:
+            self.feed(repository, [(tag, "2026-01-02T00:00:00Z")])
+        stem = f"{tool}-{self.arch}-apple-darwin" if self.platform == "darwin" else f"{tool}-{self.arch}-unknown-linux-musl-static"
+        content = {stem: program(tool, tag)} if members is None else members
+        packed = tar_xz(content) if extension == "tar.xz" else zipped(content)
+        name = f"{stem}.{extension}"
+        base = f"https://github.com/{repository}/releases/download/{tag}"
+        self.put(f"{base}/{name}", packed, etag=etag, **extra)
+        if sums:
+            self.sums(base, {name: digest or hashlib.sha256(packed).hexdigest()} if listed else {"other.tar.xz": "0" * 64})
+        return name
+
+    def normalize(self, text: str) -> str:
+        return re.sub(r"(\.local/bin/)\.([\w-]+)\.\w{6,}(?:\.tmp)?", r"\1.\2.<stage>", text)
+
+    def snapshot(self) -> dict[str, tuple[Any, ...]]:
+        home = self.root / "home"
+        found: dict[str, tuple[Any, ...]] = {}
+        for path in sorted(home.rglob("*")):
+            relative = self.normalize(str(path.relative_to(home)))
+            if path.is_symlink():
+                found[relative] = ("link", os.readlink(path))
+            elif path.is_dir():
+                found[relative] = ("dir",)
+            elif path.name == "dl-owned.lock":
+                found[relative] = ("lock",)
+            elif path.name == "dl-owned" or path.name.endswith(".verified.json"):
+                found[relative] = ("record", path.stat().st_mode & 0o777, path.read_text().splitlines() if path.name == "dl-owned" else json.loads(path.read_text()))
+            else:
+                found[relative] = ("file", path.stat().st_mode & 0o777, hashlib.sha256(path.read_bytes()).hexdigest())
+        return found
+
+    def observe(self, result) -> dict[str, Any]:
+        commands = self.commands.read_text().splitlines() if self.commands.exists() else []
+        self.commands.unlink(missing_ok=True)
+        lines = result.stdout.splitlines()
+        return {"stdout": [self.normalize(line) for line in lines[:-1]], "stderr": [self.normalize(line) for line in result.stderr.splitlines() if not line.startswith("sh: ")],
+                "report": json.loads(self.normalize(lines[-1])), "home": self.snapshot(), "commands": [self.normalize(line) for line in commands]}
+
+    def trace(self, executor: str, tools: list[str], steps) -> list[dict[str, Any]]:
+        self.reset_home()
+        self.fixtures.clear()
+        self.publish()
+        self.commands.unlink(missing_ok=True)
+        self.signing.unlink(missing_ok=True)
+        observed = []
+        for prepare, status in steps:
+            prepare()
+            observed.append(self.observe(self.sync_with(executor, "tools", *tools, "--json", status=status)))
+        return observed
+
+    def compare(self, tools: list[str], steps) -> list[dict[str, Any]]:
+        """Run the steps on fresh homes under each executor and require every observation to match."""
+        outcomes = [self.trace(executor, tools, steps) for executor in ("python", "xsh")]
+        for index, (python, xsh) in enumerate(zip(outcomes[0], outcomes[1])):
+            self.assertEqual(xsh, python, f"step {index}")
+        return outcomes[0]
+
+    def states(self, step: dict[str, Any]) -> list[str]:
+        return [task["state"] for task in step["report"]["tasks"]]
+
+    def details(self, step: dict[str, Any]) -> list[str]:
+        return [task["detail"] for task in step["report"]["tasks"]]
+
+    def test_generic_release_tools_install_repeat_and_replace_like_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.generic_release_tools_install_repeat_and_replace_like_python_on(platform)
+
+    def generic_release_tools_install_repeat_and_replace_like_python_on(self, platform: str):
+        self.use(platform)
+        tools = ["fastermod", "tm", "fz", "ish", "bylaws", "shuck", "vault", "e", "rage", "gh"]
+        keygen = self.root / "home/.local/bin/rage-keygen"
+        elsewhere = self.root / "elsewhere"
+        elsewhere.write_text("kept")
+
+        def fresh():
+            self.release("fastermod")
+            self.release("tm", extension="zip")
+            self.release("fz", candidate=f"fz-{self.target('fz')}-static" if platform == "linux" else "")
+            self.release("ish")
+            self.release("bylaws")
+            self.release("shuck", tag="release-7", tags=[("v9", "2026-03-01T00:00:00Z"), ("release-7", "2026-01-02T00:00:00Z"),
+                                                         ("release-6", "2026-01-01T00:00:00Z")])
+            self.release("vault", tag="release-3", tags=[("v9", "2026-03-01T00:00:00Z"), ("release-3", "2026-01-02T00:00:00Z")])
+            self.release("e")
+            self.release("rage")
+            self.release("gh")
+            keygen.parent.mkdir(parents=True, exist_ok=True)
+            keygen.write_text("stale")
+            (keygen.parent / "ish").write_text("legacy launcher without a record")
+            (keygen.parent / "e").symlink_to(elsewhere)
+
+        def repeat():
+            pass
+
+        def newer():
+            for tool in ("fastermod", "ish", "rage"):
+                self.release(tool, tag="v2", etag='"two"', tags=[("v2", "2026-02-01T00:00:00Z"), ("v1", "2026-01-02T00:00:00Z")])
+
+        steps = self.compare(tools, [(fresh, 0), (repeat, 0), (newer, 0)])
+        self.assertEqual(self.states(steps[0]), ["applied"] * 10, platform)
+        self.assertEqual(len([line for line in steps[0]["stdout"] if line.startswith("✓ Installed ")]), 10, platform)
+        self.assertEqual(len([line for line in steps[1]["stdout"] if " is current (" in line]), 10, platform)
+        self.assertEqual([line for line in steps[1]["stdout"] if line.startswith(("✓", "↓"))], [], platform)
+        self.assertEqual(sorted(line.split(" ")[-1] for line in steps[2]["stdout"] if line.startswith("✓ Installed ")),
+                         sorted(str(self.root / "home/.local/bin" / tool) for tool in ("fastermod", "ish", "rage")), platform)
+        home = steps[0]["home"]
+        self.assertEqual(home[".local/bin/fastermod"], ("file", 0o711, hashlib.sha256(program("fastermod", "v1")).hexdigest()))
+        self.assertEqual(home[".local/bin/shellcheck"][0], "file")
+        self.assertEqual(home[".local/bin/rage-keygen"], ("link", "rage"))
+        self.assertEqual(home[".local/bin/ish"], ("file", 0o711, hashlib.sha256(program("ish", "v1")).hexdigest()))
+        self.assertEqual(home[".local/bin/e"][0], "file")
+        self.assertEqual(elsewhere.read_text(), "kept")
+        self.assertEqual(steps[1]["home"], home)
+        self.assertEqual(steps[2]["home"][".local/bin/fastermod"][2], hashlib.sha256(program("fastermod", "v2")).hexdigest())
+        self.assertEqual(steps[2]["home"][".local/state/dl/fastermod"], ("file", 0o644, hashlib.sha256(b'"two"\n').hexdigest()))
+        self.assertEqual(steps[0]["commands"] == [], platform == "linux")
+        self.assertTrue(any(line == "↓ Downloading tm-" + self.target("tm") + ".zip ..." for line in steps[0]["stdout"]), platform)
+
+    def expect_failure(self, step: dict[str, Any], *fragments: str):
+        self.assertEqual(self.states(step), ["failed"])
+        for fragment in fragments:
+            self.assertIn(fragment, self.details(step)[0])
+
+    def test_archive_refusals_and_kept_installs_match_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.archive_refusals_and_kept_installs_match_python_on(platform)
+
+    def archive_refusals_and_kept_installs_match_python_on(self, platform: str):
+        self.use(platform)
+        stem = f"fastermod-{self.target('fastermod')}"
+        broken_archive = {
+            "no release": (lambda: self.unserve("https://github.com/laputa-systems/fastermod/releases.atom"),
+                           "install fastermod skipped: no release found", True),
+            "unavailable": (lambda: self.refuse(f"https://github.com/laputa-systems/fastermod/releases/download/v1/{stem}.tar.xz", 404),
+                            f"{stem} archive is not available in v1", True),
+            "download": (lambda: self.release("fastermod", etag='"two"', status_unranged=500), f"{stem}.tar.xz is not available in v1", False),
+            "member": (lambda: self.release("fastermod", etag='"two"', members={"other": b"x"}), f"{stem}.tar.xz does not contain {stem}", False),
+            "not an archive": (lambda: self.release("fastermod", etag='"two"', body=b"not an archive"), "does not contain", False),
+        }
+        for name, (damage, fragment, kept) in broken_archive.items():
+            def fresh():
+                self.release("fastermod")
+
+            def broken(damage=damage):
+                fresh()
+                damage()
+
+            refused = self.compare(["fastermod"], [(broken, 1)])
+            self.expect_failure(refused[0], fragment)
+            self.assertEqual(self.snapshot().get(".local/bin/fastermod"), None, (platform, name))
+            result = self.compare(["fastermod"], [(fresh, 0), (broken, 0 if kept else 1)])
+            self.assertEqual(self.states(result[1]), ["applied"] if kept else ["failed"], (platform, name))
+            if kept:
+                self.assertIn("! Warning: keeping installed fastermod (", "\n".join(result[1]["stderr"]))
+                self.assertEqual(result[1]["home"][".local/bin/fastermod"], result[0]["home"][".local/bin/fastermod"])
+
+    def test_failed_signing_leaves_the_staged_file_like_python(self):
+        self.use("darwin")
+
+        def fresh():
+            self.release("fastermod")
+            self.signing.write_text("7")
+
+        result = self.compare(["fastermod"], [(fresh, 1)])
+        self.expect_failure(result[0], "InstallError: command failed (7): codesign -fs - ")
+        self.assertIn(".local/bin/.fastermod.<stage>", result[0]["home"])
+        self.assertNotIn(".local/bin/fastermod", result[0]["home"])
+        self.assertNotIn(".local/state/dl/fastermod", result[0]["home"])
+
+    def test_commands_run_with_the_managed_nodejs_first_on_path(self):
+        self.use("darwin")
+
+        def managed():
+            bin_dir = self.root / "home/.local/share/nodejs/current/bin"
+            bin_dir.mkdir(parents=True)
+            for name, text in (("node", "#!/bin/sh\n"), ("codesign", f"#!/bin/sh\nprintf 'managed codesign\\n' >> '{self.commands}'\n")):
+                (bin_dir / name).write_text(text)
+                (bin_dir / name).chmod(0o755)
+            self.release("fastermod")
+
+        steps = self.compare(["fastermod"], [(managed, 0)])
+        self.assertEqual([line for line in steps[0]["commands"] if "codesign" in line], ["managed codesign"])
+
+    def raw(self, tag: str = "v1", etag: str = '"one"', body: bytes | None = None, *, sums: str = "ok", **extra: object) -> str:
+        base = f"https://github.com/laputa-systems/stuff/releases/download/{tag}"
+        asset = f"stuff-{self.target('stuff')}"
+        self.feed("laputa-systems/stuff", [(tag, "2026-01-02T00:00:00Z")])
+        content = program("stuff", tag) if body is None else body
+        self.put(f"{base}/{asset}", content, etag=etag, **extra)
+        if sums == "ok":
+            self.sums(base, {asset: hashlib.sha256(content).hexdigest()})
+        elif sums == "unlisted":
+            self.sums(base, {"other": "0" * 64})
+        elif sums == "wrong":
+            self.sums(base, {asset: "1" * 64})
+        return base
+
+    def test_raw_stuff_release_matches_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.raw_stuff_release_matches_python_on(platform)
+
+    def raw_stuff_release_matches_python_on(self, platform: str):
+        self.use(platform)
+        asset = f"stuff-{self.target('stuff')}"
+        steps = self.compare(["stuff"], [(self.raw, 0), (self.raw, 0), (lambda: self.raw("v2", '"two"'), 0)])
+        self.assertEqual(self.states(steps[0]), ["applied"], platform)
+        self.assertEqual(steps[0]["stdout"][0], f"↓ Downloading {asset} ...")
+        self.assertIn(" is current (v1)", "\n".join(steps[1]["stdout"]))
+        self.assertEqual(steps[2]["home"][".local/bin/stuff"], ("file", 0o711, hashlib.sha256(program("stuff", "v2")).hexdigest()))
+        self.assertEqual(steps[2]["home"][".local/state/dl/stuff"][0], "file")
+        refusals = {
+            "sums missing": (lambda: self.raw(sums="none"), "SHA256SUMS download failed"),
+            "sums unlisted": (lambda: self.raw(sums="unlisted"), f"{asset} is not listed in SHA256SUMS"),
+            "digest": (lambda: self.raw(sums="wrong"), f"{asset} checksum mismatch"),
+            "download": (lambda: self.raw(status_unranged=500), f"{asset} is not available in v1"),
+        }
+        for name, (prepare, fragment) in refusals.items():
+            refused = self.compare(["stuff"], [(prepare, 1)])
+            self.expect_failure(refused[0], fragment)
+            self.assertNotIn(".local/bin/stuff", refused[0]["home"], (platform, name))
+        asset_url = f"https://github.com/laputa-systems/stuff/releases/download/v1/{asset}"
+        for name, damage in {"missing": lambda: self.unserve(asset_url), "no feed": lambda: self.unserve("https://github.com/laputa-systems/stuff/releases.atom")}.items():
+            def damaged(damage=damage):
+                self.raw()
+                damage()
+
+            refused = self.compare(["stuff"], [(damaged, 1)])
+            self.expect_failure(refused[0], "is not available in v1" if name == "missing" else "no release found")
+            kept = self.compare(["stuff"], [(self.raw, 0), (damaged, 0)])
+            self.assertIn("! Warning: keeping installed stuff (", "\n".join(kept[1]["stderr"]), (platform, name))
+
+    def test_sha_prerelease_tools_match_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.sha_prerelease_tools_match_python_on(platform)
+
+    def sha_prerelease_tools_match_python_on(self, platform: str):
+        self.use(platform)
+        repositories = {"img": "joshuarli/img", "lz": "joshuarli/lz", "cargo-mutants": "laputa-systems/cargo-mutants"}
+        other = "b" * 40
+
+        def fresh():
+            self.prerelease("img", repositories["img"])
+            self.prerelease("lz", repositories["lz"], extension="zip")
+            self.prerelease("cargo-mutants", repositories["cargo-mutants"])
+
+        def newer():
+            self.prerelease("img", repositories["img"], tag=f"release-{other}", etag='"two"')
+            self.prerelease("cargo-mutants", repositories["cargo-mutants"], etag='"three"')
+
+        steps = self.compare(["img", "lz", "cargo-mutants"], [(fresh, 0), (fresh, 0), (newer, 0)])
+        self.assertEqual(self.states(steps[0]), ["applied"] * 3, platform)
+        self.assertEqual(steps[0]["home"][".local/state/dl/less"][0], "file")
+        self.assertEqual(steps[0]["home"][".local/bin/less"][1], 0o711)
+        self.assertEqual(len([line for line in steps[1]["stdout"] if " is current (release-" in line]), 3, platform)
+        self.assertIn(f"✓ Installed {self.root}/home/.local/bin/img", steps[2]["stdout"])
+        self.assertNotIn(f"✓ Installed {self.root}/home/.local/bin/less", steps[2]["stdout"])
+        self.assertEqual(steps[2]["home"][".local/state/dl/img"], ("file", 0o644, hashlib.sha256(f'release-{other}:"two"\n'.encode()).hexdigest()))
+        stem = f"img-{self.arch}-apple-darwin" if platform == "darwin" else f"img-{self.arch}-unknown-linux-musl-static"
+        base = f"https://github.com/joshuarli/img/releases/download/release-{SHA}"
+        refusals = {
+            "digest": (lambda: self.prerelease("img", repositories["img"], digest="1" * 64), "release checksum mismatch"),
+            "unlisted": (lambda: self.prerelease("img", repositories["img"], listed=False), f"{stem}.tar.xz is not listed in SHA256SUMS"),
+            "sums": (lambda: self.prerelease("img", repositories["img"], sums=False), "SHA256SUMS download failed"),
+            "download": (lambda: self.prerelease("img", repositories["img"], status_unranged=500), f"{stem}.tar.xz download failed"),
+            "member": (lambda: self.prerelease("img", repositories["img"], members={"other": b"x"}), f"{stem}.tar.xz does not contain {stem}"),
+            "tag": (lambda: self.prerelease("img", repositories["img"], tag="release-latest"), "no valid release-<sha> prerelease found"),
+            "no feed": (lambda: (self.prerelease("img", repositories["img"]), self.unserve(f"https://github.com/{repositories['img']}/releases.atom")),
+                        "no valid release-<sha> prerelease found"),
+            "archive": (lambda: (self.prerelease("img", repositories["img"]), self.unserve(f"{base}/{stem}.tar.xz")),
+                        f"{base}/{stem} archive is unreachable"),
+        }
+        for name, (prepare, fragment) in refusals.items():
+            refused = self.compare(["img"], [(prepare, 1)])
+            self.expect_failure(refused[0], fragment)
+            self.assertNotIn(".local/bin/img", refused[0]["home"], (platform, name))
+        for name in ("tag", "no feed", "archive"):
+            kept = self.compare(["img"], [(lambda: self.prerelease("img", repositories["img"]), 0), (refusals[name][0], 0)])
+            self.assertIn("! Warning: keeping installed img (", "\n".join(kept[1]["stderr"]), (platform, name))
+
+    def test_zzz_matches_python(self):
+        self.use("darwin")
+        refused = self.compare(["zzz"], [(lambda: None, 1)])
+        self.expect_failure(refused[0], "only Linux x86_64 and aarch64 musl static releases are published")
+        self.use("linux")
+        repository = "laputa-systems/zzz"
+        stem = "zzz-linux-musl-static-x86_64"
+
+        def served(tag: str = "release-1", etag: str = '"one"', *, extension: str = "tar.xz", members: dict[str, bytes] | None = None,
+                   digest: str = "", sums: bool = True, feed: bool = True, **extra: object):
+            if feed:
+                self.feed(repository, [(tag, "2026-01-02T00:00:00Z")])
+            packed = (tar_xz if extension == "tar.xz" else zipped)({stem: program("zzz", tag)} if members is None else members)
+            base = f"https://github.com/{repository}/releases/download/{tag}"
+            self.put(f"{base}/{stem}.{extension}", packed, etag=etag, **extra)
+            if sums:
+                self.sums(base, {f"{stem}.{extension}": digest or hashlib.sha256(packed).hexdigest()})
+
+        steps = self.compare(["zzz"], [(served, 0), (served, 0), (lambda: served("release-2", '"two"', extension="zip"), 0)])
+        self.assertEqual(steps[0]["home"][".local/bin/zzz"], ("file", 0o711, hashlib.sha256(program("zzz", "release-1")).hexdigest()))
+        self.assertIn("· zzz is current (release-1)", steps[1]["stdout"])
+        self.assertEqual(steps[2]["home"][".local/state/dl/zzz"][0], "file")
+        refusals = {
+            "no release": (lambda: served(feed=False), "no release found"),
+            "digest": (lambda: served(digest="1" * 64), "release checksum mismatch"),
+            "sums": (lambda: served(sums=False), f"{stem}.tar.xz is not listed in SHA256SUMS"),
+            "download": (lambda: served(status_unranged=500), f"{stem}.tar.xz download failed"),
+            "member": (lambda: served(members={"other": b"x"}), f"{stem}.tar.xz does not contain {stem}"),
+        }
+        for prepare, fragment in refusals.values():
+            refused = self.compare(["zzz"], [(prepare, 1)])
+            self.expect_failure(refused[0], fragment)
+        unavailable = self.compare(["zzz"], [(served, 0), (lambda: self.refuse(f"https://github.com/{repository}/releases/download/release-1/{stem}.tar.xz", 404), 0)])
+        self.assertIn("! Warning: keeping installed zzz (", "\n".join(unavailable[1]["stderr"]))
+
+    def test_cargo_llvm_cov_matches_python(self):
+        digests = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "installer.py").read_text())
+        mirrored = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "sync_release_tools.xsh").read_text())
+        self.assertEqual(len(mirrored), 4)
+        self.assertEqual(mirrored, [pair for pair in digests if pair in mirrored])
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.cargo_llvm_cov_matches_python_on(platform)
+
+    def cargo_llvm_cov_matches_python_on(self, platform: str):
+        self.use(platform)
+        asset = f"cargo-llvm-cov-{self.triple}.tar.gz"
+        url = f"https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.2/{asset}"
+
+        def installed():
+            launcher = self.root / "home/.local/bin/cargo-llvm-cov"
+            launcher.parent.mkdir(parents=True, exist_ok=True)
+            launcher.write_text("#!/bin/sh\n")
+            launcher.chmod(0o755)
+            state = self.root / "home/.local/state/dl/cargo-llvm-cov"
+            state.parent.mkdir(parents=True, exist_ok=True)
+            state.write_text("0.9.2\n")
+
+        current = self.compare(["cargo-llvm-cov"], [(installed, 0)])
+        self.assertIn("· cargo-llvm-cov is current (0.9.2)", current[0]["stdout"])
+        mismatch = self.compare(["cargo-llvm-cov"], [(lambda: self.put(url, tar_gz({"cargo-llvm-cov": b"x"})), 1)])
+        self.expect_failure(mismatch[0], f"{asset} checksum mismatch")
+        self.assertEqual(mismatch[0]["stdout"][0], f"↓ Downloading {asset} ...")
+        absent = self.compare(["cargo-llvm-cov"], [(lambda: None, 1)])
+        self.expect_failure(absent[0], f"{asset} download failed")
+
+    def test_mactop_and_view_install_on_linux_and_stay_refused_on_darwin(self):
+        self.use("linux")
+        steps = self.compare(["mactop", "view"], [(lambda: [self.release("mactop"), self.release("view")], 0)] * 2)
+        self.assertEqual(self.states(steps[0]), ["applied"] * 2)
+        self.assertIn(f"↓ Downloading mactop-{self.target('mactop')}.tar.xz ...", steps[0]["stdout"])
+        self.assertIn("gnu", self.target("view"))
+        self.use("darwin")
+        self.reset_home()
+        for tool in ("mactop", "view"):
+            refused = self.sync_with("xsh", "tools", tool, status=2)
+            self.assertIn(f"does not support tool:{tool}", refused.stderr)
+        self.assertFalse((self.root / "home/.local/bin").exists())
+
+
+def load_tests(loader, standard_tests, pattern):
+    """Run only this module's tests, not the inherited integration tests."""
+    names = [name for name in vars(XshReleaseToolsTests) if name.startswith("test_")]
+    return unittest.TestSuite(loader.loadTestsFromName(name, XshReleaseToolsTests) for name in names)
+
+
+if __name__ == "__main__":
+    unittest.main()
