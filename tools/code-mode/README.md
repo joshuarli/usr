@@ -56,12 +56,13 @@ Each run sends one prompt to the account's model through the harness shim, so it
 python3 -I tools/code-mode/lifecycle.py   # Code Mode only; about six minutes
 ```
 
-`lifecycle.py` covers the session lifecycle in one Code Mode session. It runs a private agent-mail hub on loopback, with scratch `XDG_CONFIG_HOME` and `XDG_STATE_HOME`, so no live mailbox is touched. The session runs four turns:
+`lifecycle.py` covers the session lifecycle in one Code Mode session. It runs a private agent-mail hub on loopback, with scratch `XDG_CONFIG_HOME` and `XDG_STATE_HOME`, so no live mailbox is touched. The workspace denies `mcp__agent-mail__send` and adds a `PostToolUse` disk hook. That hook is a `usr-hook` built with the `fixture` feature, which always reads a free-space counter just below the 16 GiB threshold. It keeps its own state directory, because the user's disk hook reads the real, healthy counter and would clear a shared claim. The session runs five turns:
 
-1. One script writes `e1.txt`, runs a command past its timeout and waits 20 s. While it waits, the hub delivers a mail and an ask. The verdict requires the command to move to the background, the mail to surface on a script call's hook (`repl_` ID), and the ask to block `Stop` until the model answers it.
-2. A script writes `e2.txt`, then blocks on `sleep 117`, and the run presses Escape. `e2.txt` must stay, and `e3.txt` must never appear, even after the sleep would have finished. The sleep process must be gone.
-3. The session is closed and resumed with `--resume`. The resumed turn must run through `REPL` and read `e1.txt`.
-4. After `/compact`, the transcript must record a compact boundary, and the next turn must run through `REPL`.
+1. One script writes `e1.txt`, runs a command past its timeout and waits 20 s. While it waits, the hub delivers a mail and an ask. The verdict requires the command to move to the background, the mail to surface on a script call's hook (`repl_` ID), and the ask to block `Stop` until the model answers it. The command's later completion must reach the session as a task notification naming the script call. The session must get exactly one disk notice, on a script call's hook.
+2. A script calls the denied MCP tool. The call must fail inside the script, no mail may reach the hub, and no `PostToolUse` may fire for it. The deny rule removes the tool from the script's `tools` object, so the call fails as "not a function".
+3. A script writes `e2.txt`, then blocks on `sleep 117`, and the run presses Escape. `e2.txt` must stay, and `e3.txt` must never appear, even after the sleep would have finished. The sleep process must be gone.
+4. The session is closed and resumed with `--resume`. The resumed turn must run through `REPL` and read `e1.txt`.
+5. After `/compact`, the transcript must record a compact boundary, and the next turn must run through `REPL`.
 
 `test_lifecycle.py` checks that verdict offline against a mutant for each requirement.
 

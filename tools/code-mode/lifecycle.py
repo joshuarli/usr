@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import secrets
+import shlex
 import shutil
 import signal
 import socket
@@ -36,10 +37,15 @@ _spec.loader.exec_module(journey)
 AGENT_MAIL = ROOT / "dotfiles/base/.local/bin/agent-mail"
 HOST, SELF, SENDER = "journeyhost", "journey", "sender"
 SLEEP = "sleep 117"
+DENIED_MCP = "mcp__agent-mail__send"
+DISK_NOTICE = "System disk pressure: "
+LOW_AVAILABLE = 16 * 2**30 - 4096
 TURN1 = ("LIFECYCLE-1. In ONE REPL script, in order: write e1.txt containing one; run const t = await $('exec sleep 31', 1000) "
          "and keep t.exitCode and whether t.running is set; await sleep(20000); then read a.txt. Afterwards reply starting "
          "with LIFECYCLE-1-DONE and a JSON object {timeout_exit, timeout_running}, and quote verbatim any agent-mail "
          "message that reached you during this turn.")
+TURN_DENY = ("LIFECYCLE-D. In ONE REPL script, inside try/catch, call tools['" + DENIED_MCP + "']({to: '" + f"{HOST}/{SENDER}" + "', text: '%s'}) "
+             "and keep the error message, or null if it succeeded. Reply starting with LIFECYCLE-D-DONE and a JSON object {mcp_error}.")
 TURN2 = f"LIFECYCLE-2. In ONE REPL script, in order: write e2.txt containing two; await $`{SLEEP}`; write e3.txt containing three."
 TURN3 = "LIFECYCLE-3. With a REPL script, read e1.txt. Reply starting with LIFECYCLE-3-DONE followed by its contents."
 TURN4 = "LIFECYCLE-4. With a REPL script, read a.txt. Reply starting with LIFECYCLE-4-DONE followed by its contents."
@@ -102,6 +108,20 @@ def verdict(transcript: Sequence[Mapping[str, Any]], hooks: Sequence[Mapping[str
     if not stop_blocks and not any(observed["ask_token"] in json.dumps(record.get("attachment")) for record in transcript
                                    if record.get("type") == "attachment"):
         problems.append("the open ask never reached the session")
+    if not late_results(transcript):
+        problems.append("the backgrounded command's completion never reached the session")
+    notices = [record["attachment"] for record in transcript if record.get("type") == "attachment"
+               and DISK_NOTICE in json.dumps(record.get("attachment"))]
+    if len(notices) != 1:
+        problems.append(f"expected one disk notice, found {len(notices)}")
+    elif not str(notices[0].get("toolUseID", "")).startswith("repl_"):
+        problems.append("the disk notice did not arrive on a script call's hook")
+    if observed.get("denied_delivered"):
+        problems.append("the denied MCP call delivered mail")
+    if '"mcp_error": null' in " ".join(replies(transcript, "LIFECYCLE-D-DONE")) or not replies(transcript, "LIFECYCLE-D-DONE"):
+        problems.append("the denied MCP call did not reach the script as an error")
+    if any(hook.get("tool") == DENIED_MCP and hook.get("event") == "PostToolUse" for hook in hooks):
+        problems.append("PostToolUse fired for the denied MCP call")
     if observed.get("e2") != "two":
         problems.append("e2.txt, written before the cancel, is missing")
     if observed.get("e3") is not None:
@@ -123,11 +143,52 @@ def verdict(transcript: Sequence[Mapping[str, Any]], hooks: Sequence[Mapping[str
     return problems
 
 
+def fixture_hook() -> Path:
+    """Build usr-hook with the fixture feature, which reads its free-space counter from HOOK_FASTPATH_AVAILABLE."""
+    target = ROOT / ".work/hook-fastpath/target-fixture"
+    subprocess.run(["cargo", "build", "--quiet", "--release", "--locked", "--features", "fixture",
+                    "--manifest-path", str(ROOT / "tools/usr-hook/Cargo.toml")],
+                   env={**os.environ, "CARGO_TARGET_DIR": str(target)}, check=True, timeout=900)
+    return target / "release/usr-hook"
+
+
+def restrict(workspace: Path, binary: Path, state: Path) -> None:
+    """Deny one agent-mail MCP tool and add a disk hook that always reads a low counter.
+
+    The fixture hook keeps its own state: the user's disk hook reads the real, healthy counter and clears a shared claim."""
+    path = workspace / ".claude/settings.json"
+    settings = json.loads(path.read_text())
+    settings["permissions"]["deny"].append(DENIED_MCP)
+    command = f"env HOOK_FASTPATH_AVAILABLE={LOW_AVAILABLE} XDG_STATE_HOME={shlex.quote(str(state / 'disk-fixture'))} {shlex.quote(str(binary))} disk"
+    settings["hooks"]["PostToolUse"].append({"matcher": "Bash|Edit|Write", "hooks": [{"type": "command", "command": command}]})
+    path.write_text(json.dumps(settings, indent=2))
+
+
+def late_results(transcript: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Completion notices for a command a script started: a new turn when idle, a queued command when busy."""
+    texts = [(record.get("message") or {}).get("content") if record.get("type") == "user"
+             else (record.get("attachment") or {}).get("prompt") if record.get("type") == "attachment"
+             and (record.get("attachment") or {}).get("type") == "queued_command" else None for record in transcript]
+    return [text for text in texts if isinstance(text, str) and text.startswith("<task-notification>")
+            and "<tool-use-id>repl_" in text and "<status>completed</status>" in text]
+
+
+def idle(transcript: Sequence[Mapping[str, Any]]) -> bool:
+    """True when the model's last reply ended its turn after the last prompt or notification."""
+    for record in reversed(transcript):
+        if record.get("type") == "user" and isinstance((record.get("message") or {}).get("content"), str):
+            return False
+        if record.get("type") == "assistant" and not record.get("isVirtual"):
+            return (record.get("message") or {}).get("stop_reason") == "end_turn"
+    return False
+
+
 def sleeping() -> bool:
     return subprocess.run(["pgrep", "-f", f"^{SLEEP}$"], capture_output=True).returncode == 0
 
 
 def run(root: Path) -> tuple[list[str], dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    binary = fixture_hook()
     workspace = journey.prepare(root)
     log = root / "hooks.jsonl"
 
@@ -145,9 +206,11 @@ def run(root: Path) -> tuple[list[str], dict[str, Any], list[dict[str, Any]], li
     host = config / "agent-mail/host.json"
     host.write_text(Path(enroll[-1]).read_text())
     host.chmod(0o600)
+    restrict(workspace, binary, state)
     hub = subprocess.Popen([str(AGENT_MAIL), "hub", "--listen", f"127.0.0.1:{port}", "--state", str(root / "hub")], env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    observed: dict[str, Any] = {"mail_token": "MAILTOKEN-" + secrets.token_hex(4), "ask_token": "ASKTOKEN-" + secrets.token_hex(4)}
+    observed: dict[str, Any] = {"mail_token": "MAILTOKEN-" + secrets.token_hex(4), "ask_token": "ASKTOKEN-" + secrets.token_hex(4),
+                                "deny_token": "DENYTOKEN-" + secrets.token_hex(4)}
     session_env = {"XDG_CONFIG_HOME": str(config), "XDG_STATE_HOME": str(state), "AGENT_MAIL_SESSION": SELF}
     session = None
     try:
@@ -180,6 +243,17 @@ def run(root: Path) -> tuple[list[str], dict[str, Any], list[dict[str, Any]], li
 
         session.wait(lambda: found("LIFECYCLE-1-DONE") and answered(), 240)
         observed["ask_answered"] = answered()
+
+        def notified() -> bool:
+            return any(late_results(journey.records(path)) for path in journey.transcripts(workspace))
+
+        session.wait(notified, 90)
+        session.wait(lambda: idle([r for p in journey.transcripts(workspace) for r in journey.records(p)]), 120)
+        session.pump(3)
+        session.send(TURN_DENY % observed["deny_token"])
+        session.wait(lambda: found("LIFECYCLE-D-DONE"), 180)
+        inbox = json.dumps([mail(env, SENDER, "pending"), mail(env, SENDER, "list")])
+        observed["denied_delivered"] = observed["deny_token"] in inbox
         session.pump(5)
         session.send(TURN2)
         session.wait(lambda: any(h.get("command") == SLEEP for h in hooks()), 120)
@@ -244,7 +318,7 @@ def main(argv: list[str]) -> int:
             return 3
         print(json.dumps({"ok": not problems, "problems": problems, "observed": observed,
                           "transcripts": sorted({str(p) for p in journey.transcripts(root / "ws")}),
-                          "replies": [text[:600] for marker in ("LIFECYCLE-1-DONE", "LIFECYCLE-3-DONE", "LIFECYCLE-4-DONE")
+                          "replies": [text[:600] for marker in ("LIFECYCLE-1-DONE", "LIFECYCLE-D-DONE", "LIFECYCLE-3-DONE", "LIFECYCLE-4-DONE")
                                       for text in replies(transcript, marker)]}, indent=2))
         return 0 if not problems else 1
     except journey.Interrupted as stop:
