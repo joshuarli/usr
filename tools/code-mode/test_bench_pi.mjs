@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -32,8 +32,8 @@ const benchScratch = () => readdirSync(scratch).filter(name => name.startsWith("
 const liveDirectories = () => benchScratch().filter(name => name.startsWith("pi-live-")).flatMap(name => readdirSync(join(scratch, name))
   .filter(entry => entry.startsWith("credentials-")).map(entry => join(scratch, name, entry)));
 
-const mock = { started: {}, credentialDirs: [], toolResults: [], modes: [], held: [] };
-const resetMock = () => { Object.assign(mock, { started: {}, credentialDirs: [], toolResults: [], modes: [], held: [] }); };
+const mock = { started: {}, credentialDirs: [], toolResults: [], modes: [], held: [], auth: [] };
+const resetMock = () => { Object.assign(mock, { started: {}, credentialDirs: [], toolResults: [], modes: [], held: [], auth: [] }); };
 const versionAnswer = results => {
   const text = messageText(results.at(-1));
   const json = text.split("\n").find(line => line.trim().startsWith("{"));
@@ -52,6 +52,7 @@ const startMock = async () => {
     for await (const chunk of request) raw += chunk;
     const body = JSON.parse(raw);
     const results = toolMessages(body);
+    mock.auth.push(request.headers.authorization);
     if (!results.length) {
       mock.started[body.model] = (mock.started[body.model] ?? 0) + 1;
       mock.credentialDirs.push(liveDirectories().length);
@@ -287,6 +288,20 @@ try {
     assert.equal(summary.cells.control.conventional.requests, null, "metrics cover passing sessions only");
     assert.deepEqual(benchScratch(), []);
     liveChecks.credentialsHidden = true;
+  }
+  {
+    resetMock();
+    const commandAgent = join(scratch, "command-agent");
+    mkdirSync(commandAgent);
+    writeFileSync(join(commandAgent, "auth.json"), JSON.stringify({ mock: { type: "api_key", key: "!printf %s \"$PI_BENCH_TEST_TOKEN\"" } }));
+    writeFileSync(join(commandAgent, "models.json"), readFileSync(join(agent, "models.json")));
+    const commanded = await live(commandAgent, ["--model", "mock/good", "--max-sessions", "1", "--only", "control", "--arms", "hybrid", "--reps", "1"]);
+    const summary = commanded.lines.at(-1);
+    assert.equal(commanded.code, 0, JSON.stringify(summary) + commanded.stderr);
+    assert.equal(summary.cells.control.hybrid.passed, 1);
+    assert.ok(mock.auth.length > 0 && mock.auth.every(header => header === "Bearer " + SECRET), "a command-valued key resolves with the caller's environment: " + JSON.stringify(mock.auth));
+    assert.deepEqual(benchScratch(), []);
+    liveChecks.commandKey = true;
   }
   for (const model of ["mock/broken", "mock/missing"]) {
     resetMock();

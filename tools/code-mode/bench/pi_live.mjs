@@ -1,4 +1,5 @@
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ARMS, WORKLOADS, evaluate } from "./pi_workloads.mjs";
@@ -26,12 +27,21 @@ export function refusal(options) {
   return runtimeProblem(options.runtime);
 }
 
+export function commandApiKey(authPath, provider, env) {
+  const entry = JSON.parse(readFileSync(authPath, "utf8"))[provider];
+  if (entry?.type !== "api_key" || typeof entry.key !== "string" || !entry.key.startsWith("!")) return undefined;
+  const key = execFileSync("/bin/sh", ["-c", entry.key.slice(1)], { env: { ...env, ...entry.env }, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+    timeout: 30000 }).trim();
+  if (!key) throw new Error("the API key command for provider " + provider + " printed nothing");
+  return key;
+}
+
 const toolResultBytes = session => session.messages.filter(message => message.role === "toolResult" || message.role === "tool").reduce((sum, message) => {
   const text = typeof message.content === "string" ? message.content : (message.content ?? []).map(part => part.text ?? "").join("");
   return sum + Buffer.byteLength(text, "utf8");
 }, 0);
 
-async function liveSession(pi, root, source, { workload, arm, rep }, options, index) {
+async function liveSession(pi, root, source, runtimeKey, { workload, arm, rep }, options, index) {
   const dir = mkdtempSync(join(root, "session-"));
   const cwd = join(dir, "workspace");
   const agentDir = join(dir, "agent");
@@ -60,6 +70,7 @@ async function liveSession(pi, root, source, { workload, arm, rep }, options, in
   try {
     const modelRuntime = await pi.sdk.ModelRuntime.create({ authPath: join(credentials, "auth.json"), modelsPath: join(credentials, "models.json"),
       modelsStorePath: join(credentials, "models-store.json") });
+    if (runtimeKey) await modelRuntime.setRuntimeApiKey(provider, runtimeKey);
     const model = modelRuntime.getModel(provider, rest.join("/"));
     if (!model) throw new Error("model " + options.model + " is not available with the credentials in the agent directory");
     session = await buildSession(pi, { cwd, agentDir, arm, modelRuntime, model, hookLog, retry: true, thinkingLevel: options.thinking,
@@ -145,7 +156,9 @@ export async function runLive(options) {
   const saved = { ...process.env };
   const kept = new Set([...KEEP_ENV, ...(options["env-allow"]?.split(",") ?? [])]);
   let stoppedEarly;
+  let runtimeKey;
   try {
+    runtimeKey = commandApiKey(join(source, "auth.json"), options.model.split("/")[0], saved);
     mkdirSync(join(root, "home"));
     for (const name of Object.keys(process.env)) if (!kept.has(name)) delete process.env[name];
     Object.assign(process.env, { HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "home/config"), XDG_DATA_HOME: join(root, "home/data"),
@@ -153,7 +166,7 @@ export async function runLive(options) {
     for (const [index, item] of chosen.entries()) {
       let record;
       try {
-        record = await liveSession(pi, root, source, item, options, index);
+        record = await liveSession(pi, root, source, runtimeKey, item, options, index);
       } catch (caught) {
         stoppedEarly = { reason: String(caught?.message ?? caught), sessionIndex: index };
         break;
