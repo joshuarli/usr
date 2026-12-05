@@ -47,6 +47,24 @@ class BenchTests(unittest.TestCase):
             self.assertGreater(row["cpu_median_ms"], 0)
             self.assertGreater(row["maxrss_mib"], 1)
 
+    def test_executor_rows_need_a_complete_xsh_runtime(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+            runtime = Path(tmp)
+            xsh = runtime / "xsh"
+            xsh.write_text("#!/bin/sh\n", encoding="utf-8")
+            xsh.chmod(0o755)
+            self.assertEqual(2, run(BENCH, "--list", "--xsh", str(xsh)).returncode)
+            self.assertEqual(2, run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime)).returncode)
+            (runtime / "install.xsh").write_text("", encoding="utf-8")
+            listed = run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime))
+            self.assertEqual(0, listed.returncode, listed.stderr)
+            names = [line.split()[0] for line in listed.stdout.splitlines()]
+            self.assertIn("sync-links-fresh.python", names)
+            self.assertIn("sync-links-fresh.xsh", names)
+            plain = [line.split()[0] for line in run(BENCH, "--list").stdout.splitlines()]
+            self.assertFalse([name for name in plain if name.endswith((".python", ".xsh"))])
+
 
 if __name__ == "__main__":
     unittest.main()

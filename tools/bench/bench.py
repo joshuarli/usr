@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -25,6 +26,13 @@ UNPINNED = "name: added\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n
 BROKEN_LINK = "missing-bench-target.md"
 EDITED_DOC = "bench-notes.md"
 MAXRSS_BYTES = 1 if sys.platform == "darwin" else 1024
+EXECUTORS = ("python", "xsh")
+LOCKED = {"fd": ("laputa-systems/fd", "", ("fd",)),
+          "gluon": ("laputa-systems/gluon", "", ("gluon-build", "meson", "ninja")),
+          "git": ("laputa-systems/git-build", "2.50.0", ("bin/git", "bin/git-shell", "bin/git-upload-archive",
+                                                          "bin/git-upload-pack", "bin/git-receive-pack")),
+          "cpython": ("laputa-systems/python-build", "3.15.1", ("bin/python3.15",))}
+TOOLS = ("fd", "git", "gluon", "python3")
 
 
 class Invalid(Exception):
@@ -168,13 +176,87 @@ def backlog(source: str, count: int, prefix: str = "BEN") -> str:
     return f"Prefix: {prefix}\nNext: {count + 1}\n\n" + "\n".join(text for _, _, text in tickets)
 
 
+TRIPLES = {("Darwin", "arm64"): "aarch64-apple-darwin", ("Linux", "x86_64"): "x86_64-unknown-linux-musl",
+           ("Linux", "aarch64"): "aarch64-unknown-linux-musl"}
+
+
+def triple() -> str:
+    host = (os.uname().sysname, os.uname().machine)
+    if host not in TRIPLES:
+        raise Invalid(f"executor rows support {', '.join(sorted(TRIPLES.values()))}, not {host[0]} {host[1]}")
+    return TRIPLES[host]
+
+
 class Fixture:
-    def __init__(self, scratch: Path) -> None:
+    def __init__(self, scratch: Path, xsh: tuple[Path, Path] | None = None) -> None:
         self.scratch = scratch
+        self.xsh = xsh
         self.rounds = 0
         self.built: dict[str, Path] = {}
         self.expected_links = 0
         self.backlog_text = ""
+        self.default_tools: list[str] = []
+
+    def env(self, home: Path) -> dict[str, str]:
+        def build(cache: Path) -> None:
+            source = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "laputa-buildlib"
+            if not source.is_dir():
+                return
+            staged = cache.with_name(cache.name + ".staged")
+            if subprocess.run(["cp", "-cR", str(source), str(staged)], capture_output=True).returncode != 0:
+                shutil.rmtree(staged, ignore_errors=True)
+                shutil.copytree(source, staged, symlinks=True)
+            cache.rmdir()
+            staged.rename(cache)
+        return dict(home_env(home), BUILDLIB_CACHE=str(self.once("bootstrap-cache", build)))
+
+    def offline(self) -> Path:
+        def build(path: Path) -> None:
+            (path / "urls.json").write_text("{}", encoding="utf-8")
+            entries = {}
+            for tool, (repository, version, _) in LOCKED.items():
+                name = f"{tool}-{version}-{triple()}.tar.xz" if version else f"{tool}-{triple()}.tar.xz"
+                entries[tool] = {"repository": repository, "tag": "release-bench", "product": tool, "version": version,
+                                 "assets": {triple(): {"name": name, "size": 1, "sha256": hashlib.sha256(tool.encode()).hexdigest()}}}
+            (path / "tools.lock.json").write_text(json.dumps({"schema": 1, "tools": entries}), encoding="utf-8")
+        return self.once("offline", build)
+
+    def sync_env(self, home: Path, executor: str) -> dict[str, str]:
+        offline = self.offline()
+        env = dict(self.env(home), DL_PROFILE="server", HOMEBREW_NO_AUTO_UPDATE="1",
+                   SYNC_XSH_OFFLINE_URLS=str(offline / "urls.json"), USR_BUILDLIB_LOCK=str(offline / "tools.lock.json"),
+                   PYTHONPATH=str(ROOT / "tools/sync/offline"))
+        for name in ("SYNC_XSH_LOCK", "SYNC_XSH_BUILDLIB", "SYNC_XSH_ASSET", "SYNC_FD_XSH", "SYNC_FD_XSH_ENTRY"):
+            env.pop(name, None)
+        if executor == "xsh":
+            if self.xsh is None:
+                raise Invalid("the xsh executor needs --xsh and --xsh-buildlib")
+            env.update(SYNC_FD_XSH=str(self.xsh[0]), SYNC_FD_XSH_ENTRY=str(self.xsh[1] / "install.xsh"))
+        return env
+
+    def seeded_home(self, name: str, installed: Sequence[str]) -> Path:
+        home = self.fresh(name)
+        cache = home / ".local/share/buildlib/cache"
+        for tool, (_, _, members) in LOCKED.items():
+            payload = cache / tool / hashlib.sha256(tool.encode()).hexdigest()
+            for member in members:
+                program = payload / member
+                program.parent.mkdir(parents=True, exist_ok=True)
+                program.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+                program.chmod(0o755)
+        (cache / "cpython" / hashlib.sha256(b"cpython").hexdigest() / "bin/python3").symlink_to("python3.15")
+        if installed:
+            expect_exit(measure(Run(("/bin/sh", "sync", "tools", *installed, "--json"), ROOT, self.sync_env(home, "python"))), 0)
+        return home
+
+    def tool_list(self) -> list[str]:
+        if not self.default_tools:
+            empty = self.fresh("list-reference")
+            result = measure(Run(("/bin/sh", "sync", "list"), ROOT, self.sync_env(empty, "python")))
+            expect_exit(result, 0)
+            self.default_tools = result.stdout.split()
+            expect(bool(self.default_tools), "sync list printed no tools")
+        return self.default_tools
 
     def fresh(self, name: str) -> Path:
         self.rounds += 1
@@ -194,7 +276,7 @@ class Fixture:
         def build(home: Path) -> None:
             empty = self.scratch / "plan-empty-home"
             empty.mkdir()
-            plan = measure(Run(("/bin/sh", "sync", "plan", "--json"), ROOT, home_env(empty)))
+            plan = measure(Run(("/bin/sh", "sync", "plan", "--json"), ROOT, self.env(empty)))
             expect_exit(plan, 0)
             report = last_json(plan.stdout)
             expect(report.get("counts", {}).get("conflict") == 0, "sync plan of an empty home reports conflicts")
@@ -202,7 +284,7 @@ class Fixture:
             expect(links.get("state") == "apply", "sync plan of an empty home has no links to apply")
             self.expected_links = links["detail"].count("LINK: ")
             expect(self.expected_links > 0, "sync plan of an empty home lists no LINK actions")
-            expect_exit(measure(Run(("/bin/sh", "sync", "links", "--json"), ROOT, home_env(home))), 0)
+            expect_exit(measure(Run(("/bin/sh", "sync", "links", "--json"), ROOT, self.env(home))), 0)
             expect(symlinks(home) == self.expected_links, "fixture home link count differs from the plan")
         return self.once("linked-home", build)
 
@@ -234,7 +316,7 @@ class Fixture:
 
     def links_home(self) -> Run:
         self.linked_home()
-        return Run(("/bin/sh", "sync", "links", "--json"), ROOT, home_env(self.fresh("links-home")))
+        return Run(("/bin/sh", "sync", "links", "--json"), ROOT, self.env(self.fresh("links-home")))
 
     def todo_copy(self) -> Run:
         self.backlog()
@@ -244,6 +326,60 @@ class Fixture:
         ticket = {"priority": "P2", "title": "benchmark added ticket", "area": "Bench", "where": "tools/bench/bench.py",
                   "problem": "A representative ticket body.", "recommendation": "Keep it.", "fix_with": "none", "effort": "S"}
         return Run(("python3", "-I", str(BIN / "todo"), "add", "--json", "-"), path, dict(os.environ), json.dumps(ticket).encode())
+
+
+def executor_workloads(f: Fixture, executor: str) -> tuple[Workload, ...]:
+    def tasks(r: Result) -> dict[str, str]:
+        expect_exit(r, 0)
+        return {task["name"]: task["state"] for task in last_json(r.stdout).get("tasks", [])}
+
+    def list_valid(r: Result) -> None:
+        expect_exit(r, 0)
+        expect(r.stdout.split() == f.tool_list(), f"sync list differs from the Python list: {r.stdout[:200]}")
+
+    def fresh_valid(r: Result) -> None:
+        expect(tasks(r) == {"links": "applied"}, f"sync links on an empty home: {r.stdout[-300:]}")
+        made = symlinks(f.scratch / f"links-fresh-{f.rounds}")
+        expect(made == f.expected_links, f"sync links made {made} links, plan expected {f.expected_links}")
+
+    def converged_valid(r: Result) -> None:
+        expect(tasks(r) == {"links": "current"}, f"sync links on a linked home: {r.stdout[-300:]}")
+
+    def tools_valid(name: str) -> Callable[[Result], None]:
+        def check(r: Result) -> None:
+            expect(tasks(r) == {f"tool:{tool}": "applied" for tool in TOOLS}, f"sync tools: {r.stdout[-300:]}")
+            launchers = f.scratch / f"{name}-{f.rounds}/.local/bin"
+            missing = [tool for tool in ("fd", "git", "gluon-build", "python3") if not os.access(launchers / tool, os.X_OK)]
+            expect(not missing, f"sync tools left launchers missing: {missing}")
+        return check
+
+    def plan_valid(r: Result) -> None:
+        expect_exit(r, 0)
+        report = last_json(r.stdout)
+        expect(report.get("counts", {}).get("conflict") == 0, f"sync plan reports conflicts: {report.get('counts')}")
+        links = next((t for t in report.get("tasks", []) if t["name"] == "links"), {})
+        expect(links.get("state") == "current", f"links task is {links.get('state')}, expected current")
+
+    def fresh() -> Run:
+        f.linked_home()
+        return Run(("/bin/sh", "sync", "links", "--json"), ROOT, f.sync_env(f.fresh("links-fresh"), executor))
+
+    def mixed() -> Run:
+        return Run(("/bin/sh", "sync", "tools", *TOOLS, "--json"), ROOT, f.sync_env(f.seeded_home("tools-mixed", TOOLS[:2]), executor))
+
+    def run(*args: str) -> Callable[[], Run]:
+        return lambda: Run(("/bin/sh", "sync", *args), ROOT, f.sync_env(f.linked_home(), executor))
+
+    return (
+        Workload(f"sync-list.{executor}", "list the server profile's default tools", run("list"), list_valid),
+        Workload(f"sync-links-fresh.{executor}", "apply layer links into an empty scratch home", fresh, fresh_valid),
+        Workload(f"sync-links-converged.{executor}", "reconcile links on an already linked home", run("links", "--json"), converged_valid),
+        Workload(f"sync-tools-warm.{executor}", "install four locked tools from a warm buildlib cache",
+                 lambda: Run(("/bin/sh", "sync", "tools", *TOOLS, "--json"), ROOT, f.sync_env(f.seeded_home("tools-warm", ()), executor)),
+                 tools_valid("tools-warm")),
+        Workload(f"sync-tools-mixed.{executor}", "reconcile four locked tools, two current and two missing", mixed, tools_valid("tools-mixed")),
+        Workload(f"sync-plan.{executor}", "preview the server profile on a linked home", run("plan", "--json"), plan_valid),
+    )
 
 
 def workloads(f: Fixture) -> tuple[Workload, ...]:
@@ -305,7 +441,7 @@ def workloads(f: Fixture) -> tuple[Workload, ...]:
         Workload("sync-links", "apply layer links into an empty scratch home",
                  f.links_home, links_valid),
         Workload("sync-plan", "preview reconciliation of a linked scratch home",
-                 lambda: Run(("/bin/sh", "sync", "plan", "--json"), ROOT, home_env(f.linked_home())), plan_valid),
+                 lambda: Run(("/bin/sh", "sync", "plan", "--json"), ROOT, f.env(f.linked_home())), plan_valid),
         Workload("pinact-check", "offline pin check of the repository workflows",
                  lambda: Run(("python3", "-I", pinact, "--check"), ROOT, env), pins_valid),
         Workload("pinact-lint", "lint the repository workflows plus one added unpinned workflow",
@@ -318,7 +454,7 @@ def workloads(f: Fixture) -> tuple[Workload, ...]:
                  lambda: Run(("python3", "-I", todo, "check", "--json"), f.backlog(), env), check_valid),
         Workload("todo-add", f"file one ticket into a {TICKETS}-ticket backlog",
                  f.todo_copy, add_valid),
-    )
+    ) + tuple(row for executor in (EXECUTORS if f.xsh is not None else ()) for row in executor_workloads(f, executor))
 
 
 def bench(selected: Sequence[Workload], rounds: int) -> dict[str, Samples]:
@@ -346,12 +482,26 @@ def summary(name: str, journey: str, s: Samples) -> dict[str, object]:
             "maxrss_mib": round(max(s.maxrss) / 1048576, 1)}
 
 
+def pairs(samples: dict[str, Samples]) -> list[dict[str, object]]:
+    found: list[dict[str, object]] = []
+    for name, python in samples.items():
+        if not name.endswith(".python") or name[:-7] + ".xsh" not in samples:
+            continue
+        xsh = samples[name[:-7] + ".xsh"]
+        cpu = [x / p for x, p in zip(xsh.cpu, python.cpu, strict=True)]
+        wall = [x / p for x, p in zip(xsh.wall, python.wall, strict=True)]
+        found.append({"name": name[:-7], "rounds": len(cpu), "cpu_ratio_median": round(statistics.median(cpu), 3),
+                      "cpu_ratio_min": round(min(cpu), 3), "cpu_ratio_max": round(max(cpu), 3),
+                      "wall_ratio_median": round(statistics.median(wall), 3)})
+    return found
+
+
 def render(rows: list[dict[str, object]]) -> str:
-    head = f"{'workload':<14} {'rounds':>6} {'wall p50':>10} {'wall range':>19} {'cpu p50':>10} {'max rss':>9}"
+    head = f"{'workload':<30} {'rounds':>6} {'wall p50':>10} {'wall range':>19} {'cpu p50':>10} {'max rss':>9}"
     lines = [head]
     for r in rows:
         spread = f"{r['wall_min_ms']}-{r['wall_max_ms']} ms"
-        lines.append(f"{r['name']:<14} {r['rounds']:>6} {str(r['wall_median_ms']) + ' ms':>10} {spread:>19} "
+        lines.append(f"{r['name']:<30} {r['rounds']:>6} {str(r['wall_median_ms']) + ' ms':>10} {spread:>19} "
                      f"{str(r['cpu_median_ms']) + ' ms':>10} {str(r['maxrss_mib']) + ' MiB':>9}")
     return "\n".join(lines)
 
@@ -364,14 +514,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--keep", action="store_true", help="keep the scratch fixture directory")
     parser.add_argument("--list", action="store_true", help="list workload names and journeys")
     parser.add_argument("--experiment", action="store_true", help="emit one evaluation sample for the experiment runner")
+    parser.add_argument("--xsh", type=Path, help="absolute xsh binary; adds paired Python and XSH sync executor rows")
+    parser.add_argument("--xsh-buildlib", type=Path, help="absolute buildlib xsh module directory for --xsh")
     args = parser.parse_args(argv)
+    if (args.xsh is None) != (args.xsh_buildlib is None):
+        parser.error("--xsh and --xsh-buildlib go together")
+    if args.xsh is not None and not (args.xsh.is_absolute() and args.xsh_buildlib.is_absolute()
+                                     and os.access(args.xsh, os.X_OK) and (args.xsh_buildlib / "install.xsh").is_file()):
+        parser.error("--xsh must be an absolute executable and --xsh-buildlib an absolute directory holding install.xsh")
     if args.rounds < 1:
         parser.error("--rounds must be at least 1")
     if args.experiment:
         args.rounds = 1
     WORK.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="run-", dir=WORK))
-    fixture = Fixture(scratch)
+    fixture = Fixture(scratch, (args.xsh, args.xsh_buildlib) if args.xsh is not None else None)
     try:
         available = workloads(fixture)
         if args.list:
@@ -400,11 +557,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                               "outputs": {"host": os.uname().nodename, "cpus": os.cpu_count()}}))
             return 0
         rows = [summary(w.name, w.journey, samples[w.name]) for w in selected]
+        ratios = pairs(samples)
         if args.json:
             print(json.dumps({"schema": 1, "host": os.uname().nodename, "cpus": os.cpu_count(),
-                              "load": os.getloadavg(), "workloads": rows}, indent=2))
+                              "load": os.getloadavg(), "workloads": rows, "pairs": ratios}, indent=2))
         else:
             print(render(rows))
+            for pair in ratios:
+                print(f"{pair['name']}: xsh/python per-round cpu ratio median {pair['cpu_ratio_median']} "
+                      f"(range {pair['cpu_ratio_min']}-{pair['cpu_ratio_max']}), wall {pair['wall_ratio_median']}")
             print(f"load average at end: {' '.join(f'{x:.1f}' for x in os.getloadavg())}; {os.cpu_count()} CPUs")
         return 0
     finally:

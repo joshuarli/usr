@@ -86,7 +86,7 @@ The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>
 
 ## Benchmarks
 
-`make bench` runs `tools/bench/bench.py`, which times shipped CLI journeys against scratch fixtures under `.work/bench` and removes them afterwards. It is not part of `make test`. Pass options through `BENCH_ARGS`, for example `make bench BENCH_ARGS=--json`; `--rounds N` sets the round count (default 5); `--only NAME,...` selects workloads and `--list` names them.
+`make bench` runs `tools/bench/bench.py`, which times shipped CLI journeys against scratch fixtures under `.work/bench` and removes them afterwards. It is not part of `make test`. Pass options through `BENCH_ARGS`, for example `make bench BENCH_ARGS=--json`; `--rounds N` sets the round count (default 5); `--only NAME,...` selects workloads and `--list` names them. Sync rows share one bootstrap cache, cloned once from the user's `laputa-buildlib` cache when it exists, so no timed run downloads the Python runtime. `--xsh /abs/xsh --xsh-buildlib /abs/buildlib/xsh` adds paired Python and XSH executor rows: `sync list`, `sync links` on a fresh and on a converged home, `sync tools` for four locked tools from a seeded cache (all missing, and two current with two missing), and `sync plan`, all on the server profile with an empty offline URL map. The report adds each pair's per-round xsh/python CPU ratio.
 
 [`experiment`](../tools/experiment/README.md) runs a project-defined candidate-versus-accepted experiment, retains the candidate patch and ref, and records a decision. Its suite is `python3 -I tools/experiment/tests/test_experiment.py`.
 
