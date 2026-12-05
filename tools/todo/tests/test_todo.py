@@ -135,6 +135,160 @@ class TodoTests(unittest.TestCase):
                                  ('Recommendation', 'recommendation'), ('Fix with', 'fix_with'), ('Effort', 'effort')]))
         return path
 
+    def blocked_backlog(self, *titles):
+        for title in titles:
+            self.cli('add', '--json', '-', data={**ITEM, 'title': title})
+
+    def test_blocked_by_field_round_trips_and_rejects_malformed_blockers(self):
+        self.blocked_backlog('One', 'Two')
+        record = json.loads(self.cli('block', 'ABC-2', 'ABC-1').stdout)
+        self.assertEqual(record['blocked_by'], ['ABC-1'])
+        self.cli('block', 'ABC-2', 'owner: approve the storage budget')
+        text = self.path.read_text()
+        self.assertIn('- **Effort:** S\n- **Blocked by:** ABC-1, owner: approve the storage budget\n', text)
+        self.assertEqual(json.loads(self.cli('show', 'ABC-2').stdout)['blocked_by'], ['ABC-1', 'owner: approve the storage budget'])
+        self.cli('fmt')
+        self.assertEqual(self.path.read_text(), text)
+        self.cli('edit', 'ABC-2', '--json', '-', data={'title': 'Renamed'})
+        self.assertIn('- **Blocked by:** ABC-1, owner: approve the storage budget\n', self.path.read_text())
+        before = self.path.read_text()
+        self.assertIn('todo block', self.cli('edit', 'ABC-2', '--json', '-', data={'blocked_by': ['ABC-1']}, ok=False).stderr)
+        self.assertEqual(self.path.read_text(), before)
+        line = '- **Blocked by:** ABC-1, owner: approve the storage budget\n'
+        for value in ('ABC-1, ABC-1', 'ABC-1,owner: x', 'later', 'owner: a, b', 'owner:x', 'ABC-1 ', '../x:ABC-1', 'o/..#3'):
+            self.path.write_text(before.replace(line, f'- **Blocked by:** {value}\n'))
+            result = self.cli('check', '--json', ok=False)
+            self.assertIn('ABC-2: Blocked by:', json.loads(result.stdout)['errors'][0], value)
+            self.cli('list', ok=False)
+            self.assertEqual(json.loads(self.cli('show', 'ABC-1').stdout)['id'], 'ABC-1')
+
+    def test_block_refuses_cycles_and_closed_or_unknown_tickets_without_writing(self):
+        self.blocked_backlog('One', 'Two', 'Three', 'Gone')
+        self.cli('close', 'ABC-4')
+        self.cli('block', 'ABC-2', 'ABC-1')
+        self.cli('block', 'ABC-3', 'ABC-2')
+        before = self.path.read_bytes()
+        refusals = {
+            ('ABC-1', 'ABC-3'): 'ABC-1: blocker ABC-3 would form the cycle ABC-1 -> ABC-3 -> ABC-2 -> ABC-1',
+            ('ABC-1', 'ABC-1'): 'ABC-1: blocker ABC-1 would form the cycle ABC-1 -> ABC-1',
+            ('ABC-1', 'ABC-4'): 'ABC-1: blocker ABC-4 is closed',
+            ('ABC-1', 'ABC-9'): 'ABC-1: blocker ABC-9 does not exist',
+            ('ABC-1', 'CHB-38'): "ABC-1: blocker CHB-38 does not exist in this backlog; name another repository's ticket as OWNER/REPO:ID",
+            ('ABC-9', 'ABC-1'): 'ABC-9: ticket not found',
+        }
+        for (ticket, blocker), message in refusals.items():
+            self.assertEqual(self.cli('block', ticket, blocker, ok=False).stderr, f'todo: {message}\n')
+        self.assertIn('invalid blocker', self.cli('block', 'ABC-1', 'soon', ok=False).stderr)
+        self.assertEqual(self.cli('unblock', 'ABC-3', 'ABC-1', ok=False).stderr, 'todo: ABC-3: not blocked by ABC-1\n')
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(json.loads(self.cli('block', 'ABC-3', 'ABC-2').stdout)['blocked_by'], ['ABC-2'])
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertNotIn('blocked_by', json.loads(self.cli('unblock', 'ABC-3', 'ABC-2').stdout))
+        self.cli('block', 'ABC-1', 'ABC-3')
+        self.cli('check')
+
+    def test_check_reports_hand_edited_cycles_and_stale_blockers(self):
+        self.blocked_backlog('One', 'Two', 'Three')
+        text = self.path.read_text().replace('Next: 4', 'Next: 8')
+        for ticket, blockers in (('ABC-1', 'ABC-2'), ('ABC-2', 'ABC-1'), ('ABC-3', 'ABC-7, ABC-9, ABC-2')):
+            start = text.index(f'### {ticket} ')
+            end = text.index('- **Effort:** S\n', start) + len('- **Effort:** S\n')
+            text = text[:end] + f'- **Blocked by:** {blockers}\n' + text[end:]
+        self.path.write_text(text)
+        errors = ['ABC-3: blocker ABC-7 is closed', 'ABC-3: blocker ABC-9 does not exist', 'ABC-1: blocking cycle ABC-1 -> ABC-2 -> ABC-1']
+        self.assertEqual(json.loads(self.cli('check', '--json', ok=False).stdout), {'ok': False, 'errors': errors})
+        self.assertEqual(self.cli('check', ok=False).stderr, ''.join(f'todo: {error}\n' for error in errors))
+        self.cli('fmt', '--check')
+        self.assertEqual(self.cli('tree').stdout, 'ABC-3 · P2 · Three\n  ABC-7 (closed)\n  ABC-9 (unknown)\n  ABC-2 · P2 · Two\n    ABC-1 · P2 · One\n      ABC-2 · P2 · Two (cycle)\n')
+        self.assertEqual(json.loads(self.cli('ready').stdout)['tickets'], [])
+
+    def test_ready_tree_and_close_follow_the_blocking_graph(self):
+        self.blocked_backlog('One', 'Two', 'Three', 'Four', 'Five')
+        self.assertEqual(self.cli('tree').stdout, '')
+        self.assertEqual(json.loads(self.cli('tree', '--json').stdout), {'roots': []})
+        self.assertEqual(self.cli('ready').stdout, self.cli('list').stdout)
+        for ticket, blocker in (('ABC-2', 'ABC-1'), ('ABC-3', 'ABC-2'), ('ABC-3', 'owner: approve the budget'), ('ABC-4', 'ABC-2')):
+            self.cli('block', ticket, blocker)
+        self.assertEqual([r['id'] for r in json.loads(self.cli('ready', '--json').stdout)['tickets']], ['ABC-1', 'ABC-5'])
+        self.assertEqual(self.cli('tree').stdout, 'ABC-3 · P2 · Three\n  ABC-2 · P2 · Two\n    ABC-1 · P2 · One\n  owner: approve the budget\nABC-4 · P2 · Four\n  ABC-2 · P2 · Two (see above)\n')
+        self.assertEqual(self.cli('tree', 'ABC-2').stdout, 'ABC-2 · P2 · Two\n  ABC-1 · P2 · One\n')
+        self.assertEqual(self.cli('tree', 'ABC-5').stdout, 'ABC-5 · P2 · Five\n')
+        self.assertEqual(self.cli('tree', 'ABC-9', ok=False).stderr, 'todo: ABC-9: ticket not found\n')
+        roots = json.loads(self.cli('tree', 'ABC-3', '--json').stdout)['roots']
+        self.assertEqual(roots, [{'ref': 'ABC-3', 'kind': 'ticket', 'status': 'open', 'priority': 'P2', 'title': 'Three', 'blocked_by': [
+            {'ref': 'ABC-2', 'kind': 'ticket', 'status': 'open', 'priority': 'P2', 'title': 'Two', 'blocked_by': [
+                {'ref': 'ABC-1', 'kind': 'ticket', 'status': 'open', 'priority': 'P2', 'title': 'One'}]},
+            {'ref': 'owner: approve the budget', 'kind': 'owner', 'status': 'open'}]}])
+        self.assertEqual(json.loads(self.cli('close', 'ABC-1').stdout), {'closed': 'ABC-1', 'unblocked': ['ABC-2']})
+        self.assertNotIn('- **Blocked by:** ABC-1', self.path.read_text())
+        self.assertEqual([r['id'] for r in json.loads(self.cli('ready').stdout)['tickets']], ['ABC-2', 'ABC-5'])
+        self.assertEqual(json.loads(self.cli('close', 'ABC-2').stdout), {'closed': 'ABC-2', 'unblocked': ['ABC-4']})
+        self.assertIn('- **Blocked by:** owner: approve the budget\n', self.path.read_text())
+        self.assertEqual(self.cli('close', 'ABC-5').stdout, '')
+        self.cli('check')
+        self.assertNotIn('\n\n\n', self.path.read_text())
+
+    def checkout(self, relative, origin, text):
+        directory = self.root / 'repos' / relative
+        directory.mkdir(parents=True)
+        subprocess.run(['git', 'init', '-q', str(directory)], check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(directory), 'remote', 'add', 'origin', origin], check=True, capture_output=True)
+        (directory / 'TODO.md').write_text(text)
+        return directory / 'TODO.md'
+
+    def test_cross_repository_blockers_resolve_through_local_checkouts(self):
+        remote_ticket = ''.join(f'- **{label}:** {ITEM[key]}\n' for label, key in
+                                [('Area', 'area'), ('Where', 'where'), ('Problem', 'problem'),
+                                 ('Recommendation', 'recommendation'), ('Fix with', 'fix_with'), ('Effort', 'effort')])
+        remote = self.checkout('laputa-systems/xsh', 'git@github.com:laputa-systems/xsh.git',
+                               'Prefix: XSH\nNext: 12\n\n### XSH-10 · P2 · Remote work\n\n' + remote_ticket +
+                               '- **Blocked by:** XSH-11, hardware: an arm64 runner\n\n### XSH-11 · P3 · Remote base\n\n' + remote_ticket)
+        self.checkout('tools', 'https://github.com/joshuarli/tools', 'Prefix: TLS\nNext: 2\n\n### TLS-1 · P2 · Personal\n\n' + remote_ticket)
+        self.checkout('decoy', 'git@github.com:someone/decoy.git', 'Prefix: DCY\nNext: 2\n\n### DCY-1 · P2 · Decoy\n\n' + remote_ticket)
+        original = remote.read_bytes()
+        self.blocked_backlog('Local')
+        for blocker in ('laputa-systems/xsh:XSH-10', 'joshuarli/tools:TLS-1', 'other/decoy:DCY-1', 'laputa-systems/absent:ABS-1', 'xsh#66', 'laputa-systems/stuff#12'):
+            self.cli('block', 'ABC-1', blocker)
+        for blocker, problem in (('laputa-systems/xsh:XSH-3', 'is closed'), ('laputa-systems/xsh:XSH-12', 'does not exist')):
+            self.assertEqual(self.cli('block', 'ABC-1', blocker, ok=False).stderr, f'todo: ABC-1: blocker {blocker} {problem} in {remote.resolve()}\n')
+        self.assertEqual(self.cli('tree').stdout, '\n'.join([
+            'ABC-1 · P2 · Local',
+            '  laputa-systems/xsh:XSH-10 · P2 · Remote work',
+            '    laputa-systems/xsh:XSH-11 · P3 · Remote base',
+            '    hardware: an arm64 runner',
+            '  joshuarli/tools:TLS-1 · P2 · Personal',
+            '  other/decoy:DCY-1 (unresolved)',
+            '  laputa-systems/absent:ABS-1 (unresolved)',
+            '  xsh#66 (unresolved)',
+            '  laputa-systems/stuff#12 (unresolved)', '']))
+        self.assertEqual(json.loads(self.cli('ready').stdout)['tickets'], [])
+        self.cli('check')
+        remote.write_text(original.decode().replace('### XSH-10 · P2 · Remote work', '### XSH-12 · P2 · Remote work').replace('Next: 12', 'Next: 13'))
+        self.assertEqual(json.loads(self.cli('check', '--json', ok=False).stdout)['errors'],
+                         [f'ABC-1: blocker laputa-systems/xsh:XSH-10 is closed in {remote.resolve()}'])
+        self.env['REPOMOD_ROOT'] = 'relative'
+        self.assertIn('REPOMOD_ROOT must be an absolute directory', self.cli('check', ok=False).stderr)
+        self.cli('list')
+
+    def test_cycles_through_another_repository_are_refused_and_reported(self):
+        fields = ''.join(f'- **{label}:** {ITEM[key]}\n' for label, key in
+                         [('Area', 'area'), ('Where', 'where'), ('Problem', 'problem'),
+                          ('Recommendation', 'recommendation'), ('Fix with', 'fix_with'), ('Effort', 'effort')])
+        self.checkout('laputa-systems/xsh', 'git@github.com:laputa-systems/xsh.git',
+                      'Prefix: XSH\nNext: 2\n\n### XSH-1 · P2 · Remote\n\n' + fields + '- **Blocked by:** laputa-systems/stuff:STUF-1\n')
+        local = self.checkout('laputa-systems/stuff', 'git@github.com:laputa-systems/stuff.git',
+                              'Prefix: STUF\nNext: 2\n\n### STUF-1 · P2 · Local\n\n' + fields)
+        before = local.read_bytes()
+
+        def run(*args):
+            return subprocess.run([sys.executable, str(CLI), *args], cwd=local.parent, env=self.env, text=True, capture_output=True)
+        cycle = 'STUF-1 -> laputa-systems/xsh:XSH-1 -> STUF-1'
+        self.assertEqual(run('block', 'STUF-1', 'laputa-systems/xsh:XSH-1').stderr, f'todo: STUF-1: blocker laputa-systems/xsh:XSH-1 would form the cycle {cycle}\n')
+        self.assertEqual(local.read_bytes(), before)
+        local.write_text(before.decode() + '- **Blocked by:** laputa-systems/xsh:XSH-1\n')
+        self.assertEqual(json.loads(run('check', '--json').stdout)['errors'], [f'STUF-1: blocking cycle {cycle}'])
+        self.assertEqual(run('tree').stdout, 'STUF-1 · P2 · Local\n  laputa-systems/xsh:XSH-1 · P2 · Remote\n    STUF-1 · P2 · Local (cycle)\n')
+
     def test_show_finds_cross_repo_ticket_with_and_without_a_local_backlog(self):
         remote = self.remote_backlog('org/chromium-build')
         original = remote.read_bytes()
@@ -243,6 +397,13 @@ class CompatibilityTests(unittest.TestCase):
                     if 'file_sha256' in case:
                         actual['file_sha256'] = hashlib.sha256((root / 'TODO.md').read_bytes()).hexdigest()
                     self.assertEqual(actual, case)
+            parsed = [case for case in cases if case['argv'] == ['list', '--json']][0]
+            with self.subTest(fixture=name, argv=['ready']), tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as directory:
+                (Path(directory) / 'TODO.md').write_bytes(text)
+                env = os.environ | {'HOME': str(Path(directory) / 'home'), 'REPOMOD_ROOT': str(Path(directory) / 'repos')}
+                for argv, output in ((['ready'], parsed['stdout']), (['tree'], '' if parsed['exit'] == 0 else None)):
+                    result = subprocess.run([sys.executable, '-I', str(CLI), *argv], cwd=directory, env=env, text=True, capture_output=True)
+                    self.assertEqual((result.returncode, result.stdout if output is not None else None), (parsed['exit'], output))
 
 
 class HelpTests(unittest.TestCase):

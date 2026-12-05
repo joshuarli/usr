@@ -7,15 +7,49 @@
 ```sh
 todo list --json
 todo list --priority P1,P2 --json
+todo ready --json
+todo tree
+todo tree ABC-2 --json
 todo show ABC-1 --json
 todo add --json - < ticket.json
 todo edit ABC-1 --json - < changes.json
+todo block ABC-2 ABC-1
+todo block ABC-2 'owner: approve the storage budget'
+todo unblock ABC-2 ABC-1
 todo close ABC-1
 todo check --json
 todo fmt --check
 todo fmt
 ```
 
-List returns compact records; show returns all fields, preceded by `repository_root`, the absolute owning Git checkout root. Outside Git, this is the backlog's directory. Both plain show and `show --json` emit valid JSON, and ticket paths remain relative to that root. Add accepts a JSON object with `priority`, `title`, `area`, `where`, `problem`, `recommendation`, `fix_with`, and `effort`, plus optional `design`. Values are nonempty single-line strings; priority is P1–P4 and effort is S, M, or L. Area is free text. Edit accepts a subset of these fields; `"design": null` removes the optional design. Add and edit print the resulting record as JSON. Check reports malformed records, naming the ticket, file line, and field for an unknown field, a field that does not start its own line, or a field outside the field block; duplicate IDs, a non-monotonic Next value, and priority/ID ordering. Invalid input exits nonzero without writing.
+List returns compact records; show returns all fields, preceded by `repository_root`, the absolute owning Git checkout root. Outside Git, this is the backlog's directory. Both plain show and `show --json` emit valid JSON, and ticket paths remain relative to that root. Add accepts a JSON object with `priority`, `title`, `area`, `where`, `problem`, `recommendation`, `fix_with`, and `effort`, plus optional `design`. Values are nonempty single-line strings; priority is P1–P4 and effort is S, M, or L. Area is free text. Edit accepts a subset of these fields; `"design": null` removes the optional design. Add and edit print the resulting record as JSON; edit rejects `blocked_by`, which block and unblock own. Check reports malformed records, naming the ticket, file line, and field for an unknown field, a field that does not start its own line, or a field outside the field block; duplicate IDs, a non-monotonic Next value, and priority/ID ordering. Invalid input exits nonzero without writing.
+
+## Blockers
+
+A ticket may end its field block with `- **Blocked by:** ABC-1, laputa-systems/xsh:XSH-4, xsh#66, owner: approve the storage budget`. Blockers are separated by a comma and a space, and each is one of:
+
+- `ID`, a ticket in this backlog;
+- `OWNER/REPO:ID`, a ticket in another repository's backlog;
+- `[OWNER/]REPO#N`, a GitHub issue or pull request;
+- `owner: TEXT`, `hardware: TEXT` or `external: TEXT`, a condition no backlog tracks, such as an owner decision. TEXT contains no comma.
+
+The field is optional. A backlog without it lists, shows, checks, formats and changes exactly as before. Show prints the field as a `blocked_by` list. `todo block ID BLOCKER` appends a blocker and `todo unblock ID BLOCKER` removes one; both print the record, and unblock drops the field with its last blocker. Block refuses a blocker that would form a cycle, a ticket that is closed or never existed, and an ID with another backlog's prefix; a blocker already listed changes nothing. Unblock fails when the ticket does not list the blocker.
+
+An `OWNER/REPO:ID` blocker resolves through a checkout at `~/repos/OWNER/REPO`, or at `~/repos/REPO` for personal repositories, whose `origin` remote names OWNER/REPO; `REPOMOD_ROOT` replaces `~/repos`. The ticket is read from that checkout's root `TODO*.md` backlog with the ID's prefix, as it stands on disk. Without such a checkout the blocker is unresolved. Issues are always unresolved, because the tool does not use the network. Each blocker has one status:
+
+| Status | Meaning |
+| --- | --- |
+| `open` | a ticket still in its backlog, or a condition |
+| `closed` | an ID below its backlog's `Next` that is no longer listed |
+| `unknown` | any other ID: one at or above `Next`, or one with another prefix |
+| `unresolved` | an issue, or a ticket in a repository with no matching checkout or backlog |
+
+`todo ready` prints the `list` record shape for tickets whose blockers are all closed. Open, unknown and unresolved blockers all block, so a ticket waiting on a condition stays off the list until someone unblocks it.
+
+`todo tree ID` prints ID and, indented two spaces per level, what blocks it. Without ID it prints a tree for each ticket that has blockers and blocks no other ticket in this backlog, then for any ticket only reachable through a cycle. Open tickets read `ID · priority · title` and conditions read as written. Other blockers carry `(closed)`, `(unknown)` or `(unresolved)`. A ticket whose blockers were already printed carries `(see above)`, and a ticket that closes a cycle carries `(cycle)`. A backlog without blockers prints nothing. `todo tree --json` prints `{"roots": [...]}`; each node has `ref`, `kind` (`ticket`, `issue`, `owner`, `hardware` or `external`) and `status`, plus `priority` and `title` for an open ticket, `blocked_by` with its child nodes, and `repeated` or `cycle` set to true in place of children.
+
+Closing a ticket also removes it from the Blocked by fields of this backlog. When any ticket listed it, close prints `{"closed": ID, "unblocked": [...]}`, naming the tickets whose blockers are now all closed; otherwise it prints nothing. Other repositories keep their references, which their own `todo check` reports as closed.
+
+Check also fails on a malformed Blocked by field, a closed or unknown blocker, and a cycle through this backlog, including one that passes through another repository's backlog. It reads other checkouts only for `OWNER/REPO:ID` blockers.
 
 Changes use a lock covering the read–modify–write transaction and an atomic replacement in the backlog directory. Git checkouts keep the lock in their worktree-specific Git directory; other directories use `.todo.lock`. The lock serializes cooperating processes in one checkout, not different worktrees. A single integrator owns cross-worktree changes. The tool preserves text outside ticket fields and retains unchanged ticket text; every write collapses runs of blank lines to one, and formatting orders tickets by priority and ID. It does not commit changes or determine whether work is complete.
