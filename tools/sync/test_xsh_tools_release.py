@@ -583,7 +583,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
     def test_cargo_llvm_cov_matches_python(self):
         digests = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "installer.py").read_text())
         mirrored = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "sync_release_tools.xsh").read_text())
-        self.assertEqual(len(mirrored), 4)
+        self.assertEqual(sorted(triple for triple, _ in mirrored), ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"])
         self.assertEqual(mirrored, [pair for pair in digests if pair in mirrored])
         for platform in ("darwin", "linux"):
             with self.subTest(platform=platform):
