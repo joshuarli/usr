@@ -110,6 +110,7 @@ BENCH = Area("`make bench` workloads (`tools/bench`)", "run `make bench` for a t
 EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `experiment run --hypothesis TEXT`")
 CI_CAMPAIGN = Area("`ci-campaign` GitHub Actions evidence and experiment records")
 SESSION = Area("`tools/session` session inspector")
+TODO = Area("`todo` backlog tool (`tools/todo`)")
 STANDARDS = Area("coding standards or the `standards` selector")
 WORKFLOW_SCRIPTS = Area("`actions/github-script` modules (`.github/scripts`)")
 USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
@@ -330,6 +331,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("code-mode-matrix", (CODE_MODE,), py("tools/code-mode/test_matrix.py"), ("tools/code-mode/",), tmpdir=True),
     Check("code-mode-tools", (CODE_MODE,), py("tools/code-mode/test_tools.py"),
           ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
+    Check("todo", (TODO,), py("tools/todo/tests/test_todo.py"), ("tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
     Check("experiment", (EXPERIMENT,), py("tools/experiment/tests/test_experiment.py"),
           ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment"), tmpdir=True),
