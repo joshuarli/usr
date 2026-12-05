@@ -1,6 +1,7 @@
 ##! Reconcile sync's tool inventory as a dependency graph without starting the Python executor.
 
 use check_graph
+use sync_archive_tools
 use sync_bundles
 use sync_fetch
 use sync_inventory
@@ -66,6 +67,8 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_release_tools.install(site, tool)
   } else if tool in sync_node.TOOLS {
     sync_node.install(site, root, tool)
+  } else if sync_archive_tools.supported(site.platform, tool) {
+    sync_archive_tools.install(site, tool)
   } else {
     sync_locked.install(site, tool, fetch_release)
   }
@@ -131,7 +134,8 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   }
   let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
   for name in graph.order {
-    if !name.starts_with("tool:") or !(name[5..] in sync_locked.TOOLS + sync_bundles.TOOLS + sync_node.TOOLS + ["usr-hook"] or sync_release_tools.supported(platform, name[5..])) {
+    if !name.starts_with("tool:") or !(name[5..] in sync_locked.TOOLS + sync_bundles.TOOLS + sync_node.TOOLS + ["usr-hook"] or sync_release_tools.supported(platform, name[5..])
+                                                       or sync_archive_tools.supported(platform, name[5..])) {
       return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
     }
   }
