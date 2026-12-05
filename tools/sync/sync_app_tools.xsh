@@ -30,12 +30,8 @@ type Release = {tag: Str, expected: Str}
 type Merged = {found: List[sync_json_text.Token], changed: Bool}
 type Plan = {tag: Str, expected: Str, asset: Str, arch: Str, root: Path, releases: Path, release_dir: Path, current: Path, record: Str}
 
-## Whether this module installs a tool here; Ghostty Custom writes an applications directory, so it installs only into a redirected
-## `GHOSTTY_APPLICATIONS_DIR` (and on Linux, where it refuses without writing anything).
-export proc supported(platform: Str, tool: Str) -> Bool {
-  if tool in GHOSTTY_NAMES {
-    return platform == "linux" or (env.get_or("GHOSTTY_APPLICATIONS_DIR", "") ?? "") != ""
-  }
+## Whether this module installs a tool; Ghostty Custom writes `GHOSTTY_APPLICATIONS_DIR` or `/Applications`, as Python does.
+export pure supported(_platform: Str, tool: Str) -> Bool {
   tool in TOOLS
 }
 

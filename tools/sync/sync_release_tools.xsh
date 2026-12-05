@@ -22,10 +22,14 @@ export error ReleaseError = Command | Missing
 export const TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "rage", "stuff", "ish", "gh", "syncthing", "slsk", "bylaws", "shuck",
                       "cargo-mutants", "img", "lz", "cargo-llvm-cov", "zzz"]
 
-## Whether this module installs a tool on a platform; mactop and view also write /Applications on darwin, so only Linux installs them here.
-export pure supported(platform: Str, tool: Str) -> Bool {
-  tool in TOOLS or (tool in APP_TOOLS and platform == "linux")
+## Whether this module installs a tool on a platform; `mactop` and `view` also install an application on darwin.
+export pure supported(_platform: Str, tool: Str) -> Bool {
+  tool in TOOLS or tool in APP_TOOLS
 }
+
+const PLIST_HEAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n"
+const MACTOP_INFO = PLIST_HEAD + "\t<key>CFBundleName</key><string>mactop</string>\n\t<key>CFBundleDisplayName</key><string>mactop</string>\n\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n\t<key>CFBundleExecutable</key><string>mactop</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSUIElement</key><true/>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n</dict>\n</plist>\n"
+const VIEW_INFO = PLIST_HEAD + "\t<key>CFBundleName</key><string>View</string>\n\t<key>CFBundleDisplayName</key><string>View</string>\n\t<key>CFBundleIdentifier</key><string>com.view</string>\n\t<key>CFBundleExecutable</key><string>view</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSMinimumSystemVersion</key><string>27.0</string>\n\t<key>NSPrincipalClass</key><string>NSApplication</string>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSQuitAlwaysKeepsWindows</key><false/>\n\t<key>NSSupportsAutomaticTermination</key><false/>\n\t<key>NSSupportsSuddenTermination</key><false/>\n</dict>\n</plist>\n"
 
 pure arch_of(site: sync_locked.Site) -> Str {
   site.triple.split("-")[0]
@@ -252,6 +256,77 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
   Ok(sync_locked.Effect(claims: effect.claims.push(sync_locked.owned("F", keygen)), removed: [], changed: true))
 }
 
+proc applications() -> Result[Path, Error] {
+  let configured = env.get_or("SYNC_APPLICATIONS_DIR", "")?
+  Ok(Path(if configured == "" { "/Applications" } else { configured }))
+}
+
+pure app_name(tool: Str) -> Str {
+  if tool == "mactop" { "mactop.app" } else { "View.app" }
+}
+
+proc is_real_dir(location: Path) -> Bool {
+  match fs.stat(location, follow_symlinks: false) {
+    Ok(stat) => stat.kind == "dir"
+    Err(_) => false
+  }
+}
+
+pure mactop_agent(site: sync_locked.Site) -> Str {
+  let program = fp"{site.dest}/mactop"
+  f"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n  <key>ProgramArguments</key><array>\n    <string>{program}</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
+}
+
+proc load_agent(site: sync_locked.Site) -> Result[List[sync_ownership.Owned], Error] {
+  let agent = fp"{site.home}/Library/LaunchAgents/com.mactop.plist"
+  var claims = sync_locked.missing_dirs(agent.parent())
+  agent.parent().mkdir(parents: true)?
+  agent.write(mactop_agent(site))?
+  agent.chmod(438 - fs.umask()?.bit_and(438))?
+  claims = claims.push(sync_locked.owned("F", agent))
+  let domain = f"gui/{unix.id()?.uid}"
+  command(site, ["launchctl", "bootout", domain, agent.display()], false)?
+  command(site, ["launchctl", "bootstrap", domain, agent.display()], true)?
+  command(site, ["launchctl", "kickstart", "-k", f"{domain}/com.mactop"], true)?
+  sync_locked.ok(site, f"Loaded {agent}")
+  Ok(claims)
+}
+
+proc install_app(site: sync_locked.Site, tool: Str) -> Result[List[sync_ownership.Owned], Error] {
+  let apps = applications()?
+  let app = fp"{apps}/{app_name(tool)}"
+  sync_locked.fetching(site, f"Installing {app} ...")
+  let holder = fs.tempdir_in(apps)?
+  let reserved = holder.host_path()?
+  let staged = fp"{apps}/.{tool}.{reserved.basename().replace(".tmp", with: "")}"
+  reserved.rename(to: staged, overwrite: false)?
+  fp"{staged}/Contents".mkdir()?
+  fp"{staged}/Contents/MacOS".mkdir()?
+  let source = fp"{site.dest}/{tool}"
+  let permissions = fs.stat(source, follow_symlinks: true)?.mode.bit_and(4095)
+  let executable = fp"{staged}/Contents/MacOS/{tool}"
+  let _ = fs.copy_file(source, executable, reflink: "never", mode: permissions, overwrite: true)?
+  executable.chmod(permissions)?
+  let info = fp"{staged}/Contents/Info.plist"
+  info.write(if tool == "mactop" { MACTOP_INFO } else { VIEW_INFO })?
+  command(site, ["codesign", "--force", "--sign", "-", staged.display()], true)?
+  command(site, ["xattr", "-dr", "com.apple.quarantine", staged.display()], false)?
+  if is_real_dir(app) { app.remove(missing_ok: true)? }
+  staged.rename(to: app, overwrite: false)?
+  sync_locked.ok(site, f"Installed {app}")
+  var claims = [sync_locked.owned("D", app)]
+  if tool == "mactop" { claims = claims + load_agent(site)? }
+  Ok(claims)
+}
+
+proc install_with_app(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Effect, Error] {
+  let effect = install_release(site, tool)?
+  return Ok(effect) when site.platform != "darwin" or fs.stat(fp"{site.dest}/{tool}", follow_symlinks: true) is Err(_)
+  return Ok(effect) when !effect.changed and sync_locked.followed_dir(fp"{applications()?}/{app_name(tool)}")
+  let claims = install_app(site, tool)?
+  Ok(sync_locked.Effect(claims: effect.claims + claims, removed: effect.removed, changed: effect.changed))
+}
+
 proc install_sha_prerelease(site: sync_locked.Site, tool: Str, repo: Str, install_name: Str,
                             platforms: List[List[Str]]) -> Result[sync_locked.Effect, Error] {
   let arch = arch_of(site)
@@ -365,7 +440,7 @@ export proc install(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Eff
     "zzz" => install_zzz(site)
     else => {
       return Err(sync_locked.skip(site, tool, "not a release tool")) when !supported(site.platform, tool)
-      install_release(site, tool)
+      if tool in APP_TOOLS { install_with_app(site, tool) } else { install_release(site, tool) }
     }
   }
 }

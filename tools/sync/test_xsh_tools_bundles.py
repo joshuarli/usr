@@ -1003,6 +1003,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
     def test_uv_codesign_failure_matches_python(self):
         if "darwin" not in self.triple:
             self.skipTest("only macOS signs installed binaries")
+        self._script("bin/codesign", "#!/bin/sh\nexit 1\n")
         asset = f"uv-{self.uv_target()}"
         self.uv([entry(f"{asset}/uv", BAD_MACHO, 0o755), entry(f"{asset}/uvx", UV, 0o755)])
         outcome = self.single("uv", 1)

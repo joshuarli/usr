@@ -45,7 +45,7 @@ macOS memory inspection treats Watchman as optional. Linux sandbox prerequisites
 
 `sh sync` also runs host setup: macOS installs Homebrew packages, while Alpine Linux installs the sync prerequisites and configures Unbound and DNS. These steps can use `sudo`. Other Linux distributions skip Unbound setup. Touch ID, pointing `/bin/sh` at dash (`setup-macos posix-sh`, which `sync doctor` checks), macOS DNS, and Tailscale SSH setup are manual; the packages step installs Homebrew's `tailscale`, the only macOS variant that serves Tailscale SSH. See [`setup-macos`](../host/macos/setup-macos) and [macOS preferences](macos-preferences.md).
 
-On macOS, `sh sync tools ghostty` or `sh sync tools ghostty-custom` installs the latest `release-*` prerelease from `joshuarli/ghostty`. It verifies `SHA256SUMS`, installs `Ghostty Custom.app` with a `~/.local/bin/ghostty-custom` symlink, and records the release asset identity. Set `GHOSTTY_APPLICATIONS_DIR="$HOME/Applications"` if `/Applications` is not writable. It will not overwrite an existing unmanaged app or launcher; `sh sync uninstall` removes a sync-managed installation.
+On macOS, `sh sync tools ghostty` or `sh sync tools ghostty-custom` installs the latest `release-*` prerelease from `joshuarli/ghostty`. It verifies `SHA256SUMS`, installs `Ghostty Custom.app` with a `~/.local/bin/ghostty-custom` symlink, and records the release asset identity. Set `GHOSTTY_APPLICATIONS_DIR="$HOME/Applications"` if `/Applications` is not writable. On macOS `mactop` and `view` also install `/Applications/mactop.app` and `/Applications/View.app` (and `mactop` a `~/Library/LaunchAgents/com.mactop.plist` agent loaded with `launchctl`); `SYNC_APPLICATIONS_DIR` redirects those two apps the way `GHOSTTY_APPLICATIONS_DIR` redirects Ghostty Custom, which the offline tests rely on. It will not overwrite an existing unmanaged app or launcher; `sh sync uninstall` removes a sync-managed installation.
 
 **Ghostty shader reload:** After `git pull`, run `sh sync links` to link any new shader file. Ghostty only rebuilds a shader on config reload when the configured shader path changes; editing GLSL at the same path alone may leave an existing terminal using cached code. Open a new Ghostty window or fully quit and relaunch for source-only changes.
 
@@ -222,8 +222,11 @@ retires the pinned `usr-hook` release with the same staging checks
 (`fastermod`, `tm`, `ish`, `stuff`, `e`, `fz`, `srv`, `rage`, `vault`,
 `syncthing`, `shuck`, `gh`, `img`, `lz`, `cargo-mutants`, `cargo-llvm-cov`
 and `zzz`) from their GitHub feeds and SHA256SUMS (`sync_release_tools.xsh`);
-`mactop` and `view` install there only on Linux, because their macOS app step
-writes `/Applications`. `zig`, `node-build` and `uv` install from their
+`mactop` and `view` install there too; on macOS they also stage, sign
+(`codesign`), de-quarantine (`xattr`) and replace the app under
+`SYNC_APPLICATIONS_DIR` (default `/Applications`), and `mactop` writes and
+loads its LaunchAgent with `launchctl`, all with Python's bytes, output and
+ownership claims. `zig`, `node-build` and `uv` install from their
 verified release manifests and checksums (`sync_bundles.xsh`). `nodejs`, `pnpm`, `cmd`, `cf`,
 `agent-browser` and `dsh` install through the npm-tool path (`sync_node.xsh`);
 requests to `api.github.com` carry `GITHUB_TOKEN` or `GH_TOKEN` as Python's do.
@@ -246,10 +249,8 @@ with Python's legacy-launcher, ownership and refusal rules
 `sync_app_tools.xsh`: the first two run the pinned mirror installers with
 `bash`, `fx` also merges `fx-settings.json` into `~/.fx/settings.json`, and
 `agent-desktop` needs macOS 27 or newer on arm64 (read with `sw_vers`).
-`ghostty-custom` writes an applications directory, so the XSH executor accepts
-it only on Linux, where it refuses like Python, or when
-`GHOSTTY_APPLICATIONS_DIR` redirects that directory; otherwise it exits 2
-instead of writing `/Applications`. `pi` installs, keeps or refuses the pinned Pi
+`ghostty-custom` installs into `GHOSTTY_APPLICATIONS_DIR` or, as Python does,
+`/Applications`; every test redirects it. `pi` installs, keeps or refuses the pinned Pi
 release (`sync_pi.xsh`): it checks the pin, the provenance and `SHA256SUMS`,
 extracts only a layout-checked closure, and writes the receipt, the launcher
 and the generation selection with Python's bytes. Python's `EOFError` on a

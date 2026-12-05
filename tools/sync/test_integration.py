@@ -463,6 +463,9 @@ class XshToolsFixture(SyncFixture):
         unserved.write_text("{}")
         self.env.update(USR_BUILDLIB_LOCK=str(self.lock), SYNC_JOBS="4", PYTHONPATH=offline,
                         SYNC_XSH_OFFLINE_URLS=str(unserved))
+        for name in ("launchctl", "codesign", "xattr"):
+            self._script(f"bin/{name}", "#!/bin/sh\nexit 0\n")
+        self.env.update(SYNC_APPLICATIONS_DIR=str(self.root / "home/Applications"), GHOSTTY_APPLICATIONS_DIR=str(self.root / "home/Applications"))
         self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
         self.seed()
 
@@ -706,11 +709,14 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: disabled in harnesses.json: codex")
         self.assertIn("does not support tool:unported-example", self.sync_with("xsh", "tools", "unported-example", status=2).stderr)
-        if sys.platform == "darwin":
-            (self.root / "host/alpine").mkdir(parents=True)
-            (self.root / "host/alpine/tools-server.txt").write_text("fd\nmactop\n")
-            self.assertIn("does not support tool:mactop", self.sync_with("xsh", "tools", status=2).stderr)
         self.assertFalse((self.root / "home/.local/bin").exists())
+
+    @unittest.skipUnless(sys.platform == "darwin", "mactop installs its app only on macOS")
+    def test_bare_tools_attempts_the_macos_app_tools(self):
+        (self.root / "host/alpine").mkdir(parents=True)
+        (self.root / "host/alpine/tools-server.txt").write_text("fd\nmactop\n")
+        self.assertEqual(sorted(task["name"] for task in self.report("xsh", status=1)), ["tool:fd", "tool:mactop"])
+        self.assertFalse((self.root / "home/Applications").exists())
 
 
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
@@ -837,10 +843,16 @@ class XshHomeIntegrationTests(XshHomeFixture):
         details = {task["name"]: task["detail"] for task in json.loads(xsh.stdout.splitlines()[-1])["tasks"]}
         self.assertEqual((details["claude-mcp"], details["pi-mcp"]), ("bridge absent (disabled)", "bridge absent (disabled)"))
 
-    def test_desktop_apply_still_refuses_unported_tools_without_python(self):
+    @unittest.skipUnless(sys.platform == "darwin", "the desktop profile installs the macOS app tools on macOS")
+    def test_desktop_apply_attempts_every_default_tool_on_macos(self):
         self.desktop()
-        self.assertIn("does not support apply with tool:", self.sync_with("xsh", "apply", status=2).stderr)
-        self.assertEqual(self.home_files(), {})
+        result = self.sync_with("xsh", "apply", status=1)
+        self.assertNotIn("does not support", result.stderr)
+        tasks = {line.split()[1]: line.split(None, 2)[2] for line in result.stdout.splitlines() if line.startswith(("  failed ", "  applied ", "  blocked "))}
+        for tool in ("mactop", "view", "ghostty-custom"):
+            self.assertEqual(tasks[f"tool:{tool}"], f"RuntimeError: install {tool} skipped: " + ("no prerelease found" if tool == "ghostty-custom" else "no release found"))
+        self.assertFalse((self.root / "home/Applications").exists())
+        self.assertFalse((self.root / "home/Library/LaunchAgents/com.mactop.plist").exists())
 
 if __name__ == "__main__":
     unittest.main()

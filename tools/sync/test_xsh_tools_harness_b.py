@@ -630,13 +630,18 @@ fi
         self.use("darwin")
         for value in (None, ""):
             self.reset_home()
-            if value is None:
-                self.xsh_env.pop("GHOSTTY_APPLICATIONS_DIR")
-            else:
-                self.xsh_env["GHOSTTY_APPLICATIONS_DIR"] = value
-            refused = self.sync_with("xsh", "tools", "ghostty", status=2)
-            self.assertIn("does not support tool:ghostty", refused.stderr)
-            self.assertFalse((self.root / "home/.local/bin").exists())
+            for env in (self.env, self.xsh_env):
+                if value is None:
+                    env.pop("GHOSTTY_APPLICATIONS_DIR")
+                else:
+                    env["GHOSTTY_APPLICATIONS_DIR"] = value
+            self.fixtures.clear()
+            self.publish()
+            python = self.sync_with("python", "tools", "ghostty", status=1)
+            xsh = self.sync_with("xsh", "tools", "ghostty", status=1)
+            self.assertIn("Skipping ghostty-custom: no prerelease found", python.stderr)
+            self.assertIn("Skipping ghostty-custom: no prerelease found", xsh.stderr)
+            self.assertNotIn("does not support", xsh.stderr)
             self.assertFalse((self.root / "home/.local/state/sync/dl-owned").exists())
 
     def desktop_payload(self, version: str = "1.3.1", *, bad_skill: bool = False, target: str = "aarch64", system: str = "macos", skill: str = "",

@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import tarfile
 import unittest
@@ -238,7 +239,8 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         return name
 
     def normalize(self, text: str) -> str:
-        return re.sub(r"(\.local/bin/)\.([\w-]+)\.\w{6,}(?:\.tmp)?", r"\1.\2.<stage>", text)
+        text = re.sub(r"(\.local/bin/)\.([\w-]+)\.\w{6,}(?:\.tmp)?", r"\1.\2.<stage>", text)
+        return re.sub(r"(Applications/\.(?:mactop|view))\.\w{6,}", r"\1.<stage>", text)
 
     def snapshot(self) -> dict[str, tuple[Any, ...]]:
         home = self.root / "home"
@@ -248,7 +250,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
             if path.is_symlink():
                 found[relative] = ("link", os.readlink(path))
             elif path.is_dir():
-                found[relative] = ("dir",)
+                found[relative] = ("dir", path.stat().st_mode & 0o777) if relative.startswith(("Applications", "Library")) else ("dir",)
             elif path.name == "dl-owned.lock":
                 found[relative] = ("lock",)
             elif path.name == "dl-owned" or path.name.endswith(".verified.json"):
@@ -608,19 +610,133 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         absent = self.compare(["cargo-llvm-cov"], [(lambda: None, 1)])
         self.expect_failure(absent[0], f"{asset} download failed")
 
-    def test_mactop_and_view_install_on_linux_and_stay_refused_on_darwin(self):
+    def test_mactop_and_view_install_without_an_app_on_linux(self):
         self.use("linux")
         steps = self.compare(["mactop", "view"], [(lambda: [self.release("mactop"), self.release("view")], 0)] * 2)
         self.assertEqual(self.states(steps[0]), ["applied"] * 2)
         self.assertIn(f"↓ Downloading mactop-{self.target('mactop')}.tar.xz ...", steps[0]["stdout"])
         self.assertIn("gnu", self.target("view"))
-        self.use("darwin")
-        self.reset_home()
-        for tool in ("mactop", "view"):
-            refused = self.sync_with("xsh", "tools", tool, status=2)
-            self.assertIn(f"does not support tool:{tool}", refused.stderr)
-        self.assertFalse((self.root / "home/.local/bin").exists())
+        self.assertEqual([name for name in steps[0]["home"] if name.startswith(("Applications", "Library"))], [])
+        self.assertEqual(steps[0]["commands"], [])
 
+    def app_stubs(self):
+        """Log `codesign`, `xattr` and `launchctl`; the app's `codesign` (`--force`) and `launchctl bootstrap` fail on request."""
+        self.app_signing = self.root / "app-signing-status"
+        self.bootstrap = self.root / "bootstrap-status"
+        self._script("bin/codesign", f"#!/bin/sh\nprintf 'codesign %s\\n' \"$*\" >> '{self.commands}'\n"
+                                     f"if [ \"$1\" = --force ]; then\n  (cd \"$4\" && find . -type f | sort | xargs cksum) >> '{self.commands}'\n"
+                                     f"  [ ! -f '{self.app_signing}' ] || exit \"$(cat '{self.app_signing}')\"\nfi\n")
+        self._script("bin/launchctl", f"#!/bin/sh\nprintf 'launchctl %s\\n' \"$*\" >> '{self.commands}'\n"
+                                      f"[ \"$1\" != bootstrap ] || [ ! -f '{self.bootstrap}' ] || exit \"$(cat '{self.bootstrap}')\"\n")
+
+    def serve_apps(self, *versions: tuple[str, str, str]):
+        """Return a step that creates the applications directory and serves each (tool, tag, etag) release."""
+        def prepare():
+            (self.root / "home/Applications").mkdir(parents=True, exist_ok=True)
+            for tool, tag, etag in versions:
+                self.release(tool, tag=tag, etag=etag)
+            self.app_signing.unlink(missing_ok=True)
+            self.bootstrap.unlink(missing_ok=True)
+        return prepare
+
+    def test_mactop_and_view_install_their_apps_like_python(self):
+        self.app_stubs()
+        apps = self.root / "home/Applications"
+        agent = self.root / "home/Library/LaunchAgents/com.mactop.plist"
+        uid = os.getuid()
+        umask = os.umask(0)
+        os.umask(umask)
+
+        def lose_apps():
+            shutil.rmtree(apps / "mactop.app")
+            shutil.rmtree(apps / "View.app")
+
+        def stale():
+            (apps / "mactop.app/Contents/stale").write_text("stale")
+            (apps / "View.app/Contents/stale").write_text("stale")
+            agent.write_text("stale agent")
+            self.release("mactop", tag="v2", etag='"two"', tags=[("v2", "2026-02-01T00:00:00Z"), ("v1", "2026-01-02T00:00:00Z")])
+            self.release("view", tag="v2", etag='"two"', tags=[("v2", "2026-02-01T00:00:00Z"), ("v1", "2026-01-02T00:00:00Z")])
+
+        def lose_one():
+            shutil.rmtree(apps / "View.app")
+
+        steps = self.compare(["mactop", "view"], [(self.serve_apps(("mactop", "v1", '"one"'), ("view", "v1", '"one"')), 0), (lambda: None, 0),
+                                                   (lose_apps, 0), (stale, 0), (lose_one, 0)])
+        fresh, repeat, reinstalled, replaced, partial = steps
+        self.assertEqual(self.states(fresh), ["applied"] * 2)
+        home = fresh["home"]
+        self.assertEqual(home["Applications/mactop.app/Contents/MacOS/mactop"][1], 0o711)
+        self.assertEqual(home["Applications/mactop.app/Contents/Info.plist"][1], 0o666 & ~umask)
+        self.assertEqual(home["Applications/mactop.app"], ("dir", 0o700))
+        self.assertEqual(home["Applications/mactop.app/Contents"], ("dir", 0o777 & ~umask))
+        self.assertEqual(home["Library/LaunchAgents"], ("dir", 0o777 & ~umask))
+        self.assertEqual(home["Library/LaunchAgents/com.mactop.plist"][0], "file")
+        self.assertEqual([name for name in home if name.startswith("Applications/.")], [])
+        claims = home[".local/state/sync/dl-owned"][2]
+        for kind, path in (("D", apps / "mactop.app"), ("D", apps / "View.app"), ("F", agent), ("E", agent.parent), ("E", agent.parent.parent)):
+            self.assertIn(f"{kind}\t{path}", claims)
+        commands = fresh["commands"]
+        domain = f"gui/{uid}"
+        for expected in (f"launchctl bootout {domain} {agent}", f"launchctl bootstrap {domain} {agent}", f"launchctl kickstart -k {domain}/com.mactop"):
+            self.assertEqual(commands.count(expected), 1)
+        self.assertEqual(commands.count(f"codesign --force --sign - {apps}/.mactop.<stage>"), 1)
+        self.assertEqual(commands.count(f"xattr -dr com.apple.quarantine {apps}/.view.<stage>"), 1)
+        self.assertEqual([line for line in commands if "launchctl" in line],
+                         [f"launchctl bootout {domain} {agent}", f"launchctl bootstrap {domain} {agent}", f"launchctl kickstart -k {domain}/com.mactop"])
+        self.assertIn(f"↓ Installing {apps}/mactop.app ...", fresh["stdout"])
+        self.assertIn(f"✓ Installed {apps}/View.app", fresh["stdout"])
+        self.assertIn(f"✓ Loaded {agent}", fresh["stdout"])
+
+        self.assertEqual(repeat["commands"], [])
+        self.assertNotIn("Installing", "\n".join(repeat["stdout"]))
+        self.assertEqual(repeat["home"], fresh["home"])
+
+        self.assertEqual(reinstalled["home"][".local/state/sync/dl-owned"], fresh["home"][".local/state/sync/dl-owned"])
+        self.assertIn(f"↓ Installing {apps}/mactop.app ...", reinstalled["stdout"])
+        self.assertIn("· mactop is current (v1)", reinstalled["stdout"])
+        self.assertEqual(len([line for line in reinstalled["commands"] if line.startswith("launchctl")]), 3)
+        self.assertEqual(reinstalled["home"]["Applications/mactop.app/Contents/MacOS/mactop"], fresh["home"]["Applications/mactop.app/Contents/MacOS/mactop"])
+
+        self.assertNotIn("Applications/mactop.app/Contents/stale", replaced["home"])
+        self.assertNotIn("Applications/View.app/Contents/stale", replaced["home"])
+        self.assertNotEqual(replaced["home"]["Library/LaunchAgents/com.mactop.plist"][2], hashlib.sha256(b"stale agent").hexdigest())
+        self.assertEqual(replaced["home"]["Library/LaunchAgents/com.mactop.plist"], fresh["home"]["Library/LaunchAgents/com.mactop.plist"])
+
+        self.assertEqual([line for line in partial["commands"] if line.startswith(("launchctl", "codesign --force"))], [f"codesign --force --sign - {apps}/.view.<stage>"])
+        self.assertEqual(agent.read_text(), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n"
+                         "  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n"
+                         f"  <key>ProgramArguments</key><array>\n    <string>{self.root}/home/.local/bin/mactop</string>\n  </array>\n"
+                         "  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n")
+
+    def test_mactop_app_failures_match_python(self):
+        self.app_stubs()
+        apps = self.root / "home/Applications"
+        for name, flag, failure, retried in (("codesign", "app_signing", "InstallError: command failed (7): codesign --force --sign - ", 1),
+                                             ("bootstrap", "bootstrap", "InstallError: command failed (5): launchctl bootstrap ", 0)):
+            with self.subTest(failure=name):
+                def broken(flag=flag, code="7" if name == "codesign" else "5"):
+                    self.serve_apps(("mactop", "v1", '"one"'))()
+                    getattr(self, flag).write_text(code)
+
+                def fixed(flag=flag):
+                    getattr(self, flag).unlink()
+
+                steps = self.compare(["mactop"], [(broken, 1), (lambda: None, retried), (fixed, 0), (lambda: None, 0)])
+                self.expect_failure(steps[0], failure)
+                self.assertIn(f"↓ Installing {apps}/mactop.app ...", steps[0]["stdout"])
+                self.assertTrue((self.root / "home/.local/bin/mactop").exists())
+                self.assertNotIn(".local/state/sync/dl-owned", steps[0]["home"])
+                if name == "codesign":
+                    self.assertEqual(sorted(entry for entry in steps[0]["home"] if entry.startswith("Applications/")),
+                                     ["Applications/.mactop.<stage>", "Applications/.mactop.<stage>/Contents", "Applications/.mactop.<stage>/Contents/Info.plist",
+                                      "Applications/.mactop.<stage>/Contents/MacOS", "Applications/.mactop.<stage>/Contents/MacOS/mactop"])
+                    self.assertNotIn("Library/LaunchAgents/com.mactop.plist", steps[0]["home"])
+                else:
+                    self.assertIn("Library/LaunchAgents/com.mactop.plist", steps[0]["home"])
+                    self.assertEqual(steps[0]["home"]["Applications/mactop.app"], ("dir", 0o700))
+                self.assertIn("Applications/mactop.app/Contents/Info.plist", steps[2]["home"])
+                self.assertNotIn(".local/state/sync/dl-owned", steps[3]["home"])
 
 def load_tests(loader, standard_tests, pattern):
     """Run only this module's tests, not the inherited integration tests."""

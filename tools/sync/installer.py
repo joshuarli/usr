@@ -272,6 +272,7 @@ class Installer:
         self.agent_browser_root = self.data_home / "agent-browser"  # legacy npm prefix
         self.agent_browser_native_root = self.data_home / "agent-browser-native"
         self.agent_desktop_root = self.data_home / "agent-desktop-native"
+        self.apps = Path(self.env.get("SYNC_APPLICATIONS_DIR") or "/Applications")
         self.ghostty_apps = Path(self.env.get("GHOSTTY_APPLICATIONS_DIR") or "/Applications")
         self.ghostty_app = self.ghostty_apps / "Ghostty Custom.app"
         self.ghostty_exec = self.ghostty_app / "Contents/MacOS/ghostty"
@@ -4001,7 +4002,7 @@ class Installer:
         self.ok(f"Installed {self.ghostty_app} ({tag})")
 
     def install_mactop_app(self) -> None:
-        app = Path("/Applications/mactop.app")
+        app = self.apps / "mactop.app"
         self.fetch_msg(f"Installing {app} ...")
         staged = self.stage_dir(app.parent, ".mactop.")
         (staged / "Contents/MacOS").mkdir(parents=True)
@@ -4047,7 +4048,7 @@ class Installer:
         self.ok(f"Loaded {agent}")
 
     def install_view_app(self) -> None:
-        app = Path("/Applications/View.app")
+        app = self.apps / "View.app"
         self.fetch_msg(f"Installing {app} ...")
         staged = self.stage_dir(app.parent, ".view.")
         (staged / "Contents/MacOS").mkdir(parents=True)
@@ -4109,10 +4110,10 @@ class Installer:
         else:
             self.install_release(tool)
             if tool == "mactop" and self.os_name == "darwin" and (self.dest / "mactop").exists() \
-                    and (self.changed or not Path("/Applications/mactop.app").is_dir()):
+                    and (self.changed or not (self.apps / "mactop.app").is_dir()):
                 self.install_mactop_app()
             if tool == "view" and self.os_name == "darwin" and (self.dest / "view").exists() \
-                    and (self.changed or not Path("/Applications/View.app").is_dir()):
+                    and (self.changed or not (self.apps / "View.app").is_dir()):
                 self.install_view_app()
 
     def record_managed_binary(self, prog: str) -> None:
@@ -4251,8 +4252,8 @@ class Installer:
             if (self.dest / "ghostty-custom").is_symlink() and os.readlink(self.dest / "ghostty-custom") == str(self.ghostty_exec):
                 self.own_file(self.dest / "ghostty-custom")
         if (self.state / "mactop").is_file() and (self.state / "mactop").stat().st_size > 0:
-            if Path("/Applications/mactop.app").is_dir():
-                self.own_dir(Path("/Applications/mactop.app"))
+            if (self.apps / "mactop.app").is_dir():
+                self.own_dir(self.apps / "mactop.app")
             agent = self.home / "Library/LaunchAgents/com.mactop.plist"
             if agent.is_file():
                 self.own_file(agent)
