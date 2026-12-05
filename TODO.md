@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 183
+Next: 184
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -162,6 +162,15 @@ Next: 183
 - **Recommendation:** Make XSH create link parents the way `mkdir(2)` does, either by having usr call `mkdir` without an exact mode or by having xsh's `rooted_mkdir` keep a setgid bit the kernel inherited. Acceptance: the journey passes phases 6 and 8 in a setgid home, and an integration test with a setgid temporary home compares both executors' directory modes.
 - **Fix with:** reference-parity
 - **Effort:** S
+
+### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
+
+- **Area:** Sync · XSH qualification
+- **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.py (live, locked tools only)
+- **Problem:** The XS-5 journey runs `list`, `layers`, `launchers`, `plan`, `doctor`, `links` and `tools` for `XSH_QUALIFY_TOOLS` (default rg fd jaq ctrs) against the live network. `apply`, `bridge`, `uninstall`, `hosts` and the rest of each platform's default tools (the npm tools, harness CLIs, Pi, archive bundles, macOS apps) run under the XSH executor only in offline differentials against fixture releases. No XSH run has installed them from their real releases, and no XSH `apply` has run real Homebrew or Alpine host setup. A default cutover would make `sh sync` run exactly that path on every host.
+- **Recommendation:** Before the owner decides the default, run `SYNC_EXECUTOR=xsh sh sync apply` (and `bridge`, then `uninstall`) on a disposable host per platform with the pinned runtime, compare the home and ownership record with a Python run of the same revision, and either extend xsh-qualify with such a phase or record the runs as dated evidence. Acceptance: a recorded XSH `apply` of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl that matches the Python executor's home, followed by a clean Python `uninstall`.
+- **Fix with:** none
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
