@@ -17,6 +17,7 @@ const BUILD_REPOSITORY = "laputa-systems/ssh-build"
 const BUILD_RELEASE_CANDIDATES = 5
 const CTRS_REPOSITORY = "joshuarli/ctrs"
 const CTRS_GUEST_FILES = ["Image", "initramfs.cpio", "data.img"]
+const PLAYER_REPOSITORY = "joshuarli/play"
 const FFMPEG_REPOSITORY = "laputa-systems/ffmpeg-build"
 const FFMPEG_COMMANDS = ["ffmpeg", "ffprobe"]
 const FFMPEG_LIBRARIES = ["libavcodec", "libavdevice", "libavfilter", "libavformat", "libavutil", "libswresample", "libswscale"]
@@ -25,7 +26,7 @@ const FFMPEG_MANIFEST = "share/ffmpeg-build/manifest.json"
 const MAX_EXTRACTED_BYTES = 1073741824
 
 ## The tools this module installs.
-export const TOOLS = ["ssh", "oxish", "bctl", "ctrs", "ffmpeg"]
+export const TOOLS = ["ssh", "oxish", "bctl", "ctrs", "ffmpeg", "player"]
 
 ## Whether this module installs a tool.
 export pure supported(platform: Str, tool: Str) -> Bool {
@@ -1617,6 +1618,461 @@ proc install_ffmpeg(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
                         changed: installed_release.changed or activated.changed or pruned.changed))
 }
 
+proc host_is_musl(site: sync_locked.Site) -> Result[Bool, Error] {
+  return Ok(true) when fp"/etc/alpine-release".exists() ?? false
+  return Ok(false) when !which(site, "ldd")?
+  let ran = run_program(site, ["ldd", "--version"], true)?
+  Ok("musl" in (ran.stdout + ran.stderr).lower())
+}
+
+proc write_ffmpeg_pin(site: sync_locked.Site, home: Path, tool: Str, tags: List[Str]) -> Result[sync_locked.Effect, Error] {
+  let pins = fp"{home}/pins"
+  if (pins.is_symlink() ?? false) or (sync_locked.lexists(pins) and !(pins.is_dir() ?? false)) {
+    return Err(sync_locked.skip(site, tool, f"{pins} is not a directory"))
+  }
+  let pin = fp"{pins}/{tool}"
+  var claims: List[sync_ownership.Owned] = []
+  var changed = false
+  if ffmpeg_pinned_tags(site, pin)? != tags {
+    claims = sync_locked.missing_dirs(pins)
+    pins.mkdir(parents: true)?
+    var text = ""
+    for tag in tags { text += tag + "\n" }
+    pin.write_atomic(text)?
+    pin.chmod(384)?
+    changed = true
+  }
+  Ok(sync_locked.Effect(claims: claims + [sync_locked.owned("F", pin)], removed: [], changed: changed))
+}
+
+proc ensure_ffmpeg_runtime(site: sync_locked.Site, home: Path, tool: Str, tag: Str, upstream: Str) -> Result[Runtime, Error] {
+  let shaped = regex.compile("^(?:[0-9]{8}(?:-r[0-9]+)?|release-[0-9a-f]{40})$")?
+  return Err(sync_locked.skip(site, tool, f"{python_repr(tag)} is not an ffmpeg-build release tag")) when !shaped.matches(tag)
+  let triple = build_triple(site.platform, arch_of(site))
+  let installed_release = match install_ffmpeg_release(site, home, tool, tag, triple, upstream) {
+    Ok(runtime) => runtime
+    Err(failure) => {
+      return Err(sync_locked.skip(site, tool, failure.message)) when failure is FfmpegUnavailable.Missing
+      return Err(failure)
+    }
+  }
+  let previous = ffmpeg_pinned_tags(site, fp"{home}/pins/{tool}")?
+  var kept: List[Str] = []
+  for old in previous {
+    if old != tag { kept = kept.push(old) }
+  }
+  let pinned = write_ffmpeg_pin(site, home, tool, kept + [tag])?
+  Ok(Runtime(directory: installed_release.directory, claims: installed_release.claims + pinned.claims + [sync_locked.owned("D", installed_release.directory)],
+             changed: installed_release.changed or pinned.changed))
+}
+
+proc release_previous_ffmpeg_runtimes(site: sync_locked.Site, home: Path, tool: Str, tag: Str) -> Result[sync_locked.Effect, Error] {
+  let pinned = write_ffmpeg_pin(site, home, tool, [tag])?
+  let pruned = prune_ffmpeg_releases(site, home, build_triple(site.platform, arch_of(site)))?
+  Ok(sync_locked.Effect(claims: pinned.claims + pruned.claims, removed: pruned.removed, changed: pinned.changed or pruned.changed))
+}
+
+proc player_runtime_pin(site: sync_locked.Site, declared: Str) -> Result[List[Str], Error] {
+  let text = declared.trim()
+  let parts = text.split("+")
+  let upstream = regex.compile("^[0-9]+(?:\\.[0-9]+)*$")?
+  let tag = regex.compile("^(?:[0-9]{8}(?:-r[0-9]+)?|release-[0-9a-f]{40})$")?
+  if parts.len() != 2 or !upstream.matches(parts[0]) or !tag.matches(parts[1]) {
+    return Err(sync_locked.skip(site, "player", "the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"))
+  }
+  Ok(parts)
+}
+
+proc pinned_player_runtime(site: sync_locked.Site, home: Path) -> Result[Path?, Error] {
+  let tags = ffmpeg_pinned_tags(site, fp"{home}/pins/player")?
+  return Ok(null) when tags.len() != 1
+  let release = fp"{home}/releases/{tags[0]}-{build_triple(site.platform, arch_of(site))}-runtime"
+  if runtime_problem(site, release)? != "" { return Ok(null) }
+  Ok(release)
+}
+
+proc player_smoke(site: sync_locked.Site, executable: Path) -> Result[Unit, Error] {
+  let result = run_program(site, [executable.display(), "--version"], true)?
+  if result.code != 0 {
+    let lines = (result.stderr + result.stdout).trim().lines()
+    let detail = if lines.len() > 0 { lines[0] } else { f"{result.code}" }
+    return Err(sync_locked.skip(site, "player", f"the release does not run: {detail}"))
+  }
+  Ok()
+}
+
+pure plist_text(text: Str) -> Str {
+  text.replace("&lt;", with: "<").replace("&gt;", with: ">").replace("&quot;", with: "\"").replace("&apos;", with: "'").replace("&amp;", with: "&")
+}
+
+proc plist_runtime(text: Str) -> Result[Str, Error] {
+  let tokens = regex.compile("(?s)<!--.*?-->|<\\?.*?\\?>|<!\\[CDATA\\[.*?\\]\\]>|<![^>]*>|<[^>]+>|[^<]+")?
+  var stack: List[Str] = []
+  var key = ""
+  var buffer = ""
+  var found = ""
+  var capture = false
+  var rooted = false
+  for item in tokens.find(text) {
+    let token = item.text
+    let size = token.count_chars()
+    if token.starts_with("<![CDATA[") {
+      buffer += token[9..size - 3]
+    } else if token.starts_with("<!--") or token.starts_with("<?") or token.starts_with("<!") {
+      continue
+    } else if token.starts_with("</") {
+      let name = token[2..size - 1].trim()
+      return Err(invalid("Info.plist is malformed")) when stack.len() == 0 or stack[stack.len() - 1] != name
+      if stack.len() == 3 and name == "key" { key = plist_text(buffer) }
+      if stack.len() == 3 and capture and name == "string" {
+        found = plist_text(buffer)
+        capture = false
+      }
+      stack = stack[0..stack.len() - 1]
+      buffer = ""
+    } else if token.starts_with("<") {
+      let closed = token.ends_with("/>")
+      let inner = token[1..size - (if closed { 2 } else { 1 })].trim()
+      let words = inner.words()
+      return Err(invalid("Info.plist is malformed")) when words.len() == 0
+      let name = words[0]
+      if stack.len() == 0 { rooted = true }
+      if stack.len() == 2 and name != "key" and key == "PlayerFFmpegRuntime" {
+        found = ""
+        capture = name == "string"
+      }
+      if !closed { stack = stack.push(name) }
+      buffer = ""
+    } else {
+      buffer += token
+    }
+  }
+  return Err(invalid("Info.plist is malformed")) when stack.len() != 0 or !rooted
+  Ok(found)
+}
+
+proc bplist_extent(raw: Bytes, at: Int, info: Int) -> Result[List[Int], Error] {
+  return Ok([info, at + 1]) when info != 15
+  let marker = bytes.unpack_be(raw, 1, at + 1)?
+  return Err(invalid("Info.plist is malformed")) when marker.bit_and(240) != 16 or marker.bit_and(15) > 3
+  let width = [1, 2, 4, 8][marker.bit_and(15)]
+  Ok([bytes.unpack_be(raw, width, at + 2)?, at + 2 + width])
+}
+
+proc bplist_string(raw: Bytes, table: Int, offset_size: Int, index: Int) -> Result[Str, Error] {
+  let at = bytes.unpack_be(raw, offset_size, table + index * offset_size)?
+  let marker = bytes.unpack_be(raw, 1, at)?
+  let kind = marker.bit_and(240)
+  return Ok("") when kind != 80 and kind != 96
+  let extent = bplist_extent(raw, at, marker.bit_and(15))?
+  if kind == 80 { return Ok(raw.slice(extent[1], extent[0]).utf8() ?? "") }
+  var units: List[Int] = []
+  var position = 0
+  while position < extent[0] {
+    let unit = bytes.unpack_be(raw, 2, extent[1] + position * 2)?
+    return Ok("") when unit > 127
+    units = units.push(unit)
+    position += 1
+  }
+  Ok(bytes.from_ints(units)?.utf8() ?? "")
+}
+
+proc bplist_runtime(raw: Bytes) -> Result[Str, Error] {
+  let size = raw.len()
+  return Err(invalid("Info.plist is malformed")) when size < 40
+  let offset_size = bytes.unpack_be(raw, 1, size - 26)?
+  let ref_size = bytes.unpack_be(raw, 1, size - 25)?
+  let top = bytes.unpack_be(raw, 8, size - 16)?
+  let table = bytes.unpack_be(raw, 8, size - 8)?
+  let at = bytes.unpack_be(raw, offset_size, table + top * offset_size)?
+  let marker = bytes.unpack_be(raw, 1, at)?
+  return Err(invalid("Info.plist is malformed")) when marker.bit_and(240) != 208
+  let extent = bplist_extent(raw, at, marker.bit_and(15))?
+  var found = ""
+  var index = 0
+  while index < extent[0] {
+    let key = bplist_string(raw, table, offset_size, bytes.unpack_be(raw, ref_size, extent[1] + index * ref_size)?)?
+    if key == "PlayerFFmpegRuntime" {
+      found = bplist_string(raw, table, offset_size, bytes.unpack_be(raw, ref_size, extent[1] + (extent[0] + index) * ref_size)?)?
+    }
+    index += 1
+  }
+  Ok(found)
+}
+
+proc player_declared_runtime(site: sync_locked.Site, app: Path) -> Result[Str, Error] {
+  let location = fp"{app}/Contents/Info.plist"
+  let raw = match location.read_bytes() {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, "player", "Info.plist is unreadable")) }
+  }
+  let parsed = if raw.starts_with(bytes.from_text("bplist00")) { bplist_runtime(raw) } else { plist_runtime(raw.utf8() ?? "") }
+  match parsed {
+    Ok(found) => Ok(found)
+    Err(_) => Err(sync_locked.skip(site, "player", "Info.plist is unreadable"))
+  }
+}
+
+proc extract_player_app(site: sync_locked.Site, body: Bytes, staged: Path) -> Result[Unit, Error] {
+  let zipped = body.starts_with(bytes.from_ints([80, 75, 3, 4])?)
+  let extracted = if zipped {
+    archive.extract(body, staged, .Zip, collision: .Replace, links: .Contained, special: .Refuse)
+  } else {
+    archive.extract(body, staged, .Tar, compression: .Auto, collision: .Replace, links: .Contained, special: .Refuse)
+  }
+  match extracted {
+    Ok(_) => settle_directories(staged, 511 - fs.umask()?.bit_and(511))
+    Err(_) => Err(sync_locked.skip(site, "player", "release archive is invalid"))
+  }
+}
+
+proc player_applications(site: sync_locked.Site) -> Result[Path, Error] {
+  let configured = env.get_or("PLAYER_APPLICATIONS_DIR", "")?
+  Ok(if configured == "" { fp"{site.home}/Applications" } else { Path(configured) })
+}
+
+proc install_player_app(site: sync_locked.Site, body: Bytes, tag: Str, record: Str) -> Result[sync_locked.Effect, Error] {
+  let apps = player_applications(site)?
+  let app_path = fp"{apps}/Player.app"
+  let launcher = fp"{site.dest}/player"
+  let executable_path = fp"{app_path}/Contents/MacOS/player"
+  let launcher_target = sync_locked.link_text(launcher)
+  var claims = sync_locked.missing_dirs(apps)
+  apps.mkdir(parents: true)?
+  let stage = fs.tempdir_in(apps)?
+  defer { let _ = stage.close() }
+  let staged = stage.host_path()?
+  extract_player_app(site, body, staged)?
+  let app = fp"{staged}/Player.app"
+  let executable = fp"{app}/Contents/MacOS/player"
+  return Err(sync_locked.skip(site, "player", "release archive is invalid")) when !(executable.is_file() ?? false)
+  if run_program(site, ["codesign", "--verify", "--deep", "--strict", app.display()], false)?.code != 0 {
+    return Err(sync_locked.skip(site, "player", "signature verification failed"))
+  }
+  let _ = run_program(site, ["xattr", "-dr", "com.apple.quarantine", app.display()], false)?
+  let declared = player_declared_runtime(site, app)?
+  let pin = player_runtime_pin(site, declared)?
+  let home = home_of(site, "FFMPEG_HOME", "ffmpeg")?
+  let runtime = ensure_ffmpeg_runtime(site, home, "player", pin[1], pin[0])?
+  if run_program(site, ["install_name_tool", "-add_rpath", f"{runtime.directory}/lib", executable.display()], false)?.code != 0 {
+    return Err(sync_locked.skip(site, "player", "could not add the FFmpeg runtime to the app's library path"))
+  }
+  let signed = run_program(site, ["codesign", "--force", "--deep", "--sign", "-", app.display()], false)?.code == 0
+  if !signed or run_program(site, ["codesign", "--verify", "--deep", "--strict", app.display()], false)?.code != 0 {
+    return Err(sync_locked.skip(site, "player", "signing the app with the FFmpeg runtime path failed"))
+  }
+  player_smoke(site, executable)?
+  var previous: Path? = null
+  if app_path.is_dir() ?? false {
+    let aside = fp"{apps}/.player-previous.{process.current_pid()?}"
+    let _ = aside.remove(missing_ok: true)
+    match app_path.rename(to: aside, overwrite: false) {
+      Ok(_) => { previous = aside }
+      Err(_) => { return Err(sync_locked.skip(site, "player", "cannot move previous application")) }
+    }
+  }
+  match app.rename(to: app_path, overwrite: false) {
+    Ok(_) => {}
+    Err(_) => {
+      if let aside = previous { aside.rename(to: app_path, overwrite: true)? }
+      return Err(sync_locked.skip(site, "player", "cannot install application"))
+    }
+  }
+  if let aside = previous { let _ = aside.remove(missing_ok: true) }
+  if launcher_target != executable_path.display() {
+    sync_locked.link_symlink(launcher, executable_path.display())?
+  }
+  claims = claims + runtime.claims + [sync_locked.owned("D", app_path), sync_locked.owned("F", launcher)]
+  claims = claims.push(sync_locked.write_state(site, "player", record)?)
+  let released = release_previous_ffmpeg_runtimes(site, home, "player", pin[1])?
+  sync_locked.ok(site, f"Installed {app_path} ({tag})")
+  Ok(sync_locked.Effect(claims: claims + released.claims, removed: released.removed, changed: true))
+}
+
+type PlayerFiles = {binary: Bytes, readme: Bytes}
+
+proc player_tarball_files(site: sync_locked.Site, asset: Str, body: Bytes) -> Result[PlayerFiles, Error] {
+  let unusable = f"{asset} must contain exactly one player binary and one README"
+  let entries = match archive.list(body, .Tar, compression: .Auto) {
+    Ok(listing) => listing |> collect()
+    Err(_) => { return Err(sync_locked.skip(site, "player", unusable)) }
+  }
+  var binaries = 0
+  var readmes = 0
+  for entry in entries {
+    let name = entry.path.display()
+    if name == "player" { binaries += 1 }
+    if name == "README" { readmes += 1 }
+  }
+  return Err(sync_locked.skip(site, "player", unusable)) when binaries != 1 or readmes != 1
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let tree = scratch.host_path()?
+  match archive.extract(body, tree, .Tar, compression: .Auto, members: ["player", "README"], collision: .Replace, links: .Refuse, special: .Refuse) {
+    Ok(_) => {}
+    Err(_) => { return Err(sync_locked.skip(site, "player", f"{asset} could not extract player")) }
+  }
+  let binary = match fp"{tree}/player".read_bytes() {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, "player", f"{asset} could not extract player")) }
+  }
+  let readme = match fp"{tree}/README".read_bytes() {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, "player", f"{asset} could not extract player")) }
+  }
+  return Err(sync_locked.skip(site, "player", f"{asset} could not extract player")) when binary.len() == 0
+  Ok(PlayerFiles(binary: binary, readme: readme))
+}
+
+proc install_player_tarball(site: sync_locked.Site, body: Bytes, asset: Str, tag: Str, record: Str, digest: Str) -> Result[sync_locked.Effect, Error] {
+  let launcher = fp"{site.dest}/player"
+  let files = player_tarball_files(site, asset, body)?
+  let declaration = regex.compile("^FFmpeg runtime: [^\\s]+$")?
+  let declared_lines = [line for line in (files.readme.utf8() ?? "").split("\n") if declaration.matches(line)]
+  return Err(sync_locked.skip(site, "player", f"{asset} README must declare exactly one FFmpeg runtime")) when declared_lines.len() != 1
+  let pin = player_runtime_pin(site, declared_lines[0][16..])?
+  let home = home_of(site, "FFMPEG_HOME", "ffmpeg")?
+  let runtime = ensure_ffmpeg_runtime(site, home, "player", pin[1], pin[0])?
+  let player_home = home_of(site, "PLAYER_HOME", "player")?
+  let releases = fp"{player_home}/releases"
+  if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !(releases.is_dir() ?? false)) {
+    return Err(sync_locked.skip(site, "player", f"{releases} is not a directory"))
+  }
+  var claims = sync_locked.missing_dirs(releases)
+  releases.mkdir(parents: true)?
+  let release_dir = fp"{releases}/{tag}-{digest[0..12]}"
+  let stage = fs.tempdir_in(releases)?
+  defer { let _ = stage.close() }
+  let staged = stage.host_path()?
+  fp"{staged}/bin".mkdir()?
+  fp"{staged}/bin/player".write_atomic(files.binary)?
+  fp"{staged}/bin/player".chmod(493)?
+  fp"{staged}/lib".symlink(to: fp"{runtime.directory}/lib")?
+  staged.chmod(493)?
+  player_smoke(site, fp"{staged}/bin/player")?
+  replace_directory(site, "player", staged, release_dir)?
+  let current_link = fp"{player_home}/current"
+  match sync_locked.link_symlink(current_link, release_dir.display()) {
+    Ok(_) => {}
+    Err(_) => { return Err(sync_locked.skip(site, "player", f"could not switch {current_link}")) }
+  }
+  sync_locked.link_symlink(launcher, f"{current_link}/bin/player")?
+  claims = claims + runtime.claims + [sync_locked.owned("D", release_dir), sync_locked.owned("F", current_link), sync_locked.owned("F", launcher)]
+  claims = claims.push(sync_locked.write_state(site, "player", record)?)
+  var removed: List[Path] = []
+  let names = [entry.name for entry in fs.children(releases)? |> collect()] |> sort
+  for name in names {
+    let entry = fp"{releases}/{name}"
+    if entry != release_dir and (entry.is_dir() ?? false) and !(entry.is_symlink() ?? false) {
+      let _ = entry.remove()
+      removed = removed.push(entry)
+    }
+  }
+  let released = release_previous_ffmpeg_runtimes(site, home, "player", pin[1])?
+  sync_locked.ok(site, f"Installed {launcher} ({tag})")
+  Ok(sync_locked.Effect(claims: claims + released.claims, removed: removed + released.removed, changed: true))
+}
+
+proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
+  let arch = arch_of(site)
+  let darwin = site.platform == "darwin"
+  let supported_host = (darwin and arch == "aarch64") or (!darwin and arch == "x86_64")
+  return Err(sync_locked.skip(site, "player", f"no Player release for {site.platform}/{arch}")) when !supported_host
+  if !darwin and !host_is_musl(site)? {
+    return Err(sync_locked.skip(site, "player", "Player is musl-only and this host's userland is glibc"))
+  }
+  let stem = if darwin { "Player-aarch64-apple-darwin" } else { "player-x86_64-linux-musl" }
+  let legacy = if darwin { "zip" } else { "tar.gz" }
+  let tags = sync_release.release_tags(f"https://github.com/{PLAYER_REPOSITORY}/releases.atom", "", "")?
+  return unchecked(site, "player", "no release found") when tags.len() == 0
+  let tag = tags[0]
+  if !regex.compile("^[A-Za-z0-9][A-Za-z0-9._-]*$")?.matches(tag) {
+    return Err(sync_locked.skip(site, "player", f"{python_repr(tag)} is not a usable release tag"))
+  }
+  let base = f"https://github.com/{PLAYER_REPOSITORY}/releases/download/{tag}"
+  var asset = ""
+  for name in [f"{stem}.tar.xz", f"{stem}.{legacy}"] {
+    if asset == "" and sync_fetch.asset_id(f"{base}/{name}") != "" { asset = name }
+  }
+  let record_id = if asset != "" { sync_fetch.asset_id(f"{base}/{asset}") } else { "" }
+  return unchecked(site, "player", f"{stem} archive is unavailable in {tag}") when record_id == ""
+  let record = f"{tag}:{record_id}"
+  let launcher = fp"{site.dest}/player"
+  let launcher_target = sync_locked.link_text(launcher)
+  let home = home_of(site, "FFMPEG_HOME", "ffmpeg")?
+  let runtime = pinned_player_runtime(site, home)?
+  let player_home = home_of(site, "PLAYER_HOME", "player")?
+  let current_link = fp"{player_home}/current"
+  let pins = sync_locked.owned("F", fp"{home}/pins/player")
+  let record_claim = sync_locked.owned("F", fp"{site.state}/player")
+  if darwin {
+    let apps = player_applications(site)?
+    let app_path = fp"{apps}/Player.app"
+    let executable = fp"{app_path}/Contents/MacOS/player"
+    if let found = runtime {
+      if sync_locked.state_text(site, "player") == record and (app_path.is_dir() ?? false) and !(app_path.is_symlink() ?? false) and
+         (executable.is_file() ?? false) and (fs.access(executable, execute: true) ?? false) {
+        var changed = false
+        if launcher_target != executable.display() {
+          sync_locked.link_symlink(launcher, executable.display())?
+          changed = true
+        }
+        sync_locked.current(site, f"player is current ({tag})")
+        return Ok(sync_locked.Effect(claims: [sync_locked.owned("D", app_path), sync_locked.owned("D", found), pins, sync_locked.owned("F", launcher), record_claim],
+                                     removed: [], changed: changed))
+      }
+    }
+    if (app_path.is_symlink() ?? false) or (sync_locked.lexists(app_path) and !(fp"{site.state}/player".is_file() ?? false)) {
+      return Err(sync_locked.skip(site, "player", f"existing {app_path} is not managed by dl"))
+    }
+    if sync_locked.lexists(launcher) and launcher_target != executable.display() {
+      return Err(sync_locked.skip(site, "player", f"existing {launcher} is not managed by dl"))
+    }
+  } else {
+    if sync_locked.lexists(current_link) and !(current_link.is_symlink() ?? false) {
+      return Err(sync_locked.skip(site, "player", f"{current_link} is not a dl-managed symlink"))
+    }
+    let lib = fp"{current_link}/lib"
+    if let found = runtime {
+      if sync_locked.state_text(site, "player") == record and (lib.is_symlink() ?? false) and sync_locked.link_text(lib) == fp"{found}/lib".display() and
+         launcher_target == f"{current_link}/bin/player" and (fs.access(launcher, execute: true) ?? false) {
+        sync_locked.current(site, f"player is current ({tag})")
+        return Ok(sync_locked.Effect(claims: [sync_locked.owned("D", found), sync_locked.owned("D", current_link.resolve() ?? current_link),
+                                              sync_locked.owned("F", current_link), pins, sync_locked.owned("F", launcher), record_claim],
+                                     removed: [], changed: false))
+      }
+    }
+    let managed_file = (launcher.is_file() ?? false) and !(launcher.is_symlink() ?? false) and (fp"{site.state}/player".is_file() ?? false)
+    if sync_locked.lexists(launcher) and !managed_file and launcher_target != f"{current_link}/bin/player" {
+      return Err(sync_locked.skip(site, "player", f"existing {launcher} is not managed by dl"))
+    }
+  }
+  sync_locked.fetching(site, f"Downloading {asset} ...")
+  let body = match sync_fetch.get(f"{base}/{asset}", MAX_BODY) {
+    Ok(response) => response.body
+    Err(_) => { return Err(sync_locked.skip(site, "player", f"{asset} download failed")) }
+  }
+  let sums = match sync_fetch.get(f"{base}/SHA256SUMS", MAX_TEXT) {
+    Ok(response) => response.body.utf8() ?? ""
+    Err(_) => { return Err(sync_locked.skip(site, "player", "SHA256SUMS download failed")) }
+  }
+  let expected = sync_release.sums_for(sums, asset)
+  if expected.count_chars() != 64 or body.sha256().hex() != expected {
+    return Err(sync_locked.skip(site, "player", f"{asset} checksum mismatch"))
+  }
+  let before = ffmpeg_pinned_tags(site, fp"{home}/pins/player")?
+  let installed_player = if darwin { install_player_app(site, body, tag, record) } else { install_player_tarball(site, body, asset, tag, record, expected) }
+  match installed_player {
+    Ok(effect) => Ok(effect)
+    Err(failure) => {
+      if failure is sync_locked.InstallError.Skip {
+        let _ = write_ffmpeg_pin(site, home, "player", before)?
+      }
+      Err(failure)
+    }
+  }
+}
+
 ## Install one archive-bundle tool; the caller merges the effect's claims under the writer lease when it changed.
 export proc install(site: sync_locked.Site, root: Path, tool: Str) -> Result[sync_locked.Effect, Error] {
   site.dest.mkdir(parents: true)?
@@ -1627,6 +2083,7 @@ export proc install(site: sync_locked.Site, root: Path, tool: Str) -> Result[syn
     "bctl" => install_bctl(site)
     "ctrs" => install_ctrs(site, root)
     "ffmpeg" => install_ffmpeg(site)
+    "player" => install_player(site)
     else => Err(sync_locked.skip(site, tool, "not an archive-bundle tool"))
   }
 }

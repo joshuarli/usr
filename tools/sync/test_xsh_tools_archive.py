@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import io
 import json
+import plistlib
 import re
 import shutil
 import stat
@@ -14,6 +15,7 @@ import sys
 import tarfile
 import unittest
 import zipfile
+from unittest import mock
 from pathlib import Path
 from typing import Any
 
@@ -90,6 +92,8 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
     def normalize(self, text: str) -> str:
         text = re.sub(r"(/releases/\.)(?:(?:ssh|oxish|bctl|ffmpeg)\.\w+|tmp\w+)", r"\1<stage>", text)
         text = re.sub(r"(/\.local/bin/)\.([\w-]+)\.\w{6,}(?:\.tmp)?", r"\1.\2.<stage>", text)
+        text = re.sub(r"(/Applications/\.)(?:player\.\w+|tmp\w+)", r"\1<stage>", text)
+        text = re.sub(r"(/releases/\.)(?:player\.\w+|tmp\w+)", r"\1<stage>", text)
         text = re.sub(r"(\.tar\.xz: )tmp\w+(: )", r"\1<archive>\2", text)
         return re.sub(r"-D \S+", "-D <tmp>", text)
 
@@ -102,6 +106,11 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
             if path.is_dir() and not path.is_symlink():
                 found[self.normalize(str(path.relative_to(home)))] = ("dir", stat.S_IMODE(path.stat().st_mode))
         return found
+
+    def trace(self, executor: str, tools: list[str], steps) -> list[dict[str, Any]]:
+        for flag in ("rpath-fail", "sign-fail"):
+            (self.root / flag).unlink(missing_ok=True)
+        return super().trace(executor, tools, steps)
 
     def compare(self, tools: list[str], steps) -> list[dict[str, Any]]:
         """Run the steps under each executor and name every observation that differs, with only the differing entries."""
@@ -1041,6 +1050,327 @@ esac
         self.signing.unlink()
         steps = self.compare(["ffmpeg"], [(lambda: self.ffmpeg_release(), 0)])
         self.assertTrue(any(line.startswith("codesign --verify --strict") for line in steps[0]["commands"]))
+
+
+    def player_release(self, tag: str = "v1", *, pin: str | None = f"9.0.2+{R1}", etag: str = '"one"', body: bytes | None = None, extension: str | None = None,
+                       sums_digest: str = "", sums: bool = True, status: int = 0, tags: list[tuple[str, str]] | None = None, feed: bool = True,
+                       program: bytes | None = None, members: dict[str, Any] | None = None, readme: str | None = None, plist: bytes | None = None) -> str:
+        """Serve a Player release: feed, archive and SHA256SUMS. The darwin app declares `pin` in Info.plist and the linux tarball in its README."""
+        repository = "joshuarli/play"
+        if feed:
+            self.feed(repository, tags or [(tag, "2026-01-02T00:00:00Z")])
+        script = program or f"#!/bin/sh\nprintf 'player %s\\n' \"$*\" >> '{self.commands}'\nexit 0\n".encode()
+        if self.platform == "darwin":
+            info = plist if plist is not None else plistlib.dumps({"CFBundleName": "Player", **({} if pin is None else {"PlayerFFmpegRuntime": pin})})
+            content = members if members is not None else {"Player.app/Contents/MacOS/player": script, "Player.app/Contents/Info.plist": (info, 0o644)}
+            kind = extension or "zip"
+            stem, packed = "Player-aarch64-apple-darwin", archived(content, "zip" if kind == "zip" else "tar.xz")
+        else:
+            text = readme if readme is not None else ("" if pin is None else f"FFmpeg runtime: {pin}\n")
+            content = members if members is not None else {"player": script, "README": (text.encode(), 0o644)}
+            kind = extension or "tar.gz"
+            stem, packed = "player-x86_64-linux-musl", (archived(content) if kind == "tar.xz" else gzipped({name: value[0] if isinstance(value, tuple) else value for name, value in content.items()}))
+        packed = body if body is not None else packed
+        name = f"{stem}.{kind}"
+        base = f"https://github.com/{repository}/releases/download/{tag}"
+        if status:
+            self.refuse(f"{base}/{name}", status)
+        else:
+            self.put(f"{base}/{name}", packed, etag=etag)
+        if sums:
+            self.sums(base, {name: sums_digest or digest(packed)})
+        return name
+
+    def player_host(self, platform: str):
+        self.use(platform)
+        if platform == "linux":
+            self._script("bin/ldd", "#!/bin/sh\nprintf 'musl libc (x86_64)\\n' >&2\nexit 1\n")
+        else:
+            self._script("bin/codesign", f"#!/bin/sh\nprintf 'codesign %s\\n' \"$*\" >> '{self.commands}'\n"
+                                         f"case \"$*\" in *Player.app*) [ ! -f '{self.signing}' ] || exit \"$(cat '{self.signing}')\" ;; esac\n"
+                                         f"case \"$*\" in *--force*) [ ! -f '{self.root}/sign-fail' ] || exit 1 ;; esac\n")
+            self._script("bin/install_name_tool", f"#!/bin/sh\nprintf 'install_name_tool %s\\n' \"$*\" >> '{self.commands}'\n[ ! -f '{self.root}/rpath-fail' ] || exit 1\n")
+
+    def test_player_installs_repeats_and_replaces_like_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.player_installs_repeats_and_replaces_like_python_on(platform)
+
+    def player_installs_repeats_and_replaces_like_python_on(self, platform: str):
+        self.player_host(platform)
+        home = self.root / "home"
+        both = [(R2, "2026-02-02T00:00:00Z"), (R1, "2026-01-02T00:00:00Z")]
+
+        def fresh():
+            self.ffmpeg_release()
+            self.player_release()
+
+        def newer():
+            self.ffmpeg_release(R2, tags=both)
+            self.player_release("v2", pin=f"9.0.2+{R2}", tags=[("v2", "2026-03-02T00:00:00Z"), ("v1", "2026-01-02T00:00:00Z")], etag='"two"')
+
+        def retagged():
+            self.player_release("v2", pin=f"9.0.2+{R2}", tags=[("v2", "2026-03-02T00:00:00Z")], etag='"three"', program=b"#!/bin/sh\nexit 0\n")
+
+        def damaged():
+            ((home / "Applications/Player.app/Contents/MacOS/player") if platform == "darwin" else (home / ".local/share/player/current/bin/player")).unlink()
+
+        def forgotten():
+            (home / ".local/state/dl/player").unlink()
+
+        steps = self.compare(["player"], [(fresh, 0), (lambda: None, 0), (newer, 0), (retagged, 0), (damaged, 0), (forgotten, 1 if platform == "darwin" else 0)])
+        self.assertEqual(steps[0]["stdout"][-1].startswith("✓ Installed"), True)
+        self.assertEqual(steps[1]["stdout"][-1], "· player is current (v1)")
+        self.assertIn(".local/share/ffmpeg/pins/player", steps[2]["home"])
+
+
+    def test_player_refusals_and_kept_installs_match_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.player_refusals_and_kept_installs_match_python_on(platform)
+
+    def player_refusals_and_kept_installs_match_python_on(self, platform: str):
+        self.player_host(platform)
+        darwin = platform == "darwin"
+        name = "Player-aarch64-apple-darwin.zip" if darwin else "player-x86_64-linux-musl.tar.gz"
+        base = "https://github.com/joshuarli/play/releases/download/v1"
+        unknown = f"9.0.2+release-{'9' * 40}"
+
+        def served(**options):
+            def prepare():
+                self.ffmpeg_release()
+                self.player_release(**options)
+            return prepare
+
+        def broken_runtime(configure):
+            def prepare():
+                self.ffmpeg_release(configure=configure)
+                self.player_release()
+            return prepare
+
+        def unavailable():
+            self.ffmpeg_release()
+            self.player_release()
+            self.fixtures[f"{base}/{name}"]["status_unranged"] = 500
+            self.publish()
+
+        refusals = {
+            "no declaration": (served(pin=None), "does not declare its FFmpeg runtime" if darwin else "README must declare exactly one FFmpeg runtime"),
+            "malformed declaration": (served(pin="nine+release-1"), "does not declare its FFmpeg runtime"),
+            "declaration without version": (served(pin=f"+{R1}"), "does not declare its FFmpeg runtime"),
+            "two pluses": (served(pin=f"9.0.2+{R1}+x"), "does not declare its FFmpeg runtime"),
+            "dated runtime": (served(pin="9.0.2+20250101"), "SHA256SUMS is unavailable in 20250101"),
+            "runtime not published": (served(pin=unknown), "runtime archive is not listed in"),
+            "bad digest": (served(sums_digest="1" * 64), f"{name} checksum mismatch"),
+            "no checksums": (served(sums=False), "SHA256SUMS download failed"),
+            "download": (unavailable, f"{name} download failed"),
+            "unusable tag": (served(tag="-v1", tags=[("-v1", "2026-01-02T00:00:00Z")]), "is not a usable release tag"),
+            "program fails": (served(program=b"#!/bin/sh\necho 'no display' >&2\nexit 3\n"), "the release does not run: no display"),
+            "silent program failure": (served(program=b"#!/bin/sh\nexit 4\n"), "the release does not run: 4"),
+            "runtime with a bad library": (broken_runtime(lambda spec: spec.omit.add("libswscale")), "libswscale"),
+        }
+        if darwin:
+            refusals |= {
+                "not an archive": (served(body=b"not a zip", sums_digest=digest(b"not a zip")), "release archive is invalid"),
+                "no executable": (served(members={"Player.app/Contents/Info.plist": (plistlib.dumps({}), 0o644)}), "release archive is invalid"),
+                "no plist": (served(members={"Player.app/Contents/MacOS/player": b"#!/bin/sh\n"}), "Info.plist is unreadable"),
+                "unquoted plist": (served(plist=b"not xml"), "Info.plist is unreadable"),
+                "runtime not a string": (served(plist=plistlib.dumps({"PlayerFFmpegRuntime": 3})), "does not declare its FFmpeg runtime"),
+                "nested declaration": (served(plist=plistlib.dumps({"Other": {"PlayerFFmpegRuntime": f"9.0.2+{R1}"}})), "does not declare its FFmpeg runtime"),
+                "signature": (lambda: (served()(), self.signing.write_text("1")), "signature verification failed"),
+                "resigning": (lambda: (served()(), (self.root / "sign-fail").write_text("")), "signing the app with the FFmpeg runtime path failed"),
+                "rpath": (lambda: (served()(), (self.root / "rpath-fail").write_text("")), "could not add the FFmpeg runtime to the app's library path"),
+                "app is a link": (lambda: (served()(), (self.root / "home/Applications").mkdir(), (self.root / "home/Applications/Player.app").symlink_to(self.root)),
+                                  "is not managed by dl"),
+                "app without a record": (lambda: (served()(), (self.root / "home/Applications/Player.app").mkdir(parents=True)), "is not managed by dl"),
+                "foreign launcher": (lambda: (served()(), (self.root / "home/.local/bin").mkdir(parents=True), (self.root / "home/.local/bin/player").write_text("x")),
+                                     "is not managed by dl"),
+            }
+        else:
+            refusals |= {
+                "no player": (served(members={"README": (f"FFmpeg runtime: 9.0.2+{R1}\n".encode(), 0o644)}), "must contain exactly one player binary and one README"),
+                "no README": (served(members={"player": b"#!/bin/sh\n"}), "must contain exactly one player binary and one README"),
+                "empty player": (served(members={"player": b"", "README": (f"FFmpeg runtime: 9.0.2+{R1}\n".encode(), 0o644)}), "could not extract player"),
+                "two declarations": (served(readme=f"FFmpeg runtime: 9.0.2+{R1}\nFFmpeg runtime: 9.0.2+{R1}\n"), "README must declare exactly one FFmpeg runtime"),
+                "indented declaration": (served(readme=f" FFmpeg runtime: 9.0.2+{R1}\n"), "README must declare exactly one FFmpeg runtime"),
+                "declaration with a space": (served(readme="FFmpeg runtime: 9.0.2 +x\n"), "README must declare exactly one FFmpeg runtime"),
+                "carriage return": (served(readme=f"FFmpeg runtime: 9.0.2+{R1}\r\n"), "README must declare exactly one FFmpeg runtime"),
+                "launcher is foreign": (lambda: (served()(), (self.root / "home/.local/bin").mkdir(parents=True), (self.root / "home/.local/bin/player").symlink_to(self.root)),
+                                        "is not managed by dl"),
+                "current is a directory": (lambda: (served()(), (self.root / "home/.local/share/player/current").mkdir(parents=True)), "is not a dl-managed symlink"),
+                "releases is a file": (lambda: (served()(), (self.root / "home/.local/share/player").mkdir(parents=True),
+                                                (self.root / "home/.local/share/player/releases").write_text("x")), "is not a directory"),
+            }
+        for label, (prepare, fragment) in refusals.items():
+            with self.subTest(refusal=label):
+                refused = self.compare(["player"], [(prepare, 1)])
+                self.assertIn("failed", self.states(refused[0]), label)
+                self.assertIn(fragment, "\n".join(self.details(refused[0])), label)
+
+
+    def test_player_kept_installs_failed_upgrades_and_hosts_match_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.player_kept_installs_failed_upgrades_and_hosts_match_python_on(platform)
+
+    def player_kept_installs_failed_upgrades_and_hosts_match_python_on(self, platform: str):
+        self.player_host(platform)
+        home = self.root / "home"
+        both = [(R2, "2026-02-02T00:00:00Z"), (R1, "2026-01-02T00:00:00Z")]
+        pin = home / ".local/share/ffmpeg/pins/player"
+
+        def fresh():
+            self.ffmpeg_release()
+            self.player_release()
+
+        cases = {
+            "no feed": lambda: (self.fixtures.pop("https://github.com/joshuarli/play/releases.atom", None), self.publish()),
+            "empty feed": lambda: self.feed("joshuarli/play", []),
+            "no archive": lambda: self.player_release("v2", status=404, tags=[("v2", "2026-03-02T00:00:00Z")]),
+        }
+        for label, prepare in cases.items():
+            with self.subTest(kept=label):
+                steps = self.compare(["player"], [(fresh, 0), (prepare, 0)])
+                self.assertEqual(steps[1]["home"], steps[0]["home"], label)
+                self.assertIn("! Warning: keeping installed player (", "\n".join(steps[1]["stderr"]), label)
+                self.assertIn("will retry next run", "\n".join(steps[1]["stderr"]), label)
+
+        def failing_upgrade():
+            self.ffmpeg_release(R2, tags=both)
+            self.player_release("v2", pin=f"9.0.2+{R2}", tags=[("v2", "2026-03-02T00:00:00Z"), ("v1", "2026-01-02T00:00:00Z")], etag='"two"',
+                                program=b"#!/bin/sh\nexit 5\n")
+
+        steps = self.compare(["player"], [(fresh, 0), (failing_upgrade, 1)])
+        self.assertIn("the release does not run", self.details(steps[1])[-1])
+        self.assertEqual(steps[1]["home"][".local/share/ffmpeg/pins/player"][2], steps[0]["home"][".local/share/ffmpeg/pins/player"][2])
+        assert pin
+
+        def pinned_before():
+            self.ffmpeg_release()
+            self.player_release(program=b"#!/bin/sh\nexit 6\n")
+            pin.parent.mkdir(parents=True)
+            pin.write_text(f"{R1}\n")
+
+        restored = self.compare(["player"], [(pinned_before, 1)])
+        self.assertEqual(restored[0]["home"][".local/share/ffmpeg/pins/player"][0], "file")
+
+        def stray_releases():
+            fresh()
+            (home / ".local/share/ffmpeg/pins").mkdir(parents=True)
+            (home / ".local/share/ffmpeg/pins/other").write_text(f"{R3}\n")
+
+        self.compare(["player"], [(stray_releases, 0)])
+
+        glibc = "#!/bin/sh\nprintf 'ldd (GNU libc) 2.35\\n'\n"
+
+        def gnu():
+            fresh()
+            self._script("bin/ldd", glibc)
+
+        if platform == "linux":
+            refused = self.compare(["player"], [(gnu, 1)])
+            self.assertIn("Player is musl-only and this host's userland is glibc", "\n".join(self.details(refused[0])))
+
+    def test_player_installs_from_the_other_archive_formats_like_python(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.player_host(platform)
+                for extension in (("tar.xz", "zip") if platform == "darwin" else ("tar.xz", "tar.gz")):
+                    with self.subTest(extension=extension):
+                        def fresh(extension=extension):
+                            self.ffmpeg_release()
+                            self.player_release(extension=extension)
+
+                        steps = self.compare(["player"], [(fresh, 0)])
+                        self.assertEqual(self.states(steps[0]), ["applied", "applied"])
+
+    def test_player_binary_plists_and_layout_conflicts_match_python(self):
+        self.player_host("darwin")
+        home = self.root / "home"
+        def binary():
+            self.ffmpeg_release()
+            self.player_release(plist=plistlib.dumps({"PlayerFFmpegRuntime": f"9.0.2+{R1}"}, fmt=plistlib.FMT_BINARY))
+
+        self.compare(["player"], [(binary, 0)])
+        for label, document in {"integer": {"PlayerFFmpegRuntime": 3}, "other keys": {"A": "x", "PlayerFFmpegRuntime": f"9.0.2+{R1}", "Z": [1, "y"]},
+                                "no key": {"A": "x"}, "unicode": {"PlayerFFmpegRuntime": "9.0.2+\u00e9"}, "long": {f"k{n}": "v" * n for n in range(40)}}.items():
+            with self.subTest(binary=label):
+                def prepared(document=document):
+                    self.ffmpeg_release()
+                    self.player_release(plist=plistlib.dumps(document, fmt=plistlib.FMT_BINARY))
+
+                self.compare(["player"], [(prepared, 0 if label in ("other keys",) else 1)])
+
+        def managed_launcher():
+            binary()
+            (home / ".local/bin").mkdir(parents=True)
+            (home / ".local/bin/player").symlink_to(home / "Applications/Player.app/Contents/MacOS/player")
+
+        self.compare(["player"], [(managed_launcher, 0)])
+
+        def retired_app():
+            managed_launcher()
+            (home / "Applications/Player.app/Contents/MacOS").mkdir(parents=True)
+            (home / "Applications/Player.app/Contents/MacOS/player").write_text("old")
+            (home / ".local/state/dl").mkdir(parents=True)
+            (home / ".local/state/dl/player").write_text("old\n")
+
+        steps = self.compare(["player"], [(retired_app, 0)])
+        self.assertEqual(self.states(steps[0]), ["applied", "applied"])
+        self.compare(["player"], [(lambda: (binary(), (home / "Applications").mkdir(), (home / "Applications/Player.app").write_text("x"),
+                                            (home / ".local/state/dl").mkdir(parents=True), (home / ".local/state/dl/player").write_text("old\n")), 1)])
+
+    def test_player_linux_layout_conflicts_match_python(self):
+        self.player_host("linux")
+        home = self.root / "home"
+        share = home / ".local/share/player"
+
+        def seeded(prepare):
+            def prepared():
+                self.ffmpeg_release()
+                self.player_release()
+                prepare()
+            return prepared
+
+        def legacy_launcher():
+            (home / ".local/bin").mkdir(parents=True)
+            (home / ".local/bin/player").write_text("#!/bin/sh\n")
+            (home / ".local/bin/player").chmod(0o755)
+            (home / ".local/state/dl").mkdir(parents=True)
+            (home / ".local/state/dl/player").write_text("old\n")
+
+        def old_releases():
+            (share / "releases/old").mkdir(parents=True)
+            (share / "releases/old/file").write_text("x")
+            (share / "releases/.hidden").mkdir()
+            (share / "releases/loose").write_text("x")
+
+        def dangling_current():
+            share.mkdir(parents=True)
+            (share / "current").symlink_to(share / "releases/vanished")
+
+        for label, prepare in {"legacy launcher": legacy_launcher, "old releases": old_releases, "dangling current": dangling_current}.items():
+            with self.subTest(accepted=label):
+                steps = self.compare(["player"], [(seeded(prepare), 0)])
+                self.assertEqual(self.states(steps[0]), ["applied", "applied"], label)
+        before = self.compare(["player"], [(seeded(old_releases), 0)])[0]["home"]
+        self.assertNotIn(".local/share/player/releases/old", before)
+        self.assertIn(".local/share/player/releases/loose", before)
+
+
+    def test_player_has_no_release_for_linux_aarch64_like_python(self):
+        triple = "aarch64-unknown-linux-musl"
+        self.host("Linux", "aarch64")
+        self.platform, self.arch, self.triple = "linux", "aarch64", triple
+        self._script("bin/ldd", "#!/bin/sh\nprintf 'musl libc (aarch64)\\n' >&2\nexit 1\n")
+
+        def served():
+            self.ffmpeg_release()
+            self.player_release()
+
+        with mock.patch.dict(runtime.TRIPLES, {"linux": triple}):
+            refused = self.compare(["player"], [(served, 1)])
+        self.assertIn("no Player release for linux/aarch64", "\n".join(self.details(refused[0])))
 
 
 def load_tests(loader, standard_tests, pattern):
