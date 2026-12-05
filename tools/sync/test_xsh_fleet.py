@@ -33,6 +33,14 @@ case "$6" in
   *) kind=other ;;
 esac
 printf '%s\\n' "$@" > "$FLEET_FAKE/log/$name.$kind.argv"
+if [ -f "$FLEET_FAKE/$name.$kind.after" ]; then
+  waited=0
+  until grep -qF "$(cat "$FLEET_FAKE/$name.$kind.after")" "$FLEET_FAKE/stderr"; do
+    [ "$waited" -lt 600 ] || { echo "fake ssh: $name never saw $(cat "$FLEET_FAKE/$name.$kind.after")" >&2; exit 96; }
+    sleep 0.05
+    waited=$((waited + 1))
+  done
+fi
 [ ! -f "$FLEET_FAKE/$name.$kind.sleep" ] || exec sleep "$(cat "$FLEET_FAKE/$name.$kind.sleep")"
 [ ! -f "$FLEET_FAKE/$name.$kind.out" ] || cat "$FLEET_FAKE/$name.$kind.out"
 [ ! -f "$FLEET_FAKE/$name.$kind.err" ] || cat "$FLEET_FAKE/$name.$kind.err" >&2
@@ -129,8 +137,9 @@ class FleetFixture(test_integration.SyncFixture):
     def tailscale(self, text: str) -> None:
         (self.fake / "tailscale.ips").write_text(text)
 
-    def behave(self, name: str, kind: str, out: str = "", err: str = "", code: int = 0, sleep: str = "") -> None:
-        for suffix, value in (("out", out), ("err", err)):
+    def behave(self, name: str, kind: str, out: str = "", err: str = "", code: int = 0, sleep: str = "", after: str = "") -> None:
+        """Script one fake `ssh` answer; `after` holds it until the executor's stderr shows that text, failing after about 30 s."""
+        for suffix, value in (("out", out), ("err", err), ("after", after)):
             if value:
                 (self.fake / f"{name}.{kind}.{suffix}").write_text(value)
         if code:
@@ -191,7 +200,10 @@ class FleetFixture(test_integration.SyncFixture):
             env = dict(env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
             argv = [XSH, str(SOURCE / "test_fleet_driver.xsh"), "--", str(self.root), *driver, *args] if executor == "xsh" else [
                 sys.executable, "-s", "-c", PATCHED, str(self.root / "tools/sync"), *driver, *args]
-        result = subprocess.run(argv, env=env, text=True, capture_output=True, timeout=120, cwd=self.root)
+        progress = self.fake / "stderr"
+        with progress.open("w") as stderr:
+            result = subprocess.run(argv, env=env, text=True, stdout=subprocess.PIPE, stderr=stderr, timeout=120, cwd=self.root)
+        result.stderr = progress.read_text()
         logs = {path.name: path.read_text() for path in sorted((self.fake / "log").iterdir())}
         self.assertNotIn("python-attempted", result.stderr)
         return result, logs
@@ -331,9 +343,8 @@ class FleetReportTests(FleetFixture):
             self.assertEqual(found.stderr, message)
 
     def test_stderr_lists_hosts_in_completion_order(self):
-        self.behave("ok", "repo", sleep="2.4")
-        self.behave("busy", "repo", sleep="0.2")
-        self.behave("down", "repo", sleep="1.2")
+        self.behave("down", "repo", after=" busy done in ")
+        self.behave("ok", "repo", after=" down done in ")
         found = self.hosts("plan", "ok", "busy", "down", status=1, strict_order=True)
         self.assertEqual([line.split()[1] for line in found.stderr.splitlines()[1:]], ["busy", "down", "ok"])
         self.assertEqual(found.stderr.splitlines()[0], "sync hosts plan: ok busy down")
