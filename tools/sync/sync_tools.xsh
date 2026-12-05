@@ -6,6 +6,7 @@ use sync_fetch
 use sync_inventory
 use sync_links
 use sync_locked
+use sync_node
 use sync_ownership
 use sync_release_tools
 use sync_report
@@ -42,6 +43,8 @@ export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check
 }
 
 proc python_message(tool: Str, failure: Error) -> Str {
+  return f"InstallError: {failure.message}" when failure is sync_node.NodeError.Failed
+  return failure.message when failure is sync_node.NodeError.Crash
   return f"RuntimeError: install {tool} skipped: {failure.message}" when failure is sync_locked.InstallError.Skip
   return f"InstallError: {failure.message}" when failure is sync_release_tools.ReleaseError.Command
   return f"FileNotFoundError: {failure.message}" when failure is sync_release_tools.ReleaseError.Missing
@@ -61,6 +64,8 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_bundles.install(site, tool, ownership)
   } else if sync_release_tools.supported(site.platform, tool) {
     sync_release_tools.install(site, tool)
+  } else if tool in sync_node.TOOLS {
+    sync_node.install(site, root, tool)
   } else {
     sync_locked.install(site, tool, fetch_release)
   }
@@ -126,7 +131,7 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   }
   let graph = check_graph.prepare([f"tool:{tool}" for tool in declared] + ["pi-auth"], needs, goals)?
   for name in graph.order {
-    if !name.starts_with("tool:") or !(name[5..] in sync_locked.TOOLS + sync_bundles.TOOLS + ["usr-hook"] or sync_release_tools.supported(platform, name[5..])) {
+    if !name.starts_with("tool:") or !(name[5..] in sync_locked.TOOLS + sync_bundles.TOOLS + sync_node.TOOLS + ["usr-hook"] or sync_release_tools.supported(platform, name[5..])) {
       return Err(ToolsError.Unsupported(f"the XSH executor does not support {name}"))
     }
   }

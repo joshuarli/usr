@@ -683,7 +683,7 @@ class XshToolsIntegrationTests(SyncFixture):
         self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: disabled in harnesses.json: codex")
         self.assertIn("does not support tool:unported-example", self.sync_with("xsh", "tools", "unported-example", status=2).stderr)
-        self.assertIn("does not support tool:nodejs", self.sync_with("xsh", "tools", "cf", status=2).stderr)
+        self.assertIn("does not support tool:ffmpeg", self.sync_with("xsh", "tools", "player", status=2).stderr)
         (self.root / "host/alpine").mkdir(parents=True)
         (self.root / "host/alpine/tools-server.txt").write_text("fd\nopencode\n")
         self.assertIn("does not support tool:opencode", self.sync_with("xsh", "tools", status=2).stderr)
