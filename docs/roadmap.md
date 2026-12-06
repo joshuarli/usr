@@ -361,8 +361,8 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 - **Staging and cache, both executors:** staging a killed `tools` run leaves in buildlib's cache and the ctrs installer is never reclaimed (USR-176, BLIB-13). A corrupted installed payload is reported current and never repaired (USR-175, BLIB-12); USR-175 records it as an accepted limit, not a cutover blocker.
 - **Downloads, both executors:** no retry on a transient name-resolution failure (USR-174).
 - **Live coverage:** live runs cover only `links` and four tools; `apply`, `bridge`, `uninstall` and the full default tool set run only against offline fixtures (USR-183).
-- **Test health:** the HTTPS loopback cases of `test_xsh_acquire.py` fail TLS on m1-max (USR-181); `test_xsh_tools_archive.py` fails ruff B023 (USR-182).
-- **XSH:** XSH-253 (a pipeline returns a stream failure under the wrong error type), XSH-256 (breaking out of a `run.stream` loop can hang on Linux arm64), XSH-257 (`xsh --version` reports no source revision), XSH-259 (`fs.children` fails when an entry is renamed mid-listing; sync lists with `FsRoot.children` instead), and the rest of XSH's `TODO.md`.
+- **Test health:** `test_xsh_tools_archive.py` fails ruff B023 (USR-182).
+- **XSH:** XSH-253 (a pipeline returns a stream failure under the wrong error type), XSH-256 (breaking out of a `run.stream` loop can hang on Linux arm64), XSH-257 (`xsh --version` reports no source revision), XSH-259 (`fs.children` fails when an entry is renamed mid-listing; sync lists with `FsRoot.children` instead), XSH-263 (a second SIGTERM about 1 ms after the first can hang a stalled `net.download`; the library launcher sends HUP first), and the rest of XSH's `TODO.md`.
 - **Cost:** rerun the shootout at the pinned release after the durability change, including the edited-module state, and measure peak memory of the streamed downloads (archives, bundles, apps and release tools).
 
 ### Remaining sequence

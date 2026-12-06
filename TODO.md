@@ -496,15 +496,6 @@ Next: 185
 - **Fix with:** durable-state
 - **Effort:** M
 
-### USR-181 · P3 · The XSH acquisition HTTPS loopback tests fail TLS on m1-max
-
-- **Area:** Sync · XSH acquisition tests
-- **Where:** tools/sync/test_xsh_acquire.py `HttpsLibraryFetchTests` (Loopback server) against XSH `net.download` at 4c98de932
-- **Problem:** On m1-max (macOS arm64, LibreSSL 3.3.6, the laputa CPython whose `ssl` is rtls) every `HttpsLibraryFetchTests` case fails with `sync_library: TLS negotiation or certificate validation failed`, so the redirect, status, body-limit, stall and interruption cases there never reach the server's routes. The CA (CA:TRUE, keyCertSign) and leaf (IP SAN 127.0.0.1, serverAuth) verify with `openssl verify`, and the same tests pass on this Mac (OpenSSL 3 CLI) and in alpine:edge arm64. Not yet isolated: the rtls server handshake, the LibreSSL-built chain, or XSH's macOS trust path with SSL_CERT_FILE.
-- **Recommendation:** Capture the handshake on m1-max (XSH against `openssl s_server` with the same chain, and Python's server against `curl --cacert`) to find which side refuses, fix the fixture or file the defect in its owner, and keep the tests running on m1-max.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills

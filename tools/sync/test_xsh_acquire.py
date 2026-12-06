@@ -88,9 +88,9 @@ class Loopback:
                                             "authorityKeyIdentifier=keyid\n")
         key = ["genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-pkeyopt", "ec_param_enc:named_curve"]
         for argv in ([*key, "-out", "ca.key"], [*key, "-out", "leaf.key"],
-                     ["req", "-new", "-x509", "-config", "ca.cnf", "-key", "ca.key", "-out", "ca.pem", "-days", "2"],
-                     ["req", "-new", "-key", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=127.0.0.1"],
-                     ["x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", "2",
+                     ["req", "-new", "-x509", "-sha256", "-config", "ca.cnf", "-key", "ca.key", "-out", "ca.pem", "-days", "2"],
+                     ["req", "-new", "-sha256", "-key", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=127.0.0.1"],
+                     ["x509", "-req", "-sha256", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", "2",
                       "-days", "2", "-extfile", "leaf.ext", "-out", "leaf.pem"]):
             subprocess.run(["openssl", *argv], cwd=directory, check=True, capture_output=True, timeout=60)
         self.release = threading.Event()
@@ -148,6 +148,10 @@ class LauncherCase(unittest.TestCase):
             shutil.copy2(ROOT / "bootstrap" / name, checkout / "bootstrap" / name)
         for path in (*SOURCE.glob("*.xsh"), SOURCE / "tools.lock.json"):
             shutil.copy2(path, checkout / "tools/sync" / path.name)
+        (checkout / "host/alpine").mkdir(parents=True)
+        shutil.copy2(ROOT / "host/alpine/tools-server.txt", checkout / "host/alpine/tools-server.txt")
+        self.host = self.root / "host-root"
+        self.host.mkdir()
         self.checkout = checkout
         self.cache = self.root / "home/.cache/usr-xsh"
         self.served = self.root / "served.whl"
@@ -165,7 +169,8 @@ class LauncherCase(unittest.TestCase):
                     if not name.startswith("SYNC_") and name not in ("XSH_MODULE_PATH", "PYTHONPATH", "DL_PROFILE")}
         self.env.update(HOME=str(self.root / "home"), XDG_CACHE_HOME=str(self.root / "home/.cache"),
                         PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-                        SYNC_EXECUTOR="xsh", SYNC_XSH_ASSET=XSH, SYNC_XSH_OFFLINE_URLS=str(self.urls))
+                        SYNC_EXECUTOR="xsh", SYNC_XSH_ASSET=XSH, SYNC_XSH_OFFLINE_URLS=str(self.urls),
+                        SYNC_HOST_ROOT=str(self.host))
         self.pin(self.runtime_row, library_lock(self.wheel, self.modules))
 
     def script(self, path: Path, text: str) -> None:
@@ -261,8 +266,9 @@ class LauncherCase(unittest.TestCase):
         try:
             return launch.communicate(timeout=30)[1]
         except subprocess.TimeoutExpired:
+            left = [(launch.pid, "launcher"), *self.descendants(launch.pid)]
             os.killpg(launch.pid, signal.SIGKILL)
-            self.fail(f"the launcher outlived SIG{signal.Signals(signum).name}: {launch.communicate()}")
+            self.fail(f"the launcher outlived SIG{signal.Signals(signum).name}; still running {left}: {launch.communicate()}")
 
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test XSH acquisition")
 class PinnedXshAcquisitionTests(LauncherCase):
@@ -276,6 +282,14 @@ class PinnedXshAcquisitionTests(LauncherCase):
                               capture_output=True, timeout=300)
         self.assertEqual((warm.returncode, warm.stdout), (0, cold.stdout), warm.stderr)
         self.assertFalse(self.calls.exists())
+
+    def test_the_install_mode_comes_from_the_host_root_not_the_real_host(self):
+        desktop = self.sync("list").stdout
+        (self.host / "etc/home").mkdir(parents=True)
+        (self.host / "etc/home/install-mode").write_text("server\n")
+        server = self.sync("list").stdout
+        self.assertEqual(server, self.reference_list())
+        self.assertNotEqual(server, desktop)
 
     def test_preseeded_library_needs_no_fetch(self):
         self.serve({})

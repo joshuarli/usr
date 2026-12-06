@@ -237,7 +237,7 @@ While the runtime lock has no row for the host's target, `SYNC_EXECUTOR=xsh` fai
 
 On a miss the launcher creates the cache with mode 0700, stages a private directory in it and runs `tools/sync/sync_library.xsh`, which imports nothing from buildlib. It copies `SYNC_XSH_LIBRARY_ASSET` (an absolute path to the wheel) or fetches the wheel over HTTPS, with the locked byte count as the body limit, at most three redirects and only to HTTPS, and a 120-second request and 30-second stall bound. It checks the byte count and SHA-256 and extracts only the locked members; XSH's zip support refuses `..` and absolute names, links, special files and duplicate names. Modules are written 0600 in a 0700 directory whatever the wheel records. The set and digests are checked, and the directory is published with a no-replace rename. When two launches race, the first rename wins and both verify it.
 
-The library acquisition runs as a background child of the launcher. HUP, INT, QUIT or TERM, sent to the launcher alone or to its process group, makes the launcher send TERM to the child, wait, remove the staging directory, say whether a library was published, and die by the same signal; busybox `sh` cannot re-raise QUIT, so there it exits 131. A cold runtime fetch in `xsh-run` runs `curl` the same way and also dies by the signal. SIGKILL leaves a `.buildlib.*` or `.xsh-run.*` staging directory that no launch reads; delete it at will.
+The library acquisition runs as a background child of the launcher. HUP, INT, QUIT or TERM, sent to the launcher alone or to its process group, makes the launcher send HUP and then TERM to the child, wait, remove the staging directory, say whether a library was published, and die by the same signal; busybox `sh` cannot re-raise QUIT, so there it exits 131. HUP comes first because XSH dies on it at once, while a TERM that reaches XSH about a millisecond after the group's own TERM can hang a stalled download ([XSH-263](https://github.com/laputa-systems/xsh/blob/master/TODO.md)). A cold runtime fetch in `xsh-run` runs `curl` the same way and also dies by the signal. SIGKILL leaves a `.buildlib.*` or `.xsh-run.*` staging directory that no launch reads; delete it at will.
 
 `xsh-run` verifies the runtime's size and SHA-256 before caching it, requires the cache and runtime to be owned by the current user and not group- or world-writable, and preseeds from `SYNC_XSH_ASSET` when set. With both preseeds set, a cold launch makes no network request. The [runtime stamp](#local-runtimes-and-the-verification-stamp) decides when a warm launch rehashes. Nothing here defends against the same user, who can also rewrite the launcher, and the pins are only as trustworthy as the releases that filled them.
 
@@ -249,6 +249,16 @@ python3 tools/sync/xsh_lock.py library <laputa-buildlib version>
 ```
 
 Both refuse a download or redirect that leaves HTTPS and replace the lock only whole. `runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to match the release's `.sha256` sidecar. `library` downloads the wheel from the stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh` against the wheel's `RECORD`, and fails unless the wheel holds every buildlib module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.py` covers both offline. `tools/sync/test_xsh_acquire.py` runs the selector through `sh sync list` on disposable homes, with `SYNC_LINKS_XSH` and `SYNC_LINKS_XSH_BUILDLIB` naming the runtime and modules it pins. It covers cold and warm launches, wrong sizes and digests, truncated and oversized wheels, malformed locks, lock changes, symlinked, corrupted and foreign-writable entries, published modes, escaping members, signals during both fetches, concurrent first launches, selector conflicts and unsupported hosts. With `openssl` available it also serves the wheel from an HTTPS loopback server to cover redirects, a refused downgrade to HTTP, error statuses and oversized and stalled bodies. It checks that no Python runs: with `strace` on Linux it traces every `execve`, and elsewhere recording shims sit on `PATH`.
+
+The module sets `SYNC_HOST_ROOT` to an empty scratch directory, so the real host's `/etc/home/install-mode` does not choose its profile; one case writes `server` there and checks the server profile. Its test CA is signed with SHA-256 by whichever `openssl` is first on `PATH`, including macOS's LibreSSL. For Linux arm64 on a macOS host, run it in Alpine as an unprivileged user, with `openssl` installed so the HTTPS classes run:
+
+```sh
+docker run --rm --platform linux/arm64 --cap-add SYS_PTRACE -v "$PWD:/src:ro" \
+  -v /abs/xsh-arm64-dir:/xsh:ro -v /abs/buildlib/src/buildlib/xsh:/buildlib:ro alpine:edge sh -c '
+    apk add -q python3 strace openssl && adduser -D q && mkdir -p /scratch && chown q /scratch &&
+    su q -c "cd /src && TMPDIR=/scratch SYNC_LINKS_XSH=/xsh/xsh SYNC_LINKS_XSH_BUILDLIB=/buildlib \
+      python3 -u tools/sync/test_xsh_acquire.py"'
+```
 
 #### Local runtimes and the verification stamp
 

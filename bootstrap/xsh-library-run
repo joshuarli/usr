@@ -119,6 +119,7 @@ else
     trap 'rm -rf "$stage"' 0
     interrupted() {
         if [ -n "$child" ]; then
+            kill -HUP "$child" 2>/dev/null || :
             kill -TERM "$child" 2>/dev/null || :
             wait "$child" 2>/dev/null || :
         fi
