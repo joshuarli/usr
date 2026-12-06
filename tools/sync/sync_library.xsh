@@ -1,9 +1,10 @@
 ##! Acquire the pinned buildlib wheel into STAGE, verify its byte count and SHA-256, extract the locked XSH modules and publish them at DEST.
 ##! Usage: sync_library.xsh -- STAGE DEST URL BYTE_COUNT SHA256 MODULE SHA256 [MODULE SHA256]...
 ##! `SYNC_XSH_LIBRARY_ASSET` names a local copy of the wheel to verify instead of fetching URL. A concurrent launch that published DEST first wins; the caller verifies DEST.
-##! Arguments follow the library lock rules `bootstrap/xsh-library-run` enforces. Published modules are mode 0600 in a 0700 directory.
+##! Arguments follow the library lock rules `bootstrap/xsh-library-run` enforces. Published modules are mode 0600 in a 0700 directory, which keeps a set-group-ID bit it inherited.
 
 use sync_fetch
+use sync_ownership
 
 error LibraryError = Usage | Mismatch
 
@@ -13,7 +14,6 @@ const MEMBER_PREFIX = "buildlib/xsh"
 const FETCH_TIMEOUT = 120s
 const FETCH_IDLE = 30s
 const MODULE_MODE = 0o600
-const LIBRARY_MODE = 0o700
 
 proc fetch(url: Str, size: Int, wheel: Path) -> Result[Unit, Error] {
   let preseed = env.get_or("SYNC_XSH_LIBRARY_ASSET", "")?
@@ -30,7 +30,7 @@ proc verify_tree(tree: Path, modules: List[Pinned]) -> Result[Unit, Error] {
   let names = [pinned.name for pinned in modules] |> sort
   let present = fs.children(tree, stat: false)? |> map .name |> sort
   return Err(LibraryError.Mismatch(f"the wheel's {MEMBER_PREFIX} modules differ from the lock")) when present != names
-  tree.chmod(LIBRARY_MODE)?
+  sync_ownership.make_private(tree)?
   for pinned in modules {
     let file = fp"{tree}/{pinned.name}"
     return Err(LibraryError.Mismatch(f"{pinned.name} is not a regular file")) when fs.stat(file)?.kind != "file"

@@ -436,9 +436,13 @@ class PinnedXshAcquisitionTests(LauncherCase):
         body = wheel(self.members, mode=0o666)
         self.served.write_bytes(body)
         self.pin(self.runtime_row, library_lock(body, self.modules))
+        home = self.root / "home"
+        home.chmod(0o2755)
+        (home / "probe").mkdir()
+        private = 0o700 | (mode(home / "probe") & stat.S_ISGID)
         self.sync("list")
         self.assert_library()
-        self.assertEqual((mode(self.cache), mode(self.library)), (0o700, 0o700))
+        self.assertEqual((mode(self.cache), mode(self.library)), (private, private))
         self.assertEqual({path.name: mode(path) for path in self.library.iterdir()}, dict.fromkeys(self.modules, 0o600))
 
     def test_caches_other_users_could_write_are_refused(self):
