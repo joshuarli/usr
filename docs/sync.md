@@ -231,7 +231,7 @@ These Python behaviours are not reproduced:
 - `bootstrap/xsh-runtime.lock` pins one raw `xsh` executable per target: `TARGET HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`.
 - `bootstrap/xsh-library.lock` pins buildlib's XSH modules: one `wheel HTTPS_URL BYTE_COUNT SHA256` row for the laputa-buildlib wheel, which ships them under `buildlib/xsh/`, and one `module NAME SHA256` row per module. It pins laputa-buildlib 0.13.0.
 
-While the runtime lock has no row for the host's target, `SYNC_EXECUTOR=xsh` fails closed with `xsh-run: no runtime pinned for TARGET in .../bootstrap/xsh-runtime.lock` (exit 1).
+The runtime lock covers macOS arm64 and Linux musl on arm64 and x86-64. The launcher fails closed if the selected target has no lock row.
 
 `bootstrap/xsh-library-run` keys the library by the SHA-256 of the whole library lock and looks for `buildlib-LOCK_SHA256` in the runtime cache (`SYNC_XSH_CACHE`, default `${XDG_CACHE_HOME:-~/.cache}/usr-xsh`). Any change to the lock selects a new directory, which is acquired once. Nothing reads the previous directory; delete it, or the whole cache, at any time. A warm launch accepts the directory only when its entries, dotfiles included, are exactly the locked modules, each a regular file whose SHA-256 matches. The cache, the directory and every module must be owned by the current user and not group- or world-writable. The launcher then runs `xsh-run` in the same shell with `XSH_MODULE_PATH` on that directory and makes no network request. It refuses a symlinked, missing, extra, modified or foreign-writable entry with its path and never repairs one. Checksums use `sha256sum`.
 
@@ -241,7 +241,7 @@ The library acquisition runs as a background child of the launcher. HUP, INT, QU
 
 `xsh-run` verifies the runtime's size and SHA-256 before caching it, requires the cache and runtime to be owned by the current user and not group- or world-writable, and preseeds from `SYNC_XSH_ASSET` when set. With both preseeds set, a cold launch makes no network request. The [runtime stamp](#local-runtimes-and-the-verification-stamp) decides when a warm launch rehashes. Nothing here defends against the same user, who can also rewrite the launcher, and the pins are only as trustworthy as the releases that filled them.
 
-Fill both locks from published releases, then run the acquisition tests:
+To update the locks from published releases, run the lock generator and then the acquisition tests:
 
 ```sh
 python3 tools/sync/xsh_lock.py runtime release-<40-hex XSH revision>
