@@ -1413,11 +1413,11 @@ esac
 
 
     def test_player_installs_a_dated_runtime_like_python(self):
+        dated = "20250101"
         for platform in ("darwin", "linux"):
             with self.subTest(platform=platform):
                 self.player_host(platform)
                 triple = self.triple
-                dated = "20250101"
                 asset = f"ffmpeg-9.0.2+{dated}-{triple}-runtime.tar.gz"
 
                 def served(**options):
@@ -1438,9 +1438,9 @@ esac
                     "no checksums": (served(sums=False), "SHA256SUMS is unavailable in"),
                     "download": (served(status=500), f"{asset} download failed"),
                 }
-                for label, (prepare, fragment) in refusals.items():
+                for label, (prepare_refusal, fragment) in refusals.items():
                     with self.subTest(refusal=label):
-                        refused = self.compare(["player"], [(prepare, 1)])
+                        refused = self.compare(["player"], [(prepare_refusal, 1)])
                         self.assertIn(fragment, "\n".join(self.details(refused[0])), label)
 
 
