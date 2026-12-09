@@ -348,7 +348,7 @@ proc home_command() -> Result[Int, Error] {
   let zig_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/zig"
   let inspect_zig = command in ["plan", "doctor"] and ((zig_state.exists() ?? false) or (zig_state.is_symlink() ?? false))
   if inspect_zig { chosen = chosen.push("zig") }
-  let shape = sync_home.shape(platform, switches)
+  let shape = sync_home.shape(platform, switches)?
   let full = sync_home.declare(shape, chosen, setup, false)?
   var goals = if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
   if inspect_zig { goals = goals.push("tool:zig") }

@@ -73,7 +73,7 @@ The `host/macos/` directory is not part of the layer sync.
 
 The base layer links a `docker` launcher into `~/.local/bin` that runs `ctrs client`, so `docker` is ctrs, a custom Docker implementation, on a synced Mac and on Linux: the endpoints are `unix://$HOME/.local/share/ctrs/run/docker.sock` for the per-user macOS engine and `unix:///run/ctrs/docker.sock` for the root engine the [Alpine provisioner](../host/alpine/README.md) starts. It runs `$CTRS_BIN` when set, else `/usr/local/libexec/ctrs/ctrs` when the provisioner installed that engine, else `ctrs` from `PATH`, and sets `DOCKER_HOST` to the platform's socket only when neither `DOCKER_HOST` nor `DOCKER_CONTEXT` nor an explicit `-H`/`--host`/`--context` selects another engine. It never edits `~/.docker/config.json` or contexts, and it appends an owned-tool footer naming `joshuarli/ctrs` to `docker --help`. Both the ish and sh shell configurations put `~/.local/bin` ahead of `~/.local/share/sentry-devenv/bin`, so that launcher wins over any Docker CLI on `PATH`. A provisioned Linux host also has a root-owned `/usr/local/bin/docker` from the same launcher source, so OpenRC scripts and the user reach the ctrs engine with no environment set.
 
-`sh sync tools fd`, `rg`, `jaq`, `ast-grep`, `bun`, `gluon`, `git`, `mold`, and `python3` install the owned tools that [`tools/sync/tools.lock.json`](../tools/sync/tools.lock.json) pins through `buildlib.tools` (`python -m buildlib tools install`). The lock records the producer repository, release tag, product, version, and one size- and SHA-256-pinned asset per target triple for `aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, and `aarch64-unknown-linux-musl`; it is regenerated with `setup/buildlib tools lock TOOL --tag TAG` against the releases `stuff`'s `tools-lock` policy approves. The installer uses `buildlib.tools` from the runner's pinned wheel and installs each tool into `${XDG_DATA_HOME:-$HOME/.local/share}/buildlib/cache/<tool>/<sha256>/` with no further network access on a cache hit. Launchers keep their existing conventions: single commands link straight into the cached payload, while `gluon` and `git` keep `current` symlinks under their homes pointing at the payload, and `mold` keeps its `ld.mold` alias. State records under `~/.local/state/dl` hold the locked asset digest, and an unmanaged launcher is refused. `ast-grep` is the owned fork that repomod's dependency inventory uses to parse shell commands; it is in the default target set on the platforms the fork publishes. `bun` is the Bun runtime built from locked upstream source by `laputa-systems/bun-build`; `~/.local/bin/bun` links to `bin/bun` in its cached payload, and it is in the default target set on the same three platforms.
+`sh sync tools fd`, `rg`, `jaq`, `ast-grep`, `bun`, `gluon`, `git`, `mold`, and `python3` install the owned tools that [`tools/sync/tools.lock.json`](../tools/sync/tools.lock.json) pins through `buildlib.tools` (`python -m buildlib tools install`). The lock records the producer repository, release tag, product, version, and one size- and SHA-256-pinned asset per target triple for `aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, and `aarch64-unknown-linux-musl`; it is regenerated with `sh bootstrap/buildlib-run -- -P -m buildlib tools lock TOOL --tag TAG --lock tools/sync/tools.lock.json` against the releases `stuff`'s `tools-lock` policy approves. The installer uses `buildlib.tools` from the runner's pinned wheel and installs each tool into `${XDG_DATA_HOME:-$HOME/.local/share}/buildlib/cache/<tool>/<sha256>/` with no further network access on a cache hit. Launchers keep their existing conventions: single commands link straight into the cached payload, while `gluon` and `git` keep `current` symlinks under their homes pointing at the payload, and `mold` keeps its `ld.mold` alias. State records under `~/.local/state/dl` hold the locked asset digest, and an unmanaged launcher is refused. `ast-grep` is the owned fork that repomod's dependency inventory uses to parse shell commands; it is in the default target set on the platforms the fork publishes. `bun` is the Bun runtime built from locked upstream source by `laputa-systems/bun-build`; `~/.local/bin/bun` links to `bin/bun` in its cached payload, and it is in the default target set on the same three platforms.
 
 `sh sync tools usr-hook` installs the native fast path for the per-tool-call hooks ([`tools/usr-hook`](../tools/usr-hook/README.md)) from the prerelease pinned in `tools/sync/usr-hook.pin.json`: `usr-hook-release-<commit>` of `joshuarli/usr`, with one `usr-hook-<triple>.tar.xz` per target (`aarch64-apple-darwin`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`) and a `SHA256SUMS`. The assets use the layout of buildlib's `bare` tools, such as `fd`: the archive holds one file, `usr-hook-<triple>`, which the installer renames to `usr-hook` in `${XDG_DATA_HOME:-$HOME/.local/share}/buildlib/cache/usr-hook/<sha256>/`; `~/.local/bin/usr-hook` links to it and `~/.local/state/dl/usr-hook` records the digest. The pin has its own file because the runner's pinned `buildlib` wheel validates `tools.lock.json` against a fixed tool table and rejects a `usr-hook` entry. The download is size- and SHA-256-checked, the member list must be exactly the one binary, and the extracted binary must print `usr-hook <version>` for `--version` before the launcher moves. A failed download, digest, archive or smoke test keeps the installed binary (and fails when none is installed), and a second run with an unchanged pin makes no request. With no pin file, sync skips `usr-hook` with a stated message and the hooks run the Python references; if a pinned install already exists, removing the pin removes its launcher, state and payload on the next `apply`. `sync plan` and `sync doctor` report a missing binary as fine, and report an installed binary that cannot run `--version` as a failure, because the hook command `exec`s it without a fallback. Uninstall removes the launcher, state and payload after verifying their recorded fingerprints. `USR_HOOK_PIN` selects another pin by path, for tests.
 
@@ -178,7 +178,7 @@ The former top-level tool installer has moved to `tools/sync/installer.py` and i
 
 ## Python DAG executor
 
-The public `sync` is a POSIX shell launcher. It runs the executor in `tools/sync/main.py` through `bootstrap/buildlib-run`, an unmodified copy of [buildlib's bootstrap](https://github.com/laputa-systems/buildlib/blob/v0.10.0/docs/bootstrap.md) at `v0.10.0`. The script needs only `sh`, `curl`, `tar`, `xz`, and `sha256sum` or `shasum`. It downloads the CPython 3.15 build and the buildlib wheel pinned in `bootstrap/python.lock`, verifies their size and SHA-256, caches them under `${BUILDLIB_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/laputa-buildlib}`, and runs the executor with the wheel on `PYTHONPATH`. The executor imports `buildlib.dag` and `buildlib.tools` from that wheel, so `python.lock` is the only buildlib pin sync uses. The first command on a host with an empty cache, including `plan`, `doctor`, and `links`, needs network access; later commands run offline. Sync runs on the hosts python-build supports: Apple silicon macOS 27 or newer, and x86-64 or ARM64 Linux with musl 1.2.5 or newer at `/lib/ld-musl-<arch>.so.1` (Ubuntu 26.04: `apt-get install musl`). Other hosts stop with an install hint; there is no fallback interpreter. The runner's Python is separate from the `python3` tool that sync installs into `~/.local/bin`. To adopt a buildlib release, copy its `bootstrap/` directory over this one and run the sync checks.
+The public `sync` is a POSIX shell launcher. It runs the executor in `tools/sync/main.py` through `bootstrap/buildlib-run`, an unmodified copy of [buildlib's bootstrap](https://github.com/laputa-systems/buildlib/blob/v0.13.0/docs/bootstrap.md) at `v0.13.0`. The script needs only `sh`, `curl`, `tar`, `xz`, and `sha256sum` or `shasum`. It downloads the CPython 3.15 build and the buildlib wheel pinned in `bootstrap/python.lock`, verifies their size and SHA-256, caches them under `${BUILDLIB_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/laputa-buildlib}`, and runs the executor with the wheel on `PYTHONPATH`. The executor imports `buildlib.dag` and `buildlib.tools` from that wheel, so `python.lock` is the only buildlib pin sync uses. The first command on a host with an empty cache, including `plan`, `doctor`, and `links`, needs network access; later commands run offline. Sync runs on the hosts python-build supports: Apple silicon macOS 27 or newer, and x86-64 or ARM64 Linux with musl 1.2.5 or newer at `/lib/ld-musl-<arch>.so.1` (Ubuntu 26.04: `apt-get install musl`). Other hosts stop with an install hint; there is no fallback interpreter. The runner's Python is separate from the `python3` tool that sync installs into `~/.local/bin`. To adopt a buildlib release, copy its `bootstrap/` directory over this one and run the sync checks.
 
 Sync itself needs the musl loader on Linux, so every Linux host it runs on can start the locked python-build CPython and the musl-linked `ffmpeg` and `player` builds. A `python3` installed by the retired `uv python` fallback under `${XDG_DATA_HOME:-$HOME/.local/share}/uv-python` stays claimed for uninstall; the next `sync tools python3` replaces its launchers with the locked CPython.
 
@@ -194,288 +194,155 @@ The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitH
 
 ### Experimental XSH executor
 
-The opt-in runs these commands without Python: `sh sync list`,
-`sh sync launchers`, `sh sync links`, `sh sync layers`, `sh sync tools`,
-`sh sync plan`, `sh sync doctor`, `sh sync apply`, `sh sync bridge`,
-`sh sync uninstall` and `sh sync hosts`, which `sh sync plan|doctor|apply --all`
-selects.
-`tools/sync/sync.xsh` owns that command table. `check`, `check docs` and
-`check-parallel` are developer test runners: they stay outside the XSH parity
-gate, and the XSH executor refuses them with exit 2 and no Python fallback, as
-it does any command it lacks. `hosts` and `--all` come from
-`sync_fleet.xsh`, which reads the policy `hosts` map in key order (comment
-lines and trailing commas allowed, repeated keys keep the first position and
-the last address), detects this machine from `tailscale ip`, and visits every
-host in parallel: the local host with `sh -c SCRIPT` in the checkout, the others
-with `ssh -o BatchMode=yes -o ConnectTimeout=8 NAME PREAMBLE+SCRIPT`, using
-Python's repository and pull scripts, per-step limits (120 s for the
-repository step; 300 s for `plan` and `doctor`, 1800 s for `apply`), error
-classes (timed out, unreachable, repository update failed, no output) and
-apply gating. It reads the key=value lines and the last schema-1 JSON line,
-and prints Python's table through `sync_report.xsh`. `--all` maps and refuses
-exactly as `main.py`'s `all_machines()` does. Not reproduced: Python's
-traceback for a policy whose top level is not an object (the XSH executor
-reports a missing hosts map) and any spawn failure other than a missing `ssh`.
-The `done in Ns` lines on stderr come in completion order, but print once every
-host has finished. `plan`, `doctor`, `apply` and
-`bridge` declare the same home graph and select the same goals as Python
-(`sync_home.xsh`). `apply` and `bridge` exit 2 for a tool the executor cannot
-install; the check runs before any task. Pi auth and
-Pi extensions come from `sync_pi_tasks.xsh`, host packages and kache from
-`sync_host.xsh`, the Claude, Pi, OpenCode and agent-mail registrations from
-`sync_bridges.xsh` (`claude-mcp` and `pi-mcp` probe and apply through the
-ports of `claude-worker.py` and `pi-worker.py`), and the login and agent-desktop permission lines from
-`sync_auth.xsh`. `uninstall` (`sync_uninstall.xsh`) applies Python's
-path, kache and fingerprint refusals to every record before removing the four
-bridge registrations, then removes the verified directories, files and kache
-and the empty recorded directories, with Python's messages. `doctor` runs `sync_doctor.xsh`, which prints
-`dotfiles/doctor`'s lines in process, without Python. It spawns
-`sh sync plan`, `list` and `launchers` as the script does, and the host's
-`brew` and `readlink`. A bridge helper that Python would let crash is
-reported with only the traceback's last line. `tools` selects the same inventory
-and prerequisite closure as Python (`sync_inventory.xsh`) and reconciles it
-with buildlib's graph library under `SYNC_JOBS` and `SYNC_TOLERATE`. It
-installs the locked tools `ast-grep`, `bun`, `fd`, `git`, `gluon`, `jaq`,
-`mold`, `python3` and `rg` (`sync_locked.xsh`), and installs, keeps or
-retires the pinned `usr-hook` release with the same staging checks
-(`sync_usr_hook.xsh`). It also installs the single-binary release tools
-(`fastermod`, `tm`, `ish`, `stuff`, `e`, `fz`, `srv`, `rage`, `vault`,
-`syncthing`, `shuck`, `gh`, `img`, `lz`, `cargo-mutants`, `cargo-llvm-cov`
-and `zzz`) from their GitHub feeds and SHA256SUMS (`sync_release_tools.xsh`);
-`mactop` and `view` install there too; on macOS they also stage, sign
-(`codesign`), de-quarantine (`xattr`) and replace the app under
-`SYNC_APPLICATIONS_DIR` (default `/Applications`), and `mactop` writes and
-loads its LaunchAgent with `launchctl`, all with Python's bytes, output and
-ownership claims, and both refuse an unmanaged app or plist, clean their stage
-and roll back a failed `launchctl` step as described above. `zig`, `node-build` and `uv` install from their
-verified release manifests and checksums (`sync_bundles.xsh`). `nodejs`, `pnpm`, `cmd`, `cf`,
-`agent-browser` and `dsh` install through the npm-tool path (`sync_node.xsh`);
-requests to `api.github.com` carry `GITHUB_TOKEN` or `GH_TOKEN` as Python's do.
-`ssh`, `oxish`, `bctl`, `ctrs`, `ffmpeg` and `player`
-install through `sync_archive_tools.xsh`, which ports Python's archive-bundle
-path: staged extraction, the `current` and `releases` layout checks, state
-records and the same `gh`, `codesign`, `xattr`, `install_name_tool` and
-`ldd` commands. `ffmpeg` verifies the runtime's libraries (ELF soname or
-Mach-O install name), manifest and programs before selecting it. `player`
-pins its declared runtime and restores the pin when the install fails. Two
-Python paths are not reproduced exactly: a malformed `Info.plist` makes the
-XSH executor skip `player` with "Info.plist is unreadable" where Python fails
-with an expat error, and `archive.list` aborts the process on a corrupt
-Player tarball whose checksum still matches (XSH-226). `claude` runs the
-mirror's pinned install script, `codex` and `opencode` install their pinned
-mirror archives, and `devin` installs the release its manifest names, each
-with Python's legacy-launcher, ownership and refusal rules
-(`sync_harness_tools.xsh`). `antigravity` (`agy`), `muse`, `fx`,
-`agent-desktop` and `ghostty-custom` (`ghostty`) install from
-`sync_app_tools.xsh`: the first two run the pinned mirror installers with
-`bash`, `fx` also merges `fx-settings.json` into `~/.fx/settings.json`, and
-`agent-desktop` needs macOS 27 or newer on arm64 (read with `sw_vers`).
-`ghostty-custom` installs into `GHOSTTY_APPLICATIONS_DIR` or, as Python does,
-`/Applications`; every test redirects it. `pi` installs, keeps or refuses the pinned Pi
-release (`sync_pi.xsh`): it checks the pin, the provenance and `SHA256SUMS`,
-extracts only a layout-checked closure, and writes the receipt, the launcher
-and the generation selection with Python's bytes. Python's `EOFError` on a
-release whose compressed stream ends inside the archive is reproduced; one
-that loses only the stream footer after a complete archive installs under
-Python and is refused by the XSH executor. If the selected graph holds
-any other task, including a prerequisite or bare `tools` on a platform whose
-defaults include unported tools, it exits 2 before changing anything.
-Installer progress under `SYNC_VERBOSE` needs an XSH runtime at `e1b2e08b6`
-or later; earlier runtimes drop `print` from graph tasks. `links` keeps the
-Python executor's discovery, plan, report, ownership and pending-link journal
-formats, so either executor can repeat, recover or roll back the other's
-work. It applies through a descriptor rooted at the physical home: each
-mutation uses the resolved, symlink-free parent path, and a component swapped
-for a symlink after planning makes the operation fail. A new link is staged
-and then moved into place with a no-replace rename, so an existing entry is
-never overwritten.
+`SYNC_EXECUTOR=xsh sh sync COMMAND` runs sync through a second executor written in XSH, with no Python on its operational path. The Python executor stays the default and the rollback. The XSH executor never falls back to Python: a command or tool it cannot run fails with exit 2 before anything changes. Both executors read and write the same files in the same formats, so either one can repeat, recover or roll back the other's work.
+
+#### Commands and tasks
+
+`tools/sync/sync.xsh` dispatches these commands: `list`, `launchers`, `links`, `layers`, `tools`, `plan`, `doctor`, `apply`, `bridge`, `uninstall`, `hosts`, and `plan`, `doctor` or `apply` with `--all`. It refuses `check`, `check docs` and `check-parallel` with exit 2. Those are developer test runners and stay Python.
+
+- **`links` and `layers`** (`sync_links.xsh`) keep Python's discovery, plan, report, ownership record and pending-link journal. Apply works through a descriptor rooted at the physical home: each mutation uses the resolved, symlink-free parent, and a component swapped for a symlink after planning makes the operation fail. A new link is staged and moved into place with a no-replace rename, so an existing entry is never overwritten. Python publishes with a hard link instead, and recovery accepts both.
+- **`tools`** (`sync_tools.xsh`) selects the same inventory and prerequisite closure as Python (`sync_inventory.xsh`) and reconciles it with buildlib's graph library under `SYNC_JOBS` and `SYNC_TOLERATE`. Every tool in each platform's default set is ported. A named tool outside the inventory exits 2 before anything changes. The installers, each compared with Python's in an offline differential:
+  - the locked tools `ast-grep`, `bun`, `fd`, `git`, `gluon`, `jaq`, `mold`, `python3` and `rg` (`sync_locked.xsh`), and the pinned `usr-hook` release (`sync_usr_hook.xsh`);
+  - the single-binary release tools in `sync_release_tools.xsh`'s `TOOLS`, plus `mactop` and `view`. On macOS those two also stage, sign, de-quarantine and replace the app under `SYNC_APPLICATIONS_DIR` (default `/Applications`), and `mactop` writes and loads its LaunchAgent. Both refuse an unmanaged app or plist, clean their stage and roll back a failed `launchctl` step;
+  - `zig`, `node-build` and `uv` from their verified release manifests (`sync_bundles.xsh`);
+  - `nodejs`, `pnpm`, `cmd`, `cf`, `agent-browser` and `dsh` (`sync_node.xsh`);
+  - the archive bundles `ssh`, `oxish`, `bctl`, `ctrs`, `ffmpeg` and `player` (`sync_archive_tools.xsh`), with staged extraction, the `current` and `releases` layout checks and Python's `gh`, `codesign`, `xattr`, `install_name_tool` and `ldd` commands;
+  - the harness CLIs `claude`, `codex`, `devin` and `opencode` (`sync_harness_tools.xsh`);
+  - `antigravity` (`agy`), `muse`, `fx`, `agent-desktop` and `ghostty-custom` (`sync_app_tools.xsh`). `ghostty-custom` installs into `GHOSTTY_APPLICATIONS_DIR`, default `/Applications`;
+  - the pinned Pi release (`sync_pi.xsh`), with pin, provenance and `SHA256SUMS` checks, layout-checked extraction, the receipt, the launcher and the generation selection.
+  
+  Downloads go through `sync_fetch.xsh` and stream to a temporary file. Requests to `api.github.com` carry `GITHUB_TOKEN` or `GH_TOKEN`, as Python's do.
+- **`plan`, `doctor`, `apply` and `bridge`** (`sync_home.xsh`) declare Python's home graph and select the same goals. Pi auth and extensions come from `sync_pi_tasks.xsh`, host packages, Alpine setup and kache from `sync_host.xsh`, the Claude, Pi, OpenCode and agent-mail registrations from `sync_bridges.xsh`, and the login and agent-desktop permission lines from `sync_auth.xsh`. `doctor` runs `sync_doctor.xsh`, a port of `dotfiles/doctor`, in process; it spawns `sh sync plan`, `list` and `launchers` as the script does, and the host's `brew` and `readlink`.
+- **`uninstall`** (`sync_uninstall.xsh`) applies Python's path, kache and fingerprint refusals to every record before it removes the four bridge registrations, then removes the verified directories, files and kache, with Python's messages.
+- **`hosts` and `--all`** (`sync_fleet.xsh`) read the policy `hosts` map in key order and detect this machine from `tailscale ip`. They run the local host with `sh -c SCRIPT` in the checkout and every other host in parallel with `ssh -o BatchMode=yes -o ConnectTimeout=8`. They use Python's scripts, limits (120 s for the repository step and `pull`, 300 s for `plan` and `doctor`, 1800 s for `apply`), error classes and apply gating, and print Python's table through `sync_report.xsh`. Each `done in Ns` line prints as its host finishes.
+
+These Python behaviours are not reproduced:
+
+- A policy whose top level is not an object: Python prints a traceback, XSH reports a missing hosts map. A spawn failure other than a missing `ssh` is not matched either.
+- Where a bridge helper would crash under Python, XSH reports only the last line of Python's traceback.
+- A malformed `Info.plist` in a Player release: XSH skips `player` with "Info.plist is unreadable", Python fails with an expat error.
+- A corrupt Player tarball whose checksum still matches aborts the process in `archive.list` on XSH runtimes without the XSH-226 fix.
+- A Pi release that loses only its compression stream footer after a complete archive installs under Python and is refused under XSH. No test pins this case. A stream that ends inside the archive fails with Python's `EOFError` message in both executors.
+
 #### Selecting the pinned XSH executor
 
-`SYNC_EXECUTOR=xsh sh sync COMMAND` runs the XSH executor from two checked-in
-locks, with no Python, buildlib checkout or path variables. `SYNC_EXECUTOR=python`,
-or leaving it unset, runs the Python executor. Any other value, or
-`SYNC_EXECUTOR` together with `SYNC_XSH_LOCK`, `SYNC_XSH_BUILDLIB`,
-`SYNC_FD_XSH` or `SYNC_FD_XSH_ENTRY`, exits 2 before anything runs. A failure
-on the XSH path never falls back to Python.
+`SYNC_EXECUTOR=xsh` runs the XSH executor from two checked-in locks, with no Python, buildlib checkout or path variable. `SYNC_EXECUTOR=python` runs the Python executor, and so does an unset or empty value unless a [local-runtime pair](#local-runtimes-and-the-verification-stamp) is set. Any other value exits 2, and so does a nonempty `SYNC_EXECUTOR`, `python` included, together with `SYNC_XSH_LOCK`, `SYNC_XSH_BUILDLIB`, `SYNC_FD_XSH` or `SYNC_FD_XSH_ENTRY`.
 
-- `bootstrap/xsh-runtime.lock` pins one raw `xsh` executable per target:
-  `TARGET HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`.
-- `bootstrap/xsh-library.lock` pins buildlib's XSH modules: one
-  `wheel HTTPS_URL BYTE_COUNT SHA256` row for the laputa-buildlib wheel, which
-  ships them under `buildlib/xsh/` from 0.12.0, and one `module NAME SHA256`
-  row per module.
+- `bootstrap/xsh-runtime.lock` pins one raw `xsh` executable per target: `TARGET HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`.
+- `bootstrap/xsh-library.lock` pins buildlib's XSH modules: one `wheel HTTPS_URL BYTE_COUNT SHA256` row for the laputa-buildlib wheel, which ships them under `buildlib/xsh/`, and one `module NAME SHA256` row per module. It pins laputa-buildlib 0.13.0.
 
-The library lock pins laputa-buildlib 0.12.0. The runtime lock is empty until an
-XSH release with raw assets qualifies, so the selector fails closed with
-`xsh-run: no runtime pinned for TARGET in .../bootstrap/xsh-runtime.lock`
-(exit 1).
+While the runtime lock has no row for the host's target, `SYNC_EXECUTOR=xsh` fails closed with `xsh-run: no runtime pinned for TARGET in .../bootstrap/xsh-runtime.lock` (exit 1).
 
-`bootstrap/xsh-library-run` reads the library lock and looks for the directory
-`buildlib-WHEEL_SHA256` in the runtime cache (`SYNC_XSH_CACHE`, default
-`${XDG_CACHE_HOME:-~/.cache}/usr-xsh`). A warm launch accepts it only when it is a
-real directory holding exactly the locked modules, each a regular file with the
-locked SHA-256, then runs `xsh-run` in the same shell with `XSH_MODULE_PATH` on
-that directory. It makes no network request. A symlinked cache, a symlinked
-library directory, or any missing, extra, linked or modified file is refused with
-the path to remove; the launcher never repairs a cache entry.
+`bootstrap/xsh-library-run` keys the library by the SHA-256 of the whole library lock and looks for `buildlib-LOCK_SHA256` in the runtime cache (`SYNC_XSH_CACHE`, default `${XDG_CACHE_HOME:-~/.cache}/usr-xsh`). Any change to the lock selects a new directory, which is acquired once. Nothing reads the previous directory; delete it, or the whole cache, at any time. A warm launch accepts the directory only when its entries, dotfiles included, are exactly the locked modules, each a regular file whose SHA-256 matches. The cache, the directory and every module must be owned by the current user and not group- or world-writable. The launcher then runs `xsh-run` in the same shell with `XSH_MODULE_PATH` on that directory and makes no network request. It refuses a symlinked, missing, extra, modified or foreign-writable entry with its path and never repairs one. Checksums use `sha256sum`.
 
-On a miss the launcher creates a private staging directory in the cache and runs
-`xsh-run` on `tools/sync/sync_library.xsh`, which imports nothing from buildlib.
-It fetches the wheel through `sync_fetch` with the locked byte count as the body
-limit, or copies `SYNC_XSH_LIBRARY_ASSET` (an absolute path to the wheel), and
-checks the byte count and SHA-256. It then extracts only the locked members with
-XSH's zip support, which refuses `..` and absolute member names, links, special
-files and duplicate names anywhere in the archive. It checks the extracted set
-and digests and publishes the directory with a no-replace rename. When two
-launches race, the first rename wins and both verify the winner. A failed
-acquisition, or one stopped by HUP, INT or TERM, removes its staging directory;
-the launcher then dies by the same signal. SIGKILL leaves a `.buildlib.*` staging
-directory that no launch reads; delete it at will. The runtime follows the same
-rules through `xsh-run`, and `SYNC_XSH_ASSET` preseeds it, so a cold launch with
-both preseeds set makes no network request.
+On a miss the launcher creates the cache with mode 0700, stages a private directory in it and runs `tools/sync/sync_library.xsh`, which imports nothing from buildlib. It copies `SYNC_XSH_LIBRARY_ASSET` (an absolute path to the wheel) or fetches the wheel over HTTPS, with the locked byte count as the body limit, at most three redirects and only to HTTPS, and a 120-second request and 30-second stall bound. It checks the byte count and SHA-256 and extracts only the locked members; XSH's zip support refuses `..` and absolute names, links, special files and duplicate names. Modules are written 0600 in a 0700 directory whatever the wheel records; like the cache and staging directories, which `mkdir` and `mktemp -d` create, it keeps a set-group-ID bit inherited from a parent such as an `adduser` home, and the ownership and group- and world-write checks ignore that bit. The set and digests are checked, and the directory is published with a no-replace rename. When two launches race, the first rename wins and both verify it.
 
-Not verified: the library download may follow an HTTPS-to-HTTP redirect,
-because XSH's `net` does not restrict redirect schemes; the digest still decides
-what is used. Nothing defends against the same user, who can also rewrite the
-launcher. The pins are as trustworthy as the release that filled them.
+The library acquisition runs as a background child of the launcher. HUP, INT, QUIT or TERM, sent to the launcher alone or to its process group, makes the launcher send HUP and then TERM to the child, wait, remove the staging directory, say whether a library was published, and die by the same signal; busybox `sh` cannot re-raise QUIT, so there it exits 131. HUP comes first because XSH dies on it at once, while a TERM that reaches XSH about a millisecond after the group's own TERM can hang a stalled download ([XSH-263](https://github.com/laputa-systems/xsh/blob/master/TODO.md)). A cold runtime fetch in `xsh-run` runs `curl` the same way and also dies by the signal. SIGKILL leaves a `.buildlib.*` or `.xsh-run.*` staging directory that no launch reads; delete it at will.
 
-Fill both locks from published releases, then run the tests below:
+`xsh-run` verifies the runtime's size and SHA-256 before caching it, requires the cache and runtime to be owned by the current user and not group- or world-writable, and preseeds from `SYNC_XSH_ASSET` when set. With both preseeds set, a cold launch makes no network request. The [runtime stamp](#local-runtimes-and-the-verification-stamp) decides when a warm launch rehashes. Nothing here defends against the same user, who can also rewrite the launcher, and the pins are only as trustworthy as the releases that filled them.
+
+Fill both locks from published releases, then run the acquisition tests:
 
 ```sh
 python3 tools/sync/xsh_lock.py runtime release-<40-hex XSH revision>
 python3 tools/sync/xsh_lock.py library <laputa-buildlib version>
 ```
 
-`runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to
-match the release's `.sha256` sidecar. `library` downloads the wheel from the
-stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh`
-against the wheel's `RECORD`, and fails unless the wheel holds every buildlib
-module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.py` covers both
-offline. `tools/sync/test_xsh_acquire.py` runs the selector through
-`sh sync list` on disposable homes with `SYNC_LINKS_XSH` and
-`SYNC_LINKS_XSH_BUILDLIB` set. It covers cold and warm launches, wrong size and
-digest, a truncated or oversized wheel, symlinked and corrupted entries, escaping
-members, interruption, concurrent first launches, selector conflicts and
-unsupported hosts. It also checks that no Python runs: on Linux with `strace`
-it traces every `execve`, and elsewhere recording shims sit on `PATH`.
+Both refuse a download or redirect that leaves HTTPS and replace the lock only whole. `runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to match the release's `.sha256` sidecar. `library` downloads the wheel from the stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh` against the wheel's `RECORD`, and fails unless the wheel holds every buildlib module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.py` covers both offline. `tools/sync/test_xsh_acquire.py` runs the selector through `sh sync list` on disposable homes, with `SYNC_LINKS_XSH` and `SYNC_LINKS_XSH_BUILDLIB` naming the runtime and modules it pins. It covers cold and warm launches, wrong sizes and digests, truncated and oversized wheels, malformed locks, lock changes, symlinked, corrupted and foreign-writable entries, published modes, escaping members, signals during both fetches, concurrent first launches, selector conflicts and unsupported hosts. With `openssl` available it also serves the wheel from an HTTPS loopback server to cover redirects, a refused downgrade to HTTP, error statuses and oversized and stalled bodies. It checks that no Python runs: with `strace` on Linux it traces every `execve`, and elsewhere recording shims sit on `PATH`.
 
-#### Opt-in variables and differential tests
-
-Set `SYNC_XSH_LOCK` to an absolute runtime lock path in the format above and
-`SYNC_XSH_BUILDLIB` to an absolute buildlib XSH module directory
-(`src/buildlib/xsh` in a buildlib checkout from 0.12.0, `xsh` before it). Set
-`SYNC_XSH_ASSET` to preseed the raw executable.
-
-The launcher verifies the pinned length and SHA-256 before caching a runtime,
-and gives a fresh runtime a modification time of 2000-01-01. Later launches
-reuse an owner-only verification stamp when the runtime's listed identity is
-unchanged and `find -newer` reports the stamp strictly newer than the runtime.
-BusyBox `find -newer` compares whole seconds, so a write in the stamp's own
-second counts as not older and forces a full verification. A runtime written
-after the stamp, including one written in the same second, is therefore
-rehashed. A runtime whose time was not backdated, such as one rehashed after a
-change, may be rehashed once more before its stamp is strictly newer. This
-detects filesystem writes that change the listed identity or the modification
-time, but not silent storage corruption or a rewrite that restores the listed
-identity and a modification time older than the stamp. Because `ls -l` lists
-only the day for a date that old, a fresh runtime's listed identity survives a
-same-size rewrite that restores any time on 2000-01-01.
-Deleting the stamp forces a full verification. The stamp does not defend
-against the same user, who can also replace the launcher.
-
-The direct-runtime opt-in still accepts an absolute `SYNC_FD_XSH` binary and
-`SYNC_FD_XSH_ENTRY` pointing at buildlib's `install.xsh`. Do not combine the
-opt-ins. Unset both pairs to use or roll back to Python.
-
-Compare both paths on a disposable home with:
+The module sets `SYNC_HOST_ROOT` to an empty scratch directory, so the real host's `/etc/home/install-mode` does not choose its profile; one case writes `server` there and checks the server profile. Its test CA is signed with SHA-256 by whichever `openssl` is first on `PATH`, including macOS's LibreSSL. For Linux arm64 on a macOS host, run it in Alpine as an unprivileged user, with `openssl` installed so the HTTPS classes run:
 
 ```sh
-python3.15 tools/sync/test_xsh_tools_journey.py /absolute/xsh /absolute/buildlib/src/buildlib/xsh/install.xsh
+docker run --rm --platform linux/arm64 --cap-add SYS_PTRACE -v "$PWD:/src:ro" \
+  -v /abs/xsh-arm64-dir:/xsh:ro -v /abs/buildlib/src/buildlib/xsh:/buildlib:ro alpine:edge sh -c '
+    apk add -q python3 strace openssl && adduser -D q && mkdir -p /scratch && chown q /scratch &&
+    su q -c "cd /src && TMPDIR=/scratch SYNC_LINKS_XSH=/xsh/xsh SYNC_LINKS_XSH_BUILDLIB=/buildlib \
+      python3 -u tools/sync/test_xsh_acquire.py"'
+```
+
+#### Local runtimes and the verification stamp
+
+Two variable pairs run the XSH executor from a local runtime instead of the checked-in locks. Set exactly one pair; unset both to use Python.
+
+- `SYNC_XSH_LOCK` names an absolute runtime lock in the format above and `SYNC_XSH_BUILDLIB` an absolute buildlib XSH module directory (`src/buildlib/xsh` in a buildlib checkout). `SYNC_XSH_ASSET` preseeds the raw executable.
+- `SYNC_FD_XSH` names an absolute `xsh` executable and `SYNC_FD_XSH_ENTRY` buildlib's `install.xsh` in that module directory.
+
+`xsh-run` gives a freshly cached runtime a modification time of 2000-01-01 and writes an owner-only stamp beside it. A later launch skips the rehash when the runtime's listed identity is unchanged and `find -newer` reports the stamp strictly newer than the runtime. BusyBox `find -newer` compares whole seconds, so a runtime written in the stamp's own second, or later, is rehashed; a runtime that was not backdated may be rehashed once more before its stamp is strictly newer. The stamp detects writes that change the listed identity or the modification time. It does not detect silent storage corruption, or a same-size rewrite that restores the inode and a modification time older than the stamp. Because `ls -l` lists only the day for a date that old, a fresh runtime's listed identity survives a same-size rewrite that restores any time on 2000-01-01. Delete the stamp to force a full verification.
+
+#### Contracts shared with the Python executor
+
+- **Ownership state:** both executors keep the one record described under [Every host](#every-host), fold the earlier `$HOME/.local/state/sync` record into it, and report a record still to fold as an `ownership` task in `plan` and `doctor`. `tools/sync/test_xsh_ownership.py` compares them through the launcher.
+- **Crash and contention:** both executors serialize on `dl-owned.lock`, and the next lease holder removes what a killed writer left, as [Ownership writer serialization](#ownership-writer-serialization) describes. `test_xsh_recovery.py`, `test_xsh_concurrency.py` and `test_xsh_rollback.py` drive real runs of both executors.
+- **Durability:** both executors write the link journal and the ownership records to a temporary file, flush it and rename it into place, then flush the directory. The journal is write-ahead, so each of those writes must reach the disk no later than the next write in the link's directory; losing the newest step whole is safe because the next sync recovers or redoes it. Both executors therefore ask for write order, not an immediate cache flush: `F_BARRIERFSYNC` on macOS (XSH `durability: .Barrier`) and `fsync` on Linux. A barrier orders writes on one device only, so each journal or ownership write compares the device of the state directory with that of the link's directory and asks for `F_FULLFSYNC` (`.Full`) when they differ or the link's directory cannot be examined. A filesystem that refuses the request fails the write with its errno; neither executor falls back to the other call (XSH-262 asks whether XSH should). `test_links.py` checks the device rule on given device numbers and on real directories; no test has a second volume, so a cross-device run is unverified. Tool state records in `dl/` are replaced through a temporary file with a barrier in both executors, so a crash leaves the previous record or the new one, never a torn one.
+- **Directory modes:** sync sets the permission bits it means to set on a directory and leaves a set-group-ID bit the directory already has. Linux gives that bit to a directory made under a set-group-ID parent, and Alpine's `adduser` makes homes 2755, so there every directory sync creates carries it. Both executors keep it wherever they narrow or normalize a directory: private directories (0700), the ffmpeg and player release roots (0755), and the directories below an extracted release (0755 for the harness CLIs, the umask's mode for archive bundles, Node.js, pnpm and Pi). A release on such a home carries the bit on every directory, never a mix with and without it, so both executors leave the same modes and record the same verified fingerprints, which include each directory's mode. The XSH tool differentials compare both executors on a 2755 home; on macOS a new directory takes no bit from its parent, so those cases skip there.
+- **Release identity:** a release asset's identity is the ETag of a ranged `GET` (`Range: bytes=0-0`). Both executors read at most 64 KiB of that response, so a server that ignores `Range` costs one header read, not a download. XSH's `net.request` returns no headers for a body over its limit, so `sync_fetch.probe` repeats the request as `HEAD` with the same `Range` header and reads the ETag from that.
+
+Known limits, in both executors unless named:
+
+- A corrupted payload in buildlib's tool cache is reported current and never repaired (USR-175).
+- SIGKILL during `tools` leaves buildlib cache staging and ctrs installer staging that no later run reclaims (USR-176).
+- `tools` does not claim the parent directories it creates (USR-177), and what a killed or failed install created stays unrecorded (USR-178).
+- `plan` creates `~/.local/bin` and `~/.local/state/dl` on an empty home (USR-179).
+- A transient name-resolution failure fails the tool; neither executor retries (USR-174).
+
+#### Differential tests
+
+`docs/development.md` lists the suites. Point `SYNC_LINKS_XSH` at an `xsh` executable and `SYNC_LINKS_XSH_BUILDLIB` at a buildlib XSH module directory to enable the XSH classes; without them those classes are skipped:
+
+```sh
 SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh python3 -I tools/sync/test_links.py
 SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh \
   sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py
+python3.15 tools/sync/test_xsh_tools_journey.py /absolute/xsh /absolute/buildlib/src/buildlib/xsh/install.xsh
 ```
 
-The tools verifier uses a cached Python and wheel only for the oracle and
-rollback. It checks the pinned runtime, live tool releases, report, executable
-content, ownership fingerprints, repeat, and rollback. With the two variables
-set, `test_links.py` also runs every applicable link case through
-`test_links_driver.xsh`; interrupted states come from Python's apply, so XSH
-recovers Python's journal. `test_integration.py` compares `links` and `layers`
-reports, home links and ownership records with Python through the public
-launcher, and checks rollback in both directions. It compares `plan`,
-`doctor` and `bridge` reports and home contents with Python on the server
-profile, and `plan` on the desktop profile with every switch on;
-`test_xsh_tools_pi.py` compares `bridge` on that profile, which installs Node.js
-and Pi from offline fixtures. It also runs `tools` for
-the locked layouts offline, from a synthetic lock and a preseeded buildlib
-cache, and compares reports, launchers, state records, ownership records and
-manifests with Python, including legacy git cleanup, a missing-asset failure
-with and without tolerance, and refusal of disabled and unported tools. Without the variables these
-classes are skipped.
+Keep `TMPDIR` free of group and world write: agent-desktop refuses a directory with a group- or world-writable ancestor in both executors, so its differentials fail under a 2775 `TMPDIR`. A 2755 `TMPDIR` on Linux reproduces an `adduser` home and runs the set-group-ID cases throughout.
 
-Download tests set `SYNC_XSH_OFFLINE_URLS` to a JSON map from URL to
-`{"path": FILE}`, `{"status": CODE}` or `{"location": URL}`. XSH installers
-fetch through `sync_fetch.xsh`, which then serves only that map and refuses
-every other URL; the oracle gets the same behavior from
-`tools/sync/offline/sitecustomize.py` on `PYTHONPATH`, which replaces
-`urllib.request.urlopen`. Neither executor reaches the network in these tests.
+`test_links.py` runs every applicable link case through `test_links_driver.xsh`, including recovery of journals Python's apply left. `test_integration.py` compares `links`, `layers`, `plan`, `doctor`, `bridge` and `tools` reports, home contents and ownership records with Python through the public launcher, and checks rollback in both directions. The `test_xsh_*.py` modules hold the per-area differentials. `test_xsh_tools_journey.py` installs the locked tools from their live releases and checks repeat and rollback; it uses a cached Python and wheel only for the oracle and the rollback.
 
-A release asset's identity is the ETag of a ranged `GET` (`Range: bytes=0-0`).
-Both executors read at most 64 KiB of that response, so a server that ignores
-`Range` and answers 200 with the whole asset costs one header read, not a
-download. Python stops reading and keeps the headers. XSH's `net.request`
-fails a response whose body exceeds its limit and returns no headers, so
-`sync_fetch.probe` repeats that request as `HEAD` (with the same `Range`
-header and no body) and reads the ETag from it. Fixtures serve a `path` larger
-than the limit as such a server; `sitecustomize.py` reads fixture bodies from
-their files on demand.
+Download tests set `SYNC_XSH_OFFLINE_URLS` to a JSON map from URL to `{"path": FILE}`, `{"status": CODE}` or `{"location": URL}`. XSH installers then serve only that map through `sync_fetch.xsh` and refuse every other URL; the Python oracle gets the same behaviour from `tools/sync/offline/sitecustomize.py` on `PYTHONPATH`. Neither executor reaches the network in these tests. Fixtures serve a `path` larger than 64 KiB as a server that ignores `Range`.
+
+`SYNC_HOST_ROOT` is a test seam; leave it unset on a real host. When it is set, both executors and `dotfiles/doctor` read these host files beneath it instead of `/`:
+
+- `/etc/os-release`, which decides whether a Linux host gets the `host:alpine` task and doctor's Alpine DNS check; doctor sources it as shell in a subshell.
+- `/etc/alpine-release`, whose presence selects musl release assets without asking `ldd`.
+- `/etc/unbound/unbound.conf`, and `unbound-checkconf` in `/usr/sbin`, `/sbin` and `/usr/local/sbin`. The executors try `PATH` first; doctor puts the prefixed `sbin` and `bin` directories ahead of `PATH`, so one `sync doctor` run can consult two different validators.
+- `/etc/home/install-mode`, the profile when `DL_PROFILE` is unset.
+
+Nothing else moves. `host/setup-linux`, which `host:alpine` runs to apply, still reads and writes the real `/etc`, so with the variable set the status probe and doctor judge a fixture while setup changes the real host. A relative value is refused before anything reads it: the launcher and `dotfiles/doctor` exit 2, and both executors fail when entered without the launcher. The variable grants nothing that control of the same user's environment does not: whoever sets it chooses those files and the validator that runs, as the same user's `PATH` already chooses `uname`, `ldd` and `unbound-checkconf`. The provisioner and `host/setup-linux` neither run sync as root nor read the variable. Test fixtures point it at an empty scratch directory, and a test that needs an Alpine host writes those files there.
 
 #### Qualification journey
 
-`tools/sync/xsh-qualify` qualifies the XSH executor on one host against the
-live network, with no Python in its XSH phases. It takes the runtime from the
-same variables as `sh sync` (the `SYNC_FD_XSH` pair, or `SYNC_XSH_LOCK` and
-`SYNC_XSH_BUILDLIB` with an optional `SYNC_XSH_ASSET`), clones the repository
-at a revision into each disposable home under a scratch directory, and runs
-every sync command with `env -i`, so no inherited `XDG_*` variable can point a
-run at the invoking user's home. It prints one PASS, LIMIT or FAIL line per phase:
-identity, Python-free exec chain, cold HTTPS, warm offline, corrupted tool
-payloads, corrupted runtime pins (through a lock it writes for the runtime under
-test, with an unreachable URL), SIGKILL during install, concurrent runs, and
-rollback through Python in both directions. The exit status is the number of
-FAIL phases. A failing phase whose runs logged a name-resolution error names
-those runs as an infrastructure failure, so a resolver outage is told apart from
-a sync defect, and the phase still fails.
+`tools/sync/xsh-qualify` qualifies the XSH executor on one host against the live network, with no Python in its XSH phases. It takes the runtime from the same variables as `sh sync` (the `SYNC_FD_XSH` pair, or `SYNC_XSH_LOCK` and `SYNC_XSH_BUILDLIB` with an optional `SYNC_XSH_ASSET`). It clones the repository at a revision into disposable homes under a scratch directory and runs every sync command with `env -i`, so no inherited `XDG_*` variable can reach the invoking user's home. `XSH_QUALIFY_TOOLS` sets the tool selection (default `rg fd jaq ctrs`). The binary does not report its source revision (XSH-257), so pass it as `XSH_QUALIFY_XSH_REVISION`; the journey reports it as declared.
 
-LIMIT marks a known limit both executors share. It is used only when the journey
-reproduced the same outcome with the Python executor in the same run and the
-line names the ticket. Any other failure, and any difference between the
-executors, is FAIL. Two phases can report LIMIT:
+It prints one PASS, LIMIT or FAIL line per phase:
 
-- Corrupted payloads (5a): every corruption case must leave the same outcome
-  under Python on a separate home (USR-175, BLIB-12).
-- Interruption (6): a Python `tools` run, killed the same way, must leak staging
-  of every kind XSH leaked, with kinds compared by location (the launcher
-  directory, a buildlib tool cache, the ctrs data directory), and otherwise
-  converge to the uninterrupted install (USR-176, BLIB-13). The
-  homes are compared without staging entries, so a difference outside staging
-  stays FAIL.
+1. identity
+2. Python-free exec chain
+3. cold HTTPS installs
+4. warm offline runs
+5. corrupted tool payloads (5a) and corrupted runtime pins (5b)
+6. SIGKILL during install
+7. concurrent runs
+8. rollback through the Python executor in both directions
 
-The runtime-pin phase checks `xsh-run`'s verification stamp. It rewrites a
-stamped runtime in place once its modification time has passed the stamp's. It
-also truncates or grows the runtime with its modification time restored,
-replaces it with a symlink. It also removes the stamp, garbles it, or gives it
-the runtime's modification time, before flipping a byte with the time
-restored. Each of these runs must be refused, and
-the last three must go through full verification. An intact runtime without a
-stamp must run and be restamped. A same-size rewrite with the inode and
-modification time restored under a valid stamp is printed as an observation,
-not judged, because the stamp does not detect it by design.
+The exit status is the number of FAIL phases, or 100 when the journey cannot start. A failing phase whose runs logged a name-resolution error names those runs as an infrastructure failure, so a resolver outage is told apart from a sync defect; the phase still fails.
 
-Run it with `TMPDIR` under `.work/tmp`. `SYNC_FD_XSH_ENTRY` names `install.xsh`
-in buildlib's `xsh` module directory, which is `src/buildlib/xsh` since buildlib
-0.12.0 and `xsh` before it:
+LIMIT marks a limit both executors share. The journey reports it only when it reproduced the same outcome with the Python executor in the same run, and the line names the ticket. Any other failure, and any difference between the executors, is FAIL. Two phases can report LIMIT:
+
+- Corrupted payloads (5a): every corruption case must leave the same outcome under Python on a separate home (USR-175, BLIB-12).
+- Interruption (6): a Python `tools` run killed the same way must leak staging of every kind XSH leaked, with kinds compared by location (the launcher directory, a buildlib tool cache, the ctrs data directory), and otherwise converge to the uninterrupted install (USR-176, BLIB-13). The homes are compared without staging entries, so a difference outside staging stays FAIL.
+
+Phase 5b writes a lock for the runtime under test with an unreachable URL and checks the [verification stamp](#local-runtimes-and-the-verification-stamp). Each of these runs must be refused:
+
+- a stamped runtime rewritten in place once its modification time has passed the stamp's;
+- a runtime truncated or grown with its modification time restored;
+- a runtime replaced with a symlink;
+- a byte flipped with the modification time restored after the stamp was removed, garbled, or given the runtime's modification time. These three must also go through full verification.
+
+An intact runtime without a stamp must run and be restamped. A same-size rewrite with the inode and modification time restored under a valid stamp is printed as an observation, not judged, because the stamp does not detect it by design.
+
+Run it with `TMPDIR` under `.work/tmp`:
 
 ```sh
 SYNC_FD_XSH=/absolute/xsh SYNC_FD_XSH_ENTRY=/absolute/buildlib/src/buildlib/xsh/install.xsh \
@@ -483,27 +350,15 @@ SYNC_FD_XSH=/absolute/xsh SYNC_FD_XSH_ENTRY=/absolute/buildlib/src/buildlib/xsh/
   sh tools/sync/xsh-qualify "$PWD/.work/tmp/qualify" [REPOSITORY [REVISION]]
 ```
 
-Once `bootstrap/xsh-runtime.lock` pins a published runtime, the same journey
-qualifies the public-asset path. Leave `SYNC_XSH_ASSET` unset, so the cold phase
-fetches the locked URL, and the runtime-pin phase reuses the fetched bytes:
+To qualify the public-asset path, run it with the checked-in runtime lock and without `SYNC_XSH_ASSET`, so phase 3 fetches the locked URL and phase 5b reuses the fetched bytes:
 
 ```sh
 SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock" SYNC_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh \
   sh tools/sync/xsh-qualify "$PWD/.work/tmp/qualify"
 ```
 
-- **macOS:** every run is under `sandbox-exec`: writes outside the scratch
-  directory, `/dev` and `/private/var/folders`, and exec of `launchctl`, `ssh`
-  and `tailscale`, are denied; XSH runs also deny exec of any path containing
-  `python`, and offline runs deny the network. macOS offers no unprivileged
-  syscall tracer and does not log these denials, so the exec chain is the list
-  of PATH-resolved programs (recording shims on `PATH`) plus the guarantee that
-  any Python exec fails the run. An exec by absolute path whose failure the
-  caller tolerates is not observed.
-- **Linux:** needs `strace` (the exec chain lists every `execve`) and
-  `unshare --map-current-user --net` (offline runs). For Linux arm64 on a macOS
-  host, run Alpine as an unprivileged user with the checkout's `.git` and
-  buildlib mounted read-only:
+- **macOS:** every run is under `sandbox-exec`. Writes outside the scratch directory, `/dev` and `/private/var/folders`, and exec of `launchctl`, `ssh` and `tailscale`, are denied; XSH runs also deny exec of any path containing `python`, and offline runs deny the network. macOS offers no unprivileged syscall tracer and does not log these denials, so the exec chain is the list of PATH-resolved programs (recording shims on `PATH`) plus the guarantee that any Python exec fails the run. An exec by absolute path whose failure the caller tolerates is not observed.
+- **Linux:** needs `strace` (the exec chain lists every `execve`) and `unshare --map-current-user --net` (offline runs). For Linux arm64 on a macOS host, run Alpine as an unprivileged user with the checkout's `.git` and buildlib mounted read-only:
 
   ```sh
   docker run --rm --platform linux/arm64 --cap-add SYS_PTRACE --security-opt seccomp=unconfined \
@@ -514,16 +369,7 @@ SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock" SYNC_XSH_BUILDLIB=/absolute/buil
         sh /journey/xsh-qualify /home/q/.work/tmp/qualify /src/usr.git REVISION"'
   ```
 
-The journey compares homes by entry, mode, normalized link target and content
-digest. Its normalizations: the home path is replaced by `~`; ownership record
-lines are sorted (tasks finish in any order); the verified manifest is compared
-as sorted entries, with the fingerprint of a symlink whose target lies in the
-home marked home-dependent; directory modification times are ignored (each
-`tools` run creates and removes its claims lease); `plan` and `doctor` output is
-compared as sorted lines without elapsed-time suffixes, because Python's
-buffered report and the doctor script interleave differently when redirected.
-The XSH prepared-program cache and the runtime cache live in the scratch
-directory, outside the homes.
+The journey compares homes by entry, mode, normalized link target and content digest. It replaces the home path with `~`, sorts ownership record lines (tasks finish in any order), compares the verified manifest as sorted entries with the fingerprint of a symlink whose target lies in the home marked home-dependent, ignores directory modification times (each `tools` run creates and removes its claims lease), and compares `plan` and `doctor` output as sorted lines without elapsed-time suffixes. The XSH prepared-program cache and the runtime cache live in the scratch directory, outside the homes.
 
 ### Safe uninstall provenance
 
@@ -549,7 +395,7 @@ If interruption removes the stage but leaves its journal, recovery accepts only 
 
 ### Ownership writer serialization
 
-Every public `sync links`, `sync tools NAME`, and `sync uninstall` writer acquires a blocking POSIX advisory `flock` on the stable `dl-owned.lock` file before reading ownership records. A sync run holds the lease for its whole lifetime, so a second sync process still waits for the first to finish; threads inside one run share the single flock, so parallel tool tasks do not block each other. Leaf installers no longer append to the shared records file while running: each returns its ownership claims in memory, and Python merges those claims (and any superseded-record removals, such as a previous Node.js release) under the lease before fingerprinting them. The lease is deliberately never unlinked: deleting it while another process holds an open descriptor could split the lock into independent inodes. Plans and doctor remain read-only. Invoke the installer through the public `sync` entrypoint; bypassing it bypasses its ownership lease.
+Every public `sync links`, `sync tools NAME`, and `sync uninstall` writer acquires a blocking POSIX advisory `flock` on the stable `dl-owned.lock` file before reading ownership records. A sync run holds the lease for its whole lifetime, so a second sync process still waits for the first to finish; threads inside one run share the single flock, so parallel tool tasks do not block each other. Leaf installers no longer append to the shared records file while running: each returns its ownership claims in memory, and Python merges those claims (and any superseded-record removals, such as a previous Node.js release) under the lease before fingerprinting them. The lease is deliberately never unlinked: deleting it while another process holds an open descriptor could split the lock into independent inodes. Plans and doctor take no lease and write no ownership record, although `plan` on an empty home creates `~/.local/bin` and `~/.local/state/dl` (USR-179). Invoke the installer through the public `sync` entrypoint; bypassing it bypasses its ownership lease.
 
 Both executors take the same lease, so any mix of Python and XSH runs serializes: a second run blocks until the first exits and then sees its result, and a holder killed with SIGKILL releases the lease with its process. A killed run's child processes keep running in their own process groups. The run that next takes the lease first removes what a killed writer left beside the ownership records: their temporaries (Python's `.dl-owned-*`, `.sync-owned-*` and `.sync-ownership-*`; XSH's `.<record>.<random>.tmp` and `.<record>.tmp.<pid>.<nanos>`), a dead XSH run's `dl-owned.<pid>.claims` lease, and unpublished link-journal entries. Launchers, `current` links and single-binary release tools are staged beside the path they replace as `.<name>.<random>` (eight characters from Python, six and `.tmp` from XSH), and the next install of that path removes stale stages of the same name; `ffmpeg` prunes abandoned `.ffmpeg.*` release stages. Other staging directories are not swept yet (USR-176). Two gaps remain. What a killed or failed install created stays unrecorded, so uninstall leaves it in place (USR-178): the directories it made, and a finished activation killed before its claims were published, which every later run sees as current and cannot tell from an install sync did not make. Scratch files in `TMPDIR` are left for the system to remove. `test_xsh_recovery.py`, `test_xsh_concurrency.py` and `test_xsh_rollback.py` check this contract with real processes, as described in [development.md](development.md).
 

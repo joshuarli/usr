@@ -12,6 +12,7 @@ export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: 
 export error FetchError = Status | Offline
 
 const PROBE_BODY_BYTES = 65536
+const HTTPS_REDIRECTS = 3
 
 type Served = {target: Str, entry: Map[Any], status: Int}
 
@@ -152,4 +153,34 @@ export proc download(url: Str, max_body_bytes: Int, dest: Path) -> Result[Unit, 
   if authorization != "" { sent = sent.push({name: "Authorization", value: authorization}) }
   let _ = net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, headers: sent})?
   Ok()
+}
+
+proc https_location(from: Str, location: Str) -> Result[Str, Error] {
+  return Ok(location) when location.starts_with("https://")
+  if location.starts_with("/") and !location.starts_with("//") {
+    let authority = from.split("/", maxsplit: 3)[2]
+    return Ok(f"https://{authority}{location}")
+  }
+  Err(FetchError.Status(f"refusing a redirect from {from} to a non-HTTPS location: {location}"))
+}
+
+## Stream an HTTPS URL's body into `dest`, a new file, and fail on a non-2xx status or a body over the limit.
+## It follows at most three redirects and only to HTTPS locations, fails a request that runs longer than `timeout` or whose body stalls for `idle`, and sends no credentials.
+export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: Duration, idle: Duration) -> Result[Unit, Error] {
+  return Err(FetchError.Status(f"refusing a non-HTTPS URL: {url}")) when !url.starts_with("https://")
+  let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
+  return offline_download(url, Path(fixture_map), max_body_bytes, dest, "") when fixture_map != ""
+  var target = url
+  var hops = 0
+  while true {
+    let response = net.download({url: target, dest: dest, overwrite: true, max_body_bytes: max_body_bytes, fail_status: true,
+                                 redirects: 0, redirect_limit: "return", timeout: timeout, body_idle_timeout: idle,
+                                 headers: [{name: "User-Agent", value: "usr-sync"}]})?
+    return Ok() when response.status < 300 or response.status >= 400
+    return Err(FetchError.Status(f"more than {HTTPS_REDIRECTS} redirects from {url}")) when hops == HTTPS_REDIRECTS
+    let locations = [header.value for header in response.headers if header.name.lower() == "location"]
+    return Err(FetchError.Status(f"redirect from {target} names no location")) when locations.len() != 1
+    target = https_location(target, locations[0])?
+    hops += 1
+  }
 }

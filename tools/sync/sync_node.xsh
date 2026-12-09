@@ -158,7 +158,7 @@ proc make_stage(parent: Path, prefix: Str) -> Result[Path, Error] {
   let suffix = random.bytes(8)?.sha256().hex()[0..8]
   let staged = fp"{parent}/{prefix}{suffix}"
   staged.mkdir()?
-  staged.chmod(448)?
+  sync_ownership.make_private(staged)?
   Ok(staged)
 }
 
@@ -223,7 +223,8 @@ proc node_target(site: sync_locked.Site, search: Str) -> Result[Str, Error] {
   Ok("")
 }
 
-## Give every directory below a tree the mode the umask yields and every mode-0 file 0644, as Python's archive extraction leaves them.
+## Give every directory below a tree the mode the umask yields, keeping an inherited set-group-ID bit, and every mode-0 file 0644,
+## as Python's archive extraction leaves them.
 export proc normalize_modes(tree: Path, include_root: Bool) -> Result[Unit, Error] {
   let directories = 511 - fs.umask()?.bit_and(511)
   var directory_paths: List[Path] = []
@@ -235,7 +236,7 @@ export proc normalize_modes(tree: Path, include_root: Bool) -> Result[Unit, Erro
       bare_files = bare_files.push(entry.path)
     }
   }
-  for location in directory_paths { location.chmod(directories)? }
+  for location in directory_paths { sync_ownership.set_directory_mode(location, directories)? }
   for location in bare_files { location.chmod(420)? }
   Ok()
 }

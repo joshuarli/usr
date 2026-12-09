@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,7 @@ from link_plan import plan_links
 from link_apply import LinkApplyError, apply as apply_link_plan
 from installer import CTRS_GUEST_FILES, Installer, SkipInstall, agent_desktop_bundle_problem, default_tools
 from harnesses import bridge_enabled, install_enabled, read_switches
+from host_files import host_path
 import pi_auth
 from pi_extensions import missing as missing_pi_extensions
 from report import TaskLine, render, render_json
@@ -74,7 +76,7 @@ def context() -> Context:
     platform = subprocess.check_output(["uname", "-s"], text=True).strip().lower()
     profile = os.environ.get("DL_PROFILE", "")
     if not profile:
-        mode = Path("/etc/home/install-mode")
+        mode = host_path(os.environ, "/etc/home/install-mode")
         if mode.is_file():
             profile = mode.read_text().strip()
     return Context(ROOT, home, platform, profile, dict(os.environ), target)
@@ -275,20 +277,20 @@ def mac_packages_apply(ctx: Context) -> None:
     required(command(ctx, "sh", str(ctx.root / "host/macos/setup-macos"), "brew", "packages"), "Homebrew setup")
 
 
-def _unbound_validator() -> Path | None:
+def _unbound_validator(env: Mapping[str, str]) -> Path | None:
     found = shutil.which("unbound-checkconf")
     if found:
         return Path(found)
-    for candidate in (Path("/usr/sbin/unbound-checkconf"), Path("/sbin/unbound-checkconf"),
-                      Path("/usr/local/sbin/unbound-checkconf")):
+    for directory in ("/usr/sbin", "/sbin", "/usr/local/sbin"):
+        candidate = host_path(env, f"{directory}/unbound-checkconf")
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return candidate
     return None
 
 
 def alpine_status(ctx: Context) -> Probe:
-    file = Path("/etc/unbound/unbound.conf")
-    validator = _unbound_validator()
+    file = host_path(ctx.env, "/etc/unbound/unbound.conf")
+    validator = _unbound_validator(ctx.env)
     if not file.is_file() or validator is None:
         return Probe(False, "Alpine Unbound not configured")
     r = command(ctx, str(validator), str(file), capture=True)
@@ -373,8 +375,8 @@ def kache_apply(ctx: Context) -> None:
         capture_new(ctx.state, before, {("K", binary)})
 
 
-def is_alpine() -> bool:
-    file = Path("/etc/os-release")
+def is_alpine(env: Mapping[str, str]) -> bool:
+    file = host_path(env, "/etc/os-release")
     return file.is_file() and any(line.strip() == "ID=alpine" for line in file.read_text().splitlines())
 
 
@@ -382,7 +384,7 @@ def graph(ctx: Context, names: list[str], *, setup: bool, tools_only: bool = Fal
     nodes: list[Task] = [Task("links", (), lambda: link_status(ctx),
                               lambda: apply_links(ctx), lambda: link_status(ctx),
                               frozenset({"home-links"}))]
-    has_alpine = ctx.platform == "linux" and is_alpine()
+    has_alpine = ctx.platform == "linux" and is_alpine(ctx.env)
     if has_alpine:
         nodes.append(Task("host:alpine", (), lambda: alpine_status(ctx),
                           lambda: alpine_apply(ctx), lambda: alpine_status(ctx),

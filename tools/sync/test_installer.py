@@ -181,6 +181,42 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("must be absolute", str(error.exception))
         load.assert_not_called()
 
+    def test_write_state_replaces_the_record_whole_or_leaves_it(self):
+        inst = self.make()
+        inst.state.mkdir(parents=True, exist_ok=True)
+        inst.write_state("tool", "tool-1.0")
+        with self.assertRaises(UnicodeEncodeError):
+            inst.write_state("tool", "tool-\ud800")
+        self.assertEqual(self.state("tool"), "tool-1.0")
+        with patch.object(installer, "durable_sync", side_effect=OSError(5, "Input/output error")):
+            with self.assertRaises(OSError):
+                inst.write_state("tool", "tool-2.0")
+        self.assertEqual(self.state("tool"), "tool-1.0")
+        self.assertEqual(sorted(entry.name for entry in inst.state.iterdir()), ["tool"])
+        inst.write_state("tool", "tool-2.0")
+        self.assertEqual(self.state("tool"), "tool-2.0")
+
+    def test_write_state_keeps_the_record_mode_and_replaces_a_symlink(self):
+        inst = self.make()
+        inst.state.mkdir(parents=True, exist_ok=True)
+        inst.write_state("tool", "tool-1.0")
+        os.chmod(inst.state / "tool", 0o600)
+        inst.write_state("tool", "tool-2.0")
+        self.assertEqual(stat.S_IMODE((inst.state / "tool").stat().st_mode), 0o600)
+        outside = self.home / "outside"
+        outside.write_text("keep\n")
+        os.chmod(outside, 0o640)
+        (inst.state / "link").symlink_to(outside)
+        inst.write_state("link", "link-1.0")
+        self.assertFalse((inst.state / "link").is_symlink())
+        self.assertEqual(self.state("link"), "link-1.0")
+        self.assertEqual(stat.S_IMODE((inst.state / "link").stat().st_mode), 0o640)
+        self.assertEqual(outside.read_text(), "keep\n")
+        (inst.state / "folder").mkdir()
+        with self.assertRaises(IsADirectoryError):
+            inst.write_state("folder", "folder-1.0")
+        self.assertEqual(sorted(entry.name for entry in inst.state.iterdir()), ["folder", "link", "tool"])
+
     def test_github_token_authenticates_only_api_requests(self):
         inst = Installer(self.home, os_name="linux", arch="x86_64", env={"HOME": str(self.home), "GITHUB_TOKEN": "tok"})
         seen = {}
@@ -223,6 +259,7 @@ class InstallerTests(unittest.TestCase):
         self.script("pnpm", "#!/bin/sh\nexit 0\n")
         self.script("zipinfo", "#!/bin/sh\nexit 0\n")
         self.script("getconf", "#!/bin/sh\nif [ \"$1\" = GNU_LIBC_VERSION ]; then exit ${MOCK_GETCONF_STATUS:-1}; fi\nexit 1\n")
+        self.script("ldd", "#!/bin/sh\nprintf 'ldd (GNU libc) 2.39\\n'\n")
         self.script("node", "#!/bin/sh\nprintf '%s\\n' \"${MOCK_NODE_VERSION:-26.14.0}\"\n")
         self.script("npm", f"#!{sys.executable}\n" + '''import json, os, pathlib, sys
 args = sys.argv[1:]
@@ -272,7 +309,7 @@ sys.exit(1)
         path.chmod(0o755)
 
     def make(self, routes=None, os_name="linux", arch="x86_64", extra_bin=None):
-        env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin",
+        env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin", "SYNC_HOST_ROOT": str(self.root / "host"),
                "TMPDIR": str(self.root), "NPM_LOG": str(self.root / "npm.log"),
                "MOCK_NPM_VERSIONS": json.dumps({
                    "command-code@latest": "1.87.3", "pnpm@latest": "12.16.1",
@@ -2782,7 +2819,7 @@ esac
 
     def test_cli_list_and_single_tool_claims(self):
         import subprocess
-        env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:/usr/bin:/bin")
+        env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:/usr/bin:/bin", SYNC_HOST_ROOT=str(self.root / "host"))
         result = subprocess.run([sys.executable, "-P", "-s", str(Path(__file__).parent / "installer.py"), "--list"],
                                 env=env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -2981,3 +3018,34 @@ class FxSettingsTests(unittest.TestCase):
         self.path.write_text("{not json")
         self.inst.apply_fx_settings()
         self.assertEqual(self.path.read_text(), "{not json")
+
+
+class DirectoryModeTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def test_sets_the_permission_bits_and_keeps_a_set_group_id_bit(self):
+        directory = self.root / "release"
+        directory.mkdir()
+        directory.chmod(0o2700)
+        if not directory.stat().st_mode & stat.S_ISGID:
+            self.skipTest("this filesystem does not let the owner set a set-group-ID bit here")
+        installer.set_directory_mode(directory, 0o755)
+        self.assertEqual(oct(stat.S_IMODE(directory.stat().st_mode)), oct(0o2755))
+
+    def test_refuses_a_symlink_or_a_file_without_changing_either(self):
+        target = self.root / "target"
+        target.mkdir()
+        target.chmod(0o755)
+        link = self.root / "link"
+        link.symlink_to(target)
+        regular = self.root / "regular"
+        regular.write_text("")
+        regular.chmod(0o644)
+        for path in (link, regular):
+            with self.subTest(path=path.name), self.assertRaises(OSError):
+                installer.set_directory_mode(path, 0o700)
+        self.assertEqual(oct(stat.S_IMODE(target.stat().st_mode)), oct(0o755))
+        self.assertEqual(oct(stat.S_IMODE(regular.stat().st_mode)), oct(0o644))

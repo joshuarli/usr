@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -260,8 +261,8 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertEqual([task["state"] for task in installed["report"] + current["report"] + healed["report"]], ["applied"] * 3)
         self.assertEqual(installed["stdout"], [f"↓ Downloading Node.js {self.node_version} ({self.target}) ...",
                                                f"✓ Installed <root>/home/.local/bin/node ({self.node_version}, npm 11.1.0)"])
-        self.assertEqual(installed["tree"][new], ("dir", 0o700))
-        self.assertEqual(installed["tree"][f"{new}/share"], ("dir", 0o755))
+        self.assertEqual(installed["tree"][new], ("dir", self.made(0o700)))
+        self.assertEqual(installed["tree"][f"{new}/share"], ("dir", self.made(0o755)))
         self.assertEqual(installed["log"][1], "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin")
         self.assertEqual(current["stdout"], [f"· nodejs is current ({self.node_version}, npm 11.1.0 bundled)"])
         self.assertEqual(current["log"][0], f"npm --version | {NODE_PATH}")
@@ -434,7 +435,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 self.assertEqual([line for line in installed["stdout"] if "nodejs" not in line],
                                  [f"↓ {label}", f"✓ Installed <root>/home/.local/bin/{tool}" + (" (2.0.0)" if tool == "cf" else "")])
                 self.assertEqual(current["stdout"][-1], f"· {tool} is current (2.0.0)")
-                self.assertEqual(installed["tree"][f".local/share/{root}"], ("dir", 0o700))
+                self.assertEqual(installed["tree"][f".local/share/{root}"], ("dir", self.made(0o700)))
                 self.assertEqual(installed["tree"][f".local/bin/{tool}"], ("link", f"<root>/home/.local/share/{root}/bin/{tool}"))
                 self.assertIn(f"D\t<root>/home/.local/share/{root}", installed["ownership"][0])
                 self.assertEqual(upgraded["tree"][f".local/state/dl/{tool}"][0], "file")
@@ -542,6 +543,16 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             self.offer({PNPM_API: listing})
         return archive
 
+    def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
+        """On an adduser home (2755) every Node.js and pnpm directory keeps the inherited bit, so modes and fingerprints match."""
+        self.setgid_home()
+        self.node_archive()
+        self.pnpm()
+        tree = self.journey([(("nodejs", "pnpm"), 0)], self.pnpm)[0]["tree"]
+        released = [name for name in tree if name.startswith((".local/share/nodejs/", ".local/share/pnpm-native/")) and tree[name][0] == "dir"]
+        self.assertTrue(any(name.endswith("/share") for name in released), released)
+        self.assertEqual({name: oct(tree[name][1]) for name in released if not tree[name][1] & stat.S_ISGID}, {})
+
     def legacy_pnpm(self, *, extra: bool = False, linked: bool = False) -> None:
         home = self.root / "home"
         legacy = home / ".local/share/pnpm-npm"
@@ -567,7 +578,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(installed["tree"][".local/bin/pnpm"], ("link", "<root>/home/.local/share/pnpm-native/bin/pnpm"))
         self.assertEqual(installed["tree"][".local/share/pnpm-native/bin/pnpm"][0], "link")
         release = next(name for name in installed["tree"] if re.fullmatch(r"\.local/share/pnpm-native/releases/v10\.1\.0-[0-9a-f]{12}", name))
-        self.assertEqual(installed["tree"][release], ("dir", 0o755))
+        self.assertEqual(installed["tree"][release], ("dir", self.made(0o755)))
         self.assertEqual(installed["tree"][f"{release}/pnpm"][1], 0o755)
         self.assertEqual(installed["tree"][".local/state/dl/pnpm"][0], "file")
         retired = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm()))[0]
@@ -818,7 +829,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(current["stdout"], ["· agent-browser is current (v0.50.0, with skills)"])
         self.assertEqual(upgraded["stdout"][-1], "✓ Installed agent-browser v0.51.0 with verified skills")
         release = next(name for name in installed["tree"] if re.fullmatch(r"\.local/share/agent-browser-native/releases/v0\.50\.0-[0-9a-f]{12}", name))
-        self.assertEqual(installed["tree"][release], ("dir", 0o700))
+        self.assertEqual(installed["tree"][release], ("dir", self.made(0o700)))
         self.assertEqual(installed["tree"][f"{release}/skill-data/core/refs/a.md"][:2], ("file", 0o644))
         self.assertNotIn(f"{release}/bin/agent-browser.js", installed["tree"])
         self.assertIn(f"{release}/skills/extra/doc.md", installed["tree"])

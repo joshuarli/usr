@@ -136,7 +136,7 @@ LINK_CODE = (*HARNESS_SWITCHES, "tools/sync/links.py", "tools/sync/link_plan.py"
 USR_HOOK_RELEASE_INPUTS = ("tools/usr-hook/", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.config/devin/hooks/pi-bridge-guard.py",
                            "tools/mail/mail.py", "tools/standards/standards.py", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail")
 BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
-SYNC_CORE = ("sync", "tools/sync/main.py", *BOOTSTRAP, "tools/sync/pi_auth.py")
+SYNC_CORE = ("sync", "tools/sync/main.py", "tools/sync/host_files.py", *BOOTSTRAP, "tools/sync/pi_auth.py")
 WORKER_REG = ("tools/sync/claude-worker.py", "tools/sync/pi-worker.py", "tools/sync/opencode-worker.py", "tools/pi/sync_bridge.py")
 
 REGISTRY: tuple[Check, ...] = (
@@ -148,7 +148,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-integration", (LINKS, DAG), bl("tools/sync/test_integration.py"), (*LINK_CODE, *SYNC_CORE, "tools/sync/test_integration.py")),
     Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
     Check("decide-ruff", (DECIDE,), ("uvx", "ruff", "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
-    Check("doctor", (DOCTOR, DAG), ("sh", "dotfiles/doctor-test.sh"), ("dotfiles/doctor", "dotfiles/doctor-test.sh", "tools/sync/installer.py", "tools/sync/main.py", "sync")),
+    Check("doctor", (DOCTOR, DAG), ("sh", "dotfiles/doctor-test.sh"), ("dotfiles/doctor", "dotfiles/doctor-test.sh", "tools/sync/installer.py", "tools/sync/main.py", "tools/sync/host_files.py", "sync")),
     Check("doctor-sh-syntax", (DOCTOR,), ("sh", "-n", "dotfiles/doctor"), ("dotfiles/doctor",)),
     Check("doctor-test-sh-syntax", (DOCTOR,), ("sh", "-n", "dotfiles/doctor-test.sh"), ("dotfiles/doctor-test.sh",)),
     Check("doctor-dash-syntax", (DOCTOR,), ("dash", "-n", "dotfiles/doctor"), ("dotfiles/doctor",), needs=("dash",)),
@@ -189,11 +189,11 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
     Check("xsh-lock", (DAG,), py("tools/sync/test_xsh_lock.py"), ("tools/sync/xsh_lock.py", "tools/sync/test_xsh_lock.py", "tools/sync/offline/sitecustomize.py", "tools/sync/*.xsh")),
     Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), (*SYNC_CORE, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
-    Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py", "tools/sync/usr_hook_release.py", "tools/sync/usr-hook.pin.json", "host/alpine/tools-server.txt")),
+    Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/host_files.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py", "tools/sync/usr_hook_release.py", "tools/sync/usr-hook.pin.json", "host/alpine/tools-server.txt")),
     Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/scripts/require-green-ci.mts", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),
-    Check("ffmpeg-runtime", (INSTALLER,), bl("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py")),
+    Check("ffmpeg-runtime", (INSTALLER,), bl("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py", "tools/sync/host_files.py")),
     Check("sync-ownership", (LINKS, UNINSTALL), bl("tools/sync/test_ownership.py"), ("tools/sync/ownership.py", "tools/sync/test_ownership.py")),
-    Check("uninstall", (UNINSTALL,), bl("tools/sync/test_uninstall.py"), ("tools/sync/uninstall.py", "tools/sync/test_uninstall.py", "tools/sync/installer.py", "tools/sync/test_installer.py", "tools/sync/usr_hook_release.py")),
+    Check("uninstall", (UNINSTALL,), bl("tools/sync/test_uninstall.py"), ("tools/sync/uninstall.py", "tools/sync/test_uninstall.py", "tools/sync/installer.py", "tools/sync/host_files.py", "tools/sync/test_installer.py", "tools/sync/usr_hook_release.py")),
     Check("owned-help", (OWNED_HELP,), ("sh", "dotfiles/owned-help-test.sh"), (
         "dotfiles/base/.local/bin/pk",
         "dotfiles/base/.local/bin/memtop",

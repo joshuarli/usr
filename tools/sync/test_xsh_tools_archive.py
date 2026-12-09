@@ -194,7 +194,7 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
         release_dir = f"{self.root}/home/{data}/ssh/releases/release-{SHA}-{self.triple}"
         self.assertEqual(home[f"{data}/ssh/current"], ("link", release_dir))
         self.assertEqual(home[".local/bin/ssh"], ("link", f"{self.root}/home/{data}/ssh/current/ssh"))
-        self.assertEqual(home[f"{data}/ssh/releases/release-{SHA}-{self.triple}"], ("dir", 0o700))
+        self.assertEqual(home[f"{data}/ssh/releases/release-{SHA}-{self.triple}"], ("dir", self.made(0o700)))
         self.assertEqual(home[f"{data}/ssh/releases/release-{SHA}-{self.triple}/ssh"], ("file", 0o755, digest(release.program("ssh", "1.2.3"))))
         self.assertEqual(home[".local/state/dl/ssh"], ("record", '"one"\n'))
         self.assertIn(f"✓ Installed {self.root}/home/.local/bin/ssh", steps[0]["stdout"])
@@ -397,6 +397,26 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
             self.assertEqual(self.states(result[0]), ["applied"] if position == 4 else ["failed"])
         found = self.compare(["ssh"], [(listed_in(2), 0)])
         self.assertIn(f"release-{2:040x}", "".join(found[0]["home"][".local/share/ssh/current"]))
+
+    def test_mold_installs_its_locked_tar_xz_release_like_python(self):
+        self.use("linux")
+        tag, top = "mold-musl-3.0.0-967cac2", f"mold-3.0.0-{self.arch}-linux-musl"
+        body = archived({f"{top}/bin/mold": release.program("mold", "3.0.0"), f"link:{top}/bin/ld.mold=mold": None,
+                         f"link:{top}/libexec/mold/ld=../../bin/mold": None, f"{top}/share/doc/mold/LICENSE": (b"license\n", 0o644)})
+        document = json.loads(self.lock.read_text())
+        document["tools"]["mold"] = {"repository": "joshuarli/mold", "tag": tag, "product": "mold", "version": "3.0.0",
+                                     "assets": {self.triple: {"name": f"{top}.tar.xz", "size": len(body), "sha256": digest(body)}}}
+        self.lock.write_text(json.dumps(document))
+        def served():
+            self.put(f"https://github.com/joshuarli/mold/releases/download/{tag}/{top}.tar.xz", body)
+
+        steps = self.compare(["mold"], [(served, 0), (lambda: None, 0)])
+        self.assertEqual([self.states(step) for step in steps], [["applied"], ["applied"]])
+        self.assertEqual(self.details(steps[1]), [f"mold {digest(body)[:12]} is current"])
+        cache = self.root / f"home/.local/share/buildlib/cache/mold/{digest(body)}/bin"
+        self.assertEqual(steps[0]["home"][".local/bin/mold"], ("link", str(cache / "mold")))
+        self.assertEqual(steps[0]["home"][".local/bin/ld.mold"], ("link", "mold"))
+        self.assertEqual(steps[1]["home"], steps[0]["home"])
 
 
     def host(self, system: str, machine: str):
@@ -1123,6 +1143,24 @@ esac
         self.assertEqual(steps[1]["stdout"][-1], "· player is current (v1)")
         self.assertIn(".local/share/ffmpeg/pins/player", steps[2]["home"])
 
+
+    def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
+        """On an adduser home (2755) every directory ssh, bctl, ffmpeg and player install keeps the inherited bit, so modes and fingerprints match."""
+        self.player_host("linux")
+        self.setgid_home()
+
+        def fresh():
+            self.build(members={**{name: release.program(name, "1.2.3") for name in SSH_COMMANDS}, "share/doc/": (None, 0o700),
+                                "share/doc/note": (b"note", 0o644)})
+            self.bctl_release()
+            self.ffmpeg_release()
+            self.player_release()
+
+        home = self.compare(["ssh", "bctl", "ffmpeg", "player"], [(fresh, 0)])[0]["home"]
+        released = [name for name in home if name.startswith((".local/share/ssh/", ".local/share/bctl/", ".local/share/ffmpeg/", ".local/share/player/"))
+                    and home[name][0] == "dir"]
+        self.assertTrue(any(name.endswith("/share/doc") for name in released), released)
+        self.assertEqual({name: oct(home[name][1]) for name in released if not home[name][1] & stat.S_ISGID}, {})
 
     def test_player_refusals_and_kept_installs_match_python(self):
         for platform in ("darwin", "linux"):

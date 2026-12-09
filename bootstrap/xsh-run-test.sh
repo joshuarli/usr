@@ -78,9 +78,17 @@ run
 [ ! -L "$stamp" ] && [ "$(count)" = 10 ]
 printf '%s\n' '#!/bin/sh' 'printf "999999999\n"' > "$work/bin/id"
 chmod 700 "$work/bin/id"
-run
-[ "$(count)" = 11 ]
+if run 2>/dev/null; then exit 1; fi
+[ "$(count)" = 10 ]
 rm "$work/bin/id"
+chmod 777 "$product"
+if run 2>/dev/null; then exit 1; fi
+chmod 700 "$product"
+chmod 1777 "$work/cache"
+if run 2>/dev/null; then exit 1; fi
+chmod 700 "$work/cache"
+run
+[ "$(count)" = 10 ]
 rm "$product"
 ln -s "$work/original" "$product"
 if run 2>/dev/null; then exit 1; fi

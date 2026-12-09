@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import json
+import stat
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
@@ -22,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from links import LinkError, discover
 from link_plan import plan_links
 from link_apply import LinkApplyError, Ownership, apply
-from ownership import records, read_manifest
+from ownership import ordering, ordering_for, records, read_manifest
 
 XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
@@ -67,6 +68,14 @@ class LinkTests(unittest.TestCase):
 
     def apply(self, plan, owned: Path):
         return apply(plan, owned)
+
+    def ordering(self, state_device: int, link_device: int) -> str:
+        def stat_on(device: int) -> os.stat_result:
+            return os.stat_result((0o40755, 1, device, 2, 0, 0, 64, 0, 0, 0))
+        return ordering(stat_on(state_device), stat_on(link_device))
+
+    def ordering_for(self, state: Path, link: Path) -> str:
+        return ordering_for(state, link)
 
     def plan(self, target: Path | None = None):
         target = target or self.home
@@ -871,6 +880,31 @@ class LinkTests(unittest.TestCase):
                 self.plan()
         self.assertFalse((self.home / ".commandcode").exists())
 
+    def test_71_journal_and_ownership_writes_need_a_full_flush_only_across_devices(self):
+        self.assertEqual(self.ordering(7, 7), "barrier")
+        self.assertEqual(self.ordering(7, 8), "full")
+        self.assertEqual(self.ordering(8, 7), "full")
+
+    def test_72_link_parents_keep_the_set_group_id_bit_their_home_passes_down(self):
+        """A home created set-group-ID, as Alpine's adduser does, gives new directories the bit; mkdir(1) keeps it."""
+        self.home.chmod(0o2755)
+        probe = self.home / "probe"
+        probe.mkdir()
+        made = stat.S_IMODE(probe.stat().st_mode)
+        probe.rmdir()
+        if not made & stat.S_ISGID:
+            self.skipTest("this filesystem does not pass a set-group-ID bit to new directories (macOS)")
+        self.source(".config/mpv/mpv.conf")
+        self.sync()
+        for parent in (self.home / ".config", self.home / ".config/mpv"):
+            self.assertEqual(oct(stat.S_IMODE(parent.stat().st_mode)), oct(made), parent)
+
+    def test_73_a_link_directory_that_cannot_be_examined_gets_a_full_flush(self):
+        state = self.root / "state"
+        state.mkdir()
+        self.assertEqual(self.ordering_for(state, self.home), "barrier")
+        self.assertEqual(self.ordering_for(state, self.home / "gone"), "full")
+
 
 @dataclass(frozen=True)
 class XshDiscovery:
@@ -931,6 +965,36 @@ class XshLinkTests(LinkTests):
             wire = Path(scratch) / "plan.json"
             wire.write_text(json.dumps(plan.raw))
             return self.driver("apply", wire, owned)["performed"]
+
+    def durability(self, *argv: object) -> str:
+        durability = self.driver(*argv)["durability"]
+        if not isinstance(durability, str):
+            raise AssertionError(f"driver returned durability {durability!r}")
+        return durability
+
+    def ordering(self, state_device: int, link_device: int) -> str:
+        return self.durability("ordering", state_device, link_device)
+
+    def ordering_for(self, state: Path, link: Path) -> str:
+        return self.durability("ordering_for", state, link)
+
+    def test_74_private_directories_refuse_a_symlink_or_a_file(self):
+        """The journal folder and tool stages are narrowed after mkdir; a symlink swapped in there is refused, not followed."""
+        made = self.home / "made"
+        made.mkdir()
+        made.chmod(0o755)
+        target = self.root / "elsewhere"
+        target.mkdir()
+        target.chmod(0o755)
+        swapped = self.home / "swapped"
+        swapped.symlink_to(target)
+        regular = self.home / "regular"
+        regular.write_text("")
+        self.assertIsNone(self.driver("private", made)["refused"])
+        self.assertEqual(oct(stat.S_IMODE(made.stat().st_mode)), "0o700")
+        self.assertIn("not a directory to set a mode on", str(self.driver("private", swapped)["refused"]))
+        self.assertEqual(oct(stat.S_IMODE(target.stat().st_mode)), "0o755")
+        self.assertIn("not a directory to set a mode on", str(self.driver("private", regular)["refused"]))
 
     def test_25_root_level_parent_confined(self):
         self.skipTest("unit test of a Python planner helper")

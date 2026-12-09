@@ -13,7 +13,6 @@ export type Host = {name: Str, ip: Str, local: Bool}
 ## What one host reported: the checkout's key=value pairs, the sync report and its exit status, or the reason it has none.
 export type Outcome = {host: Host, repo: Map[Str], sync: List[sync_report.TaskLine]?, error: Str?, sync_exit: Int?}
 
-type Done = {outcome: Outcome, finished: Int}
 type Ran = {code: Int, stdout: Str, stderr: Str}
 type RepoText = {text: Str, ok: Bool}
 type Detail = {name: Str, shown: List[Str]}
@@ -457,17 +456,23 @@ export proc hosts_within(root: Path, arguments: List[Str], pull_limit: Duration,
   let mine = local_ips()?
   let selected = select_hosts(policy, mine, names)?
   let started = time.monotonic()?
-  eprint f"sync hosts {command}: {[host.name for host in selected].join(separator: " ")}"
+  eprint --flush f"sync hosts {command}: {[host.name for host in selected].join(separator: " ")}"
   let limit = if let given = sync_override { given } else { sync_limit(command) }
-  let finished = selected |> par-map(jobs: selected.len()) { |host|
-    let outcome = visit(root, host, command, pull_limit, limit)
-    Done(outcome: outcome, finished: time.monotonic() ?? started)
-  } |> collect()
-  let order = finished |> sort-by .finished
-  for item in order {
-    let mark = if host_ok(item.outcome, command) { "·" } else { "✗" }
-    eprint f"{mark} {item.outcome.host.name} done in {(item.finished - started) / 1000000000}s"
+  let work = selected.to_queue()
+  var finished: Map[Outcome] = {}
+  for outcome in work |> par-map(jobs: selected.len()) { |host| visit(root, host, command, pull_limit, limit) } {
+    let mark = if host_ok(outcome, command) { "·" } else { "✗" }
+    eprint --flush f"{mark} {outcome.host.name} done in {((time.monotonic() ?? started) - started) / 1000000000}s"
+    finished = finished.set(outcome.host.name, outcome)
   }
-  let ok = render(command, [item.outcome for item in finished], show_all)?
+  var ordered: List[Outcome] = []
+  for host in selected {
+    let outcome = match finished.get(host.name) {
+      Ok(found) => found
+      Err(_) => { return Err(invalid(f"no fleet result for {host.name}")) }
+    }
+    ordered = ordered.push(outcome)
+  }
+  let ok = render(command, ordered, show_all)?
   Ok(if ok { 0 } else { 1 })
 }

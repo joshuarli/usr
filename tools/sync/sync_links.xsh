@@ -631,43 +631,59 @@ export pure lines(plan: Plan) -> List[Str] {
   out
 }
 
-proc publish(location: Path, payload: Str) -> Result[Unit, Error] {
+## The durability that puts a write in a state directory on device `state` on disk before later writes in a link directory on
+## device `link`. A barrier orders writes on one device only, so directories on different devices need a full flush.
+export pure ordering(state: Int, link: Int) -> fs.Durability {
+  if state == link { .Barrier } else { .Full }
+}
+
+## `ordering` for two directories; a link directory that cannot be examined gets a full flush.
+export proc ordering_for(state: Path, link: Path) -> Result[fs.Durability, Error] {
+  let linked = match fs.stat(link) {
+    Ok(found) => found.dev
+    Err(_) => { return Ok(.Full) }
+  }
+  Ok(ordering(fs.stat(state)?.dev, linked))
+}
+
+proc publish(location: Path, payload: Str, link: Path) -> Result[Unit, Error] {
   location.parent().mkdir(parents: true)?
   return Err(LinkError.Apply(f"ownership state is a symlink: {location}")) when is_symlink(location)
+  let durability = ordering_for(location.parent(), link)?
   let root = fs.open_root(location.parent())?
   defer { root.close()? }
   let name = Path(location.name()).require(RelPath)?
-  root.write_atomic(name, bytes.from_text(payload), mode: 384)?
-  fs.fsync(location.parent())
+  root.write_atomic(name, bytes.from_text(payload), mode: 384, durability: durability)?
+  fs.fsync(location.parent(), durability: durability)
 }
 
-proc save_records(owner: Ledger) -> Result[Unit, Error] {
+proc save_records(owner: Ledger, link: Path) -> Result[Unit, Error] {
   let ordered = owner.entries.to_list() |> sort-by { |line| {kind: line.split("\t", maxsplit: 1)[0], path: line.split("\t", maxsplit: 1)[1]} } |> collect()
-  publish(owner.path, [line + "\n" for line in ordered].join(separator: ""))
+  publish(owner.path, [line + "\n" for line in ordered].join(separator: ""), link)
 }
 
-proc save_proofs(owner: Ledger) -> Result[Unit, Error] {
-  publish(Path(owner.path.display() + ".verified.json"), json.encode({schema: 1, entries: owner.proofs})? + "\n")
+proc save_proofs(owner: Ledger, link: Path) -> Result[Unit, Error] {
+  publish(Path(owner.path.display() + ".verified.json"), json.encode({schema: 1, entries: owner.proofs})? + "\n", link)
 }
 
 proc own(owner: Ledger, kind: Str, location: Path) -> Result[Ledger, Error] {
   let line = f"{kind}\t{location}"
   return Err(LinkError.Apply("sync ownership paths cannot contain a line break")) when "\n" in line or "\r" in line
   let recorded = Ledger(path: owner.path, entries: owner.entries.add(line), proofs: owner.proofs)
-  save_records(recorded)?
+  save_records(recorded, location.parent())?
   if kind != "F" { return Ok(recorded) }
   let proven = Ledger(path: owner.path, entries: recorded.entries,
                          proofs: recorded.proofs.set(location.display(), sync_ownership.Claim(kind: "F", fingerprint: sync_ownership.link_fingerprint(location)?)))
-  save_proofs(proven)?
+  save_proofs(proven, location.parent())?
   Ok(proven)
 }
 
 proc disown(owner: Ledger, location: Path) -> Result[Ledger, Error] {
   let removed = Ledger(path: owner.path, entries: owner.entries.remove(f"F\t{location}"), proofs: owner.proofs)
-  save_records(removed)?
+  save_records(removed, location.parent())?
   if location.display() not in owner.proofs { return Ok(removed) }
   let unproven = Ledger(path: owner.path, entries: removed.entries, proofs: removed.proofs.remove(location.display()))
-  save_proofs(unproven)?
+  save_proofs(unproven, location.parent())?
   Ok(unproven)
 }
 
@@ -684,10 +700,9 @@ proc open_parent(root: FsRoot, target: Path, parent: Path, owner: Ledger) -> Res
   var updated = owner
   var relative: RelPath? = null
   if resolved != target {
-    let mode = 511 - 511.bit_and(fs.umask()?)
     for part in resolved.strip_prefix(target)?.components() {
       let next = rooted_name(relative, part.display())?
-      match root.mkdir(next, mode: mode) {
+      match root.mkdir(next) {
         Ok(_) => { updated = own(updated, "E", fp"{target}/{next}")? }
         Err(failure) => { return Err(failure) when failure.errno != 17 }
       }
@@ -706,13 +721,15 @@ proc write_journal(entry: Pending) -> Result[Unit, Error] {
   let folder = entry.journal.parent()
   return Err(LinkError.Journal(f"refusing symlinked link journal directory: {folder}")) when is_symlink(folder)
   folder.mkdir(parents: true)?
-  folder.chmod(448)?
+  sync_ownership.make_private(folder)?
   let root = fs.open_root(folder)?
   defer { root.close()? }
   let record = Journal(path: entry.path.display(), target: entry.target.display(), stage: entry.stage, text: entry.text,
                        device: entry.device, inode: entry.inode)
-  root.write_atomic(Path(entry.journal.name()).require(RelPath)?, bytes.from_text(json.encode(record)? + "\n"), mode: 384)?
-  fs.fsync(folder)
+  let durability = ordering_for(folder, entry.path.parent())?
+  root.write_atomic(Path(entry.journal.name()).require(RelPath)?, bytes.from_text(json.encode(record)? + "\n"), mode: 384,
+                    durability: durability)?
+  fs.fsync(folder, durability: durability)
 }
 
 proc stage_link(ownership: Path, home: Path, location: Path, text: Str, root: FsRoot, parent: RelPath?) -> Result[Pending, Error] {

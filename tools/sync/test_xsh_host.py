@@ -125,12 +125,18 @@ class HostTaskTests(unittest.TestCase):
 
     def env(self, lane: Path) -> dict[str, str]:
         env = {key: value for key, value in os.environ.items() if not key.startswith(("XDG_", "CARGO_HOME", "KACHE"))}
-        env.update(HOME=str(lane / "home"), PATH=f"{lane / 'bin'}:/usr/bin:/bin", TMPDIR=str(lane / "tmp"))
+        env.update(HOME=str(lane / "home"), PATH=f"{lane / 'bin'}:/usr/bin:/bin", TMPDIR=str(lane / "tmp"), SYNC_HOST_ROOT=str(lane / "host"))
         env.update({key: value.replace("<HOME>", str(lane / "home")) for key, value in self.extra.items()})
         (lane / "tmp").mkdir(exist_ok=True)
         return env
 
     def step(self, task: str, action: str, platform: str = "linux") -> str:
+        outputs = self.run_lanes(task, action, platform)
+        self.assertEqual(outputs[0], outputs[1])
+        self.assertEqual(snapshot(self.lanes["python"]), snapshot(self.lanes["xsh"]))
+        return outputs[0][0].splitlines()[-1]
+
+    def run_lanes(self, task: str, action: str, platform: str = "linux") -> list[tuple[str, str]]:
         outputs = []
         for name, lane in self.lanes.items():
             ownership = str(lane / "home/.local/state/sync/dl-owned")
@@ -144,9 +150,7 @@ class HostTaskTests(unittest.TestCase):
             result = subprocess.run(argv, env=env, cwd=lane, capture_output=True, encoding="utf-8", timeout=60, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs.append((result.stdout.replace(str(lane), "<LANE>"), result.stderr.replace(str(lane), "<LANE>")))
-        self.assertEqual(outputs[0], outputs[1])
-        self.assertEqual(snapshot(self.lanes["python"]), snapshot(self.lanes["xsh"]))
-        return outputs[0][0].splitlines()[-1]
+        return outputs
 
     def test_kache_installs_records_and_reports_current(self) -> None:
         self.rustup()
@@ -258,13 +262,24 @@ class HostTaskTests(unittest.TestCase):
         self.extra["FAKE_STATUS"] = "4"
         self.assertEqual(self.step("alpine", "apply"), "error: RuntimeError: Alpine host setup failed with status 4")
         self.assertEqual(self.step("mac", "apply", "darwin"), "error: RuntimeError: Homebrew setup failed with status 4")
-        if not Path("/etc/unbound/unbound.conf").exists():
-            for lane in self.lanes.values():
-                validator = lane / "bin/unbound-checkconf"
-                validator.parent.mkdir()
-                validator.write_text(SCRIPT)
-                validator.chmod(0o755)
-            self.assertEqual(self.step("alpine", "status"), "false Alpine Unbound not configured")
+        self.assertEqual(self.step("alpine", "status"), "false Alpine Unbound not configured")
+        for lane in self.lanes.values():
+            config = lane / "host/etc/unbound/unbound.conf"
+            config.parent.mkdir(parents=True)
+            config.write_text("server:\n")
+            validator = lane / "host/usr/sbin/unbound-checkconf"
+            validator.parent.mkdir(parents=True)
+            validator.write_text('#!/bin/sh\n[ "$1" = "$SYNC_HOST_ROOT/etc/unbound/unbound.conf" ] || exit 9\nexit "${FAKE_STATUS:-0}"\n')
+            validator.chmod(0o755)
+        self.assertEqual(self.step("alpine", "status"), "false Unbound config invalid")
+        del self.extra["FAKE_STATUS"]
+        self.assertEqual(self.step("alpine", "status"), "true Unbound config valid")
+
+    def test_relative_host_root_is_refused_without_the_launcher(self) -> None:
+        self.extra["SYNC_HOST_ROOT"] = "host"
+        python, xsh = (stdout.splitlines()[-1] for stdout, _ in self.run_lanes("alpine", "status"))
+        self.assertEqual(python, "error: ValueError: SYNC_HOST_ROOT must be an absolute path")
+        self.assertEqual(xsh, "error: SYNC_HOST_ROOT must be an absolute path")
 
 
 if __name__ == "__main__":

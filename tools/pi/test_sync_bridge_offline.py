@@ -168,8 +168,9 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                 self.assertEqual(claude.get("mcpServers", {}).get("agent-mail"),
                                  {"type": "stdio", "command": "agent-mail", "args": ["mcp"]})
                 pi_mail = json.loads((home / ".pi/agent/mcp.json").read_text())
+                # Direct exposure keeps mail callable when Pi Code Mode is off (docs/roadmap.md).
                 self.assertEqual(pi_mail.get("mcpServers", {}).get("agent-mail"),
-                                 {"command": "agent-mail", "args": ["mcp"]})
+                                 {"command": "agent-mail", "args": ["mcp"], "exposure": "direct"})
                 for document in (claude, pi_mail):
                     self.assertEqual("pi-subagent-bridge" in document.get("mcpServers", {}),
                                      bridge_enabled(read_switches(ROOT)))

@@ -7,7 +7,8 @@ Usage:
 `runtime` downloads each target's raw `xsh` asset of the XSH release TAG (`release-<40 hex>`), checks it against the
 release's `.sha256` sidecar and writes `bootstrap/xsh-runtime.lock`. `library` downloads the laputa-buildlib wheel
 VERSION from the stuff PyPI registry, checks every `buildlib/xsh` module against the wheel's RECORD and that it holds
-each buildlib module `tools/sync/*.xsh` imports, and writes `bootstrap/xsh-library.lock`.
+each buildlib module `tools/sync/*.xsh` imports, and writes `bootstrap/xsh-library.lock`. Every download and redirect must stay on
+HTTPS, and a lock is replaced only whole.
 """
 
 from __future__ import annotations
@@ -17,8 +18,10 @@ import base64
 import csv
 import hashlib
 import io
+import os
 import re
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -40,9 +43,32 @@ class LockError(Exception):
     """A release asset that cannot be pinned."""
 
 
+class HttpsRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to an HTTPS location."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            raise LockError(f"refusing a redirect from {req.full_url} to a non-HTTPS location: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def fetch(url: str) -> bytes:
     with urllib.request.urlopen(url, timeout=120) as response:
+        if not response.geturl().startswith("https://"):
+            raise LockError(f"{url} was answered from a non-HTTPS location: {response.geturl()}")
         return bytes(response.read())
+
+
+def write_atomically(lock: Path, text: str) -> None:
+    descriptor, staged = tempfile.mkstemp(prefix=f".{lock.name}.", dir=lock.parent)
+    try:
+        with os.fdopen(descriptor, "w") as stream:
+            stream.write(text)
+        os.chmod(staged, 0o644)
+        os.replace(staged, lock)
+    except BaseException:
+        os.unlink(staged)
+        raise
 
 
 def runtime_rows(tag: str) -> list[str]:
@@ -95,19 +121,20 @@ def library_rows(version: str) -> list[str]:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Fill the XSH executor's runtime or library lock from a release.",
-        epilog="examples:\n  python3 tools/sync/xsh_lock.py runtime release-<40 hex>\n  python3 tools/sync/xsh_lock.py library 0.12.0",
+        epilog="examples:\n  python3 tools/sync/xsh_lock.py runtime release-<40 hex>\n  python3 tools/sync/xsh_lock.py library 0.13.0",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kind", choices=("runtime", "library"))
     parser.add_argument("release", help="XSH release tag for runtime, laputa-buildlib version for library")
     parser.add_argument("--lock", type=Path, help="lock to write; defaults to bootstrap/xsh-KIND.lock")
     args = parser.parse_args(argv)
+    urllib.request.install_opener(urllib.request.build_opener(HttpsRedirects))
     try:
         rows = runtime_rows(args.release) if args.kind == "runtime" else library_rows(args.release)
     except (LockError, OSError, ValueError, zipfile.BadZipFile, KeyError) as error:
         print(f"xsh_lock: {error}", file=sys.stderr)
         return 1
     lock = args.lock or BOOTSTRAP / f"xsh-{args.kind}.lock"
-    lock.write_text("".join(row + "\n" for row in rows))
+    write_atomically(lock, "".join(row + "\n" for row in rows))
     return 0
 
 

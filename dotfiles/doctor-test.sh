@@ -24,7 +24,7 @@ cp "$repo/harnesses.json" "$fixture/harnesses.json"
 mkdir -p "$fixture/tools/policy"
 cp "$repo/tools/sync/capabilities.py" "$fixture/tools/sync/"
 cp "$repo/tools/policy/policy.generated.json" "$fixture/tools/policy/"
-cp "$repo/tools/sync/main.py" "$repo/tools/sync/uninstall.py" \
+cp "$repo/tools/sync/main.py" "$repo/tools/sync/host_files.py" "$repo/tools/sync/uninstall.py" \
    "$repo/tools/sync/ownership.py" "$repo/tools/sync/links.py" \
    "$repo/tools/sync/link_plan.py" "$repo/tools/sync/link_apply.py" "$repo/tools/sync/link_recovery.py" "$repo/tools/sync/report.py" \
    "$repo/tools/sync/harnesses.py" "$repo/tools/sync/pi_extensions.py" "$repo/tools/sync/pi_auth.py" "$repo/tools/sync/auth.py" "$fixture/tools/sync/"
@@ -46,7 +46,7 @@ chmod +x "$fixture/mock/uname"
 git -C "$fixture" init -q
 git -C "$fixture" add dotfiles/base dotfiles/linux
 
-export HOME="$fixture/home" TARGET="$fixture/home" XDG_STATE_HOME="$fixture/state" TMPDIR="$fixture/tmp" DL_PROFILE=server
+export HOME="$fixture/home" TARGET="$fixture/home" XDG_STATE_HOME="$fixture/state" TMPDIR="$fixture/tmp" DL_PROFILE=server SYNC_HOST_ROOT="$fixture/host-root"
 PATH="$fixture/mock:$PATH"; export PATH
 
 sh "$fixture/sync" links > "$fixture/link-output"
@@ -146,5 +146,10 @@ PY
 sh "$fixture/sync" doctor > "$fixture/enabled-bridge"
 grep -q 'Codex bridge is configured' "$fixture/enabled-bridge"
 grep -q 'ok: doctor passed' "$fixture/enabled-bridge"
+
+status=0
+SYNC_HOST_ROOT=host-root sh "$fixture/dotfiles/doctor" > "$fixture/relative-root" 2>&1 || status=$?
+[ "$status" -eq 2 ] || { echo "doctor exited $status for a relative SYNC_HOST_ROOT" >&2; exit 1; }
+grep -qx 'doctor: set SYNC_HOST_ROOT to an absolute path' "$fixture/relative-root"
 
 printf 'doctor: fixture checks passed\n'

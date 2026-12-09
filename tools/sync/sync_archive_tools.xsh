@@ -266,7 +266,7 @@ proc settle_directories(directory: Path, mode: Int) -> Result[Unit, Error] {
   let entries = fs.children(directory)? |> collect()
   for entry in entries {
     if fs.stat(entry.path, follow_symlinks: false)?.kind == "dir" {
-      entry.path.chmod(mode)?
+      sync_ownership.set_directory_mode(entry.path, mode)?
       settle_directories(entry.path, mode)?
     }
   }
@@ -1518,7 +1518,7 @@ proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: 
       }
     }
   }
-  staged.chmod(493)?
+  sync_ownership.set_directory_mode(staged, 493)?
   let problem = runtime_problem(site, staged)?
   return Err(sync_locked.skip(site, tool, f"{resolved.asset}: {problem}")) when problem != ""
   replace_directory(site, tool, staged, release_dir)?
@@ -1646,7 +1646,7 @@ proc install_ffmpeg(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
 }
 
 proc host_is_musl(site: sync_locked.Site) -> Result[Bool, Error] {
-  return Ok(true) when fp"/etc/alpine-release".exists() ?? false
+  return Ok(true) when sync_inventory.host_path("/etc/alpine-release")?.exists() ?? false
   return Ok(false) when !which(site, "ldd")?
   let ran = run_program(site, ["ldd", "--version"], true)?
   Ok("musl" in (ran.stdout + ran.stderr).lower())
@@ -1975,7 +1975,7 @@ proc install_player_tarball(site: sync_locked.Site, archive_path: Path, asset: S
   fp"{staged}/bin/player".write_atomic(files.binary)?
   fp"{staged}/bin/player".chmod(493)?
   fp"{staged}/lib".symlink(to: fp"{runtime.directory}/lib")?
-  staged.chmod(493)?
+  sync_ownership.set_directory_mode(staged, 493)?
   player_smoke(site, fp"{staged}/bin/player")?
   replace_directory(site, "player", staged, release_dir)?
   let current_link = fp"{player_home}/current"

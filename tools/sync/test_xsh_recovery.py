@@ -444,7 +444,7 @@ class XshRecoveryTests(XshRecoveryFixture):
         """The first link's stage exists and its journal entry is unpublished."""
         def arm():
             self.gate("journal")
-            self.inject("link_recovery.py", "os.fsync(stream.fileno())", "journal")
+            self.inject("link_recovery.py", "durable_sync(stream.fileno(), durability)", "journal")
             self.inject("sync_links.xsh", "root.write_atomic(Path(entry.journal.name()).require(RelPath)?", "journal", before=True)
             return "journal"
 

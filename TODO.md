@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 180
+Next: 185
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -153,6 +153,15 @@ Next: 180
 - **Recommendation:** Claim the directories `tools` creates, in both executors. Acceptance: phase 7 compares every concurrent home with one serial reference.
 - **Fix with:** durable-state
 - **Effort:** S
+
+### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
+
+- **Area:** Sync · XSH qualification
+- **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.py (live, locked tools only)
+- **Problem:** The XS-5 journey runs `list`, `layers`, `launchers`, `plan`, `doctor`, `links` and `tools` for `XSH_QUALIFY_TOOLS` (default rg fd jaq ctrs) against the live network. `apply`, `bridge`, `uninstall`, `hosts` and the rest of each platform's default tools (the npm tools, harness CLIs, Pi, archive bundles, macOS apps) run under the XSH executor only in offline differentials against fixture releases. No XSH run has installed them from their real releases, and no XSH `apply` has run real Homebrew or Alpine host setup. A default cutover would make `sh sync` run exactly that path on every host.
+- **Recommendation:** Before the owner decides the default, run `SYNC_EXECUTOR=xsh sh sync apply` (and `bridge`, then `uninstall`) on a disposable host per platform with the pinned runtime, compare the home and ownership record with a Python run of the same revision, and either extend xsh-qualify with such a phase or record the runs as dated evidence. Acceptance: a recorded XSH `apply` of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl that matches the Python executor's home, followed by a clean Python `uninstall`.
+- **Fix with:** none
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -464,7 +473,7 @@ Next: 180
 
 - **Area:** Sync · downloads
 - **Where:** buildlib `locks.fetch_input` and `tools._fetch` (Python, one attempt per URL); buildlib `xsh/install.xsh` `fetch_release` and tools/sync/sync_fetch.xsh `download` (XSH `net.download`, one attempt)
-- **Problem:** Neither executor retries a lookup or connect failure, so one EAI_AGAIN fails the tool (XSH: `buildlib install failed: failed to lookup address information: Try again`; Python: the `urlopen` error in the task detail). In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not either executor.
+- **Problem:** Neither executor retries a lookup or connect failure, so one EAI_AGAIN fails the tool (XSH: `buildlib install failed: failed to lookup address information: Try again`; Python: the `urlopen` error in the task detail). In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not either executor. After the engine's 21:15 UTC restart that day (an offline repair of a data disk with recorded ext4 errors), the same sampler in a fresh linux/arm64 alpine:edge container on the same resolver, running beside a full journey from 21:21 to 21:30 UTC, saw 0 failures in 90 samples for each of `nslookup`, `curl` and XSH, so the disk errors may account for the earlier windows.
 - **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give both executors the same small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch, with the same message; test it with a loopback fixture that fails the first attempt.
 - **Fix with:** none
 - **Effort:** S
@@ -621,3 +630,13 @@ Next: 180
 - **Recommendation:** Make the tool probes treat a missing directory as an absent install instead of creating it, in both executors, or document the directories as plan's only writes. Acceptance: `sh sync plan` on an empty home leaves it empty. Related: USR-177, since a directory `plan` created is never claimed by a later `tools`.
 - **Fix with:** none
 - **Effort:** S
+
+### USR-182 · P4 · ruff B023 in the Player archive differential fails ./lint
+
+- **Area:** Sync · XSH differential tests
+- **Where:** tools/sync/test_xsh_tools_archive.py: the dated-declaration loop at the end of the Player tests (closures over `dated` and `prepare`)
+- **Problem:** uvx ruff check reports three B023 errors (function definitions that do not bind loop variables `dated` and `prepare`), so ./lint fails on origin/main 781377e9. ty also reports pre-existing diagnostics in the same file (build() argument types, a None subscript).
+- **Recommendation:** Bind the loop variables as default arguments in the nested functions and narrow build()'s members type to what callers pass. Acceptance: uvx ruff check and uvx ty check report nothing for the file.
+- **Fix with:** gardening
+- **Effort:** S
+

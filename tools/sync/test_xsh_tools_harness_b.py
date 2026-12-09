@@ -8,6 +8,7 @@ import io
 import json
 import re
 import shutil
+import stat
 import sys
 import tarfile
 import unittest
@@ -120,7 +121,7 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         for path in home.rglob("*"):
             relative = self.normalize(str(path.relative_to(home)))
             if found[relative] == ("dir",):
-                found[relative] = ("dir", path.stat().st_mode & 0o777)
+                found[relative] = ("dir", stat.S_IMODE(path.stat().st_mode))
         return found
 
     def trace(self, executor: str, tools: list[str], steps) -> list[dict[str, Any]]:
@@ -300,7 +301,7 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         self.assertEqual(steps[0]["stdout"][0], f"↓ Downloading fx v1 ({'macos-aarch64' if platform == 'darwin' else 'linux-x86_64'}) ...")
         self.assertIn(f"✓ Wrote {self.settings()}", steps[0]["stdout"])
         home = steps[0]["home"]
-        self.assertEqual(home[".fx"], ("dir", 0o700))
+        self.assertEqual(home[".fx"], ("dir", self.made(0o700)))
         self.assertEqual(home[".fx/settings.json"][1], 0o600)
         self.assertEqual(home[".local/bin/fx"][1], 0o711)
         self.assertEqual(home[".local/state/dl/fx"][0], "file")
@@ -324,6 +325,27 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         for key, value in tracked.items():
             merged[key] = {**current[key], **value} if isinstance(value, dict) and isinstance(current.get(key), dict) else value
         return json.dumps(merged, indent=2) + "\n"
+
+    def test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python(self):
+        """Alpine's adduser creates homes 2755, and Python's mkdir(mode=0o700) keeps the bit Linux gives ~/.fx."""
+        self.use("linux")
+        home = self.root / "home"
+        self.reset_home()
+        home.chmod(0o2755)
+        (home / "probe").mkdir()
+        made = stat.S_IMODE((home / "probe").stat().st_mode)
+        if not made & stat.S_ISGID:
+            self.skipTest("this filesystem does not pass a set-group-ID bit to new directories (macOS)")
+
+        def setgid_home():
+            home.chmod(0o2755)
+            self.fx_release()
+
+        modes = {}
+        for executor in ("python", "xsh"):
+            self.trace(executor, ["fx"], [(setgid_home, 0)])
+            modes[executor] = oct(stat.S_IMODE((home / ".fx").stat().st_mode))
+        self.assertEqual(modes, {"python": oct(0o2700), "xsh": oct(0o2700)})
 
     def test_fx_settings_edge_cases_match_python(self):
         self.use("linux")
@@ -680,7 +702,7 @@ fi
         self.assertEqual(home[".local/share/agent-desktop-native/current"], ("link", release_dir))
         self.assertEqual(home[".local/state/dl/agent-desktop"][2], digest(f"{record}\n".encode()))
         for name, mode in ((".local/share", 0o755), (".local/share/agent-desktop-native", 0o700), (".local/share/agent-desktop-native/releases", 0o700)):
-            self.assertEqual(home[name], ("dir", mode), name)
+            self.assertEqual(home[name], ("dir", self.made(mode)), name)
         owned = home[".local/state/sync/dl-owned"][2]
         for claim in (f"D\t{release_dir}", f"F\t{launcher}", f"F\t{data}/agent-desktop-native/current", f"E\t{data}/agent-desktop-native",
                       f"E\t{data}/agent-desktop-native/releases"):
@@ -793,6 +815,8 @@ fi
             "current directory": (lambda: (seeded(), (data / "current").mkdir(parents=True)), f"{data}/current is not a managed link"),
             "releases file": (lambda: (seeded(), data.mkdir(parents=True), (data / "releases").write_text("x")), f"{data}/releases is not a directory"),
             "releases symlink": (lambda: (seeded(), data.mkdir(parents=True), (data / "releases").symlink_to(self.root)), f"{data}/releases is not a directory"),
+            "group-writable parent": (lambda: (seeded(), data.parent.mkdir(parents=True, exist_ok=True), data.parent.chmod(0o775)),
+                                      f"{data.parent} must be root/user-owned and not group/world-writable (except sticky directories)"),
         }
         for name, (prepare, fragment) in cases.items():
             result = self.compare(["agent-desktop"], [(prepare, 1)])

@@ -385,6 +385,21 @@ class XshDoctorTests(XshHomeFixture):
         self._script("bin/readlink", "#!/bin/sh\nexit 1\n")
         self.compare()
 
+    @unittest.skipUnless(sys.platform == "linux", "doctor checks Alpine DNS only on Linux")
+    def test_alpine_dns_reads_the_host_root_not_the_real_etc(self):
+        self.healthy()
+        self.assertNotIn("Alpine DNS:", self.compare(quiet=True).stdout)
+        self.write("host-root/etc/os-release", "ID=alpine\n")
+        self.assertIn("problem: Unbound configuration or validator is missing", self.compare(quiet=True).stdout)
+        config = self.write("host-root/etc/unbound/unbound.conf", "server:\n")
+        validator = self.write("host-root/usr/sbin/unbound-checkconf", f'#!/bin/sh\n[ "$1" = "{config}" ] || exit 9\necho "$1: checked"\nexit "${{FAKE_UNBOUND:-0}}"\n')
+        validator.chmod(0o755)
+        self.assertIn("ok: Unbound configuration parses", self.compare(quiet=True).stdout)
+        self.environment(FAKE_UNBOUND="1")
+        python = self.compare(quiet=True)
+        self.assertIn("problem: Unbound configuration fails validation", python.stdout)
+        self.assertIn(f"{config}: checked", python.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

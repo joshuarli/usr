@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tarfile
@@ -117,13 +118,13 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         """Restrict PATH to the fakes in `bin` plus a short list of system programs, without `file`."""
         tools = self.root / "minimal-bin"
         tools.mkdir(exist_ok=True)
+        for name in ("uname", "codesign", "xattr"):
+            if not (tools / name).exists():
+                (tools / name).symlink_to(self.root / "bin" / name)
         for name in (*programs, *extra):
             for directory in ("/bin", "/usr/bin"):
                 if (Path(directory) / name).exists() and not (tools / name).exists():
                     (tools / name).symlink_to(Path(directory) / name)
-        for name in ("uname", "codesign", "xattr"):
-            if not (tools / name).exists():
-                (tools / name).symlink_to(self.root / "bin" / name)
         self.setenv("PATH", str(tools))
 
     def publish(self):
@@ -158,7 +159,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
             if path.is_symlink():
                 found[relative] = ("link", os.readlink(path))
             elif path.is_dir():
-                found[relative] = ("dir", path.stat().st_mode & 0o777)
+                found[relative] = ("dir", stat.S_IMODE(path.stat().st_mode))
             elif path.name == "dl-owned.lock":
                 found[relative] = ("lock",)
             elif path.name == "dl-owned" or path.name.endswith(".verified.json"):
@@ -184,7 +185,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.publish()
         self.commands.unlink(missing_ok=True)
         self.signing.unlink(missing_ok=True)
-        (self.root / "bin/ldd").unlink(missing_ok=True)
+        self.ldd("ldd (GNU libc) 2.39")
         observed = []
         for prepare, status in steps:
             prepare()
@@ -416,8 +417,8 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         home = steps[0]["home"]
         self.assertEqual(home[".local/bin/codex"], ("link", f"{self.root}/home/{release}/bin/codex"))
         self.assertEqual(".local/bin/codex-code-mode-host" in home, platform == "darwin")
-        self.assertEqual(home[f"{release}/bin"], ("dir", 0o755))
-        self.assertEqual(home[release], ("dir", 0o700))
+        self.assertEqual(home[f"{release}/bin"], ("dir", self.made(0o755)))
+        self.assertEqual(home[release], ("dir", self.made(0o700)))
         self.assertEqual(home[f"{release}/codex-path/rg2"][1], 0o755)
         self.assertEqual(home[f"{release}/bin/alias"], ("link", "codex"))
         self.assertEqual(home[".local/state/dl/codex"][2], digest(f"codex-{installer.CODEX_VERSION}-{target}\n".encode()))
@@ -582,9 +583,47 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(home[f"{versions}/current"], ("link", f"{self.root}/home/{versions}/1.2.3"))
         self.assertEqual(home[f"{versions}/1.2.3/distribution"], ("file", 0o644, digest(b"curl-bash\n")))
         self.assertEqual(home[f"{versions}/1.2.3/bin/devin"][1], 0o755)
-        self.assertEqual(home[f"{versions}/1.2.3"], ("dir", 0o700))
+        self.assertEqual(home[f"{versions}/1.2.3"], ("dir", self.made(0o700)))
         self.assertEqual(home[".local/state/dl/devin"][2], digest(f"devin-1.2.3-{target}\n".encode()))
         self.assertEqual(steps[3]["home"][f"{versions}/current"], ("link", f"{self.root}/home/{versions}/1.2.3"))
+
+    def test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
+        """On an adduser home (2755) the release directories keep the inherited bit, so modes and fingerprints match and either executor takes over."""
+        self.use("linux")
+        self.setgid_home()
+        release = f".codex/packages/standalone/releases/{installer.CODEX_VERSION}-{CODEX_TARGETS['linux']}"
+        versions = ".local/share/devin/cli/_versions"
+
+        def fresh():
+            self.codex({"codex-package.json": b"{}", "bin/": None, "bin/codex": PROGRAM, "bin/codex-code-mode-host": PROGRAM,
+                        "codex-path/rg": PROGRAM, "share/doc/note": b"x"})
+            self.devin()
+
+        home = self.compare(["codex", "devin"], [(fresh, 0)])[0]["home"]
+        for name, mode in ((release, 0o2700), (f"{release}/bin", 0o2755), (f"{release}/share/doc", 0o2755),
+                           (f"{versions}/1.2.3", 0o2700), (f"{versions}/1.2.3/lib", 0o2755)):
+            self.assertEqual(home[name], ("dir", mode), name)
+        for first, second in (("python", "xsh"), ("xsh", "python")):
+            with self.subTest(first=first):
+                self.trace(first, ["codex", "devin"], [(fresh, 0)])
+                self.devin(version="1.2.4")
+                upgraded = self.trace_more(second, ["codex", "devin"], 0)
+                self.assertEqual(upgraded["stdout"], ["· codex is installed", "↓ Downloading devin 1.2.4 ...", f"✓ Installed {self.root}/home/.local/bin/devin"])
+                self.devin(version="1.2.3")
+                self.assertEqual(self.trace_more(first, ["devin"], 0)["stdout"], [f"✓ Installed {self.root}/home/.local/bin/devin"])
+                uninstall = subprocess.run(["sh", str(self.root / "sync"), "uninstall"], env=self.xsh_env if second == "xsh" else self.env,
+                                           text=True, capture_output=True, timeout=120)
+                self.assertEqual(uninstall.returncode, 0, uninstall.stdout + uninstall.stderr)
+                left = self.snapshot()
+                self.assertEqual([name for name in left if name.startswith((f"{release}", f"{versions}/1.2."))], [], uninstall.stdout)
+
+    def trace_more(self, executor: str, tools: list[str], status: int) -> dict[str, Any]:
+        """Run one more `sync tools` step on the current home, as `trace` runs each step."""
+        env = self.xsh_env if executor == "xsh" else self.env
+        result = subprocess.run(["sh", str(self.root / "sync"), "tools", *tools, "--json"], env=env, text=True, capture_output=True, timeout=120)
+        self.assertNotIn("python-attempted", result.stderr)
+        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        return self.observe(result)
 
     def test_devin_relative_current_and_foreign_links_match_python(self):
         self.use("darwin")
@@ -935,18 +974,27 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
 
     def test_opencode_musl_detection_matches_python(self):
         self.use("linux")
-        musl = Path("/etc/alpine-release").exists()
+        release = self.host_root / "etc/alpine-release"
+        release.parent.mkdir(parents=True)
         cases = {
-            "none": (None, "" if not musl else "-musl"),
-            "glibc": ("ldd (GNU libc) 2.39", "" if not musl else "-musl"),
-            "musl": ("musl libc (x86_64)\nVersion 1.2.5", "-musl"),
-            "loud musl": ("MUSL LIBC", "-musl"),
+            "glibc": ("ldd (GNU libc) 2.39", False, ""),
+            "musl": ("musl libc (x86_64)\nVersion 1.2.5", False, "-musl"),
+            "loud musl": ("MUSL LIBC", False, "-musl"),
+            "alpine release": ("ldd (GNU libc) 2.39", True, "-musl"),
+            "no ldd": (None, False, ""),
         }
-        for name, (text, suffix) in cases.items():
+        for name, (text, alpine, suffix) in cases.items():
             self.case = name
-            def prepare(text=text, suffix=suffix):
-                if text is not None:
+            def prepare(text=text, alpine=alpine, suffix=suffix):
+                if text is None:
+                    (self.root / "bin/ldd").unlink()
+                    self.minimal()
+                else:
                     self.ldd(text)
+                if alpine:
+                    release.write_text("3.25.0\n")
+                else:
+                    release.unlink(missing_ok=True)
                 self.opencode(suffix=suffix)
 
             steps = self.compare(["opencode"], [(prepare, 0)])

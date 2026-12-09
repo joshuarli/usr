@@ -76,6 +76,22 @@ export proc private_lease(lease: Path) -> Result[Unit, Error] {
   lease.write(b"", mode: 384)
 }
 
+## Give a directory the permission bits `mode` names, keeping a set-group-ID bit it already has: Linux sets that bit on a
+## directory made under a set-group-ID parent (Alpine's adduser makes homes 2755), and sync leaves it alone, as Python's
+## `mkdir(mode=...)` does, where a chmod to `mode` alone would clear it. Neither the stat nor the chmod follows a final
+## symlink, and anything but a directory is refused.
+export proc set_directory_mode(directory: Path, mode: Int) -> Result[Unit, Error] {
+  let stat = fs.stat(directory, follow_symlinks: false)?
+  return Err(OwnershipError.Invalid(f"not a directory to set a mode on: {directory}")) when stat.kind != "dir"
+  let inherited = if fs.setgid(stat.mode) { 1024 } else { 0 }
+  directory.chmod(mode.bit_or(inherited), follow_symlinks: false)
+}
+
+## Restrict a directory just created to its owner, 0700, keeping an inherited set-group-ID bit (`set_directory_mode`).
+export proc make_private(directory: Path) -> Result[Unit, Error] {
+  set_directory_mode(directory, 448)
+}
+
 ## The verified fingerprint manifest beside an ownership record.
 export proc manifest_path(ownership: Path) -> Path {
   Path(ownership.display() + ".verified.json")
@@ -252,7 +268,7 @@ proc fold(record: Path, previous: Path) -> Result[Unit, Error] {
   if entry_kind(journal_path(previous))? == "dir" {
     if old_pending.len() > 0 and entry_kind(journal_path(record))? == "missing" {
       journal_path(record).mkdir()?
-      journal_path(record).chmod(448)?
+      make_private(journal_path(record))?
     }
     for name in old_pending.keys() |> sort {
       if name not in journal.keys() { settle_write(fp"{journal_path(record)}/{name}", old_pending.get(name)?, 384)? }

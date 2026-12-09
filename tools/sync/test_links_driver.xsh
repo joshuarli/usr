@@ -1,6 +1,7 @@
-##! Expose XSH link discovery, planning and apply as JSON for test_links.py.
+##! Expose XSH link discovery, planning, apply and private journal directories as JSON for test_links.py.
 
 use sync_links
+use sync_ownership
 
 type WireSnapshot = {kind: Str, dev: Int, ino: Int, mode: Int, mtime_ns: Int, text: Str?}
 type WireAction = {kind: Str, path: Str, before: WireSnapshot, text: Str?}
@@ -24,6 +25,10 @@ proc unwire(plan: WirePlan) -> sync_links.Plan {
                             for action in plan.actions])
 }
 
+pure named(durability: fs.Durability) -> Str {
+  if durability == .Barrier { "barrier" } else { "full" }
+}
+
 proc operate() -> Result[Str, Error] {
   match args[0] {
     "discover" => {
@@ -37,6 +42,14 @@ proc operate() -> Result[Str, Error] {
     "apply" => {
       let plan = unwire(json.read(Path(args[1]))?.require(WirePlan)?)
       json.encode({performed: sync_links.apply(plan, Path(args[2]))?})
+    }
+    "ordering" => json.encode({durability: named(sync_links.ordering(args[1].parse_int()?, args[2].parse_int()?))})
+    "ordering_for" => json.encode({durability: named(sync_links.ordering_for(Path(args[1]), Path(args[2]))?)})
+    "private" => {
+      match sync_ownership.make_private(Path(args[1])) {
+        Ok(_) => json.encode({refused: null})
+        Err(failure) => json.encode({refused: failure.message})
+      }
     }
     else => Err(sync_links.LinkError.Invalid(f"unknown driver operation {args[0]}"))
   }

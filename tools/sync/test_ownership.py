@@ -47,6 +47,31 @@ def proof(fingerprint: str) -> dict[str, str]:
     return {"kind": "F", "fingerprint": fingerprint}
 
 
+class DurableSyncTests(unittest.TestCase):
+    def test_macos_gets_the_flush_its_durability_names_and_linux_gets_fsync(self):
+        """The host kernel accepts both requests on a real file; each platform issues the call its durability names."""
+        calls: list[tuple[str, int]] = []
+
+        def record_fcntl(fd: int, command: int) -> None:
+            calls.append(("fcntl", command))
+
+        def record_fsync(fd: int) -> None:
+            calls.append(("fsync", fd))
+
+        with tempfile.TemporaryFile() as handle:
+            fd = handle.fileno()
+            for durability in ("barrier", "full"):
+                ownership.durable_sync(fd, durability)
+            with patch.object(ownership.fcntl, "fcntl", record_fcntl), \
+                    patch.object(ownership.fcntl, "F_FULLFSYNC", 51, create=True), \
+                    patch.object(ownership.os, "fsync", record_fsync):
+                for platform in ("darwin", "linux"):
+                    with patch.object(ownership.sys, "platform", platform):
+                        for durability in ("barrier", "full"):
+                            ownership.durable_sync(fd, durability)
+        self.assertEqual(calls, [("fcntl", 85), ("fcntl", 51), ("fsync", fd), ("fsync", fd)])
+
+
 class LocationTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

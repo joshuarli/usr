@@ -17,7 +17,7 @@ import stat
 import tempfile
 from uuid import uuid4
 
-from ownership import journal_path
+from ownership import durable_sync, journal_path, ordering
 
 _STAGE = re.compile(r"\.sync-link-[0-9a-f]{32}")
 
@@ -38,11 +38,12 @@ def _path_for(ownership: Path, destination: Path) -> Path:
     return journal_path(ownership) / (key + ".json")
 
 
-def _write_record(path: Path, payload: dict[str, object]) -> None:
+def _write_record(path: Path, payload: dict[str, object], link: os.stat_result) -> None:
     directory = path.parent
     if directory.is_symlink():
         raise ValueError(f"refusing symlinked link journal directory: {directory}")
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    durability = ordering(os.stat(directory), link)
     fd, tmp = tempfile.mkstemp(prefix=".pending-", dir=directory)
     try:
         os.fchmod(fd, 0o600)
@@ -50,11 +51,11 @@ def _write_record(path: Path, payload: dict[str, object]) -> None:
             json.dump(payload, stream, sort_keys=True)
             stream.write("\n")
             stream.flush()
-            os.fsync(stream.fileno())
+            durable_sync(stream.fileno(), durability)
         os.replace(tmp, path)
         dir_fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
         try:
-            os.fsync(dir_fd)
+            durable_sync(dir_fd, durability)
         finally:
             os.close(dir_fd)
     finally:
@@ -109,7 +110,7 @@ def stage_link(ownership: Path, home: Path, path: Path, text: str, fd: int) -> P
         _write_record(entry.journal, {
             "path": str(path), "target": str(home), "stage": stage, "text": text,
             "device": meta.st_dev, "inode": meta.st_ino,
-        })
+        }, os.fstat(fd))
         return entry
     except BaseException:
         os.unlink(stage, dir_fd=fd)

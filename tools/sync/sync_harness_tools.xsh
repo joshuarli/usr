@@ -237,7 +237,7 @@ proc tar_member(file: Path, member: Str) -> Result[Bytes?, Error] {
 proc normalize_modes(root: Path) -> Result[Unit, Error] {
   for child in fs.children(root, ordered: true)? {
     if fs.stat(child.path, follow_symlinks: false)?.kind == "dir" {
-      child.path.chmod(493)?
+      sync_ownership.set_directory_mode(child.path, 493)?
       normalize_modes(child.path)?
     }
   }
@@ -674,7 +674,7 @@ proc retire_opencode_alias(site: sync_locked.Site) -> Result[Retired, Error] {
 
 proc musl_host(site: sync_locked.Site) -> Result[Bool, Error] {
   return Ok(false) when site.platform != "linux"
-  return Ok(true) when p"/etc/alpine-release".exists() ?? false
+  return Ok(true) when sync_inventory.host_path("/etc/alpine-release")?.exists() ?? false
   let search = path_env(site)?
   let program = if let found = on_path(search, "ldd") { found } else { return Ok(false) }
   let ran = capture(search, program, ["ldd", "--version"])?
