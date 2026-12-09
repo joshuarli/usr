@@ -325,13 +325,17 @@ Freeze workload and thresholds at CM-0; no post-hoc exclusion of failed tasks. A
 ### State
 
 - **Commands:** every `sh sync` command except the developer runners runs under the XSH executor: `list`, `launchers`, `links`, `layers`, `tools`, `plan`, `doctor`, `apply`, `bridge`, `uninstall`, `hosts` and `--all`. Every tool in each platform's default set is ported, so bare `tools` and `apply` select no unported task.
-- **Selection:** `SYNC_EXECUTOR=xsh` runs from `bootstrap/xsh-runtime.lock` and `bootstrap/xsh-library.lock`. The library lock pins laputa-buildlib 0.13.0. The runtime lock is empty, so `SYNC_EXECUTOR=xsh` fails closed (exit 1, `no runtime pinned`) until it is filled from an XSH release with raw assets. Until then the executor runs only through the local opt-ins (`SYNC_FD_XSH` and `SYNC_FD_XSH_ENTRY`, or `SYNC_XSH_LOCK` and `SYNC_XSH_BUILDLIB`).
-- **Runtime:** sync needs an XSH runtime that contains the XSH-226 stream-error fix, the XSH-228 durability choice, the XSH-230 umask fix and the `fs.lock` symlink refusal. XSH `d1479e4c0` contains all four; neither `4c98de932` nor `40151e2be`, the revisions measured below, has XSH-226 or XSH-228.
+- **Selection:** `SYNC_EXECUTOR=xsh` uses the [published XSH release `5cafd2c0b`](https://github.com/laputa-systems/xsh/releases/tag/release-5cafd2c0ba162a51e526c248c71a4af969303784) and laputa-buildlib 0.13.0. `bootstrap/xsh-runtime.lock` pins the size and SHA-256 of each raw executable for macOS arm64, Linux arm64 musl, and Linux x86-64 musl. Python remains the default.
+- **Runtime:** the pinned release descends from XSH `d1479e4c0`, which contains the XSH-226 stream-error fix, the XSH-228 durability choice, the XSH-230 umask fix and the `fs.lock` symlink refusal. It does not provide `xsh --version` or the streaming APIs needed by USR-173.
 - **Contracts in place on both executors:** one ownership record under `XDG_STATE_HOME` with the fold of the old `$HOME/.local/state/sync` record and an `ownership` task in `plan` and `doctor`; serialization of every writer on `dl-owned.lock`, with the next lease holder removing what a killed writer left; the `SYNC_HOST_ROOT` test seam; and the hardened library and runtime launchers. [sync.md](sync.md#experimental-xsh-executor) states each contract.
 
 ### Evidence
 
-None of these results qualifies the release that will fill the runtime lock. Each holds only for the revisions named.
+On 2026-12-09, the pinned release and laputa-buildlib 0.13.0 passed a cold `SYNC_EXECUTOR=xsh sh sync list` with both assets fetched over HTTPS on an unprivileged, native x86-64 Alpine container (musl 1.2.6). On usr `3454a818` with that pin, `tools/sync/xsh-qualify` fetched the public runtime without a preseed: seven phases passed, two reproduced known Python limits (USR-175 and USR-176), and none failed. The runtime's SHA-256 and size matched the release asset; the CLI did not report a version or revision (XSH-257).
+
+The same runtime passed 8 recovery, 4 concurrency, 2 rollback and 21 acquisition tests natively. Live XSH server-profile `apply` and `bridge` also passed in scratch homes, as did Python `uninstall` after each. The bridge run required Alpine's `libatomic`; the disabled worker bridges remained absent. The two executors agreed on all 22 `apply` task states. These runs used `SYNC_HOST_ROOT` to skip the host package task; they did not establish full home parity or qualify real Alpine service setup or the desktop default tool set (USR-183).
+
+The earlier results below hold only for the revisions named.
 
 The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualification-journey)) ran on 2026-12-05 at usr `6bd292f2`, XSH `4c98de932` (declared; the binary reports no revision, XSH-257) and buildlib `0195bb00` (`1d2ff4d` on lisa, the same XSH modules):
 
@@ -355,7 +359,6 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 
 ### Open before a default change
 
-- **Runtime pin:** publish the XSH release, then fill the lock with `python3 tools/sync/xsh_lock.py runtime release-<40 hex>`.
 - **Ownership gaps, both executors:** `tools` does not claim the parent directories it creates (USR-177); what a killed or failed install created stays unrecorded (USR-178); `plan` creates `~/.local/bin` and `~/.local/state/dl` (USR-179).
 - **Staging and cache, both executors:** staging a killed `tools` run leaves in buildlib's cache and the ctrs installer is never reclaimed (USR-176, BLIB-13). A corrupted installed payload is reported current and never repaired (USR-175, BLIB-12); USR-175 records it as an accepted limit, not a cutover blocker.
 - **Downloads, both executors:** no retry on a transient name-resolution failure (USR-174).
@@ -366,12 +369,11 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 
 ### Remaining sequence
 
-1. Fill `bootstrap/xsh-runtime.lock` from the published release and commit it.
-2. With the pinned runtime, run the sync suites with the XSH classes enabled ([development.md](development.md)) on macOS arm64, Linux x86-64 musl and Linux arm64 musl, including the three crash and contention modules natively on Linux.
-3. Run `tools/sync/xsh-qualify` on each platform with `SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock"` and no `SYNC_XSH_ASSET`, so phase 3 fetches the public asset. Record the table here, replacing the one above.
-4. Run a live XSH `apply`, `bridge` and Python `uninstall` per platform (USR-183).
-5. Rerun the shootout and record it.
-6. Close or explicitly accept each open ticket above, then write the cutover-readiness report for the owner's decision on the default.
+1. With the pinned runtime, run the sync suites with the XSH classes enabled ([development.md](development.md)) on macOS arm64 and Linux arm64 musl, including the crash, contention and rollback modules. Finish the remaining sync differentials on Linux x86-64 musl.
+2. Run `tools/sync/xsh-qualify` on macOS arm64 and Linux arm64 musl with `SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock"` and no `SYNC_XSH_ASSET`, so phase 3 fetches the public asset.
+3. Run a live XSH `apply`, `bridge` and Python `uninstall` per platform (USR-183).
+4. Rerun the shootout and record it.
+5. Close or explicitly accept each open ticket above, then write the cutover-readiness report for the owner's decision on the default.
 
 ## Campaign: Pi build
 
