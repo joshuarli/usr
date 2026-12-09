@@ -446,7 +446,6 @@ def install_ctrs(ctx: Context) -> None:
     payloads: dict[str, bytes] = {}
     with tempfile.TemporaryDirectory(prefix="home-ctrs-") as scratch:
         for name, asset in source.assets:
-            member = asset["archive"].removesuffix(".zip")
             archive = Path(scratch) / asset["archive"]
             try:
                 archive.write_bytes(fetch_bytes(f"{source.base}/{asset['archive']}"))
@@ -455,9 +454,9 @@ def install_ctrs(ctx: Context) -> None:
             found = ctrs_release.sha256_file(archive)
             if found != asset["sha256"]:
                 raise RuntimeError(f"{asset['archive']} has digest {found}, not the pinned {asset['sha256']}")
-            payload = ctrs_release.zip_member(archive, member)
+            payload = ctrs_release.binary_payload(archive, asset["archive"])
             if payload is None:
-                raise RuntimeError(f"{asset['archive']} does not contain {member}")
+                raise RuntimeError(f"{asset['archive']} does not contain {ctrs_release.binary_member(asset['archive'])}")
             payloads[name] = payload
     CTRS_DIR.mkdir(parents=True, exist_ok=True)
     chown_root(CTRS_DIR)

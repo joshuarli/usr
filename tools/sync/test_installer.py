@@ -2169,8 +2169,8 @@ esac
         (fake / "codesign").chmod(0o755)
         return fake
 
-    def ctrs_release(self, triple, *, tag="release-" + "1" * 40, binary=None, init=None, guest=True):
-        """A pinned fake ctrs release: (pin path, routes, archive names)."""
+    def ctrs_release(self, triple, *, tag="release-" + "1" * 40, binary=None, init=None, guest=True, form="zip"):
+        """A pinned fake ctrs release whose binaries are zip or tar.xz archives: (pin path, routes, archive names)."""
         base = f"https://ctrs.test/releases/download/{tag}"
         routes, digests, names = {}, {}, []
 
@@ -2180,22 +2180,26 @@ esac
             names.append(name)
             return {"archive": name, "sha256": digests[name]}
 
-        binary_zip = make_zip({f"ctrs-{triple}": binary or f"binary {triple}".encode()}, executable=(f"ctrs-{triple}",))
-        entry = {"binary": asset(f"ctrs-{triple}.zip", binary_zip)}
+        def packed(name, payload):
+            if form == "zip":
+                return make_zip({name: payload}, executable=(name,))
+            return make_tar({name: payload}, mode="w:xz")
+
+        entry = {"binary": asset(f"ctrs-{triple}.{form}", packed(f"ctrs-{triple}", binary or f"binary {triple}".encode()))}
         if init is not None:
-            entry["init"] = asset(f"ctrs-init-{triple}.zip", make_zip({f"ctrs-init-{triple}": init}, executable=(f"ctrs-init-{triple}",)))
+            entry["init"] = asset(f"ctrs-init-{triple}.{form}", packed(f"ctrs-init-{triple}", init))
         pin = {"schema": 1, "repo": "joshuarli/ctrs", "tag": tag,
                "release_url": base + "/", "targets": {triple: entry}}
         if guest:
-            payload = self.ctrs_guest_archive()
-            pin["guest"] = asset("ctrs-guest-aarch64.tar.gz", payload)
+            guest_name = "ctrs-guest-aarch64.tar.gz" if form == "zip" else "ctrs-guest-aarch64.tar.xz"
+            pin["guest"] = asset(guest_name, self.ctrs_guest_archive(guest_name))
         routes[f"{base}/SHA256SUMS"] = "".join(f"{digest}  {name}\n" for name, digest in digests.items()).encode()
         path = self.root / f"ctrs-{triple}.pin.json"
         path.write_text(json.dumps(pin))
         return path, routes, names
 
-    def ctrs_guest_archive(self) -> bytes:
-        """A gzipped tar holding a sparse data.img, made by tar so the holes survive extraction."""
+    def ctrs_guest_archive(self, name="ctrs-guest-aarch64.tar.gz") -> bytes:
+        """A gzip or xz tar holding a sparse data.img, made by tar so the holes survive extraction."""
         source = self.root / "guest-source"
         source.mkdir(exist_ok=True)
         (source / "Image").write_bytes(b"kernel image\n")
@@ -2204,17 +2208,24 @@ esac
             stream.write(b"template head")
             stream.seek(48 * 1024 * 1024)
             stream.write(b"template tail")
-        archive = self.root / "guest-fixture.tar.gz"
+        archive = self.root / name
+        create = "-cJf" if name.endswith(".tar.xz") else "-czf"
         for flags in (["--sparse"], []):
-            result = subprocess.run(["tar", *flags, "-czf", str(archive), "Image", "initramfs.cpio", "data.img"],
+            result = subprocess.run(["tar", *flags, create, str(archive), "Image", "initramfs.cpio", "data.img"],
                                     cwd=source, capture_output=True)
             if result.returncode == 0:
                 return archive.read_bytes()
         self.fail(f"cannot build a guest fixture with tar: {result.stderr!r}")
 
     def test_ctrs_darwin_install_verifies_digests_and_keeps_the_guest_template_sparse(self):
+        self.check_ctrs_darwin_install("zip")
+
+    def test_ctrs_darwin_install_takes_a_tar_xz_pin_and_keeps_the_guest_template_sparse(self):
+        self.check_ctrs_darwin_install("tar.xz")
+
+    def check_ctrs_darwin_install(self, form):
         triple = "aarch64-apple-darwin"
-        pin, routes, names = self.ctrs_release(triple)
+        pin, routes, names = self.ctrs_release(triple, form=form)
         inst = self.make(routes=routes, os_name="darwin", arch="aarch64", extra_bin=self.ctrs_codesign())
         inst.env["USR_CTRS_RELEASE_PIN"] = str(pin)
         inst.install_ctrs()
@@ -2235,7 +2246,7 @@ esac
                              (b"template head", size - len(b"template tail"), b"template tail"))
         reference = self.root / "guest-reference"
         reference.mkdir()
-        with tarfile.open(self.root / "guest-fixture.tar.gz") as archive:
+        with tarfile.open(self.root / names[-1]) as archive:
             archive.extractall(reference)
         self.assertLess(os.stat(reference / "data.img").st_blocks, size // 512)
         self.assertEqual(data.stat().st_blocks, os.stat(reference / "data.img").st_blocks)
@@ -2251,18 +2262,43 @@ esac
 
     def test_ctrs_linux_install_adds_the_agent_binary_and_no_guest_assets(self):
         triple = "x86_64-unknown-linux-musl"
-        pin, routes, _ = self.ctrs_release(triple, init=b"agent binary\n")
+        for form in ("zip", "tar.xz"):
+            with self.subTest(form=form):
+                pin, routes, _ = self.ctrs_release(triple, init=f"{form} agent\n".encode(), form=form)
+                inst = self.make(routes=routes, os_name="linux", arch="x86_64")
+                inst.env["USR_CTRS_RELEASE_PIN"] = str(pin)
+                inst.install_ctrs()
+                self.assertTrue(inst.changed)
+                self.assertTrue(os.access(self.dest_path("ctrs"), os.X_OK))
+                self.assertTrue(os.access(self.dest_path("ctrs-init"), os.X_OK))
+                self.assertEqual(self.dest_path("ctrs-init").read_text(), f"{form} agent\n")
+                self.assertEqual(os.readlink(self.dest_path("ctrs-client")), "ctrs")
+                self.assertFalse((self.home / ".local/share/ctrs/guest").exists())
+                record = self.state("ctrs")
+                self.assertIn(f"ctrs-{triple}.{form}", record)
+                self.assertIn(f"ctrs-init-{triple}.{form}", record)
+
+    def test_ctrs_refuses_a_tar_xz_without_the_executable_as_a_regular_file(self):
+        triple = "x86_64-unknown-linux-musl"
+        pin, routes, names = self.ctrs_release(triple, init=b"agent\n", form="tar.xz")
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:xz") as archive:
+            link = tarfile.TarInfo(f"ctrs-init-{triple}")
+            link.type, link.linkname = tarfile.SYMTYPE, "/bin/sh"
+            archive.addfile(link)
+        value = json.loads(pin.read_text())
+        base = value["release_url"].rstrip("/")
+        routes[f"{base}/{names[1]}"] = buffer.getvalue()
+        value["targets"][triple]["init"]["sha256"] = hashlib.sha256(buffer.getvalue()).hexdigest()
+        pin.write_text(json.dumps(value))
+        routes[f"{base}/SHA256SUMS"] = "".join(
+            f"{hashlib.sha256(routes[f'{base}/{name}']).hexdigest()}  {name}\n" for name in names).encode()
         inst = self.make(routes=routes, os_name="linux", arch="x86_64")
         inst.env["USR_CTRS_RELEASE_PIN"] = str(pin)
-        inst.install_ctrs()
-        self.assertTrue(os.access(self.dest_path("ctrs"), os.X_OK))
-        self.assertTrue(os.access(self.dest_path("ctrs-init"), os.X_OK))
-        self.assertEqual(self.dest_path("ctrs-init").read_text(), "agent binary\n")
-        self.assertEqual(os.readlink(self.dest_path("ctrs-client")), "ctrs")
-        self.assertFalse((self.home / ".local/share/ctrs/guest").exists())
-        record = self.state("ctrs")
-        self.assertIn(f"ctrs-{triple}.zip", record)
-        self.assertIn(f"ctrs-init-{triple}.zip", record)
+        with self.assertRaises(SkipInstall) as error:
+            inst.install_ctrs()
+        self.assertIn(f"ctrs-init-{triple}.tar.xz does not contain ctrs-init-{triple}", str(error.exception))
+        self.assertFalse(self.dest_path("ctrs").exists())
 
     def test_ctrs_keeps_the_installed_release_on_a_digest_mismatch(self):
         triple = "aarch64-apple-darwin"
@@ -2323,6 +2359,8 @@ esac
             (lambda v: v.update(repo="someone/else"), "repo must be joshuarli/ctrs"),
             (lambda v: v["targets"][triple]["binary"].update(archive="../../etc/passwd"), "plain release file name"),
             (lambda v: v["targets"][triple]["binary"].update(sha256="0" * 63), "SHA256SUMS sha256"),
+            (lambda v: v["targets"][triple]["binary"].update(archive=f"ctrs-{triple}.tar.gz"), "not a .tar.xz or .zip archive"),
+            (lambda v: v["guest"].update(archive="ctrs-guest-aarch64.zip"), "not a .tar.xz or .tar.gz archive"),
             (lambda v: v.update(release_url="https://x/y"), "release_url"),
             (lambda v: v.update(extra=1), "exactly schema, repo, tag, release_url, targets and guest"),
         ):
