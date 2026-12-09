@@ -603,7 +603,7 @@ proc repr_of(value: Any) -> Str {
   }
 }
 
-proc asset_problem(value: Any) -> Result[Str, Error] {
+proc asset_problem(value: Any, forms: List[Str]) -> Result[Str, Error] {
   let entry = match value.require(Map[Any]) {
     Ok(found) => found
     Err(_) => { return Ok("each asset needs exactly an archive and a sha256") }
@@ -617,6 +617,7 @@ proc asset_problem(value: Any) -> Result[Str, Error] {
   if file_name == "" or "/" in file_name or file_name.starts_with(".") {
     return Ok(f"asset name {python_repr(file_name)} is not a plain release file name")
   }
+  return Ok(f"asset {file_name} is not a {forms.join(separator: " or ")} archive") when [form for form in forms if file_name.ends_with(form)].len() == 0
   let digest = entry.get("sha256")?.require(Str) ?? ""
   return Ok(f"asset {file_name} has no SHA256SUMS sha256") when !regex.compile("^[0-9a-f]{64}$")?.matches(digest)
   Ok("")
@@ -649,11 +650,11 @@ proc pin_problem(value: Any) -> Result[Str, Error] {
     }
     return Ok(bad) when "binary" not in entry or [key for key in entry.keys() if key not in ["binary", "init"]].len() > 0
     for part in entry {
-      let found = asset_problem(part.value)?
+      let found = asset_problem(part.value, [".tar.xz", ".zip"])?
       return Ok(f"target {triple} {part.key}: {found}") when found != ""
     }
   }
-  let guest = asset_problem(pin.get("guest")?)?
+  let guest = asset_problem(pin.get("guest")?, [".tar.xz", ".tar.gz"])?
   Ok(if guest != "" { "guest: " + guest } else { "" })
 }
 
@@ -706,12 +707,17 @@ proc ctrs_claims(site: sync_locked.Site, needed: List[Needed]) -> Result[List[sy
   Ok(claims)
 }
 
-proc zip_member(archive_path: Path, member: Str) -> Result[Bytes?, Error] {
+proc ctrs_binary_payload(archive_path: Path, member: Str, zipped: Bool) -> Result[Bytes?, Error] {
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let tree = fp"{scratch.host_path()?}/tree"
   tree.mkdir()?
-  match archive.extract(archive_path, tree, .Zip, members: [Path(member)], collision: .Replace, links: .Contained, special: .Refuse) {
+  let extracted = if zipped {
+    archive.extract(archive_path, tree, .Zip, members: [Path(member)], collision: .Replace, links: .Contained, special: .Refuse)
+  } else {
+    archive.extract(archive_path, tree, .Tar, compression: .Xz, members: [Path(member)], collision: .Replace, links: .Refuse, special: .Refuse)
+  }
+  match extracted {
     Ok(_) => {}
     Err(_) => { return Ok(null) }
   }
@@ -739,7 +745,8 @@ proc ctrs_binary_problem(site: sync_locked.Site, staged: Path) -> Result[Str, Er
 
 proc extract_ctrs_guest(site: sync_locked.Site, tarball: Path, staging: Path) -> Result[Bool, Error] {
   return Ok(false) when !which(site, "tar")?
-  let argv = ["tar", "-xzf", tarball.display(), "-C", staging.display()] + CTRS_GUEST_FILES
+  let flag = if tarball.display().ends_with(".tar.xz") { "-xJf" } else { "-xzf" }
+  let argv = ["tar", flag, tarball.display(), "-C", staging.display()] + CTRS_GUEST_FILES
   return Ok(false) when run_program(site, argv, false)?.code != 0
   for name in CTRS_GUEST_FILES {
     let location = fp"{staging}/{name}"
@@ -813,8 +820,10 @@ proc install_ctrs(site: sync_locked.Site, root: Path) -> Result[sync_locked.Effe
   }
   var payloads: Map[Bytes] = {}
   for item in needed {
-    let member = item.asset.archive[0..item.asset.archive.count_chars() - 4]
-    let payload = if let found = zip_member(archives.get(item.asset.archive)?, member)? { found } else {
+    let zipped = item.asset.archive.ends_with(".zip")
+    let suffix_size = if zipped { 4 } else { 7 }
+    let member = item.asset.archive[0..item.asset.archive.count_chars() - suffix_size]
+    let payload = if let found = ctrs_binary_payload(archives.get(item.asset.archive)?, member, zipped)? { found } else {
       return Err(sync_locked.skip(site, "ctrs", f"{item.asset.archive} does not contain {member}"))
     }
     payloads = payloads.set(item.name, payload)
