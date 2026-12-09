@@ -621,14 +621,16 @@ exit 2
 
     def ctrs_release(self, *, tag: str = f"release-{SHA}", pin: dict[str, Any] | None = None, sums_digest: str = "", archives: dict[str, bytes] | None = None,
                      serve: bool = True, sums: bool = True, status: dict[str, int] | None = None, guest: bytes | None = None,
-                     digests: dict[str, str] | None = None, raw_pin: bytes | None = None):
+                     digests: dict[str, str] | None = None, raw_pin: bytes | None = None, form: str = "zip"):
         """Serve a ctrs release and write its pin; `pin` overrides keys (None deletes one) and `archives` replaces served assets."""
         triple = self.triple
         base = f"https://github.com/joshuarli/ctrs/releases/download/{tag}/"
-        binary, init, guest_name = f"ctrs-{triple}.zip", f"ctrs-init-{triple}.zip", "ctrs-guest.tar.gz"
-        bodies = {binary: archived({f"ctrs-{triple}": release.program("ctrs", tag)}, "zip"),
-                  init: archived({f"ctrs-init-{triple}": release.program("ctrs-init", tag)}, "zip"),
-                  guest_name: guest if guest is not None else gzipped({"Image": b"image", "initramfs.cpio": b"cpio", "data.img": b"data"})}
+        guest_form = "tar.gz" if form == "zip" else "tar.xz"
+        binary, init, guest_name = f"ctrs-{triple}.{form}", f"ctrs-init-{triple}.{form}", f"ctrs-guest.{guest_form}"
+        guest_files = {"Image": b"image", "initramfs.cpio": b"cpio", "data.img": b"data"}
+        bodies = {binary: archived({f"ctrs-{triple}": release.program("ctrs", tag)}, form),
+                  init: archived({f"ctrs-init-{triple}": release.program("ctrs-init", tag)}, form),
+                  guest_name: guest if guest is not None else (gzipped(guest_files) if form == "zip" else archived(guest_files))}
         bodies.update(archives or {})
         listed = {name: (digests or {}).get(name, digest(body)) for name, body in bodies.items()}
         document: dict[str, Any] = {
@@ -669,6 +671,18 @@ esac
         for platform in ("darwin", "linux"):
             with self.subTest(platform=platform):
                 self.ctrs_installs_repeats_and_replaces_like_python_on(platform)
+
+    def test_ctrs_installs_tar_xz_like_python(self):
+        def prepare():
+            self.ctrs_codesign()
+            self.ctrs_release(form="tar.xz")
+
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.use(platform)
+                installed = self.compare(["ctrs"], [(prepare, 0)])[0]
+                self.assertEqual(self.states(installed), ["applied"])
+                self.assertIn(f"↓ Downloading ctrs-{self.triple}.tar.xz ...", installed["stdout"])
 
     def ctrs_installs_repeats_and_replaces_like_python_on(self, platform: str):
         self.use(platform)

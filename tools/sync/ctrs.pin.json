@@ -1,38 +1,38 @@
 {
   "schema": 1,
   "repo": "joshuarli/ctrs",
-  "tag": "release-772088ff6548ecde426e5b838601634e27076828",
-  "release_url": "https://github.com/joshuarli/ctrs/releases/download/release-772088ff6548ecde426e5b838601634e27076828/",
+  "tag": "release-4a262b94b927e57da7f7b5b7a48a554fc6af72ed",
+  "release_url": "https://github.com/joshuarli/ctrs/releases/download/release-4a262b94b927e57da7f7b5b7a48a554fc6af72ed/",
   "targets": {
     "aarch64-apple-darwin": {
       "binary": {
-        "archive": "ctrs-aarch64-apple-darwin.zip",
-        "sha256": "37a56658d204783e67f08d283d58cc79166d1a9d7e8cbca33d803bb51bc28459"
+        "archive": "ctrs-aarch64-apple-darwin.tar.xz",
+        "sha256": "509bdb22eba03ed82601b2d3859903d63c49b6594470c23f9d35268ddb49533c"
       }
     },
     "aarch64-unknown-linux-musl": {
       "binary": {
-        "archive": "ctrs-aarch64-unknown-linux-musl.zip",
-        "sha256": "7dbe1eac461994af7133f16b6ac2cb504873100f688a602c4a3c62c7de5a9341"
+        "archive": "ctrs-aarch64-unknown-linux-musl.tar.xz",
+        "sha256": "58937a6ff1c9914bcc4b725ced6ddcb801b7ae46051396583ac0b9ff2597daeb"
       },
       "init": {
-        "archive": "ctrs-init-aarch64-unknown-linux-musl.zip",
-        "sha256": "f912eafa6e8d8c395e67b4fcf91f9b5370c40ba3a7b7832552993744324d064e"
+        "archive": "ctrs-init-aarch64-unknown-linux-musl.tar.xz",
+        "sha256": "a9bf09f01bb54c095fabb63adcb803b37b2dc53fddcf29a55a401efd205bd7a1"
       }
     },
     "x86_64-unknown-linux-musl": {
       "binary": {
-        "archive": "ctrs-x86_64-unknown-linux-musl.zip",
-        "sha256": "171f0be0db851ecfdaa2a492b20a7deddb3f09f8e75f62c20842e8a19f0367fb"
+        "archive": "ctrs-x86_64-unknown-linux-musl.tar.xz",
+        "sha256": "1ac4b2f6e7fee5ef07ced5d42674cd18a09a8369703ce0a76f0d2499ec998037"
       },
       "init": {
-        "archive": "ctrs-init-x86_64-unknown-linux-musl.zip",
-        "sha256": "6cd5b50db0a5849f8963c6363c5ecb077ef1b657b5e24be901192576da12bad6"
+        "archive": "ctrs-init-x86_64-unknown-linux-musl.tar.xz",
+        "sha256": "d6c06ca0025dcf1e38df8c43786553856a5eec76361ffd61a5c640180218c1af"
       }
     }
   },
   "guest": {
-    "archive": "ctrs-guest-aarch64.tar.gz",
-    "sha256": "67920245d7a727f2b6e42a6c0f9fdc0e462845e84d2936b3e864ca9115341a32"
+    "archive": "ctrs-guest-aarch64.tar.xz",
+    "sha256": "a3d7662972ecf4a763a7ee6bf6f126e78702e4353cdc3c6c84a9d8eb2a4f87b0"
   }
 }
