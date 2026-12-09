@@ -26,6 +26,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Provide musl from Ubuntu universe
+        run: |
+          loader="/lib/ld-musl-$(uname -m).so.1"
+          if [[ ! -e "$loader" ]]; then
+            source /etc/os-release
+            sources="$RUNNER_TEMP/musl.list"
+            printf 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu/ %s universe\n' "$VERSION_CODENAME" > "$sources"
+            apt_sources=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=-)
+            sudo apt-get "${apt_sources[@]}" update -o APT::Update::Error-Mode=any -qq
+            sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends musl
+            test -e "$loader"
+          fi
+
       - uses: laputa-systems/buildlib/setup@93bc21bee5531eab4793e7a66649767d8bdd4337 # v0.13.0
         with:
           tools: node
