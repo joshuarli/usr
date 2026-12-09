@@ -15,7 +15,7 @@ This is the single plan for this repository: all current and future work, and th
 - **Code Mode Qualification (closed 2026-12-05):** Claude native interactive keeps the qualified Opus pilot. For Pi, hybrid is limited to the interactive OpenAI API profile on Sol medium and Terra high, including the corresponding native writer lanes. [Closeout and parked evidence](#campaign-code-mode-qualification).
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
-- **XSH sync executor:** every `sh sync` command except the developer runners runs under `SYNC_EXECUTOR=xsh`; the runtime lock is still empty, so the selector fails closed until an XSH release fills it. Python stays the default. See its [state](#campaign-xsh-sync-executor).
+- **XSH sync executor:** `SYNC_EXECUTOR=xsh` runs every `sh sync` command except the developer runners. The [runtime lock](../bootstrap/xsh-runtime.lock) pins published XSH `5cafd2c0b` assets for macOS arm64, Linux arm64 musl, and Linux x86-64 musl. Native x86-64 Alpine scratch-home qualification is recorded; desktop, full-home, and real-service qualification remain open. Python stays the default. See the [campaign](#campaign-xsh-sync-executor).
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
 
 ## Charter
@@ -362,7 +362,7 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 - **Ownership gaps, both executors:** `tools` does not claim the parent directories it creates (USR-177); what a killed or failed install created stays unrecorded (USR-178); `plan` creates `~/.local/bin` and `~/.local/state/dl` (USR-179).
 - **Staging and cache, both executors:** staging a killed `tools` run leaves in buildlib's cache and the ctrs installer is never reclaimed (USR-176, BLIB-13). A corrupted installed payload is reported current and never repaired (USR-175, BLIB-12); USR-175 records it as an accepted limit, not a cutover blocker.
 - **Downloads, both executors:** no retry on a transient name-resolution failure (USR-174).
-- **Live coverage:** live runs cover only `links` and four tools; `apply`, `bridge`, `uninstall` and the full default tool set run only against offline fixtures (USR-183).
+- **Live coverage:** native x86-64 Alpine scratch-home runs cover XSH server-profile `apply` and `bridge`, followed by Python `uninstall`. The desktop default tool set, full-home parity, and real Alpine service setup still need qualification (USR-183).
 - **Test health:** `test_xsh_tools_archive.py` fails ruff B023 (USR-182).
 - **XSH:** XSH-253 (a pipeline returns a stream failure under the wrong error type), XSH-256 (breaking out of a `run.stream` loop can hang on Linux arm64), XSH-257 (`xsh --version` reports no source revision), XSH-259 (`fs.children` fails when an entry is renamed mid-listing; sync lists with `FsRoot.children` instead), XSH-263 (a second SIGTERM about 1 ms after the first can hang a stalled `net.download`; the library launcher sends HUP first), and the rest of XSH's `TODO.md`.
 - **Cost:** rerun the shootout at the pinned release after the durability change, including the edited-module state, and measure peak memory of the streamed downloads (archives, bundles, apps and release tools).
