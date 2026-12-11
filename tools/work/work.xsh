@@ -97,6 +97,13 @@ const USAGE = """
          WORK_XSH=/absolute/verified/xsh tools/work/work propose-accept REQUEST DIR [DEP-DIR...]
   """
 
+const CHECK_PATH = "tools/work/fixture-check.txt"
+const CHECK_TEXT = b"everyday-fixture-check-v1\n"
+const CHECK_TARGET = "linux-x86-64"
+const CHECK_TOOL = "fixture-check@1"
+const DRAFT_CAMPAIGN = "fixture-draft"
+const DRAFT_GATE = "linux-fixture"
+
 pure reference_key(ref: Ref) -> Str {
   f"{ref.repo.lower()}:{ref.id}"
 }
@@ -572,8 +579,293 @@ pure acceptance_plan(
   Ok(AcceptPlan(outcome: "proposed", prior:, proposed:))
 }
 
+# The locally scoped fixture experiment is independent of the v1 wire.
+type DraftTicket = {
+  kind: Str,
+  version: Int,
+  ref: Ref,
+  title: Str,
+  state: Str,
+  scope: List[Str]?,
+  resolution: Str?,
+  proof: Evidence?,
+}
+
+type DraftInput = {ticket: DraftTicket, sha256: Str}
+
+proc draft_read(root: FsRoot, repo: Str) -> Result[Map[DraftInput], Error] {
+  let listed = root.children(p"tickets", max_entries: 1024)?
+  return Err(WorkError.Invalid("cannot list fixture tickets")) when ! listed.enumeration_succeeded or listed.state != "complete"
+  var tickets: Map[DraftInput] = {}
+  for location in listed.children {
+    guard location.name().ends_with(".json") else { continue }
+    let content = read_bytes(root, location)?
+    let fields = json.decode(content as Str)?.require(Map[Any])?
+    let keys = ["kind", "version", "ref", "title", "state", "scope", "resolution", "proof"]
+    return Err(WorkError.Invalid(f"unexpected fixture ticket field: {location}")) when ! [key for key in fields.keys() if key not in keys].is_empty()
+    let ticket = DraftTicket(
+      kind: fields.get("kind")?.require()?,
+      version: fields.get("version")?.require()?,
+      ref: fields.get("ref")?.require_exact()?,
+      title: fields.get("title")?.require()?,
+      state: fields.get("state")?.require()?,
+      scope: if let Ok(value) = fields.get("scope") {
+        value.require(List[Str])?
+      } else {
+        null
+      },
+      resolution: if let Ok(value) = fields.get("resolution") {
+        value.require(Str)?
+      } else {
+        null
+      },
+      proof: if let Ok(value) = fields.get("proof") {
+        value.require_exact(Evidence)?
+      } else {
+        null
+      },
+    )
+    let id = ticket.ref.id
+    if ticket.kind != "ticket" or ticket.version != 2 or ticket.ref.repo != repo or ! is_ticket(id)
+      or ! is_text(ticket.title) or location.name() != f"{id}.json" or id in tickets {
+      return Err(WorkError.Invalid(f"invalid or duplicate fixture ticket identity: {location}"))
+    }
+
+    if ticket.scope != null and ticket.scope != [CHECK_PATH] {
+      return Err(WorkError.Invalid(f"unsupported fixture scope: {id}"))
+    }
+
+    if ticket.state == "open" and ticket.resolution == null and ticket.proof == null {
+      tickets = tickets.set(id, DraftInput(ticket:, sha256: content.sha256().hex()))
+    } else if ticket.state == "closed" and ticket.resolution == "accepted" and ticket.scope != null and ticket.proof != null {
+      tickets = tickets.set(id, DraftInput(ticket:, sha256: content.sha256().hex()))
+    } else {
+      return Err(WorkError.Invalid(f"invalid fixture ticket state or proof: {id}"))
+    }
+  }
+
+  Ok(tickets)
+}
+
+proc draft_records(inputs: Map[DraftInput], repo: Str, revision: Str, captured: TicketFile?) -> Result[Records, Error] {
+  let project = Project(kind: "project", version: 1, repo:, revision:, capabilities: [])
+  let campaign = Campaign(
+    kind: "campaign",
+    version: 1,
+    id: DRAFT_CAMPAIGN,
+    objective: "Resolve the disposable fixture",
+    disposition: "active",
+    scope: [CHECK_PATH],
+    required_tickets: [],
+    gate_ids: [],
+  )
+  let gate = Gate(
+    kind: "gate",
+    version: 1,
+    id: DRAFT_GATE,
+    scope: [CHECK_PATH],
+    targets: [CHECK_TARGET],
+    tool: CHECK_TOOL,
+  )
+  var tickets: Map[Ticket] = {}
+  var evidence: Map[Evidence] = {}
+  for input in inputs.values() {
+    let draft = input.ticket
+    guard let scope = draft.scope else { continue }
+    var acceptance: Acceptance? = null
+    if let proof = draft.proof {
+      let receipt = evidence_record(proof, project)?
+      if receipt.id != draft.ref.id.lower() or receipt.input_digest != CHECK_TEXT.sha256().hex()
+        or receipt.reference != f"sha256:{receipt.input_digest}" {
+        return Err(WorkError.Invalid("unverified fixture receipt"))
+      }
+
+      acceptance = Acceptance(
+        source_revision: receipt.source_revision,
+        input_digest: receipt.input_digest,
+        evidence_ids: [receipt.id],
+      )
+      evidence = evidence.set(receipt.id, receipt)
+    }
+
+    let ticket = Ticket(
+      kind: "ticket",
+      version: 1,
+      ref: draft.ref,
+      campaign: DRAFT_CAMPAIGN,
+      title: draft.title,
+      priority: "P2",
+      state: draft.state,
+      resolution: draft.resolution,
+      scope:,
+      gate_ids: [DRAFT_GATE],
+      depends_on: [],
+      capabilities: [],
+      acceptance:,
+    )
+    tickets = tickets.set(draft.ref.id, ticket)
+  }
+
+  Ok(
+    Records(
+      project:,
+      campaigns: {[DRAFT_CAMPAIGN]: campaign},
+      gates: {[DRAFT_GATE]: gate},
+      tickets:,
+      evidence:,
+      captured:,
+    ),
+  )
+}
+
+proc draft_capture(root: FsRoot, repo: Str, title: Str, lock_path: Path) {
+  return Err(WorkError.Invalid("expected a nonempty single-line title")) when ! is_text(title)
+  let lock = fs.lock(lock_path)?
+  let inputs = draft_read(root, repo)?
+  # Encode 96 random bits as decimal groups to retain the reader's ticket ID syntax.
+  for _ in range(8) {
+    let nonce = random.bytes(12)?
+    var id = "WRK-1"
+    for index in range(12) {
+      let byte = (nonce.byte_at(index) ?? 0) + 1000
+      id += f"{byte}"[1..4]
+    }
+
+    guard id not in inputs else { continue }
+    let file = fp"tickets/{id}.json".require(RelPath)?
+    guard root.stat(file, follow_symlinks: false) is Err(is NotFound) else { continue }
+    let ticket = {kind: "ticket", version: 2, ref: Ref(repo:, id:), title: title, state: "open"}
+    root.write_atomic(file, json.encode(ticket, pretty: true)? + "\n", replace: "regular_or_absent")
+    fs.unlock(lock)
+    print ${json.encode(ticket)?}
+    return
+  }
+
+  Err(WorkError.Invalid("could not allocate a unique fixture ticket ID"))
+}
+
+proc draft_triage(root: FsRoot, repo: Str, revision: Str) {
+  let inputs = draft_read(root, repo)?
+  let records = draft_records(inputs, repo, revision, null)?
+  let done = resolve({[repo.lower()]: records})?
+  let rows = [
+    {
+      ref: input.ticket.ref,
+      title: input.ticket.title,
+      state: input.ticket.state,
+      status: if let Ok(found) = done.get(reference_key(input.ticket.ref)) {
+        found.row.readiness.status
+      } else {
+        "untriaged"
+      },
+    }
+    for input in inputs.values()
+  ]
+  print ${json.encode(rows)?}
+  Ok()
+}
+
+proc draft_close(
+  root: FsRoot,
+  repo: Str,
+  revision: Str,
+  committed_sha: Str,
+  lock_path: Path,
+  head_file: Path,
+  id: Str,
+) {
+  return Err(WorkError.Invalid("invalid fixture ticket ID")) unless is_ticket(id)
+  let inputs = draft_read(root, repo)?
+  let current = inputs.get(id)?
+  guard let scope = current.ticket.scope else { return Err(WorkError.Invalid("ticket is untriaged")) }
+  return Err(WorkError.Invalid("ticket is already closed")) when current.ticket.state != "open"
+  let file = fp"tickets/{id}.json".require(RelPath)?
+  let input = read_bytes(root, p"tools/work/fixture-check.txt")?
+  let sha = input.sha256().hex()
+  if input != CHECK_TEXT or sha != committed_sha {
+    return Err(WorkError.Invalid("registered inert check did not pass on the committed input"))
+  }
+
+  let proof = Evidence(
+    kind: "evidence",
+    version: 1,
+    id: id.lower(),
+    ticket: current.ticket.ref,
+    gate: DRAFT_GATE,
+    source_revision: revision,
+    input_digest: sha,
+    scope:,
+    target: CHECK_TARGET,
+    tool: CHECK_TOOL,
+    result: "pass",
+    reference: f"sha256:{sha}",
+  )
+  let records = draft_records(inputs, repo, revision, TicketFile(path: file.name(), sha256: current.sha256))?
+  let checked = {...records, evidence: records.evidence.set(proof.id, proof)}
+  let catalogs = {[repo.lower()]: checked}
+  let done = resolve(catalogs)?
+  let request = AcceptRequest(
+    ref: current.ticket.ref,
+    expected_sha256: current.sha256,
+    scope:,
+    acceptance: Acceptance(source_revision: revision, input_digest: sha, evidence_ids: [proof.id]),
+  )
+  let plan = acceptance_plan(request, checked, catalogs, done)?
+  guard let proposed = plan.proposed else { return Err(WorkError.Invalid("expected one changed ticket")) }
+  let replacement = {
+    kind: "ticket",
+    version: 2,
+    ref: proposed.ref,
+    title: proposed.title,
+    state: proposed.state,
+    scope: proposed.scope,
+    resolution: proposed.resolution,
+    proof: proof,
+  }
+  let lock = fs.lock(lock_path)?
+  if read_bytes(root, file)?.sha256().hex() != plan.prior.sha256 {
+    return Err(WorkError.Invalid("stale record fingerprint"))
+  }
+
+  if head_file.read_text()? != revision + "\n" or read_bytes(root, p"tools/work/fixture-check.txt")? != input {
+    return Err(WorkError.Invalid("stale fixture source"))
+  }
+
+  root.write_atomic(file, json.encode(replacement, pretty: true)? + "\n", replace: "regular_or_absent")
+  fs.unlock(lock)
+  print ${json.encode(replacement)?}
+  Ok()
+}
+
+proc draft_everyday() {
+  const help = "usage: everyday/work capture TITLE | triage | close ID (disposable fixture only)"
+  return Err(WorkError.Usage(help)) when args.len() not in [6, 7]
+  let gitdir = fp"{args[1]}"
+  let repo = args[2]
+  let revision = args[3]
+  let committed_sha = args[4]
+  let action = args[5]
+  let head_file = fp"{gitdir}/HEAD"
+  let root = fs.open_root(p".")?
+  let link = read_bytes(root, p".git")? as Str
+  if repo != "fixture/usr" or ! is_revision(revision) or committed_sha != CHECK_TEXT.sha256().hex()
+    or link != f"gitdir: {gitdir}\n" or head_file.read_text()? != revision + "\n" {
+    return Err(WorkError.Invalid("expected the detached inert fixture"))
+  }
+
+  let lock_path = fp"{gitdir}/work-everyday.lock"
+  return draft_triage(root, repo, revision) when action == "triage" and args.len() == 6
+  if action == "capture" and args.len() == 7 { return draft_capture(root, repo, args[6], lock_path) }
+  if action == "close" and args.len() == 7 {
+    return draft_close(root, repo, revision, committed_sha, lock_path, head_file, args[6])
+  }
+
+  Err(WorkError.Usage(help))
+}
+
 proc main() {
   let command = if ! args.is_empty() { args[0] } else { "" }
+  return draft_everyday() when command == "draft-everyday"
   let showing = command == "show"
   let proposing = command == "propose-accept"
   let primary = if showing or proposing { 2 } else { 1 }

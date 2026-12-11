@@ -1,0 +1,25 @@
+#!/bin/sh
+# This launcher is limited to the disposable Linux fixture worktree.
+set -eu
+fail() { printf '%s\n' "work: $*" >&2; exit 1; }
+
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
+export GIT_OPTIONAL_LOCKS=0 GIT_NO_REPLACE_OBJECTS=1
+test "$(uname -sm)" = 'Linux x86_64' || fail 'the inert check targets Linux x86-64'
+root=$(git rev-parse --show-toplevel) || fail 'use the disposable Git worktree root'
+test "$root" = "$(pwd -P)" || fail 'use the disposable Git worktree root'
+gitdir=$(git rev-parse --absolute-git-dir)
+test -f .git && test ! -L .git && test "$gitdir" != "$(git rev-parse --path-format=absolute --git-common-dir)" ||
+    fail 'use a disposable linked Git worktree'
+status=0
+git symbolic-ref -q HEAD > /dev/null || status=$?
+test "$status" -eq 1 || fail 'use a detached fixture worktree'
+origin=$(git config --local --get-all remote.origin.url)
+test "$origin" = https://github.com/fixture/usr || fail 'the linked worktree must use the inert fixture origin'
+repo=${origin#https://github.com/}
+revision=$(git rev-parse --verify HEAD)
+check_file=$revision:tools/work/fixture-check.txt
+test "$(git cat-file -s "$check_file")" = 26 || fail 'registered fixture input is missing or invalid in HEAD'
+committed_sha=$(git cat-file blob "$check_file" | sha256sum | cut -d ' ' -f 1)
+launcher=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)/work
+exec "$launcher" draft-everyday "$gitdir" "$repo" "$revision" "$committed_sha" "$@"
