@@ -194,7 +194,7 @@ class CodexApiTests(unittest.TestCase):
                 self.assertEqual(result.stderr, "")
         for args in (("--budget", "1", "test"), ("--effort", "bogus", "test"),
                      ("--model",), ("--model", "", "test"), ("--unknown", "test"),
-                     ("--model", "gpt-6.2-sol", "--model=gpt-6.2-astra", "test"),
+                     ("--model", "gpt-6.2-sol", "--model=gpt-6.3-astra", "test"),
                      ("--effort", "low", "--effort=high", "test"),
                      ("--model", "gpt-6-astra", "test"),
                      ("--model", "openai/gpt-6.1-astra-high", "test")):
@@ -271,6 +271,7 @@ class CodexApiTests(unittest.TestCase):
         allowed = ({}, {"agent_type": ""}, {"agent_type": "default"},
                    {"model": "gpt-6.2-sol"}, {"agent_type": "default", "model": "provider/worker"})
         denied = ({"model": "GPT-6.2-ASTRA"}, {"model": "provider/Gpt-6.2-Astra-high"},
+                  {"model": "GPT-6.3-ASTRA"}, {"model": "provider/Gpt-6.3-Astra-high"},
                   {"model": "claude-fable-latest"}, {"model": "provider/gemini-4-carbon-preview"},
                   {"agent_type": "explorer"}, {"agent_type": []}, {"model": ""},
                   {"model": 12}, {"model": []})

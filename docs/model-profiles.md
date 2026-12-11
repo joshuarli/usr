@@ -5,7 +5,7 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 | Harness and reported model | Contract |
 | --- | --- |
 | Claude Code, exactly `claude-opus-5-5` | [Lean, Claude projection](../dotfiles/base/.agents/instructions/lean.claude.md) |
-| Codex, exactly `gpt-6.2-astra` or `gpt-6.2-sol` | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
+| Codex, exactly `gpt-6.3-astra` or `gpt-6.2-sol` | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
 | Claude Code, other or missing model IDs | [Normal, Claude projection](../dotfiles/base/.agents/instructions/normal.claude.md) |
 | Codex, other or missing model IDs | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
@@ -20,15 +20,15 @@ Antigravity CLI retains its normal global contract and gains a small `always_on`
 
 See [Antigravity native tiers](antigravity-native.md) for the native model-selection limitation and runtime checks.
 
-## Astra 6.2 model baseline
+## Astra 6.3 model baseline
 
-Reviewed December 2, 2026 against the [GPT-6.2 system card](https://deploymentsafety.openai.com/gpt-6-2-astra-sol), [Astra 6.2 model card](https://developers.openai.com/api/docs/models/gpt-6.2-astra), [prompting and migration guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra), and [Codex model documentation](https://learn.chatgpt.com/docs/models). The owner-selected Codex coordinator is `gpt-6.2-astra` at `medium` effort and `default` service tier. Both exact Astra 6.2 and Sol 6.2 IDs select the lean contract. Native child pins are generated from `CODEX_NATIVE` in the [model policy](../tools/pi-subagent-bridge/src/policy.ts) into [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md); `god` is a Codex-native lane, not a bridge tier. Luna/Terra lower tiers and memory models retain their existing pins. Only Astra 6.2 is removed from the shared ban. Astra 6 and 6.1, Carbon, and Fable remain prohibited, including effort variants.
+Reviewed December 11, 2026 against the [GPT-6.3 system card](https://deploymentsafety.openai.com/gpt-6-3-astra), [model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [migration and prompting guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra), and [Codex release documentation](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra). The Codex coordinator is `gpt-6.3-astra` at `medium` effort and `default` service tier. Exact Astra 6.3 and Sol 6.2 IDs select the lean contract. Native child pins are generated from `CODEX_NATIVE` in the [model policy](../tools/pi-subagent-bridge/src/policy.ts) into [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md); `god` is Astra 6.3 high and Codex-native only. Sol, Luna and Terra allocations and memory models retain their pins. Astra 6 and 6.1, Carbon and Fable remain prohibited. Astra 6.2 is no longer an active native pin or lean-profile selector; existing receipts and explicit historical selections remain valid under the unchanged shared ban. The metered API worker guards continue to reject every Astra version.
 
-Codex supplies the model's native instructions and context limit. Keep the context-window override unset. The owner's earlier-compaction setting remains `model_auto_compact_token_limit = 400000` with scope `"total"`; it does not shrink the model's native context window. `medium` matches the official migration starting point. API tool calling requires Responses and does not accept `none` reasoning.
+The API card retains a 1.05M-token context window, 922K maximum input, 128K maximum output, and fixed low/medium/high/xhigh/max efforts. Codex supplies its own native context limit and instructions: leave the context-window override unset. Retain the owner's 400000-token total compaction trigger; it is not a context-window override. Keep standard fixed reasoning: the new optional Persistent mode can consume substantially more tokens and needs an explicit bounded task and verification criteria. Astra 6.3 supports Fast but not Ultrafast or API Pro mode. Do not infer local client support from API availability.
 
-The prompting guidance calls out premature handoffs on unclear tasks and Astra's already-concise writing. The lean contract therefore states how to finish authorized work, use reversible assumptions, and report enough evidence and limitations to assess the result. Existing project conventions remain explicit. The system card reports omission of known obstacles in some evaluations, so final reports name failed or skipped checks and blockers; this is guidance, not proof of model compliance.
+The migration guidance favors removing generic prompting while preserving actual project conventions, independent judgment, acceptance checks, and authorized work completion. Keep the lean profile; its execution rule now distinguishes recoverable implementation failures from explicit warnings, stop conditions and permission boundaries. The system card reports more persistence in both useful and unwanted situations, including a rise from 17.4% to 29.3% on its warning-respect misbehavior evaluation. The prompt reinforces existing scope and reporting rules, not a security boundary. Do not broaden permissions or substitute different deliverables merely to complete a task.
 
-The migration guidance also calls for preserving conversation prefixes to retain reasoning and cache reuse. The selector continues to load a contract at session or subagent startup, without per-turn rewriting or replacing Codex's built-in instructions. Start a fresh Astra 6.2 conversation when migrating, as described below.
+Use a fresh Astra 6.3 conversation when migrating. Keep the startup-only selection mechanism, native Codex instructions, and exact-model/effort attestation. Evaluate on representative work before attributing improved compliance or throughput to the profile.
 
 ## Loading
 
@@ -44,7 +44,7 @@ If the hook is disabled, untrusted, unsupported, or fails, the bootstrap directs
 
 After pulling, review `sh sync plan`, then run `sh sync`. This installs the new selector, profile files, and Codex override through existing link ownership, and removes previously owned overlay paths. An unmanaged pre-existing `AGENTS.override.md` is a conflict to resolve, not something to overwrite. No host sync is performed by the tests.
 
-If hook commands change, review/trust them in Codex's `/hooks`; changing the selected model does not change those commands. Start a fresh conversation on the intended model. Claude needs a fresh session after a settings change. The default Codex Astra 6.2 session selects the lean contract; Terra and Luna children continue to select the normal contract.
+If hook commands change, review/trust them in Codex's `/hooks`; changing the selected model does not change those commands. Start a fresh conversation on the intended model. Claude needs a fresh session after a settings change. The default Codex Astra 6.3 session selects the lean contract; Terra and Luna children continue to select the normal contract.
 
 **Change profiles by starting a fresh conversation without inherited history.** In-session model changes do not replace the selected contract. Startup/resume/clear/compaction/fork events can reload according to the reported model, but hooks cannot erase earlier messages or summaries. Resuming, forking, switching models, or spawning a child with inherited context is therefore not proof that the old contract is absent. A hidden provider fallback is also not observable here. Do not use this mechanism as a security boundary.
 

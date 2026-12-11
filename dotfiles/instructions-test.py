@@ -25,7 +25,7 @@ CONTRACTS = {
 BOOTSTRAP = BASE / ".agents/instructions/bootstrap.md"
 WORK = ROOT / ".work/tmp"
 EVENTS = {"claude": ("SessionStart",), "codex": ("SessionStart", "SubagentStart")}
-MODELS = {"claude": "claude-opus-5-5", "codex": "gpt-6.2-astra"}
+MODELS = {"claude": "claude-opus-5-5", "codex": "gpt-6.3-astra"}
 
 
 def run_hook(harness: str, payload: object, script: Path = HOOK,
@@ -65,7 +65,8 @@ class InstructionTests(unittest.TestCase):
         models = (None, "", "opus", "sol", "astra", "gpt-6.1-terra", "gpt-6-luna", "muse-9.9",
                   "claude-sonnet-5-5", "claude-opus-5-50", "claude-opus-5-5-future",
                   "gpt-6.1-sol", "gpt-6.2-sol-future", "openrouter/gpt-6.2-sol",
-                  "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra-future", "openrouter/gpt-6.2-astra",
+                  "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "gpt-6.2-astra-future", "openrouter/gpt-6.2-astra",
+                  "gpt-6.3-astra-future", "openrouter/gpt-6.3-astra",
                   "../../private", [], {}, 55)
         for harness, target in MODELS.items():
             for event in EVENTS[harness]:

@@ -62,7 +62,7 @@ export const CODEX_TIER_MODELS = {
 export const CODEX_NATIVE = {
   ...CODEX_TIER_MODELS,
   expert: { model: "gpt-6.2-sol", effort: "medium" },
-  god: { model: "gpt-6.2-astra", effort: "high" },
+  god: { model: "gpt-6.3-astra", effort: "high" },
 } as const satisfies Record<Tier | "god", CliPin>
 
 /** Native Command Code parent agents; HY4 medium is an explicit comparison lane. */

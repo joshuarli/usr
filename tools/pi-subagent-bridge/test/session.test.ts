@@ -192,7 +192,7 @@ function current(overrides: Record<string, unknown> = {}): Record<string, unknow
 test("v2 records are checked against their admitted plan", () => {
   const plan = { kind: "fallback", codex: CODEX, command: COMMAND, pi: [DEVIN_WORKER, GO] }
   assert.equal(decode(current()).plan.kind, "fallback")
-  for (const pin of [{ model: "gpt-6.2-sol", effort: "xhigh" }, { model: "gpt-6.2-astra", effort: "high" }]) {
+  for (const pin of [{ model: "gpt-6.2-sol", effort: "xhigh" }, { model: "gpt-6.2-astra", effort: "high" }, { model: "gpt-6.3-astra", effort: "high" }]) {
     const admitted = decode(current({ plan: { ...plan, codex: pin } })).plan
     assert.deepEqual(admitted, { ...plan, codex: pin })
   }

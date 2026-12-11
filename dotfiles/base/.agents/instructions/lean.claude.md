@@ -10,7 +10,7 @@
 ## Execution
 
 - Use task-specific skills when useful; do not load `do` solely because work is substantive. Honor requested workflows and their procedures. Explicit skills require the named workflow or outcome; reading a procedure grants no additional scope or authority.
-- Complete authorized next steps within scope. Make reasonable, reversible assumptions and state them; ask only when a missing fact, scope change, or ungranted consequential action prevents progress. Before finishing, check the requested outcome and report any remaining blocker.
+- Finish authorized work in scope. If an approach fails, try another in scope. Honor permission boundaries, explicit stop conditions, and binding warnings. Make and state reasonable, reversible assumptions. Ask only if missing facts, scope changes, or ungranted consequential actions block progress. Verify outcomes. Report failed or skipped checks and blockers.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 - Before delegation, read `orchestrate`. The shared bridge is disabled in harnesses.json; use this harness's native subagents directly, without bridge probes, fallback or lane registration. Use the Claude Code native tier mappings in `orchestrate`; expert work uses `opus` at `xhigh`. The parent supplies scope, worktree isolation, acceptance proof and independent review. No `god` subagent tier exists in this harness. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `claude-fable` or `fable`. With verified, safely shareable evidence and meaningful tier uncertainty, consult `decide`; unavailable advice does not block.
