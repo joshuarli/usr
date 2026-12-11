@@ -248,6 +248,28 @@ python3 tools/sync/xsh_lock.py runtime release-<40-hex XSH revision>
 python3 tools/sync/xsh_lock.py library <laputa-buildlib version>
 ```
 
+For a standalone archive, use the lock from Buildlib's
+[local release stage](https://github.com/laputa-systems/buildlib/blob/main/docs/bootstrap.md#stage-a-release-locally)
+after the release tag, immutable attachment URL and ZIP bytes have been verified.
+Keep a receipt of the Buildlib commit, archive size and digest, usr commit,
+runtime lock hash, and old and candidate library lock hashes. On a disposable
+home, compare the candidate's cold and offline warm `sync plan --json` with
+`SYNC_EXECUTOR=python sh sync plan --json` and record the platform and reports.
+Keep the previous library lock retrievable. To roll back a future pin change,
+revert the pin commit or run `SYNC_EXECUTOR=python sh sync` explicitly while the
+Python executor remains available. Record the restored lock and repeat the same
+plan check.
+
+After the standalone pin passes the supported-host checks and its rollback
+window closes, remove the wheel record branch in `bootstrap/xsh-library-run`,
+wheel member extraction in `tools/sync/sync_library.xsh`, and the `library`
+command in `tools/sync/xsh_lock.py`. Keep that script's runtime lock command.
+The Python arm of `sync` and `tools/sync/main.py` require their own promotion
+gate, including the `check`, `check docs` and `check-parallel` developer runners.
+`bootstrap/buildlib-run` and `bootstrap/python.lock` also serve Alpine
+`install.sh` and `verify.sh`, Pi CI, and repository checks. Remove them only
+after those callers move.
+
 Both refuse a download or redirect that leaves HTTPS and replace the lock only whole. `runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to match the release's `.sha256` sidecar. `library` downloads the wheel from the stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh` against the wheel's `RECORD`, and fails unless the wheel holds every buildlib module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.py` covers both offline. `tools/sync/test_xsh_acquire.py` runs the selector through `sh sync list` on disposable homes, with `SYNC_LINKS_XSH` and `SYNC_LINKS_XSH_BUILDLIB` naming the runtime and modules it pins. It covers cold and warm launches, wrong sizes and digests, truncated and oversized wheels, malformed locks, lock changes, symlinked, corrupted and foreign-writable entries, published modes, escaping members, signals during both fetches, concurrent first launches, selector conflicts and unsupported hosts. With `openssl` available it also serves the wheel from an HTTPS loopback server to cover redirects, a refused downgrade to HTTP, error statuses and oversized and stalled bodies. It checks that no Python runs: with `strace` on Linux it traces every `execve`, and elsewhere recording shims sit on `PATH`.
 
 The module sets `SYNC_HOST_ROOT` to an empty scratch directory, so the real host's `/etc/home/install-mode` does not choose its profile; one case writes `server` there and checks the server profile. Its test CA is signed with SHA-256 by whichever `openssl` is first on `PATH`, including macOS's LibreSSL. For Linux arm64 on a macOS host, run it in Alpine as an unprivileged user, with `openssl` installed so the HTTPS classes run:
