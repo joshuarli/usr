@@ -1,0 +1,17 @@
+{
+  "disposition": "paused",
+  "gate_ids": [],
+  "id": "held",
+  "kind": "campaign",
+  "objective": "Exercise an explicit hold.",
+  "required_tickets": [
+    {
+      "id": "WRK-4",
+      "repo": "fixture/usr"
+    }
+  ],
+  "scope": [
+    "tools/work"
+  ],
+  "version": 1
+}

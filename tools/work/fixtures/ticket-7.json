@@ -1,0 +1,29 @@
+{
+  "acceptance": null,
+  "campaign": "reader",
+  "capabilities": [
+    "linux-x86-64"
+  ],
+  "depends_on": [
+    {
+      "id": "WRK-6",
+      "repo": "fixture/usr"
+    }
+  ],
+  "gate_ids": [
+    "linux-fixture"
+  ],
+  "kind": "ticket",
+  "priority": "P2",
+  "ref": {
+    "id": "WRK-7",
+    "repo": "fixture/usr"
+  },
+  "resolution": null,
+  "scope": [
+    "tools/work"
+  ],
+  "state": "open",
+  "title": "Use the accepted prerequisite",
+  "version": 1
+}

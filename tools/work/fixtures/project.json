@@ -1,0 +1,9 @@
+{
+  "capabilities": [
+    "linux-x86-64"
+  ],
+  "kind": "project",
+  "repo": "fixture/usr",
+  "revision": "1111111111111111111111111111111111111111",
+  "version": 1
+}
