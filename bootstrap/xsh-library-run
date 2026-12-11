@@ -16,16 +16,16 @@ is_digest() {
     [ "${#1}" -eq 64 ] || return 1
     case "$1" in *[!0-9a-f]*) return 1 ;; esac
 }
-url='' size='' digest='' listed='' names='' sums='' modules=0
+format='' url='' size='' digest='' listed='' names='' sums='' modules=0
 while read -r kind first second third extra || [ -n "$kind" ]; do
     case "$kind" in
-        wheel)
+        archive|wheel)
             [ -z "$extra" ] && [ -n "$third" ] || fail 'invalid library lock record'
-            [ -z "$url" ] || fail 'duplicate library wheel'
+            [ -z "$url" ] || fail "duplicate library $kind"
             case "$first" in https://?*) ;; *) fail 'library URL must use HTTPS' ;; esac
             case "$second" in ''|0|0*|*[!0-9]*) fail 'invalid library size' ;; esac
             is_digest "$third" || fail 'invalid library SHA-256'
-            url=$first size=$second digest=$third
+            format=$kind url=$first size=$second digest=$third
             ;;
         module)
             [ -z "$third$extra" ] && [ -n "$second" ] || fail 'invalid library lock record'
@@ -97,7 +97,7 @@ acquire() {
 ${listed%"$newline"}
 EOF
     exec sh "$here/xsh-run" "$target" "$runtime_lock" "${here%/*}/tools/sync/sync_library.xsh" -- \
-        "$stage" "$library" "$url" "$size" "$digest" "$@"
+        "$stage" "$library" "$format" "$url" "$size" "$digest" "$@"
 }
 origin=$PWD
 cache=${SYNC_XSH_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME is required}/.cache}/usr-xsh}

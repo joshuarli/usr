@@ -37,6 +37,7 @@ xsh_prepared.pin()
 XSH = os.environ.get("SYNC_LINKS_XSH", "")
 XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 WHEEL_URL = "https://pypi.invalid/wheels/laputa_buildlib-0-py3-none-any.whl"
+ARCHIVE_URL = "https://buildlib.invalid/releases/buildlib-xsh.zip"
 OPT_IN = ("SYNC_XSH_LOCK", "SYNC_XSH_BUILDLIB", "SYNC_FD_XSH", "SYNC_FD_XSH_ENTRY")
 TRIPLES = {("Darwin", "arm64"): "aarch64-apple-darwin", ("Linux", "x86_64"): "x86_64-unknown-linux-musl",
            ("Linux", "aarch64"): "aarch64-unknown-linux-musl"}
@@ -48,20 +49,22 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def wheel(members: dict[str, bytes], links: tuple[str, ...] = (), mode: int = 0o644) -> bytes:
+def zip_fixture(members: dict[str, bytes], links: tuple[str, ...] = (), mode: int = 0o644,
+                compression: int = zipfile.ZIP_STORED) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         for name, data in members.items():
             info = zipfile.ZipInfo(name)
             info.create_system = 3
             info.external_attr = ((stat.S_IFLNK | 0o777) if name in links else (stat.S_IFREG | mode)) << 16
+            info.compress_type = compression
             archive.writestr(info, data)
     return buffer.getvalue()
 
 
 def library_lock(body: bytes, modules: dict[str, bytes], *, size: int | None = None, digest: str | None = None,
-                 url: str = WHEEL_URL) -> str:
-    rows = [f"wheel {url} {len(body) if size is None else size} {digest or sha256(body)}"]
+                 url: str = WHEEL_URL, kind: str = "wheel") -> str:
+    rows = [f"{kind} {url} {len(body) if size is None else size} {digest or sha256(body)}"]
     rows += [f"module {name} {sha256(data)}" for name, data in sorted(modules.items())]
     return "".join(row + "\n" for row in rows)
 
@@ -133,7 +136,7 @@ class LauncherCase(unittest.TestCase):
         cls.modules = {path.name: path.read_bytes() for path in sorted(Path(XSH_BUILDLIB).glob("*.xsh"))
                        if not path.name.endswith("_test.xsh")}
         cls.members = {f"buildlib/xsh/{name}": data for name, data in cls.modules.items()}
-        cls.wheel = wheel(cls.members | {"buildlib/__init__.py": b"", "buildlib/xsh/check_graph_test.xsh": b"unpinned"})
+        cls.wheel = zip_fixture(cls.members | {"buildlib/__init__.py": b"", "buildlib/xsh/check_graph_test.xsh": b"unpinned"})
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -283,6 +286,43 @@ class PinnedXshAcquisitionTests(LauncherCase):
         self.assertEqual((warm.returncode, warm.stdout), (0, cold.stdout), warm.stderr)
         self.assertFalse(self.calls.exists())
 
+    def test_standalone_archive_cold_then_warm_matches_the_executor(self):
+        body = zip_fixture(self.modules)
+        asset = self.root / "buildlib-xsh.zip"
+        asset.write_bytes(body)
+        self.serve({ARCHIVE_URL: {"path": str(asset)}})
+        self.pin(self.runtime_row, library_lock(body, self.modules, url=ARCHIVE_URL, kind="archive"))
+        cold = self.sync("list")
+        self.assert_library()
+        self.assertEqual(cold.stdout, self.reference_list())
+        self.serve({})
+        self.assertEqual(self.sync("list").stdout, cold.stdout)
+        self.assertFalse(self.calls.exists())
+
+    def test_standalone_archive_refuses_bad_bytes_and_bad_members(self):
+        asset = self.root / "buildlib-xsh.zip"
+        self.serve({ARCHIVE_URL: {"path": str(asset)}})
+        good = zip_fixture(self.modules)
+        corrupt = bytes([good[0] ^ 1]) + good[1:]
+        traversal = zip_fixture(self.modules | {"../escape.xsh": b"escape"})
+        extra = zip_fixture(self.modules | {"unlocked.xsh": b"extra"})
+        linked = zip_fixture(self.modules | {"tool_cache.xsh": b"tool_install.xsh"}, links=("tool_cache.xsh",))
+        expanded = zip_fixture(self.modules | {"tool_cache.xsh": b"A" * 200000}, compression=zipfile.ZIP_DEFLATED)
+        different = zip_fixture(self.modules | {"tool_cache.xsh": b"different digest"})
+        for body, pinned, reason in (
+            (corrupt, good, "library size or SHA-256 mismatch"),
+            (traversal, traversal, "buildlib XSH library acquisition failed"),
+            (extra, extra, "standalone archive modules differ from the lock"),
+            (linked, linked, "invalid standalone archive member"),
+            (expanded, expanded, "invalid standalone archive member"),
+            (different, different, "tool_cache.xsh SHA-256 differs from the lock"),
+        ):
+            with self.subTest(reason=reason):
+                asset.write_bytes(body)
+                self.pin(self.runtime_row, library_lock(pinned, self.modules, url=ARCHIVE_URL, kind="archive"))
+                self.assert_refused(self.sync("list", status=1), reason)
+                self.assertEqual(list(self.root.rglob("escape.xsh")), [])
+
     def test_the_install_mode_comes_from_the_host_root_not_the_real_host(self):
         desktop = self.sync("list").stdout
         (self.host / "etc/home").mkdir(parents=True)
@@ -370,10 +410,10 @@ class PinnedXshAcquisitionTests(LauncherCase):
 
     def test_members_escaping_the_destination_are_refused(self):
         hostile = {
-            "parent": wheel(self.members | {"buildlib/xsh/../../../../escape.xsh": b"escaped"}),
-            "absolute": wheel(self.members | {f"/{self.root}/absolute.xsh": b"escaped"}),
-            "symlink": wheel(self.members | {"buildlib/xsh/check_graph.xsh": b"../../../../escape.xsh"},
-                             links=("buildlib/xsh/check_graph.xsh",)),
+            "parent": zip_fixture(self.members | {"buildlib/xsh/../../../../escape.xsh": b"escaped"}),
+            "absolute": zip_fixture(self.members | {f"/{self.root}/absolute.xsh": b"escaped"}),
+            "symlink": zip_fixture(self.members | {"buildlib/xsh/check_graph.xsh": b"../../../../escape.xsh"},
+                                   links=("buildlib/xsh/check_graph.xsh",)),
         }
         for name, body in hostile.items():
             with self.subTest(name):
@@ -386,7 +426,7 @@ class PinnedXshAcquisitionTests(LauncherCase):
     def test_unlisted_or_missing_modules_are_never_published(self):
         partial = dict(self.modules)
         partial.pop("tool_cache.xsh")
-        body = wheel({f"buildlib/xsh/{name}": data for name, data in partial.items()})
+        body = zip_fixture({f"buildlib/xsh/{name}": data for name, data in partial.items()})
         self.served.write_bytes(body)
         self.pin(self.runtime_row, library_lock(body, self.modules))
         self.assert_refused(self.sync("list", status=1), "modules differ from the lock")
@@ -417,12 +457,13 @@ class PinnedXshAcquisitionTests(LauncherCase):
                 self.assertEqual(launched.stderr.splitlines()[-1], f"xsh-library-run: {reason}")
                 self.assertFalse(self.cache.exists())
                 direct = subprocess.run([XSH, str(self.checkout / "tools/sync/sync_library.xsh"), "--",
-                                         str(self.root / "stage"), str(self.root / "dest"), *fields],
+                                         str(self.root / "stage"), str(self.root / "dest"), "wheel", *fields],
                                         env=self.env, text=True, capture_output=True, timeout=120)
                 self.assertEqual((direct.returncode, direct.stderr), (2, f"sync_library: {reason}\n"))
         valid = f"wheel {good[0]} {good[1]} {good[2]}\nmodule buildlib.xsh {module}\n"
         for name, lock, reason in (
             ("duplicate wheel", valid + f"wheel {good[0]} {good[1]} {good[2]}\n", "duplicate library wheel"),
+            ("mixed formats", valid + f"archive {ARCHIVE_URL} {good[1]} {good[2]}\n", "duplicate library archive"),
             ("extra field", valid.replace(module, module + " extra"), "invalid library lock record"),
             ("unknown record", valid + "runtime x\n", "invalid library lock record: runtime"),
             ("no modules", valid.splitlines()[0] + "\n", "no library modules pinned in"),
@@ -433,7 +474,7 @@ class PinnedXshAcquisitionTests(LauncherCase):
                 self.assertFalse(self.cache.exists())
 
     def test_published_modules_are_private_whatever_the_wheel_or_umask_says(self):
-        body = wheel(self.members, mode=0o666)
+        body = zip_fixture(self.members, mode=0o666)
         self.served.write_bytes(body)
         self.pin(self.runtime_row, library_lock(body, self.modules))
         home = self.root / "home"
@@ -566,7 +607,7 @@ class PinnedXshAcquisitionTests(LauncherCase):
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test XSH acquisition")
 @unittest.skipUnless(shutil.which("openssl"), "openssl creates the loopback server's test CA")
 class HttpsLibraryFetchTests(LauncherCase):
-    """Fetch the wheel over HTTPS from a loopback server through XSH's `net.download`, with no fixture map."""
+    """Fetch the library over HTTPS through XSH's `net.download`, with no fixture map."""
 
     def setUp(self):
         super().setUp()
@@ -594,18 +635,22 @@ class HttpsLibraryFetchTests(LauncherCase):
             handler.send_header("Content-Length", "0")
             handler.end_headers()
 
-        def stalled(handler: http.server.BaseHTTPRequestHandler) -> None:
-            self.stalls.set()
-            handler.send_response(200)
-            handler.send_header("Content-Length", str(len(self.wheel)))
-            handler.end_headers()
-            handler.wfile.write(self.wheel[:1000])
-            handler.wfile.flush()
-            self.server.release.wait(300)
+        def stalled(data: bytes) -> Callable[[http.server.BaseHTTPRequestHandler], None]:
+            def answer(handler: http.server.BaseHTTPRequestHandler) -> None:
+                self.stalls.set()
+                handler.send_response(200)
+                handler.send_header("Content-Length", str(len(data)))
+                handler.end_headers()
+                handler.wfile.write(data[:1000])
+                handler.wfile.flush()
+                self.server.release.wait(300)
+            return answer
 
         self.stalls = threading.Event()
+        self.archive = zip_fixture(self.modules)
         routes = {"/wheel": body(self.wheel), "/relative": redirect("/wheel"), "/missing": missing,
-                  "/stalled": stalled, "/oversized": body(self.wheel + b"x")}
+                  "/stalled": stalled(self.wheel), "/oversized": body(self.wheel + b"x"),
+                  "/archive": body(self.archive), "/archive-stalled": stalled(self.archive)}
         self.server = Loopback(directory, routes)
         self.addCleanup(self.server.close)
         routes["/absolute"] = redirect(f"{self.server.origin}/relative")
@@ -615,6 +660,14 @@ class HttpsLibraryFetchTests(LauncherCase):
 
     def pin_path(self, path: str) -> None:
         self.pin(self.runtime_row, library_lock(self.wheel, self.modules, url=f"{self.server.origin}{path}"))
+
+    def pin_archive(self, path: str) -> None:
+        self.pin(self.runtime_row, library_lock(self.archive, self.modules, url=f"{self.server.origin}{path}", kind="archive"))
+
+    def test_standalone_archive_fetches_over_https(self):
+        self.pin_archive("/archive")
+        self.sync("list")
+        self.assert_library()
 
     def test_absolute_and_relative_https_redirects_are_followed(self):
         self.pin_path("/absolute")
@@ -672,7 +725,7 @@ class HttpsLibraryFetchTests(LauncherCase):
         self.assertEqual(len(self.stages()), 1)
 
     def test_a_stalled_body_fails_within_the_idle_bound(self):
-        self.pin_path("/stalled")
+        self.pin_archive("/archive-stalled")
         started = time.monotonic()
         result = self.sync("list", status=1)
         self.assertLess(time.monotonic() - started, 90)
