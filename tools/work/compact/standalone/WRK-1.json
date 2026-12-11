@@ -1,0 +1,8 @@
+{
+  "kind": "ticket",
+  "ref": {"id": "WRK-1", "repo": "fixture/usr"},
+  "scope": ["tools/work/fixture-check.txt"],
+  "state": "open",
+  "title": "Confirm the inert fixture input",
+  "version": 2
+}

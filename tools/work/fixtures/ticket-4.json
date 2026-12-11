@@ -1,0 +1,24 @@
+{
+  "acceptance": null,
+  "campaign": "held",
+  "capabilities": [
+    "linux-x86-64"
+  ],
+  "depends_on": [],
+  "gate_ids": [
+    "linux-fixture"
+  ],
+  "kind": "ticket",
+  "priority": "P2",
+  "ref": {
+    "id": "WRK-4",
+    "repo": "fixture/usr"
+  },
+  "resolution": null,
+  "scope": [
+    "tools/work"
+  ],
+  "state": "open",
+  "title": "Respect the campaign hold",
+  "version": 1
+}

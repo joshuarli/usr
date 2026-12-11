@@ -1,0 +1,30 @@
+{
+  "acceptance": {
+    "evidence_ids": [
+      "exact"
+    ],
+    "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "source_revision": "2222222222222222222222222222222222222222"
+  },
+  "campaign": "reader",
+  "capabilities": [
+    "linux-x86-64"
+  ],
+  "depends_on": [],
+  "gate_ids": [
+    "linux-fixture"
+  ],
+  "kind": "ticket",
+  "priority": "P2",
+  "ref": {
+    "id": "WRK-6",
+    "repo": "fixture/usr"
+  },
+  "resolution": "accepted",
+  "scope": [
+    "tools/work"
+  ],
+  "state": "closed",
+  "title": "Inspect an exact historical receipt",
+  "version": 1
+}
