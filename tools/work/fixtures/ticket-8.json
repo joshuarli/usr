@@ -1,0 +1,29 @@
+{
+  "acceptance": null,
+  "campaign": "reader",
+  "capabilities": [
+    "linux-x86-64"
+  ],
+  "depends_on": [
+    {
+      "id": "WRK-3",
+      "repo": "fixture/elsewhere"
+    }
+  ],
+  "gate_ids": [
+    "linux-fixture"
+  ],
+  "kind": "ticket",
+  "priority": "P2",
+  "ref": {
+    "id": "WRK-8",
+    "repo": "fixture/usr"
+  },
+  "resolution": null,
+  "scope": [
+    "tools/work"
+  ],
+  "state": "open",
+  "title": "Wait for a repository input",
+  "version": 1
+}

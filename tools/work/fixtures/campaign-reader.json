@@ -1,0 +1,43 @@
+{
+  "disposition": "active",
+  "gate_ids": [
+    "linux-fixture"
+  ],
+  "id": "reader",
+  "kind": "campaign",
+  "objective": "Exercise the offline work reader.",
+  "required_tickets": [
+    {
+      "id": "WRK-1",
+      "repo": "fixture/usr"
+    },
+    {
+      "id": "WRK-2",
+      "repo": "fixture/usr"
+    },
+    {
+      "id": "WRK-3",
+      "repo": "fixture/usr"
+    },
+    {
+      "id": "WRK-5",
+      "repo": "fixture/usr"
+    },
+    {
+      "id": "WRK-6",
+      "repo": "fixture/usr"
+    },
+    {
+      "id": "WRK-7",
+      "repo": "fixture/usr"
+    },
+    {
+      "id": "WRK-8",
+      "repo": "fixture/usr"
+    }
+  ],
+  "scope": [
+    "tools/work"
+  ],
+  "version": 1
+}

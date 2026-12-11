@@ -1,0 +1,13 @@
+#!/bin/sh
+# The caller supplies the verified runtime from bootstrap/xsh-runtime.lock.
+set -eu
+case ${WORK_XSH:-} in
+    /*) ;;
+    *) echo 'work: set WORK_XSH to the absolute path of the verified usr XSH runtime' >&2; exit 2 ;;
+esac
+case $0 in
+    */*) directory=${0%/*} ;;
+    *) directory=. ;;
+esac
+export XSH_PREPARED_CACHE=off
+exec "$WORK_XSH" "$directory/work.xsh" "$@"

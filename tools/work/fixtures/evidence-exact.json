@@ -1,0 +1,19 @@
+{
+  "gate": "linux-fixture",
+  "id": "exact",
+  "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "kind": "evidence",
+  "reference": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "result": "pass",
+  "scope": [
+    "tools/work"
+  ],
+  "source_revision": "2222222222222222222222222222222222222222",
+  "target": "linux-x86-64",
+  "ticket": {
+    "id": "WRK-6",
+    "repo": "fixture/usr"
+  },
+  "tool": "fixture-check@1",
+  "version": 1
+}

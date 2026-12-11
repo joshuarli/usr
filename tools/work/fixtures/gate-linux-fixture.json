@@ -1,0 +1,12 @@
+{
+  "id": "linux-fixture",
+  "kind": "gate",
+  "scope": [
+    "tools/work"
+  ],
+  "targets": [
+    "linux-x86-64"
+  ],
+  "tool": "fixture-check@1",
+  "version": 1
+}
