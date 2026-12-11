@@ -19,10 +19,9 @@ The separate [named-campaign snapshot](named-shadow-v2.json) comes from the
 [corrected XSH preparation shadow](https://github.com/joshuarli/usr/blob/250509a03c952c6541e16e5031810f09ae3b7ec8/tools/work/shadow/README.md).
 Its five named rows retain the legacy priorities, readiness and reasons.
 
-Compact open and cancelled records can be queried. Compact accepted records
-remain outside this pilot because their embedded receipts lack an independent
-locked claim. Legacy accepted records retain the existing checks. The disposable
-close proof and cutover branches retain their existing interfaces.
+Compact open and cancelled records can be queried. An accepted compact record
+requires independent evidence. The [fixture proof option](../proof/README.md)
+covers one registered check. Legacy accepted records retain the existing checks.
 
 ## Replay
 

@@ -68,6 +68,7 @@ type Records = {
   gates: Map[Gate],
   tickets: Map[Ticket],
   evidence: Map[Evidence],
+  fixture_proof: Evidence?,
   captured: TicketFile?,
 }
 
@@ -95,7 +96,7 @@ type Prerequisite = {ref: Ref, ticket: Row?, accepted: Bool?}
 
 const USAGE = """
   usage: WORK_XSH=/absolute/verified/xsh tools/work/work (validate|snapshot|ready) DIR [DEP-DIR...]
-         WORK_XSH=/absolute/verified/xsh tools/work/work snapshot-v2 [--source REPO REVISION] DIR [DEP-DIR...]
+         WORK_XSH=/absolute/verified/xsh tools/work/work snapshot-v2 [--source REPO REVISION [--fixture-proof GIT-DIR COMMIT]] DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work show ID DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work propose-accept REQUEST DIR [DEP-DIR...]
   """
@@ -106,6 +107,7 @@ const CHECK_TARGET = "linux-x86-64"
 const CHECK_TOOL = "fixture-check@1"
 const DRAFT_CAMPAIGN = "fixture-draft"
 const DRAFT_GATE = "linux-fixture"
+const FIXTURE_REF = Ref(repo: "fixture/usr", id: "WRK-1")
 
 pure reference_key(ref: Ref) -> Str {
   f"{ref.repo.lower()}:{ref.id}"
@@ -263,6 +265,94 @@ proc evidence_record(raw: Any, project: Project) -> Result[Evidence, Error] {
   Ok(receipt)
 }
 
+pure fixture_gate() -> Gate {
+  Gate(kind: "gate", version: 1, id: DRAFT_GATE, scope: [CHECK_PATH], targets: [CHECK_TARGET], tool: CHECK_TOOL)
+}
+
+pure fixture_evidence(ref: Ref, revision: Str, input: Bytes) -> Result[Evidence, Error] {
+  return Err(WorkError.Invalid("registered inert check did not pass on the committed input")) when input != CHECK_TEXT
+  let digest = input.sha256().hex()
+  Ok(
+    Evidence(
+      kind: "evidence",
+      version: 1,
+      id: ref.id.lower(),
+      ticket: ref,
+      gate: DRAFT_GATE,
+      source_revision: revision,
+      input_digest: digest,
+      scope: [CHECK_PATH],
+      target: CHECK_TARGET,
+      tool: CHECK_TOOL,
+      result: "pass",
+      reference: f"sha256:{digest}",
+    ),
+  )
+}
+
+proc fixture_git(directory: Str, arguments: List[Str]) -> Result[Bytes, Error] {
+  let git_dir = f"--git-dir={directory}"
+  let result = run.capture --bytes --timeout=3s (
+    /usr/bin/env
+    -i
+    PATH=/usr/bin:/bin
+    GIT_CONFIG_NOSYSTEM=1
+    GIT_CONFIG_GLOBAL=/dev/null
+    GIT_OPTIONAL_LOCKS=0
+    GIT_NO_LAZY_FETCH=1
+    "GIT_ALLOW_PROTOCOL="
+    /usr/bin/git
+    --no-replace-objects
+    $git_dir
+    @arguments
+    < /dev/null
+  )
+  if ! result.status.ok { return Err(WorkError.Invalid("cannot read the independently selected Git fixture")) }
+  Ok(result.stdout)
+}
+
+proc fixture_blob(directory: Str, revision: Str, member: Str, maximum: Int) -> Result[Bytes, Error] {
+  let tree = fixture_git(directory, ["ls-tree", revision, "--", member])?
+  let parts = (tree as Str).trim().split("\t")
+  if parts.len() != 2 or parts[1] != member or ! matches(parts[0], "^100644 blob [0-9a-f]{40}$") {
+    return Err(WorkError.Invalid("unknown registered fixture artifact"))
+  }
+
+  let object = f"{revision}:{member}"
+  let size = fixture_git(directory, ["cat-file", "-s", object])?
+  if (size as Str).trim().parse_int_decimal()? > maximum {
+    return Err(WorkError.Invalid("registered fixture artifact is too large"))
+  }
+
+  fixture_git(directory, ["cat-file", "blob", object])
+}
+
+proc check_fixture_proof(directory: Str, revision: Str) -> Result[Evidence, Error] {
+  if ! directory.starts_with("/") or ! is_revision(revision) {
+    return Err(WorkError.Invalid("fixture proof requires an absolute Git directory and exact source commit"))
+  }
+
+  let platform = run.capture --text --timeout=3s /usr/bin/uname -sm
+  if ! platform.status.ok or platform.stdout != "Linux x86_64\n" {
+    return Err(WorkError.Invalid("the inert check targets Linux x86-64"))
+  }
+
+  let commit = fixture_git(directory, ["rev-parse", "--verify", "--end-of-options", revision + "^{commit}"])?
+  if commit != bytes.from_text(revision + "\n") {
+    return Err(WorkError.Invalid("fixture proof source is not an exact commit"))
+  }
+
+  let seed_bytes = fixture_blob(directory, revision, "tickets/WRK-1.json", 1024)?
+  let seed_fields = json.decode(seed_bytes as Str)?.require(Map[Any])?
+  let seed = compact_record(seed_fields, FIXTURE_REF.repo, extended: false)?
+  if seed.ref != FIXTURE_REF or seed.state != "open" or seed.scope != [CHECK_PATH] {
+    return Err(WorkError.Invalid("source does not contain the registered open fixture ticket"))
+  }
+
+  let input = fixture_blob(directory, revision, CHECK_PATH, 26)?
+  fixture_evidence(seed.ref, revision, input)
+}
+
 proc add_record(
   root: FsRoot,
   location: RelPath,
@@ -298,8 +388,22 @@ proc add_record(
     "ticket" => {
       let ticket = if version == 2 {
         let draft = compact_record(fields, records.project.repo, extended: true)?
-        if draft.resolution == "accepted" {
-          return Err(WorkError.Invalid("compact accepted tickets require an independently locked claim"))
+        let acceptance = if let submitted = draft.proof {
+          guard let verified = records.fixture_proof else {
+            return Err(WorkError.Invalid("compact accepted tickets require an independently locked claim"))
+          }
+          if draft.ref != verified.ticket or draft.scope != verified.scope or submitted != verified
+            or draft.gate_ids not in [[], [DRAFT_GATE]] {
+            return Err(WorkError.Invalid("compact receipt or scope differs from verified fixture evidence"))
+          }
+
+          Acceptance(
+            source_revision: verified.source_revision,
+            input_digest: verified.input_digest,
+            evidence_ids: [verified.id],
+          )
+        } else {
+          null
         }
 
         Ticket(
@@ -312,10 +416,14 @@ proc add_record(
           state: draft.state,
           resolution: draft.resolution,
           scope: draft.scope ?? [],
-          gate_ids: draft.gate_ids,
+          gate_ids: if acceptance != null {
+            [DRAFT_GATE]
+          } else {
+            draft.gate_ids
+          },
           depends_on: draft.depends_on,
           capabilities: draft.capabilities,
-          acceptance: null,
+          acceptance:,
         )
       } else {
         ticket_record(raw, records.project)?
@@ -335,10 +443,16 @@ proc add_record(
     else => return Err(WorkError.Invalid(f"unexpected record kind {kind}"))
   }
 
-  Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:, captured:))
+  Ok({...records, campaigns: campaigns, gates: gates, tickets: tickets, evidence: evidence, captured: captured})
 }
 
-proc load(directory: Path, capture: Str?, compact: Bool, source: SourcePin?) -> Result[Records, Error] {
+proc load(
+  directory: Path,
+  capture: Str?,
+  compact: Bool,
+  source: SourcePin?,
+  fixture_proof: Evidence?,
+) -> Result[Records, Error] {
   let root = fs.open_root(directory)?
   let listed = root.children(p".", max_entries: 1024)?
   if ! listed.enumeration_succeeded or listed.state != "complete" {
@@ -365,7 +479,7 @@ proc load(directory: Path, capture: Str?, compact: Bool, source: SourcePin?) -> 
     return Err(WorkError.Invalid("invalid project identity, revision or capabilities"))
   }
 
-  var records = Records(project:, campaigns: {}, gates: {}, tickets: {}, evidence: {}, captured: null)
+  var records = Records(project:, campaigns: {}, gates: {}, tickets: {}, evidence: {}, fixture_proof:, captured: null)
   for location in listed.children {
     continue when location.name() == "project.json"
     if ! location.name().ends_with(".json") { return Err(WorkError.Invalid(f"unexpected record entry {location}")) }
@@ -465,7 +579,14 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
   var evidence: List[Evidence] = []
   if let claim = ticket.acceptance {
     for id in claim.evidence_ids {
-      if let Ok(receipt) = records.evidence.get(id) {
+      let found: Evidence? = if ticket.version == 2 {
+        records.fixture_proof
+      } else if let Ok(receipt) = records.evidence.get(id) {
+        receipt
+      } else {
+        null
+      }
+      if let receipt = found {
         if receipt.gate not in ticket.gate_ids {
           issues += [reason("evidence-stale", ticket.ref)]
         } else {
@@ -478,7 +599,14 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
   }
 
   for id in ticket.gate_ids {
-    if let Ok(gate) = records.gates.get(id) {
+    let found: Gate? = if ticket.version == 2 and ticket.acceptance != null and id == DRAFT_GATE {
+      fixture_gate()
+    } else if let Ok(gate) = records.gates.get(id) {
+      gate
+    } else {
+      null
+    }
+    if let gate = found {
       if ! within_scope(ticket.scope, gate.scope) { issues += [reason("gate-scope", ticket.ref)] }
       if let claim = ticket.acceptance { issues = issues + gate_evidence(ticket, claim, gate, evidence) }
     } else {
@@ -795,14 +923,7 @@ proc draft_records(inputs: Map[DraftInput], repo: Str, revision: Str, captured: 
     required_tickets: [],
     gate_ids: [],
   )
-  let gate = Gate(
-    kind: "gate",
-    version: 1,
-    id: DRAFT_GATE,
-    scope: [CHECK_PATH],
-    targets: [CHECK_TARGET],
-    tool: CHECK_TOOL,
-  )
+  let gate = fixture_gate()
   var tickets: Map[Ticket] = {}
   var evidence: Map[Evidence] = {}
   for input in inputs.values() {
@@ -849,6 +970,7 @@ proc draft_records(inputs: Map[DraftInput], repo: Str, revision: Str, captured: 
       gates: {[DRAFT_GATE]: gate},
       tickets:,
       evidence:,
+      fixture_proof: null,
       captured:,
     ),
   )
@@ -917,25 +1039,11 @@ proc draft_close(
   return Err(WorkError.Invalid("ticket is already closed")) when current.ticket.state != "open"
   let file = fp"tickets/{id}.json".require(RelPath)?
   let input = read_bytes(root, p"tools/work/fixture-check.txt")?
-  let sha = input.sha256().hex()
-  if input != CHECK_TEXT or sha != committed_sha {
+  let proof = fixture_evidence(current.ticket.ref, revision, input)?
+  if proof.input_digest != committed_sha {
     return Err(WorkError.Invalid("registered inert check did not pass on the committed input"))
   }
 
-  let proof = Evidence(
-    kind: "evidence",
-    version: 1,
-    id: id.lower(),
-    ticket: current.ticket.ref,
-    gate: DRAFT_GATE,
-    source_revision: revision,
-    input_digest: sha,
-    scope:,
-    target: CHECK_TARGET,
-    tool: CHECK_TOOL,
-    result: "pass",
-    reference: f"sha256:{sha}",
-  )
   let records = draft_records(inputs, repo, revision, TicketFile(path: file.name(), sha256: current.sha256))?
   let checked = {...records, evidence: records.evidence.set(proof.id, proof)}
   let catalogs = {[repo.lower()]: checked}
@@ -944,7 +1052,7 @@ proc draft_close(
     ref: current.ticket.ref,
     expected_sha256: current.sha256,
     scope:,
-    acceptance: Acceptance(source_revision: revision, input_digest: sha, evidence_ids: [proof.id]),
+    acceptance: Acceptance(source_revision: revision, input_digest: proof.input_digest, evidence_ids: [proof.id]),
   )
   let plan = acceptance_plan(request, checked, catalogs, done)?
   guard let proposed = plan.proposed else { return Err(WorkError.Invalid("expected one changed ticket")) }
@@ -1006,7 +1114,8 @@ proc main() {
   let proposing = command == "propose-accept"
   let compact = command == "snapshot-v2"
   let supplied = compact and args.len() > 1 and args[1] == "--source"
-  let primary = if supplied { 4 } else if showing or proposing { 2 } else { 1 }
+  let checked = supplied and args.len() > 4 and args[4] == "--fixture-proof"
+  let primary = if checked { 7 } else if supplied { 4 } else if showing or proposing { 2 } else { 1 }
   if command not in ["validate", "snapshot", "snapshot-v2", "ready", "show", "propose-accept"] or args.len() <= primary
     or (showing and ! is_ticket(args[1])) {
     return Err(WorkError.Usage(USAGE))
@@ -1014,6 +1123,14 @@ proc main() {
 
   let request = if proposing { read_accept_request(fp"{args[1]}")? } else { null }
   let source = if supplied { SourcePin(repo: args[2], revision: args[3]) } else { null }
+  let fixture_proof = if checked {
+    guard args[2] == FIXTURE_REF.repo else {
+      return Err(WorkError.Invalid("fixture proof is limited to fixture/usr"))
+    }
+    check_fixture_proof(args[5], args[6])?
+  } else {
+    null
+  }
   var catalogs: Map[Records] = {}
   var root = ""
   for argument in args[primary..args.len()] {
@@ -1028,6 +1145,11 @@ proc main() {
       compact,
       if root == "" {
         source
+      } else {
+        null
+      },
+      if root == "" {
+        fixture_proof
       } else {
         null
       },
