@@ -1,0 +1,225 @@
+{
+  "candidate": {
+    "fleet": {
+      "blocked": 5,
+      "errors": [],
+      "packets": 0,
+      "ready": 0,
+      "status": "complete"
+    },
+    "tickets": [
+      {
+        "gate_ids": [
+          "d5-module-load-error-contract"
+        ],
+        "id": "XSH-233",
+        "proposal_source": {
+          "source_declares_hard_prerequisite": false,
+          "source_relation": "implementation-lineage"
+        },
+        "proposed_depends_on": [
+          {
+            "id": "XSH-229",
+            "repo": "laputa-systems/xsh"
+          }
+        ],
+        "readiness": {
+          "reasons": [
+            {
+              "code": "dependency-missing",
+              "ref": {
+                "id": "XSH-229",
+                "repo": "laputa-systems/xsh"
+              }
+            }
+          ],
+          "status": "blocked"
+        },
+        "scope": [
+          "src/runtime/eval/lowered_run.rs"
+        ],
+        "state": "open"
+      },
+      {
+        "gate_ids": [
+          "unit-images-operational-oracles"
+        ],
+        "id": "XSH-305",
+        "proposal_source": {
+          "source_declares_hard_prerequisite": false,
+          "source_relation": "documented-order"
+        },
+        "proposed_depends_on": [
+          {
+            "id": "XSH-308",
+            "repo": "laputa-systems/xsh"
+          }
+        ],
+        "readiness": {
+          "reasons": [
+            {
+              "code": "dependency-missing",
+              "ref": {
+                "id": "XSH-308",
+                "repo": "laputa-systems/xsh"
+              }
+            }
+          ],
+          "status": "blocked"
+        },
+        "scope": [
+          "src/runtime/eval/indexed/full/program_image/module_tail.rs",
+          "src/runtime/eval/lowered_run.rs"
+        ],
+        "state": "open"
+      },
+      {
+        "gate_ids": [
+          "prepared-phase-attribution"
+        ],
+        "id": "XSH-310",
+        "proposal_source": {
+          "source_declares_hard_prerequisite": false,
+          "source_relation": "implementation-lineage"
+        },
+        "proposed_depends_on": [
+          {
+            "id": "XSH-229",
+            "repo": "laputa-systems/xsh"
+          }
+        ],
+        "readiness": {
+          "reasons": [
+            {
+              "code": "dependency-missing",
+              "ref": {
+                "id": "XSH-229",
+                "repo": "laputa-systems/xsh"
+              }
+            }
+          ],
+          "status": "blocked"
+        },
+        "scope": [
+          "src/runtime/eval/lowered_run.rs",
+          "src/runtime/eval/prepared_image.rs",
+          "src/runtime/profile.rs"
+        ],
+        "state": "open"
+      },
+      {
+        "gate_ids": [
+          "selected-cli-preparation-receipt-order"
+        ],
+        "id": "XSH-311",
+        "proposal_source": {
+          "source_declares_hard_prerequisite": false,
+          "source_relation": "implementation-lineage"
+        },
+        "proposed_depends_on": [
+          {
+            "id": "XSH-246",
+            "repo": "laputa-systems/xsh"
+          }
+        ],
+        "readiness": {
+          "reasons": [
+            {
+              "code": "dependency-missing",
+              "ref": {
+                "id": "XSH-246",
+                "repo": "laputa-systems/xsh"
+              }
+            }
+          ],
+          "status": "blocked"
+        },
+        "scope": [
+          "src/prepared_cache/receipt.rs",
+          "src/runner.rs"
+        ],
+        "state": "open"
+      },
+      {
+        "gate_ids": [
+          "warm-interface-binding-scaling"
+        ],
+        "id": "XSH-319",
+        "proposal_source": {
+          "source_declares_hard_prerequisite": false,
+          "source_relation": "implementation-lineage"
+        },
+        "proposed_depends_on": [
+          {
+            "id": "XSH-308",
+            "repo": "laputa-systems/xsh"
+          }
+        ],
+        "readiness": {
+          "reasons": [
+            {
+              "code": "dependency-missing",
+              "ref": {
+                "id": "XSH-308",
+                "repo": "laputa-systems/xsh"
+              }
+            }
+          ],
+          "status": "blocked"
+        },
+        "scope": [
+          "src/runtime/eval/lowered_run.rs"
+        ],
+        "state": "open"
+      }
+    ]
+  },
+  "controls": {
+    "counter_gap": "legacy-inferred-closed-typed-dependency-missing",
+    "stale_manifest": "incomplete-no-packets"
+  },
+  "legacy": {
+    "absent_from_todo": [
+      "XSH-229",
+      "XSH-246",
+      "XSH-308"
+    ],
+    "next": 346,
+    "open": 76,
+    "ready": 76,
+    "tickets": [
+      {
+        "depends_on": [],
+        "id": "XSH-233",
+        "ready": true,
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "id": "XSH-305",
+        "ready": true,
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "id": "XSH-310",
+        "ready": true,
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "id": "XSH-311",
+        "ready": true,
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "id": "XSH-319",
+        "ready": true,
+        "state": "open"
+      }
+    ]
+  },
+  "migration_gate": "fail-review-required",
+  "replay": "passed"
+}

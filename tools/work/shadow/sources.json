@@ -1,0 +1,47 @@
+{
+  "xsh": {
+    "repo": "laputa-systems/xsh",
+    "commit": "f4656e8e74c97c3d517bb743f34314e5a8d1ee91",
+    "blobs": {
+      "TODO.md": "8f5f646a8f4e595bb7cb36a3f03ad98ef6a0e189",
+      "docs/roadmap.md": "9c50bf85f696d502cf0bc28b229f9c6bd0e2c765",
+      "docs/SPEC.md": "90c6411272539e936a829bc2c74c2b96a293b2f6",
+      "src/prepared_cache/receipt.rs": "b0c67425be2b404eb49b8beba4458f77e4739814",
+      "src/runner.rs": "5a80ecb89445bd42fe0289d68a781579b703b23f",
+      "src/runtime/eval/indexed/full/program_image/module_tail.rs": "41c77d6e21f13adb16100ff001fcbcfbf4283a3",
+      "src/runtime/eval/lowered_run.rs": "df4e9fc9ed9e2314e498aa79cb17e017831f7d4f",
+      "src/runtime/eval/prepared_image.rs": "eacd1a1953d995010f6ee00faee4b64193f77184",
+      "src/runtime/profile.rs": "7d229cd332f360cd1cbc02fd495f64c57612ac1e"
+    },
+    "historical_implementation_commits": {
+      "XSH-229": "4c98de932de01835eedbd06ab5de3f6b1b55f951",
+      "XSH-246": "d17ca91b0b7889e55700508ec11f95c1429a24ef",
+      "XSH-308": "68983a159e7022a62b32481bacc08c66d4c10f0b"
+    }
+  },
+  "stuff": {
+    "repo": "laputa-systems/stuff",
+    "catalog_commit": "b9e0f40c9c74a01911c0dac3ef3ee080c435daad",
+    "roadmap_reconciliation_revision": "c5adca9e70b91225cb1becbac93cd33038eb0d9f",
+    "catalog_blobs": {
+      "docs/work-tracking.md": "5b08c9aae0f80e19576f846f56788299ed5e3172",
+      "fleet/catalog.toml": "9c619f8144a3ded0cb0fc849665a05a7c47531ec"
+    },
+    "commit": "4a10b62f990be3c68b7f282f794b02e8885172cb",
+    "replay_docs_commit": "a1b3305aa748209166deaa5c91cf73d1d5a34d21",
+    "blobs": {
+      "xsh/work-pilot/cli.xsh": "035a216ce9bf4168654a2b795e39fac07ded59f5",
+      "xsh/work-pilot/projection.xsh": "b0046d79aadcb138bb00c863cebccfc2e0d20cb8"
+    }
+  },
+  "usr": {
+    "repo": "joshuarli/usr",
+    "commit": "0d97ca9eef521208d5e2a9eba1a75391faea5042",
+    "blobs": {
+      "bootstrap/xsh-runtime.lock": "8b55542a82b49128bd2718277b124b9428edba85",
+      "tools/todo/src/todo.py": "924eadb647283ea46c63367bc8cab34193f7d630",
+      "tools/work/work": "db07eec2b1c5ac10866c5d3185612ccbf5c57036",
+      "tools/work/work.xsh": "a9e02dd8732afcb38a20798e94cd37e1bfaf536f"
+    }
+  }
+}

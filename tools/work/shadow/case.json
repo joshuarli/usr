@@ -1,0 +1,109 @@
+{
+  "campaign": {
+    "id": "xsh-structural-performance",
+    "objective": "Qualify structural improvements with equivalent semantics and real operational workloads",
+    "disposition": "active",
+    "gate": {
+      "id": "shipping-prepared-program-matrix",
+      "targets": [
+        "x86_64-unknown-linux-musl",
+        "aarch64-apple-darwin"
+      ],
+      "tool": "shipping-xsh-prepared-program-matrix",
+      "criteria": "Fix campaign baseline, immediate predecessor, candidate and application inputs. Preserve exact oracles and diagnostics. Cover fresh-source, empty miss, verified hit and edited input, 40-module short closure, 64-plugin dynamic closure, transition journey, 16-task DAG, occupied miss and launcher verification. Record executable digests, revisions, profiles, cache outcomes, absolute wall and CPU distribution, uncertainty, bytes, RSS scope, and host readiness by target. Native macOS arm64 and Linux musl qualify separately. No shipping qualification is established by this shadow."
+    }
+  },
+  "tickets": [
+    {
+      "id": "XSH-233",
+      "scope": [
+        "src/runtime/eval/lowered_run.rs"
+      ],
+      "gate": {
+        "id": "d5-module-load-error-contract",
+        "tool": "xsh-module-load-conformance",
+        "criteria": "A cold or warm module-load build error remains catchable at the load site with identical diagnostics, including uncalled functions. Existing error and initialization semantics stay intact."
+      },
+      "proposed_dependency": {
+        "id": "XSH-229",
+        "source_relation": "implementation-lineage",
+        "source_declares_hard_prerequisite": false,
+        "basis": "Candidate lineage. Owner steering item 1 names the D5 constraint, and XSH-233 recommends exact reuse through the prepared cache."
+      }
+    },
+    {
+      "id": "XSH-305",
+      "scope": [
+        "src/runtime/eval/indexed/full/program_image/module_tail.rs",
+        "src/runtime/eval/lowered_run.rs"
+      ],
+      "gate": {
+        "id": "unit-images-operational-oracles",
+        "tool": "xsh-unit-images-operational-oracles",
+        "criteria": "Exact 64-plugin row and Laputa catalog in every cache mode, cache bytes, and no RSS regression on the Laputa oracles. Check scale against the 72-row parent matrix, preserve initialization, and avoid extra lowering when cache is off."
+      },
+      "proposed_dependency": {
+        "id": "XSH-308",
+        "source_relation": "documented-order",
+        "source_declares_hard_prerequisite": false,
+        "basis": "Roadmap item 5 places lane 87 before the unit images in item 13. This orders unit-image work, and supplies no explicit ticket dependency on every remedy for XSH-305."
+      },
+      "ownership": "Lane 89 unit images. Roadmap assignment remains observed; remote branch availability and current owner release are unverified."
+    },
+    {
+      "id": "XSH-310",
+      "scope": [
+        "src/runtime/eval/lowered_run.rs",
+        "src/runtime/eval/prepared_image.rs",
+        "src/runtime/profile.rs"
+      ],
+      "gate": {
+        "id": "prepared-phase-attribution",
+        "tool": "xsht-profile",
+        "criteria": "Distinguish rejected-hit phase outcome from successful lowering. Measure remaining entry parse on the warm Laputa rows before choosing any identity shortcut."
+      },
+      "proposed_dependency": {
+        "id": "XSH-229",
+        "source_relation": "implementation-lineage",
+        "source_declares_hard_prerequisite": false,
+        "basis": "Candidate lineage. Roadmap work queue items 5 and 14 identify refused-hit profiling and entry parse as follow-ups of the prepared-cache stack."
+      }
+    },
+    {
+      "id": "XSH-311",
+      "scope": [
+        "src/prepared_cache/receipt.rs",
+        "src/runner.rs"
+      ],
+      "gate": {
+        "id": "selected-cli-preparation-receipt-order",
+        "tool": "xsh-prepared-cache-journey",
+        "criteria": "Report each selected CLI preparation in order with its entry kind. Check every outcome against the benchmark label and preserve the single-preparation receipt shape."
+      },
+      "proposed_dependency": {
+        "id": "XSH-246",
+        "source_relation": "implementation-lineage",
+        "source_declares_hard_prerequisite": false,
+        "basis": "Candidate lineage. Roadmap work queue item 12 identifies this receipt defect during the landed transition journey."
+      }
+    },
+    {
+      "id": "XSH-319",
+      "scope": [
+        "src/runtime/eval/lowered_run.rs"
+      ],
+      "gate": {
+        "id": "warm-interface-binding-scaling",
+        "tool": "xsh-warm-interface-binding-matrix",
+        "criteria": "The 16,000-function fixture binds warm faster than it loads cache-off. Record the 64-plugin hit and warm catalog with identical contracts and outputs."
+      },
+      "proposed_dependency": {
+        "id": "XSH-308",
+        "source_relation": "implementation-lineage",
+        "source_declares_hard_prerequisite": false,
+        "basis": "Candidate lineage from the lane 87 tail-binding follow-up in roadmap item 5. Unit images reduce repeats but do not fix per-function lookup; no XSH-305 prerequisite is asserted."
+      },
+      "ownership": "Measured during lane 89 work. The same binding path overlaps item 13; seek explicit ownership clearance before assigning a separate edit."
+    }
+  ]
+}
