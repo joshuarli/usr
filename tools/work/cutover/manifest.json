@@ -1,0 +1,69 @@
+{
+  "catalog": {
+    "repo": "fixture/usr",
+    "revision": "1111111111111111111111111111111111111111",
+    "sha256": "e2a2a63576d8b03645be054121fb0c5854f7c55734570cc0f90dd79a7992a81e"
+  },
+  "review": {
+    "path": "decisions/cutover.md",
+    "repo": "fixture/usr",
+    "revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "rollback": {
+    "restore": {
+      "path": "TODO.md",
+      "repo": "fixture/usr",
+      "revision": "9999999999999999999999999999999999999999",
+      "sha256": "b78cf4044deafc8c14f612771a2478ff30a4bebc2742ccb8eed4c6b8b3f4760e"
+    },
+    "trigger": "post-cutover-verification-failed"
+  },
+  "scan_sha256": "62355b0f1d66624fca59edb81e2763cba6d0d0af216568f9c3ec02cbeda1f01a",
+  "source": {
+    "path": "TODO.md",
+    "repo": "fixture/usr",
+    "revision": "9999999999999999999999999999999999999999",
+    "sha256": "b78cf4044deafc8c14f612771a2478ff30a4bebc2742ccb8eed4c6b8b3f4760e"
+  },
+  "tickets": [
+    {
+      "ownership": {
+        "holder": "fixture-lane",
+        "kind": "reservation"
+      },
+      "readiness": {
+        "reasons": [
+          {
+            "code": "ticket-closed",
+            "ref": {
+              "id": "WRK-6",
+              "repo": "fixture/usr"
+            }
+          }
+        ],
+        "status": "not-eligible"
+      },
+      "ref": {
+        "id": "WRK-6",
+        "repo": "fixture/usr"
+      },
+      "resolution": "accepted",
+      "state": "closed"
+    },
+    {
+      "ownership": null,
+      "readiness": {
+        "reasons": [],
+        "status": "ready"
+      },
+      "ref": {
+        "id": "WRK-7",
+        "repo": "fixture/usr"
+      },
+      "resolution": null,
+      "state": "open"
+    }
+  ],
+  "version": 1,
+  "writer": "fixture-writer"
+}

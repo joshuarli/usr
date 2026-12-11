@@ -1,0 +1,83 @@
+{
+  "authority": "none",
+  "cohort": "prepared-program shadow",
+  "history": [
+    {
+      "acceptance": "pending-explicit-proof",
+      "id": "XSH-229",
+      "legacy": "absent"
+    },
+    {
+      "acceptance": "pending-explicit-proof",
+      "id": "XSH-246",
+      "legacy": "absent"
+    },
+    {
+      "acceptance": "pending-explicit-proof",
+      "id": "XSH-308",
+      "legacy": "absent"
+    }
+  ],
+  "legacy_next": 347,
+  "observed": [
+    {
+      "durable_ownership": "pending",
+      "id": "XSH-233",
+      "priority": "P2",
+      "ready": true,
+      "reservation_note": null,
+      "state": "open",
+      "title": "Dynamic module loads prepare functions the caller never calls"
+    },
+    {
+      "durable_ownership": "pending",
+      "id": "XSH-305",
+      "priority": "P2",
+      "ready": true,
+      "reservation_note": "preserve lane-89",
+      "state": "open",
+      "title": "A warm module hit holds private copies of imported schemes and contracts per plugin"
+    },
+    {
+      "durable_ownership": "pending",
+      "id": "XSH-310",
+      "priority": "P4",
+      "ready": true,
+      "reservation_note": null,
+      "state": "open",
+      "title": "A refused module hit is profiled as an accepted lower phase, and an entry hit parses the entry"
+    },
+    {
+      "durable_ownership": "pending",
+      "id": "XSH-311",
+      "priority": "P4",
+      "ready": true,
+      "reservation_note": null,
+      "state": "open",
+      "title": "A `selected-cli` run prepares twice and its cache receipt reports only the second"
+    },
+    {
+      "durable_ownership": "pending",
+      "id": "XSH-319",
+      "priority": "P3",
+      "ready": true,
+      "reservation_note": "preserve lane-89",
+      "state": "open",
+      "title": "Binding a warm module's interface spends as much outside contract derivation as inside it"
+    }
+  ],
+  "oracle": {
+    "blob": "924eadb647283ea46c63367bc8cab34193f7d630",
+    "commit": "a6bdc845be005e90c9de42f03e9d1b9e7a24d958",
+    "repo": "joshuarli/usr"
+  },
+  "result": "inventory-only",
+  "shadow_commit": "250509a03c952c6541e16e5031810f09ae3b7ec8",
+  "source": {
+    "git_blob": "6cfdf2848c7cf59215a3343476df2b93b2b55145",
+    "path": "TODO.md",
+    "repo": "laputa-systems/xsh",
+    "revision": "d7ee46416dc84bce085a37267eac46df105b5d0a",
+    "sha256": "3e4d0ca737d4f11c6d8f93fb53f32feb28a49187a368c39e3a5f86c981c4a0f2"
+  }
+}

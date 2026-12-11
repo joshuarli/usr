@@ -1,0 +1,55 @@
+{
+  "checked_receipts": [
+    {
+      "gate": "linux-fixture",
+      "id": "exact",
+      "input_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "evidence",
+      "reference": "sha256:48cf970a7b5b4c30e6914dc4305dc93f8418cfec732fbcdf146dfe0f11126a1a",
+      "result": "pass",
+      "scope": [
+        "tools/work"
+      ],
+      "source_revision": "2222222222222222222222222222222222222222",
+      "target": "linux-x86-64",
+      "ticket": {
+        "id": "WRK-6",
+        "repo": "fixture/usr"
+      },
+      "tool": "fixture-check@1",
+      "version": 1
+    }
+  ],
+  "source": {
+    "path": "TODO.md",
+    "repo": "fixture/usr",
+    "revision": "9999999999999999999999999999999999999999",
+    "sha256": "b78cf4044deafc8c14f612771a2478ff30a4bebc2742ccb8eed4c6b8b3f4760e"
+  },
+  "tickets": [
+    {
+      "ownership": {
+        "holder": "fixture-lane",
+        "kind": "owner"
+      },
+      "priority": "P2",
+      "ready": true,
+      "ref": {
+        "id": "WRK-6",
+        "repo": "fixture/usr"
+      },
+      "title": "Inspect an exact historical receipt"
+    },
+    {
+      "ownership": null,
+      "priority": "P2",
+      "ready": false,
+      "ref": {
+        "id": "WRK-7",
+        "repo": "fixture/usr"
+      },
+      "title": "Use the accepted prerequisite"
+    }
+  ],
+  "version": 1
+}
