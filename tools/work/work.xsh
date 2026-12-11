@@ -4,6 +4,8 @@ error WorkError = Usage | Invalid | Unavailable | Cycle
 
 type Ref = {repo: Str, id: Str}
 
+type SourcePin = {repo: Str, revision: Str}
+
 type Project = {kind: Str, version: Int, repo: Str, revision: Str, capabilities: List[Str]}
 
 type Campaign = {
@@ -25,9 +27,9 @@ type Ticket = {
   kind: Str,
   version: Int,
   ref: Ref,
-  campaign: Str,
+  campaign: Str?,
   title: Str,
-  priority: Str,
+  priority: Str?,
   state: Str,
   resolution: Str?,
   scope: List[Str],
@@ -75,9 +77,9 @@ type Readiness = {status: Str, reasons: List[Reason]}
 
 type Row = {
   ref: Ref,
-  campaign: Str,
+  campaign: Str?,
   title: Str,
-  priority: Str,
+  priority: Str?,
   state: Str,
   scope: List[Str],
   gate_ids: List[Str],
@@ -93,6 +95,7 @@ type Prerequisite = {ref: Ref, ticket: Row?, accepted: Bool?}
 
 const USAGE = """
   usage: WORK_XSH=/absolute/verified/xsh tools/work/work (validate|snapshot|ready) DIR [DEP-DIR...]
+         WORK_XSH=/absolute/verified/xsh tools/work/work snapshot-v2 [--source REPO REVISION] DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work show ID DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work propose-accept REQUEST DIR [DEP-DIR...]
   """
@@ -225,10 +228,10 @@ proc gate_record(raw: Any) -> Result[Gate, Error] {
 
 proc ticket_record(raw: Any, project: Project) -> Result[Ticket, Error] {
   let ticket = raw.require_exact(Ticket)?
-  if ticket.ref.repo != project.repo or ! is_ticket(ticket.ref.id) or ! is_name(ticket.campaign) or ! is_text(
+  if ticket.ref.repo != project.repo or ! is_ticket(ticket.ref.id) or ! is_name(ticket.campaign ?? "") or ! is_text(
     ticket.title,
   )
-    or ticket.priority not in ["P1", "P2", "P3", "P4"] or ! safe_scope(ticket.scope) or ! names(ticket.gate_ids)
+    or (ticket.priority ?? "") not in ["P1", "P2", "P3", "P4"] or ! safe_scope(ticket.scope) or ! names(ticket.gate_ids)
     or ! names(ticket.capabilities) or ! valid_refs(ticket.depends_on) {
     return Err(WorkError.Invalid("invalid ticket identity, priority, scope, requirements or references"))
   }
@@ -260,10 +263,22 @@ proc evidence_record(raw: Any, project: Project) -> Result[Evidence, Error] {
   Ok(receipt)
 }
 
-proc add_record(root: FsRoot, location: RelPath, records: Records, capture: Str?) -> Result[Records, Error] {
+proc add_record(
+  root: FsRoot,
+  location: RelPath,
+  records: Records,
+  capture: Str?,
+  compact: Bool,
+) -> Result[Records, Error] {
   let contents = read_bytes(root, location)?
-  let raw = decode_record(contents)?
-  let kind = raw.require(Map[Any])?.get("kind")?.require(Str)?
+  let raw = if compact { json.decode(contents as Str)? } else { decode_record(contents)? }
+  let fields = raw.require(Map[Any])?
+  let kind = fields.get("kind")?.require(Str)?
+  let version = fields.get("version")?.require(Int)?
+  if version != 1 and ! (compact and version == 2 and kind == "ticket") {
+    return Err(WorkError.Invalid(f"unsupported record version {version}"))
+  }
+
   var campaigns = records.campaigns
   var gates = records.gates
   var tickets = records.tickets
@@ -281,7 +296,30 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, capture: Str?
       gates = gates.set(gate.id, gate)
     }
     "ticket" => {
-      let ticket = ticket_record(raw, records.project)?
+      let ticket = if version == 2 {
+        let draft = compact_record(fields, records.project.repo, extended: true)?
+        if draft.resolution == "accepted" {
+          return Err(WorkError.Invalid("compact accepted tickets require an independently locked claim"))
+        }
+
+        Ticket(
+          kind: draft.kind,
+          version: draft.version,
+          ref: draft.ref,
+          campaign: draft.campaign,
+          title: draft.title,
+          priority: draft.priority,
+          state: draft.state,
+          resolution: draft.resolution,
+          scope: draft.scope ?? [],
+          gate_ids: draft.gate_ids,
+          depends_on: draft.depends_on,
+          capabilities: draft.capabilities,
+          acceptance: null,
+        )
+      } else {
+        ticket_record(raw, records.project)?
+      }
       return Err(WorkError.Invalid(f"duplicate ticket {ticket.ref.id}")) when ticket.ref.id in tickets
       tickets = tickets.set(ticket.ref.id, ticket)
       if ticket.ref.id == capture {
@@ -300,15 +338,27 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, capture: Str?
   Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:, captured:))
 }
 
-proc load(directory: Path, capture: Str?) -> Result[Records, Error] {
+proc load(directory: Path, capture: Str?, compact: Bool, source: SourcePin?) -> Result[Records, Error] {
   let root = fs.open_root(directory)?
   let listed = root.children(p".", max_entries: 1024)?
   if ! listed.enumeration_succeeded or listed.state != "complete" {
     return Err(WorkError.Unavailable(f"cannot list complete project ({listed.state})"))
   }
 
-  let raw = decode_record(read_bytes(root, p"project.json")?)?
-  let project = raw.require_exact(Project)?
+  let project = if let supplied = source {
+    if root.stat(p"project.json", follow_symlinks: false) is Err(is NotFound) {
+      Project(kind: "project", version: 1, ...supplied, capabilities: [])
+    } else {
+      let declared = decode_record(read_bytes(root, p"project.json")?)?.require_exact(Project)?
+      if declared.repo != supplied.repo or declared.revision != supplied.revision {
+        return Err(WorkError.Invalid("source pin disagrees with project declaration"))
+      }
+
+      declared
+    }
+  } else {
+    decode_record(read_bytes(root, p"project.json")?)?.require_exact(Project)?
+  }
   if project.kind != "project" or ! is_repo(project.repo) or ! is_revision(project.revision) or ! names(
     project.capabilities,
   ) {
@@ -319,7 +369,7 @@ proc load(directory: Path, capture: Str?) -> Result[Records, Error] {
   for location in listed.children {
     continue when location.name() == "project.json"
     if ! location.name().ends_with(".json") { return Err(WorkError.Invalid(f"unexpected record entry {location}")) }
-    records = add_record(root, location, records, capture) ?? {
+    records = add_record(root, location, records, capture, compact) ?? {
       return Err(WorkError.Invalid(f"{location}: {.message}"))
     }
   }
@@ -327,7 +377,7 @@ proc load(directory: Path, capture: Str?) -> Result[Records, Error] {
   return Err(WorkError.Invalid("project has no tickets")) when records.tickets.is_empty()
   for campaign in records.campaigns.values() {
     for ref in campaign.required_tickets {
-      let owner = if let Ok(ticket) = records.tickets.get(ref.id) { ticket.campaign } else { "" }
+      let owner = if let Ok(ticket) = records.tickets.get(ref.id) { ticket.campaign ?? "" } else { "" }
       if ref.repo.lower() != project.repo.lower() or owner != campaign.id {
         return Err(
           WorkError.Invalid(f"campaign {campaign.id} requires missing or unrelated ticket {reference_key(ref)}"),
@@ -380,16 +430,18 @@ pure gate_evidence(ticket: Ticket, claim: Acceptance, gate: Gate, evidence: List
 
 pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> Result[Evaluation, Error] {
   let records = catalogs.get(ticket.ref.repo.lower())?
-  let campaign = records.campaigns.get(ticket.campaign)
+  let untriaged = ticket.state == "open" and ticket.scope.is_empty()
   var issues: List[Reason] = []
   var eligibility: List[Reason] = []
-  if let Ok(current) = campaign {
-    if ! within_scope(ticket.scope, current.scope) { issues += [reason("campaign-scope", ticket.ref)] }
-    if ticket.state == "open" and current.disposition != "active" {
-      eligibility += [reason("campaign-" + current.disposition, ticket.ref)]
+  if let id = ticket.campaign {
+    if let Ok(current) = records.campaigns.get(id) {
+      if ! within_scope(ticket.scope, current.scope) { issues += [reason("campaign-scope", ticket.ref)] }
+      if ticket.state == "open" and current.disposition != "active" {
+        eligibility += [reason("campaign-" + current.disposition, ticket.ref)]
+      }
+    } else {
+      issues += [reason("campaign-missing", ticket.ref)]
     }
-  } else {
-    issues += [reason("campaign-missing", ticket.ref)]
   }
 
   for dep in ticket.depends_on {
@@ -435,7 +487,15 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
   }
 
   if ticket.state == "closed" { eligibility += [reason("ticket-closed", ticket.ref)] }
-  let status = if ! issues.is_empty() { "blocked" } else if ! eligibility.is_empty() { "not-eligible" } else { "ready" }
+  let status = if untriaged {
+    "not-eligible"
+  } else if ! issues.is_empty() {
+    "blocked"
+  } else if ! eligibility.is_empty() {
+    "not-eligible"
+  } else {
+    "ready"
+  }
   var reasons: List[Reason] = []
   for item in issues + eligibility {
     if item not in reasons { reasons += [item] }
@@ -450,7 +510,7 @@ pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> 
     scope: ticket.scope,
     gate_ids: ticket.gate_ids,
     depends_on: ticket.depends_on,
-    readiness: Readiness(status, reasons),
+    readiness: Readiness(status, if untriaged { [reason("untriaged", ticket.ref)] } else { reasons }),
   )
   Ok(Evaluation(row, ticket.resolution == "accepted" and issues.is_empty()))
 }
@@ -505,7 +565,7 @@ proc show(records: Records, ticket_id: Str, done: Map[Evaluation]) {
     repo: records.project.repo,
     revision: records.project.revision,
     ticket: evaluation.row,
-    campaign: if let Ok(found) = records.campaigns.get(ticket.campaign) { found } else { null },
+    campaign: if let Ok(found) = records.campaigns.get(ticket.campaign ?? "") { found } else { null },
     capabilities: ticket.capabilities,
     gates: [if let Ok(found) = records.gates.get(id) { found } else { null } for id in ticket.gate_ids],
     prerequisites: prerequisites,
@@ -544,6 +604,7 @@ pure acceptance_plan(
 ) -> Result[AcceptPlan, Error] {
   return Err(WorkError.Invalid("request does not identify the primary repository")) when request.ref.repo != records.project.repo
   let ticket = records.tickets.get(request.ref.id)?
+  return Err(WorkError.Invalid("compact tickets are query-only")) when ticket.version != 1
   let source = if let found = records.captured {
     found
   } else {
@@ -589,9 +650,108 @@ type DraftTicket = {
   scope: List[Str]?,
   resolution: Str?,
   proof: Evidence?,
+  campaign: Str?,
+  priority: Str?,
+  gate_ids: List[Str],
+  depends_on: List[Ref],
+  capabilities: List[Str],
 }
 
 type DraftInput = {ticket: DraftTicket, sha256: Str}
+
+proc compact_record(fields: Map[Any], repo: Str, extended: Bool) -> Result[DraftTicket, Error] {
+  let base = ["kind", "version", "ref", "title", "state", "scope", "resolution", "proof"]
+  let keys = if extended {
+    [@base, "campaign", "priority", "gate_ids", "depends_on", "capabilities"]
+  } else {
+    base
+  }
+  if ! [key for key in fields.keys() if key not in keys].is_empty() {
+    return Err(WorkError.Invalid("unexpected compact ticket field"))
+  }
+
+  let ticket = DraftTicket(
+    kind: fields.get("kind")?.require()?,
+    version: fields.get("version")?.require()?,
+    ref: fields.get("ref")?.require_exact()?,
+    title: fields.get("title")?.require()?,
+    state: fields.get("state")?.require()?,
+    scope: if let Ok(value) = fields.get("scope") {
+      value.require(List[Str])?
+    } else {
+      null
+    },
+    resolution: if let Ok(value) = fields.get("resolution") {
+      value.require(Str)?
+    } else {
+      null
+    },
+    proof: if let Ok(value) = fields.get("proof") {
+      value.require_exact(Evidence)?
+    } else {
+      null
+    },
+    campaign: if let Ok(value) = fields.get("campaign") {
+      value.require(Str)?
+    } else {
+      null
+    },
+    priority: if let Ok(value) = fields.get("priority") {
+      value.require(Str)?
+    } else {
+      null
+    },
+    gate_ids: if let Ok(value) = fields.get("gate_ids") {
+      value.require()?
+    } else {
+      []
+    },
+    depends_on: if let Ok(value) = fields.get("depends_on") {
+      value.require_exact()?
+    } else {
+      []
+    },
+    capabilities: if let Ok(value) = fields.get("capabilities") {
+      value.require()?
+    } else {
+      []
+    },
+  )
+  if ticket.kind != "ticket" or ticket.version != 2 or ticket.ref.repo != repo or ! is_ticket(ticket.ref.id)
+    or ! is_text(ticket.title) or ! valid_refs(ticket.depends_on) or ! names(ticket.gate_ids) or ! names(
+      ticket.capabilities,
+    ) {
+    return Err(WorkError.Invalid("invalid compact ticket identity or requirements"))
+  }
+
+  if let campaign = ticket.campaign {
+    return Err(WorkError.Invalid("invalid compact campaign")) unless is_name(campaign)
+  }
+
+  if let priority = ticket.priority {
+    return Err(WorkError.Invalid("invalid compact priority")) when priority not in ["P1", "P2", "P3", "P4"]
+  }
+
+  if let scope = ticket.scope {
+    return Err(WorkError.Invalid("invalid compact scope")) unless safe_scope(scope)
+  }
+
+  if (ticket.state == "open" and ticket.resolution == null and ticket.proof == null)
+    or (ticket.state == "closed" and ticket.resolution == "cancelled" and ticket.proof == null)
+    or (ticket.state == "closed" and ticket.resolution == "accepted" and ticket.scope != null and ticket.proof != null) {
+    return Ok(ticket)
+  }
+
+  Err(
+    WorkError.Invalid(
+      if extended {
+        "invalid compact ticket state or proof"
+      } else {
+        "invalid fixture ticket state or proof"
+      },
+    ),
+  )
+}
 
 proc draft_read(root: FsRoot, repo: Str) -> Result[Map[DraftInput], Error] {
   let listed = root.children(p"tickets", max_entries: 1024)?
@@ -601,33 +761,9 @@ proc draft_read(root: FsRoot, repo: Str) -> Result[Map[DraftInput], Error] {
     guard location.name().ends_with(".json") else { continue }
     let content = read_bytes(root, location)?
     let fields = json.decode(content as Str)?.require(Map[Any])?
-    let keys = ["kind", "version", "ref", "title", "state", "scope", "resolution", "proof"]
-    return Err(WorkError.Invalid(f"unexpected fixture ticket field: {location}")) when ! [key for key in fields.keys() if key not in keys].is_empty()
-    let ticket = DraftTicket(
-      kind: fields.get("kind")?.require()?,
-      version: fields.get("version")?.require()?,
-      ref: fields.get("ref")?.require_exact()?,
-      title: fields.get("title")?.require()?,
-      state: fields.get("state")?.require()?,
-      scope: if let Ok(value) = fields.get("scope") {
-        value.require(List[Str])?
-      } else {
-        null
-      },
-      resolution: if let Ok(value) = fields.get("resolution") {
-        value.require(Str)?
-      } else {
-        null
-      },
-      proof: if let Ok(value) = fields.get("proof") {
-        value.require_exact(Evidence)?
-      } else {
-        null
-      },
-    )
+    let ticket = compact_record(fields, repo, extended: false)?
     let id = ticket.ref.id
-    if ticket.kind != "ticket" or ticket.version != 2 or ticket.ref.repo != repo or ! is_ticket(id)
-      or ! is_text(ticket.title) or location.name() != f"{id}.json" or id in tickets {
+    if location.name() != f"{id}.json" or id in tickets {
       return Err(WorkError.Invalid(f"invalid or duplicate fixture ticket identity: {location}"))
     }
 
@@ -868,18 +1004,34 @@ proc main() {
   return draft_everyday() when command == "draft-everyday"
   let showing = command == "show"
   let proposing = command == "propose-accept"
-  let primary = if showing or proposing { 2 } else { 1 }
-  if command not in ["validate", "snapshot", "ready", "show", "propose-accept"] or args.len() <= primary
+  let compact = command == "snapshot-v2"
+  let supplied = compact and args.len() > 1 and args[1] == "--source"
+  let primary = if supplied { 4 } else if showing or proposing { 2 } else { 1 }
+  if command not in ["validate", "snapshot", "snapshot-v2", "ready", "show", "propose-accept"] or args.len() <= primary
     or (showing and ! is_ticket(args[1])) {
     return Err(WorkError.Usage(USAGE))
   }
 
   let request = if proposing { read_accept_request(fp"{args[1]}")? } else { null }
+  let source = if supplied { SourcePin(repo: args[2], revision: args[3]) } else { null }
   var catalogs: Map[Records] = {}
   var root = ""
   for argument in args[primary..args.len()] {
     let capture = if let selected = request { selected.ref.id } else { null }
-    let records = load(fp"{argument}", if root == "" { capture } else { null }) ?? {
+    let records = load(
+      fp"{argument}",
+      if root == "" {
+        capture
+      } else {
+        null
+      },
+      compact,
+      if root == "" {
+        source
+      } else {
+        null
+      },
+    ) ?? {
       return Err(WorkError.Invalid(f"{argument}: {.message}"))
     }
     let key = records.project.repo.lower()
@@ -901,8 +1053,9 @@ proc main() {
   if command == "ready" {
     let ready = [row for row in tickets if row.readiness.status == "ready"]
     print ${json.encode({repo: repo, revision: revision, tickets: ready})?}
-  } else if command == "snapshot" {
-    print ${json.encode(Snapshot(schema: "work-snapshot/1", repo:, revision:, tickets:))?}
+  } else if command == "snapshot" or compact {
+    let schema = if compact { "work-snapshot/2" } else { "work-snapshot/1" }
+    print ${json.encode(Snapshot(schema:, repo:, revision:, tickets:))?}
   }
 
   Ok()

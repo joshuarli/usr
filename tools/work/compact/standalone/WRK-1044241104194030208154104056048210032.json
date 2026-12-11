@@ -1,0 +1,10 @@
+{
+  "kind": "ticket",
+  "ref": {
+    "id": "WRK-1044241104194030208154104056048210032",
+    "repo": "fixture/usr"
+  },
+  "state": "open",
+  "title": "A title is enough",
+  "version": 2
+}
