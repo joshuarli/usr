@@ -641,6 +641,23 @@ proc tar_member(scratch: Path, file: Path, member: Str, index: Int) -> Bytes? {
   }
 }
 
+proc stage_uv_pair(file: Path, tree: Path, asset: Str) -> Bool {
+  let members = [f"{asset}/uv", f"{asset}/uvx"]
+  # The pair must be independent. Let the sequential path handle links and repeated names.
+  match archive.extract(file, tree, .Tar, compression: .Auto, members: [Path(member) for member in members],
+                        collision: .Refuse, links: .Refuse, special: .Refuse) {
+    Ok(_) => {}
+    Err(_) => { return false }
+  }
+  for member in members {
+    match fs.stat(fp"{tree}/{member}", follow_symlinks: false) {
+      Ok(stat) => { return false when stat.kind != "file" }
+      Err(_) => { return false }
+    }
+  }
+  true
+}
+
 proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let tool = "uv"
   let target = if site.platform == "darwin" { f"{arch_of(site)}-apple-darwin" } else { f"{arch_of(site)}-unknown-linux-musl" }
@@ -671,7 +688,8 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   sync_locked.fetching(site, f"Downloading {asset}.tar.gz ...")
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
-  let file = fp"{scratch.host_path()?}/archive"
+  let root = scratch.host_path()?
+  let file = fp"{root}/archive"
   match sync_fetch.download(url, UNLIMITED, file) {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, tool, "download failed")) }
@@ -684,11 +702,25 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   if expected.count_chars() != 64 or hash.sha256(file)?.hex() != expected {
     return Err(sync_locked.skip(site, tool, "checksum mismatch"))
   }
+  let tree = fp"{root}/members"
+  var pair_staged = stage_uv_pair(file, tree, asset)
+  if !pair_staged { let _ = tree.remove(missing_ok: true) }
   var claims: List[sync_ownership.Owned] = []
   var index = 0
   for command in commands {
     index += 1
-    let member = if let found = tar_member(scratch.host_path()?, file, f"{asset}/{command}", index) { found } else {
+    let name = f"{asset}/{command}"
+    var staged: Bytes? = null
+    if pair_staged {
+      match fp"{tree}/{name}".read_bytes() {
+        Ok(body) => { staged = body }
+        Err(_) => {
+          pair_staged = false
+          let _ = tree.remove(missing_ok: true)
+        }
+      }
+    }
+    let member = if let found = staged { found } else if let found = tar_member(root, file, name, index) { found } else {
       return Err(sync_locked.skip(site, tool, f"{asset}.tar.gz does not contain {command}"))
     }
     claims = claims + install_binary(site, command, member, record)?

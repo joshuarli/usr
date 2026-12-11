@@ -950,7 +950,9 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.assertIn("OSError: [Errno 8] Exec format error", self.detail(malformed))
 
     def test_uv_install_and_current_match_python(self):
-        self.uv()
+        asset = f"uv-{self.uv_target()}"
+        uvx = UV.replace(b"uv ", b"uvx ")
+        self.uv([entry(f"{asset}/uvx", uvx, 0o755), entry(f"{asset}/uv", UV, 0o755)])
 
         def steps(executor: str) -> list[Any]:
             fresh = self.run_tool(executor, "uv")
@@ -965,12 +967,56 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
 
         fresh, repeat, reinstalled, restored, refreshed = self.parity(steps)
         self.assertEqual([item["report"][0]["state"] for item in (fresh, repeat, reinstalled, restored, refreshed)], ["applied"] * 5)
+        self.assertEqual([line for line in fresh["stdout"] if line.startswith("✓ Installed ")],
+                         [f"✓ Installed {self.home('.local/bin', name)}" for name in ("uv", "uvx")])
+        for name, body in (("uv", UV), ("uvx", uvx)):
+            self.assertEqual(fresh["tree"][f".local/bin/{name}"], ("file", 0o711, digest(body)))
+            self.assertEqual(fresh["tree"][f".local/state/dl/{name}"][2], digest(b'"abc123"\n'))
         self.assertEqual(restored["stdout"][0], f"↓ Downloading uv-{self.uv_target()}.tar.gz ...")
         self.assertEqual(refreshed["stdout"][0], f"↓ Downloading uv-{self.uv_target()}.tar.gz ...")
         self.assertEqual(repeat["stdout"], ["· uv is current (0.9.0)"])
         self.assertEqual(reinstalled["stdout"][0], f"↓ Downloading uv-{self.uv_target()}.tar.gz ...")
         self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"abc123"\n')
         self.assertEqual(self.home(".local/bin/uv").stat().st_mode & 0o777, 0o711)
+
+    def test_uv_partial_install_with_unusable_second_member(self):
+        asset = f"uv-{self.uv_target()}"
+        first = entry(f"{asset}/uv", UV, 0o755)
+        cases = {
+            "missing": [],
+            "link to the first member": [entry(f"{asset}/uvx", kind="symlink", link="uv")],
+        }
+        if os.geteuid() != 0:
+            cases["unreadable"] = [entry(f"{asset}/uvx", UV, 0)]
+        for case, extra in cases.items():
+            with self.subTest(case=case):
+                self.reset_home()
+                self.uv([first, *extra])
+                outcome = self.run_tool("xsh", "uv", 1)
+                self.assertIn("does not contain uvx", self.detail(outcome))
+                self.assertEqual(outcome["stdout"][-1], f"✓ Installed {self.home('.local/bin/uv')}")
+                self.assertEqual(self.home(".local/bin/uv").read_bytes(), UV)
+                self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"abc123"\n')
+                self.assertNotIn(".local/bin/uvx", outcome["tree"])
+                self.assertNotIn(".local/state/dl/uvx", outcome["tree"])
+
+    def test_uv_repeated_member_keeps_the_last_match(self):
+        asset = f"uv-{self.uv_target()}"
+        self.uv([entry(f"{asset}/uv", b"earlier", 0o755), entry(f"{asset}/uvx", UV, 0o755),
+                 entry(f"{asset}/uv", UV, 0o755)])
+        self.single("uv", 0)
+        self.assertEqual(self.home(".local/bin/uv").read_bytes(), UV)
+
+    def test_uv_refuses_a_bad_gzip_trailer_despite_matching_release_digest(self):
+        asset = f"uv-{self.uv_target()}"
+        archive = bytearray(tar_bytes([entry(f"{asset}/uv", UV, 0o755), entry(f"{asset}/uvx", UV, 0o755)], "w:gz"))
+        archive[-8] ^= 1
+        corrupt = bytes(archive)
+        self.uv(served=corrupt, sums=f"{digest(corrupt)}  {asset}.tar.gz\n")
+        outcome = self.run_tool("xsh", "uv", 1)
+        self.assertIn("does not contain uv", self.detail(outcome))
+        self.assertNotIn(".local/bin/uv", outcome["tree"])
+        self.assertNotIn(".local/state/dl/uv", outcome["tree"])
 
     def test_uv_unchecked_and_download_refusals_match_python(self):
         feed = "https://github.com/astral-sh/uv/releases.atom"
