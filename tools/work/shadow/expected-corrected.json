@@ -1,0 +1,168 @@
+{
+  "candidate": {
+    "fleet": {
+      "blocked": 0,
+      "errors": [],
+      "packets": 5,
+      "ready": 5,
+      "status": "complete"
+    },
+    "matches_legacy_readiness": true,
+    "tickets": [
+      {
+        "depends_on": [],
+        "gate_ids": [
+          "d5-module-load-error-contract"
+        ],
+        "id": "XSH-233",
+        "readiness": {
+          "reasons": [],
+          "status": "ready"
+        },
+        "scope": [
+          "src/runtime/eval/lowered_run.rs"
+        ],
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "gate_ids": [
+          "unit-images-operational-oracles"
+        ],
+        "id": "XSH-305",
+        "readiness": {
+          "reasons": [],
+          "status": "ready"
+        },
+        "scope": [
+          "src/runtime/eval/indexed/full/program_image/module_tail.rs",
+          "src/runtime/eval/lowered_run.rs"
+        ],
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "gate_ids": [
+          "prepared-phase-attribution"
+        ],
+        "id": "XSH-310",
+        "readiness": {
+          "reasons": [],
+          "status": "ready"
+        },
+        "scope": [
+          "src/runtime/eval/lowered_run.rs",
+          "src/runtime/eval/prepared_image.rs",
+          "src/runtime/profile.rs"
+        ],
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "gate_ids": [
+          "selected-cli-preparation-receipt-order"
+        ],
+        "id": "XSH-311",
+        "readiness": {
+          "reasons": [],
+          "status": "ready"
+        },
+        "scope": [
+          "src/prepared_cache/receipt.rs",
+          "src/runner.rs"
+        ],
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "gate_ids": [
+          "warm-interface-binding-scaling"
+        ],
+        "id": "XSH-319",
+        "readiness": {
+          "reasons": [],
+          "status": "ready"
+        },
+        "scope": [
+          "src/runtime/eval/lowered_run.rs"
+        ],
+        "state": "open"
+      }
+    ]
+  },
+  "controls": {
+    "counter_gap": "legacy-inferred-closed-typed-dependency-missing",
+    "stale_manifest": "incomplete-no-packets"
+  },
+  "cutover_requires": [
+    "durable-ownership",
+    "explicit-acceptance-evidence",
+    "approved-revision-and-single-writer-handoff"
+  ],
+  "legacy": {
+    "absent_from_todo": [
+      "XSH-229",
+      "XSH-246",
+      "XSH-308"
+    ],
+    "next": 346,
+    "open": 76,
+    "ready": 76,
+    "tickets": [
+      {
+        "depends_on": [],
+        "id": "XSH-233",
+        "ready": true,
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "id": "XSH-305",
+        "ready": true,
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "id": "XSH-310",
+        "ready": true,
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "id": "XSH-311",
+        "ready": true,
+        "state": "open"
+      },
+      {
+        "depends_on": [],
+        "id": "XSH-319",
+        "ready": true,
+        "state": "open"
+      }
+    ]
+  },
+  "migration_gate": "hold-cutover",
+  "replay": "passed",
+  "review": {
+    "dependency_disposition": "omit-proposed-ticket-edges",
+    "method_sequence": {
+      "method": "lane-89-unit-images",
+      "reference": "XSH-308",
+      "ticket": "XSH-305"
+    },
+    "ownership_reservation": {
+      "lane": 89,
+      "scope": "unit images and overlapping binding paths",
+      "tickets": [
+        "XSH-305",
+        "XSH-319"
+      ]
+    },
+    "packet_use": "query-only",
+    "required_behavior": {
+      "gate": "d5-module-load-error-contract",
+      "ticket": "XSH-233"
+    },
+    "stuff_commit": "a768ade8666fd62e9aa447cfe378f0de7cdf4b2e"
+  }
+}

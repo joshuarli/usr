@@ -33,4 +33,20 @@ else
       stale_manifest:"incomplete-no-packets"
     }
   }
+end |
+if $name == "proposed" then .
+elif $name == "corrected" then
+  .migration_gate = "hold-cutover" |
+  .review = ($case.review + {stuff_commit:$review_commit}) |
+  .cutover_requires = ["durable-ownership", "explicit-acceptance-evidence", "approved-revision-and-single-writer-handoff"] |
+  .candidate.tickets |= map(
+    .depends_on = .proposed_depends_on | del(.proposed_depends_on, .proposal_source)
+  ) |
+  .candidate.matches_legacy_readiness = (
+    .candidate.tickets as $candidate |
+    all(.legacy.tickets[]; . as $legacy_ticket |
+      any($candidate[]; .id == $legacy_ticket.id and
+          (.readiness.status == "ready") == $legacy_ticket.ready and .readiness.reasons == []))
+  )
+else error("unknown replay arm")
 end

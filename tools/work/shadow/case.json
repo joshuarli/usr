@@ -13,6 +13,13 @@
       "criteria": "Fix campaign baseline, immediate predecessor, candidate and application inputs. Preserve exact oracles and diagnostics. Cover fresh-source, empty miss, verified hit and edited input, 40-module short closure, 64-plugin dynamic closure, transition journey, 16-task DAG, occupied miss and launcher verification. Record executable digests, revisions, profiles, cache outcomes, absolute wall and CPU distribution, uncertainty, bytes, RSS scope, and host readiness by target. Native macOS arm64 and Linux musl qualify separately. No shipping qualification is established by this shadow."
     }
   },
+  "review": {
+    "dependency_disposition": "omit-proposed-ticket-edges",
+    "packet_use": "query-only",
+    "required_behavior": {"ticket": "XSH-233", "gate": "d5-module-load-error-contract"},
+    "method_sequence": {"ticket": "XSH-305", "reference": "XSH-308", "method": "lane-89-unit-images"},
+    "ownership_reservation": {"lane": 89, "scope": "unit images and overlapping binding paths", "tickets": ["XSH-305", "XSH-319"]}
+  },
   "tickets": [
     {
       "id": "XSH-233",

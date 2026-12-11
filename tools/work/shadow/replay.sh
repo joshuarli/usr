@@ -18,7 +18,9 @@ sources=$here/sources.json
 mapping=$here/case.json
 mkdir "$3"
 out=$(CDPATH='' cd -- "$3" && pwd)
-mkdir "$out/backlog" "$out/empty" "$out/records"
+mkdir "$out/backlog" "$out/empty" "$out/proposed" "$out/corrected"
+records=$out/proposed/records
+mkdir "$records"
 cp "$1" "$out/backlog/TODO.md"
 expected=$(jq -r '.xsh.blobs["TODO.md"]' "$sources")
 test "$(git hash-object --no-filters "$out/backlog/TODO.md")" = "$expected"
@@ -40,6 +42,9 @@ export_blobs() {
 }
 export_blobs usr "$usr"
 export_blobs stuff "$2"
+review_commit=$(jq -r '.stuff.review_commit' "$sources")
+review_blob=$(jq -r '.stuff.review_blob' "$sources")
+test "$(git -C "$2" rev-parse "$review_commit:docs/work-tracking.md")" = "$review_blob"
 lock=$out/usr/bootstrap/xsh-runtime.lock
 size=$(awk '$1 == "x86_64-unknown-linux-musl" {print $3}' "$lock")
 digest=$(awk '$1 == "x86_64-unknown-linux-musl" {print $4}' "$lock")
@@ -66,16 +71,16 @@ for id in $(jq -r '.xsh.historical_implementation_commits | keys[]' "$sources");
     printf '%s\n' "$id"
 done > "$out/absent.txt"
 
-jq -S '.xsh | {kind:"project",version:1,repo,revision:.commit,capabilities:[]}' "$sources" > "$out/records/project.json"
+jq -S '.xsh | {kind:"project",version:1,repo,revision:.commit,capabilities:[]}' "$sources" > "$records/project.json"
 repo=$(jq -r '.xsh.repo' "$sources")
 jq -S --arg repo "$repo" '{
     kind:"campaign",version:1,id:.campaign.id,objective:.campaign.objective,disposition:.campaign.disposition,
     scope:([.tickets[].scope[]] | unique),required_tickets:[.tickets[].id | {repo:$repo,id:.}],
     gate_ids:[.campaign.gate.id]
-}' "$mapping" > "$out/records/campaign.json"
+}' "$mapping" > "$records/campaign.json"
 jq -S '.campaign.gate as $gate | {
     kind:"gate",version:1,id:$gate.id,scope:([.tickets[].scope[]] | unique),targets:$gate.targets,tool:$gate.tool
-}' "$mapping" > "$out/records/shipping-gate.json"
+}' "$mapping" > "$records/shipping-gate.json"
 
 for id in $(jq -r '.tickets[].id' "$mapping"); do
     legacy show "$id" | jq -S 'del(.repository_root)' > "$out/legacy-$id.json"
@@ -88,24 +93,54 @@ for id in $(jq -r '.tickets[].id' "$mapping"); do
               title:$old.title,priority:$old.priority,state:"open",scope,gate_ids:[.gate.id],
               depends_on:[{repo:$repo,id:.proposed_dependency.id}],capabilities:[],resolution:null,acceptance:null}
         end
-    ' "$mapping" > "$out/records/ticket-$id.json"
+    ' "$mapping" > "$records/ticket-$id.json"
     jq -S --arg id "$id" '.tickets[] | select(.id == $id) | {
         kind:"gate",version:1,id:.gate.id,scope,targets:["x86_64-unknown-linux-musl"],tool:.gate.tool
-    }' "$mapping" > "$out/records/gate-$id.json"
+    }' "$mapping" > "$records/gate-$id.json"
 done
 
-sh "$work" validate "$out/records"
-sh "$work" snapshot "$out/records" > "$out/snapshot.json"
-sh "$work" ready "$out/records" > "$out/ready.json"
-jq -e '.tickets == []' "$out/ready.json" > /dev/null
+# Apply the reviewed omission only to the corrected copy of the same records.
+jq -e '.review.dependency_disposition == "omit-proposed-ticket-edges" and
+    .review.packet_use == "query-only" and
+    all(.tickets[]; .proposed_dependency.source_declares_hard_prerequisite == false)' "$mapping" > /dev/null
+cp -R "$records" "$out/corrected/records"
 for id in $(jq -r '.tickets[].id' "$mapping"); do
-    sh "$work" show "$id" "$out/records" > "$out/show-$id.json"
-    jq -e '.accepted == false and .acceptance == null and .evidence == [] and
-           all(.prerequisites[]; .ticket == null and .accepted == null)' "$out/show-$id.json" > /dev/null
+    jq -S '.depends_on = []' "$records/ticket-$id.json" > "$out/corrected/records/ticket-$id.json"
 done
-jq -S '{projects:[{repo,revision,file:"snapshot.json"}]}' "$out/records/project.json" > "$out/manifest.json"
-"$WORK_XSH" "$projector" "$out/manifest.json" > "$out/projection.json"
-jq -e --slurpfile snapshot "$out/snapshot.json" '.blocked == $snapshot[0].tickets' "$out/projection.json" > /dev/null
+
+replay_arm() {
+    arm=$1
+    sh "$work" validate "$arm/records"
+    sh "$work" snapshot "$arm/records" > "$arm/snapshot.json"
+    sh "$work" ready "$arm/records" > "$arm/ready.json"
+    for id in $(jq -r '.tickets[].id' "$mapping"); do
+        sh "$work" show "$id" "$arm/records" > "$arm/show-$id.json"
+        jq -e '.accepted == false and .resolution == null and .acceptance == null and .evidence == [] and
+            all(.prerequisites[]; .ticket == null and .accepted == null)' "$arm/show-$id.json" > /dev/null
+    done
+    jq -S '{projects:[{repo,revision,file:"snapshot.json"}]}' "$arm/records/project.json" > "$arm/manifest.json"
+    "$WORK_XSH" "$projector" "$arm/manifest.json" > "$arm/projection.json"
+    jq -e --slurpfile snapshot "$arm/snapshot.json" --slurpfile ready "$arm/ready.json" '
+        $snapshot[0] as $source |
+        .ready == $ready[0].tickets and
+        .ready == [$source.tickets[] | select(.readiness.status == "ready")] and
+        .blocked == [$source.tickets[] | select(.readiness.status != "ready")] and
+        .packets == [.ready[] | {revision:$source.revision,ticket:.}]
+    ' "$arm/projection.json" > /dev/null
+
+    jq '.projects[0].revision = ("0" * 40)' "$arm/manifest.json" > "$arm/stale-manifest.json"
+    status=0
+    "$WORK_XSH" "$projector" "$arm/stale-manifest.json" > "$arm/stale-projection.json" || status=$?
+    test "$status" -eq 1
+    jq -e '.status == "incomplete" and .packets == [] and .errors[0].code == "stale_snapshot"' "$arm/stale-projection.json" > /dev/null
+}
+
+replay_arm "$out/proposed"
+replay_arm "$out/corrected"
+jq -e --slurpfile proposed "$out/proposed/snapshot.json" '
+    del(.tickets[].depends_on, .tickets[].readiness) ==
+    ($proposed[0] | del(.tickets[].depends_on, .tickets[].readiness))
+' "$out/corrected/snapshot.json" > /dev/null
 
 # Exercise the legacy counter inference only in a second disposable TODO.
 mkdir "$out/counter-gap"
@@ -120,16 +155,17 @@ legacy ready > "$out/counter-gap/ready.json"
 jq -e '.roots[0].blocked_by[0] | .ref == "XSH-229" and .status == "closed"' "$out/counter-gap/tree.json" > /dev/null
 jq -e 'any(.tickets[]; .id == "XSH-233")' "$out/counter-gap/ready.json" > /dev/null
 jq -e --arg repo "$repo" '.ticket.readiness.reasons ==
-    [{code:"dependency-missing",ref:{id:"XSH-229",repo:$repo}}]' "$out/show-XSH-233.json" > /dev/null
+    [{code:"dependency-missing",ref:{id:"XSH-229",repo:$repo}}]' "$out/proposed/show-XSH-233.json" > /dev/null
 
-jq '.projects[0].revision = ("0" * 40)' "$out/manifest.json" > "$out/stale-manifest.json"
-status=0
-"$WORK_XSH" "$projector" "$out/stale-manifest.json" > "$out/stale-projection.json" || status=$?
-test "$status" -eq 1
-jq -e '.status == "incomplete" and .packets == [] and .errors[0].code == "stale_snapshot"' "$out/stale-projection.json" > /dev/null
-
-jq -S -n --slurpfile mapping "$mapping" --slurpfile list "$out/legacy-list.json"     --slurpfile ready "$out/legacy-ready.json" --slurpfile snapshot "$out/snapshot.json"     --slurpfile projection "$out/projection.json" --rawfile absent "$out/absent.txt"     -f "$here/reconcile.jq" > "$out/reconciliation.json"
-cmp "$here/expected.json" "$out/reconciliation.json"
-printf '%s\n' 'Replay matched expected.json. The proposed mappings still require review.'
+for name in proposed corrected; do
+    jq -S -n --arg name "$name" --arg review_commit "$review_commit" \
+        --slurpfile mapping "$mapping" --slurpfile list "$out/legacy-list.json" \
+        --slurpfile ready "$out/legacy-ready.json" --slurpfile snapshot "$out/$name/snapshot.json" \
+        --slurpfile projection "$out/$name/projection.json" --rawfile absent "$out/absent.txt" \
+        -f "$here/reconcile.jq" > "$out/$name/reconciliation.json"
+done
+cmp "$here/expected.json" "$out/proposed/reconciliation.json"
+cmp "$here/expected-corrected.json" "$out/corrected/reconciliation.json"
+printf '%s\n' 'Both shadows matched. Corrected packets are query results. Cutover requirements remain open.'
 trap - 0
 exit 1

@@ -29,6 +29,8 @@
     },
     "commit": "4a10b62f990be3c68b7f282f794b02e8885172cb",
     "replay_docs_commit": "a1b3305aa748209166deaa5c91cf73d1d5a34d21",
+    "review_commit": "a768ade8666fd62e9aa447cfe378f0de7cdf4b2e",
+    "review_blob": "f3daf448b09c220b234ce52537daee9e12162a50",
     "blobs": {
       "xsh/work-pilot/cli.xsh": "035a216ce9bf4168654a2b795e39fac07ded59f5",
       "xsh/work-pilot/projection.xsh": "b0046d79aadcb138bb00c863cebccfc2e0d20cb8"
