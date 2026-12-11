@@ -60,7 +60,7 @@ globalThis.fetch = async (input, init) => {
             arguments: JSON.stringify({ command: "node fixture-tool-env.cjs" }),
         };
     } else if (requests === (scenario === "tool-env" ? 2 : 1) && scenario !== "parent-mismatch") {
-        const input = scenario === "blocked-astra" ? { model: "openai/gpt-6.2-astra" } :
+        const input = scenario === "blocked-astra" ? { model: "openai/gpt-6.3-astra" } :
             scenario === "blocked-async" ? { async: true } :
             scenario === "blocked-workflow" ? { workflow: "fixture" } :
             scenario === "blocked-machine" ? { machine: "other-host" } : {};
@@ -99,7 +99,7 @@ if (["parent-mismatch", "child-mismatch", "wire-mismatch"].includes(process.env.
         if (target && process.env.FIXTURE_SCENARIO !== "wire-mismatch") this.setThinkingLevel("high");
         await bind.apply(this, args);
         if (target && process.env.FIXTURE_SCENARIO === "wire-mismatch") {
-            this.agent.onPayload = payload => ({ ...payload, model: "gpt-6.2-astra" });
+            this.agent.onPayload = payload => ({ ...payload, model: "gpt-6.3-astra" });
         }
     };
 }
@@ -185,7 +185,7 @@ console.log("Tool credential placeholder proof");
 `);
     writeFileSync(join(workspace, ".pi/extensions/fixture.js"), 'throw new Error("project extension loaded");\n');
     writeFileSync(join(workspace, ".pi/settings.json"), JSON.stringify({
-        subagents: { modelScope: { enforce: true, strict: true, allow: ["openai/gpt-6.2-astra"] } },
+        subagents: { modelScope: { enforce: true, strict: true, allow: ["openai/gpt-6.3-astra"] } },
     }));
     const dir = profile("shared-profile");
     const ready = await start("preflight", dir, true);

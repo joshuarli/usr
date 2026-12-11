@@ -59,7 +59,7 @@ globalThis.fetch = async (input, init) => {
         } });
     }
     const overrides = {
-        "blocked-astra": { model: "openai/gpt-6.2-astra" },
+        "blocked-astra": { model: "openai/gpt-6.3-astra" },
         "blocked-model": { model: "openai/gpt-6.2-sol" },
         "blocked-effort": { thinking: "max" },
         "blocked-god": { agent: "pi-codex-api-god" },
@@ -168,7 +168,7 @@ try {
         assert.throws(() => assertChildSelection({ ...context, thinkingLevel: "max" }), /outside/);
         assert.throws(() => assertChildSelection({ ...context, isProjectTrusted: () => true }), /outside/);
     }
-    assert.throws(() => assertChildSelection({ model: model("gpt-6.2-astra"), thinkingLevel: "medium",
+    assert.throws(() => assertChildSelection({ model: model("gpt-6.3-astra"), thinkingLevel: "medium",
         isProjectTrusted: () => false }), /outside/);
     for (const dir of ["workspace", "home", "sessions"]) mkdirSync(join(root, dir), { recursive: true });
     const profile = name => {

@@ -42,7 +42,7 @@ def select_profile(harness: Harness, payload: dict[str, object]) -> Profile | No
         return None
     model = payload.get("model")
     if (harness is Harness.CLAUDE and model == "claude-opus-5-5") or (
-        harness is Harness.CODEX and model in ("gpt-6.2-astra", "gpt-6.2-sol")
+        harness is Harness.CODEX and model in ("gpt-6.3-astra", "gpt-6.2-sol")
     ):
         return Profile.LEAN
     return Profile.NORMAL

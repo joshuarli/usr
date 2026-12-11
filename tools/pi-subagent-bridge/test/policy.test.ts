@@ -73,7 +73,7 @@ test("Codex native expert and god pins do not widen bridge admission or other ha
     mechanic: { model: "gpt-6-luna", effort: "high" },
     worker: { model: "gpt-6.1-terra", effort: "high" },
     expert: { model: "gpt-6.2-sol", effort: "medium" },
-    god: { model: "gpt-6.2-astra", effort: "high" },
+    god: { model: "gpt-6.3-astra", effort: "high" },
   })
   for (const bridge of [false, true]) {
     const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": bridge })
@@ -114,6 +114,8 @@ test("prohibited model families include every effort variant but not unrelated n
   assert.equal(isBannedModel("openai/gpt-6.2-sol-xhigh"), false)
   assert.equal(isBannedModel("gpt-6.2-astra"), false)
   assert.equal(isBannedModel("openai/gpt-6.2-astra-xhigh"), false)
+  assert.equal(isBannedModel("gpt-6.3-astra"), false)
+  assert.equal(isBannedModel("openai/gpt-6.3-astra-xhigh"), false)
   for (const tier of BRIDGE_TIERS) {
     for (const route of routesOf(ROOT_PLANS[tier], { ...HARNESS_SWITCHES, "pi-subagent-bridge": true }))
       assert.equal(isBannedModel(route.model), false, tier + " " + route.model)
