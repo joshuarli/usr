@@ -52,6 +52,37 @@ its previously ready dependent at the same primary snapshot revision.
 The existing single-repo cutover guard still refuses external dependency
 closure. The query grants no dispatch authority.
 
+## Historical fixture query
+
+```sh
+tools/work/work historical-fixture "$approved_git_dir" \
+    "$approved_source_commit" "$reviewed_close_commit" "$approved_catalog_commit"
+```
+
+For this disposable `fixture/usr` catalog, review supplies all three exact
+Git commits independently of the ticket. The reader checks that the close
+has the pinned source as its sole parent and changes only
+`tickets/WRK-1.json`. It requires the catalog to descend from that close
+without subsequent changes to the canonical ticket or locked input, even
+if their bytes were restored later. It reads all ticket records from the
+pinned catalog tree and checks the canonical blob and its receipt against
+the reviewed close, parent input and registered fixture gate. It uses the
+normal dependency resolver.
+
+The fixture report shows historical acceptance, a compact snapshot, and
+`fresh_evidence: "unavailable"` separately. In the replay, the fresh route
+fails against an empty store while the reviewed ticket remains closed and
+its existing dependent remains ready. The same-tree catalog without the
+reviewed close, substituted exports, pasted receipts, absent pins and
+explicit requalification requests all fail.
+
+The report always carries `authority: "none"`. Git binds object content
+and ancestry to the supplied pins. The fixture assumes the caller obtained
+those pins from independent review and cannot authenticate who approved
+them. Production admission, closure and dispatch require an authenticated
+authority outside this proof. The existing snapshot schemas and commands
+retain their original behavior.
+
 ## Future immutable CI input
 
 A production adapter would need a trusted mapping from the registered

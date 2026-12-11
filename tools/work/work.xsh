@@ -97,11 +97,13 @@ type Prerequisite = {ref: Ref, ticket: Row?, accepted: Bool?}
 const USAGE = """
   usage: WORK_XSH=/absolute/verified/xsh tools/work/work (validate|snapshot|ready) DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work snapshot-v2 [--source REPO REVISION [--fixture-proof GIT-DIR COMMIT]] DIR [DEP-DIR...]
+         WORK_XSH=/absolute/verified/xsh tools/work/work historical-fixture GIT-DIR SOURCE-COMMIT CLOSE-COMMIT CATALOG-COMMIT
          WORK_XSH=/absolute/verified/xsh tools/work/work show ID DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work propose-accept REQUEST DIR [DEP-DIR...]
   """
 
 const CHECK_PATH = "tools/work/fixture-check.txt"
+const FIXTURE_TICKET = "tickets/WRK-1.json"
 const CHECK_TEXT = b"everyday-fixture-check-v1\n"
 const CHECK_TARGET = "linux-x86-64"
 const CHECK_TOOL = "fixture-check@1"
@@ -271,22 +273,23 @@ pure fixture_gate() -> Gate {
 
 pure fixture_evidence(ref: Ref, revision: Str, input: Bytes) -> Result[Evidence, Error] {
   return Err(WorkError.Invalid("registered inert check did not pass on the committed input")) when input != CHECK_TEXT
-  let digest = input.sha256().hex()
-  Ok(
-    Evidence(
-      kind: "evidence",
-      version: 1,
-      id: ref.id.lower(),
-      ticket: ref,
-      gate: DRAFT_GATE,
-      source_revision: revision,
-      input_digest: digest,
-      scope: [CHECK_PATH],
-      target: CHECK_TARGET,
-      tool: CHECK_TOOL,
-      result: "pass",
-      reference: f"sha256:{digest}",
-    ),
+  Ok(fixture_receipt(ref, revision, input.sha256().hex()))
+}
+
+pure fixture_receipt(ref: Ref, revision: Str, digest: Str) -> Evidence {
+  Evidence(
+    kind: "evidence",
+    version: 1,
+    id: ref.id.lower(),
+    ticket: ref,
+    gate: DRAFT_GATE,
+    source_revision: revision,
+    input_digest: digest,
+    scope: [CHECK_PATH],
+    target: CHECK_TARGET,
+    tool: CHECK_TOOL,
+    result: "pass",
+    reference: f"sha256:{digest}",
   )
 }
 
@@ -298,6 +301,8 @@ proc fixture_git(directory: Str, arguments: List[Str]) -> Result[Bytes, Error] {
     PATH=/usr/bin:/bin
     GIT_CONFIG_NOSYSTEM=1
     GIT_CONFIG_GLOBAL=/dev/null
+    GIT_GRAFT_FILE=/dev/null
+    GIT_SHALLOW_FILE=/dev/null
     GIT_OPTIONAL_LOCKS=0
     GIT_NO_LAZY_FETCH=1
     "GIT_ALLOW_PROTOCOL="
@@ -327,6 +332,28 @@ proc fixture_blob(directory: Str, revision: Str, member: Str, maximum: Int) -> R
   fixture_git(directory, ["cat-file", "blob", object])
 }
 
+proc fixture_commit(directory: Str, revision: Str) {
+  let commit = fixture_git(directory, ["rev-parse", "--verify", "--end-of-options", revision + "^{commit}"]) ?? {
+    return Err(WorkError.Invalid(f"fixture pin does not identify an exact commit: {.message}"))
+  }
+  if commit != bytes.from_text(revision + "\n") {
+    return Err(WorkError.Invalid("fixture pin does not identify an exact commit"))
+  }
+
+  Ok()
+}
+
+proc fixture_open_input(directory: Str, revision: Str) -> Result[Bytes, Error] {
+  let seed_bytes = fixture_blob(directory, revision, FIXTURE_TICKET, 1024)?
+  let seed_fields = json.decode(seed_bytes as Str)?.require(Map[Any])?
+  let seed = compact_record(seed_fields, FIXTURE_REF.repo, extended: false)?
+  if seed.ref != FIXTURE_REF or seed.state != "open" or seed.scope != [CHECK_PATH] {
+    return Err(WorkError.Invalid("source does not contain the registered open fixture ticket"))
+  }
+
+  fixture_blob(directory, revision, CHECK_PATH, 26)
+}
+
 proc check_fixture_proof(directory: Str, revision: Str) -> Result[Evidence, Error] {
   if ! directory.starts_with("/") or ! is_revision(revision) {
     return Err(WorkError.Invalid("fixture proof requires an absolute Git directory and exact source commit"))
@@ -337,20 +364,126 @@ proc check_fixture_proof(directory: Str, revision: Str) -> Result[Evidence, Erro
     return Err(WorkError.Invalid("the inert check targets Linux x86-64"))
   }
 
-  let commit = fixture_git(directory, ["rev-parse", "--verify", "--end-of-options", revision + "^{commit}"])?
-  if commit != bytes.from_text(revision + "\n") {
-    return Err(WorkError.Invalid("fixture proof source is not an exact commit"))
+  fixture_commit(directory, revision)
+  fixture_evidence(FIXTURE_REF, revision, fixture_open_input(directory, revision)?)
+}
+
+proc historical_fixture() {
+  if args.len() != 5 or "--requalify" in args {
+    return Err(
+      WorkError.Usage(
+        "historical-fixture requires Git directory, source, reviewed close and catalog commit; fresh requalification needs new evidence",
+      ),
+    )
   }
 
-  let seed_bytes = fixture_blob(directory, revision, "tickets/WRK-1.json", 1024)?
-  let seed_fields = json.decode(seed_bytes as Str)?.require(Map[Any])?
-  let seed = compact_record(seed_fields, FIXTURE_REF.repo, extended: false)?
-  if seed.ref != FIXTURE_REF or seed.state != "open" or seed.scope != [CHECK_PATH] {
-    return Err(WorkError.Invalid("source does not contain the registered open fixture ticket"))
+  let directory = args[1]
+  let source = args[2]
+  let close = args[3]
+  let catalog = args[4]
+  if ! directory.starts_with("/") or ! is_revision(source) or ! is_revision(close) or ! is_revision(catalog) {
+    return Err(WorkError.Invalid("historical fixture requires an absolute Git directory and exact commit pins"))
   }
 
-  let input = fixture_blob(directory, revision, CHECK_PATH, 26)?
-  fixture_evidence(seed.ref, revision, input)
+  fixture_commit(directory, catalog)
+  let parents = fixture_git(directory, ["rev-list", "--parents", "-n", "1", close])?
+  if parents != bytes.from_text(f"{close} {source}\n") {
+    return Err(WorkError.Invalid("reviewed fixture close must have the pinned source as its sole parent"))
+  }
+
+  let changed = fixture_git(directory, ["diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r", close])?
+  if changed != bytes.from_text(FIXTURE_TICKET + "\n") {
+    return Err(WorkError.Invalid("reviewed fixture close must change only the canonical ticket"))
+  }
+
+  if fixture_git(directory, ["merge-base", "--is-ancestor", close, catalog]) is Err(_) {
+    return Err(WorkError.Invalid("fixture catalog does not descend from the reviewed close"))
+  }
+
+  let drift = fixture_git(
+    directory,
+    [
+      "rev-list",
+      "--full-history",
+      "--max-count=1",
+      f"{close}..{catalog}",
+      "--",
+      FIXTURE_TICKET,
+      CHECK_PATH,
+    ],
+  )?
+  if ! drift.is_empty() {
+    return Err(WorkError.Invalid("canonical ticket or locked input changed after the reviewed close"))
+  }
+
+  let locked_input = fixture_open_input(directory, source)?
+  let reviewed_ticket = fixture_blob(directory, close, FIXTURE_TICKET, 65536)?
+  let repo = FIXTURE_REF.repo
+  let reviewed = compact_record(json.decode(reviewed_ticket as Str)?.require()?, repo, extended: true)?
+  guard let receipt = reviewed.proof else {
+    return Err(WorkError.Invalid("reviewed fixture close has no acceptance receipt"))
+  }
+  if receipt != fixture_receipt(FIXTURE_REF, source, locked_input.sha256().hex()) {
+    return Err(WorkError.Invalid("compact receipt or scope differs from verified fixture evidence"))
+  }
+
+  let project = Project(kind: "project", version: 1, repo:, revision: catalog, capabilities: [])
+  var tickets: Map[Ticket] = {}
+  let listing = fixture_git(directory, ["ls-tree", "--name-only", catalog, "--", "tickets/"])?
+  let members = (listing as Str).trim().split("\n")
+  return Err(WorkError.Invalid("invalid historical fixture catalog size")) when members.len() > 1024
+  for member in members {
+    guard matches(member, "^tickets/[A-Z]{3,4}-[1-9][0-9]*\\.json$") else {
+      return Err(WorkError.Invalid("unexpected historical fixture catalog entry"))
+    }
+
+    let blob = fixture_blob(directory, catalog, member, 65536)?
+    let fields = json.decode(blob as Str)?.require(Map[Any])?
+    let draft = compact_record(fields, repo, extended: true)?
+    if member != f"tickets/{draft.ref.id}.json" {
+      return Err(WorkError.Invalid("fixture ticket identity does not match its canonical Git path"))
+    }
+
+    if member == FIXTURE_TICKET and blob != reviewed_ticket {
+      return Err(WorkError.Invalid("canonical ticket differs from the reviewed close"))
+    }
+
+    tickets = tickets.set(draft.ref.id, compact_ticket(draft, receipt)?)
+  }
+
+  let records = Records(
+    project:,
+    campaigns: {},
+    gates: {},
+    tickets:,
+    evidence: {},
+    fixture_proof: receipt,
+    captured: null,
+  )
+  let done = resolve({[repo]: records})?
+  if ! done.get(reference_key(FIXTURE_REF))?.accepted {
+    return Err(WorkError.Invalid("reviewed fixture close does not qualify as accepted"))
+  }
+
+  print ${json.encode({
+    authority: "none",
+    historical_acceptance: {
+      close_revision: close,
+      ticket_sha256: reviewed_ticket.sha256().hex(),
+      receipt: receipt,
+    },
+    fresh_evidence: "unavailable",
+    snapshot: Snapshot(
+      schema: "work-snapshot/2",
+      repo:,
+      revision: catalog,
+      tickets: [
+        entry.row
+        for entry in done.values()
+      ],
+    ),
+  })?}
+  Ok()
 }
 
 proc add_record(
@@ -387,44 +520,7 @@ proc add_record(
     }
     "ticket" => {
       let ticket = if version == 2 {
-        let draft = compact_record(fields, records.project.repo, extended: true)?
-        let acceptance = if let submitted = draft.proof {
-          guard let verified = records.fixture_proof else {
-            return Err(WorkError.Invalid("compact accepted tickets require an independently locked claim"))
-          }
-          if draft.ref != verified.ticket or draft.scope != verified.scope or submitted != verified
-            or draft.gate_ids not in [[], [DRAFT_GATE]] {
-            return Err(WorkError.Invalid("compact receipt or scope differs from verified fixture evidence"))
-          }
-
-          Acceptance(
-            source_revision: verified.source_revision,
-            input_digest: verified.input_digest,
-            evidence_ids: [verified.id],
-          )
-        } else {
-          null
-        }
-
-        Ticket(
-          kind: draft.kind,
-          version: draft.version,
-          ref: draft.ref,
-          campaign: draft.campaign,
-          title: draft.title,
-          priority: draft.priority,
-          state: draft.state,
-          resolution: draft.resolution,
-          scope: draft.scope ?? [],
-          gate_ids: if acceptance != null {
-            [DRAFT_GATE]
-          } else {
-            draft.gate_ids
-          },
-          depends_on: draft.depends_on,
-          capabilities: draft.capabilities,
-          acceptance:,
-        )
+        compact_ticket(compact_record(fields, records.project.repo, extended: true)?, records.fixture_proof)?
       } else {
         ticket_record(raw, records.project)?
       }
@@ -881,6 +977,48 @@ proc compact_record(fields: Map[Any], repo: Str, extended: Bool) -> Result[Draft
   )
 }
 
+pure compact_ticket(draft: DraftTicket, proof: Evidence?) -> Result[Ticket, Error] {
+  let acceptance = if let submitted = draft.proof {
+    guard let verified = proof else {
+      return Err(WorkError.Invalid("compact accepted tickets require an independently locked claim"))
+    }
+    if draft.ref != verified.ticket or draft.scope != verified.scope or submitted != verified
+      or draft.gate_ids not in [[], [DRAFT_GATE]] {
+      return Err(WorkError.Invalid("compact receipt or scope differs from verified fixture evidence"))
+    }
+
+    Acceptance(
+      source_revision: verified.source_revision,
+      input_digest: verified.input_digest,
+      evidence_ids: [verified.id],
+    )
+  } else {
+    null
+  }
+
+  Ok(
+    Ticket(
+      kind: draft.kind,
+      version: draft.version,
+      ref: draft.ref,
+      campaign: draft.campaign,
+      title: draft.title,
+      priority: draft.priority,
+      state: draft.state,
+      resolution: draft.resolution,
+      scope: draft.scope ?? [],
+      gate_ids: if acceptance != null {
+        [DRAFT_GATE]
+      } else {
+        draft.gate_ids
+      },
+      depends_on: draft.depends_on,
+      capabilities: draft.capabilities,
+      acceptance:,
+    ),
+  )
+}
+
 proc draft_read(root: FsRoot, repo: Str) -> Result[Map[DraftInput], Error] {
   let listed = root.children(p"tickets", max_entries: 1024)?
   return Err(WorkError.Invalid("cannot list fixture tickets")) when ! listed.enumeration_succeeded or listed.state != "complete"
@@ -1110,6 +1248,7 @@ proc draft_everyday() {
 proc main() {
   let command = if ! args.is_empty() { args[0] } else { "" }
   return draft_everyday() when command == "draft-everyday"
+  return historical_fixture() when command == "historical-fixture"
   let showing = command == "show"
   let proposing = command == "propose-accept"
   let compact = command == "snapshot-v2"
