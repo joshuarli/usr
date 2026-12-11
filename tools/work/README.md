@@ -1,4 +1,4 @@
-# Read-only work pilot
+# Checkout-local work pilot
 
 Use the already verified XSH executable from [the usr runtime lock](../../bootstrap/xsh-runtime.lock). Run these commands from the checkout root. The launcher is checkout-local.
 
@@ -58,6 +58,39 @@ Cross-repository dispatch requires verified dependency revisions. Until those
 gates clear, use these reports for inspection and keep the existing tracker
 authoritative.
 
+## File a title in scratch
+
+`capture TITLE` is a Linux-only trial that requires an explicit
+`WORK_SCRATCH_CATALOG` directory. Its `records/` child must contain a valid
+`project.json` and may contain the existing reader's other records. For example:
+
+```sh
+scratch=$(mktemp -d)
+mkdir "$scratch/records"
+cp tools/work/fixtures/project.json "$scratch/records/"
+WORK_SCRATCH_CATALOG="$scratch" tools/work/work capture 'A title is enough'
+tools/work/work snapshot-v2 "$scratch/records"
+```
+
+The command prints the new record after publication. It stores a project-local
+random ID and leaves the ticket open and untriaged. A bounded Linux directory
+lock on the existing scratch directory serializes local captures without a
+lock file or ID counter. A non-replacing rename publishes the complete file,
+and both the file and the destination directory are synchronized. Use a stable
+local filesystem and a scratch catalog without other editors. The declared
+snapshot revision identifies the scratch input baseline.
+
+An interruption before publication leaves the catalog intact. A kill can leave
+a private staging directory outside `records/` that is safe to discard with
+the scratch catalog. If publication occurred before stdout was delivered,
+inspect the snapshot before repeating a title. Equal titles are allowed and
+each successful capture creates a distinct record.
+
+Live adoption still needs an approved cohort, authoritative repo identity and
+fresh source manifest, an authorized single writer, and an exercised restore
+to the verified legacy starting point. Scratch capture grants no approval to
+close tickets or hand work to a worker.
+
 ## Checks
 
 Run the CLI controls on Linux with the locked XSH runtime and `jq`. Use `xsht` from the same XSH release for source checks.
@@ -68,4 +101,9 @@ xsht fmt --check tools/work/work.xsh
 xsht lint --runless tools/work/work.xsh
 timeout 20s sh tools/work/check.sh
 timeout 20s sh tools/work/compact/check.sh
+timeout 30s sh tools/work/capture-check.sh
 ```
+
+The capture check also needs Linux `flock` and `strace`. It exercises concurrent
+processes, final-slot contention, interruption at the publish boundary, and
+restoration from the untouched v1 fixture.

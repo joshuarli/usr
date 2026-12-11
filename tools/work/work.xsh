@@ -88,7 +88,11 @@ const USAGE = """
   usage: WORK_XSH=/absolute/verified/xsh tools/work/work (validate|snapshot) DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work (snapshot-v2|ready) [--source REPO REVISION] DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work show ID [--source REPO REVISION] DIR [DEP-DIR...]
+         WORK_SCRATCH_CATALOG=/absolute/scratch tools/work/work capture TITLE
   """
+
+const MAX_ENTRIES = 1024
+const MAX_RECORD_BYTES = 65536
 
 pure reference_key(ref: Ref) -> Str {
   f"{ref.repo.lower()}:{ref.id}"
@@ -171,7 +175,7 @@ proc valid_acceptance(claim: Acceptance) -> Bool {
 proc read_bytes(root: FsRoot, location: RelPath) -> Result[Bytes, Error] {
   let stat = root.stat(location, follow_symlinks: false)?
   return Err(WorkError.Invalid("expected a regular JSON file")) when stat.kind != "file"
-  let read = root.read_result(location, max_bytes: 65536)?
+  let read = root.read_result(location, max_bytes: MAX_RECORD_BYTES)?
   return Err(WorkError.Invalid("record exceeds 64 KiB")) when read.truncated
   return Err(WorkError.Invalid(f"cannot read complete record ({read.state})")) when read.state != "observed"
 
@@ -310,9 +314,9 @@ proc add_record(root: FsRoot, location: RelPath, records: Records, compact: Bool
   Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:))
 }
 
-proc load(directory: Path, compact: Bool, source: SourcePin?) -> Result[Records, Error] {
-  let root = fs.open_root(directory)?
-  let listed = root.children(p".", max_entries: 1024)?
+proc load(root: FsRoot, compact: Bool, source: SourcePin?, capturing = false) -> Result[Records, Error] {
+  let limit = if capturing { MAX_ENTRIES - 1 } else { MAX_ENTRIES }
+  let listed = root.children(p".", max_entries: limit)?
   if ! listed.enumeration_succeeded or listed.state != "complete" {
     return Err(WorkError.Unavailable(f"cannot list complete project ({listed.state})"))
   }
@@ -346,7 +350,7 @@ proc load(directory: Path, compact: Bool, source: SourcePin?) -> Result[Records,
     }
   }
 
-  return Err(WorkError.Invalid("project has no tickets")) when records.tickets.is_empty()
+  return Err(WorkError.Invalid("project has no tickets")) when ! capturing and records.tickets.is_empty()
   for campaign in records.campaigns.values() {
     for ref in campaign.required_tickets {
       let owner = if let Ok(ticket) = records.tickets.get(ref.id) { ticket.campaign ?? "" } else { "" }
@@ -660,8 +664,64 @@ proc compact_record(fields: Map[Any], repo: Str) -> Result[CompactRecord, Error]
   Err(WorkError.Invalid("invalid compact ticket state or proof"))
 }
 
+proc capture() {
+  return Err(WorkError.Usage(USAGE)) when args.len() != 2
+  let title = args[1]
+  return Err(WorkError.Invalid("expected a nonempty single-line title")) unless is_text(title)
+  let directory = env.path("WORK_SCRATCH_CATALOG")?
+  return Err(WorkError.Usage(USAGE)) unless directory == fs.cwd()?
+  let root = fs.open_root(p".")?
+  defer { root.close() }
+  if root.stat(p"records", follow_symlinks: false)?.kind != "dir" {
+    return Err(WorkError.Invalid("expected a real records directory inside the scratch catalog"))
+  }
+
+  let records_root = root.open_root(p"records")?
+  defer { records_root.close() }
+  let records = load(records_root, true, null, capturing: true)?
+  let _ = resolve({[records.project.repo.lower()]: records})?
+  for _ in range(8) {
+    # Reuse the everyday fixture's 96-bit ID with the reader's decimal syntax.
+    let nonce = random.bytes(12)?
+    var id = "WRK-1"
+    for index in range(12) {
+      let byte = (nonce.byte_at(index) ?? 0) + 1000
+      id += f"{byte}"[1..4]
+    }
+
+    continue when id in records.tickets
+    let file = fp"records/{id}.json".require(RelPath)?
+    match root.stat(file, follow_symlinks: false) {
+      Ok(_) => continue
+      Err(is NotFound) => {}
+      Err(error) => return Err(error)
+    }
+
+    let ticket = {kind: "ticket", version: 2, ref: Ref(repo: records.project.repo, id:), title: title, state: "open"}
+    let encoded = json.encode(ticket)?
+    let content = bytes.from_text(encoded + "\n")
+    if content.len() > MAX_RECORD_BYTES {
+      return Err(WorkError.Invalid("record exceeds 64 KiB"))
+    }
+
+    # Stage outside records so a killed writer cannot leave a partial catalog.
+    let stage = root.tempdir(prefix: ".capture-")?
+    defer { stage.close() }
+    stage.write(p"ticket", content)
+    stage.fsync(p"ticket", durability: .Full)
+    let staged = fp"{stage.host_path()?.name()}/ticket".require(RelPath)?
+    root.rename(from: staged, to: file, replace: false)
+    records_root.fsync(p".", durability: .Full)
+    print ${encoded}
+    return
+  }
+
+  Err(WorkError.Invalid("could not allocate a unique ticket ID"))
+}
+
 proc main() {
   let command = if ! args.is_empty() { args[0] } else { "" }
+  return capture() when command == "capture"
   let showing = command == "show"
   let source_at = if showing { 2 } else { 1 }
   let supplied = command in ["snapshot-v2", "ready", "show"] and args.len() > source_at and args[source_at] == "--source"
@@ -676,7 +736,11 @@ proc main() {
   var catalogs: Map[Records] = {}
   var root = ""
   for argument in args[primary..args.len()] {
-    let records = load(fp"{argument}", compact, if root == "" { source } else { null }) ?? {
+    let directory = fs.open_root(fp"{argument}") ?? {
+      return Err(WorkError.Invalid(f"{argument}: {.message}"))
+    }
+    defer { directory.close() }
+    let records = load(directory, compact, if root == "" { source } else { null }) ?? {
       return Err(WorkError.Invalid(f"{argument}: {.message}"))
     }
     let key = records.project.repo.lower()

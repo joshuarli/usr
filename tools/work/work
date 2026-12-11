@@ -9,5 +9,22 @@ case $0 in
     */*) directory=${0%/*} ;;
     *) directory=. ;;
 esac
+
+if [ "${1:-}" = capture ]; then
+    case ${WORK_SCRATCH_CATALOG:-} in
+        /*) ;;
+        *) echo 'work: set WORK_SCRATCH_CATALOG to an absolute scratch directory' >&2; exit 2 ;;
+    esac
+    directory=$(CDPATH='' cd -P -- "$directory" && pwd -P)
+    cd -P -- "$WORK_SCRATCH_CATALOG"
+    export WORK_SCRATCH_CATALOG="$PWD"
+    # Serialize the capacity check and publish against a stable directory inode.
+    # The lock lives on this inherited descriptor and needs no lock file.
+    exec 9< .
+    /usr/bin/flock -x -w 10 9 || {
+        echo 'work: cannot lock the scratch directory (capture requires Linux flock)' >&2
+        exit 1
+    }
+fi
 export XSH_PREPARED_CACHE=off
 exec "$WORK_XSH" "$directory/work.xsh" "$@"
