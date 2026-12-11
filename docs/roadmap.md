@@ -4,6 +4,8 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Git-native work tracking (2026-12-11):** [the shared design](https://github.com/laputa-systems/stuff/blob/main/docs/work-tracking.md) starts with a read-only XSH fixture pilot for deterministic ready and show packets. Reuse todo parsing and dependency semantics during migration; fail closed on missing prerequisites and stale evidence. Keep current todo and roadmap writers until a compatible shadow run proves the replacement. Do not put operational leases in Git.
+
 - **Wheel-free XSH bootstrap (2026-12-11):** the [review branch](https://github.com/joshuarli/usr/tree/feat/standalone-xsh-library) at `1327936b` ran a cold HTTPS `sync plan` on clean Alpine x86-64 and reused it offline with byte-identical output. All 23 records matched explicit Python rollback, and a corrupt same-size module archive was refused before publication. The standalone Buildlib archive still needs an immutable published URL and an exact lock; Linux arm64 and the required native desktop and real-service gates are open. Do not change the default or remove rollback yet. After archive adoption and its rollback window, retire the wheel acquisition branches and wheel-specific lock generator first; the Python sync dispatcher and shared bootstrap have separate caller and rollout gates.
 
 - **Pi API credits (2026-12-04):** `pi-codex-api` is implemented and reviewed with
