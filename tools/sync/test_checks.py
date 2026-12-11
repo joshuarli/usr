@@ -174,6 +174,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             "node tools/policy/generate.ts --check",
             "node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts",
             "python3 -I dotfiles/orchestrate-test.py",
+            'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py',
             "sh dotfiles/reset-agents-test.sh",
             "(cd dotfiles && sh pre-push-test.sh)",
