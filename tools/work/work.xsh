@@ -52,12 +52,21 @@ type Evidence = {
   reference: Str,
 }
 
+type TicketFile = {path: Str, sha256: Str}
+
+type AcceptRequest = {ref: Ref, expected_sha256: Str, scope: List[Str], acceptance: Acceptance}
+
+type PriorTicket = {ref: Ref, catalog_revision: Str, path: Str, sha256: Str}
+
+type AcceptPlan = {outcome: Str, prior: PriorTicket, proposed: Ticket?}
+
 type Records = {
   project: Project,
   campaigns: Map[Campaign],
   gates: Map[Gate],
   tickets: Map[Ticket],
   evidence: Map[Evidence],
+  captured: TicketFile?,
 }
 
 type Reason = {code: Str, ref: Ref}
@@ -85,6 +94,7 @@ type Prerequisite = {ref: Ref, ticket: Row?, accepted: Bool?}
 const USAGE = """
   usage: WORK_XSH=/absolute/verified/xsh tools/work/work (validate|snapshot|ready) DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work show ID DIR [DEP-DIR...]
+         WORK_XSH=/absolute/verified/xsh tools/work/work propose-accept REQUEST DIR [DEP-DIR...]
   """
 
 pure reference_key(ref: Ref) -> Str {
@@ -161,15 +171,22 @@ proc names(items: List[Str]) -> Bool {
   unique(items) and [item for item in items if ! is_name(item)].is_empty()
 }
 
-proc read_record(root: FsRoot, location: RelPath) -> Result[Any, Error] {
+proc valid_acceptance(claim: Acceptance) -> Bool {
+  is_revision(claim.source_revision) and is_digest(claim.input_digest) and names(claim.evidence_ids)
+}
+
+proc read_bytes(root: FsRoot, location: RelPath) -> Result[Bytes, Error] {
   let stat = root.stat(location, follow_symlinks: false)?
   return Err(WorkError.Invalid("expected a regular JSON file")) when stat.kind != "file"
   let read = root.read_result(location, max_bytes: 65536)?
   return Err(WorkError.Invalid("record exceeds 64 KiB")) when read.truncated
   return Err(WorkError.Invalid(f"cannot read complete record ({read.state})")) when read.state != "observed"
 
-  let content = (read.data ?? bytes.from_text("")) as Str
-  let raw = json.decode(content)?
+  Ok(read.data ?? bytes.from_text(""))
+}
+
+pure decode_record(contents: Bytes) -> Result[Any, Error] {
+  let raw = json.decode(contents as Str)?
   let fields = raw.require(Map[Any])?
   let version = fields.get("version")?.require(Int)?
   return Err(WorkError.Invalid(f"unsupported record version {version}")) when version != 1
@@ -214,9 +231,7 @@ proc ticket_record(raw: Any, project: Project) -> Result[Ticket, Error] {
     return Ok(ticket) when ticket.resolution == "cancelled" and ticket.acceptance == null
     if ticket.resolution == "accepted" {
       if let claim = ticket.acceptance {
-        if is_revision(claim.source_revision) and is_digest(claim.input_digest) and names(claim.evidence_ids) {
-          return Ok(ticket)
-        }
+        return Ok(ticket) when valid_acceptance(claim)
       }
     }
   }
@@ -238,13 +253,15 @@ proc evidence_record(raw: Any, project: Project) -> Result[Evidence, Error] {
   Ok(receipt)
 }
 
-proc add_record(root: FsRoot, location: RelPath, records: Records) -> Result[Records, Error] {
-  let raw = read_record(root, location)?
+proc add_record(root: FsRoot, location: RelPath, records: Records, capture: Str?) -> Result[Records, Error] {
+  let contents = read_bytes(root, location)?
+  let raw = decode_record(contents)?
   let kind = raw.require(Map[Any])?.get("kind")?.require(Str)?
   var campaigns = records.campaigns
   var gates = records.gates
   var tickets = records.tickets
   var evidence = records.evidence
+  var captured = records.captured
   match kind {
     "campaign" => {
       let campaign = campaign_record(raw)?
@@ -260,6 +277,10 @@ proc add_record(root: FsRoot, location: RelPath, records: Records) -> Result[Rec
       let ticket = ticket_record(raw, records.project)?
       return Err(WorkError.Invalid(f"duplicate ticket {ticket.ref.id}")) when ticket.ref.id in tickets
       tickets = tickets.set(ticket.ref.id, ticket)
+      if ticket.ref.id == capture {
+        let actual: Path = location
+        captured = TicketFile(path: actual.bytes() as Str, sha256: contents.sha256().hex())
+      }
     }
     "evidence" => {
       let receipt = evidence_record(raw, records.project)?
@@ -269,17 +290,17 @@ proc add_record(root: FsRoot, location: RelPath, records: Records) -> Result[Rec
     else => return Err(WorkError.Invalid(f"unexpected record kind {kind}"))
   }
 
-  Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:))
+  Ok(Records(project: records.project, campaigns:, gates:, tickets:, evidence:, captured:))
 }
 
-proc load(directory: Path) -> Result[Records, Error] {
+proc load(directory: Path, capture: Str?) -> Result[Records, Error] {
   let root = fs.open_root(directory)?
   let listed = root.children(p".", max_entries: 1024)?
   if ! listed.enumeration_succeeded or listed.state != "complete" {
     return Err(WorkError.Unavailable(f"cannot list complete project ({listed.state})"))
   }
 
-  let raw = read_record(root, p"project.json")?
+  let raw = decode_record(read_bytes(root, p"project.json")?)?
   let project = raw.require_exact(Project)?
   if project.kind != "project" or ! is_repo(project.repo) or ! is_revision(project.revision) or ! names(
     project.capabilities,
@@ -287,11 +308,11 @@ proc load(directory: Path) -> Result[Records, Error] {
     return Err(WorkError.Invalid("invalid project identity, revision or capabilities"))
   }
 
-  var records = Records(project:, campaigns: {}, gates: {}, tickets: {}, evidence: {})
+  var records = Records(project:, campaigns: {}, gates: {}, tickets: {}, evidence: {}, captured: null)
   for location in listed.children {
     continue when location.name() == "project.json"
     if ! location.name().ends_with(".json") { return Err(WorkError.Invalid(f"unexpected record entry {location}")) }
-    records = add_record(root, location, records) ?? {
+    records = add_record(root, location, records, capture) ?? {
       return Err(WorkError.Invalid(f"{location}: {.message}"))
     }
   }
@@ -319,7 +340,7 @@ pure reason(code: Str, ref: Ref) -> Reason {
   Reason(code, ref)
 }
 
-proc gate_evidence(ticket: Ticket, claim: Acceptance, gate: Gate, evidence: List[Evidence]) -> List[Reason] {
+pure gate_evidence(ticket: Ticket, claim: Acceptance, gate: Gate, evidence: List[Evidence]) -> List[Reason] {
   var exact: Map[List[Evidence]] = {}
   var stale = false
   for receipt in evidence {
@@ -350,7 +371,7 @@ proc gate_evidence(ticket: Ticket, claim: Acceptance, gate: Gate, evidence: List
   issues
 }
 
-proc evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> Result[Evaluation, Error] {
+pure evaluate(ticket: Ticket, catalogs: Map[Records], done: Map[Evaluation]) -> Result[Evaluation, Error] {
   let records = catalogs.get(ticket.ref.repo.lower())?
   let campaign = records.campaigns.get(ticket.campaign)
   var issues: List[Reason] = []
@@ -489,19 +510,86 @@ proc show(records: Records, ticket_id: Str, done: Map[Evaluation]) {
   Ok()
 }
 
+proc read_accept_request(location: Path) -> Result[AcceptRequest, Error] {
+  let parent = location.parent()
+  let root = fs.open_root(if parent.bytes().is_empty() { p"." } else { parent })?
+  let name = fp"{location.name()}".require(RelPath)?
+  let contents = read_bytes(root, name)?
+  let request = json.decode(contents as Str)?.require_exact(AcceptRequest)?
+  if ! is_repo(request.ref.repo) or ! is_ticket(request.ref.id) or ! is_digest(request.expected_sha256)
+    or ! safe_scope(request.scope) or ! valid_acceptance(request.acceptance) {
+    return Err(WorkError.Invalid("invalid acceptance request"))
+  }
+
+  Ok(request)
+}
+
+pure acceptance_refusal(readiness: Readiness) -> Error {
+  let reasons = [item.code for item in readiness.reasons if item.code != "ticket-closed"]
+  WorkError.Invalid("cannot propose acceptance: " + reasons.join(", "))
+}
+
+pure acceptance_plan(
+  request: AcceptRequest,
+  records: Records,
+  catalogs: Map[Records],
+  done: Map[Evaluation],
+) -> Result[AcceptPlan, Error] {
+  return Err(WorkError.Invalid("request does not identify the primary repository")) when request.ref.repo != records.project.repo
+  let ticket = records.tickets.get(request.ref.id)?
+  let source = if let found = records.captured {
+    found
+  } else {
+    return Err(WorkError.Invalid("missing ticket file observation"))
+  }
+  return Err(WorkError.Invalid("stale record fingerprint")) when source.sha256 != request.expected_sha256
+  return Err(WorkError.Invalid("request scope does not match the ticket")) when set.from(request.scope) != set.from(
+    ticket.scope,
+  )
+  return Err(WorkError.Invalid("acceptance proposal requires a named gate")) when ticket.gate_ids.is_empty()
+  let prior = PriorTicket(
+    ref: ticket.ref,
+    catalog_revision: records.project.revision,
+    ...source,
+  )
+  let current = done.get(reference_key(ticket.ref))?
+  if ticket.state == "closed" {
+    if let claim = ticket.acceptance {
+      if claim.source_revision == request.acceptance.source_revision and claim.input_digest == request.acceptance.input_digest
+        and set.from(claim.evidence_ids) == set.from(request.acceptance.evidence_ids) {
+        return Err(acceptance_refusal(current.row.readiness)) unless current.accepted
+        return Ok(AcceptPlan(outcome: "already-accepted", prior:, proposed: null))
+      }
+    }
+
+    return Err(WorkError.Invalid("ticket is already closed with a different resolution or evidence"))
+  }
+
+  return Err(acceptance_refusal(current.row.readiness)) when current.row.readiness.status != "ready"
+  let proposed = {...ticket, state: "closed", resolution: "accepted", acceptance: request.acceptance}
+  let checked = evaluate(proposed, catalogs, done)?
+  return Err(acceptance_refusal(checked.row.readiness)) unless checked.accepted
+  Ok(AcceptPlan(outcome: "proposed", prior:, proposed:))
+}
+
 proc main() {
   let command = if ! args.is_empty() { args[0] } else { "" }
   let showing = command == "show"
-  let primary = if showing { 2 } else { 1 }
-  if command not in ["validate", "snapshot", "ready", "show"] or args.len() <= primary
+  let proposing = command == "propose-accept"
+  let primary = if showing or proposing { 2 } else { 1 }
+  if command not in ["validate", "snapshot", "ready", "show", "propose-accept"] or args.len() <= primary
     or (showing and ! is_ticket(args[1])) {
     return Err(WorkError.Usage(USAGE))
   }
 
+  let request = if proposing { read_accept_request(fp"{args[1]}")? } else { null }
   var catalogs: Map[Records] = {}
   var root = ""
   for argument in args[primary..args.len()] {
-    let records = load(fp"{argument}") ?? { return Err(WorkError.Invalid(f"{argument}: {.message}")) }
+    let capture = if let selected = request { selected.ref.id } else { null }
+    let records = load(fp"{argument}", if root == "" { capture } else { null }) ?? {
+      return Err(WorkError.Invalid(f"{argument}: {.message}"))
+    }
     let key = records.project.repo.lower()
     if root == "" { root = key }
     return Err(WorkError.Invalid(f"duplicate project {records.project.repo}")) when key in catalogs
@@ -510,6 +598,11 @@ proc main() {
 
   let done = resolve(catalogs)?
   let local = catalogs.get(root)?
+  if let selected = request {
+    print ${json.encode(acceptance_plan(selected, local, catalogs, done)?)?}
+    return
+  }
+
   return show(local, args[1], done) when showing
   let tickets = [entry.row for entry in done.values() if entry.row.ref.repo == local.project.repo]
   let {project: {repo, revision, ..}, ..} = local

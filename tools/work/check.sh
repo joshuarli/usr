@@ -191,4 +191,99 @@ reject "$scratch/empty" snapshot "$scratch/empty"
 cp "$base/project.json" "$scratch/empty/project.json"
 reject 'project has no tickets' snapshot "$scratch/empty"
 
+# Exercise one acceptance proposal with an existing accepted prerequisite.
+request=$scratch/accept.json
+fingerprint() {
+    sha256sum < "$case_dir/ticket-7.json" | cut -d ' ' -f 1
+}
+
+accept_fixture() {
+    reset
+    jq '.id = "accept-seven" | .ticket.id = "WRK-7"' "$base/evidence-exact.json" > "$case_dir/accept-seven.json"
+    jq -S --arg sha256 "$(fingerprint)" '
+        {ref:.ticket,expected_sha256:$sha256,scope,
+         acceptance:{source_revision,input_digest,evidence_ids:[.id]}}
+    ' "$case_dir/accept-seven.json" > "$request"
+}
+
+reject_accept() {
+    rm -rf "$scratch/before"
+    cp -R "$case_dir" "$scratch/before"
+    cp "$request" "$scratch/request-before.json"
+    reject "$1" propose-accept "$request" "$case_dir"
+    diff -r "$scratch/before" "$case_dir"
+    cmp "$scratch/request-before.json" "$request"
+}
+
+accept_fixture
+cp -R "$case_dir" "$scratch/unchanged"
+./work propose-accept "$request" "$case_dir" > "$scratch/plan.json"
+launcher=$PWD/work
+(cd "$scratch" && "$launcher" propose-accept accept.json case) > "$scratch/plan-retry.json"
+cmp "$scratch/plan.json" "$scratch/plan-retry.json"
+diff -r "$scratch/unchanged" "$case_dir"
+jq -e --slurpfile request "$request" --slurpfile ticket "$case_dir/ticket-7.json" '
+    .outcome == "proposed" and
+    .prior == {ref:$ticket[0].ref,catalog_revision:("1" * 40),path:"ticket-7.json",sha256:$request[0].expected_sha256} and
+    .proposed == ($ticket[0] | .state = "closed" | .resolution = "accepted" | .acceptance = $request[0].acceptance)
+' "$scratch/plan.json" > /dev/null
+
+# Simulate an external application with the disposable fixture only.
+jq -S .proposed "$scratch/plan.json" > "$case_dir/ticket-7.json"
+reject_accept 'stale record fingerprint'
+edit "$request" --arg digest "$(fingerprint)" ".expected_sha256 = \$digest"
+./work propose-accept "$request" "$case_dir" |
+    jq -e --arg sha256 "$(fingerprint)" '.outcome == "already-accepted" and
+        .proposed == null and .prior.sha256 == $sha256' > /dev/null
+edit "$case_dir/accept-seven.json" '.result = "skipped"'
+reject_accept 'evidence-not-passing'
+edit "$request" '.acceptance.input_digest = ("b" * 64)'
+reject_accept 'already closed'
+
+for change in '
+    .source_revision = ("4" * 40)' '
+    .target = "linux-arm64"' '
+    .scope = ["tools/work/unrelated"]' '
+    .input_digest = ("b" * 64)' '
+    .tool = "fixture-check@other"'
+do
+    accept_fixture
+    edit "$case_dir/accept-seven.json" "$change"
+    reject_accept 'evidence-stale'
+done
+accept_fixture
+rm "$case_dir/accept-seven.json"
+reject_accept 'evidence-missing'
+accept_fixture
+edit "$case_dir/accept-seven.json" '.result = "skipped"'
+reject_accept 'evidence-not-passing'
+accept_fixture
+edit "$case_dir/gate-linux-fixture.json" '.targets += ["linux-arm64"]'
+jq '.id = "predecessor-arm" | .target = "linux-arm64"' "$base/evidence-exact.json" > "$case_dir/predecessor-arm.json"
+edit "$case_dir/ticket-6.json" '.acceptance.evidence_ids += ["predecessor-arm"]'
+reject_accept 'evidence-missing'
+jq '.id = "accept-seven-arm" | .target = "linux-arm64"' "$case_dir/accept-seven.json" > "$case_dir/accept-seven-arm.json"
+edit "$request" '.acceptance.evidence_ids += ["accept-seven-arm"]'
+./work propose-accept "$request" "$case_dir" |
+    jq -e '.outcome == "proposed" and .proposed.acceptance.evidence_ids == ["accept-seven","accept-seven-arm"]' > /dev/null
+accept_fixture
+edit "$request" '.scope = ["tools/work/unrelated"]'
+reject_accept 'request scope does not match'
+accept_fixture
+edit "$case_dir/campaign-reader.json" '.disposition = "paused"'
+reject_accept 'campaign-paused'
+accept_fixture
+edit "$case_dir/ticket-7.json" '.depends_on[0].id = "WRK-99"'
+edit "$request" --arg digest "$(fingerprint)" ".expected_sha256 = \$digest"
+reject_accept 'dependency-missing'
+accept_fixture
+edit "$case_dir/evidence-exact.json" '.result = "incomplete"'
+reject_accept 'dependency-unaccepted'
+accept_fixture
+edit "$case_dir/ticket-6.json" '.depends_on = [{"id":"WRK-7","repo":"fixture/usr"}]'
+reject_accept 'dependency-cycle'
+accept_fixture
+printf '\n' >> "$case_dir/ticket-7.json"
+reject_accept 'stale record fingerprint'
+
 printf '%s\n' 'work pilot checks passed'

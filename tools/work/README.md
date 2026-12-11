@@ -22,6 +22,39 @@ Ticket IDs follow `todo` and scope paths are relative to the owning repository. 
 
 A closed ticket may be cancelled or assert acceptance. To substantiate acceptance, every declared prerequisite must be accepted, and each required gate target must have exactly one passing cited receipt. The receipt must match the ticket and gate IDs, claimed source revision and locked input digest, exact set of scope paths, target, and declared tool identity. The claimed source revision can precede the catalog revision. The fixture declares the locked digest and the inert evidence reference. The reader compares those declarations without fetching artifacts or hashing a checkout.
 
+## Propose acceptance
+
+`tools/work/work propose-accept REQUEST DIR [DEP-DIR...]` reads a JSON request
+outside the record directory. Use it with inert fixture evidence. The request
+supplies the ticket `ref`, its exact `scope` path set, `expected_sha256` of the
+entire current ticket file, and an `acceptance` object with
+`source_revision`, `input_digest`, and `evidence_ids`. The proposed source is
+explicit and may differ from the catalog revision. The current named gates
+provide the required target and tool identities. At least one named gate is
+required for this pilot.
+
+For an open and ready ticket, the command reuses the reader's dependency,
+campaign, and receipt checks. Every target of every ticket gate requires an
+exact passing receipt. Outcome `proposed` returns the one replacement ticket
+under `proposed` and its observed `prior` identity. That identity contains the
+ticket reference, catalog revision, file name relative to `DIR`, and SHA-256
+of the exact bytes parsed. The command emits the plan on stdout and changes
+no files.
+
+Repeating an unchanged request produces identical output. A request with a
+stale fingerprint exits 1 even after a simulated application. With the
+current fingerprint and the same independently validated acceptance, the
+outcome is `already-accepted` and `proposed` is null. This recognizes valid
+historical evidence even if its campaign later pauses. Refusals emit a
+diagnostic on stderr and no plan.
+
+The plan validates fixture declarations and carries no authority to apply a
+transition. Before a real writer can use this design, the owner must ratify
+a fresh-revision manifest with durable ownership, verified evidence provenance,
+and a single-writer and rollback boundary. That writer must revalidate the
+catalog and recheck the prior file identity and digest inside its protected
+write boundary.
+
 ## Snapshot
 
 The `work-snapshot/1` envelope and row fields follow the [frozen Stuff pilot contract](https://github.com/laputa-systems/stuff/blob/6fbd4f8868835a4cdd9a41f3ad9986a158aaf90b/docs/work-tracking.md#pilot-contract-local-reader-and-fleet-consumer). Ticket IDs are sorted lexically. Readiness has a `status` and a `reasons` array. Each reason has a `code` and a ticket `ref`. Dependency reasons name the prerequisite. Other reasons name the row's ticket.
