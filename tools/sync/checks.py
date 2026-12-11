@@ -353,7 +353,7 @@ SUITE: tuple[str, ...] = (
     "macos-sync", "claude-worker", "pi-worker", "mail", "mail-mcp", "sync-dag", "sync-main", "pi-extensions", "sync-links",
     "uninstall", "kache", "installer", "ffmpeg-runtime", "sync-integration", "doctor",
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
-    "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "sbx",
+    "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
     "reset-agents", "pre-push", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
     "zsh-shim", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "docs-refresh-audit", "wol",
 )
