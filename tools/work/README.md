@@ -61,18 +61,23 @@ authoritative.
 ## File a title in scratch
 
 `capture TITLE` is a Linux-only trial that requires an explicit
-`WORK_SCRATCH_CATALOG` directory. Its `records/` child must contain a valid
-`project.json` and may contain the existing reader's other records. For example:
+`WORK_SCRATCH_CATALOG` directory strictly below this checkout's
+`.work/tmp/work-capture/`. Use its physical absolute path. The launcher
+refuses symlinks and path aliases. Its `records/` child must contain a valid
+`project.json` and may contain the existing reader's other records. Run
+`sh dotfiles/scratch-check.sh` to prepare the checkout scratch area, then
+create a real `.work/tmp/work-capture/` directory.
 
 ```sh
-scratch=$(mktemp -d)
+scratch=$(mktemp -d "$(pwd -P)/.work/tmp/work-capture/catalog.XXXXXX")
 mkdir "$scratch/records"
 cp tools/work/fixtures/project.json "$scratch/records/"
 WORK_SCRATCH_CATALOG="$scratch" tools/work/work capture 'A title is enough'
 tools/work/work snapshot-v2 "$scratch/records"
 ```
 
-The command prints the new record after publication. It stores a project-local
+The command buffers the new record and releases the directory lock before
+writing the receipt to stdout. It stores a project-local
 random ID and leaves the ticket open and untriaged. A bounded Linux directory
 lock on the existing scratch directory serializes local captures without a
 lock file or ID counter. A non-replacing rename publishes the complete file,
@@ -82,9 +87,10 @@ snapshot revision identifies the scratch input baseline.
 
 An interruption before publication leaves the catalog intact. A kill can leave
 a private staging directory outside `records/` that is safe to discard with
-the scratch catalog. If publication occurred before stdout was delivered,
-inspect the snapshot before repeating a title. Equal titles are allowed and
-each successful capture creates a distinct record.
+the scratch catalog. If stdout fails after publication, capture exits nonzero
+and tells you to inspect the snapshot before retrying. Equal titles are allowed
+and each successful capture creates a distinct record. Compare ticket IDs with
+a prior snapshot when one is available.
 
 Live adoption still needs an approved cohort, authoritative repo identity and
 fresh source manifest, an authorized single writer, and an exercised restore
@@ -104,6 +110,7 @@ timeout 20s sh tools/work/compact/check.sh
 timeout 30s sh tools/work/capture-check.sh
 ```
 
-The capture check also needs Linux `flock` and `strace`. It exercises concurrent
-processes, final-slot contention, interruption at the publish boundary, and
+The capture check also needs Linux `flock` and `strace`. It exercises scratch
+path aliases, concurrent writers, blocked or failed stdout, process-kill
+visibility before publication and on either side of directory sync, and
 restoration from the untouched v1 fixture.

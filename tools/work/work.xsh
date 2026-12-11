@@ -88,7 +88,7 @@ const USAGE = """
   usage: WORK_XSH=/absolute/verified/xsh tools/work/work (validate|snapshot) DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work (snapshot-v2|ready) [--source REPO REVISION] DIR [DEP-DIR...]
          WORK_XSH=/absolute/verified/xsh tools/work/work show ID [--source REPO REVISION] DIR [DEP-DIR...]
-         WORK_SCRATCH_CATALOG=/absolute/scratch tools/work/work capture TITLE
+         WORK_SCRATCH_CATALOG=/checkout/.work/tmp/work-capture/CATALOG tools/work/work capture TITLE
   """
 
 const MAX_ENTRIES = 1024
@@ -669,7 +669,13 @@ proc capture() {
   let title = args[1]
   return Err(WorkError.Invalid("expected a nonempty single-line title")) unless is_text(title)
   let directory = env.path("WORK_SCRATCH_CATALOG")?
-  return Err(WorkError.Usage(USAGE)) unless directory == fs.cwd()?
+  let checkout = process.script_path()?.resolve()?.parent().parent().parent()
+  let scratch = fp"{checkout}/.work/tmp/work-capture"
+  if directory != fs.cwd()? or directory != directory.resolve()? or directory == scratch
+    or directory.relative_to(scratch) == directory {
+    return Err(WorkError.Usage(USAGE))
+  }
+
   let root = fs.open_root(p".")?
   defer { root.close() }
   if root.stat(p"records", follow_symlinks: false)?.kind != "dir" {

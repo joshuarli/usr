@@ -9,22 +9,39 @@ case $0 in
     */*) directory=${0%/*} ;;
     *) directory=. ;;
 esac
+export XSH_PREPARED_CACHE=off
 
 if [ "${1:-}" = capture ]; then
-    case ${WORK_SCRATCH_CATALOG:-} in
-        /*) ;;
-        *) echo 'work: set WORK_SCRATCH_CATALOG to an absolute scratch directory' >&2; exit 2 ;;
-    esac
     directory=$(CDPATH='' cd -P -- "$directory" && pwd -P)
-    cd -P -- "$WORK_SCRATCH_CATALOG"
-    export WORK_SCRATCH_CATALOG="$PWD"
-    # Serialize the capacity check and publish against a stable directory inode.
-    # The lock lives on this inherited descriptor and needs no lock file.
-    exec 9< .
-    /usr/bin/flock -x -w 10 9 || {
-        echo 'work: cannot lock the scratch directory (capture requires Linux flock)' >&2
-        exit 1
+    checkout=$(CDPATH='' cd -P -- "$directory/../.." && pwd -P)
+    scratch=$checkout/.work/tmp/work-capture
+    bad_catalog() {
+        echo 'work: set WORK_SCRATCH_CATALOG to a real directory below .work/tmp/work-capture in this checkout' >&2
+        exit 2
     }
+    case ${WORK_SCRATCH_CATALOG:-} in
+        "$scratch"/*) ;;
+        *) bad_catalog ;;
+    esac
+    test ! -L "$WORK_SCRATCH_CATALOG" || bad_catalog
+    cd -P -- "$WORK_SCRATCH_CATALOG" || bad_catalog
+    physical=$(pwd -P)
+    test "$physical" = "$WORK_SCRATCH_CATALOG" || bad_catalog
+
+    # XSH supplies one bounded JSON line to this private pipe. The process
+    # holding the directory lock exits before we write to caller stdout.
+    receipt=$(
+        exec 9< .
+        /usr/bin/flock -x -w 10 9 || {
+            echo 'work: cannot lock the scratch directory (capture requires Linux flock)' >&2
+            exit 1
+        }
+        exec "$WORK_XSH" "$directory/work.xsh" "$@"
+    ) || exit "$?"
+    if (trap '' PIPE; printf '%s\n' "$receipt"); then
+        exit 0
+    fi
+    echo 'work: receipt delivery failed; record may already exist; inspect before retrying' >&2
+    exit 1
 fi
-export XSH_PREPARED_CACHE=off
 exec "$WORK_XSH" "$directory/work.xsh" "$@"
