@@ -708,8 +708,8 @@ class SkillCampaignTests(unittest.TestCase):
                 self.fail(f"cannot load fixture tool from {FIXTURE_TOOL}")
             fixture_tool = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(fixture_tool)
-            fixture_tool.REPO = repo  # ty: ignore[unresolved-attribute] # test injects fixture paths into the loaded helper module
-            fixture_tool.SKILL_TREE = skills  # ty: ignore[unresolved-attribute] # test injects fixture paths into the loaded helper module
+            fixture_tool.REPO = repo  # ty: ignore[missing-attribute] # test injects fixture paths into the loaded helper module
+            fixture_tool.SKILL_TREE = skills  # ty: ignore[missing-attribute] # test injects fixture paths into the loaded helper module
 
             contract.write_text(candidate_contract, encoding="utf-8")
             skill.write_text(candidate_skill, encoding="utf-8")
