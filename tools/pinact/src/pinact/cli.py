@@ -9,8 +9,14 @@ from pinact.lint import main as lint_main, build_parser as lint_parser
 from pinact.fixes import fix_main, build_parser as fix_parser
 
 
+def required(text: str | None) -> str:
+    if text is None:
+        raise ValueError("parser text is unset")
+    return text
+
+
 def footer() -> str:
-    return str(pinning.build_parser(primary=True).epilog).strip()
+    return required(pinning.build_parser(primary=True).epilog).strip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
         for name, parser in parsers:
             parser.prog = "pinact " + name
             print(parser.format_usage().replace(" [-h]", "").rstrip())
-            print("  " + parser.description)
+            print("  " + required(parser.description))
             for action in parser._actions:
                 if action.dest != "help":
                     print(f"  {', '.join(action.option_strings) or action.dest}: {action.help or action.dest}")

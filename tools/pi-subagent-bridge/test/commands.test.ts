@@ -3,6 +3,10 @@ import assert from "node:assert/strict"
 import { COMMANDS, COMMAND_NAMES, cliArguments, decodeCommand, toolSchema, usage } from "../src/commands.ts"
 import { SCOPE_SCHEMA } from "../src/scope.ts"
 import { BRIDGE_TIERS } from "../src/tier-policy.ts"
+import { spawnSync } from "node:child_process"
+import { join } from "node:path"
+import { bridgeFixture } from "./bridge-fixture.ts"
+import { ALL_HARNESSES } from "./harness-fixtures.ts"
 
 const scope = { base_revision: "a".repeat(40), writable_paths: ["src/"], acceptance_proof: "Run a check", attempt_limit: 1, stop_on: "Scope change" }
 const session_id = "usrw_01234567-89ab-cdef-0123-456789abcdef"
@@ -54,6 +58,23 @@ test("malformed arguments are refused before any value reaches the bridge", () =
   for (const [name, args, message] of cases) assert.throws(() => decodeCommand(name, args), message, name)
 })
 
+function startDescription(switches: typeof ALL_HARNESSES): string {
+  const fixture = bridgeFixture(switches)
+  try {
+    const result = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e",
+      "const { COMMANDS } = await import(process.argv[1]); process.stdout.write(COMMANDS.start.description)",
+      join(fixture.source, "commands.ts")], { encoding: "utf8", timeout: 30000 })
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout
+  } finally { fixture.close() }
+}
+
+test("start routes are listed from the enabled switches and read as disabled when the bridge is off", () => {
+  assert.match(startDescription({ ...ALL_HARNESSES, "command-code": true }), /scout: command-code then pi then codex;/)
+  assert.match(startDescription({ ...ALL_HARNESSES, "pi-subagent-bridge": false }),
+    /\(scout: disabled; mechanic: disabled; worker: disabled; expert: disabled\)/)
+})
+
 test("MCP input schemas are derived from the shared field list", () => {
   assert.deepEqual(COMMAND_NAMES.map(name => COMMANDS[name].tool),
     ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"])
@@ -63,7 +84,7 @@ test("MCP input schemas are derived from the shared field list", () => {
   assert.equal(start.additionalProperties, false)
   assert.deepEqual(start.properties.scope, SCOPE_SCHEMA)
   assert.deepEqual(start.properties.tier, { type: "string", minLength: 1, maxLength: 8, enum: BRIDGE_TIERS })
-  assert.match(COMMANDS.start.description, /scout: pi then codex; mechanic: pi then codex; worker: pi then codex; expert: pi, no fallback\)/)
+  assert.match(startDescription({ ...ALL_HARNESSES, "command-code": false }), /scout: pi then codex; mechanic: pi then codex; worker: pi then codex; expert: pi, no fallback\)/)
   assert.deepEqual(toolSchema("steer").required, ["cwd", "session_id", "note"])
   for (const name of COMMAND_NAMES) {
     const sample = { cwd: "/w", title: "t", tier: "scout", scope: { ...scope, writable_paths: [] }, brief: "b", session_id, feedback: "f", note: "n", question_id: "q", message: "answer" }
