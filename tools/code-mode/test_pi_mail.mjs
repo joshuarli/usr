@@ -143,13 +143,20 @@ const { ModelRuntime, DefaultResourceLoader, SettingsManager, SessionManager, cr
   await import(pathToFileURL(pkg).href);
 
 const toolNames = body => (body.tools ?? []).map(tool => tool.function?.name ?? tool.name).sort();
-const toolMessage = body => body.messages.filter(message => message.role === "tool").map(message =>
-  typeof message.content === "string" ? message.content : message.content.map(part => part.text ?? "").join("")).join("\n");
+const toolMessage = (body, callId) => body.messages
+  .filter(message => message.role === "tool" && message.tool_call_id === callId)
+  .map(message => typeof message.content === "string" ? message.content : message.content.map(part => part.text ?? "").join(""))
+  .join("\n");
 
 const SCRIPT_OPT_IN = { command: "agent-mail", args: ["mcp"], exposure: "codemode" };
 
-async function run({ code, call, mcp = { mcpServers: { "agent-mail": SCRIPT_OPT_IN } }, tools = ["bash", "codemode"] }) {
-  plan = [{ code, call }, { text: "done" }];
+async function run({ code, call, inspectCatalog = false, mcp = { mcpServers: { "agent-mail": SCRIPT_OPT_IN } }, tools = ["bash", "codemode"] }) {
+  plan = [{ code, call }];
+  if (inspectCatalog) {
+    // Pi 1.10 snapshots ALL_TOOLS before pending MCP namespaces resolve.
+    plan.push({ code: PRELUDE + "report(ALL_TOOLS.map(tool => tool.name).sort());" });
+  }
+  plan.push({ text: "done" });
   requests.length = 0;
   const hooks = [];
   writeFileSync(join(agentDir, "mcp.json"), JSON.stringify(mcp));
@@ -175,10 +182,18 @@ async function run({ code, call, mcp = { mcpServers: { "agent-mail": SCRIPT_OPT_
   }
   assert.deepEqual(providerErrors, []);
   assert.equal(plan.length, 0, "the agent did not consume every planned response");
-  const result = toolMessage(requests[1]);
+  const result = toolMessage(requests[1], "call_1");
   assert.doesNotMatch(result, /^Script failed/, result);
   const reported = /^RESULT (.*)$/m.exec(result);
+  let catalog;
+  if (inspectCatalog) {
+    const catalogResult = toolMessage(requests[2], "call_2");
+    const report = /^RESULT (.*)$/m.exec(catalogResult);
+    assert.ok(report, "the catalog script must report its tool inventory: " + catalogResult);
+    catalog = JSON.parse(report[1]);
+  }
   return { offered: toolNames(requests[0]), result, reported: reported ? JSON.parse(reported[1]) : undefined, exposures, hooks,
+    catalog,
     toolMessages: requests[1].messages.filter(m => m.role === "tool").length };
 }
 
@@ -189,17 +204,17 @@ const results = {};
 {
   // Default registration: the shipped mcp.json entry. Tools are callable from scripts, not declared to the model.
   const token = "TOKEN-" + Math.random().toString(16).slice(2, 10);
-  const composed = await run({ code: PRELUDE + [
+  const composed = await run({ inspectCatalog: true, code: PRELUDE + [
     "const me = val(await tools.mcp__agent_mail__whoami({}));",
     "const first = val(await tools.mcp__agent_mail__send({ to: " + JSON.stringify(OTHER) + ", text: 'note ' + " + JSON.stringify(token) + " + ' from ' + me.identity }));",
     "const second = val(await tools.mcp__agent_mail__send({ to: " + JSON.stringify(OTHER) + ", text: 'follow-up to ' + first.id }));",
     "const ask = val(await tools.mcp__agent_mail__ask({ to: " + JSON.stringify(OTHER) + ", text: 'question ' + " + JSON.stringify(token) + " }));",
     "const seen = val(await tools.mcp__agent_mail__list({}));",
-    "report({ me, first: first.id, second: second.id, ask: ask.id, seen: seen.map(entry => entry.identity), names: ALL_TOOLS.map(tool => tool.name).sort() });"].join("\n") });
+    "report({ me, first: first.id, second: second.id, ask: ask.id, seen: seen.map(entry => entry.identity) });"].join("\n") });
   assert.equal(composed.toolMessages, 1, "nested results must not reach the model as separate tool messages");
   const value = composed.reported;
   assert.equal(value.me.identity, SELF);
-  assert.deepEqual(value.names, ["bash", ...MAIL_TOOLS].sort());
+  assert.deepEqual(composed.catalog, ["bash", ...MAIL_TOOLS].sort());
   assert.ok(value.seen.includes(SELF));
   const inbox = mail("other", "pending");
   assert.deepEqual(inbox.map(message => message.id), [value.first, value.second, value.ask]);
@@ -327,18 +342,19 @@ const results = {};
   assert.deepEqual(direct.reported.names, ["bash", "mcp__agent_mail__whoami"], "an mcp__ allowlist entry narrows scripts to the named MCP tools");
 
   const baseline = mail("other", "pending");
-  const hidden = await run({ mcp: { mcpServers: { "agent-mail": { ...SCRIPT_OPT_IN, toolExposure: { send: "hidden", ask: "hidden" } } } },
+  const hidden = await run({ inspectCatalog: true, mcp: { mcpServers: { "agent-mail": { ...SCRIPT_OPT_IN, toolExposure: { send: "hidden", ask: "hidden" } } } },
     code: PRELUDE + [
+      "await api('agent-mail');",
       "const outcome = {};",
       "for (const name of ['send', 'ask']) {",
       "  try { await tools['mcp__agent_mail__' + name]({ to: " + JSON.stringify(OTHER) + ", text: 'x' }); outcome[name] = 'ran'; } catch (error) { outcome[name] = 'unreachable'; }",
       "}",
-      "report({ outcome, names: ALL_TOOLS.map(tool => tool.name).sort() });"].join("\n") });
-  assert.deepEqual(hidden.reported.outcome, { send: "unreachable", ask: "unreachable" });
-  assert.ok(!hidden.reported.names.includes("mcp__agent_mail__send"));
-  assert.ok(hidden.reported.names.includes("mcp__agent_mail__pending"));
+      "report(outcome);"].join("\n") });
+  assert.deepEqual(hidden.reported, { send: "unreachable", ask: "unreachable" });
+  assert.ok(!hidden.catalog.includes("mcp__agent_mail__send"));
+  assert.ok(hidden.catalog.includes("mcp__agent_mail__pending"));
   assert.deepEqual(mail("other", "pending"), baseline);
-  results.loadout = { direct: direct.offered, hidden: hidden.reported.names.length };
+  results.loadout = { direct: direct.offered, hidden: hidden.catalog.length };
 }
 
 console.log(JSON.stringify({ ok: true, node: process.version, platform: process.platform + "-" + process.arch, results }));
