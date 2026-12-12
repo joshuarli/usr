@@ -152,11 +152,12 @@ class OrchestrateTests(unittest.TestCase):
     def setUpClass(cls):
         cls.text = read("dotfiles/base/.agents/skills/orchestrate/SKILL.md")
         cls.skill_blocks = html_blocks("dotfiles/base/.agents/skills/orchestrate/SKILL.md")
+        cls.pins_blocks = html_blocks("dotfiles/base/.agents/skills/orchestrate/references/pins.md")
 
     def block(self, name: str) -> str:
         labels: dict[str, str | tuple[str, ...]] = {**NATIVE_LABELS, "native-fallback": ("Claude Code", "Codex")}
         if name in labels:
-            body = self.skill_blocks["native-parents"]
+            body = self.pins_blocks["native-parents"]
             found: list[str] = []
             value = labels[name]
             values: tuple[str, ...] = value if isinstance(value, tuple) else (value,)
@@ -216,11 +217,12 @@ class OrchestrateTests(unittest.TestCase):
     def test_generated_policy_blocks_exist_exactly_once(self):
         html_expectations = {
             "dotfiles/base/.agents/skills/orchestrate/SKILL.md": {
-                "devin-entry", "routing-intro", "native-parents", "go-boundary", "expert-guidance", "devin-review", "nesting",
-                "pin-check", "native-scope", "bridge-procedure", "bridge-fallback",
+                "devin-entry", "routing-intro", "go-boundary", "expert-guidance", "devin-review", "nesting",
+                "pin-check", "native-scope", "bridge",
             },
-            "dotfiles/base/.agents/instructions/AGENTS.md": {"delegation", "routing-advice", "direct-models"},
-            "dotfiles/base/.agents/instructions/lean.md": {"delegation"},
+            "dotfiles/base/.agents/skills/orchestrate/references/pins.md": {"native-parents"},
+            "dotfiles/base/.agents/instructions/AGENTS.md": {"delegation", "routing-advice", "shared-rules"},
+            "dotfiles/base/.agents/instructions/lean.md": {"delegation", "shared-rules"},
             "tools/pi-subagent-bridge/README.md": {"routing-summary", "pi-nesting"},
             "docs/pi.md": {"routing-summary"},
             "docs/agent-setup.md": {"routing-summary", "capability-definitions", "capability-matrix", "capability-evidence"},
@@ -242,8 +244,7 @@ class OrchestrateTests(unittest.TestCase):
             self.assertFalse(any(POLICY["rootRoutes"].values()))
             self.assertIn("Native subagents in every harness", block)
             self.assertIn("If a harness has no native subagent capability, the parent does the work", block)
-            self.assertEqual(self.block("bridge-procedure").strip(), "")
-            self.assertEqual(self.block("bridge-fallback").strip(), "")
+            self.assertEqual(self.block("bridge").strip(), "")
             self.assertNotRegex(self.text, r"\bworker_(?:model_check|start|status|resume|steer|reply|handoff|cancel)\b")
             self.assertNotIn("pi-subagent-bridge scope-check", self.text)
             self.assertNotIn("Return to the bridge when capacity recovers", self.text)
@@ -285,8 +286,9 @@ class OrchestrateTests(unittest.TestCase):
         self.assert_summary_identifiers(readme_summary.split("\n\n", 1)[0])
 
     def test_direct_antigravity_models_require_an_availability_check(self):
-        self.assertEqual(html_blocks("dotfiles/base/.agents/instructions/AGENTS.md")["direct-models"].strip(), "")
-        direct = html_blocks("dotfiles/base/.gemini/config/AGENTS.md")["direct-models"]
+        self.assertNotIn("Antigravity main:", read("dotfiles/base/.agents/instructions/AGENTS.md"))
+        delegation = html_blocks("dotfiles/base/.gemini/config/AGENTS.md")["delegation"]
+        direct = delegation.split("\n- ")[-1] if "Antigravity main:" in delegation else ""
         if not HARNESSES["antigravity"]:
             self.assertEqual(direct.strip(), "")
             self.assertEqual(self.block("antigravity"), "")
@@ -328,7 +330,7 @@ class OrchestrateTests(unittest.TestCase):
             self.assertIn("`worker_model_check`", self.block("pin-check"))
             self.assertIn("tools/pi-subagent-bridge/README.md", self.block("pin-check"))
         else:
-            self.assertIn("Use the native tier mappings above", self.block("pin-check"))
+            self.assertIn("Use the native tier mappings in [references/pins.md]", self.block("pin-check"))
             self.assertIn("worker tools are disabled", self.block("pin-check"))
             self.assertNotIn("`worker_model_check`", self.text)
         for table in markdown_tables(self.text):

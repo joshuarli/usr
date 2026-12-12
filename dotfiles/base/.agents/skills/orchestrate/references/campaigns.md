@@ -45,8 +45,6 @@ Run this after each accepted slice, on resume, and whenever a slice fails twice.
 | Ready slices own disjoint files and headroom remains | Launch them now. |
 | The owner asks about progress | Report finished features and landed slices only. |
 
-When the shared bridge is enabled, provider fallback is internal orchestration, not progress: the bridge switches routes and `worker_status` records the switch in `fallback_reason` and `fallback_detail`. Do not narrate fallback hops, exhausted providers, or "lanes still running" status to the owner. Verify the worker normally and report only an accepted slice or a blocker that needs a decision.
-
 ## Run a slice
 
 1. **Brief.** Give the item ID, base revision, owned and forbidden files, expected outcome, acceptance command, attempt limit, and known failed approaches.
@@ -70,8 +68,6 @@ Choose checks from the diff and the affected consumers. Import, registration, sc
 
 Close a campaign when every local deliverable's acceptance passes. **Needs environment** items stay listed for the owner and do not hold the campaign open. Move what a future reader needs (rationale, invariants, decisions still in force) into the topic docs in domain terms, then delete the campaign's section and its **Sequence** items from the roadmap and update **Status**. The roadmap itself stays; with no work left, **Status** says `idle`.
 
-To close, stop lanes and run `codex-campaign-closeout.py begin --path <owned-lane>` from the integration worktree, repeating `--path` for each recorded campaign lane. An empty path list tracks nothing; it never infers ownership from all repository worktrees. For every named lane, review and commit only its scoped changes, then run `codex-campaign-closeout.py publish --path <path>` before retirement or retention. It pushes exactly the clean, named lane branch to origin and verifies the remote SHA without force. No Stop hook pushes. Red or paused work still gets a remote checkpoint but stays out of integration. A failed publication blocks closeout; keep the checkout. Resolve published lanes with the [general lifecycle](../SKILL.md#worktree-lifecycle). Push and verify the integration branch and its updated roadmap separately. Allow only retained trees, with `codex-campaign-closeout.py allow --path <path> --reason <reason>`. Retained lanes stay clean at their recorded HEAD and branch. `codex-campaign-closeout.py check --json` is the ordinary read-only check: it reports the remaining lanes and exits 0 when clean or inactive, 1 when lanes remain, and 2 when the check itself fails. If work resumes or the scope changes, run `codex-campaign-closeout.py cancel` before beginning again.
-
-The Stop hook may request one continuation to account for unresolved named lanes. If `stop_hook_active` is already true, it reports a nonblocking warning and preserves the marker for later resumption. A legacy marker without explicit ownership asks for review and restart with named paths; it never authorizes sweeping other worktrees. This closeout accounting is separate from opportunistic disk-pressure cleanup.
+In Codex, close with the [closeout guard](codex-closeout.md) before retiring lanes.
 
 To pause, use `campaign-winddown`. It pauses the whole roadmap.

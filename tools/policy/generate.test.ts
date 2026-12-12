@@ -5,7 +5,8 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { HARNESS_IDS, SWITCH_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
-import { main, renderOutputs, replaceBlocks, writeOutputs, NATIVE_LANE_GUARD, TEMPLATE_PATHS, type Policy } from "./generate.ts"
+import { main, renderOutputs, replaceBlocks, writeOutputs, LEAN_CONTRACTS, NATIVE_LANE_GUARD, NORMAL_CONTRACTS, TEMPLATE_PATHS, type Policy } from "./generate.ts"
+import { SHARED_RULES } from "./contract-rules.ts"
 import { HISTORICAL_SOURCES } from "./harness-context.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
@@ -55,7 +56,7 @@ test("writer lane publication renders in native and bridge worker contracts", ()
       const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
       const skill = renderOutputs(f.root, policy).find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
       const block = (name: string) => skill.split(`<!-- policy:begin ${name} -->`)[1]!.split(`<!-- policy:end ${name} -->`)[0]!
-      for (const name of bridge ? ["native-scope", "bridge-procedure"] : ["native-scope"]) {
+      for (const name of bridge ? ["native-scope", "bridge"] : ["native-scope"]) {
         assert.match(block(name), /must push the reviewed lane branch before terminal handoff/, name)
         assert.match(block(name), /force-push/, name)
         assert.doesNotMatch(block(name), /switch branches or push/, name)
@@ -197,7 +198,7 @@ test("retired roles cannot silently survive in native profiles or harness config
     const outputs = renderOutputs(f.root, policy)
     assert.ok(!outputs.some(output => output.path.endsWith("agents/mechanic.md")))
     for (const output of outputs) {
-      if (output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md") {
+      if (output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md") {
         assert.ok(output.content.includes("| mechanic | `usr-mechanic` |"))
         continue
       }
@@ -254,7 +255,8 @@ test("Codex native pins render in both bridge states and disappear when Codex is
       const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
       const outputs = renderOutputs(f.root, policy)
       const skill = outputs.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
-      const native = skill.split("**Codex native subagents:**")[1]!.split("<!-- policy:end native-parents -->")[0]!
+      const pins = outputs.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
+      const native = pins.split("**Codex native subagents:**")[1]!.split("<!-- policy:end native-parents -->")[0]!
       for (const [tier, pin] of Object.entries(policy.codexNative))
         assert.ok(native.includes(`${tier}: \`${pin.model}\` (\`${pin.effort}\`)`), `${bridge}: ${tier}`)
       assert.match(native, /Pass both on every spawn/)
@@ -262,8 +264,8 @@ test("Codex native pins render in both bridge states and disappear when Codex is
       if (bridge) assert.match(native, /`expert` and `god` assignments always use these native lanes/)
       assert.match(skill, /`god` tier is Codex-native only and never a bridge tier/)
       const disabled = renderOutputs(f.root, policyForHarnesses({ ...policy.harnesses, codex: false }))
-      const disabledSkill = disabled.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
-      assert.doesNotMatch(disabledSkill, /Codex native subagents|gpt-6\.2-(astra|sol)/)
+      const disabledPins = disabled.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
+      assert.doesNotMatch(disabledPins, /Codex native subagents|gpt-6\.2-(astra|sol)/)
     }
   } finally { f.close() }
 })
@@ -593,9 +595,11 @@ test("native-only writer profiles keep native scope guards in either bridge mode
 test("native-only parents keep direct scope checks when bridge procedures are available", () => {
   for (const bridge of [false, true]) {
     const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
-    const skill = renderOutputs(ROOT, policy).find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
-    const block = (name: string) => skill.split(`<!-- policy:begin ${name} -->`)[1]!.split(`<!-- policy:end ${name} -->`)[0]!
-    const command = block("native-parents").split("**Command Code exception:**")[1]!.split("\n\n**")[0]!
+    const rendered = renderOutputs(ROOT, policy)
+    const skill = rendered.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
+    const pins = rendered.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
+    const block = (name: string, text = skill) => text.split(`<!-- policy:begin ${name} -->`)[1]!.split(`<!-- policy:end ${name} -->`)[0]!
+    const command = block("native-parents", pins).split("**Command Code exception:**")[1]!.split("\n\n**")[0]!
     assert.match(command, /parent checks each writer's branch, changed paths and acceptance proof directly/)
     assert.doesNotMatch(command, /scope-check/)
     const scope = block("native-scope")
@@ -610,10 +614,10 @@ test("native-only parents keep direct scope checks when bridge procedures are av
       assert.match(native, /\*\*Native-only parents:\*\*/)
       assert.match(scope.split("**Bridge-capable parents:**")[1]!, /pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE/)
       assert.match(scope.split("**Bridge-capable parents:**")[1]!, /pi-subagent-bridge scope-check --lane ID/)
-      assert.match(block("bridge-procedure"), /Bridge-path parents only/)
+      assert.match(block("bridge"), /Bridge-path parents only/)
     } else {
       assert.doesNotMatch(scope, /`pi-subagent-bridge/)
-      assert.equal(block("bridge-procedure").trim(), "")
+      assert.equal(block("bridge").trim(), "")
     }
   }
 })
@@ -638,7 +642,7 @@ test("Devin free and Fusion modes stay native independently of the global bridge
 
         const instructions = content("dotfiles/base/.config/devin/AGENTS.md")
         assert.match(instructions, /Do not load `orchestrate` or call `decide`/)
-        assert.doesNotMatch(instructions, /Before delegation, read `orchestrate`|Read `orchestrate` when you are about to assign work|decide route --guide/)
+        assert.doesNotMatch(instructions, /Before delegation, read `orchestrate`|decide route --guide/)
         assert.match(instructions, /always banned in Devin, even when its global switch is enabled/)
         assert.match(instructions, free ? /only SWE-2\.1 Max/ : /Fusion owns coordination/)
         const skill = content("dotfiles/base/.agents/skills/orchestrate/SKILL.md")
@@ -652,4 +656,17 @@ test("Devin free and Fusion modes stay native independently of the global bridge
       }
     }
   } finally { f.close() }
+})
+
+test("normal and lean contracts render the shared rules from one source and carry no direct-models block", () => {
+  const outputs = renderOutputs(ROOT, ENABLED_POLICY)
+  const content = (path: string) => outputs.find(output => output.path === path)!.content
+  const paths = [...Object.values(NORMAL_CONTRACTS), ...Object.values(LEAN_CONTRACTS)].filter((path): path is string => path !== null)
+  for (const path of paths) {
+    const text = content(path)
+    assert.equal(text.split(SHARED_RULES).length, 2, path)
+    assert.doesNotMatch(text, /policy:begin direct-models/, path)
+  }
+  assert.match(content(NORMAL_CONTRACTS.antigravity!), /Antigravity main:/)
+  assert.doesNotMatch(content(NORMAL_CONTRACTS.codex!), /Antigravity main:/)
 })

@@ -4,13 +4,13 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 
 | Harness and reported model | Contract |
 | --- | --- |
-| Claude Code, exactly `claude-opus-5-5` | [Lean, Claude projection](../dotfiles/base/.agents/instructions/lean.claude.md) |
-| Codex, exactly `gpt-6.3-astra` or `gpt-6.2-sol` | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
-| Claude Code, other or missing model IDs | [Normal, Claude projection](../dotfiles/base/.agents/instructions/normal.claude.md) |
-| Codex, other or missing model IDs | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
+| Claude Code, a model `select_profile` selects | [Lean, Claude projection](../dotfiles/base/.agents/instructions/lean.claude.md) |
+| Codex, a model `select_profile` selects | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
+| Claude Code, any other or missing model | [Normal, Claude projection](../dotfiles/base/.agents/instructions/normal.claude.md) |
+| Codex, any other or missing model | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
 
-Edit only `lean.md` and `AGENTS.md` in `dotfiles/base/.agents/instructions/`; the other files are projections of them. `make generate` copies each source and rewrites its `delegation` and `direct-models` blocks with only the reading harness's rules, so no session carries another harness's routing exceptions. `make check-generated` rejects a hand-edited projection.
+Edit only `lean.md` and `AGENTS.md` in `dotfiles/base/.agents/instructions/`; the other files are projections of them. `make generate` copies each source and rewrites its `delegation`, `routing-advice` and `shared-rules` blocks, so no session carries another harness's routing exceptions. The `shared-rules` text comes from [`contract-rules.ts`](../tools/policy/contract-rules.ts), so both contracts state those rules once. `make check-generated` rejects a hand-edited projection.
 
 The lean version keeps owner preferences and boundaries rather than general coaching. It no longer requires loading `do` merely because a task is substantive. Requested workflows and useful task-specific skills still apply; `orchestrate` still governs every delegation. Performance, structured-data and renaming procedures are read only when relevant. The shared skill catalog and its invocation metadata have not changed, so this reduces the user contract, not all context a harness may load.
 
@@ -22,7 +22,7 @@ See [Antigravity native tiers](antigravity-native.md) for the native model-selec
 
 ## Astra 6.3 model baseline
 
-Reviewed December 11, 2026 against the [GPT-6.3 system card](https://deploymentsafety.openai.com/gpt-6-3-astra), [model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [migration and prompting guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra), and [Codex release documentation](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra). The Codex coordinator is `gpt-6.3-astra` at `medium` effort and `default` service tier. Exact Astra 6.3 and Sol 6.2 IDs select the lean contract. Native child pins are generated from `CODEX_NATIVE` in the [model policy](../tools/pi-subagent-bridge/src/policy.ts) into [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md); `god` is Astra 6.3 high and Codex-native only. Sol, Luna and Terra allocations and memory models retain their pins. Astra 6 and 6.1, Carbon and Fable remain prohibited. Astra 6.2 is no longer an active native pin or lean-profile selector; existing receipts and explicit historical selections remain valid under the unchanged shared ban. The metered API worker guards continue to reject every Astra version.
+Reviewed December 11, 2026 against the [GPT-6.3 system card](https://deploymentsafety.openai.com/gpt-6-3-astra), [model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [migration and prompting guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra), and [Codex release documentation](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra). The Codex coordinator is `gpt-6.3-astra` at `medium` effort and `default` service tier. Native child pins are generated from `CODEX_NATIVE` in the [model policy](../tools/pi-subagent-bridge/src/policy.ts) into [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md); `god` is Astra 6.3 high and Codex-native only. Sol, Luna and Terra allocations and memory models retain their pins. Astra 6 and 6.1, Carbon and Fable remain prohibited. Astra 6.2 is no longer an active native pin; existing receipts and explicit historical selections remain valid under the unchanged shared ban. The metered API worker guards continue to reject every Astra version.
 
 The API card retains a 1.05M-token context window, 922K maximum input, 128K maximum output, and fixed low/medium/high/xhigh/max efforts. Codex supplies its own native context limit and instructions: leave the context-window override unset. Retain the owner's 400000-token total compaction trigger; it is not a context-window override. Keep standard fixed reasoning: the new optional Persistent mode can consume substantially more tokens and needs an explicit bounded task and verification criteria. Astra 6.3 supports Fast but not Ultrafast or API Pro mode. Do not infer local client support from API availability.
 
@@ -44,7 +44,7 @@ If the hook is disabled, untrusted, unsupported, or fails, the bootstrap directs
 
 After pulling, review `sh sync plan`, then run `sh sync`. This installs the new selector, profile files, and Codex override through existing link ownership, and removes previously owned overlay paths. An unmanaged pre-existing `AGENTS.override.md` is a conflict to resolve, not something to overwrite. No host sync is performed by the tests.
 
-If hook commands change, review/trust them in Codex's `/hooks`; changing the selected model does not change those commands. Start a fresh conversation on the intended model. Claude needs a fresh session after a settings change. The default Codex Astra 6.3 session selects the lean contract; Terra and Luna children continue to select the normal contract.
+If hook commands change, review/trust them in Codex's `/hooks`; changing the selected model does not change those commands. Start a fresh conversation on the intended model. Claude needs a fresh session after a settings change. The selector's model predicate decides, from the child's own reported model, which contract a session or child gets; models it does not name select the normal contract.
 
 **Change profiles by starting a fresh conversation without inherited history.** In-session model changes do not replace the selected contract. Startup/resume/clear/compaction/fork events can reload according to the reported model, but hooks cannot erase earlier messages or summaries. Resuming, forking, switching models, or spawning a child with inherited context is therefore not proof that the old contract is absent. A hidden provider fallback is also not observable here. Do not use this mechanism as a security boundary.
 
@@ -52,7 +52,7 @@ Other harnesses retain their normal adapters. A harness that imports Claude hook
 
 ## Verify
 
-Run `python3 -I -S dotfiles/instructions-test.py`. The scratch guard requires `.work/` in `.git/info/exclude` and rejects symlinked scratch paths. Tests cover exact selection, complete normal fallback, rebuild events, no per-prompt/switch output, child models, bounded malformed input, file errors, installed symlinks, actual registered commands, and the lean entry-point budget. The lean contract plus bootstrap must be less than half the normal contract's byte size; this is not a tokenizer measurement.
+Run `python3 -I -S dotfiles/instructions-test.py`. The scratch guard requires `.work/` in `.git/info/exclude` and rejects symlinked scratch paths. Tests cover exact selection, complete normal fallback, rebuild events, no per-prompt/switch output, child models, bounded malformed input, file errors, installed symlinks, actual registered commands, and the lean entry-point budget. The lean contract plus bootstrap must stay under the byte budget in that test; this is not a tokenizer measurement.
 
 Also run the named `SkillCampaignTests.test_global_instruction_adapters_resolve_to_their_selected_entry_points`, `test_claude_skips_instruction_adapters_while_working_in_this_repo`, and `test_claude_finds_no_nested_skills_directory_in_this_repo` cases in `dotfiles/skills-campaign-test.py`, plus `DecideTests.test_all_coding_harnesses_share_one_routing_policy` in `tools/decide/tests/test_decide.py`.
 

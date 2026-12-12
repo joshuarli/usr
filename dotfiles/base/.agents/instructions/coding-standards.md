@@ -19,30 +19,4 @@ In Claude Code and Codex, a PostToolUse hook (`standards hook`) names each stand
 
 A standard binds only the code a change touches. A repository's own instructions win where they are more specific.
 
-## Adding a standard
-
-Write `~/usr/dotfiles/base/.agents/standards/<name>.md`. The file opens with TOML frontmatter between `+++` lines:
-
-```toml
-name = "<name>"                 # the file name
-summary = "One line."
-
-[[trigger]]                     # a standard fires when any trigger fires
-paths = ["*.py", "!*_pb2.py"]   # gitignore rules: last match wins, "/" anchors, "**" spans directories, a trailing "/" means a directory
-content = ['\bargparse\b']    # conditions in one trigger must all hold: paths, shebang (first line), content (added lines)
-
-[examples]                      # standards check proves these
-match = ["tools/cli.py", { path = "bin/run", text = "#!/bin/sh\n" }]
-skip = ["gen/a_pb2.py", "README.md"]
-```
-
-`content` regexes run in multiline mode over a file's added lines (its whole text for untracked files and `--tree`), so `^` and `$` anchor at line boundaries; prefer `[ \t]` over `\s` where a match must not cross a line break. `paths` are matched against the repository-relative path. A broad code trigger should exclude data files (`!*.json`, `!*.jsonl`, `!*.log`, and similar) so fixtures and logs do not select it.
-
-The body needs a `## Code` section: the rules the gate applies to touched code. Put repository-wide work, such as adopting a tool or migrating every file, under `## Adoption`; only an explicit `/standardize` applies it. Run `standards check`, and `standards explain FILE` to see why a trigger matched or missed. Prefer a lint or test that rejects a violation mechanically; a standard covers what a tool cannot check.
-
-### Out of scope
-
-The owner has ruled these out. Do not write standards for them, and do not fold their rules into another standard:
-
-- C and C headers.
-- Python packaging and project layout: `pyproject.toml` project metadata, build backends, and source layouts. The `python` standard's ty and Ruff configuration stays in scope.
+Adding or changing a standard: [docs/standards.md](../../../../docs/standards.md).

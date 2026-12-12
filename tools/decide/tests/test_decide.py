@@ -1209,7 +1209,7 @@ class DecideTests(unittest.TestCase):
                 self.assertNotIn("Before delegation, read `orchestrate`", projection, path)
                 continue
             self.assertIn("Before delegation, read `orchestrate`", projection, path)
-            self.assertIn("Read `orchestrate` when you are about to assign work to a coding subagent", projection, path)
+            self.assertIn("decide route --guide", projection, path)
         bootstrap = ROOT / "dotfiles/base/.agents/instructions/bootstrap.md"
         for path in ("dotfiles/base/.claude/CLAUDE.md", "dotfiles/base/.codex/AGENTS.override.md"):
             self.assertEqual((ROOT / path).resolve(strict=True), bootstrap.resolve(strict=True))
@@ -1219,7 +1219,6 @@ class DecideTests(unittest.TestCase):
             self.assertIn("pi-subagent-bridge", lean)
             self.assertIn("consult `decide`", lean)
         instructions = canonical.read_text()
-        self.assertIn("Read `orchestrate` when you are about to assign work to a coding subagent", instructions)
         self.assertIn("decide route --guide", instructions)
         self.assertIn("pinned model/provider", instructions)
         orchestrate = ROOT / "dotfiles/base/.agents/skills/orchestrate/SKILL.md"

@@ -26,6 +26,7 @@ BOOTSTRAP = BASE / ".agents/instructions/bootstrap.md"
 WORK = ROOT / ".work/tmp"
 EVENTS = {"claude": ("SessionStart",), "codex": ("SessionStart", "SubagentStart")}
 MODELS = {"claude": "claude-opus-5-5", "codex": "gpt-6.3-astra"}
+LEAN_BUDGET_BYTES = 9500
 
 
 def run_hook(harness: str, payload: object, script: Path = HOOK,
@@ -213,7 +214,7 @@ class InstructionTests(unittest.TestCase):
                 self.assertEqual(found, set(EVENTS[harness]))
         self.assertNotIn("model_instructions_file", configs["codex"])
 
-    def test_lean_entry_points_exclude_the_normal_contract_and_stay_under_half_its_size(self):
+    def test_lean_entry_points_exclude_the_normal_contract_and_stay_within_the_byte_budget(self):
         claude = BASE / ".claude/CLAUDE.md"
         codex = next(path for path in (BASE / ".codex/AGENTS.override.md", NORMAL) if path.read_text().strip())
         for harness, entry in (("claude", claude), ("codex", codex)):
@@ -222,9 +223,10 @@ class InstructionTests(unittest.TestCase):
             self.assertFalse(entry.readlink().is_absolute())
             self.assertEqual(entry.resolve(strict=True), BOOTSTRAP.resolve(strict=True))
             context = entry.read_bytes() + lean.read_bytes()
-            self.assertLess(len(context), len(NORMAL.read_bytes()) // 2)
+            self.assertLess(len(context), LEAN_BUDGET_BYTES)
+            self.assertLess(len(context), len(NORMAL.read_bytes()))
             self.assertNotIn(NORMAL.read_bytes(), context)
-            self.assertNotIn(b"Read `orchestrate` when you are about to assign work", context)
+            self.assertNotIn(b"decide route --guide", context)
         bootstrap = BOOTSTRAP.read_text()
         self.assertIn("~/.agents/instructions/AGENTS.md", bootstrap)
         self.assertNotIn("@", bootstrap)

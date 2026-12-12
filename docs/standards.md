@@ -1,0 +1,35 @@
+# Coding standards
+
+Standards are plain files in [`dotfiles/base/.agents/standards/`](../dotfiles/base/.agents/standards/), linked to `~/.agents/standards/`, not skills. A skill's description sits in every session's context and loads only when the model decides it applies; a standard costs nothing until a change triggers it. Rules for how code must look (CLI design, error models, lifecycle and concurrency, OS boundaries, portability across macOS and Linux, security, durable state, and the language standards) are standards; methods and workflows such as `architect`, `root-cause` and `make-it-fast` stay skills. Prefer a lint or test for any rule a tool can check.
+
+The [standards gate](../dotfiles/base/.agents/instructions/coding-standards.md) owns how agents select and apply standards; `do` and `review` run the same gate. `standards explain FILE` shows each trigger's verdict.
+
+A standard's body splits into `## Code`, which the gate applies to touched code, and `## Adoption`, repository-wide work that only an explicit `/standardize` run performs. `/standardize` selects standards with `standards select --tree` and owns the shared process: scope, contract inspection, ordered passes, and verification.
+
+## Adding a standard
+
+Write `dotfiles/base/.agents/standards/<name>.md`. The file opens with TOML frontmatter between `+++` lines:
+
+```toml
+name = "<name>"                 # the file name
+summary = "One line."
+
+[[trigger]]                     # a standard fires when any trigger fires
+paths = ["*.py", "!*_pb2.py"]   # gitignore rules: last match wins, "/" anchors, "**" spans directories, a trailing "/" means a directory
+content = ['\bargparse\b']    # conditions in one trigger must all hold: paths, shebang (first line), content (added lines)
+
+[examples]                      # standards check proves these
+match = ["tools/cli.py", { path = "bin/run", text = "#!/bin/sh\n" }]
+skip = ["gen/a_pb2.py", "README.md"]
+```
+
+`content` regexes run in multiline mode over a file's added lines (its whole text for untracked files and `--tree`), so `^` and `$` anchor at line boundaries; prefer `[ \t]` over `\s` where a match must not cross a line break. `paths` are matched against the repository-relative path. A broad code trigger should exclude data files (`!*.json`, `!*.jsonl`, `!*.log`, and similar) so fixtures and logs do not select it.
+
+The body needs a `## Code` section: the rules the gate applies to touched code. Put repository-wide work, such as adopting a tool or migrating every file, under `## Adoption`; only an explicit `/standardize` applies it. Run `standards check`, and `standards explain FILE` to see why a trigger matched or missed. Prefer a lint or test that rejects a violation mechanically; a standard covers what a tool cannot check.
+
+## Out of scope
+
+The owner has ruled these out. Do not write standards for them, and do not fold their rules into another standard:
+
+- C and C headers.
+- Python packaging and project layout: `pyproject.toml` project metadata, build backends, and source layouts. The `python` standard's ty and Ruff configuration stays in scope.
