@@ -1,0 +1,38 @@
+[
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:{}\n",
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".local": "dir 755",
+    ".local/bin": "dir 755",
+    ".local/share": "dir 755",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "sync: removed retired Intercom launcher <HOME>/.local/bin/claude-intercom-hook\nsync: removed retired Intercom launcher <HOME>/.local/bin/claude-intercom-mcp\nsync: removed retired Intercom launcher <HOME>/.local/bin/ccim\nsync: unregistered agent-mail MCP server from <HOME>/.claude.json\n"
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{}\n",
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".local": "dir 755",
+    ".local/bin": "dir 755",
+    ".local/share": "dir 755",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: agent-mail: agent-mail MCP registration is missing from <HOME>/.claude.json\n",
+   "stdout": ""
+  }
+ ]
+]

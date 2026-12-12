@@ -1,0 +1,140 @@
+[
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Node.js is missing\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Node.js is missing\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Node.js is missing\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Node.js is missing\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stdout": ""
+  }
+ ]
+]

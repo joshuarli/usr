@@ -1,0 +1,42 @@
+[
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\"mcp\": {\"servers\": {\"pi-subagent-bridge\": {\"type\": \"local\", \"command\": [\"pi-subagent-bridge\", \"mcp\"]}}},\n \"unicode\": \"caf\\u00e9 \\ud83d\\ude00 é 😀\", \"esc\": \"a\\\"b\\\\c\\n\\t\\u0001\\u007f/\", \"num\": [1, -0, 1.50, 1e5, 2E-3, -0.0, 12345678901234567890, 0.1],\n \"dup\": 1, \"dup\": 2, \"empty\": {}, \"list\": [], \"nest\": [[], [{}], {\"a\": [null, true, false]}], \"é\": 1}",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: OpenCode worker bridge: pi-subagent-bridge MCP registration is still present\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"unicode\": \"café 😀 é 😀\",\n  \"esc\": \"a\\\"b\\\\c\\n\\t\\u0001/\",\n  \"num\": [\n    1,\n    0,\n    1.5,\n    100000.0,\n    0.002,\n    -0.0,\n    12345678901234567890,\n    0.1\n  ],\n  \"dup\": 2,\n  \"empty\": {},\n  \"list\": [],\n  \"nest\": [\n    [],\n    [\n      {}\n    ],\n    {\n      \"a\": [\n        null,\n        true,\n        false\n      ]\n    }\n  ],\n  \"é\": 1\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
+    "opencode.log": "file 644 text:service status\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered pi-subagent-bridge\nsync: OpenCode service not running; MCP registration takes effect when opencode next starts\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"unicode\": \"café 😀 é 😀\",\n  \"esc\": \"a\\\"b\\\\c\\n\\t\\u0001/\",\n  \"num\": [\n    1,\n    0,\n    1.5,\n    100000.0,\n    0.002,\n    -0.0,\n    12345678901234567890,\n    0.1\n  ],\n  \"dup\": 2,\n  \"empty\": {},\n  \"list\": [],\n  \"nest\": [\n    [],\n    [\n      {}\n    ],\n    {\n      \"a\": [\n        null,\n        true,\n        false\n      ]\n    }\n  ],\n  \"é\": 1\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
+    "opencode.log": "file 644 text:service status\n"
+   },
+   "stderr": "",
+   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+  }
+ ]
+]

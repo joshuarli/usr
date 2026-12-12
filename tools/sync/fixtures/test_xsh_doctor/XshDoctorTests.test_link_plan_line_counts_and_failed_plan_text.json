@@ -1,0 +1,187 @@
+[
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "problem: 2 missing, 0 conflicting, 1 obsolete layer links",
+   "LINK: a -> b",
+   "LINK: c -> d",
+   "PRUNE: e",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "ok: Brewfile packages are installed",
+   "macOS shell:",
+   "ok: /bin/sh runs dash"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "problem: 1 missing, 1 conflicting, 0 obsolete layer links",
+   "CONFLICT: x",
+   "LINK: a -> b",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "ok: Brewfile packages are installed",
+   "macOS shell:",
+   "ok: /bin/sh runs dash"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "problem: sync plan failed (3)",
+   "boom",
+   "second line",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "ok: Brewfile packages are installed",
+   "macOS shell:",
+   "ok: /bin/sh runs dash"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "problem: sync plan failed (2)",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "ok: Brewfile packages are installed",
+   "macOS shell:",
+   "ok: /bin/sh runs dash"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "problem: 0 missing, 1 conflicting, 0 obsolete layer links",
+   "CONFLICT: x",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "ok: Brewfile packages are installed",
+   "macOS shell:",
+   "ok: /bin/sh runs dash"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 2 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "problem: 0 missing, 0 conflicting, 1 obsolete layer links",
+   "PRUNE: e",
+   "problem: sync plan failed (4)",
+   "PRUNE: e",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "ok: Brewfile packages are installed",
+   "macOS shell:",
+   "ok: /bin/sh runs dash"
+  ]
+ },
+ {
+  "passed": true,
+  "quiet_stderr": null,
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "ok: Brewfile packages are installed",
+   "macOS shell:",
+   "ok: /bin/sh runs dash",
+   "ok: doctor passed"
+  ]
+ }
+]

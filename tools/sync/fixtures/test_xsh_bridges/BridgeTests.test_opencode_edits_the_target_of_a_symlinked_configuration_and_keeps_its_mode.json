@@ -1,0 +1,132 @@
+[
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link ../../dotfiles.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
+    "dotfiles.json": "file 640 text:{\n  \"theme\": \"dark\",\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pi-subagent-bridge\",\n          \"mcp\"\n        ],\n        \"codemode\": false\n      },\n      \"keep\": {}\n    }\n  }\n}\n"
+   },
+   "stderr": "sync: OpenCode worker bridge: pi-subagent-bridge MCP registration is still present\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link ../../dotfiles.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
+    "dotfiles.json": "file 640 text:{\n  \"theme\": \"dark\",\n  \"mcp\": {\n    \"servers\": {\n      \"keep\": {}\n    }\n  }\n}\n",
+    "opencode.log": "file 644 text:service status\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered pi-subagent-bridge\nsync: OpenCode service not running; MCP registration takes effect when opencode next starts\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link ../../dotfiles.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
+    "dotfiles.json": "file 640 text:{\n  \"theme\": \"dark\",\n  \"mcp\": {\n    \"servers\": {\n      \"keep\": {}\n    }\n  }\n}\n",
+    "opencode.log": "file 644 text:service status\n"
+   },
+   "stderr": "",
+   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link <HOME>/middle.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
+    "middle.json": "link <HOME>/real/opencode.json",
+    "real": "dir 755",
+    "real/opencode.json": "file 600 text:{\"mcp\": {\"servers\": {\"pi-subagent-bridge\": {\"type\": \"local\", \"command\": [\"pi-subagent-bridge\", \"mcp\"], \"codemode\": false}}}}"
+   },
+   "stderr": "sync: OpenCode worker bridge: pi-subagent-bridge MCP registration is still present\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link <HOME>/middle.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
+    "middle.json": "link <HOME>/real/opencode.json",
+    "opencode.log": "file 644 text:service status\n",
+    "real": "dir 755",
+    "real/opencode.json": "file 600 text:{}\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered pi-subagent-bridge\nsync: OpenCode service not running; MCP registration takes effect when opencode next starts\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link <HOME>/middle.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n",
+    "middle.json": "link <HOME>/real/opencode.json",
+    "opencode.log": "file 644 text:service status\n",
+    "real": "dir 755",
+    "real/opencode.json": "file 600 text:{}\n"
+   },
+   "stderr": "",
+   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link nowhere/opencode.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link nowhere/opencode.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "link nowhere/opencode.json",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+  }
+ ]
+]

@@ -1,4 +1,4 @@
-"""sync_bridges.xsh against opencode-worker.py and mail_mcp.py in twin disposable homes with a faked opencode service."""
+"""Replay the four bridge helpers' recorded outcomes and filesystem changes against sync_bridges.xsh."""
 
 import hashlib
 import json
@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, TypedDict, override
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
@@ -91,6 +91,7 @@ class Home:
     def __init__(self, path: Path, usr: Path | None = None) -> None:
         self.path = path
         self.usr = usr
+        self.owner_digests: dict[str, dict[str, str]] = {owner: {} for _, owner, _ in WORKERS.values()}
 
     @property
     def server(self) -> str:
@@ -124,30 +125,47 @@ class Home:
         return self.json(OPENCODE_CONFIG, {**extra, "mcp": {"servers": servers}})
 
 
-def snapshot(home: Path, hide: str, usr: Path | None = None) -> dict[str, tuple[object, ...]]:
-    swaps = [(hide, "<HOME>")] + ([(str(usr), "<USR>")] if usr else [])
-    entries = {}
-    roots = [(home, "")] + ([(usr / "tools/pi-subagent-bridge", "usr/")] if usr else [])
-    for root, label in roots:
-        for directory, names, files in os.walk(root):
-            for name in sorted(names + files):
-                location = Path(directory, name)
-                relative = label + str(location.relative_to(root))
-                status = location.lstat()
-                if stat.S_ISLNK(status.st_mode):
-                    target = os.readlink(location)
-                    for old, new in swaps:
-                        target = target.replace(old, new)
-                    entries[relative] = ("link", target)
-                elif stat.S_ISDIR(status.st_mode):
-                    entries[relative] = ("dir", stat.S_IMODE(status.st_mode))
-                elif stat.S_ISREG(status.st_mode):
-                    content = location.read_bytes()
-                    for old, new in swaps:
-                        content = content.replace(old.encode(), new.encode())
-                    entries[relative] = ("file", stat.S_IMODE(status.st_mode), content)
-                else:
-                    entries[relative] = ("special", stat.S_IFMT(status.st_mode))
+def normalized(text: str, home: str, usr: str) -> str:
+    key, triple = host_platform()
+    return text.replace(home, "<HOME>").replace(usr, "<USR>").replace(triple, "<TRIPLE>").replace(key, "<TARGET>")
+
+
+def observe_owner_digests(home: Home) -> None:
+    """Remember matching fingerprints from each step, including entries replaced or removed later."""
+    if home.usr is None:
+        return
+    for config, owner, _ in WORKERS.values():
+        path = home.path / config
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            document: object = json.loads(path.read_text(encoding="utf-8-sig"))
+        except ValueError:
+            continue
+        servers = document.get("mcpServers") if isinstance(document, dict) else None
+        if isinstance(servers, dict) and BRIDGE in servers:
+            entry = servers.get(BRIDGE)
+            portable = normalized(json.dumps(entry, sort_keys=True, separators=(",", ":")), str(home.path), str(home.usr))
+            home.owner_digests[owner][fingerprint(entry)] = hashlib.sha256(portable.encode()).hexdigest()
+
+
+def snapshot(home: Home, usr: Path, root: Path) -> dict[str, str]:
+    home_token = f"$ROOT/{home.path.relative_to(root)}"
+    usr_token = f"$ROOT/{usr.relative_to(root)}"
+
+    def observed_tree(path: Path) -> dict[str, str]:
+        return {name: f"special {stat.S_IFMT((path / name).lstat().st_mode):o}" if value.startswith("other ")
+                else normalized(value, home_token, usr_token) for name, value in xsh_prepared.tree(path, root).items()}
+
+    entries = observed_tree(home.path)
+    if home.usr is not None:
+        entries.update({f"usr/{name}": value for name, value in observed_tree(usr / "tools/pi-subagent-bridge").items()})
+    for owner, digests in home.owner_digests.items():
+        value = entries.get(owner, "")
+        if value.startswith("file ") and " text:" in value:
+            for actual, portable in digests.items():
+                value = value.replace(f'"{actual}"', f'"{portable}"')
+            entries[owner] = value
     return entries
 
 
@@ -156,14 +174,17 @@ Setup = Callable[[Home], object]
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class BridgeTests(unittest.TestCase):
-    def setUp(self):
+    @override
+    def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory(prefix="usr-bridges-")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         self.usr = self.root / "usr"
         (self.usr / "tools/sync").mkdir(parents=True)
-        for name in (*SCRIPTS.values(), "harnesses.py", "pi_offline.py", "pi_release.py"):
-            shutil.copy2(SOURCE / name, self.usr / "tools/sync" / name)
+        if self.fixture.executor == "python":
+            for name in (*SCRIPTS.values(), "harnesses.py", "pi_offline.py", "pi_release.py"):
+                shutil.copy2(SOURCE / name, self.usr / "tools/sync" / name)
         (self.usr / "tools/pi-subagent-bridge/src").mkdir(parents=True)
         (self.usr / "tools/pi-subagent-bridge/src/server.ts").write_text("export {}\n")
         self.switches = json.loads((SOURCE.parents[1] / "harnesses.json").read_text())
@@ -175,71 +196,48 @@ class BridgeTests(unittest.TestCase):
         values = {key: value if value is None else type(value)(value.replace("<HOME>", str(home))) for key, value in extra.items()}
         return xsh_prepared.environment(self.root, {"PATH": f"{home}/bin:/usr/bin:/bin", "XDG_CACHE_HOME": None, **values}, home=home)
 
-    def twin(self, setup: Setup, service: str | None) -> list[Path]:
-        homes = []
-        self.rounds += 1
-        for side in ("python", "xsh"):
-            home = self.root / f"round{self.rounds}" / side / "home"
-            home.mkdir(parents=True)
-            if service:
-                stub = Home(home).put("bin/opencode", f'#!/bin/sh\necho "$@" >> "$HOME/opencode.log"\n{SERVICES[service]}', 0o755)
-                self.assertTrue(stub.exists())
-            setup(Home(home))
-            homes.append(home)
-        return homes
+    def fresh_home(self, setup: Setup, service: str | None, worker_checkout: bool) -> Home:
+        round_dir = self.root / f"round{self.rounds}"
+        home = Home(round_dir / "home", round_dir / "usr" if worker_checkout else None)
+        home.path.mkdir(parents=True)
+        if home.usr is not None:
+            shutil.copytree(self.usr, home.usr)
+        if service:
+            home.put("bin/opencode", f'#!/bin/sh\necho "$@" >> "$HOME/opencode.log"\n{SERVICES[service]}', 0o755)
+        setup(home)
+        return home
 
-    def sided_run(self, setup: Setup, steps: tuple[tuple[str, ...], ...], side: str,
-                  env: Mapping[str, str]) -> list[tuple[Outcome, dict[str, tuple[object, ...]]]]:
-        """Run every step on one fresh home and usr checkout at the same paths for each side, so path-derived records match."""
-        home, usr = self.root / f"round{self.rounds}" / "home", self.root / f"round{self.rounds}" / "usr"
-        for directory in (home, usr):
-            if directory.exists():
-                shutil.rmtree(directory)
-        home.mkdir(parents=True)
-        shutil.copytree(self.usr, usr)
-        setup(Home(home, usr))
-        results = []
-        for helper, *action in steps:
-            results.append((self.execute(side, home, helper, action, env, usr), snapshot(home, str(home), usr)))
-        return results
-
-    def execute(self, side: str, home: Path, helper: str, action: list[str], extra: Mapping[str, str], usr: Path | None = None) -> Outcome:
+    def execute(self, home: Path, helper: str, action: list[str], extra: Mapping[str, str], usr: Path) -> Outcome:
         env = self.environment(home, extra)
-        usr = usr or self.usr
-        if side == "python":
+        if self.fixture.executor == "python":
             command = [sys.executable, "-I", str(usr / "tools/sync" / SCRIPTS[helper]), *action]
             run_env = env
         else:
             command = [XSH, str(SOURCE / "test_bridges_driver.xsh"), "--", helper, *action]
             run_env = dict(env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}", BRIDGE_ROOT=str(usr))
         done = subprocess.run(command, env=run_env, cwd=usr, text=True, capture_output=True, timeout=120, check=False)
-        return done.returncode, done.stdout.replace(str(home), "<HOME>").replace(str(usr), "<USR>"), done.stderr.replace(str(home), "<HOME>").replace(str(usr), "<USR>")
+        return done.returncode, normalized(done.stdout, str(home), str(usr)), normalized(done.stderr, str(home), str(usr))
 
     def play(self, setup: Setup, *steps: tuple[str, ...], service: str | None = "stopped", env: Mapping[str, str] | None = None,
-             crash: bool = False, switches: dict[str, bool] | None = None, sided: bool = False) -> list[Outcome]:
+             crash: bool = False, switches: dict[str, bool] | None = None, worker_checkout: bool = False) -> list[Outcome]:
         (self.usr / "harnesses.json").write_text(json.dumps(switches or self.switches))
-        if sided:
-            self.rounds += 1
-            python_runs = self.sided_run(setup, steps, "python", env or {})
-            xsh_runs = self.sided_run(setup, steps, "xsh", env or {})
-        else:
-            python_home, xsh_home = self.twin(setup, service)
-            python_runs, xsh_runs = [], []
-            for helper, *action in steps:
-                python_runs.append((self.execute("python", python_home, helper, action, env or {}), snapshot(python_home, str(python_home))))
-                xsh_runs.append((self.execute("xsh", xsh_home, helper, action, env or {}), snapshot(xsh_home, str(xsh_home))))
+        self.rounds += 1
+        home = self.fresh_home(setup, service, worker_checkout)
+        usr = home.usr or self.usr
+        observe_owner_digests(home)
+        observed: list[dict[str, object]] = []
         outcomes: list[Outcome] = []
-        for (helper, *action), (python, python_state), (xsh, xsh_state) in zip(steps, python_runs, xsh_runs, strict=True):
-            label = f"{helper} {action}"
-            self.assertEqual(xsh[0], python[0], (label, python, xsh))
-            if crash and python[0]:
-                self.assertEqual(xsh[1], python[1], label)
-                self.assertTrue(xsh[2].strip(), label)
-                self.assertEqual(xsh[2].strip().splitlines()[-1], python[2].strip().splitlines()[-1], label)
+        for helper, *action in steps:
+            outcome = self.execute(home.path, helper, action, env or {}, usr)
+            observe_owner_digests(home)
+            state = snapshot(home, usr, self.root)
+            if crash and outcome[0]:
+                self.assertTrue(outcome[2].strip(), f"{helper} {action}")
+                observed.append({"exit": outcome[0], "stdout": outcome[1], "last stderr line": outcome[2].strip().splitlines()[-1], "state": state})
             else:
-                self.assertEqual(xsh[1:], python[1:], label)
-            self.assertEqual(xsh_state, python_state, label)
-            outcomes.append(python)
+                observed.append({"exit": outcome[0], "stdout": outcome[1], "stderr": outcome[2], "state": state})
+            outcomes.append(outcome)
+        self.fixture.check(observed)
         return outcomes
 
     def opencode_remove_and_verify(self, setup: Setup, service: str | None = "stopped", env: dict[str, str] | None = None) -> list[Outcome]:
@@ -854,7 +852,7 @@ class BridgeTests(unittest.TestCase):
 
     def worker(self, setup: Setup, *steps: tuple[str, ...], on: bool = True, env: Mapping[str, str] | None = None,
                crash: bool = False) -> list[Outcome]:
-        return self.play(setup, *steps, service=None, sided=True, switches={**self.switches, BRIDGE: on}, env=env, crash=crash)
+        return self.play(setup, *steps, service=None, worker_checkout=True, switches={**self.switches, BRIDGE: on}, env=env, crash=crash)
 
     def worker_config(self, home: Home, helper: str, servers: object, **extra: object) -> Path:
         return home.json(WORKERS[helper][0], {**extra, "mcpServers": servers})
@@ -876,15 +874,17 @@ class BridgeTests(unittest.TestCase):
                 self.assertIn(f"sync: unregistered {BRIDGE}", outcomes[12][1])
                 self.assertEqual(outcomes[13][1], "")
 
-    def test_workers_refuse_a_missing_runtime_or_node(self):
+    def test_workers_refuse_a_missing_runtime(self):
         for helper in WORKERS:
-            with self.subTest(helper=helper, case="no runtime"):
+            with self.subTest(helper=helper):
                 outcomes = self.worker(lambda home: home.put("bin/node", "#!/bin/sh\n", 0o755), (helper, "install"), (helper, "install", "--core"))
                 self.assertEqual([item[0] for item in outcomes], [1, 0])
                 self.assertIn("Pi runtime is not installed; run sh sync tools pi", outcomes[0][2])
-            if shutil.which("node", path="/usr/bin:/bin"):
-                continue
-            with self.subTest(helper=helper, case="no node"):
+
+    @unittest.skipIf(shutil.which("node", path="/usr/bin:/bin"), "this host has Node.js on the system path, so a home cannot lack it")
+    def test_workers_refuse_a_missing_node(self):
+        for helper in WORKERS:
+            with self.subTest(helper=helper):
                 outcomes = self.worker(install_runtime, (helper, "plan"), (helper, "install"), (helper, "install", "--core"), (helper, "check", "--core"))
                 self.assertEqual([item[0] for item in outcomes], [0, 1, 1, 1])
                 self.assertIn("Node.js is missing", outcomes[1][2])
@@ -1358,6 +1358,25 @@ class BridgeTests(unittest.TestCase):
             with self.subTest(helper=helper, case="unknown action behind a bad configuration"):
                 outcomes = self.worker(lambda home, helper=helper: home.put(WORKERS[helper][0], "{"), (helper, "frob"))
                 self.assertNotIn("usage", outcomes[0][2])
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self) -> None:
+        source = xsh_prepared.FIXTURES / self.fixture.module / "BridgeTests.test_opencode_absent_configuration_is_a_noop.json"
+        recorded = source.read_text()
+        corrupted = recorded.replace('"exit": 0', '"exit": 99', 1)
+        self.assertNotEqual(recorded, corrupted)
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        path = directory / self.fixture.path.name
+
+        def replay(text: str) -> None:
+            path.write_text(text)
+            self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+            self.opencode_remove_and_verify(lambda home: None)
+
+        replay(recorded)
+        with self.assertRaisesRegex(self.failureException, "observation 1 of"):
+            replay(corrupted)
 
 
 if __name__ == "__main__":

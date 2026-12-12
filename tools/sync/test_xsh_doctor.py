@@ -1,4 +1,4 @@
-"""`sync doctor` through the XSH executor, compared line for line with `dotfiles/doctor` on the same disposable home, with Python unavailable to the XSH run."""
+"""`sync doctor` through the XSH executor, replayed against fixtures recorded from `dotfiles/doctor` on the same disposable home, with Python unavailable to the XSH run."""
 
 import json
 import os
@@ -8,10 +8,11 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from typing import TypedDict, override
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import xsh_prepared
-from test_integration import SOURCE, XSH, XshHomeFixture
+from test_integration import SOURCE, XSH, XSH_BUILDLIB, XshHomeFixture
 
 SHELL_NOISE = re.compile(r"^sh: .*/\.config/sh/config\.sh not readable, continuing without shared environment$")
 DOCTOR = SOURCE.parents[1] / "dotfiles/doctor"
@@ -28,15 +29,28 @@ exec sh "$(dirname -- "$0")/sync.real" "$@"
 """
 
 
-@unittest.skipUnless(XSH, xsh_prepared.unavailable())
-class XshDoctorTests(XshHomeFixture):
-    """Each case runs the shell doctor with Python and `sync doctor` with Python replaced by a stub that fails, from one home."""
+class Observation(TypedDict):
+    stdout: list[str]
+    stderr: list[str]
+    passed: bool
+    quiet_stderr: list[str] | None
 
-    def setUp(self):
+
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
+@unittest.skipUnless(sys.platform == "darwin" or xsh_prepared.recording(),
+                     "the doctor's launcher list and Darwin branch follow the host; only the macOS recording exists, no Linux recording")
+class XshDoctorTests(XshHomeFixture):
+    """Each case runs `sync doctor` with Python replaced by a stub that fails and checks it against the shell doctor's output
+    recorded from the same home (`tools/sync/fixtures/test_xsh_doctor`, recorded with `sh tools/sync/fixtures/record test_xsh_doctor`)."""
+
+    @override
+    def setUp(self) -> None:
         super().setUp()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         (self.root / "sync").rename(self.root / "sync.real")
         self._script("sync", FAKE_SYNC)
-        self._script("dotfiles/doctor", DOCTOR.read_text())
+        if self.fixture.executor == "python":
+            self._script("dotfiles/doctor", DOCTOR.read_text())
         (self.root / "python-stub").mkdir()
         self._script("python-stub/python3", "#!/bin/sh\necho python-attempted >&2\nexit 99\n")
         self.xsh_env["PATH"] = str(self.root / "python-stub") + os.pathsep + self.xsh_env["PATH"]
@@ -58,9 +72,18 @@ class XshDoctorTests(XshHomeFixture):
             self._script(f"home/.local/bin/{name}", "#!/bin/sh\nexit 0\n")
 
     def launchers(self) -> list[str]:
-        tools = subprocess.run(["sh", str(self.root / "sync"), "list"], env=self.env, text=True, capture_output=True, check=True).stdout.split()
-        lines = subprocess.run(["sh", str(self.root / "sync"), "launchers", *tools], env=self.env, text=True, capture_output=True, check=True).stdout
+        tools = self.sync_with(self.fixture.executor, "list").stdout.split()
+        lines = self.sync_with(self.fixture.executor, "launchers", *tools).stdout
         return [name for line in lines.splitlines() for name in line.split()[1:]]
+
+    def install_claude_core(self) -> None:
+        if self.fixture.executor == "python":
+            command, env = [sys.executable, "-I", str(self.root / "tools/sync/claude-worker.py"), "install", "--core"], self.env
+        else:
+            command = [XSH, str(SOURCE / "test_bridges_driver.xsh"), "--", "claude", "install", "--core"]
+            env = dict(self.xsh_env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}", BRIDGE_ROOT=str(self.root))
+        xsh_prepared.verify(env, self.root)
+        subprocess.run(command, env=env, cwd=self.root, check=True, capture_output=True, timeout=120)
 
     def healthy(self) -> None:
         self.switch(pi_subagent_bridge=False, codex=False, claude=False, opencode=False, pi=False)
@@ -94,59 +117,87 @@ class XshDoctorTests(XshHomeFixture):
         self.assertNotIn("python-attempted", result.stdout + result.stderr)
         return result
 
+    def observe(self, quiet: bool) -> Observation:
+        if self.fixture.executor == "python":
+            shell = self.oracle()
+            lines, errors, passed = self.lines(shell.stdout), self.errors(shell), shell.returncode == 0
+            quiet_errors = self.quiet_tail(shell) if quiet else None
+        else:
+            xsh = self.xsh_doctor()
+            lines = self.lines(xsh.stdout)
+            self.assertIn("links:", lines, xsh.stdout)
+            lines = lines[lines.index("links:"):]
+            errors, passed = self.errors(xsh), "ok: doctor passed" in lines
+            if not passed:
+                self.assertEqual(xsh.returncode, 1)
+            quiet_errors = self.quiet_errors() if quiet else None
+        return Observation(stdout=lines, stderr=errors, passed=passed, quiet_stderr=quiet_errors)
+
     def compare(self, quiet: bool = False) -> subprocess.CompletedProcess[str]:
-        """The doctor part of `sync doctor` must equal the shell doctor's stdout and stderr, and fail exactly when it fails."""
-        python = self.oracle()
-        xsh = self.xsh_doctor()
-        lines = self.lines(xsh.stdout)
-        self.assertIn("links:", lines, xsh.stdout)
-        self.assertEqual(lines[lines.index("links:"):], self.lines(python.stdout))
-        self.assertEqual(self.errors(xsh), self.errors(python))
-        self.assertEqual("ok: doctor passed" in lines, python.returncode == 0)
-        if python.returncode:
-            self.assertEqual(xsh.returncode, 1)
-        if quiet:
-            self.assert_quiet_tail(python)
-        return python
+        observation = self.observe(quiet)
+        self.fixture.check(observation)
+        return subprocess.CompletedProcess([], 0 if observation["passed"] else 1,
+                                           "".join(line + "\n" for line in observation["stdout"]),
+                                           "".join(line + "\n" for line in observation["stderr"]))
 
     def lines(self, text: str) -> list[str]:
-        return [line for line in text.splitlines() if not SHELL_NOISE.match(line)]
+        plan_heading = f"sync plan  {os.uname().nodename.split('.', 1)[0]}"
+        return ["sync plan  <HOST>" if line == plan_heading else line
+                for line in text.splitlines() if not SHELL_NOISE.match(line)]
 
     def errors(self, result: subprocess.CompletedProcess[str]) -> list[str]:
         """The stderr lines, without the notice some hosts' `sh` prints on every start."""
         return self.lines(result.stderr)
 
-    def assert_quiet_tail(self, python: subprocess.CompletedProcess[str]) -> None:
+    def quiet_tail(self, shell: subprocess.CompletedProcess[str]) -> list[str]:
+        text = ("\n".join(self.errors(shell)).strip() or "\n".join(self.lines(shell.stdout)).strip()) if shell.returncode else ""
+        return [line[:200] for line in text.splitlines()[-20:]]
+
+    def quiet_errors(self) -> list[str]:
         quiet = self.xsh_doctor("--json")
         self.assertNotIn("links:", quiet.stdout)
-        text = ("\n".join(self.errors(python)).strip() or "\n".join(self.lines(python.stdout)).strip()) if python.returncode else ""
-        tail = [line[:200] for line in text.splitlines()[-20:]]
-        self.assertEqual(self.errors(quiet), tail)
+        return self.errors(quiet)
 
     def test_a_healthy_home_passes_with_a_silent_quiet_run(self):
         self.healthy()
-        python = self.compare(quiet=True)
-        self.assertEqual(python.returncode, 0, python.stdout + python.stderr)
-        self.assertIn("ok: doctor passed", python.stdout)
-        self.assertEqual(self.errors(self.xsh_doctor("--json")), [])
+        doctor = self.compare(quiet=True)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout + doctor.stderr)
+        self.assertIn("ok: doctor passed", doctor.stdout)
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self) -> None:
+        self.healthy()
+        observation = self.observe(quiet=True)
+        source = xsh_prepared.FIXTURES / self.fixture.module / f"{type(self).__name__}.test_a_healthy_home_passes_with_a_silent_quiet_run.json"
+        recorded = source.read_text()
+        corrupted = recorded.replace('"quiet_stderr": []', '"quiet_stderr": ["unexpected diagnostic"]', 1)
+        self.assertNotEqual(recorded, corrupted)
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        path = directory / self.fixture.path.name
+        path.write_text(recorded)
+        xsh_prepared.Fixture(self, self.root, directory).check(observation)
+        path.write_text(corrupted)
+        with self.assertRaisesRegex(self.failureException, "observation 1 of"):
+            xsh_prepared.Fixture(self, self.root, directory).check(observation)
 
     def test_a_default_home_reports_missing_launchers_and_bridge_state(self):
-        python = self.compare(quiet=True)
-        self.assertIn("problem: ", python.stdout)
-        self.assertRegex("\n".join(self.errors(python)), r"doctor: \d+ issue\(s\)")
+        doctor = self.compare(quiet=True)
+        self.assertIn("problem: ", doctor.stdout)
+        self.assertRegex("\n".join(self.errors(doctor)), r"doctor: \d+ issue\(s\)")
 
     def test_link_plan_passing_and_conflicting(self):
         self.write("dotfiles/base/.bashrc", "bash")
         subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
         self.healthy()
         (self.root / "home/.bashrc").write_text("mine")
-        python = self.compare()
-        self.assertIn("problem: sync plan failed (1)", python.stdout)
+        doctor = self.compare()
+        self.assertIn("problem: sync plan failed (1)", doctor.stdout)
         (self.root / "home/.bashrc").unlink()
-        self.sync_with("python", "links")
-        python = self.compare(quiet=True)
-        self.assertIn("ok: all declared layer links match", python.stdout)
-        self.assertEqual(python.returncode, 0, python.stdout)
+        self.sync_with(self.fixture.executor, "links")
+        doctor = self.compare(quiet=True)
+        self.assertIn("ok: all declared layer links match", doctor.stdout)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout)
 
     def test_link_plan_line_counts_and_failed_plan_text(self):
         plans = {
@@ -162,8 +213,8 @@ class XshDoctorTests(XshHomeFixture):
         for name, (text, status) in plans.items():
             with self.subTest(name):
                 self.environment(FAKE_PLAN=str(self.write("fake-plan", text)), FAKE_PLAN_STATUS=str(status))
-                python = self.compare()
-                self.assertEqual("ok: all declared layer links match" in python.stdout, name == "clean")
+                doctor = self.compare()
+                self.assertEqual("ok: all declared layer links match" in doctor.stdout, name == "clean")
 
     def test_owned_paths_missing_and_present(self):
         present = self.write("home/present file", "x")
@@ -182,9 +233,9 @@ class XshDoctorTests(XshHomeFixture):
         for terminated in (True, False):
             with self.subTest(terminated=terminated):
                 self.write("home/.local/state/sync/dl-owned", "\n".join(records + [f"F\t{self.root}/home/unterminated"]) + ("\n" if terminated else ""))
-                python = self.compare(quiet=True)
-                self.assertIn("problem: ", python.stdout)
-                self.assertEqual("unterminated" in python.stdout, terminated)
+                doctor = self.compare(quiet=True)
+                self.assertIn("problem: ", doctor.stdout)
+                self.assertEqual("unterminated" in doctor.stdout, terminated)
         owned.write_text(f"F\t{present}\nD\t{directory}\n")
         self.assertIn("ok: recorded files and installations exist", self.compare().stdout)
         owned.unlink()
@@ -195,8 +246,8 @@ class XshDoctorTests(XshHomeFixture):
     def test_default_tool_launchers_missing_partial_and_complete(self):
         names = self.launchers()
         self.assertTrue(names)
-        python = self.compare()
-        self.assertIn(f"~/.local/bin/{names[0]})", python.stdout)
+        doctor = self.compare()
+        self.assertIn(f"~/.local/bin/{names[0]})", doctor.stdout)
         self.stub(*names[: len(names) // 2])
         self.compare()
         self.stub(*names)
@@ -205,16 +256,16 @@ class XshDoctorTests(XshHomeFixture):
     def test_unreadable_tool_list_and_launchers(self):
         self.healthy()
         self.environment(FAKE_LIST_STATUS="5")
-        python = self.compare()
-        self.assertIn("problem: could not read sync default tools", python.stdout)
-        self.assertIn("list refused", python.stdout)
+        doctor = self.compare()
+        self.assertIn("problem: could not read sync default tools", doctor.stdout)
+        self.assertIn("list refused", doctor.stdout)
         self.environment(FAKE_LIST_STATUS="")
         for text, status in (("nodejs node npm\ncmd\n  spaced   one  two  \n\n", 1), ("tool a\nunterminated b", 0), ("", 1)):
             with self.subTest(text=text):
                 self.environment(FAKE_LAUNCHERS=str(self.write("fake-launchers", text)), FAKE_LAUNCHERS_STATUS=str(status))
-                python = self.compare()
-                self.assertEqual("could not read sync tool launchers" in python.stdout, status != 0)
-                self.assertIn("launchers complained", python.stderr)
+                doctor = self.compare()
+                self.assertEqual("could not read sync tool launchers" in doctor.stdout, status != 0)
+                self.assertIn("launchers complained", doctor.stderr)
 
     def test_bridge_switches_with_and_without_launchers(self):
         stubs = ("claude", "pi", "opencode")
@@ -234,34 +285,33 @@ class XshDoctorTests(XshHomeFixture):
                 self.reset_home()
                 self.only(**switches)
                 self.stub(*launchers)
-                python = self.compare()
+                doctor = self.compare()
                 for text in present:
-                    self.assertIn(text, python.stdout)
+                    self.assertIn(text, doctor.stdout)
                 for text in absent:
-                    self.assertNotIn(text, python.stdout)
+                    self.assertNotIn(text, doctor.stdout)
 
     def test_registered_bridge_is_configured_and_a_disabled_one_is_stale(self):
         self.only(pi_subagent_bridge=True, pi=False)
         self.stub("claude")
         self._script("bin/node", "#!/bin/sh\nexit 0\n")
-        subprocess.run([sys.executable, "-I", str(self.root / "tools/sync/claude-worker.py"), "install", "--core"], env=self.env, check=True,
-                       capture_output=True)
-        python = self.compare(quiet=True)
-        self.assertIn("ok: Claude bridge is configured", python.stdout)
+        self.install_claude_core()
+        doctor = self.compare(quiet=True)
+        self.assertIn("ok: Claude bridge is configured", doctor.stdout)
         self.switch(pi_subagent_bridge=False)
-        python = self.compare()
-        self.assertIn("problem: Claude MCP bridge configuration is stale", python.stdout)
-        self.assertIn("disabled pi-subagent-bridge MCP registration or ownership record is still present", python.stdout)
+        doctor = self.compare()
+        self.assertIn("problem: Claude MCP bridge configuration is stale", doctor.stdout)
+        self.assertIn("disabled pi-subagent-bridge MCP registration or ownership record is still present", doctor.stdout)
 
     def test_core_follows_the_pi_switch(self):
         self.switch(pi_subagent_bridge=True, pi=True, codex=False)
         self.stub("claude", "pi")
-        python = self.compare()
-        self.assertIn("Pi SDK worker dependency is not installed", python.stdout)
+        doctor = self.compare()
+        self.assertIn("Pi SDK worker dependency is not installed", doctor.stdout)
         self.switch(pi=False)
-        python = self.compare()
-        self.assertNotIn("Pi SDK worker dependency is not installed", python.stdout)
-        self.assertIn("registration is missing, unowned, or outdated", python.stdout)
+        doctor = self.compare()
+        self.assertNotIn("Pi SDK worker dependency is not installed", doctor.stdout)
+        self.assertIn("registration is missing, unowned, or outdated", doctor.stdout)
 
     def test_codex_configuration_tables(self):
         tables = {"none": "", "bridge": BRIDGE_TABLE, "mail": MAIL_TABLE, "both": BRIDGE_TABLE + MAIL_TABLE,
@@ -272,8 +322,8 @@ class XshDoctorTests(XshHomeFixture):
                 with self.subTest(bridge=bridge, tables=name):
                     self.switch(pi_subagent_bridge=bridge, codex=True)
                     self.write("home/.codex/config.toml", text)
-                    python = self.compare()
-                    self.assertIn("Codex", python.stdout)
+                    doctor = self.compare()
+                    self.assertIn("Codex", doctor.stdout)
         self.switch(codex=False)
         self.assertNotIn("Codex", self.compare().stdout)
         self.switch(codex=True)
@@ -282,11 +332,11 @@ class XshDoctorTests(XshHomeFixture):
 
     def test_mail_registered_and_unregistered(self):
         self.switch(pi=False, codex=False, command_code=False, claude=True)
-        python = self.compare()
-        self.assertIn("problem: agent-mail is unregistered or the old Intercom installation remains", python.stdout)
-        self.sync_with("python", "bridge")
-        python = self.compare()
-        self.assertIn("ok: agent-mail is registered and Intercom is retired", python.stdout)
+        doctor = self.compare()
+        self.assertIn("problem: agent-mail is unregistered or the old Intercom installation remains", doctor.stdout)
+        self.sync_with(self.fixture.executor, "bridge")
+        doctor = self.compare()
+        self.assertIn("ok: agent-mail is registered and Intercom is retired", doctor.stdout)
         self.write("home/.local/share/agent-intercom-claude/x", "old")
         self.compare()
         self.switch(claude=False, codex=False, opencode=False, pi=False)
@@ -298,11 +348,11 @@ class XshDoctorTests(XshHomeFixture):
         self.assertIn("ok: OpenCode bridge is not registered", self.compare().stdout)
         config = {"mcp": {"servers": {"pi-subagent-bridge": {"type": "local", "command": ["pi-subagent-bridge", "mcp"]}}}}
         self.write("home/.config/opencode/opencode.json", json.dumps(config))
-        python = self.compare(quiet=True)
-        self.assertIn("problem: OpenCode MCP bridge is registered", python.stdout)
+        doctor = self.compare(quiet=True)
+        self.assertIn("problem: OpenCode MCP bridge is registered", doctor.stdout)
         self.write("home/.config/opencode/opencode.json", "{broken")
-        python = self.compare()
-        self.assertIn("problem: OpenCode MCP bridge is registered", python.stdout)
+        doctor = self.compare()
+        self.assertIn("problem: OpenCode MCP bridge is registered", doctor.stdout)
         (self.root / "home/.local/bin/opencode").unlink()
         self.assertNotIn("OpenCode", self.compare().stdout)
         self.switch(pi_subagent_bridge=False)
@@ -315,19 +365,19 @@ class XshDoctorTests(XshHomeFixture):
         self.policy()
         self.assertIn("ok: enabled harness lifecycle capabilities are verified or documented", self.compare().stdout)
         self.policy(claude="unverified", codex="unverified", pi="unverified")
-        python = self.compare(quiet=True)
-        self.assertIn("warn: claude: unverified resume", python.stdout)
-        self.assertIn("warn: codex: unverified resume", python.stdout)
-        self.assertNotIn("warn: pi:", python.stdout)
+        doctor = self.compare(quiet=True)
+        self.assertIn("warn: claude: unverified resume", doctor.stdout)
+        self.assertIn("warn: codex: unverified resume", doctor.stdout)
+        self.assertNotIn("warn: pi:", doctor.stdout)
         policies = {"no inventory": "{}", "not a list": '{"capabilities": {}}', "bad entry": '{"capabilities": [1]}',
                     "uncovered": '{"capabilities": [{"id": "a", "label": "b", "status": {"claude": "manual"}}]}'}
         for name, text in policies.items():
             with self.subTest(name):
                 self.write("tools/policy/policy.generated.json", text)
-                python = self.compare()
-                self.assertIn("warn: capability inventory could not be read", python.stdout)
-                self.assertIn("capabilities: ", python.stdout)
-                self.assertNotIn("problem: ", "".join(line for line in python.stdout.splitlines() if "capab" in line))
+                doctor = self.compare()
+                self.assertIn("warn: capability inventory could not be read", doctor.stdout)
+                self.assertIn("capabilities: ", doctor.stdout)
+                self.assertNotIn("problem: ", "".join(line for line in doctor.stdout.splitlines() if "capab" in line))
         self.write("tools/policy/policy.generated.json", "{}")
         (self.root / "tools/sync/capabilities.py").unlink()
         self.assertNotIn("capabilit", self.compare().stdout)
@@ -337,13 +387,13 @@ class XshDoctorTests(XshHomeFixture):
         self.write("dotfiles/base/.agents/instructions/AGENTS.md", "rules")
         self.write("dotfiles/base/.agents/skills/skill/SKILL.md", "skill")
         subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
-        python = self.compare(quiet=True)
-        self.assertIn("problem: canonical agent instructions are unavailable at ~/.agents/instructions/AGENTS.md", python.stdout)
-        self.assertIn("problem: shared agent skills are unavailable at ~/.agents/skills", python.stdout)
-        self.sync_with("python", "links")
-        python = self.compare(quiet=True)
-        self.assertEqual(python.returncode, 0, python.stdout)
-        self.assertIn("ok: canonical agent instructions are available or not declared", python.stdout)
+        doctor = self.compare(quiet=True)
+        self.assertIn("problem: canonical agent instructions are unavailable at ~/.agents/instructions/AGENTS.md", doctor.stdout)
+        self.assertIn("problem: shared agent skills are unavailable at ~/.agents/skills", doctor.stdout)
+        self.sync_with(self.fixture.executor, "links")
+        doctor = self.compare(quiet=True)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout)
+        self.assertIn("ok: canonical agent instructions are available or not declared", doctor.stdout)
         source = self.root / "dotfiles/base/.agents/instructions/AGENTS.md"
         source.chmod(0)
         self.assertIn("problem: canonical agent instructions are unavailable", self.compare().stdout)
@@ -365,30 +415,30 @@ class XshDoctorTests(XshHomeFixture):
         linked = self.root / "home/linked-dir"
         linked.symlink_to(self.root / "dotfiles")
         self.write("home/.local/state/sync/dl-owned", f"D\t{linked}\n")
-        python = self.compare()
-        self.assertIn("ok: shared agent skills are available or not declared", python.stdout)
-        self.assertIn("ok: Codex agent-mail MCP server is configured", python.stdout)
-        self.assertIn("ok: recorded files and installations exist", python.stdout)
+        doctor = self.compare()
+        self.assertIn("ok: shared agent skills are available or not declared", doctor.stdout)
+        self.assertIn("ok: Codex agent-mail MCP server is configured", doctor.stdout)
+        self.assertIn("ok: recorded files and installations exist", doctor.stdout)
 
     def test_homebrew_and_the_posix_shell_selection(self):
         self.healthy()
         self._script("bin/brew", "#!/bin/sh\necho \"bundle check: $*\"\necho 'missing: wget' >&2\nexit 1\n")
-        python = self.compare(quiet=True)
+        doctor = self.compare(quiet=True)
         if sys.platform == "darwin":
-            self.assertIn("problem: Brewfile packages missing or check failed", python.stdout)
-            self.assertIn("missing: wget", python.stdout)
+            self.assertIn("problem: Brewfile packages missing or check failed", doctor.stdout)
+            self.assertIn("missing: wget", doctor.stdout)
         self._script("bin/brew", '#!/bin/sh\n[ "$HOMEBREW_NO_AUTO_UPDATE$HOMEBREW_NO_ANALYTICS" = 11 ] || exit 7\n[ "$1 $2" = "bundle check" ] || exit 8\nexit 0\n')
         self.compare()
         (self.root / "bin/brew").unlink()
         self.compare()
         self._script("bin/readlink", "#!/bin/sh\necho /bin/bash\n")
-        python = self.compare()
+        doctor = self.compare()
         if sys.platform == "darwin":
-            self.assertIn("problem: /bin/sh runs /bin/bash, not dash; run: sh host/macos/setup-macos posix-sh", python.stdout)
+            self.assertIn("problem: /bin/sh runs /bin/bash, not dash; run: sh host/macos/setup-macos posix-sh", doctor.stdout)
         self._script("bin/readlink", "#!/bin/sh\nexit 1\n")
         self.compare()
 
-    @unittest.skipUnless(sys.platform == "linux", "doctor checks Alpine DNS only on Linux")
+    @unittest.skipUnless(sys.platform == "linux", "doctor checks Alpine DNS only on Linux; no Linux recording exists")
     def test_alpine_dns_reads_the_host_root_not_the_real_etc(self):
         self.healthy()
         self.assertNotIn("Alpine DNS:", self.compare(quiet=True).stdout)
@@ -399,9 +449,9 @@ class XshDoctorTests(XshHomeFixture):
         validator.chmod(0o755)
         self.assertIn("ok: Unbound configuration parses", self.compare(quiet=True).stdout)
         self.environment(FAKE_UNBOUND="1")
-        python = self.compare(quiet=True)
-        self.assertIn("problem: Unbound configuration fails validation", python.stdout)
-        self.assertIn(f"{config}: checked", python.stdout)
+        doctor = self.compare(quiet=True)
+        self.assertIn("problem: Unbound configuration fails validation", doctor.stdout)
+        self.assertIn(f"{config}: checked", doctor.stdout)
 
 
 if __name__ == "__main__":
