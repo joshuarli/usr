@@ -4,7 +4,7 @@ Enabled coding harnesses follow the tier routes and native-parent rules in [orch
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `gpt-6.1-terra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Pinned, npm-free Pi runtime
@@ -68,7 +68,7 @@ Native delegation uses an economical, interactive-only lane policy:
 | --- | --- | --- |
 | `pi-codex-api-scout` | `gpt-6-luna` | medium |
 | `pi-codex-api-mechanic` | `gpt-6-luna` | medium |
-| `pi-codex-api-worker` | `gpt-6.1-terra` | high |
+| `pi-codex-api-worker` | `gpt-6.2-sol` | medium |
 | `pi-codex-api-expert` | `gpt-6.2-sol` | medium |
 
 There is no god tier. The parent retains its Sol/medium default and manual model

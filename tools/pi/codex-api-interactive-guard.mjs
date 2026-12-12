@@ -13,7 +13,7 @@ const codingRole = (model, thinking) => ({
 export const roles = Object.freeze({
     "pi-codex-api-scout": { model: "gpt-6-luna", thinking: "medium", tools: ["read", "grep", "find", "ls"] },
     "pi-codex-api-mechanic": codingRole("gpt-6-luna", "medium"),
-    "pi-codex-api-worker": codingRole("gpt-6.1-terra", "high"),
+    "pi-codex-api-worker": codingRole("gpt-6.2-sol", "medium"),
     "pi-codex-api-expert": codingRole(modelId, "medium"),
 });
 
@@ -147,7 +147,7 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
                 registrations.push(request.result.registration);
             }
             state.ready = true;
-            if (ctx.hasUI) ctx.ui.setStatus("pi-api", "OpenAI API · Luna/Terra/Sol lanes · no Astra");
+            if (ctx.hasUI) ctx.ui.setStatus("pi-api", "OpenAI API · Luna/Sol lanes · no Astra");
         });
         pi.on("before_agent_start", (_event, ctx) => {
             try {

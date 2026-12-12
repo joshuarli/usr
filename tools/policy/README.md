@@ -42,7 +42,7 @@ is enabled globally. This switch changes no other harness or Pi provider.
 See [Devin modes](../../docs/agent-setup.md#devin-free-and-fusion-modes).
 
 [Pi Code Mode policy](../pi/codemode-policy.json) enables hybrid tools for the
-interactive OpenAI API profile's Sol 6.2 medium and Terra 6.1 high sessions.
+interactive OpenAI API profile's Sol 6.2 medium sessions.
 The profile checks the selected model and reasoning level at session start and
 before each prompt, including after resume. Its Luna scout and mechanic use
 direct tools, as do ordinary Pi, its OpenCode Go and Devin lanes, and batch

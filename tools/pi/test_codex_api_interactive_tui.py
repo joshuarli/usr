@@ -57,10 +57,10 @@ globalThis.fetch = async (input, init) => {
     const body = await request.json();
     assert.equal(request.url, "https://api.openai.com/v1/responses");
     assert.equal(request.headers.get("authorization"), `Bearer ${key}`);
-    assert.equal(body.model, requests === 1 ? "gpt-6.1-terra" : "gpt-6.2-sol");
+    assert.equal(body.model, "gpt-6.2-sol");
     const update = body.input?.findLast(item => item.type === "configuration_update");
     if (update) assert.equal(body.reasoning.effort, "medium");
-    assert.equal(update?.reasoning?.effort ?? body.reasoning.effort, requests === 1 ? "high" : "medium");
+    assert.equal(update?.reasoning?.effort ?? body.reasoning.effort, "medium");
     assert(!Object.values(process.env).some(value => value.includes(key)));
     requests++;
     if (process.env.FIXTURE_INTERRUPT === "1") {
@@ -212,7 +212,7 @@ EnvHttpProxyAgent.prototype.dispatch = function (options, handler) {
                 assert all(not event["hasUpdate"] or event["baseEffort"] == "medium" for event in events), events
                 assert all(event["auth"] for event in events), f"fixture authorization missing: {events}"
                 assert [(event["model"], event["effort"]) for event in events[:3]] == [
-                    ("gpt-6.2-sol", "medium"), ("gpt-6.1-terra", "high"), ("gpt-6.2-sol", "medium")], events
+                    ("gpt-6.2-sol", "medium"), ("gpt-6.2-sol", "medium"), ("gpt-6.2-sol", "medium")], events
                 os.write(master, b"\x04")
                 wait_for(lambda _events: process.poll() is not None, "Ctrl-D exit")
                 assert process.returncode == 0, output.decode(errors="replace")[-5000:]

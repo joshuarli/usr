@@ -161,7 +161,7 @@ def serve_codex(model: CodexModel) -> ThreadingHTTPServer:
 def codex_config(path: str, port: int) -> str:
     """Loopback provider plus the production tool-call hooks, each trusted under this config path."""
     hooks = replay.as_object(replay.read_table(replay.CODEX_CONFIG).get("hooks"), "codex hooks")
-    lines = ['model = "gpt-6.1-terra"', 'model_provider = "loopback"', 'approval_policy = "never"',
+    lines = ['model = "gpt-6.2-sol"', 'model_provider = "loopback"', 'approval_policy = "never"',
              'sandbox_mode = "danger-full-access"', "", "[model_providers.loopback]", 'name = "loopback"',
              f'base_url = "http://127.0.0.1:{port}/v1"', 'wire_api = "responses"', 'env_key = "LOOPBACK_KEY"',
              "request_max_retries = 0", "stream_max_retries = 0", ""]

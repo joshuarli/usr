@@ -22,13 +22,28 @@ See [Antigravity native tiers](antigravity-native.md) for the native model-selec
 
 ## Astra 6.3 model baseline
 
-Reviewed December 11, 2026 against the [GPT-6.3 system card](https://deploymentsafety.openai.com/gpt-6-3-astra), [model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [migration and prompting guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra), and [Codex release documentation](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra). The Codex coordinator is `gpt-6.3-astra` at `medium` effort and `default` service tier. Native child pins are generated from `CODEX_NATIVE` in the [model policy](../tools/pi-subagent-bridge/src/policy.ts) into [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md); `god` is Astra 6.3 high and Codex-native only. Sol, Luna and Terra allocations and memory models retain their pins. Astra 6 and 6.1, Carbon and Fable remain prohibited. Astra 6.2 is no longer an active native pin; existing receipts and explicit historical selections remain valid under the unchanged shared ban. The metered API worker guards continue to reject every Astra version.
+Reviewed December 11, 2026 against the [GPT-6.3 system card](https://deploymentsafety.openai.com/gpt-6-3-astra), [model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [migration and prompting guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra), and [Codex release documentation](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra). The Codex coordinator is `gpt-6.3-astra` at `medium` effort and `default` service tier. Native child pins are generated from `CODEX_NATIVE` in the [model policy](../tools/pi-subagent-bridge/src/policy.ts) into [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md); `god` is Astra 6.3 high and Codex-native only. The Codex tier allocation is recorded in the next section. Astra 6, 6.1 and 6.2, Terra 6.1, Carbon and Fable are prohibited, including every effort variant. The metered API worker guards continue to reject every Astra version, so the API-credit expert lane stays Sol 6.2 medium.
 
 The API card retains a 1.05M-token context window, 922K maximum input, 128K maximum output, and fixed low/medium/high/xhigh/max efforts. Codex supplies its own native context limit and instructions: leave the context-window override unset. Retain the owner's 400000-token total compaction trigger; it is not a context-window override. Keep standard fixed reasoning: the new optional Persistent mode can consume substantially more tokens and needs an explicit bounded task and verification criteria. Astra 6.3 supports Fast but not Ultrafast or API Pro mode. Do not infer local client support from API availability.
 
 The migration guidance favors removing generic prompting while preserving actual project conventions, independent judgment, acceptance checks, and authorized work completion. Keep the lean profile; its execution rule now distinguishes recoverable implementation failures from explicit warnings, stop conditions and permission boundaries. The system card reports more persistence in both useful and unwanted situations, including a rise from 17.4% to 29.3% on its warning-respect misbehavior evaluation. The prompt reinforces existing scope and reporting rules, not a security boundary. Do not broaden permissions or substitute different deliverables merely to complete a task.
 
 Use a fresh Astra 6.3 conversation when migrating. Keep the startup-only selection mechanism, native Codex instructions, and exact-model/effort attestation. Evaluate on representative work before attributing improved compliance or throughput to the profile.
+
+## Codex tier allocation (owner decision 2026-12-12)
+
+Scout is Luna medium, mechanic Luna high, worker Sol 6.2 medium, expert Astra 6.3 medium and god Astra 6.3 high. The worker was Terra 6.1 high and the expert Sol 6.2 medium. Terra 6.1 and Astra 6.2 join the prohibited families in `BANNED_MODELS`; the API-credit Pi worker lane and the Codex memory consolidation model moved from Terra to Sol 6.2.
+
+Evidence, same briefs on two zxsh checker tickets (BPOZ-184 and BPOZ-193) plus lane behaviour that day:
+
+| Model and effort | Outcome | Input / output tokens | Wall time |
+| --- | --- | --- | --- |
+| Sol 6.2 medium | Found and fixed two real checker gaps | 38.8M / 60k | 46 min |
+| Astra 6.3 low | Found one different real gap | 4.1M / 10k | 50 min |
+| Astra 6.3 medium | Found no gap; added only regression cases | 5.3M / 9k | 40 min |
+| Terra 6.1 high | No commit | not recorded | 61 min |
+
+Four Terra 6.1 high campaign lanes the same day stopped early with work remaining and no real blocker. The comparison is one pair of tickets, so it does not rank the models in general.
 
 ## Loading
 

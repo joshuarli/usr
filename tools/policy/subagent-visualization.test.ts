@@ -115,7 +115,8 @@ test("Codex expert and god stay native in either bridge state without adding ano
           if (index !== codex) assert.match(cell, /not configured[\s\S]*Codex native only/)
     }
     const disabled = renderHtml(policyForHarnesses({ ...policy.harnesses, codex: false }))
-    assert.doesNotMatch(disabled, /<tr><th>god<\/th>|gpt-6\.2-(sol|astra)/)
+    assert.doesNotMatch(disabled, /<tr><th>god<\/th>/)
+    for (const pin of Object.values(policy.codexNative)) assert.equal(disabled.includes(pin.model), false, pin.model)
   }
 })
 
