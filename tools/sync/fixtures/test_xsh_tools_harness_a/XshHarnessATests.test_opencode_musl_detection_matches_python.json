@@ -1,0 +1,232 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/opencode": "file 755 text:#!/bin/sh\nexec \"${HOME}/.opencode/bin/opencode\" \"$@\"\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/opencode": "file 644 text:opencode-2.3.0-linux-x64\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.opencode\nE\t$ROOT/home/.opencode/bin\nF\t$ROOT/home/.local/bin/opencode\nF\t$ROOT/home/.local/state/dl/opencode\nF\t$ROOT/home/.opencode/bin/opencode\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.opencode/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".opencode": "dir 755",
+   ".opencode/bin": "dir 755",
+   ".opencode/bin/opencode": "file 711 text:#!/bin/sh\necho harness\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:opencode",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading opencode ...",
+   "✓ Installed $ROOT/home/.local/bin/opencode"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/opencode": "file 755 text:#!/bin/sh\nexec \"${HOME}/.opencode/bin/opencode\" \"$@\"\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/opencode": "file 644 text:opencode-2.3.0-linux-x64-musl\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.opencode\nE\t$ROOT/home/.opencode/bin\nF\t$ROOT/home/.local/bin/opencode\nF\t$ROOT/home/.local/state/dl/opencode\nF\t$ROOT/home/.opencode/bin/opencode\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.opencode/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".opencode": "dir 755",
+   ".opencode/bin": "dir 755",
+   ".opencode/bin/opencode": "file 711 text:#!/bin/sh\necho harness\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:opencode",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading opencode ...",
+   "✓ Installed $ROOT/home/.local/bin/opencode"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/opencode": "file 755 text:#!/bin/sh\nexec \"${HOME}/.opencode/bin/opencode\" \"$@\"\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/opencode": "file 644 text:opencode-2.3.0-linux-x64-musl\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.opencode\nE\t$ROOT/home/.opencode/bin\nF\t$ROOT/home/.local/bin/opencode\nF\t$ROOT/home/.local/state/dl/opencode\nF\t$ROOT/home/.opencode/bin/opencode\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.opencode/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".opencode": "dir 755",
+   ".opencode/bin": "dir 755",
+   ".opencode/bin/opencode": "file 711 text:#!/bin/sh\necho harness\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:opencode",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading opencode ...",
+   "✓ Installed $ROOT/home/.local/bin/opencode"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/opencode": "file 755 text:#!/bin/sh\nexec \"${HOME}/.opencode/bin/opencode\" \"$@\"\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/opencode": "file 644 text:opencode-2.3.0-linux-x64-musl\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.opencode\nE\t$ROOT/home/.opencode/bin\nF\t$ROOT/home/.local/bin/opencode\nF\t$ROOT/home/.local/state/dl/opencode\nF\t$ROOT/home/.opencode/bin/opencode\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.opencode/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".opencode": "dir 755",
+   ".opencode/bin": "dir 755",
+   ".opencode/bin/opencode": "file 711 text:#!/bin/sh\necho harness\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:opencode",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading opencode ...",
+   "✓ Installed $ROOT/home/.local/bin/opencode"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/opencode": "file 755 text:#!/bin/sh\nexec \"${HOME}/.opencode/bin/opencode\" \"$@\"\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/opencode": "file 644 text:opencode-2.3.0-linux-x64\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.opencode\nE\t$ROOT/home/.opencode/bin\nF\t$ROOT/home/.local/bin/opencode\nF\t$ROOT/home/.local/state/dl/opencode\nF\t$ROOT/home/.opencode/bin/opencode\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.opencode/bin/opencode\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".opencode": "dir 755",
+   ".opencode/bin": "dir 755",
+   ".opencode/bin/opencode": "file 711 text:#!/bin/sh\necho harness\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:opencode",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading opencode ...",
+   "✓ Installed $ROOT/home/.local/bin/opencode"
+  ]
+ }
+]

@@ -1,0 +1,320 @@
+[
+ {
+  "commands": [
+   "hdiutil attach",
+   "ditto",
+   "hdiutil detach",
+   "plutil CFBundleIdentifier"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ghostty-custom": "link $ROOT/home/Applications/Ghostty Custom.app/Contents/MacOS/ghostty",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/Ghostty Custom.app\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/Ghostty Custom.app": "dir 755",
+   "Applications/Ghostty Custom.app/Contents": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Info.plist": "file 644 text:com.joshuarli.ghostty-custom\n",
+   "Applications/Ghostty Custom.app/Contents/MacOS": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/MacOS/ghostty": "file 755 text:#!/bin/sh\n# v1\n",
+   "Applications/Ghostty Custom.app/Contents/Resources": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Resources/payload": "file 644 text:v1\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ghostty",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
+   "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ghostty-custom": "link $ROOT/home/Applications/Ghostty Custom.app/Contents/MacOS/ghostty",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/Ghostty Custom.app\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/Ghostty Custom.app": "dir 755",
+   "Applications/Ghostty Custom.app/Contents": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Info.plist": "file 644 text:com.joshuarli.ghostty-custom\n",
+   "Applications/Ghostty Custom.app/Contents/MacOS": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/MacOS/ghostty": "file 755 text:#!/bin/sh\n# v1\n",
+   "Applications/Ghostty Custom.app/Contents/Resources": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Resources/payload": "file 644 text:v1\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ghostty",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· ghostty-custom is current (release-1)"
+  ]
+ },
+ {
+  "commands": [
+   "hdiutil attach",
+   "ditto",
+   "hdiutil detach",
+   "plutil CFBundleIdentifier"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ghostty-custom": "link $ROOT/home/Applications/Ghostty Custom.app/Contents/MacOS/ghostty",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ghostty-custom": "file 644 text:\"two\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/Ghostty Custom.app\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/Ghostty Custom.app": "dir 755",
+   "Applications/Ghostty Custom.app/Contents": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Info.plist": "file 644 text:com.joshuarli.ghostty-custom\n",
+   "Applications/Ghostty Custom.app/Contents/MacOS": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/MacOS/ghostty": "file 755 text:#!/bin/sh\n# v2\n",
+   "Applications/Ghostty Custom.app/Contents/Resources": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Resources/payload": "file 644 text:v2\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ghostty",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-2) ...",
+   "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-2)"
+  ]
+ },
+ {
+  "commands": [
+   "hdiutil attach",
+   "ditto",
+   "hdiutil detach",
+   "plutil CFBundleIdentifier"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ghostty-custom": "link $ROOT/home/Applications/Ghostty Custom.app/Contents/MacOS/ghostty",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ghostty-custom": "file 644 text:\"two\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/Ghostty Custom.app\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/Ghostty Custom.app": "dir 755",
+   "Applications/Ghostty Custom.app/Contents": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Info.plist": "file 644 text:com.joshuarli.ghostty-custom\n",
+   "Applications/Ghostty Custom.app/Contents/MacOS": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/MacOS/ghostty": "file 755 text:#!/bin/sh\n# v2\n",
+   "Applications/Ghostty Custom.app/Contents/Resources": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Resources/payload": "file 644 text:v2\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ghostty",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-2) ...",
+   "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-2)"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ghostty-custom": "link $ROOT/home/Applications/Ghostty Custom.app/Contents/MacOS/ghostty",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ghostty-custom": "file 644 text:\"two\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/Ghostty Custom.app\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/Ghostty Custom.app": "dir 755",
+   "Applications/Ghostty Custom.app/Contents": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Info.plist": "file 644 text:com.joshuarli.ghostty-custom\n",
+   "Applications/Ghostty Custom.app/Contents/MacOS": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/MacOS/ghostty": "file 755 text:#!/bin/sh\n# v2\n",
+   "Applications/Ghostty Custom.app/Contents/Resources": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Resources/payload": "file 644 text:v2\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ghostty",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· ghostty-custom is current (release-2)"
+  ]
+ },
+ {
+  "commands": [
+   "hdiutil attach",
+   "ditto",
+   "hdiutil detach",
+   "plutil CFBundleIdentifier"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ghostty-custom": "link $ROOT/home/Applications/Ghostty Custom.app/Contents/MacOS/ghostty",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ghostty-custom": "file 644 text:\"two\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/Ghostty Custom.app\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/Ghostty Custom.app": "dir 755",
+   "Applications/Ghostty Custom.app/Contents": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Info.plist": "file 644 text:com.joshuarli.ghostty-custom\n",
+   "Applications/Ghostty Custom.app/Contents/MacOS": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/MacOS/ghostty": "file 755 text:#!/bin/sh\n# v2\n",
+   "Applications/Ghostty Custom.app/Contents/Resources": "dir 755",
+   "Applications/Ghostty Custom.app/Contents/Resources/payload": "file 644 text:v2\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ghostty",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-2) ...",
+   "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-2)"
+  ]
+ }
+]

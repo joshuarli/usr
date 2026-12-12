@@ -1,0 +1,298 @@
+[
+ {
+  "commands": [
+   "script latest",
+   "base claude.install",
+   "home $ROOT/home",
+   "path $ROOT/home/.local/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/claude": "link $ROOT/home/.local/share/claude/versions/9",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/claude": "dir 755",
+   ".local/share/claude/versions": "dir 755",
+   ".local/share/claude/versions/9": "file 755 text:#!/bin/sh\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/9\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/claude/versions/9\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:claude",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Installing Claude Code with the native installer ...",
+   "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
+  ]
+ },
+ {
+  "commands": [
+   "script latest",
+   "base claude.install",
+   "home $ROOT/home",
+   "path $ROOT/home/.local/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  ],
+  "home": {
+   ".claude": "dir 755",
+   ".claude/local": "dir 755",
+   ".claude/local/claude": "file 755 text:#!/bin/sh\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/claude": "link $ROOT/home/.claude/local/claude",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.claude/local/claude\nF\t$ROOT/home/.local/bin/claude\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.claude/local/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:claude",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Installing Claude Code with the native installer ...",
+   "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
+  ]
+ },
+ {
+  "commands": [
+   "script latest",
+   "base claude.install",
+   "home $ROOT/home",
+   "path $ROOT/home/.local/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/claude": "link ../share/claude/versions/9",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/claude": "dir 755",
+   ".local/share/claude/versions": "dir 755",
+   ".local/share/claude/versions/9": "file 755 text:x",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:claude",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Installing Claude Code with the native installer ...",
+   "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
+  ]
+ },
+ {
+  "commands": [
+   "script latest",
+   "base claude.install",
+   "home $ROOT/home",
+   "path $ROOT/home/.local/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/claude": "link $ROOT/home/elsewhere/claude",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "elsewhere": "dir 755",
+   "elsewhere/claude": "file 755 text:#!/bin/sh\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:claude",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Installing Claude Code with the native installer ...",
+   "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
+  ]
+ },
+ {
+  "commands": [
+   "script latest",
+   "base claude.install",
+   "home $ROOT/home",
+   "path $ROOT/home/.local/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  ],
+  "home": {
+   ".claude": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/claude": "link $ROOT/home/.claude/../elsewhere/claude",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "elsewhere": "dir 755",
+   "elsewhere/claude": "file 755 text:x"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:claude",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Installing Claude Code with the native installer ...",
+   "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
+  ]
+ },
+ {
+  "commands": [
+   "script latest",
+   "base claude.install",
+   "home $ROOT/home",
+   "path $ROOT/home/.local/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/claude": "file 755 text:#!/bin/sh\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:claude",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Installing Claude Code with the native installer ...",
+   "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
+  ]
+ }
+]

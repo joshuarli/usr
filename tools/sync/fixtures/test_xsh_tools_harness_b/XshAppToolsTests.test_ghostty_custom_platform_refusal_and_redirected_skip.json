@@ -1,0 +1,45 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ghostty-custom skipped: macOS only",
+     "name": "tool:ghostty-custom",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ghostty-custom: macOS only"
+  ],
+  "stdout": []
+ },
+ {
+  "stderr": [
+   "✗ Skipping ghostty-custom: no prerelease found"
+  ],
+  "stdout": "sync tools  <host>\n  failed    tool:ghostty  RuntimeError: install ghostty skipped: no prerelease found\n  ✗ 1 failed\n"
+ }
+]

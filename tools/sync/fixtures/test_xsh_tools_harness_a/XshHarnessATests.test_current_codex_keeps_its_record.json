@@ -1,0 +1,98 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/codex": "link $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex",
+   ".local/bin/other": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/codex": "file 644 text:codex-0.169.0-aarch64-apple-darwin\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:codex",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "· codex is installed"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/codex": "link $ROOT/home/.nowhere",
+   ".local/bin/other": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/codex": "file 644 text:codex-0.169.0-aarch64-apple-darwin\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin already exists",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin already exists"
+  ],
+  "stdout": []
+ }
+]

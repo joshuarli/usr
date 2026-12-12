@@ -1,0 +1,536 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/devin": "link $ROOT/home/.local/share/devin/cli/_versions/current/bin/devin",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3/bin": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3/bin/devin": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local/share/devin/cli/_versions/current": "link 1.2.3",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/devin": "file 644 text:devin-1.2.3-aarch64-apple-darwin\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:devin",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "· devin is current (1.2.3)"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/devin": "link $ROOT/home/.local/share/devin/cli/_versions/current/bin/devin",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "dir 755",
+   ".local/share/devin/cli/_versions/0.9": "dir 755",
+   ".local/share/devin/cli/_versions/0.9/bin": "dir 755",
+   ".local/share/devin/cli/_versions/0.9/bin/devin": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local/share/devin/cli/_versions/1.2.3": "dir 700",
+   ".local/share/devin/cli/_versions/1.2.3/bin": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3/bin/devin": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local/share/devin/cli/_versions/1.2.3/distribution": "file 644 text:curl-bash\n",
+   ".local/share/devin/cli/_versions/1.2.3/lib": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3/lib/x": "file 755 text:x",
+   ".local/share/devin/cli/_versions/current": "link $ROOT/home/.local/share/devin/cli/_versions/1.2.3",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/devin": "file 644 text:devin-1.2.3-aarch64-apple-darwin\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3\nF\t$ROOT/home/.local/bin/devin\nF\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\nF\t$ROOT/home/.local/state/dl/devin\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/devin\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/devin/cli/_versions/1.2.3\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/devin\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:devin",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading devin 1.2.3 ...",
+   "✓ Installed $ROOT/home/.local/bin/devin"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/devin": "link $ROOT/home/.local/share/devin/cli/_versions/current/bin/devin",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3/bin": "dir 755",
+   ".local/share/devin/cli/_versions/current": "link 1.2.3",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/devin": "file 644 text:devin-1.2.3-aarch64-apple-darwin\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/share/devin/cli/_versions/1.2.3 already exists",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/share/devin/cli/_versions/1.2.3 already exists"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/devin": "link $ROOT/home/elsewhere/devin",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   "elsewhere": "dir 755",
+   "elsewhere/devin": "file 755 text:#!/bin/sh\necho harness\n"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/bin/devin is not a dl-managed symlink",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/bin/devin is not a dl-managed symlink"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/devin": "link $ROOT/home/.local/share/devin/cli/_versions/current/bin/devin",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3": "dir 700",
+   ".local/share/devin/cli/_versions/1.2.3/bin": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3/bin/devin": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local/share/devin/cli/_versions/1.2.3/distribution": "file 644 text:curl-bash\n",
+   ".local/share/devin/cli/_versions/1.2.3/lib": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3/lib/x": "file 755 text:x",
+   ".local/share/devin/cli/_versions/current": "link $ROOT/home/.local/share/devin/cli/_versions/1.2.3",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/devin": "file 644 text:devin-1.2.3-aarch64-apple-darwin\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3\nE\t$ROOT/home/.local/share/devin\nE\t$ROOT/home/.local/share/devin/cli\nE\t$ROOT/home/.local/share/devin/cli/_versions\nF\t$ROOT/home/.local/bin/devin\nF\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\nF\t$ROOT/home/.local/state/dl/devin\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/devin\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/devin/cli/_versions/1.2.3\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/devin\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:devin",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading devin 1.2.3 ...",
+   "✓ Installed $ROOT/home/.local/bin/devin"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/devin": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/bin/devin is not a dl-managed symlink",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/bin/devin is not a dl-managed symlink"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "dir 755",
+   ".local/share/devin/cli/_versions/current": "link $ROOT/home/elsewhere",
+   ".local/share/devin/cli/_versions/x": "file 755 text:",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/share/devin/cli/_versions/current points outside the versions directory",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/share/devin/cli/_versions/current points outside the versions directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "dir 755",
+   ".local/share/devin/cli/_versions/current": "link ../escape",
+   ".local/share/devin/cli/_versions/x": "file 755 text:",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/share/devin/cli/_versions/current points outside the versions directory",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/share/devin/cli/_versions/current points outside the versions directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "file 755 text:file",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/share/devin/cli/_versions is not a directory",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/share/devin/cli/_versions is not a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "link $ROOT",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/share/devin/cli/_versions is not a directory",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/share/devin/cli/_versions is not a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/share/devin/cli/_versions/1.2.3 already exists",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/share/devin/cli/_versions/1.2.3 already exists"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/devin": "dir 755",
+   ".local/share/devin/cli": "dir 755",
+   ".local/share/devin/cli/_versions": "dir 755",
+   ".local/share/devin/cli/_versions/1.2.3": "link $ROOT",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install devin skipped: $ROOT/home/.local/share/devin/cli/_versions/1.2.3 already exists",
+     "name": "tool:devin",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping devin: $ROOT/home/.local/share/devin/cli/_versions/1.2.3 already exists"
+  ],
+  "stdout": []
+ }
+]

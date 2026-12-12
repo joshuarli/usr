@@ -1,4 +1,4 @@
-"""Compare Python sync's Antigravity, Muse, fx, agent-desktop and Ghostty Custom installers with the XSH executor, offline."""
+"""The XSH Antigravity, Muse, fx, agent-desktop and Ghostty Custom installers, offline, replayed against fixtures recorded from Python sync."""
 
 from __future__ import annotations
 
@@ -6,18 +6,21 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 import unittest
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, override
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 import test_xsh_tools_release as release  # noqa: E402
+import xsh_prepared  # noqa: E402
 
 MIRROR = "https://mirror.17166969.xyz/current"
 MAC_SHIM = '''
@@ -28,10 +31,23 @@ if _MAC is not None:
 STAGES = re.compile(r"(\.(?:agent-desktop-activate|ghostty-custom-previous|ghostty-custom|agent-desktop))\.[A-Za-z0-9_]{4,}|\.settings\.json\.\d+")
 FILE_NAMES = {"antigravity-install": "ANTIGRAVITY_SCRIPT", "muse-install": "MUSE_SCRIPT"}
 DESKTOP = "https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"
+HOST = os.uname().nodename.split(".")[0]
 
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+SKIPPED = (".local/share/buildlib/cache",)
+SET_GROUP_ID = "XshAppToolsTests.test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python.json"
+
+
+def mode(entry: str) -> int:
+    return int(entry.split(" ", 2)[1], 8)
+
+
+def content(entry: str) -> str:
+    return entry.split(" ", 2)[2].removeprefix("text:")
 
 
 def tar_gz(members: dict[str, bytes], *, mode: int = 0o644) -> bytes:
@@ -50,11 +66,13 @@ def tar_gz(members: dict[str, bytes], *, mode: int = 0o644) -> bytes:
 
 
 class XshAppToolsTests(release.XshReleaseToolsTests):
-    """`sync tools` for the application tools, compared with the Python executor over served mirrors and releases."""
+    """`sync tools` for the application tools over served mirrors and releases, checked against the fixtures in
+    `tools/sync/fixtures/test_xsh_tools_harness_b` (recorded with `sh tools/sync/fixtures/record test_xsh_tools_harness_b`)."""
 
     maxDiff = None
 
-    def setUp(self):
+    @override
+    def setUp(self) -> None:
         super().setUp()
         shutil.copy2(SOURCE / "fx-settings.json", self.root / "tools/sync")
         shim = self.root / "shim/sitecustomize.py"
@@ -65,18 +83,21 @@ class XshAppToolsTests(release.XshReleaseToolsTests):
         self.setenv("SYNC_TEST_MAC_VERSION", "27.2.1")
         self.setenv("PYTHONDONTWRITEBYTECODE", "1")
         self._script("bin/sw_vers", "#!/bin/sh\nprintf '%s\\n' \"$SYNC_TEST_MAC_VERSION\"\n")
+        self.setenv("SYNC_TEST_LOG", str(self.commands))
+        self.fixture = xsh_prepared.Fixture(self, self.root)
 
     def flag(self, name: str):
         (self.flags / name).write_text("")
 
     def pin(self, artifact: str, pinned: str):
-        """Point both executors' copies of the sources at a mirror digest."""
-        installer = self.root / "tools/sync/installer.py"
-        installer.write_text(re.sub(rf'("{artifact}": ")[0-9a-f]{{64}}(")', rf"\g<1>{pinned}\g<2>", installer.read_text()))
+        """Point the executor's copy of the sources at a mirror digest."""
+        if self.fixture.executor == "python":
+            installer = self.root / "tools/sync/installer.py"
+            installer.write_text(re.sub(rf'("{artifact}": ")[0-9a-f]{{64}}(")', rf"\g<1>{pinned}\g<2>", installer.read_text()))
         module = self.root / "tools/sync/sync_app_tools.xsh"
         module.write_text(re.sub(rf'(const {FILE_NAMES[artifact]} = ")[0-9a-f]{{64}}(")', rf"\g<1>{pinned}\g<2>", module.read_text()))
 
-    def mirror(self, artifact: str, script: str | None = "", *, members: dict[str, bytes] | None = None, pinned: str = "", **extra: object):
+    def mirror(self, artifact: str, script: str = "", *, members: dict[str, bytes] | None = None, pinned: str = "", **extra: object):
         """Serve a mirror archive holding `script` as install.sh and pin its digest."""
         body = release.tar_xz(members if members is not None else {"install.sh": script.encode()})
         self.put(f"{MIRROR}/{artifact}.tar.xz", body, **extra)
@@ -115,19 +136,36 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
     def normalize(self, text: str) -> str:
         return STAGES.sub(lambda found: ".settings.json.<pid>" if "settings" in found.group(0) else found.group(1) + ".<stage>", super().normalize(text))
 
-    def snapshot(self) -> dict[str, tuple[Any, ...]]:
-        found = super().snapshot()
-        home = self.root / "home"
-        for path in home.rglob("*"):
-            relative = self.normalize(str(path.relative_to(home)))
-            if found[relative] == ("dir",):
-                found[relative] = ("dir", stat.S_IMODE(path.stat().st_mode))
-        return found
+    def snapshot_home(self) -> dict[str, str]:
+        return {self.normalize(name): self.normalize(entry.replace(xsh_prepared.ROOT_TOKEN, str(self.root)))
+                for name, entry in xsh_prepared.tree(self.root / "home", self.root, SKIPPED).items()}
+
+    @override
+    def observe(self, result: subprocess.CompletedProcess[str]) -> dict[str, Any]:
+        commands = self.commands.read_text().splitlines() if self.commands.exists() else []
+        self.commands.unlink(missing_ok=True)
+        lines = result.stdout.splitlines()
+        report = json.loads(self.normalize(lines[-1]))
+        if report["host"] == HOST:
+            report["host"] = "<host>"
+        return {"stdout": [self.normalize(line) for line in lines[:-1]],
+                "stderr": [self.normalize(line) for line in result.stderr.splitlines() if not line.startswith("sh: ")],
+                "report": report, "home": self.snapshot_home(), "commands": [self.normalize(line) for line in commands]}
+
+    def owned(self, home: dict[str, str]) -> list[str]:
+        return content(home[".local/state/sync/dl-owned"]).splitlines()
 
     def trace(self, executor: str, tools: list[str], steps) -> list[dict[str, Any]]:
         for flag in self.flags.iterdir():
             flag.unlink()
         return super().trace(executor, tools, steps)
+
+    def compare(self, tools: list[str], steps) -> list[dict[str, Any]]:
+        """Run the steps on a fresh home and check each observation against the recorded one."""
+        observed = self.trace(self.fixture.executor, tools, steps)
+        for observation in observed:
+            self.fixture.check(observation)
+        return observed
 
     def test_antigravity_installs_keeps_and_refuses_like_python(self):
         def fresh():
@@ -142,8 +180,8 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         self.assertEqual(steps[1]["stdout"], ["· agy is installed"])
         self.assertEqual(steps[1]["commands"], [])
         self.assertEqual(steps[1]["home"], steps[0]["home"])
-        self.assertIn(f"F\t{self.root}/home/.local/bin/agy", steps[0]["home"][".local/state/sync/dl-owned"][2])
-        self.assertEqual(steps[0]["home"][".local/bin/agy"][1], 0o755)
+        self.assertIn(f"F\t{self.root}/home/.local/bin/agy", self.owned(steps[0]["home"]))
+        self.assertEqual(mode(steps[0]["home"][".local/bin/agy"]), 0o755)
         alias = self.compare(["antigravity"], [(fresh, 0)])
         self.assertEqual(alias[0]["home"], steps[0]["home"])
 
@@ -164,9 +202,9 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
             result = self.compare(["agy"], [(prepare, 1)])
             self.expect_failure(result[0], fragment)
             self.assertNotIn(".local/state/dl/agy", result[0]["home"], name)
-        self.assertEqual(self.compare(["agy"], [(lambda: (self.mirror("antigravity-install", good), self.flag("setup-fails")), 1)])[0]["home"][".local/bin/agy"][0], "file")
+        self.assertEqual(self.compare(["agy"], [(lambda: (self.mirror("antigravity-install", good), self.flag("setup-fails")), 1)])[0]["home"][".local/bin/agy"].split(" ")[0], "file")
 
-    def test_a_missing_bash_fails_like_python(self):
+    def missing_bash(self):
         tools = self.root / "minimal-bin"
         tools.mkdir()
         for name in ("sh", "dirname", "cat", "mkdir", "mv", "rm", "ls", "env", "cksum", "printf", "uname", "date", "sleep", "tr", "head", "sed", "chmod"):
@@ -176,8 +214,24 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         (tools / "uname").unlink()
         (tools / "uname").symlink_to(self.root / "bin/uname")
         self.setenv("PATH", str(tools))
-        result = self.compare(["agy"], [(lambda: self.mirror("antigravity-install", self.antigravity_script()), 1)])
+        return self.compare(["agy"], [(lambda: self.mirror("antigravity-install", self.antigravity_script()), 1)])
+
+    def test_a_missing_bash_fails_like_python(self):
+        result = self.missing_bash()
         self.expect_failure(result[0], "FileNotFoundError: [Errno 2] No such file or directory: 'bash'")
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        name = "XshAppToolsTests.test_a_missing_bash_fails_like_python.json"
+        recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
+        directory = self.root / "corrupted"
+        directory.mkdir()
+
+        recorded["home"]["extra"] = "unexpected entry"
+        (directory / self.fixture.path.name).write_text(json.dumps([recorded]))
+        self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+        with self.assertRaisesRegex(self.failureException, "observation 1 of"):
+            self.missing_bash()
 
     def test_muse_installs_keeps_and_replaces_a_legacy_binary_like_python(self):
         self._script("bin/file", "#!/bin/sh\ncase \"$(head -c 5 \"$2\")\" in MACHO) echo 'Mach-O 64-bit executable arm64' ;; ELFEL) echo 'ELF 64-bit LSB executable' ;; "
@@ -213,8 +267,8 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         self.assertEqual(steps[3]["commands"], steps[0]["commands"])
         self.assertNotIn(".local/state/dl/muse", steps[3]["home"])
         self.assertEqual(steps[4]["commands"], [])
-        self.assertEqual(steps[4]["home"][".local/state/dl/muse"][0], "file")
-        self.assertEqual(steps[4]["home"][".local/bin/muse"][2], digest(b"#!/bin/sh\necho kept\n"))
+        self.assertTrue(steps[4]["home"][".local/state/dl/muse"].startswith("file "))
+        self.assertEqual(content(steps[4]["home"][".local/bin/muse"]), "#!/bin/sh\necho kept\n")
 
     def test_muse_without_the_file_tool_keeps_a_recorded_launcher_with_a_warning(self):
         tools = self.root / "minimal-bin"
@@ -301,11 +355,11 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         self.assertEqual(steps[0]["stdout"][0], f"↓ Downloading fx v1 ({'macos-aarch64' if platform == 'darwin' else 'linux-x86_64'}) ...")
         self.assertIn(f"✓ Wrote {self.settings()}", steps[0]["stdout"])
         home = steps[0]["home"]
-        self.assertEqual(home[".fx"], ("dir", self.made(0o700)))
-        self.assertEqual(home[".fx/settings.json"][1], 0o600)
-        self.assertEqual(home[".local/bin/fx"][1], 0o711)
-        self.assertEqual(home[".local/state/dl/fx"][0], "file")
-        self.assertIn(f"F\t{self.root}/home/.local/bin/fx", home[".local/state/sync/dl-owned"][2])
+        self.assertEqual(home[".fx"], "dir 700")
+        self.assertEqual(mode(home[".fx/settings.json"]), 0o600)
+        self.assertEqual(mode(home[".local/bin/fx"]), 0o711)
+        self.assertTrue(home[".local/state/dl/fx"].startswith("file "))
+        self.assertIn(f"F\t{self.root}/home/.local/bin/fx", self.owned(home))
         self.assertEqual(steps[1]["stdout"], ["· fx is current (v1)"])
         self.assertEqual(steps[1]["home"], steps[0]["home"])
         self.assertEqual(steps[2]["stdout"][-1], f"✓ Installed {self.root}/home/.local/bin/fx (v2)")
@@ -314,18 +368,21 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         self.assertEqual(steps[4]["stdout"], ["· fx is current (v2)"])
         self.assertEqual(steps[4]["home"], steps[3]["home"])
         merged = steps[3]["home"][".fx/settings.json"]
-        self.assertEqual(merged[1], 0o600)
-        self.assertEqual(merged[2], digest(self.expected_settings(tracked).encode()), platform)
+        self.assertEqual(mode(merged), 0o600)
+        self.assertEqual(content(merged), self.expected_settings(tracked), platform)
         self.assertEqual(platform == "darwin", steps[0]["commands"] != [])
 
     @staticmethod
     def expected_settings(tracked: dict[str, Any]) -> str:
-        current = {"provider": "other", "models": {"gateway": "mine", "extra": "kept"}, "custom": {"deep": [1, 2.5, "é"]}, "auto_upgrade": True}
+        current: dict[str, object] = {"provider": "other", "models": {"gateway": "mine", "extra": "kept"}, "custom": {"deep": [1, 2.5, "é"]}, "auto_upgrade": True}
         merged = dict(current)
         for key, value in tracked.items():
-            merged[key] = {**current[key], **value} if isinstance(value, dict) and isinstance(current.get(key), dict) else value
+            existing = current.get(key)
+            merged[key] = {**existing, **value} if isinstance(value, dict) and isinstance(existing, dict) else value
         return json.dumps(merged, indent=2) + "\n"
 
+    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / "test_xsh_tools_harness_b" / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's fx install: run sh tools/sync/fixtures/record test_xsh_tools_harness_b on Linux, where a set-group-ID home passes the bit down")
     def test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python(self):
         """Alpine's adduser creates homes 2755, and Python's mkdir(mode=0o700) keeps the bit Linux gives ~/.fx."""
         self.use("linux")
@@ -341,11 +398,10 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
             home.chmod(0o2755)
             self.fx_release()
 
-        modes = {}
-        for executor in ("python", "xsh"):
-            self.trace(executor, ["fx"], [(setgid_home, 0)])
-            modes[executor] = oct(stat.S_IMODE((home / ".fx").stat().st_mode))
-        self.assertEqual(modes, {"python": oct(0o2700), "xsh": oct(0o2700)})
+        self.trace(self.fixture.executor, ["fx"], [(setgid_home, 0)])
+        folder = oct(stat.S_IMODE((home / ".fx").stat().st_mode))
+        self.fixture.check(folder)
+        self.assertEqual(folder, oct(0o2700))
 
     def test_fx_settings_edge_cases_match_python(self):
         self.use("linux")
@@ -378,16 +434,15 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
                     self.assertIn(f"! Warning: {self.settings()} is not valid JSON; fx settings left unchanged", result[0]["stderr"])
         for name, text in {"list": "[1]", "null": "null", "number": "7"}.items():
             with self.subTest(case=name):
-                python, xsh = (self.trace(executor, ["fx"], [(with_settings(text), 1)])[0] for executor in ("python", "xsh"))
-                self.assertEqual(self.states(xsh), ["failed"])
-                self.assertEqual(self.states(python), ["failed"])
-                self.assertEqual({**xsh, "report": None}, {**python, "report": None})
+                result = self.trace(self.fixture.executor, ["fx"], [(with_settings(text), 1)])[0]
+                self.fixture.check({**result, "report": None})
+                self.assertEqual(self.states(result), ["failed"])
                 self.assertEqual(self.settings().read_text(), text)
         result = self.compare(["fx"], [(with_settings(link=True), 0)])
-        self.assertEqual(result[0]["home"][".fx/settings.json"][0], "file")
+        self.assertTrue(result[0]["home"][".fx/settings.json"].startswith("file "))
         self.assertEqual((self.root / "elsewhere.json").read_text(), '{"kept": true}')
         result = self.compare(["fx"], [(with_settings(mode=0o755), 0)])
-        self.assertEqual(result[0]["home"][".fx/settings.json"][1], 0o600)
+        self.assertEqual(mode(result[0]["home"][".fx/settings.json"]), 0o600)
 
     def test_fx_settings_failures_match_python(self):
         self.use("linux")
@@ -399,7 +454,7 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
 
         result = self.compare(["fx"], [(file_in_the_way, 1)])
         self.expect_failure(result[0], "FileExistsError: [Errno 17] File exists: ")
-        self.assertEqual(result[0]["home"][".local/bin/fx"][0], "file")
+        self.assertTrue(result[0]["home"][".local/bin/fx"].startswith("file "))
 
         def directory_in_the_way():
             self.fx_release()
@@ -559,21 +614,21 @@ fi
         self.assertEqual(steps[0]["stdout"], [f"↓ Downloading {self.GHOSTTY_ASSET} (release-1) ...", f"✓ Installed {apps}/Ghostty Custom.app (release-1)"])
         self.assertEqual(steps[0]["commands"], ["hdiutil attach", "ditto", "hdiutil detach", "plutil CFBundleIdentifier"])
         home = steps[0]["home"]
-        self.assertEqual(home[".local/bin/ghostty-custom"], ("link", f"{apps}/Ghostty Custom.app/Contents/MacOS/ghostty"))
-        self.assertEqual(home[".local/state/dl/ghostty-custom"][2], digest(b'"one"\n'))
-        self.assertEqual(home["Applications/Ghostty Custom.app/Contents/Resources/payload"][0], "file")
-        self.assertIn(f"E\t{apps}", home[".local/state/sync/dl-owned"][2])
-        self.assertIn(f"D\t{apps}/Ghostty Custom.app", home[".local/state/sync/dl-owned"][2])
+        self.assertEqual(home[".local/bin/ghostty-custom"], f"link {apps}/Ghostty Custom.app/Contents/MacOS/ghostty")
+        self.assertEqual(content(home[".local/state/dl/ghostty-custom"]), '"one"\n')
+        self.assertTrue(home["Applications/Ghostty Custom.app/Contents/Resources/payload"].startswith("file "))
+        self.assertIn(f"E\t{apps}", self.owned(home))
+        self.assertIn(f"D\t{apps}/Ghostty Custom.app", self.owned(home))
         self.assertEqual(steps[1]["stdout"], ["· ghostty-custom is current (release-1)"])
         self.assertEqual(steps[1]["commands"], [])
         self.assertEqual(steps[1]["home"], home)
-        self.assertEqual(steps[2]["home"]["Applications/Ghostty Custom.app/Contents/Resources/payload"][2], digest(b"v2\n"))
+        self.assertEqual(content(steps[2]["home"]["Applications/Ghostty Custom.app/Contents/Resources/payload"]), "v2\n")
         self.assertEqual([name for name in steps[2]["home"] if name.startswith("Applications/.")], [])
         self.assertIn("✓ Installed", steps[3]["stdout"][-1])
         self.assertEqual(steps[3]["home"][".local/bin/ghostty-custom"], home[".local/bin/ghostty-custom"])
         self.assertEqual(steps[4]["stdout"], ["· ghostty-custom is current (release-2)"])
         self.assertEqual(steps[5]["stdout"][-1], f"✓ Installed {apps}/Ghostty Custom.app (release-2)")
-        self.assertEqual(steps[5]["home"]["Applications/Ghostty Custom.app/Contents/MacOS/ghostty"][1], 0o755)
+        self.assertEqual(mode(steps[5]["home"]["Applications/Ghostty Custom.app/Contents/MacOS/ghostty"]), 0o755)
 
     def test_ghostty_custom_refusals_match_python(self):
         self.ghostty_setup()
@@ -655,11 +710,11 @@ fi
         self.reset_home()
         self.fixtures.clear()
         self.publish()
-        python = self.sync_with("python", "tools", "ghostty", status=1)
-        xsh = self.sync_with("xsh", "tools", "ghostty", status=1)
-        self.assertIn("Skipping ghostty-custom: no prerelease found", python.stderr)
-        self.assertIn("Skipping ghostty-custom: no prerelease found", xsh.stderr)
-        self.assertNotIn("does not support", xsh.stderr)
+        result = self.sync_with(self.fixture.executor, "tools", "ghostty", status=1)
+        stdout = result.stdout.replace(f"sync tools  {HOST}\n", "sync tools  <host>\n", 1)
+        self.fixture.check({"stdout": stdout, "stderr": [self.normalize(line) for line in result.stderr.splitlines() if not line.startswith(("sh: ", "bash: "))]})
+        self.assertIn("Skipping ghostty-custom: no prerelease found", result.stderr)
+        self.assertNotIn("does not support", result.stderr)
         self.assertFalse((self.root / "home/.local/state/sync/dl-owned").exists())
         self.assertFalse(apps.exists() and any(apps.iterdir()))
 
@@ -669,7 +724,7 @@ fi
         for name, canonical in (("desktop", "agent-desktop"), ("platform", "agent-desktop-macos")):
             responses[f"skills get {name}"] = {"ok": not bad_skill, "data": {"skill": skill or canonical, "content": content or f"---\nname: {canonical}\n---\n"}}
         cases = "\n".join(f"'{command}') printf '%s\\n' '{json.dumps(response)}';;" for command, response in responses.items())
-        return f"#!/bin/sh\nprintf 'agent-desktop %s\\n' \"$*\" >> {self.log()}\ncase \"$*\" in\n{cases}\n*) exit 2;;\nesac\n".encode()
+        return f"#!/bin/sh\nprintf 'agent-desktop %s\\n' \"$*\" >> \"$SYNC_TEST_LOG\"\ncase \"$*\" in\n{cases}\n*) exit 2;;\nesac\n".encode()
 
     def desktop_release(self, version: str = "1.3.1", *, binary_version: str = "", members: dict[str, bytes] | None = None, body: bytes | None = None,
                         listed: str = "", metadata: Any = None, raw: bytes | None = None, algorithm: str = "sha256", **payload: Any) -> str:
@@ -698,12 +753,12 @@ fi
         record = f"v1.3.1:{digest(tar_gz({'agent-desktop': self.desktop_payload(), 'agent-desktop-macos-helper': b'#!/bin/sh\n# packaged helper\nexit 0\n'}))}"
         home = steps[0]["home"]
         release_dir = f"{data}/agent-desktop-native/releases/v1.3.1-{record.split(':')[1][:12]}"
-        self.assertEqual(home[".local/bin/agent-desktop"], ("link", f"{data}/agent-desktop-native/current/bin/agent-desktop"))
-        self.assertEqual(home[".local/share/agent-desktop-native/current"], ("link", release_dir))
-        self.assertEqual(home[".local/state/dl/agent-desktop"][2], digest(f"{record}\n".encode()))
-        for name, mode in ((".local/share", 0o755), (".local/share/agent-desktop-native", 0o700), (".local/share/agent-desktop-native/releases", 0o700)):
-            self.assertEqual(home[name], ("dir", self.made(mode)), name)
-        owned = home[".local/state/sync/dl-owned"][2]
+        self.assertEqual(home[".local/bin/agent-desktop"], f"link {data}/agent-desktop-native/current/bin/agent-desktop")
+        self.assertEqual(home[".local/share/agent-desktop-native/current"], f"link {release_dir}")
+        self.assertEqual(content(home[".local/state/dl/agent-desktop"]), f"{record}\n")
+        for name, expected in ((".local/share", 0o755), (".local/share/agent-desktop-native", 0o700), (".local/share/agent-desktop-native/releases", 0o700)):
+            self.assertEqual(home[name], f"dir {expected:o}", name)
+        owned = self.owned(home)
         for claim in (f"D\t{release_dir}", f"F\t{launcher}", f"F\t{data}/agent-desktop-native/current", f"E\t{data}/agent-desktop-native",
                       f"E\t{data}/agent-desktop-native/releases"):
             self.assertIn(claim, owned)
@@ -912,13 +967,16 @@ fi
         self.assertEqual(data.exists(), False)
 
     def test_the_pinned_mirror_digests_match_python(self):
-        python = (SOURCE / "installer.py").read_text()
-        module = (SOURCE / "sync_app_tools.xsh").read_text()
+        recording = self.fixture.executor == "python"
+        source = (SOURCE / ("installer.py" if recording else "sync_app_tools.xsh")).read_text()
+        pinned = {}
         for artifact, constant in FILE_NAMES.items():
-            pinned = re.search(rf'"{artifact}": "([0-9a-f]{{64}})"', python)
-            mirrored = re.search(rf'const {constant} = "([0-9a-f]{{64}})"', module)
-            self.assertTrue(pinned and mirrored, artifact)
-            self.assertEqual(mirrored.group(1), pinned.group(1), artifact)
+            assignment = f'"{artifact}": ' if recording else f"const {constant} = "
+            found = re.search(assignment + r'"([0-9a-f]{64})"', source)
+            assert found is not None, artifact
+            pinned[artifact] = found[1]
+        self.fixture.check(pinned)
+        self.assertEqual(sorted(pinned), sorted(FILE_NAMES))
 
 
 def load_tests(loader, standard_tests, pattern):

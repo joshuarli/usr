@@ -1,0 +1,99 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/codex": "link $ROOT/custom-codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex",
+   ".local/bin/codex-code-mode-host": "link $ROOT/custom-codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex-code-mode-host",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/codex": "file 644 text:codex-0.169.0-aarch64-apple-darwin\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/custom-codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\nE\t$ROOT/custom-codex\nE\t$ROOT/custom-codex/packages\nE\t$ROOT/custom-codex/packages/standalone\nE\t$ROOT/custom-codex/packages/standalone/releases\nF\t$ROOT/home/.local/bin/codex\nF\t$ROOT/home/.local/bin/codex-code-mode-host\nF\t$ROOT/home/.local/state/dl/codex\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/custom-codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/bin/codex\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/codex-code-mode-host\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/codex\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:codex",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/codex"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin": "dir 700",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/codex-package.json": "file 755 text:{}",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/codex": "link $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex",
+   ".local/bin/codex-code-mode-host": "link $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin/bin/codex-code-mode-host",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/codex": "file 644 text:codex-0.169.0-aarch64-apple-darwin\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\nE\t$ROOT/home/.codex\nE\t$ROOT/home/.codex/packages\nE\t$ROOT/home/.codex/packages/standalone\nE\t$ROOT/home/.codex/packages/standalone/releases\nF\t$ROOT/home/.local/bin/codex\nF\t$ROOT/home/.local/bin/codex-code-mode-host\nF\t$ROOT/home/.local/state/dl/codex\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/bin/codex\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/codex-code-mode-host\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/codex\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:codex",
+     "state": "applied"
+    }
+   ]
+  },
+  "status": 0,
+  "stderr": [],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/codex"
+  ]
+ }
+]

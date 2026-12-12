@@ -1,0 +1,561 @@
+[
+ {
+  "log": [
+   "node --version | <root>/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64",
+    "E\t<root>/home/.local/share/nodejs",
+    "F\t<root>/home/.local/bin/node",
+    "F\t<root>/home/.local/bin/npm",
+    "F\t<root>/home/.local/bin/npx",
+    "F\t<root>/home/.local/share/nodejs/current"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/node": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npx": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/nodejs/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (darwin-arm64) ...",
+   "✓ Installed <root>/home/.local/bin/node (26.14.0, npm 11.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    448
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share/doc": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share/doc/README": [
+    "file",
+    420,
+    "00d75b5176b48ccc71d91bcc1d7b90fc2820429b1629b77fd1d5f4c5dcee4f6d"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64",
+    "E\t<root>/home/.local/share/nodejs",
+    "F\t<root>/home/.local/bin/node",
+    "F\t<root>/home/.local/bin/npm",
+    "F\t<root>/home/.local/bin/npx",
+    "F\t<root>/home/.local/share/nodejs/current"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/node": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npx": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/nodejs/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    448
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share/doc": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share/doc/README": [
+    "file",
+    420,
+    "00d75b5176b48ccc71d91bcc1d7b90fc2820429b1629b77fd1d5f4c5dcee4f6d"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64",
+    "E\t<root>/home/.local/share/nodejs",
+    "F\t<root>/home/.local/bin/node",
+    "F\t<root>/home/.local/bin/npm",
+    "F\t<root>/home/.local/bin/npx",
+    "F\t<root>/home/.local/share/nodejs/current"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/node": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npx": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/nodejs/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    448
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share/doc": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share/doc/README": [
+    "file",
+    420,
+    "00d75b5176b48ccc71d91bcc1d7b90fc2820429b1629b77fd1d5f4c5dcee4f6d"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node --version | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64",
+    "F\t<root>/home/.local/bin/node",
+    "F\t<root>/home/.local/bin/npm",
+    "F\t<root>/home/.local/bin/npx",
+    "F\t<root>/home/.local/share/nodejs/current"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/node": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npx": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/nodejs/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (darwin-arm64) ...",
+   "✓ Installed <root>/home/.local/bin/node (26.14.0, npm 11.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    448
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share/doc": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/share/doc/README": [
+    "file",
+    420,
+    "00d75b5176b48ccc71d91bcc1d7b90fc2820429b1629b77fd1d5f4c5dcee4f6d"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

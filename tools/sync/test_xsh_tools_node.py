@@ -1,4 +1,4 @@
-"""Compare the XSH Node.js, npm, pnpm, agent-browser and dsh installers with Python sync on disposable homes."""
+"""The XSH Node.js, npm, pnpm, agent-browser and dsh installers on disposable homes, replayed against fixtures recorded from Python sync."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ NODE_DIGESTS = {
 }
 NODE_TARGETS = {("darwin", "arm64"): "darwin-arm64", ("linux", "aarch64"): "linux-arm64-musl", ("linux", "x86_64"): "linux-x64-musl"}
 HOST = NODE_TARGETS.get(("darwin" if sys.platform == "darwin" else "linux", os.uname().machine))
+SET_GROUP_ID = "XshNodeToolsTests.test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python.json"
 PNPM_ASSETS = {"darwin-arm64": "pnpm-darwin-arm64.tar.gz", "linux-arm64-musl": "pnpm-linux-arm64-musl.tar.gz",
                "linux-x64-musl": "pnpm-linux-x64-musl.tar.gz"}
 BROWSER_ASSETS = {"darwin-arm64": "agent-browser-darwin-arm64", "linux-arm64-musl": "agent-browser-linux-musl-arm64",
@@ -114,13 +115,16 @@ def is_run(item: Step) -> TypeIs[Run]:
     return isinstance(item, tuple)
 
 
-class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
-    """Each tool runs through both executors on reset homes and every observable effect must match."""
+@unittest.skipUnless(test_integration.XSH, xsh_prepared.unavailable())
+class XshNodeToolsTests(test_integration.XshToolsFixture):
+    """Each tool runs on reset homes and every observable effect is checked against the fixtures in
+    `tools/sync/fixtures/test_xsh_tools_node` (recorded with `sh tools/sync/fixtures/record test_xsh_tools_node`)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         if HOST is None:
             self.skipTest("no Node.js mirror build for this host")
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         self.target = HOST
         self.node_version = "26.13.1" if self.target == "linux-arm64-musl" else "26.14.0"
         self.log = self.root / "fake.log"
@@ -132,11 +136,18 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         for env in (self.env, self.xsh_env):
             env.update(PYTHONDONTWRITEBYTECODE="1", PATH=f"{self.root / 'bin'}:/usr/bin:/bin:/usr/sbin:/sbin", FAKE_LOG=str(self.log), NPM_FIXTURES=str(self.fixtures),
                        SYNC_JOBS="1", SYNC_VERBOSE="1")
-        self.pristine = {name: (self.root / "tools/sync" / name).read_text() for name in ("installer.py", "sync_node.xsh")}
+        self.pristine = {name: (self.root / "tools/sync" / name).read_text()
+                         for name in (("installer.py", "sync_node.xsh") if self.fixture.executor == "python" else ("sync_node.xsh",))}
         self.mirror_asset = f"node-v{self.node_version}-{self.target}.tar.xz"
         self.urls: dict[str, Path | int] = {}
         self.serve({})
         self.log.write_text("")
+
+    def serve(self, urls: dict[str, Path | int]) -> None:
+        """Answer the listed URLs from files or with an HTTP status; every other URL is refused."""
+        fixtures = self.root / "urls.json"
+        fixtures.write_text(json.dumps({url: {"path": str(value)} if isinstance(value, Path) else {"status": value} for url, value in urls.items()}))
+        self.env["SYNC_XSH_OFFLINE_URLS"] = self.xsh_env["SYNC_XSH_OFFLINE_URLS"] = str(fixtures)
 
     def offer(self, urls: dict[str, Path | int]) -> None:
         self.urls.update(urls)
@@ -152,28 +163,41 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         text = text.replace(str(self.root), "<root>").replace(": fixture status", ": Not Found")
         return re.sub(r"\b(nodejs|pnpm|agent-browser|command-code|cf)\.[0-9a-z_]{8}\b", r"\1.<stage>", text)
 
+    def read_file(self, path: Path) -> bytes | None:
+        return path.read_bytes() if os.access(path, os.R_OK) else None
+
     def tree(self):
         home = self.root / "home"
+        skip = (".local/share/buildlib/cache", ".local/state/sync/dl-owned", ".local/state/sync/dl-owned.lock",
+                ".local/state/sync/dl-owned.verified.json")
         entries = {}
-        for path in sorted(home.rglob("*")):
-            relative = str(path.relative_to(home))
-            if relative.startswith(".local/share/buildlib/") or relative.startswith(".local/state/sync/dl-owned"):
-                continue
-            mode = path.lstat().st_mode & 0o7777
-            if path.is_symlink():
-                entries[self.normalize(relative)] = ("link", self.normalize(os.readlink(path)))
-            elif path.is_dir():
-                entries[self.normalize(relative)] = ("dir", mode)
+        for relative, entry in xsh_prepared.tree(home, self.root, skip, read_file=self.read_file).items():
+            kind, _, value = entry.partition(" ")
+            name = self.normalize(relative)
+            if kind == "link":
+                entries[name] = (kind, self.normalize(value.replace(xsh_prepared.ROOT_TOKEN, str(self.root))))
+            elif kind == "file":
+                mode, _, content = value.partition(" ")
+                if content.startswith("text:"):
+                    body = content.removeprefix("text:").replace(xsh_prepared.ROOT_TOKEN, "<root>")
+                    digest = hashlib.sha256(body.encode()).hexdigest()
+                else:
+                    digest = None if content == "unreadable" else content.removeprefix("sha256:")
+                entries[name] = (kind, int(mode, 8), digest)
             else:
-                readable = os.access(path, os.R_OK)
-                entries[self.normalize(relative)] = ("file", mode, hashlib.sha256(path.read_bytes()).hexdigest() if readable else None)
+                entries[name] = (kind, int(value, 8))
         return entries
 
     def ownership(self):
         owned = self.root / "home/.local/state/sync/dl-owned"
         manifest = Path(str(owned) + ".verified.json")
         lines = sorted(self.normalize(line) for line in owned.read_text().splitlines()) if owned.exists() else None
-        entries = json.loads(self.normalize(manifest.read_text())) if manifest.exists() else None
+        entries = None
+        if manifest.exists():
+            document = json.loads(manifest.read_text())
+            for name, entry in document.get("entries", {}).items():
+                entry["fingerprint"] = "current" if entry.get("fingerprint") == xsh_prepared.fingerprint(Path(name), entry.get("kind", "")) else "stale"
+            entries = json.loads(self.normalize(json.dumps(document)))
         return lines, entries
 
     def step(self, executor: str, *args: str, status: int = 0, command: str = "tools") -> dict[str, Any]:
@@ -186,39 +210,36 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 "tree": self.tree(), "ownership": self.ownership()}
 
     def journey(self, steps: list[Step], prepare: Callable[[], object] | None = None, unordered: tuple[str, ...] = ()) -> list[dict[str, Any]]:
-        """Run the steps on a fresh home for each executor, require identical outcomes, and return Python's.
+        """Run the steps on a fresh home, check each run's observation against the recorded one, and return them.
 
         A step is `(arguments, status)` or `(arguments, status, command)` or a callable that changes the home between runs.
+        `unordered` names the observed lists whose order the executor does not fix; they are sorted.
         """
-        outcomes = []
-        for executor in ("python", "xsh"):
-            self.reset_home()
-            (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
-            if prepare is not None:
-                prepare()
-            results = []
-            for item in steps:
-                if is_run(item):
-                    results.append(self.step(executor, *item[0], status=item[1], command=item[2] if len(item) > 2 else "tools"))
-                else:
-                    item()
-            outcomes.append(results)
-        python, xsh = outcomes
-        for index, (expected, actual) in enumerate(zip(python, xsh, strict=True)):
-            for key in expected:
-                same = (sorted(actual[key]), sorted(expected[key])) if key in unordered else (actual[key], expected[key])
-                self.assertEqual(*same, f"step {index} {key}")
-        return python
+        self.reset_home()
+        (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+        if prepare is not None:
+            prepare()
+        results = []
+        for item in steps:
+            if is_run(item):
+                result = self.step(self.fixture.executor, *item[0], status=item[1], command=item[2] if len(item) > 2 else "tools")
+                for key in unordered:
+                    result[key] = sorted(result[key])
+                self.fixture.check(result)
+                results.append(result)
+            else:
+                item()
+        return results
 
     def refusal(self, args: tuple[str, ...], prepare: Callable[[], object] | None, detail: str, *, status: int = 1) -> dict[str, Any]:
-        """One refused install: the report, progress, warnings, files and ownership match Python."""
+        """One refused install: the report, progress, warnings, files and ownership match the recorded ones."""
         outcome = self.journey([(args, status)], prepare)[0]
         self.assertIn(detail, json.dumps(outcome["report"]) + "\n".join(outcome["stderr"]))
         self.assertEqual([path for path in outcome["tree"] if re.search(r"\.[0-9a-z_]{8}\b", path)], [])
         return outcome
 
     def pin_node(self, archive: Path):
-        """Make both executors accept the test archive as the pinned Node.js release."""
+        """Make the executor accept the test archive as the pinned Node.js release."""
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         shutil.rmtree(self.root / "tools/sync/__pycache__", ignore_errors=True)
         for name, text in self.pristine.items():
@@ -271,8 +292,8 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertEqual([task["state"] for task in installed["report"] + current["report"] + healed["report"]], ["applied"] * 3)
         self.assertEqual(installed["stdout"], [f"↓ Downloading Node.js {self.node_version} ({self.target}) ...",
                                                f"✓ Installed <root>/home/.local/bin/node ({self.node_version}, npm 11.1.0)"])
-        self.assertEqual(installed["tree"][new], ("dir", self.made(0o700)))
-        self.assertEqual(installed["tree"][f"{new}/share"], ("dir", self.made(0o755)))
+        self.assertEqual(installed["tree"][new], ("dir", 0o700))
+        self.assertEqual(installed["tree"][f"{new}/share"], ("dir", 0o755))
         self.assertEqual(installed["log"][1], "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin")
         self.assertEqual(current["stdout"], [f"· nodejs is current ({self.node_version}, npm 11.1.0 bundled)"])
         self.assertEqual(current["log"][0], f"npm --version | {NODE_PATH}")
@@ -283,6 +304,20 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertNotIn(f".local/share/nodejs/{self.release('old')}", upgraded["tree"])
         self.assertIn(new, upgraded["tree"])
         self.assertNotIn(self.release("old"), "\n".join(upgraded["ownership"][0]))
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        name = "XshNodeToolsTests.test_nodejs_install_repeat_heal_and_upgrade_match_python.json"
+        recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        self.node_archive()
+
+        recorded["tree"]["extra"] = "unexpected entry"
+        (directory / self.fixture.path.name).write_text(json.dumps([recorded]))
+        self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+        with self.assertRaisesRegex(self.failureException, "observation 1 of"):
+            self.journey([(("nodejs",), 0)])
 
     def test_nodejs_heals_replaces_and_reuses_managed_layouts_like_python(self):
         self.node_archive()
@@ -445,7 +480,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 self.assertEqual([line for line in installed["stdout"] if "nodejs" not in line],
                                  [f"↓ {label}", f"✓ Installed <root>/home/.local/bin/{tool}" + (" (2.0.0)" if tool == "cf" else "")])
                 self.assertEqual(current["stdout"][-1], f"· {tool} is current (2.0.0)")
-                self.assertEqual(installed["tree"][f".local/share/{root}"], ("dir", self.made(0o700)))
+                self.assertEqual(installed["tree"][f".local/share/{root}"], ("dir", 0o700))
                 self.assertEqual(installed["tree"][f".local/bin/{tool}"], ("link", f"<root>/home/.local/share/{root}/bin/{tool}"))
                 self.assertIn(f"D\t<root>/home/.local/share/{root}", installed["ownership"][0])
                 self.assertEqual(upgraded["tree"][f".local/state/dl/{tool}"][0], "file")
@@ -553,6 +588,8 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
             self.offer({PNPM_API: listing})
         return archive
 
+    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / "test_xsh_tools_node" / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's installers: run sh tools/sync/fixtures/record test_xsh_tools_node on Linux, where a set-group-ID home passes the bit down")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every Node.js and pnpm directory keeps the inherited bit, so modes and fingerprints match."""
         self.setgid_home()
@@ -561,7 +598,10 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         tree = self.journey([(("nodejs", "pnpm"), 0)], self.pnpm)[0]["tree"]
         released = [name for name in tree if name.startswith((".local/share/nodejs/", ".local/share/pnpm-native/")) and tree[name][0] == "dir"]
         self.assertTrue(any(name.endswith("/share") for name in released), released)
-        self.assertEqual({name: oct(tree[name][1]) for name in released if not tree[name][1] & stat.S_ISGID}, {})
+        home = self.root / "home"
+        bits = {name: oct(stat.S_IMODE((home / name).stat().st_mode)) for name in released}
+        self.fixture.check(bits)
+        self.assertEqual({name: mode for name, mode in bits.items() if not int(mode, 8) & stat.S_ISGID}, {})
 
     def legacy_pnpm(self, *, extra: bool = False, linked: bool = False) -> None:
         home = self.root / "home"
@@ -588,7 +628,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(installed["tree"][".local/bin/pnpm"], ("link", "<root>/home/.local/share/pnpm-native/bin/pnpm"))
         self.assertEqual(installed["tree"][".local/share/pnpm-native/bin/pnpm"][0], "link")
         release = next(name for name in installed["tree"] if re.fullmatch(r"\.local/share/pnpm-native/releases/v10\.1\.0-[0-9a-f]{12}", name))
-        self.assertEqual(installed["tree"][release], ("dir", self.made(0o755)))
+        self.assertEqual(installed["tree"][release], ("dir", 0o755))
         self.assertEqual(installed["tree"][f"{release}/pnpm"][1], 0o755)
         self.assertEqual(installed["tree"][".local/state/dl/pnpm"][0], "file")
         retired = self.journey([(("pnpm",), 0)], lambda: (self.pnpm(), self.legacy_pnpm()))[0]
@@ -619,6 +659,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         for env in (self.env, self.xsh_env):
             del env["USR_PNPM_RELEASE_METADATA"]
 
+    @unittest.skipIf(xsh_prepared.recording(), "checks XSH's offline authorization rules")
     def test_pnpm_sends_the_github_token_to_the_metadata_api_only(self):
         asset = PNPM_ASSETS[self.target]
         self.pnpm()
@@ -629,12 +670,12 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.reset_home()
         (self.root / "home/.local/bin").mkdir(parents=True)
         self.xsh_env["GITHUB_TOKEN"] = "tok-a"
-        installed = self.sync_with("xsh", "tools", "pnpm", "--json")
+        installed = self.sync_with(self.fixture.executor, "tools", "pnpm", "--json")
         self.assertIn("Installed pnpm 10.1.0", installed.stdout)
         self.reset_home()
         (self.root / "home/.local/bin").mkdir(parents=True)
         del self.xsh_env["GITHUB_TOKEN"]
-        refused = self.sync_with("xsh", "tools", "pnpm", "--json", status=1)
+        refused = self.sync_with(self.fixture.executor, "tools", "pnpm", "--json", status=1)
         self.assertIn("cannot fetch pnpm release metadata: HTTP Error 401: Unauthorized", refused.stdout + refused.stderr)
 
     def test_pnpm_refusals_match_python(self):
@@ -839,7 +880,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(current["stdout"], ["· agent-browser is current (v0.50.0, with skills)"])
         self.assertEqual(upgraded["stdout"][-1], "✓ Installed agent-browser v0.51.0 with verified skills")
         release = next(name for name in installed["tree"] if re.fullmatch(r"\.local/share/agent-browser-native/releases/v0\.50\.0-[0-9a-f]{12}", name))
-        self.assertEqual(installed["tree"][release], ("dir", self.made(0o700)))
+        self.assertEqual(installed["tree"][release], ("dir", 0o700))
         self.assertEqual(installed["tree"][f"{release}/skill-data/core/refs/a.md"][:2], ("file", 0o644))
         self.assertNotIn(f"{release}/bin/agent-browser.js", installed["tree"])
         self.assertIn(f"{release}/skills/extra/doc.md", installed["tree"])
@@ -1290,11 +1331,6 @@ class XshFetchAuthorizationTests(unittest.TestCase):
         self.assertEqual(self.requiring(elsewhere, "Bearer tok-a", GITHUB_TOKEN="tok-a"), "err HTTP status 401")
         self.assertEqual(self.requiring("https://api.github.com.evil.example/x", "", GITHUB_TOKEN="tok-a"), "ok 200")
         self.assertEqual(self.requiring("https://api.github.com@evil.example/x", "", GITHUB_TOKEN="tok-a"), "ok 200")
-
-
-for _name in dir(test_integration.XshToolsIntegrationTests):
-    if _name.startswith("test_") and _name not in XshNodeToolsTests.__dict__:
-        setattr(XshNodeToolsTests, _name, None)
 
 
 if __name__ == "__main__":

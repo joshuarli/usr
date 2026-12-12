@@ -1,7 +1,8 @@
-"""Compare the XSH claude, codex, devin and opencode installers with Python sync over served mirror archives and fake programs, offline."""
+"""The XSH claude, codex, devin and opencode installers over served mirror archives and fake programs, offline, replayed against fixtures recorded from Python sync."""
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import io
 import json
@@ -14,15 +15,16 @@ import tarfile
 import unittest
 import zipfile
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal, override
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
-import installer  # noqa: E402
 import test_integration  # noqa: E402
+import xsh_prepared  # noqa: E402
 from test_xsh_tools_release import PLATFORMS, SHIM  # noqa: E402
 
 MODULE = "sync_harness_tools.xsh"
+MODULE_TEXT = (SOURCE / MODULE).read_text()
 STAGE = re.compile(r"(?<=/)\.(codex|opencode|opencode-shim)\.\w{6,}(?:\.tmp)?|\.tmp[A-Za-z0-9_]{4,}")
 SCRIPT = re.compile(r"\w+\.install\.\w+")
 FILE_TYPES = '#!/bin/sh\ncase "$(head -c 4 "$2")" in MACH) echo "Mach-O 64-bit executable arm64" ;; ELF!) echo "ELF 64-bit LSB executable" ;; *) echo "POSIX shell script text executable" ;; esac\n'
@@ -33,9 +35,45 @@ OPENCODE_TARGETS = {"darwin": "darwin-arm64", "linux": "linux-x64"}
 DEVIN_TARGETS = {"darwin": "aarch64-apple-darwin", "linux": "x86_64-unknown-linux"}
 PROGRAM = b"#!/bin/sh\necho harness\n"
 SHIM_TEXT = '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"'
+PIN_NAMES = {"CODEX_MIRROR_SHA256": "codex", "OPENCODE_MIRROR_SHA256": "opencode", "INSTALL_SCRIPT_MIRROR_SHA256": "claude",
+             "CODEX_VERSION": "codex_version", "OPENCODE_VERSION": "opencode_version", "MIRROR_BASE": "mirror_base",
+             "DEVIN_BASE": "devin_base", "OPENCODE_SHIM": "shim"}
 
 
-def pack(members: dict[str, bytes | None], mode: str = "w:xz", executable: bool = True) -> bytes:
+def constant(name: str) -> str:
+    found = re.search(rf'^const {name} = "([^"]*)"', MODULE_TEXT, re.M)
+    assert found is not None, name
+    value = found[1]
+    assert isinstance(value, str), name
+    return value
+
+
+def digests(function: str) -> dict[str, str]:
+    body = re.search(rf"^pure {function}\(.*?^}}", MODULE_TEXT, re.M | re.S)
+    assert body is not None, function
+    return dict(re.findall(r'"([^"]+)" => "([0-9a-f]{64})"', body[0]))
+
+
+MIRROR_BASE = constant("MIRROR_BASE")
+DEVIN_BASE = constant("DEVIN_BASE")
+CODEX_VERSION = constant("CODEX_VERSION")
+OPENCODE_VERSION = constant("OPENCODE_VERSION")
+CLAUDE_DIGEST = constant("CLAUDE_INSTALL_SHA256")
+CODEX_DIGESTS = digests("codex_digest")
+OPENCODE_DIGESTS = digests("opencode_digest")
+SKIPPED = (".local/share/buildlib/cache",)
+SET_GROUP_ID = "XshHarnessATests.test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python.json"
+
+
+def mode(entry: str) -> int:
+    return int(entry.split(" ", 2)[1], 8)
+
+
+def content(entry: str) -> str:
+    return entry.split(" ", 2)[2].removeprefix("text:")
+
+
+def pack(members: dict[str, bytes | None], mode: Literal["w:xz", "w:gz"] = "w:xz", executable: bool = True) -> bytes:
     """A tar of regular files (`bytes`), directories (`None`), `fifo:NAME`, `link:NAME=TARGET` and `hard:NAME=TARGET` keys."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode=mode) as bundle:
@@ -72,13 +110,17 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-class XshHarnessATests(test_integration.XshToolsIntegrationTests):
-    """`sync tools` for claude, codex, devin and opencode through the public launcher, compared with the Python executor."""
+@unittest.skipUnless(test_integration.XSH, xsh_prepared.unavailable())
+class XshHarnessATests(test_integration.XshToolsFixture):
+    """`sync tools` for claude, codex, devin and opencode through the public launcher, checked against the fixtures in
+    `tools/sync/fixtures/test_xsh_tools_harness_a` (recorded with `sh tools/sync/fixtures/record test_xsh_tools_harness_a`)."""
 
     maxDiff = None
 
-    def setUp(self):
+    @override
+    def setUp(self) -> None:
         super().setUp()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         self.fixtures: dict[str, dict[str, Any]] = {}
         self.files = self.root / "served"
         self.files.mkdir()
@@ -108,7 +150,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.xsh_env.pop(name, None)
 
     def use(self, platform: str):
-        """Make both executors see this host: `uname` for the launcher and `platform` for Python's installer."""
+        """Make the executor see this host: `uname` for the launcher and `platform` for Python's installer."""
         self.platform = platform
         system, machine, self.arch = PLATFORMS[platform]
         self._script("bin/uname", f"#!/bin/sh\ncase \"$1\" in -s) echo {system} ;; -m) echo {machine} ;; *) exec /usr/bin/uname \"$@\" ;; esac\n")
@@ -143,43 +185,36 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.publish()
 
     def pin(self, original: str, body: bytes):
-        """Make both executors accept `body` where they pin `original`, by rewriting the digest in this test's checkout."""
-        for name in ("installer.py", MODULE):
+        """Make the executor accept `body` where it pins `original`, by rewriting the digest in this test's checkout."""
+        for name in ("installer.py", MODULE) if self.fixture.executor == "python" else (MODULE,):
             path = self.root / "tools/sync" / name
             text = path.read_text()
             assert self.current.get(original, original) in text, (name, original)
             path.write_text(text.replace(self.current.get(original, original), digest(body)))
         self.current[original] = digest(body)
 
-    def snapshot(self) -> dict[str, tuple[Any, ...]]:
-        home = self.root / "home"
-        found: dict[str, tuple[Any, ...]] = {}
-        for path in sorted(home.rglob("*")):
-            relative = self.normalize(str(path.relative_to(home)))
-            if path.is_symlink():
-                found[relative] = ("link", os.readlink(path))
-            elif path.is_dir():
-                found[relative] = ("dir", stat.S_IMODE(path.stat().st_mode))
-            elif path.name == "dl-owned.lock":
-                found[relative] = ("lock",)
-            elif path.name == "dl-owned" or path.name.endswith(".verified.json"):
-                found[relative] = ("record", path.stat().st_mode & 0o777, path.read_text().splitlines() if path.name == "dl-owned" else json.loads(path.read_text()))
-            else:
-                found[relative] = ("file", path.stat().st_mode & 0o777, digest(path.read_bytes()))
-        return found
+    def snapshot(self) -> dict[str, str]:
+        return {self.normalize(name): self.normalize(entry.replace(xsh_prepared.ROOT_TOKEN, str(self.root)))
+                for name, entry in xsh_prepared.tree(self.root / "home", self.root, SKIPPED).items()}
+
+    def owned(self, home: dict[str, str]) -> list[str]:
+        return content(home[".local/state/sync/dl-owned"]).splitlines()
 
     def normalize(self, text: str) -> str:
         return SCRIPT.sub("<script>", STAGE.sub(lambda found: f".{found.group(1)}.<stage>" if found.group(1) else "<stage>", text))
 
-    def observe(self, result) -> dict[str, Any]:
+    def observe(self, result: subprocess.CompletedProcess[str]) -> dict[str, Any]:
         commands = self.commands.read_text().splitlines() if self.commands.exists() else []
         self.commands.unlink(missing_ok=True)
         lines = result.stdout.splitlines()
+        report = json.loads(self.normalize(lines[-1]))
+        if report["host"] == os.uname().nodename.split(".")[0]:
+            report["host"] = "<host>"
         return {"status": result.returncode, "stdout": [self.normalize(line) for line in lines[:-1]],
                 "stderr": [self.normalize(line) for line in result.stderr.splitlines() if not line.startswith(("sh: ", "bash: "))],
-                "report": json.loads(self.normalize(lines[-1])), "home": self.snapshot(), "commands": [self.normalize(line) for line in commands]}
+                "report": report, "home": self.snapshot(), "commands": [self.normalize(line) for line in commands]}
 
-    def trace(self, executor: str, tools: list[str], steps) -> list[dict[str, Any]]:
+    def trace(self, tools: list[str], steps) -> list[dict[str, Any]]:
         self.reset_home()
         self.fixtures.clear()
         self.publish()
@@ -189,7 +224,8 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         observed = []
         for prepare, status in steps:
             prepare()
-            env = self.xsh_env if executor == "xsh" else self.env
+            env = self.xsh_env if self.fixture.executor == "xsh" else self.env
+            xsh_prepared.verify(env, self.root)
             result = subprocess.run(["sh", str(self.root / "sync"), "tools", *tools, "--json"], env=env, text=True, capture_output=True, timeout=120)
             self.assertNotIn("python-attempted", result.stderr)
             if status is not None:
@@ -198,11 +234,11 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         return observed
 
     def compare(self, tools: list[str], steps) -> list[dict[str, Any]]:
-        """Run the steps on fresh homes under each executor and require every observation to match."""
-        outcomes = [self.trace(executor, tools, steps) for executor in ("python", "xsh")]
-        for index, (python, xsh) in enumerate(zip(outcomes[0], outcomes[1])):
-            self.assertEqual(xsh, python, f"step {index} {self.case}")
-        return outcomes[0]
+        """Run the steps on a fresh home and check each observation against the recorded one."""
+        observed = self.trace(tools, steps)
+        for observation in observed:
+            self.fixture.check(observation)
+        return observed
 
     def states(self, step: dict[str, Any]) -> list[str]:
         return [task["state"] for task in step["report"]["tasks"]]
@@ -235,18 +271,21 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self._script("bin/ldd", f"#!/bin/sh\nprintf '%s\\n' '{text}' >&2\n")
 
     def test_pinned_digests_and_versions_match_python(self):
-        text = (SOURCE / MODULE).read_text()
-        for target, value in installer.CODEX_MIRROR_SHA256.items():
-            self.assertIn(f'"{target}" => "{value}"', text)
-        for target, value in installer.OPENCODE_MIRROR_SHA256.items():
-            self.assertIn(f'"{target}" => "{value}"', text)
-        self.assertIn(f'CLAUDE_INSTALL_SHA256 = "{installer.INSTALL_SCRIPT_MIRROR_SHA256["claude-install"]}"', text)
-        self.assertIn(f'CODEX_VERSION = "{installer.CODEX_VERSION}"', text)
-        self.assertIn(f'OPENCODE_VERSION = "{installer.OPENCODE_VERSION}"', text)
-        self.assertIn(f'MIRROR_BASE = "{installer.MIRROR_BASE}"', text)
-        self.assertIn(f'DEVIN_BASE = "{installer.DEVIN_BASE}"', text)
-        self.assertEqual(installer.OPENCODE_SHIM, SHIM_TEXT)
-        self.assertIn(r'f"#!/bin/sh\nexec \"${{HOME}}/.opencode/bin/opencode\" \"$@\""', text)
+        if self.fixture.executor == "python":
+            pins: dict[str, object] = {}
+            for assignment in ast.parse((SOURCE / "installer.py").read_text()).body:
+                if isinstance(assignment, ast.Assign):
+                    for target in assignment.targets:
+                        if isinstance(target, ast.Name) and target.id in PIN_NAMES:
+                            value = ast.literal_eval(assignment.value)
+                            name = PIN_NAMES[target.id]
+                            pins[name] = value["claude-install"] if name == "claude" else value
+        else:
+            pins = {"codex": CODEX_DIGESTS, "opencode": OPENCODE_DIGESTS, "claude": CLAUDE_DIGEST, "codex_version": CODEX_VERSION,
+                    "opencode_version": OPENCODE_VERSION, "mirror_base": MIRROR_BASE, "devin_base": DEVIN_BASE, "shim": SHIM_TEXT}
+        self.fixture.check(pins)
+        self.assertEqual(pins["shim"], SHIM_TEXT)
+        self.assertIn(r'f"#!/bin/sh\nexec \"${{HOME}}/.opencode/bin/opencode\" \"$@\""', MODULE_TEXT)
 
     claude_script = (
         '#!/bin/bash\n{{ printf "script %s\\n" "$*"; printf "base %s\\n" "$(basename "$0" | cut -d. -f1-2)"; printf "home %s\\n" "$HOME"; '
@@ -259,9 +298,9 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
                     'chmod 755 "$HOME/.local/share/claude/versions/2.0.0"\nln -sf "$HOME/.local/share/claude/versions/2.0.0" "$HOME/.local/bin/claude"')
         archive = pack({member: self.claude_script.format(body=body).encode(), **({} if pinned else {"unpinned": b"x"})})
         if pinned:
-            self.pin(installer.INSTALL_SCRIPT_MIRROR_SHA256["claude-install"], archive)
+            self.pin(CLAUDE_DIGEST, archive)
         if serve:
-            self.put(f"{installer.MIRROR_BASE}/claude-install.tar.xz", archive)
+            self.put(f"{MIRROR_BASE}/claude-install.tar.xz", archive)
         return archive
 
     def test_claude_install_repeat_and_legacy_reinstall_match_python(self):
@@ -304,8 +343,8 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
             self.assertEqual(steps[index]["stdout"][0], "↓ Installing Claude Code with the native installer ...", index)
             self.assertNotIn(".local/state/dl/claude", steps[index]["home"], index)
         self.assertEqual(steps[4]["stdout"], ["· claude is installed"])
-        self.assertEqual(steps[4]["home"][".local/state/dl/claude"][0], "file")
-        owned = steps[0]["home"][".local/state/sync/dl-owned"][2]
+        self.assertTrue(steps[4]["home"][".local/state/dl/claude"].startswith("file "))
+        owned = self.owned(steps[0]["home"])
         self.assertEqual(owned, [f"F\t{launcher}", f"F\t{self.root}/home/{versions}/2.0.0"])
 
     def test_claude_ownership_of_a_link_target_matches_python(self):
@@ -326,13 +365,13 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
             self.case = name
             steps = self.compare(["claude"], [(lambda body=body: self.claude(f'mkdir -p "$HOME/.local/bin"\n{body}'), 0)])
             self.assertEqual(self.states(steps[0]), ["applied"], name)
-            owned = steps[0]["home"][".local/state/sync/dl-owned"][2]
+            owned = self.owned(steps[0]["home"])
             expected = {"versions": 2, "claude home": 2}.get(name, 1)
             self.assertEqual(len(owned), expected, (name, owned))
 
     def test_claude_installer_failures_match_python(self):
         launcher = f"{self.root}/home/.local/bin/claude"
-        url = f"{installer.MIRROR_BASE}/claude-install.tar.xz"
+        url = f"{MIRROR_BASE}/claude-install.tar.xz"
         cases = {
             "unavailable": (lambda: None, "the mirror installer is unavailable"),
             "refused": (lambda: self.refuse(url), "the mirror installer is unavailable"),
@@ -374,9 +413,9 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         target = CODEX_TARGETS[self.platform]
         content = {"codex-package.json": b"{}", "bin/codex": PROGRAM, "bin/codex-code-mode-host": PROGRAM, "codex-path/rg": PROGRAM} if members is None else members
         archive = pack(content if pinned else {**content, "unpinned": b"x"}) if body is None else body
-        url = f"{installer.MIRROR_BASE}/codex-{installer.CODEX_VERSION}-{target}.tar.xz"
+        url = f"{MIRROR_BASE}/codex-{CODEX_VERSION}-{target}.tar.xz"
         if pinned:
-            self.pin(installer.CODEX_MIRROR_SHA256[target], archive)
+            self.pin(CODEX_DIGESTS[target], archive)
         if serve:
             self.put(url, archive)
         return url
@@ -389,7 +428,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
     def codex_install_repeat_and_legacy_reinstall_match_python_on(self, platform: str):
         self.use(platform)
         target = CODEX_TARGETS[platform]
-        release = f".codex/packages/standalone/releases/{installer.CODEX_VERSION}-{target}"
+        release = f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}"
 
         def explicit_dirs():
             self.codex({"codex-package.json": b"{}", "bin/": None, "bin/codex": PROGRAM, "bin/codex-code-mode-host": PROGRAM,
@@ -406,7 +445,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
 
         def legacy_with_current_record():
             legacy()
-            self.write(".local/state/dl/codex", f"codex-{installer.CODEX_VERSION}-{target}\n", 0o644)
+            self.write(".local/state/dl/codex", f"codex-{CODEX_VERSION}-{target}\n", 0o644)
             shutil_rmtree(self.home(release))
 
         steps = self.compare(["codex"], [(explicit_dirs, 0), (lambda: None, 0), (legacy, 0), (legacy_with_current_record, 0)])
@@ -415,25 +454,25 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(steps[0]["stdout"], [f"✓ Installed {self.root}/home/.local/bin/codex"])
         self.assertEqual(steps[1]["stdout"], ["· codex is installed"])
         home = steps[0]["home"]
-        self.assertEqual(home[".local/bin/codex"], ("link", f"{self.root}/home/{release}/bin/codex"))
+        self.assertEqual(home[".local/bin/codex"], f"link {self.root}/home/{release}/bin/codex")
         self.assertEqual(".local/bin/codex-code-mode-host" in home, platform == "darwin")
-        self.assertEqual(home[f"{release}/bin"], ("dir", self.made(0o755)))
-        self.assertEqual(home[release], ("dir", self.made(0o700)))
-        self.assertEqual(home[f"{release}/codex-path/rg2"][1], 0o755)
-        self.assertEqual(home[f"{release}/bin/alias"], ("link", "codex"))
-        self.assertEqual(home[".local/state/dl/codex"][2], digest(f"codex-{installer.CODEX_VERSION}-{target}\n".encode()))
+        self.assertEqual(home[f"{release}/bin"], "dir 755")
+        self.assertEqual(home[release], "dir 700")
+        self.assertEqual(mode(home[f"{release}/codex-path/rg2"]), 0o755)
+        self.assertEqual(home[f"{release}/bin/alias"], "link codex")
+        self.assertEqual(content(home[".local/state/dl/codex"]), f"codex-{CODEX_VERSION}-{target}\n")
         self.assertEqual(steps[2]["stdout"], [f"✓ Installed {self.root}/home/.local/bin/codex"])
 
     def test_current_codex_keeps_its_record(self):
         self.use("darwin")
         target = CODEX_TARGETS["darwin"]
-        release = self.root / f"home/.codex/packages/standalone/releases/{installer.CODEX_VERSION}-{target}"
+        release = self.root / f"home/.codex/packages/standalone/releases/{CODEX_VERSION}-{target}"
 
         def installed():
             self.codex()
-            self.write(f".codex/packages/standalone/releases/{installer.CODEX_VERSION}-{target}/bin/codex", PROGRAM)
+            self.write(f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}/bin/codex", PROGRAM)
             self.link(".local/bin/codex", release / "bin/codex")
-            self.write(".local/state/dl/codex", f"codex-{installer.CODEX_VERSION}-{target}\n", 0o644)
+            self.write(".local/state/dl/codex", f"codex-{CODEX_VERSION}-{target}\n", 0o644)
             self.write(".local/bin/other", PROGRAM)
 
         def vanished():
@@ -444,17 +483,16 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(steps[0]["stdout"], ["· codex is installed"])
         self.expect_failure(steps[1], f"{release} already exists")
 
+    def linked_directory(self):
+        self.home("elsewhere").mkdir(parents=True)
+        self.link(".local/bin/codex", self.home("elsewhere"))
+        self.codex()
+
     def test_a_symlinked_directory_launcher_is_replaced_like_python(self):
         self.use("linux")
-
-        def linked_directory():
-            self.home("elsewhere").mkdir(parents=True)
-            self.link(".local/bin/codex", self.home("elsewhere"))
-            self.codex()
-
-        steps = self.compare(["codex"], [(linked_directory, 0)])
+        steps = self.compare(["codex"], [(self.linked_directory, 0)])
         self.assertEqual(self.states(steps[0]), ["applied"])
-        self.assertEqual(steps[0]["home"][".local/bin/codex"][0], "link")
+        self.assertTrue(steps[0]["home"][".local/bin/codex"].startswith("link "))
 
     def test_codex_refusals_match_python(self):
         for platform in ("darwin", "linux"):
@@ -464,7 +502,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
     def codex_refusals_match_python_on(self, platform: str):
         self.use(platform)
         target = CODEX_TARGETS[platform]
-        asset = f"codex-{installer.CODEX_VERSION}-{target}.tar.xz"
+        asset = f"codex-{CODEX_VERSION}-{target}.tar.xz"
         releases = self.root / "home/.codex/packages/standalone/releases"
 
         def directory():
@@ -481,12 +519,12 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
             self.codex()
 
         def existing():
-            self.home(f".codex/packages/standalone/releases/{installer.CODEX_VERSION}-{target}").mkdir(parents=True)
+            self.home(f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}").mkdir(parents=True)
             self.codex()
 
         def broken_link():
             self.home(".codex/packages/standalone/releases").mkdir(parents=True)
-            self.link(f".codex/packages/standalone/releases/{installer.CODEX_VERSION}-{target}", self.home("nowhere"))
+            self.link(f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}", self.home("nowhere"))
             self.codex()
 
         required = {"codex-package.json": b"{}", "bin/codex": PROGRAM, "bin/codex-code-mode-host": PROGRAM, "codex-path/rg": PROGRAM}
@@ -494,10 +532,10 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
             "directory": (directory, f"{self.root}/home/.local/bin/codex is a directory"),
             "not a directory": (not_a_directory, f"{releases} is not a directory"),
             "symlinked releases": (symlinked, f"{releases} is not a directory"),
-            "existing release": (existing, f"{releases}/{installer.CODEX_VERSION}-{target} already exists"),
-            "dangling release": (broken_link, f"{releases}/{installer.CODEX_VERSION}-{target} already exists"),
+            "existing release": (existing, f"{releases}/{CODEX_VERSION}-{target} already exists"),
+            "dangling release": (broken_link, f"{releases}/{CODEX_VERSION}-{target} already exists"),
             "unavailable": (lambda: None, f"{asset} download failed"),
-            "refused": (lambda: (self.codex(), self.refuse(f"{installer.MIRROR_BASE}/{asset}", 500)), f"{asset} download failed"),
+            "refused": (lambda: (self.codex(), self.refuse(f"{MIRROR_BASE}/{asset}", 500)), f"{asset} download failed"),
             "digest": (lambda: self.codex(pinned=False), f"{asset} checksum mismatch"),
             "traversal": (lambda: self.codex({**required, "../escape": b"x"}), f"{asset} contains an invalid path"),
             "absolute": (lambda: self.codex({**required, "/abs": b"x"}), f"{asset} contains an invalid path"),
@@ -531,11 +569,11 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
 
         self.setenv("CODEX_HOME", str(custom))
         steps = self.compare(["codex"], [(fresh, 0)])
-        self.assertEqual(steps[0]["home"][".local/bin/codex"], ("link", f"{custom}/packages/standalone/releases/{installer.CODEX_VERSION}-{target}/bin/codex"))
+        self.assertEqual(steps[0]["home"][".local/bin/codex"], f"link {custom}/packages/standalone/releases/{CODEX_VERSION}-{target}/bin/codex")
         self.assertNotIn(".codex", steps[0]["home"])
         self.setenv("CODEX_HOME", "")
         steps = self.compare(["codex"], [(self.codex, 0)])
-        self.assertIn(f".codex/packages/standalone/releases/{installer.CODEX_VERSION}-{target}", steps[0]["home"])
+        self.assertIn(f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}", steps[0]["home"])
 
     def devin(self, *, version: str = "1.2.3", sha: str | None = None, url: str | None = None, members: dict[str, Any] | None = None,
               fmt: str = "tar.gz", manifest: Any = None, body: bytes | None = None, serve: bool = True) -> bytes:
@@ -545,7 +583,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         archive = (body if body is not None else zip_pack(content) if fmt == "zip" else pack(content, "w:gz"))
         location = url or f"https://static.devin.ai/cli/{version}/devin-{target}.{fmt}"
         document = manifest if manifest is not None else {"version": version, "platforms": {target: {"url": location, "sha256": sha or digest(archive)}}}
-        self.put(f"{installer.DEVIN_BASE}/current/manifest.json", document if isinstance(document, bytes) else json.dumps(document).encode())
+        self.put(f"{DEVIN_BASE}/current/manifest.json", document if isinstance(document, bytes) else json.dumps(document).encode())
         if serve:
             self.put(location, archive)
         return archive
@@ -579,19 +617,21 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(steps[3]["stdout"], [f"✓ Installed {launcher}"])
         self.assertEqual(steps[4]["stdout"], [f"✓ Installed {launcher}"])
         home = steps[0]["home"]
-        self.assertEqual(home[".local/bin/devin"], ("link", f"{self.root}/home/{versions}/current/bin/devin"))
-        self.assertEqual(home[f"{versions}/current"], ("link", f"{self.root}/home/{versions}/1.2.3"))
-        self.assertEqual(home[f"{versions}/1.2.3/distribution"], ("file", 0o644, digest(b"curl-bash\n")))
-        self.assertEqual(home[f"{versions}/1.2.3/bin/devin"][1], 0o755)
-        self.assertEqual(home[f"{versions}/1.2.3"], ("dir", self.made(0o700)))
-        self.assertEqual(home[".local/state/dl/devin"][2], digest(f"devin-1.2.3-{target}\n".encode()))
-        self.assertEqual(steps[3]["home"][f"{versions}/current"], ("link", f"{self.root}/home/{versions}/1.2.3"))
+        self.assertEqual(home[".local/bin/devin"], f"link {self.root}/home/{versions}/current/bin/devin")
+        self.assertEqual(home[f"{versions}/current"], f"link {self.root}/home/{versions}/1.2.3")
+        self.assertEqual(home[f"{versions}/1.2.3/distribution"], "file 644 text:curl-bash\n")
+        self.assertEqual(mode(home[f"{versions}/1.2.3/bin/devin"]), 0o755)
+        self.assertEqual(home[f"{versions}/1.2.3"], "dir 700")
+        self.assertEqual(content(home[".local/state/dl/devin"]), f"devin-1.2.3-{target}\n")
+        self.assertEqual(steps[3]["home"][f"{versions}/current"], f"link {self.root}/home/{versions}/1.2.3")
 
+    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / "test_xsh_tools_harness_a" / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's installers: run sh tools/sync/fixtures/record test_xsh_tools_harness_a on Linux, where a set-group-ID home passes the bit down")
     def test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
-        """On an adduser home (2755) the release directories keep the inherited bit, so modes and fingerprints match and either executor takes over."""
+        """On an adduser home (2755) the release directories keep the inherited bit, so modes and fingerprints match and the executor takes over."""
         self.use("linux")
         self.setgid_home()
-        release = f".codex/packages/standalone/releases/{installer.CODEX_VERSION}-{CODEX_TARGETS['linux']}"
+        release = f".codex/packages/standalone/releases/{CODEX_VERSION}-{CODEX_TARGETS['linux']}"
         versions = ".local/share/devin/cli/_versions"
 
         def fresh():
@@ -599,31 +639,28 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
                         "codex-path/rg": PROGRAM, "share/doc/note": b"x"})
             self.devin()
 
-        home = self.compare(["codex", "devin"], [(fresh, 0)])[0]["home"]
-        for name, mode in ((release, 0o2700), (f"{release}/bin", 0o2755), (f"{release}/share/doc", 0o2755),
-                           (f"{versions}/1.2.3", 0o2700), (f"{versions}/1.2.3/lib", 0o2755)):
-            self.assertEqual(home[name], ("dir", mode), name)
-        for first, second in (("python", "xsh"), ("xsh", "python")):
-            with self.subTest(first=first):
-                self.trace(first, ["codex", "devin"], [(fresh, 0)])
-                self.devin(version="1.2.4")
-                upgraded = self.trace_more(second, ["codex", "devin"], 0)
-                self.assertEqual(upgraded["stdout"], ["· codex is installed", "↓ Downloading devin 1.2.4 ...", f"✓ Installed {self.root}/home/.local/bin/devin"])
-                self.devin(version="1.2.3")
-                self.assertEqual(self.trace_more(first, ["devin"], 0)["stdout"], [f"✓ Installed {self.root}/home/.local/bin/devin"])
-                uninstall = subprocess.run(["sh", str(self.root / "sync"), "uninstall"], env=self.xsh_env if second == "xsh" else self.env,
-                                           text=True, capture_output=True, timeout=120)
-                self.assertEqual(uninstall.returncode, 0, uninstall.stdout + uninstall.stderr)
-                left = self.snapshot()
-                self.assertEqual([name for name in left if name.startswith((f"{release}", f"{versions}/1.2."))], [], uninstall.stdout)
+        self.compare(["codex", "devin"], [(fresh, 0)])
+        home = self.root / "home"
+        directories = (release, f"{release}/bin", f"{release}/share/doc", f"{versions}/1.2.3", f"{versions}/1.2.3/lib")
+        modes = {name: oct(stat.S_IMODE((home / name).stat().st_mode)) for name in directories}
+        self.fixture.check(modes)
+        self.assertEqual(modes, dict(zip(directories, map(oct, (0o2700, 0o2755, 0o2755, 0o2700, 0o2755)))))
+        self.devin(version="1.2.4")
+        upgraded = self.trace_more(["codex", "devin"], 0)
+        self.fixture.check(upgraded)
+        self.assertEqual(upgraded["stdout"], ["· codex is installed", "↓ Downloading devin 1.2.4 ...", f"✓ Installed {self.root}/home/.local/bin/devin"])
+        self.devin(version="1.2.3")
+        downgraded = self.trace_more(["devin"], 0)
+        self.fixture.check(downgraded)
+        self.assertEqual(downgraded["stdout"], [f"✓ Installed {self.root}/home/.local/bin/devin"])
+        uninstall = self.sync_with(self.fixture.executor, "uninstall")
+        left = [name for name in self.snapshot() if name.startswith((f"{release}", f"{versions}/1.2."))]
+        self.fixture.check(left)
+        self.assertEqual(left, [], uninstall.stdout)
 
-    def trace_more(self, executor: str, tools: list[str], status: int) -> dict[str, Any]:
+    def trace_more(self, tools: list[str], status: int) -> dict[str, Any]:
         """Run one more `sync tools` step on the current home, as `trace` runs each step."""
-        env = self.xsh_env if executor == "xsh" else self.env
-        result = subprocess.run(["sh", str(self.root / "sync"), "tools", *tools, "--json"], env=env, text=True, capture_output=True, timeout=120)
-        self.assertNotIn("python-attempted", result.stderr)
-        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-        return self.observe(result)
+        return self.observe(self.sync_with(self.fixture.executor, "tools", *tools, "--json", status=status))
 
     def test_devin_relative_current_and_foreign_links_match_python(self):
         self.use("darwin")
@@ -687,8 +724,8 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
             self.home(versions).mkdir(parents=True)
             self.link(f"{versions}/1.2.3", self.root)
 
-        self.assertEqual(self.states(self.compare(["devin"], [(relative_current, 0)])[0]), ["applied"])
         current = self.compare(["devin"], [(relative_current, 0)])
+        self.assertEqual(self.states(current[0]), ["applied"])
         self.assertEqual(current[0]["stdout"], ["· devin is current (1.2.3)"])
         self.assertEqual(self.states(self.compare(["devin"], [(managed_elsewhere, 0)])[0]), ["applied"])
         cases = {
@@ -712,7 +749,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
     def test_devin_manifest_and_download_failures_match_python(self):
         self.use("darwin")
         target = DEVIN_TARGETS["darwin"]
-        url = f"{installer.DEVIN_BASE}/current/manifest.json"
+        url = f"{DEVIN_BASE}/current/manifest.json"
         location = f"https://static.devin.ai/cli/1.2.3/devin-{target}.tar.gz"
         entry = {"url": location, "sha256": "a" * 64}
         no_entry = f"release manifest has no {target} entry"
@@ -764,7 +801,6 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         }
         for name, (manifest, message) in cases.items():
             self.case = name
-            self.case = name
             steps = self.compare(["devin"], [(lambda manifest=manifest: self.devin(manifest=manifest), 1)])
             self.assertEqual(self.details(steps[0]), [message], name)
             self.assertEqual(steps[0]["stderr"], [], name)
@@ -775,9 +811,9 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         target = OPENCODE_TARGETS[self.platform] + suffix
         archive = body if body is not None else pack({member: content or b"", **({} if pinned else {"unpinned": b"x"})})
         if pinned:
-            self.pin(installer.OPENCODE_MIRROR_SHA256[target], archive)
+            self.pin(OPENCODE_DIGESTS[target], archive)
         if serve:
-            self.put(f"{installer.MIRROR_BASE}/opencode-{installer.OPENCODE_VERSION}-{target}.tar.xz", archive)
+            self.put(f"{MIRROR_BASE}/opencode-{OPENCODE_VERSION}-{target}.tar.xz", archive)
         return target
 
     def test_opencode_install_repeat_and_upgrade_match_python(self):
@@ -809,9 +845,9 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.assertEqual(self.states(steps[0]), ["applied"])
         self.assertEqual(steps[0]["stdout"], ["↓ Downloading opencode ...", f"✓ Installed {launcher}"])
         home = steps[0]["home"]
-        self.assertEqual(home[".local/bin/opencode"], ("file", 0o755, digest((SHIM_TEXT + "\n").encode())))
-        self.assertEqual(home[".opencode/bin/opencode"], ("file", 0o711, digest(PROGRAM)))
-        self.assertEqual(home[".local/state/dl/opencode"][2], digest(f"opencode-{installer.OPENCODE_VERSION}-{target}\n".encode()))
+        self.assertEqual(home[".local/bin/opencode"], f"file 755 text:{SHIM_TEXT}\n")
+        self.assertEqual(home[".opencode/bin/opencode"], f"file 711 text:{PROGRAM.decode()}")
+        self.assertEqual(content(home[".local/state/dl/opencode"]), f"opencode-{OPENCODE_VERSION}-{target}\n")
         self.assertEqual(steps[1]["stdout"], ["· opencode is current"])
         self.assertEqual(steps[1]["home"], home)
         self.assertEqual(steps[2]["stdout"], ["· opencode is installed"])
@@ -828,7 +864,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
     def test_opencode_launcher_states_match_python(self):
         self.use("darwin")
         target = OPENCODE_TARGETS["darwin"]
-        record = f"opencode-{installer.OPENCODE_VERSION}-{target}"
+        record = f"opencode-{OPENCODE_VERSION}-{target}"
 
         def recorded(text: str = "recorded"):
             self.write(".local/state/dl/opencode", f"{text}\n", 0o644)
@@ -929,7 +965,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
     def test_opencode_retires_the_alias_like_python(self):
         self.use("linux")
         target = OPENCODE_TARGETS["linux"]
-        record = f"opencode-{installer.OPENCODE_VERSION}-{target}"
+        record = f"opencode-{OPENCODE_VERSION}-{target}"
 
         def alias(text: str):
             def prepare():
@@ -950,7 +986,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
             self.link(".opencode/bin/opencode2", self.home("elsewhere"))
 
         def promoted_current():
-            alias(f"opencode2-{installer.OPENCODE_VERSION}-{target}\n")()
+            alias(f"opencode2-{OPENCODE_VERSION}-{target}\n")()
             self.write(".local/bin/opencode", SHIM_TEXT + "\n")
 
         def unrelated_current():
@@ -967,7 +1003,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         promoted = self.compare(["opencode"], [(promoted_current, 0)])
         self.assertEqual(promoted[0]["stdout"], ["· opencode is current"])
         self.assertNotIn(".local/state/dl/opencode2", promoted[0]["home"])
-        self.assertEqual(promoted[0]["home"][".local/state/dl/opencode"][2], digest(f"{record}\n".encode()))
+        self.assertEqual(content(promoted[0]["home"][".local/state/dl/opencode"]), f"{record}\n")
         removal = self.compare(["opencode"], [(scenarios["upgrade"], 0)])
         self.assertNotIn(".local/bin/opencode2", removal[0]["home"])
         self.assertNotIn(".opencode/bin/opencode2", removal[0]["home"])
@@ -998,8 +1034,7 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
                 self.opencode(suffix=suffix)
 
             steps = self.compare(["opencode"], [(prepare, 0)])
-            self.assertEqual(steps[0]["home"][".local/state/dl/opencode"][2],
-                             digest(f"opencode-{installer.OPENCODE_VERSION}-linux-x64{suffix}\n".encode()), name)
+            self.assertEqual(content(steps[0]["home"][".local/state/dl/opencode"]), f"opencode-{OPENCODE_VERSION}-linux-x64{suffix}\n", name)
 
     def test_opencode_refusals_match_python(self):
         for platform in ("darwin", "linux"):
@@ -1009,10 +1044,10 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
     def opencode_refusals_match_python_on(self, platform: str):
         self.use(platform)
         target = OPENCODE_TARGETS[platform]
-        asset = f"opencode-{installer.OPENCODE_VERSION}-{target}.tar.xz"
+        asset = f"opencode-{OPENCODE_VERSION}-{target}.tar.xz"
         cases = {
             "unavailable": (lambda: None, "download failed"),
-            "refused": (lambda: (self.opencode(), self.refuse(f"{installer.MIRROR_BASE}/{asset}", 500)), "download failed"),
+            "refused": (lambda: (self.opencode(), self.refuse(f"{MIRROR_BASE}/{asset}", 500)), "download failed"),
             "digest": (lambda: self.opencode(pinned=False), "checksum mismatch"),
             "missing member": (lambda: self.opencode(member="other"), f"{asset} is missing the opencode binary"),
             "prefixed member": (lambda: self.opencode(member="./opencode"), f"{asset} is missing the opencode binary"),
@@ -1064,17 +1099,25 @@ class XshHarnessATests(test_integration.XshToolsIntegrationTests):
         self.assertEqual([line for line in steps[0]["commands"] if "codesign" in line], ["managed codesign"])
         self.assertEqual(steps[0]["stdout"][0], "↓ Downloading opencode ...")
 
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        self.use("linux")
+        name = "XshHarnessATests.test_a_symlinked_directory_launcher_is_replaced_like_python.json"
+        recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
+        directory = self.root / "corrupted"
+        directory.mkdir()
+
+        recorded["home"]["extra"] = "unexpected entry"
+        (directory / self.fixture.path.name).write_text(json.dumps([recorded]))
+        self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+        with self.assertRaisesRegex(self.failureException, "observation 1 of"):
+            self.compare(["codex"], [(self.linked_directory, 0)])
+
 
 def shutil_rmtree(path: Path):
     import shutil
 
     shutil.rmtree(path, ignore_errors=True)
-
-
-def load_tests(loader, standard_tests, pattern):
-    """Run only this module's tests, not the inherited integration tests."""
-    names = [name for name in vars(XshHarnessATests) if name.startswith("test_")]
-    return unittest.TestSuite(loader.loadTestsFromName(name, XshHarnessATests) for name in names)
 
 
 if __name__ == "__main__":

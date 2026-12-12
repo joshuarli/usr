@@ -1,4 +1,4 @@
-"""Compare the XSH Pi release installer with Python sync on disposable homes, over a served fake pi-build release, offline."""
+"""The XSH Pi release installer on disposable homes, over a served fake pi-build release, offline, replayed against fixtures recorded from Python sync."""
 
 from __future__ import annotations
 
@@ -13,11 +13,13 @@ import stat
 import sys
 import tarfile
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any, TypedDict, Unpack, override
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_xsh_tools_node as node_tests  # noqa: E402
+import xsh_prepared  # noqa: E402
 
 PACKAGES = {"@earendil-works/pi-coding-agent": "1.8.0", "pi-subagents": "0.87.0", "pi-muse-subscription": "0.1.0",
             "pi-devin-local": "0.4.2"}
@@ -27,6 +29,41 @@ HOST = KEYS.get(("darwin" if sys.platform == "darwin" else "linux", os.uname().m
 URL = "https://pi.example.test/release/"
 REVISION = "8" * 40
 LEGACY = ".usr-pi-runtime.json"
+SET_GROUP_ID = "XshPiToolsTests.test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python.json"
+RECEIPT_FILE = re.compile(r'("([^"]+)": \{"mode": \d+, "sha256": ")([0-9a-f]{64})("\})')
+BRIDGE_CONFIG = {"claude-mcp-owner.json": ".claude.json", "pi-mcp-owner.json": ".pi/agent/mcp.json"}
+
+
+class ReleaseOptions(TypedDict, total=False):
+    members: dict[str, bytes | None] | None
+    profile: str
+    version: str
+    revision: str
+    url: str
+    raw: bytes | None
+    modes: dict[str, int] | None
+    pin: dict[str, object] | None
+    provenance: dict[str, object] | None
+    sums: str | None
+    provenance_entry: dict[str, object] | None
+    provenance_raw: bytes | None
+    serve: bool
+    serve_archive: bytes | None
+    pinned: bytes | None
+    drop: tuple[str, ...]
+
+
+class ReleaseEntry(TypedDict):
+    archive: str
+    sha256: str
+    bytes: int
+
+
+class ReleaseParts(TypedDict):
+    entry: ReleaseEntry
+    archive: str
+    body: bytes
+    pin: dict[str, object]
 
 
 def digest(data: bytes) -> str:
@@ -85,11 +122,13 @@ def closure(profile: str = "headless-usr", **changes: bytes | None) -> dict[str,
 
 
 class XshPiToolsTests(node_tests.XshNodeToolsTests):
-    """`sync tools pi` through the public launcher on reset homes: every observable effect must match Python's."""
+    """`sync tools pi` through the public launcher on reset homes: every observable effect is checked against the fixtures in
+    `tools/sync/fixtures/test_xsh_tools_pi` (recorded with `sh tools/sync/fixtures/record test_xsh_tools_pi`)."""
 
     maxDiff = None
 
-    def setUp(self):
+    @override
+    def setUp(self) -> None:
         super().setUp()
         if HOST is None:
             self.skipTest("no Pi release target for this host")
@@ -99,7 +138,30 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         for env in (self.env, self.xsh_env):
             env.update(USR_PI_RUNTIME_PIN=str(self.pin_file), PI_CODING_AGENT_DIR=str(self.agent))
         self.pristine["sync_pi.xsh"] = (self.root / "tools/sync/sync_pi.xsh").read_text()
-        self.parts: dict[str, object] = {}
+        self.parts: ReleaseParts
+
+    @override
+    def read_file(self, path: Path) -> bytes | None:
+        """Keep the validity of receipt and MCP ownership fingerprints tied to paths inside the test root."""
+        data = super().read_file(path)
+        if data is not None and path.name in BRIDGE_CONFIG:
+            owner = json.loads(data)
+            config = self.root / "home" / BRIDGE_CONFIG[path.name]
+            entry = json.loads(config.read_text())["mcpServers"]["pi-subagent-bridge"]
+            fingerprint = digest(json.dumps(entry, sort_keys=True, separators=(",", ":")).encode())
+            owner["fingerprint"] = "current" if owner["fingerprint"] == fingerprint else "stale"
+            return (json.dumps(owner, sort_keys=True) + "\n").encode()
+        if data is None or path.name != ".usr-pi-release.json":
+            return data
+
+        def verdict(found: re.Match[str]) -> str:
+            member = path.parent / found[2]
+            current = member.is_file() and digest(member.read_bytes()) == found[3]
+            prefix, suffix = found.group(1, 4)
+            assert isinstance(prefix, str) and isinstance(suffix, str)
+            return prefix + ("current" if current else "stale") + suffix
+
+        return RECEIPT_FILE.sub(verdict, data.decode()).encode()
 
     def normalize(self, text: str) -> str:
         text = super().normalize(text).replace("(fixture status)", "(Not Found)")
@@ -109,19 +171,19 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
                     revision: str = REVISION, url: str = URL, raw: bytes | None = None, modes: dict[str, int] | None = None,
                     pin: dict[str, object] | None = None, provenance: dict[str, object] | None = None, sums: str | None = None,
                     provenance_entry: dict[str, object] | None = None, provenance_raw: bytes | None = None,
-                    serve: bool = True, serve_archive: bytes | None = None, pinned: bytes | None = None, drop: tuple[str, ...] = ()) -> dict[str, object]:
-        """Write the pin both executors read and serve its release, with each part replaceable to break one check."""
+                    serve: bool = True, serve_archive: bytes | None = None, pinned: bytes | None = None, drop: tuple[str, ...] = ()) -> ReleaseParts:
+        """Write the pin the executor reads and serve its release, with each part replaceable to break one check."""
         body = pinned if pinned is not None else (raw if raw is not None else pack(
             {name: data for name, data in (members or closure(profile)).items() if name not in drop}, modes))
         archive = f"pi-{profile}-{version}-{TRIPLES[self.key]}.tar.xz"
-        entry = {"archive": archive, "sha256": digest(body), "bytes": len(body)}
-        document = {"schema": 1, "builder_revision": revision, "version": version,
-                    "targets": {TRIPLES[self.key]: {"target": TRIPLES[self.key], "profile": profile, **entry}}}
-        document["targets"][TRIPLES[self.key]].update(provenance_entry or {})
+        entry: ReleaseEntry = {"archive": archive, "sha256": digest(body), "bytes": len(body)}
+        target: dict[str, object] = {"target": TRIPLES[self.key], "profile": profile, **entry}
+        target.update(provenance_entry or {})
+        document: dict[str, object] = {"schema": 1, "builder_revision": revision, "version": version, "targets": {TRIPLES[self.key]: target}}
         document.update(provenance or {})
         provenance_bytes = provenance_raw if provenance_raw is not None else json.dumps(document).encode()
-        wanted = {"schema": 1, "release_url": url, "builder_revision": revision, "profile": profile, "version": version,
-                  "provenance_sha256": digest(provenance_bytes), "targets": {self.key: entry}}
+        wanted: dict[str, object] = {"schema": 1, "release_url": url, "builder_revision": revision, "profile": profile, "version": version,
+                                     "provenance_sha256": digest(provenance_bytes), "targets": {self.key: entry}}
         wanted.update(pin or {})
         for env in (self.env, self.xsh_env):
             env["USR_PI_RUNTIME_PIN"] = str(self.pin_file)
@@ -138,24 +200,19 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.parts = {"entry": entry, "archive": archive, "body": body, "pin": wanted}
         return self.parts
 
-    def ready(self, **options: object) -> None:
+    def ready(self, **options: Unpack[ReleaseOptions]) -> None:
         """A managed Node.js is selected and a release is served, so only the pi task has work."""
         self.current_node()
         self.pin_release(**options)
 
-    def prepared(self, **options: object) -> Callable[[], None]:
+    def prepared(self, **options: Unpack[ReleaseOptions]) -> Callable[[], None]:
         return lambda: self.ready(**options)
 
     def sha(self) -> str:
-        entry = self.parts["entry"]
-        assert isinstance(entry, dict)
-        return str(entry["sha256"])
+        return self.parts["entry"]["sha256"]
 
-    def pi_paths(self, tree: dict) -> list[str]:
+    def pi_paths(self, tree: Iterable[str]) -> list[str]:
         return sorted(name for name in tree if "pi-runtime" in name or name in (".local/bin/pi", ".local/state/dl/pi") or "pi-releases" in name)
-
-    def stdout_of(self, outcome: dict) -> str:
-        return "\n".join(outcome["stdout"])
 
     def legacy_runtime(self, *, stamp: bool = True, launcher: bool = True) -> Path:
         directory = self.root / "home/.local/share/pi"
@@ -197,6 +254,8 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
             self.assertIn("F\t<root>/home/.local/state/dl/pi", outcome["ownership"][0])
         self.assertIn("D\t<root>/home/.cache/usr/pi-releases", installed["ownership"][0])
 
+    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / "test_xsh_tools_pi" / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's Pi install: run sh tools/sync/fixtures/record test_xsh_tools_pi on Linux, where a set-group-ID home passes the bit down")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every Pi release directory keeps the inherited bit, so modes, receipts and fingerprints match."""
         self.setgid_home()
@@ -204,27 +263,45 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         tree = self.journey([(("pi",), 0)], self.prepared())[0]["tree"]
         released = [name for name in tree if name.startswith(".local/share/pi-runtime/releases/") and tree[name][0] == "dir"]
         self.assertTrue(any("/node_modules/" in name for name in released), released)
-        self.assertEqual({name: oct(tree[name][1]) for name in released if not tree[name][1] & stat.S_ISGID}, {})
+        home = self.root / "home"
+        bits = {name: oct(stat.S_IMODE((home / name).stat().st_mode)) for name in released}
+        self.fixture.check(bits)
+        self.assertEqual({name: mode for name, mode in bits.items() if not int(mode, 8) & stat.S_ISGID}, {})
 
     def test_receipt_and_launcher_bytes_match_python(self):
         self.pin_release()
-        outcomes = []
-        for executor in ("python", "xsh"):
-            self.reset_home()
-            (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
-            self.ready()
-            self.sync_with(executor, "tools", "pi", "--json")
-            release = self.root / "home/.local/share/pi-runtime/releases" / self.sha()
-            outcomes.append(((release / ".usr-pi-release.json").read_bytes(), (release / "bin/pi").read_bytes()))
-        self.assertEqual(outcomes[1], outcomes[0])
-        receipt = json.loads(outcomes[0][0])
+        self.reset_home()
+        (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+        self.ready()
+        self.sync_with(self.fixture.executor, "tools", "pi", "--json")
+        release = self.root / "home/.local/share/pi-runtime/releases" / self.sha()
+        receipt_path = release / ".usr-pi-release.json"
+        receipt_bytes, launcher_bytes = receipt_path.read_bytes(), (release / "bin/pi").read_bytes()
+        normalized = self.read_file(receipt_path)
+        assert normalized is not None
+        self.fixture.check({"receipt": normalized.decode(), "launcher": launcher_bytes.decode()})
+        receipt = json.loads(receipt_bytes)
         self.assertEqual(sorted(receipt), ["files", "pin", "target"])
-        self.assertIn(b'"files": {"bin/pi": {"mode": 493, "sha256": "', outcomes[0][0])
+        self.assertIn(b'"files": {"bin/pi": {"mode": 493, "sha256": "', receipt_bytes)
         self.assertEqual(receipt["pin"], self.parts["pin"])
-        text = outcomes[0][1].decode()
+        text = launcher_bytes.decode()
         self.assertTrue(text.startswith("#!/bin/sh\n# Bundled in usr;"))
         self.assertIn("export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1\n", text)
         self.assertIn(' "$@"\nfi\nexec node ', text)
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        name = "XshPiToolsTests.test_install_repeat_and_heal_match_python.json"
+        recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        self.pin_release()
+
+        recorded["tree"]["extra"] = "unexpected entry"
+        (directory / self.fixture.path.name).write_text(json.dumps([recorded]))
+        self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+        with self.assertRaisesRegex(self.failureException, "observation 1 of"):
+            self.journey([(("pi",), 0)], self.prepared())
 
     def test_full_profile_modes_and_links_match_python(self):
         modes = {"node_modules/pi-subagents/index.ts": 0, "node_modules/pi-devin-local/extensions/index.js": 0o4755,
@@ -272,9 +349,8 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
 
         self.journey([(("pi",), 0), lambda: marks.append(receipt().stat().st_mtime_ns), (("pi",), 0),
                       lambda: marks.append(receipt().stat().st_mtime_ns)], self.prepared())
-        self.assertEqual(len(marks), 4)
+        self.assertEqual(len(marks), 2)
         self.assertEqual(marks[0], marks[1])
-        self.assertEqual(marks[2], marks[3])
 
     def test_repinning_the_same_archive_rewrites_the_receipt_like_python(self):
         self.pin_release()
@@ -287,7 +363,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.assertEqual(second["tree"][".local/state/dl/pi"][2], digest(f"release:{'9' * 40}:{self.sha()}\n".encode()))
         self.assertEqual(third["tree"], second["tree"])
 
-    def refuses(self, name: str, prepare: Callable[[], None], detail: str, *, status: int = 1) -> dict:
+    def refuses(self, name: str, prepare: Callable[[], object], detail: str, *, status: int = 1) -> dict[str, Any]:
         with self.subTest(case=name):
             outcome = self.refusal(("pi",), prepare, detail, status=status)
             self.assertEqual(outcome["report"][-1]["state"], "failed")
@@ -295,7 +371,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         return {}
 
     def edit_pin(self, **changes: object) -> Callable[[], None]:
-        def prepare():
+        def prepare() -> None:
             self.ready()
             document = json.loads(self.pin_file.read_text())
             document.update(changes)
@@ -303,7 +379,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         return prepare
 
     def edit_entry(self, **changes: object) -> Callable[[], None]:
-        def prepare():
+        def prepare() -> None:
             self.ready()
             document = json.loads(self.pin_file.read_text())
             document["targets"][self.key].update(changes)
@@ -509,7 +585,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.assertIn(".cache/usr/pi-releases/other.tar.xz", outcome["tree"])
 
     def test_archive_layout_refusals_match_python(self):
-        def pinned(**options):
+        def pinned(**options: Unpack[ReleaseOptions]) -> Callable[[], None]:
             return self.prepared(**options)
 
         base = closure()
@@ -546,21 +622,17 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         for label, members, detail in cases:
             self.refuses(label, pinned(members=members), detail)
 
-    def test_unreadable_archives_are_refused_by_both_executors(self):
+    def test_unreadable_archives_are_refused(self):
         junk = b"not an archive at all"
         for label, body in (("junk", junk), ("truncated tar", lzma.compress(tar_bytes(closure())[:1200]))):
             with self.subTest(case=label):
-                reports = []
-                for executor in ("python", "xsh"):
-                    self.reset_home()
-                    (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
-                    self.ready(pinned=body)
-                    reports.append(self.step(executor, "pi", status=1))
-                for outcome in reports:
-                    detail = json.dumps(outcome["report"])
-                    self.assertIn(f"install pi skipped: unsafe Pi release archive: {self.sha()}.tar.xz: not a readable tar archive: ", detail)
-                self.assertEqual(reports[1]["tree"], reports[0]["tree"])
-                self.assertEqual(reports[1]["ownership"], reports[0]["ownership"])
+                self.reset_home()
+                (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+                self.ready(pinned=body)
+                outcome = self.step(self.fixture.executor, "pi", status=1)
+                self.fixture.check({"tree": outcome["tree"], "ownership": outcome["ownership"]})
+                detail = json.dumps(outcome["report"])
+                self.assertIn(f"install pi skipped: unsafe Pi release archive: {self.sha()}.tar.xz: not a readable tar archive: ", detail)
 
     def test_truncated_compression_matches_python(self):
         whole = pack(closure())
@@ -682,7 +754,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.assertIn(f".local/share/pi-runtime/releases/{old}/bin/pi", outcomes[-1]["tree"])
 
     def desktop_bridge(self, **switches: bool) -> Callable[[], None]:
-        def prepare():
+        def prepare() -> None:
             self.ready()
             for env in (self.env, self.xsh_env):
                 env["DL_PROFILE"] = "desktop"

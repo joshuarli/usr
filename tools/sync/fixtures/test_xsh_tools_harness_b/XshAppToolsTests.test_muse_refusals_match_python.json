@@ -1,0 +1,160 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install muse skipped: the mirror installer is unavailable",
+     "name": "tool:muse",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping muse: the mirror installer is unavailable"
+  ],
+  "stdout": [
+   "↓ Installing Muse Code launcher ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install muse skipped: official installer failed",
+     "name": "tool:muse",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping muse: official installer failed"
+  ],
+  "stdout": [
+   "↓ Installing Muse Code launcher ..."
+  ]
+ },
+ {
+  "commands": [
+   "muse-install dir=$ROOT/home/.local/bin modify=1 home=real"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install muse skipped: official installer did not install $ROOT/home/.local/bin/muse",
+     "name": "tool:muse",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping muse: official installer did not install $ROOT/home/.local/bin/muse"
+  ],
+  "stdout": [
+   "↓ Installing Muse Code launcher ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install muse skipped: the mirror installer checksum mismatch",
+     "name": "tool:muse",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping muse: the mirror installer checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Installing Muse Code launcher ..."
+  ]
+ }
+]

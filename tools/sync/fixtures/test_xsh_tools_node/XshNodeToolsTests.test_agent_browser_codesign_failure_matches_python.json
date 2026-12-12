@@ -1,0 +1,63 @@
+[
+ {
+  "log": [
+   "agent-browser --version | ",
+   "agent-browser skills get core | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get webmcp-gen | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get modern-web-guidance | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "InstallError: command failed (1): codesign -fs - <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/bin/agent-browser",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

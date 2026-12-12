@@ -1,0 +1,86 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".fx": "file 644 text:not a folder",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "FileExistsError: [Errno 17] File exists: '$ROOT/home/.fx'",
+     "name": "tool:fx",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (v1)"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 755",
+   ".fx/.settings.json.<pid>": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".fx/settings.json": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "IsADirectoryError: [Errno 21] Is a directory: '$ROOT/home/.fx/.settings.json.<pid>' -> '$ROOT/home/.fx/settings.json'",
+     "name": "tool:fx",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (v1)"
+  ]
+ }
+]

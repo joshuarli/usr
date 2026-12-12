@@ -1,0 +1,1750 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/codex": "dir 755",
+   ".local/bin/codex/inner": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.local/bin/codex is a directory",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.local/bin/codex is a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "file 755 text:file",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases is not a directory",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases is not a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "link $ROOT",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases is not a directory",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases is not a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin already exists",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin already exists"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin": "link $ROOT/home/nowhere",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin already exists",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin already exists"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz download failed",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz download failed"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz download failed",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz download failed"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz checksum mismatch"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-package.json": "file 755 text:{}",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-package.json": "file 755 text:{}",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-package.json": "file 755 text:{}",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-package.json": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/codex": "dir 755",
+   ".local/bin/codex/inner": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.local/bin/codex is a directory",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.local/bin/codex is a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "file 755 text:file",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases is not a directory",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases is not a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "link $ROOT",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases is not a directory",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases is not a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-x86_64-unknown-linux-musl": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases/0.169.0-x86_64-unknown-linux-musl already exists",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases/0.169.0-x86_64-unknown-linux-musl already exists"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/0.169.0-x86_64-unknown-linux-musl": "link $ROOT/home/nowhere",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: $ROOT/home/.codex/packages/standalone/releases/0.169.0-x86_64-unknown-linux-musl already exists",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: $ROOT/home/.codex/packages/standalone/releases/0.169.0-x86_64-unknown-linux-musl already exists"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz download failed",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz download failed"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz download failed",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz download failed"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-package.json": "file 755 text:{}",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-package.json": "file 755 text:{}",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-package.json": "file 755 text:{}",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/bin/codex-code-mode-host": "file 755 text:#!/bin/sh\necho harness\n",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-package.json": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>/codex-path/rg": "file 755 text:#!/bin/sh\necho harness\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
+  ],
+  "stdout": []
+ }
+]

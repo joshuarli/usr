@@ -1,0 +1,3713 @@
+[
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no agent-browser-darwin-arm64 in the latest release",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no agent-browser-darwin-arm64 in the latest release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "AttributeError: 'int' object has no attribute 'partition'",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: the latest release has no usable SHA-256 for agent-browser-darwin-arm64",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: the latest release has no usable SHA-256 for agent-browser-darwin-arm64"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: the latest release has no usable SHA-256 for agent-browser-darwin-arm64",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: the latest release has no usable SHA-256 for agent-browser-darwin-arm64"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: the latest release has no usable SHA-256 for agent-browser-darwin-arm64",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: the latest release has no usable SHA-256 for agent-browser-darwin-arm64"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: the latest release has no usable SHA-256 for agent-browser-darwin-arm64",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: the latest release has no usable SHA-256 for agent-browser-darwin-arm64"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: the latest release has no usable SHA-256 for agent-browser-darwin-arm64",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: the latest release has no usable SHA-256 for agent-browser-darwin-arm64"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "TypeError: expected string or bytes-like object, got 'int'",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: latest release v0.42.9 is older than the required v0.43.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: latest release v0.42.9 is older than the required v0.43.0"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: latest release v0.9.99 is older than the required v0.43.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: latest release v0.9.99 is older than the required v0.43.0"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: agent-browser-darwin-arm64 download failed",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: agent-browser-darwin-arm64 download failed"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: agent-browser-darwin-arm64 checksum mismatch",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: agent-browser-darwin-arm64 checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: agent-browser-darwin-arm64 does not report version 0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: agent-browser-darwin-arm64 does not report version 0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: agent-browser-darwin-arm64 does not report version 0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: agent-browser-darwin-arm64 does not report version 0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: no trustworthy skill bundle for v0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle download failed",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle download failed"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle checksum mismatch",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | "
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 skill bundle is invalid",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: agent-browser-darwin-arm64 does not report version 0.50.0",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: agent-browser-darwin-arm64 does not report version 0.50.0"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 does not load core from its bundle",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 does not load core from its bundle"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 does not load core from its bundle",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 does not load core from its bundle"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: v0.50.0 does not load webmcp-gen from its bundle",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: v0.50.0 does not load webmcp-gen from its bundle"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/bin/agent-browser already exists outside dl management",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/bin/agent-browser already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/bin/agent-browser is not a recognized managed link",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/bin/agent-browser is not a recognized managed link"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "link",
+    "<root>/elsewhere"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/bin/agent-browser is not a managed file",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/bin/agent-browser is not a managed file"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/share/agent-browser-native already exists outside dl management",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/share/agent-browser-native already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "link",
+    "<root>"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/share/agent-browser-native already exists outside dl management",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/share/agent-browser-native already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/share/agent-browser-native already exists outside dl management",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/share/agent-browser-native already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/share/agent-browser-native/current is not a managed link",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/share/agent-browser-native/current is not a managed link"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/current": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/share/agent-browser-native/releases is not a directory",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/share/agent-browser-native/releases is not a directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/share/agent-browser-native/releases is not a directory",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/share/agent-browser-native/releases is not a directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "link",
+    "<root>"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install agent-browser skipped: <root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27 already exists; refusing to overwrite it",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping agent-browser: <root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27 already exists; refusing to overwrite it"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | ",
+   "agent-browser skills get core | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get webmcp-gen | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get modern-web-guidance | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "F\t<root>/home/.local/bin/agent-browser",
+    "F\t<root>/home/.local/share/agent-browser-native/current",
+    "F\t<root>/home/.local/state/dl/agent-browser"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:agent-browser",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ...",
+   "✓ Installed agent-browser v0.50.0 with verified skills"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/current/bin/agent-browser"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/current": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27"
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": [
+    "dir",
+    448
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin/agent-browser": [
+    "file",
+    493,
+    "9f9dcac51f27bfe49eb34656aad27e61aba665b642d95bb0d20c6f41850d5ba9"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/SKILL.md": [
+    "file",
+    420,
+    "b31686d3d58709633875e528186406d94d7c76b525f9f0c2ad83a98e38fcb233"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/SKILL.md": [
+    "file",
+    420,
+    "35688b8201166b3337b4de36273838baab4caacaf01985f603e67f29cdb0402d"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/SKILL.md": [
+    "file",
+    420,
+    "ce35f8243e217d9fbd1c17bbec27c5e8aee52958be2e3c562c0a4e714a5d95f0"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra/doc.md": [
+    "file",
+    420,
+    "65110ea3b8b62b0c09742c368bf1527f0978b06dff7a1371ef7b4c98e244d91a"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "68684dae0621277bb4a1b792667060b7805c06640dfccfeb824bf6709df958c6"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "missing agent-browser",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "! Warning: keeping installed agent-browser (no agent-browser-darwin-arm64 in the latest release; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "missing agent-browser",
+    "name": "tool:agent-browser",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "! Warning: keeping installed agent-browser (latest release v0.42.0 is older than the required v0.43.0; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]
