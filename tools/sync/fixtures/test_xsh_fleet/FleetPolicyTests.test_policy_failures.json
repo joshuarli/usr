@@ -1,0 +1,57 @@
+[
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: tailscale/policy.json has no hosts map; add the usr machines there"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: tailscale/policy.json has no hosts map; add the usr machines there"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: tailscale/policy.json has no hosts map; add the usr machines there"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: [Errno 2] No such file or directory: '$ROOT/tailscale/policy.json'"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ }
+]

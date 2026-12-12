@@ -1,0 +1,50 @@
+[
+ {
+  "failed": true,
+  "reason": "policy snapshot has no capability inventory"
+ },
+ {
+  "failed": true,
+  "reason": "policy snapshot has no capability inventory"
+ },
+ {
+  "failed": true,
+  "reason": "capability entry must be an object"
+ },
+ {
+  "failed": true,
+  "reason": "capability entry needs an id and label"
+ },
+ {
+  "failed": true,
+  "reason": "capability a does not cover every harness"
+ },
+ {
+  "failed": true,
+  "reason": "capability a has an invalid status"
+ },
+ {
+  "failed": true,
+  "reason": "capability a marks a harness verified without a named check"
+ },
+ {
+  "failed": true,
+  "reason": "capability a has malformed evidence"
+ },
+ {
+  "failed": true,
+  "reason": "capability a names an unknown harness in evidence"
+ },
+ {
+  "failed": true,
+  "reason": "invalid JSON in $ROOT/policy.json: "
+ },
+ {
+  "failed": false,
+  "stdout": ""
+ },
+ {
+  "failed": true,
+  "reason": "harnesses.json must map every harness to a boolean"
+ }
+]

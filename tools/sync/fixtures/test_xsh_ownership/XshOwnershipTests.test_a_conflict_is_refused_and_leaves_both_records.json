@@ -1,0 +1,44 @@
+[
+ {
+  "stderr": [
+   "sync: ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on /outside/x; reconcile them by hand or set DL_OWNED_FILE to one record"
+  ],
+  "stdout": ""
+ },
+ {
+  "stderr": [
+   "sync: ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on /outside/x; reconcile them by hand or set DL_OWNED_FILE to one record"
+  ],
+  "stdout": ""
+ },
+ {
+  "stderr": [
+   "sync: ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on /outside/x; reconcile them by hand or set DL_OWNED_FILE to one record"
+  ],
+  "stdout": ""
+ },
+ {
+  "stderr": [
+   "sync: ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on $ROOT/home/.local/state/sync/dl-owned.pending-links/a.json; reconcile them by hand or set DL_OWNED_FILE to one record"
+  ],
+  "stdout": ""
+ },
+ {
+  "stderr": [
+   "sync: ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on $ROOT/home/.local/state/sync/dl-owned.pending-links/a.json; reconcile them by hand or set DL_OWNED_FILE to one record"
+  ],
+  "stdout": ""
+ },
+ {
+  "stderr": [
+   "sync: ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on $ROOT/home/.local/state/sync/dl-owned.pending-links/a.json; reconcile them by hand or set DL_OWNED_FILE to one record"
+  ],
+  "stdout": ""
+ },
+ {
+  "stderr": [
+   "sync: ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on /outside/x; reconcile them by hand or set DL_OWNED_FILE to one record"
+  ],
+  "stdout": ""
+ }
+]

@@ -1,0 +1,12 @@
+[
+ {
+  ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+  ".local/state/sync/dl-owned": "file 600 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t/System/Volumes/Data$ROOT/home/.local/state/dl/fd\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.local/bin/fd\n",
+  ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/System/Volumes/Data$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}"
+ },
+ {
+  ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+  ".local/state/sync/dl-owned": "file 600 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.local/State/dl/fd\nF\t$ROOT/home/.local/bin/fd\n",
+  ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/State/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}"
+ }
+]

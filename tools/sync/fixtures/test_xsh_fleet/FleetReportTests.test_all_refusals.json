@@ -1,0 +1,112 @@
+[
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: --all needs a command; use 'sh sync apply --all' to sync every machine"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: --all needs a command; use 'sh sync apply --all' to sync every machine"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: --all --json: a fleet run has no JSON output; use 'sh sync plan --json' for this machine"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: --json --all: --all selects all machines; use 'sh sync hosts apply' to sync every machine"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: plan --all: unexpected argument 'ok'; use 'sh sync hosts plan HOST' to select machines"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: doctor --all: unexpected argument '--x'; use 'sh sync hosts doctor HOST' to select machines"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: links --all: --all selects all machines; use 'sh sync hosts apply' to sync every machine"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: check --all: --all selects all machines; use 'sh sync hosts apply' to sync every machine"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: tools --all: --all selects all machines; use 'sh sync hosts apply' to sync every machine"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: nonsense --all: --all selects all machines; use 'sh sync hosts apply' to sync every machine"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ }
+]

@@ -1,0 +1,13 @@
+[
+ {
+  ".xdg-state/sync/dl-owned": "file 644 text:F\t/outside/x\n",
+  ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/x\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+ },
+ {
+  ".xdg-state/sync/dl-owned": "file 644 text:F\t/outside/x\n",
+  ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n"
+ },
+ {
+  ".xdg-state/sync/dl-owned": "file 644 text:F\t/outside/new\nF\t/outside/old\n"
+ }
+]

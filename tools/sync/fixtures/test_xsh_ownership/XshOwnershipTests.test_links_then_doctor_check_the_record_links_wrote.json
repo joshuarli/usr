@@ -1,0 +1,12 @@
+[
+ [
+  "owned paths:",
+  "missing: $ROOT/home/.bashrc",
+  "problem: 1 recorded paths are missing or broken"
+ ],
+ [
+  "owned paths:",
+  "missing: $ROOT/other/.bashrc",
+  "problem: 1 recorded paths are missing or broken"
+ ]
+]
