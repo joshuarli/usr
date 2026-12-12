@@ -936,7 +936,11 @@ class XshPlan:
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshLinkTests(LinkTests):
-    """Every case above, with discovery, planning and apply run by sync_links.xsh."""
+    """Link behavior checked on XSH, including recovery from recorded Python journals."""
+
+    def setUp(self):
+        super().setUp()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
 
     def driver(self, *argv: object) -> dict[str, Any]:
         result = subprocess.run([XSH, str(DRIVER), "--", *map(str, argv)], capture_output=True, text=True, timeout=60,
@@ -950,16 +954,22 @@ class XshLinkTests(LinkTests):
         return data
 
     def discover(self, root: Path, target: Path, platform: str):
+        if self.fixture.executor == "python":
+            return super().discover(root, target, platform)
         found = self.driver("discover", root, target, platform)
         return XshDiscovery(root, target, platform,
                             tuple(SimpleNamespace(source=Path(item["source"])) for item in found["desired"]))
 
     def plan_links(self, found, owned: Path):
+        if self.fixture.executor == "python":
+            return super().plan_links(found, owned)
         data = self.driver("plan", found.root, found.target, found.platform, owned)
         return XshPlan(data["plan"], tuple(data["lines"]), data["converged"])
 
     def apply(self, plan, owned: Path):
-        with tempfile.TemporaryDirectory(prefix="xsh-plan-") as scratch:
+        if self.fixture.executor == "python":
+            return super().apply(plan, owned)
+        with tempfile.TemporaryDirectory(prefix="xsh-plan-", dir=self.root) as scratch:
             wire = Path(scratch) / "plan.json"
             wire.write_text(json.dumps(plan.raw))
             return self.driver("apply", wire, owned)["performed"]
@@ -971,11 +981,256 @@ class XshLinkTests(LinkTests):
         return durability
 
     def ordering(self, state_device: int, link_device: int) -> str:
+        if self.fixture.executor == "python":
+            return super().ordering(state_device, link_device)
         return self.durability("ordering", state_device, link_device)
 
     def ordering_for(self, state: Path, link: Path) -> str:
+        if self.fixture.executor == "python":
+            return super().ordering_for(state, link)
         return self.durability("ordering_for", state, link)
 
+    def claims(self) -> list[str]:
+        return self.owned.read_text().splitlines() if self.owned.is_file() else []
+
+    def proofs(self) -> dict[str, object]:
+        from typing import cast
+
+        path = self.owned.with_suffix(".verified.json")
+        if not path.is_file():
+            return {}
+        return cast(dict[str, object], json.loads(path.read_text())["entries"])
+
+    def test_06_repeat_is_idempotent(self):
+        self.source(".config/mpv/mpv.conf")
+        self.sync()
+        self.assertTrue(self.plan().converged)
+        self.sync()
+        self.assertEqual(sum(line.startswith("F\t") for line in self.claims()), 1)
+
+    def test_08_nested_link_and_file_records(self):
+        self.source(".config/mpv/mpv.conf")
+        self.sync()
+        self.assertIn(f"F\t{self.home / '.config/mpv/mpv.conf'}", self.claims())
+        self.assertIn(f"E\t{self.home / '.config/mpv'}", self.claims())
+        self.assertIn(f"E\t{self.home / '.config'}", self.claims())
+        self.assertEqual(len(self.proofs()), 1)
+
+    def test_27_prune_removed_source_but_keep_unowned(self):
+        self.source(".keep")
+        stale = self.source(".stale")
+        self.sync()
+        (self.home / ".unowned").symlink_to(self.root / "elsewhere")
+        stale.unlink()
+        plan = self.plan()
+        self.assertEqual([action.kind for action in plan.actions], ["prune"])
+        self.apply(plan, self.owned)
+        self.assertFalse((self.home / ".stale").is_symlink())
+        self.assertTrue((self.home / ".keep").is_symlink())
+        self.assertTrue((self.home / ".unowned").is_symlink())
+        self.assertNotIn(f"F\t{self.home / '.stale'}", self.claims())
+
+    def test_32_absent_records_are_forgotten(self):
+        stale = self.source(".stale")
+        self.sync()
+        stale.unlink()
+        (self.home / ".stale").unlink()
+        plan = self.plan()
+        self.assertEqual([action.kind for action in plan.actions], ["forget"])
+        self.apply(plan, self.owned)
+        self.assertNotIn(f"F\t{self.home / '.stale'}", self.claims())
+
+    def test_37_unknown_legacy_owned_link_not_deleted_while_source_exists(self):
+        source = self.source(".a")
+        destination = self.home / ".a"
+        destination.symlink_to(source)
+        self.owned.write_text(f"F\t{destination}\n")
+        self.sync()
+        self.assertTrue(destination.is_symlink())
+        self.assertNotIn(str(destination), self.proofs())
+
+    def interrupt_python_apply(self, failure: str) -> None:
+        plan = self.plan()
+        error = OSError("interrupted apply")
+        if failure == "publish":
+            interruption = patch.object(os, "link", side_effect=error)
+        elif failure == "finish":
+            unlink = Path.unlink
+
+            def interrupt_journal(path, *args, **kwargs):
+                if path.parent.name == "owned.pending-links" and path.suffix == ".json":
+                    raise error
+                return unlink(path, *args, **kwargs)
+
+            interruption = patch.object(Path, "unlink", interrupt_journal)
+        else:
+            interruption = patch.object(Ownership, failure, side_effect=error)
+        with interruption, self.assertRaisesRegex(OSError, "interrupted apply"):
+            self.apply(plan, self.owned)
+
+    def journal_seed(self, journal: Path) -> dict[str, object]:
+        self.assertEqual(stat.S_IMODE(journal.stat().st_mode), 0o600)
+        entry = json.loads(journal.read_text())
+        destination = Path(entry["path"])
+        stage = self.home / entry["stage"]
+        links = {}
+        for name, path in (("stage", stage), ("destination", destination)):
+            if path.is_symlink():
+                meta = path.lstat()
+                self.assertEqual((meta.st_dev, meta.st_ino), (entry["device"], entry["inode"]))
+                links[name] = os.readlink(path)
+        self.assertTrue(links)
+        del entry["device"], entry["inode"]
+        entry["stage"] = ".sync-link-" + "0" * 32
+        proof_path = self.owned.with_suffix(".verified.json")
+        proof = None
+        if proof_path.is_file():
+            self.assertEqual(stat.S_IMODE(proof_path.stat().st_mode), 0o600)
+            proof = json.loads(proof_path.read_text())
+            self.assertEqual(proof["entries"][str(destination)]["fingerprint"], xsh_prepared.fingerprint(destination, "F"))
+            proof["entries"][str(destination)]["fingerprint"] = "<fingerprint>"
+        if self.owned.is_file():
+            self.assertEqual(stat.S_IMODE(self.owned.stat().st_mode), 0o600)
+        return {"journal": entry, "links": links, "claims": self.claims(), "proof": proof}
+
+    def restore_journal_seed(self, seed: dict[str, Any], journal_dir: Path) -> Path:
+        import hashlib
+
+        root = str(self.root)
+        entry = {name: value.replace(xsh_prepared.ROOT_TOKEN, root) for name, value in seed["journal"].items()}
+        destination = Path(entry["path"])
+        self.assertEqual(destination, self.home / ".tracked")
+        self.assertEqual(Path(entry["target"]), self.home)
+        self.assertEqual(entry["stage"], ".sync-link-" + "0" * 32)
+        stage = self.home / entry["stage"]
+        links = seed["links"]
+        if "stage" in links:
+            stage.symlink_to(links["stage"].replace(xsh_prepared.ROOT_TOKEN, root))
+            if "destination" in links:
+                fd = os.open(self.home, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.link(stage.name, destination.name, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
+                finally:
+                    os.close(fd)
+        else:
+            destination.symlink_to(links["destination"].replace(xsh_prepared.ROOT_TOKEN, root))
+        meta = (stage if "stage" in links else destination).lstat()
+        entry.update(device=meta.st_dev, inode=meta.st_ino)
+        journal_dir.mkdir(mode=0o700)
+        journal = journal_dir / (hashlib.sha256(os.fsencode(destination)).hexdigest() + ".json")
+        journal.write_text(json.dumps(entry) + "\n")
+        journal.chmod(0o600)
+        if seed["claims"]:
+            self.owned.write_text("\n".join(seed["claims"]).replace(xsh_prepared.ROOT_TOKEN, root) + "\n")
+            self.owned.chmod(0o600)
+        if seed["proof"] is not None:
+            proof = json.loads(json.dumps(seed["proof"]).replace(xsh_prepared.ROOT_TOKEN, root))
+            proof["entries"][str(destination)]["fingerprint"] = xsh_prepared.fingerprint(destination, "F")
+            proof_path = self.owned.with_suffix(".verified.json")
+            proof_path.write_text(json.dumps(proof) + "\n")
+            proof_path.chmod(0o600)
+        return journal
+
+    def interrupted(self, failure: str) -> tuple[Path, Path]:
+        from typing import cast
+
+        self.source(".tracked")
+        journal_dir = self.owned.with_suffix(".pending-links")
+        if self.fixture.executor == "python":
+            self.interrupt_python_apply(failure)
+            journal, = journal_dir.glob("*.json")
+        else:
+            recorded = self.fixture.recorded
+            if recorded is None:
+                self.fail(f"missing journal fixture {self.fixture.path}")
+            seed = recorded[0]
+            if not isinstance(seed, dict):
+                self.fail(f"invalid journal seed in {self.fixture.path}")
+            journal = self.restore_journal_seed(cast(dict[str, Any], seed), journal_dir)
+        self.fixture.check(self.journal_seed(journal))
+        return self.home / ".tracked", journal
+
+    def recovered(self, destination: Path, journal: Path) -> None:
+        self.assertTrue(self.plan().converged)
+        self.assertIn(str(destination), self.proofs())
+        self.assertFalse(journal.exists())
+        self.fixture.check(xsh_prepared.tree(self.home, self.root))
+
+    def test_44_persistence_failure_after_symlink_is_recovered(self):
+        destination, journal = self.interrupted("_save_records")
+        self.assertTrue(destination.is_symlink())
+        pending = self.plan()
+        self.assertEqual(list(pending.pending), [destination])
+        self.assertFalse(pending.converged)
+        self.assertEqual([action.kind for action in pending.actions], [])
+        self.apply(pending, self.owned)
+        self.recovered(destination, journal)
+
+    def test_45_manifest_failure_after_record_is_recovered(self):
+        destination, journal = self.interrupted("_save_proofs")
+        self.assertIn(f"F\t{destination}", self.claims())
+        self.assertNotIn(str(destination), self.proofs())
+        self.apply(self.plan(), self.owned)
+        self.recovered(destination, journal)
+
+    def test_46_recovery_never_adopts_foreign_replacement(self):
+        destination, _ = self.interrupted("_save_records")
+        destination.unlink()
+        destination.symlink_to(self.root / "foreign")
+        with self.assertRaisesRegex(LinkApplyError, "pending link destination changed"):
+            self.apply(self.plan(), self.owned)
+        self.assertEqual(destination.resolve(), self.root / "foreign")
+
+    def test_47_retry_create_with_existing_stage_relinks_original_inode(self):
+        destination, journal = self.interrupted("publish")
+        self.assertFalse(destination.exists())
+        self.assertFalse(self.plan().converged)
+        stage = self.home / json.loads(journal.read_text())["stage"]
+        inode = stage.lstat().st_ino
+        self.apply(self.plan(), self.owned)
+        self.assertTrue(destination.is_symlink())
+        self.assertEqual(destination.lstat().st_ino, inode)
+        self.recovered(destination, journal)
+
+    def test_57_deleted_stage_with_journal_finishes_owned_destination(self):
+        destination, journal = self.interrupted("finish")
+        self.assertTrue(destination.is_symlink())
+        self.assertIn(str(destination), self.proofs())
+        stage = self.home / json.loads(journal.read_text())["stage"]
+        self.assertFalse(stage.is_symlink())
+        self.apply(self.plan(), self.owned)
+        self.recovered(destination, journal)
+
+    def test_58_deleted_stage_refuses_same_text_foreign_destination(self):
+        destination, journal = self.interrupted("_save_records")
+        (self.home / json.loads(journal.read_text())["stage"]).unlink()
+        original = self.home / "original-link"
+        destination.rename(original)
+        destination.symlink_to(os.readlink(original))
+        self.assertEqual(os.readlink(destination), os.readlink(original))
+        with self.assertRaisesRegex(LinkApplyError, "pending link destination changed"):
+            self.apply(self.plan(), self.owned)
+        self.assertEqual(destination.resolve(), self.root / "dotfiles/base/.tracked")
+        self.assertEqual(original.resolve(), self.root / "dotfiles/base/.tracked")
+
+    def test_72_link_parents_keep_the_set_group_id_bit_their_home_passes_down(self):
+        if sys.platform != "linux":
+            self.skipTest("requires Linux set-group-ID inheritance to record this case")
+        super().test_72_link_parents_keep_the_set_group_id_bit_their_home_passes_down()
+
+    @unittest.skipIf(xsh_prepared.recording(), "negative control requires a recorded journal fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        source = self.fixture.path.with_name("XshLinkTests.test_44_persistence_failure_after_symlink_is_recovered.json")
+        seed, recovered = json.loads(source.read_text())
+        recovered[".tracked"] += " changed"
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        (directory / self.fixture.path.name).write_text(json.dumps([seed, recovered]))
+        self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+        with self.assertRaisesRegex(self.failureException, "observation 2"):
+            self.test_44_persistence_failure_after_symlink_is_recovered()
+
+    @unittest.skipIf(xsh_prepared.recording(), "the XSH private-directory assertions do not use a fixture")
     def test_74_private_directories_refuse_a_symlink_or_a_file(self):
         """The journal folder and tool stages are narrowed after mkdir; a symlink swapped in there is refused, not followed."""
         made = self.home / "made"

@@ -1,0 +1,16 @@
+[
+ {
+  "claims": [],
+  "journal": {
+   "path": "$ROOT/home/.tracked",
+   "stage": ".sync-link-00000000000000000000000000000000",
+   "target": "$ROOT/home",
+   "text": "../dotfiles/base/.tracked"
+  },
+  "links": {
+   "destination": "../dotfiles/base/.tracked",
+   "stage": "../dotfiles/base/.tracked"
+  },
+  "proof": null
+ }
+]

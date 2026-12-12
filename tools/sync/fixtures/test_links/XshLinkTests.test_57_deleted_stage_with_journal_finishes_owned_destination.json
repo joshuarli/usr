@@ -1,0 +1,28 @@
+[
+ {
+  "claims": [
+   "F\t$ROOT/home/.tracked"
+  ],
+  "journal": {
+   "path": "$ROOT/home/.tracked",
+   "stage": ".sync-link-00000000000000000000000000000000",
+   "target": "$ROOT/home",
+   "text": "../dotfiles/base/.tracked"
+  },
+  "links": {
+   "destination": "../dotfiles/base/.tracked"
+  },
+  "proof": {
+   "entries": {
+    "$ROOT/home/.tracked": {
+     "fingerprint": "<fingerprint>",
+     "kind": "F"
+    }
+   },
+   "schema": 1
+  }
+ },
+ {
+  ".tracked": "link ../dotfiles/base/.tracked"
+ }
+]
