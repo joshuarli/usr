@@ -324,7 +324,7 @@ pi-codex-api
 
 The bare invocation opens `$EDITOR`; an argument supplies the prompt directly.
 The Git worktree must be clean. The launcher requires Python 3.11+, Node, Git,
-vault, and the verified Pi 1.8.0 runtime installed by `sh sync tools pi`. It checks
+vault, and the verified Pi 1.10.0 runtime installed by `sh sync tools pi`. It checks
 the installed generation's complete inventory against its release receipt and
 performs an offline SDK/policy preflight before unlocking vault. It never
 installs packages or accepts a mutable runtime selector.

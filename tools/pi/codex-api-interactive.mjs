@@ -42,7 +42,7 @@ function prepareProfile(options) {
     ownedJson(join(agentDir, "settings.json"), {
         defaultProvider: provider, defaultModel: options.model ?? modelId,
         defaultThinkingLevel: options.thinking ?? effort,
-        theme: "dark", quietStartup: true, lastChangelogVersion: "1.8.0",
+        theme: "dark", quietStartup: true, lastChangelogVersion: "1.10.0",
         cacheWarming: "off", packages: [], skills: ["~/.agents/skills"],
         subagents: {
             disableBuiltins: true, defaultProvider: provider, defaultModel: roles["pi-codex-api-scout"].model,
@@ -117,7 +117,7 @@ async function run() {
         const filtered = { ...stock,
             auth: { apiKey: { ...stock.auth.apiKey, login: denyCredentialWrite } },
             getModels: () => allowed, getAllModels: () => allowed, refreshModels: undefined };
-        // Pi 1.8.0 has no provider-subset constructor option. Prune its pinned built-in
+        // Pi 1.10.0 has no provider-subset constructor option. Prune its pinned built-in
         // collection before registration; preflight verifies the resulting public catalog.
         models.defaultBuiltins.clear();
         models.registerNativeProvider(filtered);

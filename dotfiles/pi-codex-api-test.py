@@ -171,8 +171,8 @@ class Launcher(unittest.TestCase):
                     "FIXTURE_DESCENDANT_STOPPED": str(self.directory / "descendant-stopped")}
         target = pi_offline.platform_key()
         self.pin = {"schema": 1, "release_url": "https://example.invalid/release", "builder_revision": "b" * 40,
-                    "profile": "headless-usr", "version": "1.8.0", "provenance_sha256": "c" * 64,
-                    "targets": {target: {"archive": f"pi-headless-usr-1.8.0-{pi_release.TRIPLES[target]}.tar.xz",
+                    "profile": "headless-usr", "version": "1.10.0", "provenance_sha256": "c" * 64,
+                    "targets": {target: {"archive": f"pi-headless-usr-1.10.0-{pi_release.TRIPLES[target]}.tar.xz",
                                          "sha256": "a" * 64, "bytes": 1}}}
         self.pin_path = self.directory / "pin.json"
         self.pin_path.write_text(json.dumps(self.pin))

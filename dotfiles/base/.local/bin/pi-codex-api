@@ -45,7 +45,7 @@ def parser() -> argparse.ArgumentParser:
         description="Run a Pi coding job using CODEX_API_KEY from vault on the OpenAI Responses API.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""With no prompt, opens $EDITOR (which may include arguments).
-Requires Python 3.11+, node, git, vault, usr's verified Pi 1.8.0 runtime,
+Requires Python 3.11+, node, git, vault, usr's verified Pi 1.10.0 runtime,
 and a clean Git working tree. Install the pinned runtime with sh sync tools pi.
 
 Setup and examples:
@@ -165,8 +165,8 @@ def runtime() -> Path:
     if not pin_path.is_absolute():
         raise RuntimeError("USR_PI_RUNTIME_PIN must be absolute")
     pin = pi_release.load_pin(pin_path)
-    if pin["version"] != "1.8.0":
-        raise RuntimeError("pi-codex-api requires the verified Pi 1.8.0 release; complete /pi-update first")
+    if pin["version"] != "1.10.0":
+        raise RuntimeError("pi-codex-api requires the verified Pi 1.10.0 release; complete /pi-update first")
     prefix = pi_offline.runtime_dir(Path.home())
     if (prefix / "releases").is_symlink():
         raise RuntimeError("refusing symlinked Pi releases directory")

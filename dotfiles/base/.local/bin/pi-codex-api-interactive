@@ -65,7 +65,7 @@ are isolated per launch; other Pi logins are unchanged. Resume with this command
 No clean Git tree is required. Project instructions remain available; project
 settings, ambient extensions, MCP and package installation are disabled.
 
-Requires vault CODEX_API_KEY, node and usr's verified Pi 1.8.0 runtime.
+Requires vault CODEX_API_KEY, node and usr's verified Pi 1.10.0 runtime.
 Install with sh sync tools pi. Runtime/policy preflight happens before vault.
 --help, --version and --list-models do not unlock vault or send API requests.
 The real key travels through a private pipe and stays out of tool environments.
@@ -195,7 +195,7 @@ def main() -> int:
     if args.version:
         pin_path = Path(os.environ.get("USR_PI_RUNTIME_PIN") or ROOT / "tools/pi/runtime.pin.json")
         pin = json.loads(pin_path.read_text())
-        print(f"pi-codex-api-interactive (Pi 1.8.0; pi-build {pin['builder_revision']})")
+        print(f"pi-codex-api-interactive (Pi 1.10.0; pi-build {pin['builder_revision']})")
         if sys.stdout.isatty():
             print(FOOTER)
         return 0

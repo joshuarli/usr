@@ -26,7 +26,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -146,7 +146,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -266,7 +266,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -386,7 +386,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -496,17 +496,17 @@
     "state": "applied"
    },
    {
-    "detail": "RuntimeError: install pi skipped: cannot download the pinned Pi release from https://pi.example.test/release/ (offline fixture has no https://pi.example.test/release/pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz); the existing Pi installation is unchanged",
+    "detail": "RuntimeError: install pi skipped: cannot download the pinned Pi release from https://pi.example.test/release/ (offline fixture has no https://pi.example.test/release/pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz); the existing Pi installation is unchanged",
     "name": "tool:pi",
     "state": "failed"
    }
   ],
   "stderr": [
-   "✗ Skipping pi: cannot download the pinned Pi release from https://pi.example.test/release/ (offline fixture has no https://pi.example.test/release/pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz); the existing Pi installation is unchanged"
+   "✗ Skipping pi: cannot download the pinned Pi release from https://pi.example.test/release/ (offline fixture has no https://pi.example.test/release/pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz); the existing Pi installation is unchanged"
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -626,7 +626,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -746,7 +746,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -866,7 +866,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -984,7 +984,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -1102,7 +1102,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -1220,7 +1220,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -1338,7 +1338,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -1456,7 +1456,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -1576,7 +1576,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -1696,7 +1696,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -1816,7 +1816,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -1936,7 +1936,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -2056,7 +2056,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -2174,7 +2174,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -2292,7 +2292,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -2412,7 +2412,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -2532,7 +2532,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -2652,7 +2652,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -2772,7 +2772,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -2892,7 +2892,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -3012,7 +3012,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -3132,7 +3132,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -3252,7 +3252,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -3372,7 +3372,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -3492,7 +3492,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -3612,7 +3612,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [

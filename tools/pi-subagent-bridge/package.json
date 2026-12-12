@@ -7,8 +7,8 @@
     "node": ">=26.0.0"
   },
   "optionalDependencies": {
-    "@earendil-works/pi-coding-agent": "1.8.0",
-    "pi-subagents": "0.87.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "pi-subagents": "0.90.0",
     "yaml": "2.8.3"
   },
   "scripts": {

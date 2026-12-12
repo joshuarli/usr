@@ -10,14 +10,15 @@ This is the single plan for this repository: all current and future work, and th
 
 - **Pi API credits (2026-12-04):** `pi-codex-api` is implemented and reviewed with
   Sol 6.2 / medium for the parent and native worker, private credential-pipe
-  delivery, and offline fixtures against Pi 1.8.0. The `usr` pin now names
-  `pi-build` `release-headless-usr-8db13c1f71cb383aa61d5aa41543225e098913b7`
-  (Pi 1.8.0; provenance `26bedec1…`; all `SHA256SUMS` entries matched on
-  independent download). Activation on a host is `sh sync tools pi`. Rollback is
-  a revert of the pin commit. The shared bridge stays disabled.
+  delivery, and offline fixtures against Pi 1.10.0. The `usr` pin now names
+  `pi-build` `release-headless-usr-2a98530672f62dce22fba093691b20906749c395`
+  (Pi 1.10.0; pi-subagents 0.90.0; provenance `73c0cf02…`; all `SHA256SUMS`
+  entries matched on independent download). Activation on a host is
+  `sh sync tools pi`. Rollback is a revert of the pin commit. The shared bridge
+  stays disabled.
 - **Tool Call Fast Path:** TFP-8 review and fixes landed through `b3294c61`. The node-build `Intl.Segmenter` blocker is fixed (`ad3f3848` pins `release-0d7ecf8`). The Pi offline SIGINT timeout was a fixture defect, fixed in `3363df2c`: undici links a derived Request's abort signal weakly, so garbage collection could drop the fixture's held request. All three Pi offline jobs passed on that commit. `usr-hook-release-3363df2cb3ed0da45cffb4a9f412aa6c2b3314bb` is pinned, and the installer now requires `THIRD-PARTY-NOTICES.txt` in each archive. See the [campaign state](#state-and-goal).
 - **Code Mode Qualification (closed 2026-12-05):** Claude native interactive keeps the qualified Opus pilot. For Pi, hybrid is limited to the interactive OpenAI API profile on Sol medium and Terra high, including the corresponding native writer lanes. [Closeout and parked evidence](#campaign-code-mode-qualification).
-- **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
+- **Pi build:** released and cut over; Pi 1.10.0 with pi-subagents 0.90.0 is the pinned runtime. Remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
 - **XSH sync executor (2026-12-12):** XSH is the default and only `sh sync` executor by owner decision, and every command except the developer runners runs on it. The [runtime lock](../bootstrap/xsh-runtime.lock) pins published XSH `5cafd2c0b` assets for macOS arm64, Linux arm64 musl, and Linux x86-64 musl. The qualification gaps (USR-183, the Linux arm64 public fetch) and cost gaps are accepted and open. Reverting the flip commit is the only rollback until the Python executor is deleted. See the [campaign](#campaign-xsh-sync-executor).
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.

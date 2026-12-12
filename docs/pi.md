@@ -9,7 +9,7 @@ The shared bridge is disabled in harnesses.json. All enabled harnesses use their
 
 ## Pinned, npm-free Pi runtime
 
-Pi 1.8.0, its SDK and `pi-subagents` are built with their transitive dependencies by [`pi-build`](https://github.com/joshuarli/pi-build). That repository owns source snapshots, patches, locks, provenance and archives. [`tools/pi/runtime.pin.json`](../tools/pi/runtime.pin.json) selects the release URL, builder revision, profile, version, provenance digest, and each target archive's name, SHA-256 and size. GitHub's "latest" release flag does not select it. Supported platforms are macOS ARM64, Linux x64 and Linux ARM64, including Linux musl. The tracked settings seed `lastChangelogVersion` from the checked-in pin, so interactive startup does not rewrite the linked file; `dotfiles/pi-test.py` enforces the match, and a pin bump updates both in the same commit.
+Pi 1.10.0, its SDK and `pi-subagents` are built with their transitive dependencies by [`pi-build`](https://github.com/joshuarli/pi-build). That repository owns source snapshots, patches, locks, provenance and archives. [`tools/pi/runtime.pin.json`](../tools/pi/runtime.pin.json) selects the release URL, builder revision, profile, version, provenance digest, and each target archive's name, SHA-256 and size. GitHub's "latest" release flag does not select it. Supported platforms are macOS ARM64, Linux x64 and Linux ARM64, including Linux musl. The tracked settings seed `lastChangelogVersion` from the checked-in pin, so interactive startup does not rewrite the linked file; `dotfiles/pi-test.py` enforces the match, and a pin bump updates both in the same commit.
 
 `sh sync tools pi` verifies the pinned archive (`pi-<profile>-<version>-<rust triple>.tar.xz`) against the pin, the release `provenance.json` and `SHA256SUMS`. The cache is `${XDG_CACHE_HOME:-$HOME/.cache}/usr/pi-releases`. Verified generations live under `${XDG_DATA_HOME:-$HOME/.local/share}/pi-runtime/releases/<sha256>`; an atomic `pi-runtime/current` symlink selects the closure shared by the launcher and bridge. An unchanged valid installation makes no network request. Earlier generations remain available for rollback; nothing prunes them. A recognized previous runtime at `${XDG_DATA_HOME:-$HOME/.local/share}/pi` is preserved until explicit removal or managed uninstall.
 
@@ -36,13 +36,13 @@ SDK with a private invocation profile and `CODEX_API_KEY` from vault. It selects
 OpenAI's ordinary Responses API, fixes the parent and native worker to
 `gpt-6.2-sol` at medium, and rejects Astra and alternate billing routes. The
 normal managed Pi profile and saved credentials are unchanged. The helper
-requires the verified Pi 1.8.0 release; it fails before reading vault when the
+requires the verified Pi 1.10.0 release; it fails before reading vault when the
 installed runtime is older, missing, or modified.
 
 ## Interactive API-credit sessions
 
 `pi-codex-api-interactive` opens Pi's native terminal UI on the same direct API
-route. It uses the existing Pi 1.8.0 release, including its editor, file and shell
+route. It uses the existing Pi 1.10.0 release, including its editor, file and shell
 tools, skills, model picker, compaction, and session navigation. It does not require
 a clean Git tree.
 

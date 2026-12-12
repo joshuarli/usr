@@ -26,7 +26,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".local": [
@@ -142,7 +142,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".local": [
@@ -254,7 +254,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".local": [
@@ -370,7 +370,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".local": [
@@ -486,7 +486,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".local": [
@@ -611,7 +611,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -626,10 +626,10 @@
     "dir",
     493
    ],
-   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+   ".cache/usr/pi-releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03.tar.xz": [
     "file",
     420,
-    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+    "265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03"
    ],
    ".local": [
     "dir",
@@ -708,11 +708,11 @@
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+   ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/stray": [
+   ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/stray": [
     "file",
     420,
     "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
@@ -758,7 +758,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -773,10 +773,10 @@
     "dir",
     493
    ],
-   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+   ".cache/usr/pi-releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03.tar.xz": [
     "file",
     420,
-    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+    "265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03"
    ],
    ".local": [
     "dir",
@@ -855,11 +855,11 @@
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+   ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/.usr-pi-release.json": [
+   ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03/.usr-pi-release.json": [
     "file",
     420,
     "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96"
@@ -905,7 +905,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -920,10 +920,10 @@
     "dir",
     493
    ],
-   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+   ".cache/usr/pi-releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03.tar.xz": [
     "file",
     420,
-    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+    "265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03"
    ],
    ".local": [
     "dir",
@@ -1002,7 +1002,7 @@
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+   ".local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03": [
     "file",
     420,
     "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
@@ -1048,7 +1048,7 @@
   ],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".local": [
