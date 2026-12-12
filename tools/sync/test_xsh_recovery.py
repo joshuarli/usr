@@ -39,7 +39,7 @@ gates='{gates}'
 mkdir "$gates/$1.taken" 2>/dev/null || exit 0
 printf '%s\\n' "$$" > "$gates/$1.pid"
 mv "$gates/$1.pid" "$gates/$1.reached"
-exec cat "$gates/$1.fifo" > /dev/null
+exec dd if="$gates/$1.fifo" of=/dev/null bs=1 count=1 2>/dev/null
 """
 
 
@@ -156,17 +156,38 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         self.until((self.gates / f"{name}.reached").exists, running, f"gate {name}")
 
     def release_gate(self, name: str):
-        """Let the process blocked at gate `name` continue: it reads end of file from the FIFO and exits."""
+        """Let the process blocked at gate `name` continue: it reads one byte from the FIFO and exits.
+
+        The FIFO stays open for writing until the gate has exited: on macOS a gate reader whose writer opened and closed the
+        FIFO around the reader's own open was seen blocked in its read with neither data nor end of file.
+        """
+        reached = self.gates / f"{name}.reached"
+        gate = int(reached.read_text())
         deadline = time.monotonic() + DEADLINE
         while True:
             try:
-                os.close(os.open(self.gates / f"{name}.fifo", os.O_WRONLY | os.O_NONBLOCK))
-                (self.gates / f"{name}.reached").unlink()
-                return
+                writer = os.open(self.gates / f"{name}.fifo", os.O_WRONLY | os.O_NONBLOCK)
+                break
             except OSError as error:
                 if error.errno != errno.ENXIO or time.monotonic() > deadline:
                     raise
             time.sleep(0.02)
+        try:
+            os.write(writer, b"\n")
+            while self.alive(gate):
+                if time.monotonic() > deadline:
+                    self.fail(f"gate {name} did not pass")
+                time.sleep(0.02)
+        finally:
+            os.close(writer)
+        reached.unlink()
+
+    def alive(self, pid: int) -> bool:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
 
     def kill(self, running: Running):
         """SIGKILL the executor, then the gate it is blocked at and whatever else is left in its session."""
