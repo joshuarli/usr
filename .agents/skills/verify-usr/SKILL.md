@@ -9,11 +9,11 @@ metadata:
 
 # Verify usr
 
-Use this procedure for Python link reconciliation and repository-level Markdown and skill checks. `dotfiles-health` owns agent setup policy and structural invariants; this skill exercises behavior through tracked tools.
+Use this procedure for XSH link reconciliation and repository-level Markdown and skill checks. `dotfiles-health` owns agent setup policy and structural invariants.
 
 ## Scope and prerequisites
 
-The link-reconciliation journey runs in a disposable Git fixture and scratch home under `.work/tmp`. It never uses the real home directory. The Markdown checks read the repository and write nothing. You need `sh`, `git`, and Python 3.
+The link-reconciliation journey runs `sh sync links` in a disposable Git fixture with separate scratch `HOME` and `TARGET` directories under `.work/tmp`. It requires `sh`, `git`, `rg`, `jaq`, and the [XSH bootstrap prerequisites](../../../docs/sync.md#xsh-executor). A cold run fetches the pinned XSH runtime and buildlib modules into `.work/tmp/verify-usr-xsh`. The Markdown audit requires Python 3.
 
 This procedure does not exercise `sync tools`, home sync, platform setup, installed system services, or applications outside this repository.
 
@@ -52,7 +52,7 @@ The plan names each selected check, the changed paths that selected it, checks t
 
 ## Evidence and cleanup
 
-The helper prints the path to a text record under `.work/tmp/verify-usr.*.log`. Read it to see the commands' output and the observed filesystem results. It contains no environment dump or credentials. A successful record proves only the exercised Python link behavior on this platform.
+The helper prints the path to a text record under `.work/tmp/verify-usr.*.log`. Read it for the link creation, repeat run status, and preserved destination on conflict.
 
 On success, failure, or interruption after the cleanup trap is installed, the helper removes only its own fixture directory and keeps the evidence file. If interrupted before its first observation, the evidence says no observation was recorded. Each run uses a unique name, so rerunning creates a fresh fixture and prior evidence cannot collide. Do not delete evidence as part of fixture cleanup.
 
