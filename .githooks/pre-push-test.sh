@@ -57,6 +57,9 @@ GIT_DIR=$(git rev-parse --absolute-git-dir) GIT_WORK_TREE=$repo; export GIT_DIR 
 run 'checks run without the git environment a linked worktree hook inherits' 0 "check --changed --base $second --base $first" 0 "refs/heads/topic $third refs/heads/topic $second"
 unset GIT_DIR GIT_WORK_TREE
 
+unknown=1234567890123456789012345678901234567890
+run 'an update whose remote sha is not local fails without a check' 1 '' 0 "refs/heads/topic $third refs/heads/topic $unknown"
+
 git update-ref -d refs/remotes/origin/main
 run 'an update with no origin/main checks from the remote sha' 0 "check --changed --base $second" 0 "refs/heads/topic $third refs/heads/topic $second"
 run 'a new branch with no origin/main fails without a check' 1 '' 0 "refs/heads/topic $third refs/heads/topic $zero"
