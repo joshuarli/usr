@@ -265,7 +265,8 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         return found
 
     def replays(self) -> bool:
-        return xsh_prepared.recording() or (xsh_prepared.FIXTURES / self.fixture.module).is_dir()
+        return (type(self) is XshReleaseToolsTests or xsh_prepared.recording()
+                or (xsh_prepared.FIXTURES / self.fixture.module).is_dir())
 
     def tree(self) -> dict[str, str]:
         return {self.normalize(name): entry for name, entry in xsh_prepared.tree(self.root / "home", self.root, SEEDED).items()}
@@ -281,8 +282,10 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         return observed
 
     def recorded(self, step: dict[str, Any]) -> dict[str, Any]:
-        """The step as a fixture holds it: the home as its tree, and the invoking user's id masked."""
+        """The step as a fixture holds it: the home as its tree, and the host name and the invoking user's id masked."""
         kept = {key: value for key, value in step.items() if key != "home"}
+        self.assertEqual(kept["report"]["host"], os.uname().nodename.split(".")[0])
+        kept["report"] = {**kept["report"], "host": "$HOST"}
         return json.loads(json.dumps(kept).replace(f"gui/{os.getuid()}", "gui/$UID"))
 
     def trace(self, executor: str, tools: list[str], steps) -> list[dict[str, Any]]:
@@ -430,7 +433,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = xsh_prepared.FIXTURES / self.fixture.module / "XshReleaseToolsTests.test_a_directory_at_the_launcher_is_not_an_install.json"
         recorded = json.loads(source.read_text())
-        observation = self.recorded(self.trace("xsh", ["fastermod"], [(self.directory_at_the_launcher, 1)])[0])
+        observation = self.recorded(self.trace(self.fixture.executor, ["fastermod"], [(self.directory_at_the_launcher, 1)])[0])
         directory = self.root / "corrupted"
         directory.mkdir()
         replay = directory / self.fixture.path.name

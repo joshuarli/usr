@@ -27,7 +27,7 @@
     "login": 0,
     "tolerated": 0
    },
-   "host": "sentry",
+   "host": "$HOST",
    "schema": 1,
    "tasks": [
     {
@@ -119,7 +119,7 @@
     "login": 0,
     "tolerated": 0
    },
-   "host": "sentry",
+   "host": "$HOST",
    "schema": 1,
    "tasks": [
     {
@@ -205,7 +205,7 @@
     "login": 0,
     "tolerated": 0
    },
-   "host": "sentry",
+   "host": "$HOST",
    "schema": 1,
    "tasks": [
     {
@@ -263,7 +263,7 @@
     "login": 0,
     "tolerated": 0
    },
-   "host": "sentry",
+   "host": "$HOST",
    "schema": 1,
    "tasks": [
     {
@@ -325,7 +325,7 @@
     "login": 0,
     "tolerated": 0
    },
-   "host": "sentry",
+   "host": "$HOST",
    "schema": 1,
    "tasks": [
     {
@@ -383,7 +383,7 @@
     "login": 0,
     "tolerated": 0
    },
-   "host": "sentry",
+   "host": "$HOST",
    "schema": 1,
    "tasks": [
     {
