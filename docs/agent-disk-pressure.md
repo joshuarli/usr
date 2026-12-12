@@ -73,7 +73,7 @@ Limits: the `drive.file` grant covers only files the CLI created, plus read-only
 
 Completed-lane retirement is separate: review, integrate, verify, stop the worker, retire its exact checkout. Claude's [WorktreeRemove contract](https://code.claude.com/docs/en/hooks#worktreeremove) explicitly leaves hook-created subagent worktrees behind when the subagent finishes; the coordinator cannot delegate this responsibility to that hook.
 
-The Codex campaign closeout guard has a separate job: accounting for explicitly named campaign lanes when ending a campaign. It must not infer ownership from every registered worktree or repeatedly manufacture cleanup turns. See [campaign closeout](../dotfiles/base/.agents/skills/orchestrate/references/campaigns.md).
+The Codex Stop hook runs `codex-campaign-closeout` to account for explicitly named lanes when ending a campaign. It must not infer ownership from every registered worktree or repeatedly manufacture cleanup turns. See [campaign closeout](../dotfiles/base/.agents/skills/orchestrate/references/codex-closeout.md).
 
 ## Installation and verification
 
