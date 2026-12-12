@@ -222,8 +222,11 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
     def inject(self, module: str, anchor: str, name: str, *, before: bool = False, when: str = "", within: str = ""):
         """Make the copied executor source pass gate `name` beside the line containing `anchor`; `when` guards it.
 
-        The anchor must be unique, or unique after the first line containing `within`, up to the next match.
+        The anchor must be unique, or unique after the first line containing `within`, up to the next match. A replay runs
+        no Python, so it leaves a Python source alone.
         """
+        if module.endswith(".py") and not xsh_prepared.recording():
+            return
         path = self.root / "tools/sync" / module
         text = self.originals.setdefault(path, path.read_text())
         lines = text.splitlines(keepends=True)
@@ -335,6 +338,15 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
             previous = executor
         return results
 
+    def interrupt(self, executor: str, command: list[str], arm: Callable[[], str]):
+        """SIGKILL a run by `executor` at the gate `arm()` arms, and put the sources back."""
+        name = arm()
+        running = self.start(executor, *command)
+        self.reached(name, running)
+        self.kill(running)
+        self.disarm(name)
+        self.restore_sources()
+
 
 class XshRecoveryTests(XshRecoveryFixture):
     """Kill each executor at one gate, then recover the home with each executor."""
@@ -358,14 +370,6 @@ class XshRecoveryTests(XshRecoveryFixture):
                     self.relay([(killed, functools.partial(self.interrupt, killed, command, arm)),
                                 (recovering, functools.partial(self.recover, recovering, command, task, stranded, references)),
                                 (self.other(recovering), functools.partial(self.rerun, self.other(recovering), command, task))])
-
-    def interrupt(self, executor: str, command: list[str], arm: Callable[[], str]):
-        name = arm()
-        running = self.start(executor, *command)
-        self.reached(name, running)
-        self.kill(running)
-        self.disarm(name)
-        self.restore_sources()
 
     def recover(self, executor: str, command: list[str], task: str,
                 stranded: Callable[[dict[str, tuple[Any, ...]], dict[str, dict[str, str]]], None],

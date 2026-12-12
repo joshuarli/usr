@@ -1,0 +1,80 @@
+[
+ {
+  "entries": {
+   ".bashrc": "link ../dotfiles/base/.bashrc",
+   ".local": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/buildlib/cache/cpython": "dir 755",
+   ".local/share/buildlib/cache/cpython/d92d2be623c8d0e6ffd8883eb2fd6675846b2660414d3032be2d151421f2a954": "dir 755",
+   ".local/share/buildlib/cache/cpython/d92d2be623c8d0e6ffd8883eb2fd6675846b2660414d3032be2d151421f2a954/bin": "dir 755",
+   ".local/share/buildlib/cache/cpython/d92d2be623c8d0e6ffd8883eb2fd6675846b2660414d3032be2d151421f2a954/bin/python3": "link python3.15",
+   ".local/share/buildlib/cache/cpython/d92d2be623c8d0e6ffd8883eb2fd6675846b2660414d3032be2d151421f2a954/bin/python3.15": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/fd": "dir 755",
+   ".local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d": "dir 755",
+   ".local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git": "dir 755",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a": "dir 755",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin": "dir 755",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git-receive-pack": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git-shell": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git-upload-archive": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git-upload-pack": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/gluon": "dir 755",
+   ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe": "dir 755",
+   ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/gluon-build": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/meson": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/ninja": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/state": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.pending-links": "dir 700",
+   ".local/state/sync/dl-owned.pending-links/27456fed84ae6a7afff23cbbeca0433f2bd58e8cca906c7d2d44573bd03d84cd.json": "file 600 text:{\"device\": \"$STAGE\", \"inode\": \"$STAGE\", \"path\": \"$ROOT/home/.bashrc\", \"stage\": \".sync-link-00000000000000000000000000000000\", \"target\": \"$ROOT/home\", \"text\": \"../dotfiles/base/.bashrc\"}",
+   ".sync-link-00000000000000000000000000000000": "link ../dotfiles/base/.bashrc"
+  },
+  "hardlinks": [
+   [
+    ".bashrc",
+    ".sync-link-00000000000000000000000000000000"
+   ]
+  ]
+ },
+ {
+  "entries": {
+   ".bashrc": "link ../dotfiles/base/.bashrc",
+   ".local": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/buildlib/cache/cpython": "dir 755",
+   ".local/share/buildlib/cache/cpython/d92d2be623c8d0e6ffd8883eb2fd6675846b2660414d3032be2d151421f2a954": "dir 755",
+   ".local/share/buildlib/cache/cpython/d92d2be623c8d0e6ffd8883eb2fd6675846b2660414d3032be2d151421f2a954/bin": "dir 755",
+   ".local/share/buildlib/cache/cpython/d92d2be623c8d0e6ffd8883eb2fd6675846b2660414d3032be2d151421f2a954/bin/python3": "link python3.15",
+   ".local/share/buildlib/cache/cpython/d92d2be623c8d0e6ffd8883eb2fd6675846b2660414d3032be2d151421f2a954/bin/python3.15": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/fd": "dir 755",
+   ".local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d": "dir 755",
+   ".local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git": "dir 755",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a": "dir 755",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin": "dir 755",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git-receive-pack": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git-shell": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git-upload-archive": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/git/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/bin/git-upload-pack": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/gluon": "dir 755",
+   ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe": "dir 755",
+   ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/gluon-build": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/meson": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/share/buildlib/cache/gluon/f7d0155b0c0fe9a7d2d9fb30d57b2a7eda30d4610be7c4d321203562dcc62efe/ninja": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/state": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.pending-links": "dir 700",
+   ".local/state/sync/dl-owned.pending-links/27456fed84ae6a7afff23cbbeca0433f2bd58e8cca906c7d2d44573bd03d84cd.json": "file 600 text:{\"device\": \"$PATH\", \"inode\": \"$PATH\", \"path\": \"$ROOT/home/.bashrc\", \"stage\": \".sync-link-00000000000000000000000000000000\", \"target\": \"$ROOT/home\", \"text\": \"../dotfiles/base/.bashrc\"}"
+  },
+  "hardlinks": []
+ }
+]
