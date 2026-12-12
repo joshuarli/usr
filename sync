@@ -27,12 +27,13 @@ Commands:
     List executable names for each optional, repeated tool name.
   sh sync uninstall
     Remove sync-managed installations and registrations.
-  sh sync check [--plan|--changed] [--json] [--base REV]
+  sh sync check [--plan|--changed] [--json] [--base REV]...
     Run the check suite, or select checks for changed files.
     --plan     Show selected checks without running them.
     --changed  Run selected checks for changed files.
     --json     Output the selected plan or results as JSON (requires a mode).
-    --base REV Include changes since revision REV (requires a mode).
+    --base REV Include changes since revision REV (requires a mode); repeated,
+               include only paths that differ from every REV.
   sh sync check docs [--check]
     Generate the development checks table; --check verifies it instead.
   sh sync check-parallel
