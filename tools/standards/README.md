@@ -12,15 +12,26 @@ From the repository root, run:
 sh tools/standards/reference-corpus.sh check
 ```
 
-The runner uses the pinned XSH runtime and executes the reference from a
-scratch clone under `.work/tmp`. Each observation records the exit status,
+The runner uses the pinned XSH runtime. It copies the candidate CLI into
+a scratch clone of the reference revision under `.work/tmp` and excludes
+those files from Git selection. The installed launcher stays unchanged.
+Each of the 59 observations records the exit or signal status,
 stdout, stderr, and contents of any manifest, hook state, and review artifacts
 present after the invocation. It uses a fixed terminal width so argparse
 does not wrap the scratch path before the runner replaces it with `$SCRATCH`.
+The interrupt cases send SIGINT and SIGTERM when Git starts collecting
+the review diff and require removal of the incomplete worktree.
 Git's worktree bookkeeping and timestamps are outside the comparison.
 Use `record` in place of `check` to regenerate from the pinned Python
-revision, and `measure` to time 20 fresh CLI processes running a clean
-`select --base` against that same revision.
+revision. After `perf-gate-ready` succeeds, use `measure` for 20 interleaved
+Python and XSH runs of a clean `select --base` against that revision.
+Discard the medians if `perf-gate-ready -1` fails immediately afterward.
+
+For a single command, run the pinned XSH binary with
+`tools/standards/standards.xsh check` or another subcommand. The candidate
+loads the standards relative to the script and examines the caller's Git
+repository. Use `manifest --check` or an explicit scratch `--out` while the
+installed launcher and native hook still use the Python reference.
 
 The shipped native hook and the harness fallbacks both use
 `python3 -I -S ~/.local/bin/standards hook`. The usr-hook release drift

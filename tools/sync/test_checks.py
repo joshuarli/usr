@@ -37,6 +37,13 @@ def ids(plan: checks.Plan) -> list[str]:
 
 
 class PlannerTests(unittest.TestCase):
+    def test_standards_changes_run_xsh_against_the_recorded_corpus(self):
+        for name in ("standards.xsh", "manifest.xsh", "reference-corpus.jsonl", "standards.py"):
+            with self.subTest(name=name):
+                plan = checks.plan([Change(f"tools/standards/{name}")], LINUX, no_shebang)
+                commands = [item.check.argv for item in plan.checks if not item.skip]
+                self.assertIn(("sh", "tools/standards/reference-corpus.sh", "check"), commands)
+
     def test_workflow_lock_check_requires_actions_lock_and_verifies_the_full_directory(self):
         check = checks.BY_ID["actions-lock"]
         for path in (".github/workflows/ci.yml", ".github/workflows/actions.lock"):

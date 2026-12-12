@@ -177,7 +177,7 @@ Next: 190
 - **Area:** Coding standards and native hooks
 - **Where:** tools/sync/usr_hook_release.py RELEASE_INPUTS; tools/usr-hook/src/fallback.rs; tools/usr-hook/src/standards.rs locate; tools/hook-fastpath/replay.py; dotfiles/base/.codex/config.toml; dotfiles/base/.claude/settings.json
 - **Problem:** The pinned usr-hook release covers both standards.py and the installed standards launcher. The Rust fallback, harness fallbacks, and reference replay pass the launcher to python3 -I -S. Replacing the launcher with a shell entry point would fail both the release drift check and Python's fallback execution even with standards.py retained.
-- **Recommendation:** Keep the frozen Python hook reference callable independently of the CLI and update the native and harness fallbacks, release input list, native path resolver, and replay to use that reference. Publish usr-hook and bump tools/sync/usr-hook.pin.json as described in docs/sync.md. Qualify the XSH CLI against the recorded corpus before switching the launcher. Remove the frozen Python source and tests in a coordinated hook release once the remaining fallback and replay consumers have migrated.
+- **Recommendation:** After tfp-mail lands, decouple the native and harness fallbacks, release inputs, path resolver, and replay from the installed launcher. Publish usr-hook and bump tools/sync/usr-hook.pin.json as described in docs/sync.md. Switch dotfiles/base/.local/bin/standards to the existing tools/standards/standards.xsh and rerun the registered standards-xsh check and fallback tests. Once no consumer needs Python, delete standards.py, the Python tests and their allowlist entries.
 - **Fix with:** reference-parity
 - **Effort:** M
 
