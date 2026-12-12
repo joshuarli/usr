@@ -47,6 +47,30 @@ The [`cleanup` skill](../dotfiles/base/.agents/skills/cleanup/SKILL.md) owns the
 4. From the surviving integration checkout, preview `worktree-retire <lane> --into <integration-head> --dry-run`, then retire only after reviewing its integration evidence and ignored files. The dry run lists any linked submodule worktrees it would remove first; a dirty, locked, detached-without-surviving-ref, standalone, or nested submodule keeps the lane. A bridge lease held by a terminal session is settled through `pi-subagent-bridge inspect` and released before removal, while a running session's lease still blocks. A strict native-only parent keeps a leased worktree without invoking the bridge; inspect and settle that lease from an authorized bridge-capable session before retrying. `USR_DELEGATION=native` alone still permits lease inspection. Use `--discard-ignored` only for individually reviewed disposable data. Never pass `--force` or recursively delete a worktree.
 5. Stop once free space is >=16 GiB, the reading is unknown, or no safe candidates remain. Report a blocker once and continue the original task where feasible. Do not repeatedly rescan the same fruitless inventory.
 
+## Offloading large artifacts to Drive
+
+When local caches cannot cover the shortfall, large build artifacts (tarballs, toolchains, VM images) can be staged in Google Drive with the official [`gwscli`](https://developers.google.com/workspace/guides/workspace-cli) and deleted locally. Verified 2026-12-12 with `gwscli` 1.0.6: a 5 MiB binary uploaded with `create_file --filePath` and downloaded with `download_file_content -o` came back byte-identical (`cmp` clean).
+
+One-time setup per machine (interactive; do not run headlessly):
+
+```sh
+curl -fsSLO https://dl.google.com/workspace-cli/install.sh
+GWSCLI_INSTALL_DIR=~/.local/bin bash install.sh
+gwscli auth setup --oauth_client_file=/path/to/client_secret.json
+gwscli auth login drive
+```
+
+`auth setup` needs a Desktop-app OAuth client with the Drive MCP APIs enabled; the [personal-mode setup](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true) creates the project, client, and test-user entry in one pass. Upload and download:
+
+```sh
+gwscli drive create_file --title <name> --filePath <path> \
+  --contentMimeType application/octet-stream --disableConversionToGoogleType
+drive-artifacts stash --file-id <id> --title <name> --bytes <n> --local-path <path> --reason disk-pressure
+drive-artifacts fetch --file-id <id> --to <path>
+```
+
+Limits: the `drive.file` grant covers only files the CLI created, plus read-only metadata elsewhere; `trash_file` requires a human approval answer, so run it in your own terminal. The [cleanup skill](../dotfiles/base/.agents/skills/cleanup/SKILL.md) reclaims registry entries during a sweep. Never stage secrets or credentials; they do not belong in Drive artifact storage.
+
 Completed-lane retirement is separate: review, integrate, verify, stop the worker, retire its exact checkout. Claude's [WorktreeRemove contract](https://code.claude.com/docs/en/hooks#worktreeremove) explicitly leaves hook-created subagent worktrees behind when the subagent finishes; the coordinator cannot delegate this responsibility to that hook.
 
 The Codex campaign closeout guard has a separate job: accounting for explicitly named campaign lanes when ending a campaign. It must not infer ownership from every registered worktree or repeatedly manufacture cleanup turns. See [campaign closeout](../dotfiles/base/.agents/skills/orchestrate/references/campaigns.md).

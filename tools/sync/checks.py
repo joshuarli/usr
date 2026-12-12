@@ -95,6 +95,7 @@ CLI_STATUS = Area("CLI failure propagation")
 HARNESS_SHIMS = Area("Lean harness launchers and shell PATH")
 GHOSTTY = Area("`ghostty-fda-check`")
 CLEANUP_SESSIONS = Area("`cleanup-sessions`")
+DRIVE_ARTIFACTS = Area("`drive-artifacts` Drive-staged artifact registry")
 SWEEP = Area("`sweep`")
 SKILLS = Area("a skill or agent definition", "`node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration")
 DOCS_REFRESH = Area("`docs-refresh` inventory and text-only comparison")
@@ -253,6 +254,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-ownership", (LINKS, UNINSTALL), bl("tools/sync/test_ownership.py"), ("tools/sync/ownership.py", "tools/sync/test_ownership.py")),
     Check("uninstall", (UNINSTALL,), bl("tools/sync/test_uninstall.py"), ("tools/sync/uninstall.py", "tools/sync/test_uninstall.py", "tools/sync/installer.py", "tools/sync/host_files.py", "tools/sync/test_installer.py", "tools/sync/usr_hook_release.py")),
     Check("owned-help", (OWNED_HELP,), ("sh", "dotfiles/owned-help-test.sh"), (
+        "dotfiles/base/.local/bin/drive-artifacts",
         "dotfiles/base/.local/bin/pk",
         "dotfiles/base/.local/bin/memtop",
         "dotfiles/base/.local/bin/ecount",
@@ -325,6 +327,8 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/devin/hooks/", "dotfiles/devin-guard-test.py")),
     Check("ghostty-fda", (GHOSTTY,), ("sh", "dotfiles/ghostty-fda-test.sh"), ("dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh")),
     Check("ghostty-fda-shellcheck", (GHOSTTY,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"), ("dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"), needs=("shellcheck",)),
+    Check("drive-artifacts", (DRIVE_ARTIFACTS,), ("sh", "dotfiles/drive-artifacts-test.sh"), ("dotfiles/base/.local/bin/drive-artifacts", "dotfiles/drive-artifacts-test.sh")),
+    Check("drive-artifacts-shellcheck", (DRIVE_ARTIFACTS,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/drive-artifacts", "dotfiles/drive-artifacts-test.sh"), ("dotfiles/base/.local/bin/drive-artifacts", "dotfiles/drive-artifacts-test.sh"), needs=("shellcheck",)),
     Check("skills", (SKILLS,), ("node", "tools/skills/skills.ts", "check"), SKILL_PATHS, needs=("node",)),
     Check("project-skills", (SKILLS,), ("node", "tools/skills/skills.ts", "check", "--root", ".agents/skills"), SKILL_PATHS, needs=("node",)),
     Check("skills-tool", (SKILLS,), ("node", "--test", "tools/skills/skills.test.ts"), ("tools/skills/",), needs=("node",)),
