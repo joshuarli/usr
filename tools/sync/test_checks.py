@@ -104,7 +104,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual([Change("dotfiles/pk-test.py", deleted=True), Change("dotfiles/zz-new.py")], changes)
         plan = checks.plan(changes, LINUX, no_shebang)
         self.assertIn("pk", ids(plan))
-        self.assertNotIn("dotfiles/zz-new.py", plan.unmapped)
+        self.assertIn("dotfiles/zz-new.py", plan.unmapped)
         ruff = [p.argv for p in plan.checks if p.check.id == "ruff"]
         self.assertEqual([("uvx", "ruff", "check", "dotfiles/zz-new.py")], ruff)
 
@@ -121,6 +121,32 @@ class PlannerTests(unittest.TestCase):
     def test_unmapped_paths_are_reported(self):
         plan = checks.plan([Change("LICENSE"), Change("dotfiles/doctor")], LINUX, no_shebang)
         self.assertEqual(("LICENSE",), plan.unmapped)
+
+    def test_lint_alone_does_not_cover_a_python_file(self):
+        plan = checks.plan([Change("tools/zz/new.py")], LINUX, no_shebang)
+        self.assertLessEqual({"ruff", "ty"}, set(ids(plan)))
+        self.assertEqual(("tools/zz/new.py",), plan.unmapped)
+
+    def test_python_sources_and_tests_select_their_behavior_suites(self):
+        pins = {
+            "tools/todo/src/todo.py": "todo",
+            "tools/usage/src/usage": "usage",
+            "tools/usage/tests/test_usage.py": "usage",
+            "dotfiles/base/.local/bin/usage": "usage",
+            "tools/close-stale-prs/src/close_stale_prs.py": "close-stale-prs",
+            "tools/close-stale-prs/tests/test_close_stale_prs.py": "close-stale-prs",
+            "dotfiles/base/.local/bin/close-stale-prs.py": "close-stale-prs",
+            "tools/sync/checks.py": "sync-checks",
+            "tools/sync/test_checks.py": "sync-checks",
+            "tools/todo/tests/test_todo.py": "todo",
+            "tools/sync/test_kache_archive.py": "kache-archive",
+            "dotfiles/setup-kache-test.py": "kache-archive",
+            "tools/pi/test_runtime_profiles.py": "pi-runtime-profiles",
+        }
+        for path, check_id in pins.items():
+            plan = checks.plan([Change(path)], LINUX, no_shebang)
+            self.assertIn(check_id, ids(plan), path)
+            self.assertEqual((), plan.unmapped, path)
 
     def test_platform_and_command_requirements_mark_checks_unrunnable(self):
         change = [Change("dotfiles/sbx-test.py")]

@@ -37,15 +37,6 @@ Next: 185
 - **Fix with:** security
 - **Effort:** M
 
-### USR-115 · P2 · Changed-file check selection passes Python with lint only and omits five suites
-
-- **Area:** Tests · change-selected gate
-- **Where:** tools/sync/checks.py:228, 229, 309
-- **Problem:** The per-file ruff and ty checks count as covering every .py file, so unmapped never fires for Python: tools/todo/src/todo.py, tools/usage/src/usage.py, tools/close-stale-prs/src/close_stale_prs.py and tools/sync/checks.py select only ruff and ty, tools/pi/test_runtime_profiles.py does not select itself, and tools/sync/test_checks.py, tools/todo/tests/test_todo.py, tools/usage/tests/test_usage.py, tools/close-stale-prs/tests/test_close_stale_prs.py and tools/sync/test_kache_archive.py are in no registry entry. On 2026-11-20 a checks.py edit broke test_checks.py while sh sync check --changed selected only lint for it.
-- **Recommendation:** Stop per-file lint checks from counting toward coverage and register the five suites with covers patterns. Acceptance: in test_checks.py, an edit to todo.py selects test_todo, checks.py selects test_checks, a changed test selects itself, and a Python file with no behavior check is reported unmapped.
-- **Fix with:** test-pyramid
-- **Effort:** S
-
 ### USR-116 · P2 · Tracked sh shim overrides test fixtures' XDG directories with the host's
 
 - **Area:** Tests · host contamination
@@ -293,7 +284,7 @@ Next: 185
 
 - **Area:** Tests · duplicated facts
 - **Where:** Makefile:37; tools/sync/checks.py:236; tools/sync/test_checks.py:100
-- **Problem:** make test runs nine inline commands besides sh sync check, seven duplicating registry checks (pi-release-install, pi-sync-bridge-offline, opencode-worker, pk, pk-sh-syntax, policy-generator, pi-offline), and tools/pi/test_runtime_profiles.py has no registry entry. test_checks.py:100 hard-codes a second copy of SUITE's rendered commands, so every suite change edits two lists; on 2026-11-20 adding the wol check broke it.
+- **Problem:** make test runs nine inline commands besides sh sync check, eight duplicating registry checks (pi-release-install, pi-sync-bridge-offline, opencode-worker, pk, pk-sh-syntax, policy-generator, pi-offline, pi-runtime-profiles). test_checks.py:100 hard-codes a second copy of SUITE's rendered commands, so every suite change edits two lists; on 2026-11-20 adding the wol check broke it.
 - **Recommendation:** Move the Makefile commands into SUITE, registering runtime-profiles, reduce test to sh sync check, and replace the hard-coded list with invariants such as uniqueness and existence. Acceptance: make test runs the same commands and SUITE is the only list.
 - **Fix with:** single-source-of-truth
 - **Effort:** S

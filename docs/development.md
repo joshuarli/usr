@@ -20,7 +20,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py` and `uvx ruff check tools/decide/src/decide.py tools/decide/tests/test_decide.py` |
 | `sync doctor` and default tool inventory | `sh dotfiles/doctor-test.sh`, `sh -n dotfiles/doctor`, `sh -n dotfiles/doctor-test.sh`, `dash -n dotfiles/doctor`, `dash -n dotfiles/doctor-test.sh`, and `python3 -I tools/sync/test_capabilities.py` |
 | Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |
-| Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py` and `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_offline.py` |
+| Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_offline.py`, and `python3 -I tools/pi/test_runtime_profiles.py` |
 | Pi bridge installation or MCP registration | `sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py` (in a disposable checkout), `python3 -I tools/sync/claude-worker-test.py`, `python3 -I tools/sync/pi-worker-test.py`, and `python3 -I tools/sync/opencode-worker-test.py` |
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` |
 | agent-mail MCP registration or Intercom retirement | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_mail_mcp.py` |
@@ -34,7 +34,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | `sync uninstall` | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_ownership.py` and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_uninstall.py` |
 | owned shell tool help | `sh dotfiles/owned-help-test.sh` |
 | `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/ctrs-docker-test.py` |
-| `kache` setup | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_kache.py`, `python3 -I dotfiles/setup-kache-test.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
+| `kache` setup | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_kache.py`, `python3 -I dotfiles/setup-kache-test.py`, `python3 -I tools/sync/test_kache_archive.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
 | `pinact` and workflow pins | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_yaml.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_lint_rules.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_expressions.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py`, and `python3 -I dotfiles/base/.local/bin/pinact --check` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cleanup-sessions-test.py` |
@@ -72,6 +72,8 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | `usr-hook` native hooks (`tools/usr-hook`) | `env CARGO_TARGET_DIR=.work/target-usr-hook-test cargo test --quiet --release --locked --manifest-path tools/usr-hook/Cargo.toml`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/usr-hook/test_notices.py`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/standards/test_native.py` |
 | Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_toggle.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_admission.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_probe.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_journey.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_lifecycle.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_matrix.py`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_tools.py`; run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/todo/tests/test_todo.py` |
+| `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/usage/tests/test_usage.py` |
+| `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/close-stale-prs/tests/test_close_stale_prs.py` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/bench/test_bench.py`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |
 | `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" python3 -I tools/ci-campaign/tests/test_ci_campaign.py` |
