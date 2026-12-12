@@ -65,10 +65,11 @@ gwscli auth login drive
 ```sh
 gwscli drive create_file --title <name> --filePath <path> \
   --contentMimeType application/octet-stream --disableConversionToGoogleType
-gwscli drive download_file_content --fileId <id> -o <path>
+drive-artifacts stash --file-id <id> --title <name> --bytes <n> --local-path <path> --reason disk-pressure
+drive-artifacts fetch --file-id <id> --to <path>
 ```
 
-Limits: the `drive.file` grant covers only files the CLI created, plus read-only metadata elsewhere; `trash_file` requires a human approval answer, so run it in your own terminal. Never stage secrets or credentials; they do not belong in Drive artifact storage.
+Limits: the `drive.file` grant covers only files the CLI created, plus read-only metadata elsewhere; `trash_file` requires a human approval answer, so run it in your own terminal. The [cleanup skill](../dotfiles/base/.agents/skills/cleanup/SKILL.md) reclaims registry entries during a sweep. Never stage secrets or credentials; they do not belong in Drive artifact storage.
 
 Completed-lane retirement is separate: review, integrate, verify, stop the worker, retire its exact checkout. Claude's [WorktreeRemove contract](https://code.claude.com/docs/en/hooks#worktreeremove) explicitly leaves hook-created subagent worktrees behind when the subagent finishes; the coordinator cannot delegate this responsibility to that hook.
 

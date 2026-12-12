@@ -1,0 +1,209 @@
+#!/bin/sh
+set -eu
+prog=drive-artifacts
+state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/usr-drive-artifacts
+registry=$state_dir/artifacts.json
+
+fail() {
+    printf '%s: %s\n' "$prog" "$1" >&2
+    exit "${2:-1}"
+}
+
+need() {
+    command -v "$1" >/dev/null 2>&1 || fail "needs $1 on PATH"
+}
+
+ensure_registry() {
+    mkdir -p "$state_dir"
+    [ -f "$registry" ] || printf '[]\n' >"$registry"
+}
+
+with_lock() {
+    ensure_registry
+    lock_dir=$state_dir/.lock
+    tries=0
+    while ! mkdir "$lock_dir" 2>/dev/null; do
+        tries=$((tries + 1))
+        [ "$tries" -ge 50 ] && fail "registry locked: $lock_dir"
+        sleep 0.1
+    done
+    trap 'rmdir "$lock_dir"' EXIT HUP INT TERM
+    "$@"
+    status=$?
+    rmdir "$lock_dir"
+    trap - EXIT HUP INT TERM
+    return $status
+}
+
+read_registry() {
+    need jaq
+    jaq -e . "$registry" 2>/dev/null || fail "registry is not valid JSON: $registry"
+}
+
+write_registry() {
+    tmp=$(mktemp "$state_dir/.registry.XXXXXX")
+    cat >"$tmp"
+    jaq -e . "$tmp" >/dev/null || { rm -f "$tmp"; fail "refusing to write invalid JSON"; }
+    mv "$tmp" "$registry"
+}
+
+cmd_stash() {
+    file_id=
+    title=
+    bytes=
+    local_path=
+    reason=
+    while [ "$#" -gt 0 ]; do
+        case $1 in
+            --file-id) file_id=${2:?missing value}; shift 2 ;;
+            --title) title=${2:?missing value}; shift 2 ;;
+            --bytes) bytes=${2:?missing value}; shift 2 ;;
+            --local-path) local_path=${2:?missing value}; shift 2 ;;
+            --reason) reason=${2:?missing value}; shift 2 ;;
+            --) shift; break ;;
+            -*) fail "unknown option: $1" ;;
+            *) break ;;
+        esac
+    done
+    [ -n "$file_id" ] || fail "stash needs --file-id"
+    [ -n "$title" ] || fail "stash needs --title"
+    case $bytes in
+        '' | *[!0-9]*) fail "stash needs --bytes as a non-negative integer" ;;
+    esac
+    stamped=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    with_lock stash_locked "$file_id" "$title" "$bytes" "$local_path" "$reason" "$stamped"
+}
+
+stash_locked() {
+    old=$(read_registry)
+    # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
+    rec=$(jaq -n \
+        --arg file_id "$1" \
+        --arg title "$2" \
+        --argjson bytes "$3" \
+        --arg local_path "$4" \
+        --arg reason "$5" \
+        --arg stashed_at "$6" \
+        '{file_id: $file_id, title: $title, bytes: $bytes, local_path: $local_path, reason: $reason, stashed_at: $stashed_at}')
+    # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
+    printf '%s' "$old" | jaq --argjson rec "$rec" --arg id "$1" \
+        'map(select(.file_id != $id)) + [$rec]' | write_registry
+    printf 'stashed %s\n' "$1"
+}
+
+cmd_list() {
+    format=human
+    while [ "$#" -gt 0 ]; do
+        case $1 in
+            --json) format=json; shift ;;
+            --) shift; break ;;
+            -*) fail "unknown option: $1" ;;
+            *) break ;;
+        esac
+    done
+    [ "$#" -eq 0 ] || fail "list takes no arguments"
+    ensure_registry
+    old=$(read_registry)
+    if [ "$format" = json ]; then
+        printf '%s\n' "$old"
+    else
+        printf '%s' "$old" | jaq -r '.[] | "\(.bytes)\t\(.stashed_at)\t\(.file_id)\t\(.title)\t\(.local_path)"'
+    fi
+}
+
+cmd_drop() {
+    file_id=
+    while [ "$#" -gt 0 ]; do
+        case $1 in
+            --file-id) file_id=${2:?missing value}; shift 2 ;;
+            --) shift; break ;;
+            -*) fail "unknown option: $1" ;;
+            *) break ;;
+        esac
+    done
+    [ -n "$file_id" ] || fail "drop needs --file-id"
+    with_lock drop_locked "$file_id"
+}
+
+drop_locked() {
+    old=$(read_registry)
+    # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
+    kept=$(printf '%s' "$old" | jaq --arg id "$1" 'map(select(.file_id != $id))')
+    [ "$(printf '%s' "$old" | jaq 'length')" != "$(printf '%s' "$kept" | jaq 'length')" ] \
+        || fail "no record for file id: $1"
+    printf '%s' "$kept" | write_registry
+    printf 'dropped %s\n' "$1"
+}
+
+cmd_fetch() {
+    need gwscli
+    file_id=
+    dest=
+    while [ "$#" -gt 0 ]; do
+        case $1 in
+            --file-id) file_id=${2:?missing value}; shift 2 ;;
+            --to) dest=${2:?missing value}; shift 2 ;;
+            --) shift; break ;;
+            -*) fail "unknown option: $1" ;;
+            *) break ;;
+        esac
+    done
+    [ -n "$file_id" ] || fail "fetch needs --file-id"
+    [ -n "$dest" ] || fail "fetch needs --to"
+    ensure_registry
+    old=$(read_registry)
+    # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
+    want=$(printf '%s' "$old" | jaq --arg id "$file_id" -r '[.[] | select(.file_id == $id) | .bytes][0] // empty')
+    [ -n "$want" ] || fail "no record for file id: $file_id"
+    gwscli drive download_file_content --fileId "$file_id" -o "$dest" >/dev/null \
+        || fail "download failed for file id: $file_id"
+    got=$(wc -c <"$dest" | tr -d '[:space:]')
+    if [ "$got" != "$want" ]; then
+        rm -f "$dest"
+        fail "size mismatch for $file_id: registry says $want bytes, downloaded $got"
+    fi
+    printf '%s\n' "$dest"
+}
+
+usage() {
+    cat <<EOF
+Usage: $prog <command> [options]
+
+Track Google Drive-staged build artifacts so cleanup can find and
+reclaim them. Records live in the per-host state directory and never
+in the repository.
+
+Commands:
+  stash --file-id ID --title TITLE --bytes N [--local-path PATH] [--reason TEXT]
+      Record an uploaded artifact (upserts on repeat file id).
+  list [--json]
+      Show stashed artifacts, oldest last recorded.
+  drop --file-id ID
+      Forget a record. This never touches Drive; trash the file first
+      with gwscli drive trash_file in your own terminal.
+  fetch --file-id ID --to PATH
+      Download a stashed artifact with gwscli and verify its size
+      against the record.
+
+Examples:
+  $prog stash --file-id 1wIpaGrVp3 --title target.tar.zst --bytes 5242880 --reason disk-pressure
+  $prog list
+  $prog fetch --file-id 1wIpaGrVp3 --to /tmp/target.tar.zst
+  $prog drop --file-id 1wIpaGrVp3
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+EOF
+}
+
+if [ "$#" -eq 0 ]; then
+    usage >&2
+    exit 1
+fi
+case $1 in
+    -h | --help) usage ;;
+    stash) shift; cmd_stash "$@" ;;
+    list) shift; cmd_list "$@" ;;
+    drop) shift; cmd_drop "$@" ;;
+    fetch) shift; cmd_fetch "$@" ;;
+    *) fail "unknown command: $1" ;;
+esac

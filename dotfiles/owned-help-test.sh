@@ -10,6 +10,7 @@ ln -s /bin/cat "$scratch/bin/cat"
 
 for script in \
     dotfiles/base/.local/bin/docker-killall \
+    dotfiles/base/.local/bin/drive-artifacts \
     dotfiles/base/.local/bin/pk \
     dotfiles/base/.local/bin/memtop \
     dotfiles/base/.local/bin/ecount \

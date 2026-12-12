@@ -1,0 +1,86 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+repo_root=$(CDPATH='' cd -- "$script_dir/.." && pwd)
+work_root="$repo_root/.work/tmp"
+mkdir -p "$work_root"
+test_root=$(mktemp -d "$work_root/drive-artifacts.XXXXXX")
+trap 'rm -rf "$test_root"' 0
+trap 'exit 1' HUP INT TERM
+
+if ! command -v jaq >/dev/null 2>&1; then
+    printf 'skip: jaq not on PATH\n'
+    exit 0
+fi
+
+tool="$repo_root/dotfiles/base/.local/bin/drive-artifacts"
+run() {
+    HOME="$test_root/home" XDG_STATE_HOME="$test_root/state" sh "$tool" "$@"
+}
+
+fail_count=0
+check() {
+    description=$1
+    shift
+    if "$@" >/dev/null 2>"$test_root/err"; then
+        printf 'ok: %s\n' "$description"
+    else
+        printf 'FAIL: %s\n' "$description"
+        cat "$test_root/err" >&2
+        fail_count=$((fail_count + 1))
+    fi
+}
+
+check_fails() {
+    description=$1
+    shift
+    if "$@" >/dev/null 2>"$test_root/err"; then
+        printf 'FAIL (expected failure): %s\n' "$description"
+        fail_count=$((fail_count + 1))
+    else
+        printf 'ok: %s\n' "$description"
+    fi
+}
+
+check "stash records an artifact" run stash --file-id abc --title x.tar --bytes 16 --reason test
+check "duplicate stash upserts" run stash --file-id abc --title x.tar --bytes 32 --reason again
+[ "$(run list --json | jaq 'length')" = 1 ] || { printf 'FAIL: upsert kept one record\n'; fail_count=$((fail_count + 1)); }
+[ "$(run list --json | jaq -r '.[0].bytes')" = 32 ] || { printf 'FAIL: upsert updates bytes\n'; fail_count=$((fail_count + 1)); }
+run list | grep -Fq abc || { printf 'FAIL: human list shows file id\n'; fail_count=$((fail_count + 1)); }
+check_fails "stash rejects non-numeric bytes" run stash --file-id bad --title x --bytes 4k
+check_fails "stash requires title" run stash --file-id bad --bytes 4
+check_fails "drop rejects unknown id" run drop --file-id missing
+
+mkdir -p "$test_root/bin"
+cat >"$test_root/bin/gwscli" <<EOF
+#!/bin/sh
+while [ "\$#" -gt 0 ]; do
+    case \$1 in
+        -o) dest=\$2; shift 2 ;;
+        *) shift ;;
+    esac
+done
+head -c "\${MOCK_BYTES:-0}" /dev/zero >"\$dest"
+EOF
+chmod +x "$test_root/bin/gwscli"
+
+MOCK_BYTES=32 PATH="$test_root/bin:$PATH" check "fetch downloads and verifies size" \
+    env HOME="$test_root/home" XDG_STATE_HOME="$test_root/state" sh "$tool" fetch --file-id abc --to "$test_root/out.bin"
+[ -f "$test_root/out.bin" ] || { printf 'FAIL: fetch wrote destination\n'; fail_count=$((fail_count + 1)); }
+MOCK_BYTES=7 PATH="$test_root/bin:$PATH" check_fails "fetch rejects size mismatch" \
+    env HOME="$test_root/home" XDG_STATE_HOME="$test_root/state" sh "$tool" fetch --file-id abc --to "$test_root/bad.bin"
+[ ! -e "$test_root/bad.bin" ] || { printf 'FAIL: fetch removed partial download\n'; fail_count=$((fail_count + 1)); }
+check_fails "fetch rejects unknown id" run fetch --file-id missing --to "$test_root/nope.bin"
+
+check "drop forgets a record" run drop --file-id abc
+[ "$(run list --json | jaq 'length')" = 0 ] || { printf 'FAIL: registry empty after drop\n'; fail_count=$((fail_count + 1)); }
+
+printf 'corrupt' >"$test_root/state/usr-drive-artifacts/artifacts.json"
+check_fails "corrupt registry fails loudly" run list
+
+if [ "$fail_count" -ne 0 ]; then
+    printf '%d failures\n' "$fail_count" >&2
+    exit 1
+fi
+printf 'all drive-artifacts checks passed\n'
