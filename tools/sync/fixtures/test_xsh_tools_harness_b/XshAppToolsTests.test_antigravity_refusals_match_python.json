@@ -1,0 +1,324 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agy skipped: the mirror installer is unavailable",
+     "name": "tool:agy",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping antigravity: the mirror installer is unavailable"
+  ],
+  "stdout": [
+   "↓ Installing Antigravity CLI ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agy skipped: the mirror installer is unavailable",
+     "name": "tool:agy",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping antigravity: the mirror installer is unavailable"
+  ],
+  "stdout": [
+   "↓ Installing Antigravity CLI ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agy skipped: the mirror installer checksum mismatch",
+     "name": "tool:agy",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping antigravity: the mirror installer checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Installing Antigravity CLI ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agy skipped: the mirror installer archive is missing install.sh",
+     "name": "tool:agy",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping antigravity: the mirror installer archive is missing install.sh"
+  ],
+  "stdout": [
+   "↓ Installing Antigravity CLI ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agy skipped: official installer failed",
+     "name": "tool:agy",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping antigravity: official installer failed"
+  ],
+  "stdout": [
+   "↓ Installing Antigravity CLI ..."
+  ]
+ },
+ {
+  "commands": [
+   "agy-install home=private args=--dir $ROOT/home/.local/bin"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agy skipped: official installer did not install $ROOT/home/.local/bin/agy",
+     "name": "tool:agy",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping antigravity: official installer did not install $ROOT/home/.local/bin/agy"
+  ],
+  "stdout": [
+   "↓ Installing Antigravity CLI ..."
+  ]
+ },
+ {
+  "commands": [
+   "agy-install home=private args=--dir $ROOT/home/.local/bin",
+   "agy install --dir $ROOT/home/.local/bin --skip-aliases --skip-path"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agy": "file 755 text:#!/bin/sh\nprintf 'agy %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ ! -f '$ROOT/flags/setup-fails' ] || exit 4\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agy skipped: official setup failed",
+     "name": "tool:agy",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping antigravity: official setup failed"
+  ],
+  "stdout": [
+   "↓ Installing Antigravity CLI ..."
+  ]
+ },
+ {
+  "commands": [
+   "agy-install home=private args=--dir $ROOT/home/.local/bin",
+   "agy install --dir $ROOT/home/.local/bin --skip-aliases --skip-path"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agy": "file 755 text:#!/bin/sh\nprintf 'agy %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ ! -f '$ROOT/flags/setup-fails' ] || exit 4\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agy skipped: official setup failed",
+     "name": "tool:agy",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping antigravity: official setup failed"
+  ],
+  "stdout": [
+   "↓ Installing Antigravity CLI ..."
+  ]
+ }
+]

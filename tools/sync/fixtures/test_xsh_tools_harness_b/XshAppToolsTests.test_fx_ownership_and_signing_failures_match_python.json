@@ -1,0 +1,168 @@
+[
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/bin/.fx.<stage>",
+   "2249249664 32 $ROOT/home/.local/bin/.fx.<stage>"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install fx skipped: fx-macos-aarch64.tar.gz signature verification failed",
+     "name": "tool:fx",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping fx: fx-macos-aarch64.tar.gz signature verification failed"
+  ],
+  "stdout": [
+   "↓ Downloading fx v1 (macos-aarch64) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 755 text:user's fx",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install fx skipped: $ROOT/home/.local/bin/fx already exists outside dl management",
+     "name": "tool:fx",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping fx: $ROOT/home/.local/bin/fx already exists outside dl management"
+  ],
+  "stdout": [
+   "✓ Wrote $ROOT/home/.fx/settings.json"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "link $ROOT/elsewhere",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:old\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install fx skipped: $ROOT/home/.local/bin/fx already exists outside dl management",
+     "name": "tool:fx",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping fx: $ROOT/home/.local/bin/fx already exists outside dl management"
+  ],
+  "stdout": [
+   "✓ Wrote $ROOT/home/.fx/settings.json"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:old\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install fx skipped: $ROOT/home/.local/bin/fx already exists outside dl management",
+     "name": "tool:fx",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping fx: $ROOT/home/.local/bin/fx already exists outside dl management"
+  ],
+  "stdout": []
+ }
+]

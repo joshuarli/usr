@@ -1,0 +1,446 @@
+[
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/bin/.fx.<stage>",
+   "2249249664 32 $ROOT/home/.local/bin/.fx.<stage>"
+  ],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (v1)",
+   "✓ Wrote $ROOT/home/.fx/settings.json"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· fx is current (v1)"
+  ]
+ },
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/bin/.fx.<stage>",
+   "3865534958 32 $ROOT/home/.local/bin/.fx.<stage>"
+  ],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading fx v2 (macos-aarch64) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (v2)"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\",\n    \"extra\": \"kept\"\n  },\n  \"custom\": {\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  },\n  \"auto_upgrade\": false,\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· fx is current (v2)",
+   "✓ Wrote $ROOT/home/.fx/settings.json"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\",\n    \"extra\": \"kept\"\n  },\n  \"custom\": {\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  },\n  \"auto_upgrade\": false,\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· fx is current (v2)"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (v1)",
+   "✓ Wrote $ROOT/home/.fx/settings.json"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· fx is current (v1)"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\"\n  },\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading fx v2 (linux-x86_64) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (v2)"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\",\n    \"extra\": \"kept\"\n  },\n  \"custom\": {\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  },\n  \"auto_upgrade\": false,\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· fx is current (v2)",
+   "✓ Wrote $ROOT/home/.fx/settings.json"
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".fx": "dir 700",
+   ".fx/settings.json": "file 600 text:{\n  \"provider\": \"gateway\",\n  \"models\": {\n    \"gateway\": \"meta/muse-spark-1.3-contributor\",\n    \"extra\": \"kept\"\n  },\n  \"custom\": {\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  },\n  \"auto_upgrade\": false,\n  \"review_model\": \"meta/muse-spark-1.3-contributor\",\n  \"permission_mode\": \"auto\",\n  \"session_titles\": false\n}\n",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fx",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· fx is current (v2)"
+  ]
+ }
+]

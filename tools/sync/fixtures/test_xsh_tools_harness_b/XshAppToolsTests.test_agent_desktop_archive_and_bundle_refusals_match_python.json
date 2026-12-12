@@ -1,0 +1,602 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz download failed",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz download failed"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz checksum mismatch",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz must contain the CLI and a regular macOS helper"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz does not report version 1.3.1 for macos/aarch64",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz does not report version 1.3.1 for macos/aarch64"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz does not report version 1.3.1 for macos/aarch64",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz does not report version 1.3.1 for macos/aarch64"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz does not report version 1.3.1 for macos/aarch64",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz does not report version 1.3.1 for macos/aarch64"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version",
+   "agent-desktop skills get desktop"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: v1.3.1 does not load its built-in desktop skill",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: v1.3.1 does not load its built-in desktop skill"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version",
+   "agent-desktop skills get desktop"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: v1.3.1 does not load its built-in desktop skill",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: v1.3.1 does not load its built-in desktop skill"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version",
+   "agent-desktop skills get desktop"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: v1.3.1 does not load its built-in desktop skill",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: v1.3.1 does not load its built-in desktop skill"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz does not report version 1.3.1 for macos/aarch64",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz does not report version 1.3.1 for macos/aarch64"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ..."
+  ]
+ }
+]

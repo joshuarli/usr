@@ -1,0 +1,875 @@
+[
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agent-desktop": "file 644 text:user's tool",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/bin/agent-desktop already exists outside dl management",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/bin/agent-desktop already exists outside dl management"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agent-desktop": "link $ROOT/home/.local/share/agent-desktop-native/current/bin/agent-desktop",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/bin/agent-desktop already exists outside dl management",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/bin/agent-desktop already exists outside dl management"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agent-desktop": "link $ROOT/elsewhere",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.0.0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/bin/agent-desktop already exists outside dl management",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/bin/agent-desktop already exists outside dl management"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "link $ROOT/elsewhere",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/state/dl/agent-desktop is not a regular install record",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/state/dl/agent-desktop is not a regular install record"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/state/dl/agent-desktop is not a regular install record",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/state/dl/agent-desktop is not a regular install record"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "file 644 text:x",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/share/agent-desktop-native already exists outside dl management",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/share/agent-desktop-native already exists outside dl management"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/share/agent-desktop-native already exists outside dl management",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/share/agent-desktop-native already exists outside dl management"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "link $ROOT",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.0.0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/share/agent-desktop-native already exists outside dl management",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/share/agent-desktop-native already exists outside dl management"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 755",
+   ".local/share/agent-desktop-native/current": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.0.0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/share/agent-desktop-native/current is not a managed link",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/share/agent-desktop-native/current is not a managed link"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 755",
+   ".local/share/agent-desktop-native/releases": "file 644 text:x",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.0.0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/share/agent-desktop-native/releases is not a directory",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/share/agent-desktop-native/releases is not a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 755",
+   ".local/share/agent-desktop-native/releases": "link $ROOT",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.0.0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/share/agent-desktop-native/releases is not a directory",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/share/agent-desktop-native/releases is not a directory"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 775",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.0.0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/share must be root/user-owned and not group/world-writable (except sticky directories)",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/share must be root/user-owned and not group/world-writable (except sticky directories)"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 755",
+   ".local/share/agent-desktop-native/releases": "dir 755",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.0.0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: $ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118 already exists but is not a complete current install; move it aside and rerun 'sh sync tools agent-desktop'",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: $ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118 already exists but is not a complete current install; move it aside and rerun 'sh sync tools agent-desktop'"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: desktop installation supports macOS 27+ arm64, not linux/x86_64",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: desktop installation supports macOS 27+ arm64, not linux/x86_64"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: macOS 27 or newer is required",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: macOS 27 or newer is required"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: macOS 27 or newer is required",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: macOS 27 or newer is required"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install agent-desktop skipped: macOS 27 or newer is required",
+     "name": "tool:agent-desktop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping agent-desktop: macOS 27 or newer is required"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [
+   "agent-desktop version",
+   "agent-desktop skills get desktop",
+   "agent-desktop skills get platform"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agent-desktop": "link $ROOT/home/.local/share/agent-desktop-native/current/bin/agent-desktop",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 700",
+   ".local/share/agent-desktop-native/current": "link $ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118",
+   ".local/share/agent-desktop-native/releases": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin/agent-desktop": "file 755 text:#!/bin/sh\nprintf 'agent-desktop %s\\n' \"$*\" >> \"$SYNC_TEST_LOG\"\ncase \"$*\" in\n'version') printf '%s\\n' '{\"ok\": true, \"data\": {\"version\": \"1.3.1\", \"target\": \"aarch64\", \"os\": \"macos\"}}';;\n'skills get desktop') printf '%s\\n' '{\"ok\": true, \"data\": {\"skill\": \"agent-desktop\", \"content\": \"---\\nname: agent-desktop\\n---\\n\"}}';;\n'skills get platform') printf '%s\\n' '{\"ok\": true, \"data\": {\"skill\": \"agent-desktop-macos\", \"content\": \"---\\nname: agent-desktop-macos\\n---\\n\"}}';;\n*) exit 2;;\nesac\n",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin/agent-desktop-macos-helper": "file 755 text:#!/bin/sh\n# packaged helper\nexit 0\n",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:agent-desktop",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
+   "✓ Installed agent-desktop v1.3.1 with macOS helper"
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version",
+   "agent-desktop skills get desktop",
+   "agent-desktop skills get platform"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agent-desktop": "link $ROOT/home/.local/share/agent-desktop-native/current/bin/agent-desktop",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 700",
+   ".local/share/agent-desktop-native/current": "link $ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118",
+   ".local/share/agent-desktop-native/releases": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin/agent-desktop": "file 755 text:#!/bin/sh\nprintf 'agent-desktop %s\\n' \"$*\" >> \"$SYNC_TEST_LOG\"\ncase \"$*\" in\n'version') printf '%s\\n' '{\"ok\": true, \"data\": {\"version\": \"1.3.1\", \"target\": \"aarch64\", \"os\": \"macos\"}}';;\n'skills get desktop') printf '%s\\n' '{\"ok\": true, \"data\": {\"skill\": \"agent-desktop\", \"content\": \"---\\nname: agent-desktop\\n---\\n\"}}';;\n'skills get platform') printf '%s\\n' '{\"ok\": true, \"data\": {\"skill\": \"agent-desktop-macos\", \"content\": \"---\\nname: agent-desktop-macos\\n---\\n\"}}';;\n*) exit 2;;\nesac\n",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin/agent-desktop-macos-helper": "file 755 text:#!/bin/sh\n# packaged helper\nexit 0\n",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:agent-desktop",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
+   "✓ Installed agent-desktop v1.3.1 with macOS helper"
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version",
+   "agent-desktop skills get desktop",
+   "agent-desktop skills get platform"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agent-desktop": "link $ROOT/home/.local/share/agent-desktop-native/current/bin/agent-desktop",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 700",
+   ".local/share/agent-desktop-native/current": "link $ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118",
+   ".local/share/agent-desktop-native/releases": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin/agent-desktop": "file 755 text:#!/bin/sh\nprintf 'agent-desktop %s\\n' \"$*\" >> \"$SYNC_TEST_LOG\"\ncase \"$*\" in\n'version') printf '%s\\n' '{\"ok\": true, \"data\": {\"version\": \"1.3.1\", \"target\": \"aarch64\", \"os\": \"macos\"}}';;\n'skills get desktop') printf '%s\\n' '{\"ok\": true, \"data\": {\"skill\": \"agent-desktop\", \"content\": \"---\\nname: agent-desktop\\n---\\n\"}}';;\n'skills get platform') printf '%s\\n' '{\"ok\": true, \"data\": {\"skill\": \"agent-desktop-macos\", \"content\": \"---\\nname: agent-desktop-macos\\n---\\n\"}}';;\n*) exit 2;;\nesac\n",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin/agent-desktop-macos-helper": "file 755 text:#!/bin/sh\n# packaged helper\nexit 0\n",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:agent-desktop",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
+   "✓ Installed agent-desktop v1.3.1 with macOS helper"
+  ]
+ },
+ {
+  "commands": [
+   "agent-desktop version",
+   "agent-desktop skills get desktop",
+   "agent-desktop skills get platform"
+  ],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/agent-desktop": "link $ROOT/home/.local/share/agent-desktop-native/current/bin/agent-desktop",
+   ".local/share": "dir 755",
+   ".local/share/agent-desktop-native": "dir 700",
+   ".local/share/agent-desktop-native/current": "link $ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118",
+   ".local/share/agent-desktop-native/releases": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin": "dir 700",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin/agent-desktop": "file 755 text:#!/bin/sh\nprintf 'agent-desktop %s\\n' \"$*\" >> \"$SYNC_TEST_LOG\"\ncase \"$*\" in\n'version') printf '%s\\n' '{\"ok\": true, \"data\": {\"version\": \"1.3.1\", \"target\": \"aarch64\", \"os\": \"macos\"}}';;\n'skills get desktop') printf '%s\\n' '{\"ok\": true, \"data\": {\"skill\": \"agent-desktop\", \"content\": \"---\\nname: agent-desktop\\n---\\n\"}}';;\n'skills get platform') printf '%s\\n' '{\"ok\": true, \"data\": {\"skill\": \"agent-desktop-macos\", \"content\": \"---\\nname: agent-desktop-macos\\n---\\n\"}}';;\n*) exit 2;;\nesac\n",
+   ".local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118/bin/agent-desktop-macos-helper": "file 755 text:#!/bin/sh\n# packaged helper\nexit 0\n",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:agent-desktop",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"
+  ],
+  "stdout": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
+   "✓ Installed agent-desktop v1.3.1 with macOS helper"
+  ]
+ }
+]
