@@ -47,6 +47,12 @@ class CloseoutTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         root = Path(temp.name).resolve()
         self.ignored_repository(root, '/.work/\n')
+        origin = root / '.work/origin.git'
+        self.git(root, 'init', '--bare', str(origin))
+        ref = self.git(root, 'symbolic-ref', 'HEAD').stdout.decode().strip()
+        self.git(origin, 'symbolic-ref', 'HEAD', ref)
+        self.git(root, 'remote', 'add', 'origin', str(origin))
+        self.git(root, 'push', 'origin', ref)
         lanes = [root / '.work/wt' / name for name in names]
         for name, lane in zip(names, lanes):
             self.git(root, 'worktree', 'add', '-b', name, str(lane))
@@ -95,6 +101,8 @@ class CloseoutTests(unittest.TestCase):
     def test_concurrent_allowances_survive(self):
         root, (first, second) = self.repository_with_lanes('first', 'second')
         closeout.begin(root, (first, second))
+        closeout.publish(root, first)
+        closeout.publish(root, second)
         ctx = multiprocessing.get_context('fork')
         first_loaded, second_loaded, release = ctx.Event(), ctx.Event(), ctx.Event()
         a = ctx.Process(target=allow, args=(root, first, first_loaded, release))
@@ -122,6 +130,8 @@ class CloseoutTests(unittest.TestCase):
         allow_unrelated = self.command(integration, 'allow', '--path', str(unrelated), '--reason', 'test')
         self.assertEqual(allow_unrelated.returncode, 1, allow_unrelated.stdout)
         self.assertIn('was not named', allow_unrelated.stderr)
+        closeout.publish(integration, retained)
+        closeout.publish(integration, finished)
         allow_retained = self.command(integration, 'allow', '--path', str(retained), '--reason', 'for review')
         self.assertEqual(allow_retained.returncode, 0, allow_retained.stderr)
         first = self.stop(integration)
@@ -156,6 +166,7 @@ class CloseoutTests(unittest.TestCase):
         self.assertEqual(len(report['remaining']), 1)
         self.assertIn(str(lane), report['remaining'][0])
         self.assertTrue(closeout.state_path(root).exists())
+        closeout.publish(root, lane)
         closeout.allow(root, lane, 'for review')
         clean = self.command(root, 'check', '--json')
         self.assertEqual(clean.returncode, 0, clean.stderr)
@@ -167,6 +178,7 @@ class CloseoutTests(unittest.TestCase):
     def test_retained_lane_must_stay_clean_at_pinned_branch_and_head(self):
         root, (lane,) = self.repository_with_lanes('lane')
         closeout.begin(root, (lane,))
+        closeout.publish(root, lane)
         closeout.allow(root, lane, 'for review')
         dirty = lane / 'draft'
         dirty.write_text('untracked')
@@ -178,6 +190,56 @@ class CloseoutTests(unittest.TestCase):
         self.git(lane, 'commit', '--allow-empty', '-m', 'moved HEAD')
         self.assertIn('HEAD or branch changed', self.stop(root)['reason'])
         self.assertTrue(closeout.state_path(root).exists())
+
+    def test_publish_requires_clean_owned_lane_and_refuses_overwrite(self):
+        root, (lane, unrelated) = self.repository_with_lanes('lane', 'unrelated')
+        closeout.begin(root, (lane,))
+        with self.assertRaisesRegex(closeout.CloseoutError, 'not published'):
+            closeout.allow(root, lane, 'for review')
+        with self.assertRaisesRegex(closeout.CloseoutError, 'was not named'):
+            closeout.publish(root, unrelated)
+        dirty = lane / 'draft'
+        dirty.write_text('not reviewed')
+        with self.assertRaisesRegex(closeout.CloseoutError, 'uncommitted or untracked'):
+            closeout.publish(root, lane)
+        dirty.unlink()
+        self.git(lane, 'commit', '--allow-empty', '-m', 'published checkpoint')
+        closeout.publish(root, lane)
+        expected = self.git(lane, 'rev-parse', 'HEAD').stdout.strip()
+        self.assertEqual(self.git(root, 'ls-remote', '--refs', 'origin', 'refs/heads/lane').stdout,
+                         expected + b'\trefs/heads/lane\n')
+        self.assertFalse(self.git(root, 'ls-remote', '--refs', 'origin', 'refs/heads/unrelated').stdout)
+        self.git(lane, 'reset', '--hard', 'HEAD^')
+        self.git(lane, 'commit', '--allow-empty', '-m', 'divergent checkpoint')
+        with self.assertRaisesRegex(closeout.CloseoutError, 'push failed'):
+            closeout.publish(root, lane)
+        with self.assertRaisesRegex(closeout.CloseoutError, 'not published'):
+            closeout.allow(root, lane, 'for review')
+
+    def test_closeout_refuses_unpublished_retirement(self):
+        root, (lane,) = self.repository_with_lanes('lane')
+        closeout.begin(root, (lane,))
+        self.git(root, 'worktree', 'remove', str(lane))
+        self.assertIn('retired without verified publication', self.stop(root)['reason'])
+
+    def test_publish_rejects_multiple_or_different_push_destinations(self):
+        root, (lane,) = self.repository_with_lanes('lane')
+        closeout.begin(root, (lane,))
+        self.git(root, 'remote', 'set-url', '--push', 'origin', str(root / '.work/other.git'))
+        with self.assertRaisesRegex(closeout.CloseoutError, 'identical fetch and push'):
+            closeout.publish(root, lane)
+
+    def test_publish_rejects_detached_and_remote_default(self):
+        root, (lane,) = self.repository_with_lanes('lane')
+        closeout.begin(root, (lane,))
+        self.git(lane, 'switch', '--detach')
+        with self.assertRaisesRegex(closeout.CloseoutError, 'no publishable named branch'):
+            closeout.publish(root, lane)
+        self.git(lane, 'switch', 'lane')
+        self.git(root, 'push', 'origin', 'refs/heads/lane')
+        self.git(root / '.work/origin.git', 'symbolic-ref', 'HEAD', 'refs/heads/lane')
+        with self.assertRaisesRegex(closeout.CloseoutError, 'default origin branch'):
+            closeout.publish(root, lane)
 
     def test_unregistered_path_holding_data_is_unresolved(self):
         root, (lane,) = self.repository_with_lanes('lane')

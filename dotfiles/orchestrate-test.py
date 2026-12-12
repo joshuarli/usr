@@ -633,7 +633,7 @@ class OrchestrateTests(unittest.TestCase):
                 self.assertNotIn("scope-check", guard, path)
                 self.assertIn("ACCEPTANCE: not met", guard, path)
         scope = self.block("native-scope")
-        self.assertIn("may push that branch after the acceptance proof passes", scope)
+        self.assertIn("must push the reviewed lane branch before terminal handoff", scope)
         self.assertIn("never amend pre-existing commits", scope)
         self.assertIn("force-push", scope)
         if BRIDGE_ENABLED:

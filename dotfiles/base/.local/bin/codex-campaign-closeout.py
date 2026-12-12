@@ -4,6 +4,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -175,6 +176,16 @@ def load_state(root):
             or not entry["reason"].strip()
         ):
             raise CloseoutError(f"{path} has an invalid allowed worktree entry")
+    published = state.setdefault("published", {})
+    if not isinstance(published, dict):
+        raise CloseoutError(f"{path} has invalid publication receipts")
+    for lane, entry in published.items():
+        if (lane not in lanes or not isinstance(entry, dict)
+                or not isinstance(entry.get("head"), str)
+                or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", entry["head"])
+                or not isinstance(entry.get("branch"), str)
+                or not entry["branch"].startswith("refs/heads/")):
+            raise CloseoutError(f"{path} has an invalid publication receipt")
     return state
 
 
@@ -294,10 +305,70 @@ def begin_locked(root, paths):
         "integration_root": os.fspath(root),
         "lanes": lanes,
         "allowed": {},
+        "published": {},
     }
     save_state(root, state, create=True)
     scope = f"tracking {len(lanes)} lane(s)" if lanes else "no lanes tracked"
     print(f"Campaign closeout is active in {root} ({scope})")
+
+
+def origin_output(root, operation, *args):
+    try:
+        result = subprocess.run(
+            ["git", "-C", os.fspath(root), *args],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}, timeout=40, check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise CloseoutError(f"origin {operation} timed out; keep the lane") from error
+    if result.returncode != 0:
+        raise CloseoutError(f"origin {operation} failed (exit {result.returncode}); keep the lane")
+    return result.stdout
+
+
+def publication_receipt(worktree):
+    return {"branch": worktree["branch"], "head": worktree["head"]}
+
+
+def publish(root, path):
+    with state_lock(root):
+        state = load_state(root)
+        lane = canonical(path)
+        if lane not in state["lanes"]:
+            raise CloseoutError(f"{path} was not named when campaign closeout began")
+        worktrees = listed_worktrees(root)
+        worktree = next((t for t in worktrees if canonical(t["path"]) == lane), None)
+        if worktree is None or not retained_worktree_is_under_work_directory(worktrees[0]["path"], lane):
+            raise CloseoutError(f"{path} must be an owned, registered worktree under .work")
+        receipt = publication_receipt(worktree)
+        branch, head = receipt["branch"], receipt["head"]
+        if not branch or not branch.startswith("refs/heads/") or not re.fullmatch(
+            r"[0-9a-f]{40}|[0-9a-f]{64}", head
+        ):
+            raise CloseoutError(f"{path} has no publishable named branch and commit")
+        if git_output(worktree["path"], "status", "--porcelain", "--untracked-files=all"):
+            raise CloseoutError(f"{path} has uncommitted or untracked files; review and commit scoped work first")
+        fetch = origin_output(root, "fetch URL lookup", "remote", "get-url", "--all", "origin").splitlines()
+        push = origin_output(root, "push URL lookup", "remote", "get-url", "--push", "--all", "origin").splitlines()
+        if len(push) != 1 or fetch != push:
+            raise CloseoutError("origin must have one identical fetch and push destination")
+        remote = origin_output(root, "HEAD lookup", "ls-remote", "--symref", "origin", "HEAD")
+        default_refs = [line.split(b"\t", 1)[0][5:] for line in remote.splitlines()
+                        if line.startswith(b"ref: ") and line.endswith(b"\tHEAD")]
+        if len(default_refs) != 1 or os.fsencode(branch) in default_refs:
+            raise CloseoutError("refusing to publish to an unknown or default origin branch")
+        origin_output(root, "push", "-c", "remote.origin.mirror=false", "push",
+                      "--no-follow-tags", "--recurse-submodules=no", "origin", f"{head}:{branch}")
+        observed = origin_output(root, "verification", "ls-remote", "--refs", "origin", branch)
+        if observed.splitlines() != [os.fsencode(f"{head}\t{branch}")]:
+            raise CloseoutError("origin did not report the exact published commit; keep the lane")
+        current = next((t for t in listed_worktrees(root) if canonical(t["path"]) == lane), None)
+        if (current is None or publication_receipt(current) != receipt
+                or git_output(worktree["path"], "status", "--porcelain", "--untracked-files=all")):
+            raise CloseoutError("lane changed during publication; stop it and publish its final clean commit")
+        state["published"][lane] = receipt
+        save_state(root, state)
+        print(f"Published origin {branch} {head}")
 
 
 def allow(root, path, reason):
@@ -321,6 +392,8 @@ def allow_locked(root, path, reason):
         raise CloseoutError(f"{path} must be under {main}/.work")
     if git_output(matching["path"], "status", "--porcelain", "--untracked-files=all"):
         raise CloseoutError(f"{path} has uncommitted or untracked files")
+    if state["published"].get(candidate) != publication_receipt(matching):
+        raise CloseoutError(f"{path} is not published at its current HEAD; run publish first")
     state["allowed"][candidate] = {
         "branch": matching["branch"],
         "head": matching["head"],
@@ -413,10 +486,21 @@ def remaining_lanes(root, state):
     remaining = []
     for lane in lanes:
         worktree = worktrees.get(lane)
+        published = state["published"].get(lane)
         if worktree is None:
             try:
                 Path(lane).lstat()
             except FileNotFoundError:
+                if published is None:
+                    remaining.append(f"{lane!r} (retired without verified publication)")
+                else:
+                    branch = os.fsencode(published["branch"])
+                    local = git_output(root, "for-each-ref", "--format=%(refname) %(objectname)",
+                                       published["branch"])
+                    expected = branch + b" " + os.fsencode(published["head"])
+                    if any(line.startswith(branch + b" ") and line != expected
+                           for line in local.splitlines()):
+                        remaining.append(f"{lane!r} (branch changed after publication)")
                 continue
             remaining.append(f"{lane!r} (path still exists without a Git registration)")
             continue
@@ -427,6 +511,8 @@ def remaining_lanes(root, state):
             remaining.append(f"{lane!r} (retained HEAD or branch changed)")
         elif git_output(worktree["path"], "status", "--porcelain", "--untracked-files=all"):
             remaining.append(f"{lane!r} (retained checkout has uncommitted or untracked files)")
+        elif published != publication_receipt(worktree):
+            remaining.append(f"{lane!r} (retained commit is not published)")
     return remaining
 
 
@@ -464,7 +550,7 @@ def run_hook_locked(root, already_continued, input_error):
         paths = "\n".join(f"- {path}" for path in remaining)
         reason = (
             "Review the recorded campaign lanes below. Confirm ownership and that a lane has stopped "
-            "before retiring it under the worktree lifecycle. If a clean lane must stay, name it in "
+            "before running codex-campaign-closeout.py publish --path <path> and retiring it. If a clean lane must stay, name it in "
             "the campaign handoff and run codex-campaign-closeout.py allow --path <path> --reason <reason>. "
             f"Unaccounted campaign lanes:\n{paths}"
         )
@@ -478,6 +564,8 @@ def arguments():
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     begin_parser = commands.add_parser("begin", help="start closeout tracking", description="Start closeout tracking for the named campaign lanes in the current repository.", epilog="See codex-campaign-closeout.py -h for all commands.")
     begin_parser.add_argument("--path", action="append", default=[], help="registered campaign lane to track, repeat for each lane")
+    publication = commands.add_parser("publish", help="push and verify an owned lane", description="Push only the clean named lane branch to origin without force and verify the remote commit.")
+    publication.add_argument("--path", required=True, help="registered campaign lane to publish")
     allowance = commands.add_parser("allow", help="record a retained worktree", description="Allow a registered campaign lane under the primary checkout's .work to remain after closeout.", epilog="See codex-campaign-closeout.py -h for all commands.")
     allowance.add_argument("--path", required=True, help="path to the retained worktree (required)")
     allowance.add_argument("--reason", required=True, help="reason for retaining the worktree (required)")
@@ -486,13 +574,13 @@ def arguments():
     check_parser.add_argument("--json", action="store_true", help="print one JSON result")
     hook_parser = commands.add_parser("hook", help="check closeout at agent stop", description="Check closeout state as a stop hook, reading hook input from stdin.", epilog="See codex-campaign-closeout.py -h for all commands.")
     sections = []
-    for child in (begin_parser, allowance, cancel_parser, check_parser, hook_parser):
+    for child in (begin_parser, publication, allowance, cancel_parser, check_parser, hook_parser):
         formatter = child._get_formatter()
         formatter.add_usage(child.usage, child._actions, child._mutually_exclusive_groups)
         formatter.add_text(child.description)
         formatter.add_arguments([action for action in child._actions if action.dest != "help"])
         sections.append(formatter.format_help().strip())
-    parser.epilog = "\n\n".join(sections) + "\n\nExamples:\n  codex-campaign-closeout.py begin --path .work/wt/first --path .work/wt/second\n  codex-campaign-closeout.py allow --path .work/wt/first --reason 'retained for review'\n  codex-campaign-closeout.py check --json\n  codex-campaign-closeout.py cancel\n  codex-campaign-closeout.py hook\n" + "\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
+    parser.epilog = "\n\n".join(sections) + "\n\nExamples:\n  codex-campaign-closeout.py begin --path .work/wt/first --path .work/wt/second\n  codex-campaign-closeout.py publish --path .work/wt/first\n  codex-campaign-closeout.py allow --path .work/wt/first --reason 'retained for review'\n  codex-campaign-closeout.py check --json\n  codex-campaign-closeout.py cancel\n  codex-campaign-closeout.py hook\n" + "\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
     if len(sys.argv) == 1:
         parser.print_help()
         raise SystemExit(0)
@@ -508,6 +596,8 @@ def main():
         root = repository_root(Path.cwd())
         if options.command == "begin":
             begin(root, options.path)
+        elif options.command == "publish":
+            publish(root, options.path)
         elif options.command == "allow":
             allow(root, options.path, options.reason)
         elif options.command == "check":
