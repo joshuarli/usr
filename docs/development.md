@@ -62,7 +62,7 @@ The `python-allowlist` check (`tools/python-allowlist/check.xsh`, run through th
 | git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `python3 -I dotfiles/worktree-prepare-test.py`, `python3 -I dotfiles/disk-pressure-test.py`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-campaign-closeout-test.py` |
 | the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
 | a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
-| zsh shim | `(cd dotfiles && sh zsh-shim-test.sh)` |
+| zsh shim | `(cd dotfiles && sh zshenv-test.sh)` and `(cd dotfiles && sh zsh-shim-test.sh)` |
 | a hook or `mdtool` | `python3 -I tools/mdtool/src/mdtool.py selftest`, `sh tools/mdtool/tests/mdtool-test.sh`, and `sh FILE` for each changed match |
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |
 | `gpu-gate-ready` | `sh dotfiles/gpu-gate-ready-test.sh` and `dash dotfiles/gpu-gate-ready-test.sh` |

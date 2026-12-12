@@ -213,6 +213,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             "node dotfiles/pi-disk-pressure-test.mjs",
             'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-campaign-closeout-test.py',
             "(cd dotfiles && sh zsh-shim-test.sh)",
+            "(cd dotfiles && sh zshenv-test.sh)",
             "python3 -I dotfiles/harness-lean-test.py",
             "sh tools/mdtool/tests/mdtool-test.sh",
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py',

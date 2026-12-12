@@ -304,6 +304,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("disk-pressure", (HOOKS,), py("dotfiles/disk-pressure-test.py"), ("dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/disk-pressure-test.py", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "docs/agent-disk-pressure.md")),
     Check("pi-disk-pressure", (HOOKS,), ("node", "dotfiles/pi-disk-pressure-test.mjs"), ("dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/pi-disk-pressure-test.mjs"), needs=("node",)),
     Check("campaign-closeout", (HOOKS,), py("dotfiles/codex-campaign-closeout-test.py"), ("dotfiles/base/.local/bin/codex-campaign-closeout.py", "dotfiles/codex-campaign-closeout-test.py"), tmpdir=True),
+    Check("zshenv", (ZSH,), ("sh", "zshenv-test.sh"), ("dotfiles/base/.zshenv", "dotfiles/base/.zprofile", "dotfiles/base/.config/sh/config.sh", "dotfiles/zshenv-test.sh"), cwd="dotfiles"),
     Check("zsh-shim", (ZSH,), ("sh", "zsh-shim-test.sh"), ("dotfiles/darwin/.local/bin/zsh", "dotfiles/base/.local/bin/bash", "dotfiles/base/.config/sh/config.sh", "dotfiles/zsh-shim-test.sh"), cwd="dotfiles"),
     Check("mdtool-selftest", (MDTOOL,), py("tools/mdtool/src/mdtool.py", "selftest"), ("tools/mdtool/", "dotfiles/base/.local/bin/mdtool")),
     Check("mdtool-suite", (MDTOOL,), ("sh", "tools/mdtool/tests/mdtool-test.sh"), ("tools/mdtool/src/", "tools/mdtool/tests/mdtool-test.sh", "dotfiles/base/.local/bin/mdtool")),
@@ -370,7 +371,7 @@ SUITE: tuple[str, ...] = (
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
     "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
     "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
-    "zsh-shim", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "docs-refresh-audit", "wol",
+    "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "docs-refresh-audit", "wol",
 )
 
 BY_ID = {check.id: check for check in REGISTRY}
