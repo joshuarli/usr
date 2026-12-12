@@ -14,6 +14,8 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 
 The `python-allowlist` check (`tools/python-allowlist/check.xsh`, run through the pinned XSH runtime by `sh tools/python-allowlist/check.sh`) fails when a tracked or untracked, non-ignored `*.py` file is missing from `tools/python-allowlist/allowlist.txt`, and when an allowlisted path no longer exists. Python is deprecated here: write new automation in XSH, and remove a path from the allowlist in the commit that deletes or ports it.
 
+The `xsh-fs-lint` check (`tools/xsh-fs-lint/check.xsh`, run by `sh tools/xsh-fs-lint/check.sh`) counts bare file predicates (`.is_dir(`, `.is_file(`, `.exists(`) and `.chmod(` calls in each `tools/sync/*.xsh` file except the `test_*_driver.xsh` drivers, and compares them with `tools/xsh-fs-lint/baseline.txt`, one `RULE PATH COUNT` line per rule and file. XSH's `Path.is_dir` does not follow a final symlink where Python's does (`a4da6251`), and a plain directory `chmod` clears an inherited set-group-ID bit (`884fc40e`, `e616736f`, `3454a818`), so predicates belong in `sync_locked.xsh` (`followed_dir`, `followed_file`, `lexists`) and directory modes in `sync_ownership.xsh` (`set_directory_mode`, `make_private`); those two modules are exempt for their rule. Every other file is ratcheted: the check fails when a count rises, when a count falls without the baseline following (the message gives the line to write), when a baselined file no longer exists, and when a baseline line names an exempt module or driver. The `chmod` rule cannot tell a directory from a file, so a file `chmod` such as an executable's `493` is baselined too; raise a count only for a call that cannot go through those helpers.
+
 <!-- checks:begin -->
 | Changed | Run |
 | --- | --- |
@@ -62,6 +64,7 @@ The `python-allowlist` check (`tools/python-allowlist/check.xsh`, run through th
 | git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `python3 -I dotfiles/worktree-prepare-test.py`, `python3 -I dotfiles/disk-pressure-test.py`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-campaign-closeout-test.py` |
 | the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
 | a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
+| an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`) | `sh tools/xsh-fs-lint/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh` |
 | zsh shim | `(cd dotfiles && sh zshenv-test.sh)` and `(cd dotfiles && sh zsh-shim-test.sh)` |
 | a hook or `mdtool` | `python3 -I tools/mdtool/src/mdtool.py selftest`, `sh tools/mdtool/tests/mdtool-test.sh`, and `sh FILE` for each changed match |
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |

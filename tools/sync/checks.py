@@ -98,6 +98,7 @@ INSTRUCTIONS = Area("instruction profiles and their harness adapters")
 HOOKS = Area("git hooks and worktree helpers")
 PUSH_GUARD = Area("the repository pre-push hook (`.githooks`)")
 PY_ALLOWLIST = Area("a Python file or the Python allowlist (`tools/python-allowlist`)")
+XSH_FS_LINT = Area("an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`)")
 ZSH = Area("zsh shim")
 MDTOOL = Area("a hook or `mdtool`")
 PERF_GATE = Area("`perf-gate-ready`")
@@ -298,6 +299,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("pre-push-checks", (PUSH_GUARD,), ("sh", ".githooks/pre-push-test.sh"), (".githooks/",), tmpdir=True),
     Check("python-allowlist", (PY_ALLOWLIST,), ("sh", "tools/python-allowlist/check.sh"), ("*.py", "tools/python-allowlist/"), lint=True),
     Check("python-allowlist-test", (PY_ALLOWLIST,), ("sh", "tools/python-allowlist/check-test.sh"), ("tools/python-allowlist/",), tmpdir=True),
+    Check("xsh-fs-lint", (XSH_FS_LINT,), ("sh", "tools/xsh-fs-lint/check.sh"), ("tools/sync/*.xsh", "tools/xsh-fs-lint/"), lint=True),
+    Check("xsh-fs-lint-test", (XSH_FS_LINT,), ("sh", "tools/xsh-fs-lint/check-test.sh"), ("tools/xsh-fs-lint/",), tmpdir=True),
     Check("worktree-remove", (HOOKS,), ("sh", "worktree-remove-test.sh"), ("dotfiles/base/.local/bin/worktree-remove", "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-remove-test.sh"), cwd="dotfiles"),
     Check("worktree-retire", (HOOKS,), py("dotfiles/worktree-retire-test.py"), ("dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-retire-test.py")),
     Check("worktree-prepare", (HOOKS,), py("dotfiles/worktree-prepare-test.py"), ("dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-prepare", "dotfiles/worktree-prepare-test.py", "docs/worktree-cow.md", "docs/sync.md")),
@@ -369,7 +372,7 @@ SUITE: tuple[str, ...] = (
     "uninstall", "kache", "installer", "ffmpeg-runtime", "sync-integration", "doctor",
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
     "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
-    "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
+    "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint", "xsh-fs-lint-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
     "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "docs-refresh-audit", "wol",
 )
 

@@ -379,7 +379,7 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 4. A fixture recorder.
 5. Retire the Python oracles per test module, in parallel lanes.
 6. Delete the Python executor, `dotfiles/doctor`, `mail_mcp.py` and `opencode-worker.py`.
-7. A file-system lint ratchet over `tools/sync/*.xsh`: one file-predicate module, directory `chmod` only through `sync_ownership.xsh`, and per-file counts may not rise.
+7. A file-system lint ratchet over `tools/sync/*.xsh` (landed as `tools/xsh-fs-lint`): bare file predicates only in `sync_locked.xsh`, `chmod` only in `sync_ownership.xsh`, and per-file baseline counts that may not rise. Routing the baselined calls through those modules is open work; each routed call lowers a count.
 8. XSH-only bench rows.
 
 The `.py` allowlist ratchet already landed (`tools/python-allowlist`).
