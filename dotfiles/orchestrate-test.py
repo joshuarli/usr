@@ -217,10 +217,10 @@ class OrchestrateTests(unittest.TestCase):
     def test_generated_policy_blocks_exist_exactly_once(self):
         html_expectations = {
             "dotfiles/base/.agents/skills/orchestrate/SKILL.md": {
-                "devin-entry", "routing-intro", "go-boundary", "expert-guidance", "devin-review", "nesting",
+                "devin-entry", "routing-intro", "go-boundary", "expert-guidance", "coordinator-lanes", "devin-review", "nesting",
                 "pin-check", "native-scope", "bridge",
             },
-            "dotfiles/base/.agents/skills/orchestrate/references/pins.md": {"native-parents"},
+            "dotfiles/base/.agents/skills/orchestrate/references/pins.md": {"native-parents", "coordinator-lanes"},
             "dotfiles/base/.agents/instructions/AGENTS.md": {"delegation", "routing-advice", "shared-rules"},
             "dotfiles/base/.agents/instructions/lean.md": {"delegation", "shared-rules"},
             "tools/pi-subagent-bridge/README.md": {"routing-summary", "pi-nesting"},
@@ -655,6 +655,28 @@ class OrchestrateTests(unittest.TestCase):
         self.assertIn("make policy-release", self.text)
         self.assertIn("make policy-claims", self.text)
         self.assertIn("Before editing model policy", self.text)
+
+    def test_coordinator_headless_lanes_routing(self):
+        skill_block = self.skill_blocks["coordinator-lanes"]
+        pins_block = self.pins_blocks["coordinator-lanes"]
+        if not HARNESSES["antigravity"]:
+            self.assertEqual(skill_block.strip(), "")
+            self.assertEqual(pins_block.strip(), "")
+            return
+        for block in (skill_block, pins_block):
+            self.assertIn("`gemini-4-neon-medium`", block)
+            self.assertIn("Neon XHigh", block)
+            self.assertIn("`god`", block)
+            self.assertIn("docs/antigravity-native.md", block)
+        self.assertIn("not a change to any harness's native subagent pins", skill_block)
+        self.assertIn("agy -p", pins_block)
+        self.assertIn("--dangerously-skip-permissions", pins_block)
+        self.assertIn("requested <model>", pins_block)
+        if HARNESSES["codex"]:
+            self.assertIn("flagged for possible cybersecurity risk", skill_block)
+            self.assertIn("codex exec", pins_block)
+            self.assertIn("turn.failed", pins_block)
+            self.assertIn("independent reviewer", skill_block)
 
 if __name__ == "__main__":
     unittest.main()
