@@ -329,6 +329,23 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual([Change("a.txt")], checks.changed(self.root, (lane, main)))
         self.assertEqual({"a.txt", "m.txt"}, {c.path for c in checks.changed(self.root, (lane,))})
 
+    def test_changed_reuses_a_pass_on_the_same_tree_and_reruns_failures(self):
+        log = Path(tempfile.mkdtemp(dir=WORK, prefix="checks-log-")) / "log"
+        self.addCleanup(shutil.rmtree, log.parent)
+        area = Area("fake")
+        registry = (Check("ok", (area,), ("sh", "-c", f"echo ok >> {log}"), ("a.txt",)),
+                    Check("bad", (area,), ("sh", "-c", f"echo bad >> {log}; exit 1"), ("a.txt",)))
+        (self.root / "a.txt").write_text("two\n")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(1, checks.run_changed(self.root, (), False, registry))
+            self.assertEqual(1, checks.run_changed(self.root, (), False, registry))
+        self.assertEqual(["ok", "bad", "bad"], log.read_text().split())
+        self.assertIn("ok: exit 0 (passed on this tree before)", out.getvalue())
+        (self.root / "a.txt").write_text("three\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            checks.run_changed(self.root, (), False, registry)
+        self.assertEqual(["ok", "bad", "bad", "ok", "bad"], log.read_text().split())
+
     def test_cancelled_staged_change_is_planned_and_reported(self):
         path = self.root / "sample.py"
         path.write_text("original\n")
