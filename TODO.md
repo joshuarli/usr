@@ -496,15 +496,6 @@ Next: 188
 - **Fix with:** none
 - **Effort:** M
 
-### USR-186 · P3 · sync plan and doctor show codex and opencode as installed, not their version
-
-- **Area:** Sync · harness tools
-- **Where:** the codex and opencode plan and doctor probes (tools/sync/sync_harness_tools.xsh and the doctor checks that read it)
-- **Problem:** Since 2026-12-12 `sync tools` resolves the latest GitHub release of codex and opencode, verifies the asset against GitHub's SHA-256, replaces an older recognized install (recorded or not), and writes the installed version to the tool receipt. `sync plan` and the doctor still report both tools as `installed` without that version or whether a newer release exists, so a stale install is visible only by running `sync tools`.
-- **Recommendation:** Read the receipt's version in the plan and doctor probes and report it; have plan say when the latest release is newer. Acceptance: a fixture test in which plan reports the recorded version and an available update, and doctor reports the recorded version.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills

@@ -223,6 +223,24 @@ class XshDoctorTests(XshHomeFixture):
         self.environment(DL_OWNED_FILE=str(self.write("custom-owned", f"F\t{self.root}/home/custom-absent\n")))
         self.assertIn("custom-absent", self.compare().stdout)
 
+    def test_doctor_reports_recorded_harness_versions_without_a_release_lookup(self):
+        self.environment(DL_PROFILE="desktop")
+        self.stub("codex", "opencode")
+        for tool, target in (("codex", "aarch64-apple-darwin"), ("opencode", "darwin-arm64")):
+            self.write(f"home/.local/state/dl/{tool}", f"{tool}-9.1.0-{target}\n")
+        release = self.root / "tools/sync/sync_release.xsh"
+        source = release.read_text()
+        lookup = "export proc fetch_text(url: Str) -> Str {"
+        seen = self.root / "release-lookup"
+        self.assertIn(lookup, source)
+        release.write_text(source.replace(lookup, lookup + f"\n  let _ = Path({json.dumps(str(seen))}).write(url)", 1))
+        result = self.xsh_doctor("--json")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        tasks = {task["name"]: task["detail"] for task in json.loads(result.stdout)["tasks"]}
+        for tool in ("codex", "opencode"):
+            self.assertEqual(tasks[f"tool:{tool}"], "installed 9.1.0")
+        self.assertFalse(seen.exists(), seen.read_text() if seen.exists() else "")
+
     def test_default_tool_launchers_missing_partial_and_complete(self):
         names = self.launchers()
         self.assertTrue(names)

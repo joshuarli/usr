@@ -135,7 +135,8 @@ pure trailing_tabs(text: Str) -> Str {
 
 proc links_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] {
   var next = say(log, "links:")
-  let plan = sync_command(ctx, ["plan"], {TARGET: ctx.target.display(), TMPDIR: scratch.display()}, scratch, "plan", true)?
+  let plan = sync_command(ctx, ["plan"], {TARGET: ctx.target.display(), TMPDIR: scratch.display(), SYNC_XSH_DOCTOR_LINK_PLAN: "1"},
+                          scratch, "plan", true)?
   let lines = plan.out.lines()
   let missing = [line for line in lines if line.starts_with("LINK:")].len()
   let conflicts = [line for line in lines if line.starts_with("CONFLICT:")].len()
