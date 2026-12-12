@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 186
+Next: 187
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -151,6 +151,15 @@ Next: 186
 - **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.py (live, locked tools only)
 - **Problem:** The XS-5 journey runs `list`, `layers`, `launchers`, `plan`, `doctor`, `links` and `tools` for `XSH_QUALIFY_TOOLS` (default rg fd jaq ctrs) against the live network. `apply`, `bridge`, `uninstall`, `hosts` and the rest of each platform's default tools (the npm tools, harness CLIs, Pi, archive bundles, macOS apps) run under the XSH executor only in offline differentials against fixture releases. No XSH run has installed them from their real releases, and no XSH `apply` has run real Homebrew or Alpine host setup. Since the 2026-12-12 flip, every host's `sh sync` runs exactly that path.
 - **Recommendation:** Run `sh sync apply` (and `bridge`, then `uninstall`) on a disposable host per platform with the pinned runtime, compare the home and ownership record with the Python oracle (`sh bootstrap/buildlib-run -- -P -s tools/sync/main.py`) at the same revision while that oracle exists, and either extend xsh-qualify with such a phase or record the runs as dated evidence. Acceptance: a recorded XSH `apply` of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl that matches the oracle's home, followed by a clean XSH `uninstall`.
+- **Fix with:** none
+- **Effort:** M
+
+### USR-186 · P2 · sync never updates codex or opencode; their pins are stale and a self-updated install is left alone
+
+- **Area:** Sync · harness tools
+- **Where:** tools/sync/sync_harness_tools.xsh:13-14 (CODEX_VERSION 0.169.0, OPENCODE_VERSION 2.3.0), install_codex and install_opencode "is installed" early returns; tools/sync/installer.py (oracle, until deleted)
+- **Problem:** codex and opencode are pinned to a version and SHA-256 in the executor, and nothing bumps the pins: on 2026-12-12 the pins were codex 0.169.0 and opencode 2.3.0 while this host ran codex 0.177.3 and opencode 2.4.4 from manual updates. An install sync did not record is reported as installed and never touched, so after one manual update sync stops managing the tool. Claude installs latest once and then self-updates (autoUpdatesChannel latest); devin reads its current manifest.
+- **Recommendation:** Track the latest upstream release for codex and opencode on each tools run, as devin does: resolve the latest GitHub release, verify the asset against the digest GitHub reports for it, and replace an older install whether or not sync recorded it; keep the record so plan and doctor report the version. Keep a pin only as an explicit override. Acceptance: a fixture test where a newer upstream release replaces an older sync-installed and an older unrecorded install, a corrupted asset is refused, and an up-to-date install makes no download.
 - **Fix with:** none
 - **Effort:** M
 
