@@ -324,7 +324,7 @@ Freeze workload and thresholds at CM-0; no post-hoc exclusion of failed tasks. A
 - **No fallback:** a command XSH cannot run exits 2 before anything changes; it never falls back to Python.
 - **Compatibility:** XSH keeps reading Python-era state (records, proofs, `.dl-owned-*` temporaries, hard-link-published links, link journals); tests pin it as recorded input.
 - **Out of scope:** the developer runners (`check`, `check docs`, `check-parallel`) on `bootstrap/buildlib-run`; `buildlib-run` and `python.lock`; bridge workers, `harnesses.py`, `pi_release.py`, `pi_offline.py`, `ctrs_release.py`, `report.py`; other allowlisted Python tools; the standalone Buildlib archive.
-- **Performance acceptance:** the usr executor shootout (`tools/bench/bench.py --xsh`) is XSH's performance workload. Measure it only after correctness, on a quiet host, in the cold, warm and edited prepared-cache states, with exact runtime and source identities.
+- **Performance acceptance:** the usr sync rows (`make bench`, `tools/bench/bench.py`) are XSH's performance workload. Measure it only after correctness, on a quiet host, in the cold, warm and edited prepared-cache states, with exact runtime and source identities.
 
 ### State
 
@@ -380,7 +380,7 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 5. Retire the Python oracles per test module, in parallel lanes.
 6. Delete the Python executor, `dotfiles/doctor`, `mail_mcp.py` and `opencode-worker.py`.
 7. A file-system lint ratchet over `tools/sync/*.xsh`: one file-predicate module, directory `chmod` only through `sync_ownership.xsh`, and per-file counts may not rise.
-8. XSH-only bench rows.
+8. XSH-only bench rows (landed): `tools/bench/bench.py` times only XSH sync rows, resolving the runtime from the locks.
 
 The `.py` allowlist ratchet already landed (`tools/python-allowlist`).
 
