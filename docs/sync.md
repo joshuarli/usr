@@ -1,6 +1,6 @@
 # Home-directory sync
 
-`sh sync` selects `dotfiles/base` and the matching OS layer, discovers both with `tools/sync/links.py`, and reconciles the combined desired symlinks under `$HOME`. Each relative destination has one owner; duplicate and overlapping claims are rejected before any mutation.
+`sh sync` selects `dotfiles/base` and the matching OS layer, discovers both with `tools/sync/sync_links.xsh`, and reconciles the combined desired symlinks under `$HOME`. Each relative destination has one owner; duplicate and overlapping claims are rejected before any mutation.
 
 Run `sh sync plan` to preview the dependency graph, link repairs, and local installation state. Resolve each `CONFLICT` before syncing. `sh sync links` applies only the layer links, without tool installs or host setup, and `sh sync tools ish` installs or updates the named tool only. `sh sync` orders links, host prerequisites, tools, and Claude/Pi MCP registration by explicit dependencies. A failed task blocks downstream tasks without undoing independent completed work. `TARGET` changes the symlink destination; `apply`, `tools`, `bridge`, and `uninstall` refuse a target different from `HOME`.
 
@@ -123,7 +123,7 @@ run dependency or build setup; callers do that after the path is returned.
 
 Sync prunes a recorded link whose old layer source is gone, including a link that mirrored a layer symlink to a home path the layers still provide; `sh sync plan` lists these as `PRUNE`. Foreign links, still-present source links, and unrecorded links are preserved, except two legacy adapters with exact old targets: `~/.claude/AGENTS.md -> ../.codex/AGENTS.md`, which made Claude load the shared contract twice, is pruned, and `~/.claude/CLAUDE.md -> ../.codex/AGENTS.md` is retargeted to the declared bootstrap. To retire a managed link, remove its tracked declaration and run `sh sync links`. Test with an isolated `TARGET` scratch home; the old standalone `sym` command has been retired.
 
-`~/.claude/skills -> ../.agents/skills` is declared in `tools/sync/links.py` instead of as a layer file, because Claude Code would otherwise discover the tracked link while working inside this repository and list every skill twice. A layer file at that path is an error.
+`~/.claude/skills -> ../.agents/skills` is declared in `tools/sync/sync_links.xsh` instead of as a layer file, because Claude Code would otherwise discover the tracked link while working inside this repository and list every skill twice. A layer file at that path is an error.
 
 ## agent-desktop
 

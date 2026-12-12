@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
-"""Pi installation and profile tests; none may invoke npm or contact a registry."""
+"""Check Pi profile configuration against the generated policy and runtime pin."""
 import ast
 import json
-import os
 from pathlib import Path
 import re
-import subprocess
-import sys
-import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools/pi"))
-from release_cache import seed  # noqa: E402
 PROFILE = ROOT / "dotfiles/base/.pi/agent"
 POLICY = json.loads((ROOT / "tools/policy/policy.generated.json").read_text())
 NATIVE_PI = POLICY["nativePi"]
@@ -24,11 +18,11 @@ def parse_blocks(text: str) -> dict[str, str]:
     matches = list(marker.finditer(text))
     if len(candidates) != len(matches):
         raise ValueError("malformed generated policy marker")
-    blocks = {}
+    blocks: dict[str, str] = {}
     active = None
     start = None
     for match in matches:
-        kind, name = match.groups()
+        kind, name = match.group(1, 2)
         if kind == "begin":
             if active is not None or name in blocks:
                 raise ValueError("duplicate or nested generated policy block: " + name)
@@ -45,15 +39,15 @@ def parse_blocks(text: str) -> dict[str, str]:
 
 
 def yaml_fields(block: str) -> dict[str, str | list[str]]:
-    fields = {}
-    current = None
+    fields: dict[str, str | list[str]] = {}
+    current: list[str] | None = None
     for line in block.strip().splitlines():
         if not line.strip() or line.startswith("# Generated"):
             continue
         if line.startswith("  - "):
             if current is None:
                 raise ValueError("generated YAML list item without a key")
-            fields[current].append(line[4:].strip())
+            current.append(line[4:].strip())
             continue
         if line.startswith(" "):
             raise ValueError("unexpected generated YAML indentation: " + line)
@@ -66,8 +60,8 @@ def yaml_fields(block: str) -> dict[str, str | list[str]]:
             fields[key] = value
             current = None
         else:
-            fields[key] = []
-            current = key
+            current = []
+            fields[key] = current
     return fields
 
 
@@ -96,7 +90,7 @@ def pi_run_deadline() -> int:
 
 
 def expected_profiles() -> dict[str, tuple[dict[str, str], list[str], list[str]]]:
-    expected = {}
+    expected: dict[str, tuple[dict[str, str], list[str], list[str]]] = {}
     for tier, pin in NATIVE_PI["goModels"].items():
         expected[tier] = (pin, NATIVE_PI["delegation"][tier], NATIVE_PI["tools"][tier])
     for tier, pin in NATIVE_PI["devinModels"].items():
@@ -107,103 +101,6 @@ def expected_profiles() -> dict[str, tuple[dict[str, str], list[str], list[str]]
 
 
 class PiTests(unittest.TestCase):
-    def setUp(self):
-        work = ROOT / ".work"
-        work.mkdir(exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(prefix="pi-offline-test-", dir=work)
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
-        self.home = self.root / "home"
-        self.home.mkdir()
-        self.bin = self.root / "bin"
-        self.bin.mkdir()
-        self.env = {
-            "HOME": str(self.home),
-            "PYTHONPATH": os.environ["PYTHONPATH"],
-            "PATH": f"{self.bin}:/usr/bin:/bin",
-            "TMPDIR": str(self.root),
-            "DL_OWNED_FILE": str(self.root / "owned"),
-            # Any request beyond the seeded cache fails instead of reaching the network.
-            "https_proxy": "http://127.0.0.1:9", "http_proxy": "http://127.0.0.1:9",
-        }
-        seed(self.home / ".cache/usr/pi-releases")
-        self.script("node", '#!/bin/sh\nprintf "%s\\n" "${MOCK_NODE_VERSION:-26.13.1}"\n')
-        # Deliberately poison npm: a runtime install MUST NOT use it.
-        self.script("npm", '#!/bin/sh\necho unexpected-npm-call >&2\nexit 99\n')
-
-    def script(self, name: str, body: str) -> None:
-        f = self.bin / name
-        f.write_text(body)
-        f.chmod(0o755)
-
-    def sync_tools(self, success: bool = True) -> subprocess.CompletedProcess[str]:
-        result = subprocess.run(
-            [sys.executable, "-P", "-s", str(ROOT / "tools/sync/installer.py"), "pi"],
-            cwd=ROOT, env=self.env, text=True, capture_output=True, timeout=90
-        )
-        self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
-        self.assertNotIn("unexpected-npm-call", result.stdout + result.stderr)
-        return result
-
-    def test_install_is_offline_idempotent_and_preserves_auth(self):
-        auth = self.home / ".pi/agent/auth.json"
-        auth.parent.mkdir(parents=True)
-        auth.write_text("private sentinel")
-        self.sync_tools()
-        launcher = self.home / ".local/bin/pi"
-        self.assertTrue(launcher.is_symlink())
-        self.assertTrue(os.access(launcher, os.X_OK))
-        runtime = self.home / ".local/share/pi-runtime/current"
-        self.assertEqual(os.readlink(launcher), str(runtime / "bin/pi"))
-        meta = runtime / ".usr-pi-release.json"
-        pin = json.loads((ROOT / "tools/pi/runtime.pin.json").read_text())
-        self.assertEqual(json.loads(meta.read_text())["pin"], pin)
-        wrapper = (runtime / "bin/pi").read_text()
-        self.assertIn("pi-subagents/index.js", wrapper)
-        self.assertNotIn("agent-intercom", wrapper)
-        self.assertFalse((self.home / ".pi/agent/intercom").exists())
-        before = meta.read_bytes()
-        self.env["SYNC_VERBOSE"] = "1"
-        again = self.sync_tools()
-        self.assertIn("pi is current", again.stdout)
-        self.assertEqual(meta.read_bytes(), before)
-        self.assertEqual(auth.read_text(), "private sentinel")
-
-    def test_previous_vendored_runtime_is_kept_and_launcher_moves(self):
-        legacy = self.home / ".local/share/pi"
-        (legacy / "bin").mkdir(parents=True)
-        (legacy / "bin/pi").write_text("#!/bin/sh\n")
-        (legacy / ".usr-pi-runtime.json").write_text("{}")
-        launcher = self.home / ".local/bin/pi"
-        launcher.parent.mkdir(parents=True)
-        launcher.symlink_to(legacy / "bin/pi")
-        state = self.home / ".local/state/dl/pi"
-        state.parent.mkdir(parents=True)
-        state.write_text("offline:" + "a" * 64 + "\n")
-        result = self.sync_tools()
-        self.assertEqual(os.readlink(launcher), str(self.home / ".local/share/pi-runtime/current/bin/pi"))
-        self.assertTrue((legacy / "bin/pi").is_file())
-        self.assertIn("Previous vendored Pi runtime kept", result.stderr)
-
-    def test_unmanaged_launcher_is_preserved(self):
-        launcher = self.home / ".local/bin/pi"
-        launcher.parent.mkdir(parents=True)
-        launcher.write_text("do not replace")
-        self.sync_tools(False)
-        self.assertEqual(launcher.read_text(), "do not replace")
-
-    def test_unmanaged_prefix_is_preserved(self):
-        prefix = self.home / ".local/share/pi-runtime"
-        prefix.mkdir(parents=True)
-        (prefix / "sentinel").touch()
-        self.sync_tools(False)
-        self.assertTrue((prefix / "sentinel").exists())
-
-    def test_old_node_is_rejected_before_install(self):
-        self.env["MOCK_NODE_VERSION"] = "25.9.0"
-        self.sync_tools(False)
-        self.assertFalse((self.home / ".local/share/pi-runtime").exists())
-
     def test_last_changelog_seed_matches_runtime_pin(self):
         settings = json.loads((PROFILE / "settings.json").read_text())
         pin = json.loads((ROOT / "tools/pi/runtime.pin.json").read_text())

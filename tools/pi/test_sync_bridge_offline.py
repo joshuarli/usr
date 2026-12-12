@@ -9,28 +9,41 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import platform
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 BRIDGE_LINK = ROOT / "tools/pi-subagent-bridge/node_modules"
 sys.path.insert(0, str(ROOT / "tools/sync"))
-from installer import NODEJS_VERSION  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools/pi"))
 from harnesses import bridge_enabled, read_switches  # noqa: E402
 from pi_offline import PACKAGES  # noqa: E402
+from release_cache import seed  # noqa: E402
+import xsh_prepared  # noqa: E402
+
+
+def read_node_pin() -> str:
+    module = ROOT / "tools/sync/sync_node.xsh"
+    match = re.search(r'^const NODEJS_VERSION = "([0-9.]+)"$', module.read_text(), re.MULTILINE)
+    if match is None:
+        raise ValueError(f"missing Node.js pin in {module}")
+    pin = match.group(1)
+    assert isinstance(pin, str)
+    return pin
 
 
 def node_release_matches(version: str) -> bool:
-    return version == NODEJS_VERSION
+    return version == read_node_pin()
 
 
 class NodeReleaseSelection(unittest.TestCase):
     def test_rejects_other_node_releases(self) -> None:
-        self.assertTrue(node_release_matches(NODEJS_VERSION))
+        self.assertTrue(node_release_matches(read_node_pin()))
         self.assertFalse(node_release_matches("26.12.0"))
         self.assertFalse(node_release_matches("27.0.0"))
 
@@ -43,10 +56,14 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
         version = subprocess.run([node, "-p", "process.versions.node"],
                                  capture_output=True, text=True, check=True).stdout.strip()
         if not node_release_matches(version):
-            self.skipTest(f"Requires Node.js {NODEJS_VERSION}; found {version}")
+            self.skipTest(f"Requires Node.js {read_node_pin()}; found {version}")
         if BRIDGE_LINK.exists() or BRIDGE_LINK.is_symlink():
             self.skipTest("Refusing to change an existing developer bridge installation")
-        with tempfile.TemporaryDirectory(prefix="usr-bridge-no-npm-") as scratch:
+        xsh, buildlib = xsh_prepared.runtime()
+        self.assertTrue(xsh, xsh_prepared.unavailable())
+        scratch_root = ROOT / ".work/tmp"
+        scratch_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="usr-bridge-no-npm-", dir=scratch_root) as scratch:
             base = Path(scratch)
             home = base / "home"
             bindir = home / ".local/bin"
@@ -55,7 +72,6 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
             # reconciles on every run; a foreign launcher would be rejected.
             # The only npm operation permitted here is --version, which makes
             # no network request. All npm installs, views and updates are poisoned.
-            import platform
             osname = platform.system().lower()
             machine = platform.machine().lower()
             arch = "arm64" if machine in ("aarch64", "arm64") else "x64"
@@ -65,7 +81,7 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                 glibc = subprocess.run(["getconf", "GNU_LIBC_VERSION"],
                                        capture_output=True, text=True).returncode == 0
                 target = "linux-" + arch + ("" if glibc else "-musl")
-            release = home / ".local/share/nodejs" / f"{NODEJS_VERSION}-npm11.20.0-{target}"
+            release = home / ".local/share/nodejs" / f"{version}-npm11.20.0-{target}"
             nodebin = release / "bin"
             nodebin.mkdir(parents=True)
             (nodebin / "node").symlink_to(node)
@@ -101,39 +117,22 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                     },
                 },
             }) + "\n")
-            env = dict(os.environ)
-            env.update(
-                HOME=str(home), TARGET=str(home),
+            env = xsh_prepared.environment(
+                base, home=home, path=(bindir,), TARGET=str(home),
                 XDG_CONFIG_HOME=str(home / ".offline-opencode"),
-                XDG_STATE_HOME=str(home / ".local/state"),
-                XDG_DATA_HOME=str(home / ".local/share"),
-                XDG_CACHE_HOME=str(home / ".cache"),
-                PATH=str(bindir) + os.pathsep + env.get("PATH", ""),
+                SYNC_FD_XSH=xsh, SYNC_FD_XSH_ENTRY=str(Path(buildlib) / "install.xsh"),
                 NPM_FORBIDDEN_LOG=str(marker),
                 npm_config_registry="http://127.0.0.1:9",
                 PI_OFFLINE="1",
             )
-            for key in ("OPENCODE", "PI_CODING_AGENT_DIR"):
-                env.pop(key, None)
-            sys.path.insert(0, str(ROOT / "tools/sync"))
-            sys.path.insert(0, str(ROOT / "tools/pi"))
-            from release_cache import seed
             seed(home / ".cache/usr/pi-releases")
-            from link_apply import apply
-            from link_plan import plan_links
-            from links import discover
-            owned = home / ".local/state/sync/dl-owned"
-            env["DL_OWNED_FILE"] = str(owned)
-            unlink = Path.unlink
-            def interrupt_journal(path, *args, **kwargs):
-                if path.parent.name.endswith(".pending-links") and path.suffix == ".json":
-                    raise OSError("fixture interruption after stage deletion")
-                return unlink(path, *args, **kwargs)
-            with patch.object(Path, "unlink", interrupt_journal):
-                with self.assertRaisesRegex(OSError, "fixture interruption after stage deletion"):
-                    apply(plan_links(discover(ROOT, home, osname), owned), owned)
-            pending = owned.with_name(owned.name + ".pending-links")
-            self.assertTrue(list(pending.glob("*.json")))
+            auth = home / ".pi/agent/auth.json"
+            auth.parent.mkdir(parents=True)
+            credential = {"type": "api_key", "key": "fixture only"}
+            auth.write_text(json.dumps({"unrelated-provider": credential}) + "\n")
+            runtime = home / ".local/share/pi-runtime/current"
+            receipt = runtime / ".usr-pi-release.json"
+            pin = json.loads((ROOT / "tools/pi/runtime.pin.json").read_text())
             try:
                 for attempt in range(2):
                     proc = subprocess.run(
@@ -142,13 +141,19 @@ class BridgeOfflineEndToEnd(unittest.TestCase):
                         capture_output=True, text=True, timeout=180)
                     self.assertEqual(proc.returncode, 0,
                                      f"attempt {attempt+1}: {proc.stdout}\n{proc.stderr}")
+                    self.assertEqual(json.loads(auth.read_text())["unrelated-provider"], credential)
+                    self.assertEqual(json.loads(receipt.read_text())["pin"], pin)
                     self.assertFalse(marker.exists(),
                                      "A Pi setup action invoked npm: " + (
                                          marker.read_text() if marker.exists() else ""))
-                self.assertFalse(list(pending.glob("*.json")), "whole sync bridge did not finalize the interrupted link journal")
                 pi = bindir / "pi"
                 self.assertTrue(pi.is_symlink())
-                self.assertIn("PI_OFFLINE=1", pi.resolve().read_text())
+                self.assertTrue(os.access(pi, os.X_OK))
+                self.assertEqual(pi.readlink(), runtime / "bin/pi")
+                wrapper = pi.resolve().read_text()
+                self.assertIn("PI_OFFLINE=1", wrapper)
+                self.assertIn("pi-subagents/index.js", wrapper)
+                self.assertNotIn("agent-intercom", wrapper)
                 if bridge_enabled(read_switches(ROOT)):
                     self.assertEqual(os.readlink(BRIDGE_LINK),
                                      str(home / ".local/share/pi-runtime/current/node_modules"))

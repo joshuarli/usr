@@ -90,6 +90,40 @@ class GraphShape(unittest.TestCase):
         self.assertEqual(task.verify(), Probe(False, "RuntimeError: su exited 1"))
 
 
+class CheckoutPreflight(unittest.TestCase):
+    def test_recognizes_a_checkout_with_the_xsh_executor(self) -> None:
+        user = context("desktop").user
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
+            checkout = Path(directory)
+            (checkout / "tools/sync").mkdir(parents=True)
+            (checkout / "sync").touch()
+            (checkout / "tools/sync/sync.xsh").touch()
+            with (
+                mock.patch.object(provision, "USR", checkout),
+                mock.patch.object(provision.os, "geteuid", return_value=0),
+                mock.patch.object(provision, "os_release", return_value={"ID": "alpine"}),
+                mock.patch.object(provision, "repository_refusal", return_value=None),
+                mock.patch.object(provision, "read", side_effect={
+                    Path("/etc/apk/repositories"): "",
+                    Path("/proc/mounts"): "/dev/root / xfs rw 0 0",
+                    Path("/etc/shadow"): f"{user.name}:$fixture:",
+                    Path("/proc/cpuinfo"): "",
+                }.get),
+                mock.patch.object(provision, "run", side_effect=[
+                    subprocess.CompletedProcess([], 0, "x86_64\n"),
+                    subprocess.CompletedProcess([], 0, "false\n"),
+                ]),
+                mock.patch.object(provision, "resolve_user", return_value=user),
+                mock.patch.object(provision, "ensure_reflink"),
+                mock.patch.object(provision, "as_user", return_value=subprocess.CompletedProcess(
+                    [], 0, provision.USR_URL + "\n")),
+                mock.patch.object(provision, "ok", return_value=False),
+                mock.patch.object(provision, "list_file", return_value=["pi"]),
+            ):
+                self.assertEqual(provision.preflight("server", user.name).user, user)
+
+
 class CheckBeforeChange(unittest.TestCase):
     def test_any_conflict_stops_before_the_first_apply(self) -> None:
         applied: list[str] = []

@@ -154,12 +154,12 @@ Next: 188
 - **Fix with:** none
 - **Effort:** M
 
-### USR-187 · P2 · Move remaining sync Python consumers to XSH
+### USR-187 · P2 · Move the verification journey and FX Node pins off Python sync
 
 - **Area:** Sync · Python retirement
-- **Where:** tools/pi/test_sync_bridge_offline.py; dotfiles/pi-test.py; host/alpine/provision.py
-- **Problem:** Pi SDK offline verification imports the installer Node pin, the Pi profile test invokes the Python installer, and Alpine provisioning checks for the Python link module. These consumers keep installer.py, ffmpeg_runtime.py, host_files.py, links.py, link_plan.py, link_apply.py, link_recovery.py, and ownership.py in the tree.
-- **Recommendation:** Repoint Pi SDK verification, the Pi profile test, and Alpine provisioning to the XSH tool inventory, installation, and checkout contract. Delete the eight Python modules and their checks once every remaining caller is migrated, then verify the Pi offline and Alpine provisioning journeys.
+- **Where:** .agents/skills/verify-usr/scripts/links-journey.sh; tools/pi-subagent-bridge/experiment/fx/linux.sh
+- **Problem:** The verify-usr links journey imports the Python discovery, planning and apply modules, which also require Python recovery and ownership. The FX Alpine experiment reads Node mirror pins from the Python installer, which still imports ffmpeg_runtime, host_files and ownership.
+- **Recommendation:** Drive the verification journey through XSH in its scratch fixture and make the FX Alpine experiment read Node pins from sync's XSH source of truth. Remove the eight Python modules and their Python-only tests and check registrations once both consumers move. Preserve the XSH replay tests.
 - **Fix with:** none
 - **Effort:** M
 
