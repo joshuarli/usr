@@ -97,7 +97,6 @@ CLEANUP_SESSIONS = Area("`cleanup-sessions`")
 DRIVE_ARTIFACTS = Area("`drive-artifacts` Drive-staged artifact registry")
 SWEEP = Area("`sweep`")
 SKILLS = Area("a skill or agent definition", "`node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration")
-DOCS_REFRESH = Area("`docs-refresh` inventory and text-only comparison")
 POLICY = Area("model routes, native Pi policy, or generated policy blocks", "use `make generate` to refresh projections")
 ORCHESTRATE = Area("`orchestrate` skill")
 INSTRUCTIONS = Area("instruction profiles and their harness adapters")
@@ -315,7 +314,6 @@ REGISTRY: tuple[Check, ...] = (
     Check("skills-tool", (SKILLS,), ("node", "--test", "tools/skills/skills.test.ts"), ("tools/skills/",), needs=("node",)),
     Check("skills-usage", (SKILLS,), py("tools/skills/test_usage.py"), ("tools/skills/", "dotfiles/base/.agents/skills/")),
     Check("skills-campaign", (SKILLS,), py("dotfiles/skills-campaign-test.py"), (*SKILL_PATHS, *CONTRACTS, "dotfiles/skills-campaign-test.py", "dotfiles/skill-evals/")),
-    Check("docs-refresh-audit", (DOCS_REFRESH,), py("dotfiles/base/.agents/skills/docs-refresh/scripts/docs-refresh-audit-test.py"), ("dotfiles/base/.agents/skills/docs-refresh/",), tmpdir=True),
     Check("standards", (STANDARDS,), py("tools/standards/test_standards.py"), ("tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/base/.agents/instructions/coding-standards.md"), tmpdir=True),
     Check("policy-generated", (POLICY,), ("node", "tools/policy/generate.ts", "--check"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", *GENERATED_POLICY), needs=("node",)),
     Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
@@ -411,7 +409,7 @@ SUITE: tuple[str, ...] = (
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
     "pinact-fix", "actions-lock", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
     "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint", "xsh-fs-lint-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
-    "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "docs-refresh-audit", "wol",
+    "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "wol",
 )
 
 BY_ID = {check.id: check for check in REGISTRY}
