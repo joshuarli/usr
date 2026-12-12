@@ -253,6 +253,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
             self.assertIn("F\t<root>/home/.local/state/dl/pi", outcome["ownership"][0])
         self.assertIn("D\t<root>/home/.cache/usr/pi-releases", installed["ownership"][0])
 
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux set-group-ID inheritance")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every Pi release directory keeps the inherited bit, so modes, receipts and fingerprints match."""
         self.setgid_home()

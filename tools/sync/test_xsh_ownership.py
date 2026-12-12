@@ -277,6 +277,7 @@ class XshOwnershipTests(XshHomeFixture):
             step += 1
         self.assertGreaterEqual(step, 7)
 
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux set-group-ID inheritance")
     def test_a_folded_journal_keeps_the_set_group_id_bit_its_state_directory_passes_down(self):
         """Python's mkdir(mode=0o700) keeps the bit Linux gives a journal made under a set-group-ID state directory."""
         self.reset_home()

@@ -587,6 +587,7 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
             self.offer({PNPM_API: listing})
         return archive
 
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux set-group-ID inheritance")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every Node.js and pnpm directory keeps the inherited bit, so modes and fingerprints match."""
         self.setgid_home()

@@ -150,7 +150,7 @@ class FixtureTreeTests(unittest.TestCase):
         self.assertEqual(json.loads(staged.read_text()), ["seed", "$ROOT/current"])
         self.assertEqual(json.loads((reference / name).read_text()), ["seed", "previous result"])
         with mock.patch.object(xsh_prepared, "FIXTURES", references), mock.patch.dict(
-            os.environ, {"SYNC_FIXTURE_OVERLAY": str(overlay)}
+            os.environ, {"SYNC_FIXTURE_OVERLAY": str(overlay), xsh_prepared.UPDATE: ""}
         ):
             replay = xsh_prepared.Fixture(case, self.root)
             self.assertEqual(xsh_prepared.given(replay), "seed")
@@ -703,9 +703,8 @@ class XshHomeIntegrationTests(XshHomeFixture):
         tasks = self.observe("plan", "--json", with_home=False)
         self.assertIn("tool:zig", [task["name"] for task in tasks])
 
+    @unittest.skipUnless(sys.platform == "linux", "host:alpine runs only on Linux")
     def test_alpine_host_setup_from_the_host_root(self):
-        if sys.platform != "linux":
-            self.skipTest("host:alpine runs only on Linux")
         (self.root / "bin/uname").unlink()
 
         def alpine(tasks: list[dict[str, str]]) -> tuple[str, str] | None:

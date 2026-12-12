@@ -1290,6 +1290,7 @@ esac
         self.assertIn(".local/share/ffmpeg/pins/player", steps[2]["home"])
 
 
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux set-group-ID inheritance")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every directory ssh, bctl, ffmpeg and player install keeps the inherited bit, so modes and fingerprints match."""
         self.player_host("linux")
