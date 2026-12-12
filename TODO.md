@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 185
+Next: 186
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -476,6 +476,15 @@ Next: 185
 - **Problem:** An install records what it created only through the claims merged after it succeeds. A run killed or failed after creating `~/.local/share/<tool>` or its `releases` directory never records those `E` claims, and the next run finds the directories existing and does not claim them. A run killed after a finished activation but before its claims were published (the record write) leaves the tool current, so the next run reports no change and records nothing. Either way uninstall leaves what sync created. Recording the claims of any current, unrecorded install is not a fix: it adopts installs sync never performed, such as an existing devin or opencode, which the harness differentials in test_xsh_tools_harness_a.py reject. test_xsh_recovery.py proves the gap for bctl, ffmpeg and git (directories) and fd (the record write) under SIGKILL with either executor recovering; its `unclaimed` arguments list the claims.
 - **Recommendation:** Record each claim as an intent before creating or activating the path, under the writer lease the run already holds, and prove it after activation; a later run then proves only intents sync recorded, and an `E` intent for an absent directory is harmless to uninstall. That needs the ownership path in `Installer` and in XSH's `Site` so `own_missing_dirs`, `missing_dirs` and the launcher writes can merge eagerly. Acceptance: drop the `unclaimed` arguments from test_xsh_recovery.py and it still passes, and the harness differentials still pass. USR-177 covers the parents a successful run creates.
 - **Fix with:** durable-state
+- **Effort:** M
+
+### USR-185 · P3 · Move repeated skill shell procedures into owned XSH commands
+
+- **Area:** Skills · tooling
+- **Where:** dotfiles/base/.agents/skills/green/SKILL.md:49 (review-thread reply and resolve), bug-report (PR watch), status (repo status), vacation/SKILL.md:45 (archive branch)
+- **Problem:** The 2026-12-12 jstack audit found agents re-typing multi-step gh GraphQL and git plumbing from these skills, and getting IDs, quoting or ordering wrong. No XSH command ships in ~/.local/bin yet, so there is no launcher convention for a user-facing XSH tool.
+- **Recommendation:** First decide how a user-facing XSH command is launched from dotfiles/*/.local/bin (a POSIX sh entry over bootstrap/xsh-run, as tools/python-allowlist/check.sh does). Then add four commands: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
+- **Fix with:** none
 - **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
