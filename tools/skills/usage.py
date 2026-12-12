@@ -22,6 +22,7 @@ import time
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import closing
+from itertools import chain
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -105,8 +106,9 @@ def text_of(content: object) -> str:
 
 def js_string(literal: str) -> str:
     if literal[0] == '"':
-        try: return json.loads(literal)
-        except json.JSONDecodeError: pass
+        try: decoded = json.loads(literal)
+        except json.JSONDecodeError: decoded = None
+        if isinstance(decoded, str): return decoded
     return re.sub(r"\\(.)", lambda m: ESCAPES.get(m[1], m[1]), literal[1:-1])
 
 
@@ -129,7 +131,7 @@ def claude_tool_use(session: Session, block: dict[str, Any]) -> None:
 
 def claude_sessions(home: Path, cutoff: float, include_children: bool = False) -> Iterator[Session]:
     projects = home / ".claude/projects"
-    paths = [*projects.glob("*/*.jsonl"), *projects.glob("*/*/subagents/*.jsonl")] if include_children else projects.glob("*/*.jsonl")
+    paths = chain(projects.glob("*/*.jsonl"), projects.glob("*/*/subagents/*.jsonl")) if include_children else projects.glob("*/*.jsonl")
     for path in recent(paths, cutoff):
         session = Session("claude", path)
         for record in records(path):
