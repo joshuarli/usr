@@ -1,0 +1,779 @@
+##! Execute, resume, inspect, and wait on local or remote Codex and agy lanes.
+
+use arguments
+use events
+use evidence
+use policy
+use record
+
+## Errors raised while launching, resuming, inspecting, or waiting on a lane.
+export error RunnerError = Failed | Refused | Timeout
+
+type ExecOutcome = {
+  state: Str,
+  exit_code: Int?,
+}
+
+type SshResult = {
+  code: Int,
+  stdout: Str,
+  stderr: Str,
+}
+
+## Combined run directory path and persisted RunRecord.
+export type LaneResult = {
+  run_dir: Path,
+  rec: record.RunRecord,
+}
+
+const REMOTE_PATH = r"$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin"
+
+pure sh_quote(text: Str) -> Str {
+  "'" + text.replace("'", with: "'\"'\"'") + "'"
+}
+
+pure sanitize_session(raw: Str) -> Str {
+  let clean = match regex.compile("[^A-Za-z0-9_-]+") {
+    Ok(compiled) => compiled.replace(raw, with: "-")
+    Err(_) => "run"
+  }
+  let trimmed = clean.trim()
+  let base = if trimmed == "" { "run" } else { trimmed }
+  let capped = if base.count_chars() > 36 { base[0..36] } else { base }
+  f"agent-run-{capped}"
+}
+
+proc absolute_path(raw: Str) -> Result[Path, Error] {
+  let location = Path(raw)
+  if location.starts_with(p"/") {
+    return Ok(location.normalize())
+  }
+  let here = p".".resolve()?
+  Ok(fp"{here}/{location}".normalize())
+}
+
+proc mkdir_p(location: Path) -> Result[Unit, Error] {
+  if location.is_dir() ?? false { return Ok() }
+  let parent = location.parent()
+  if parent != location {
+    mkdir_p(parent)?
+  }
+  if !(location.is_dir() ?? false) {
+    location.mkdir()?
+  }
+  Ok()
+}
+
+proc default_run_dir(cwd: Str, harness: Str, host: Str?) -> Result[Path, Error] {
+  let stamp = time.now()
+  let pid = process.current_pid()?
+  let name = f"{stamp}-{harness}-{pid}"
+  if host != null {
+    let tmp = env.get("TMPDIR") ?? ""
+    let base = if tmp != "" { Path(tmp) } else { fp"{p".".resolve()?}/.work/tmp" }
+    return Ok(fp"{base}/agent-run/{name}")
+  }
+  Ok(fp"{cwd}/.work/tmp/agent-run/{name}")
+}
+
+proc codex_config_blocks_text(text: Str) -> Bool {
+  var approval_never = false
+  var sandbox_full = false
+  let approval_re = match regex.compile("^approval_policy\\s*=\\s*\"never\"\\s*(#.*)?$") {
+    Ok(compiled) => compiled
+    Err(_) => { return true }
+  }
+  let sandbox_re = match regex.compile("^sandbox_mode\\s*=\\s*\"danger-full-access\"\\s*(#.*)?$") {
+    Ok(compiled) => compiled
+    Err(_) => { return true }
+  }
+  for line in text.lines() {
+    let trimmed = line.trim()
+    if trimmed == "" or trimmed.starts_with("#") { continue }
+    if trimmed.starts_with("[") { break }
+    if approval_re.matches(trimmed) { approval_never = true }
+    if sandbox_re.matches(trimmed) { sandbox_full = true }
+  }
+  !(approval_never and sandbox_full)
+}
+
+## Return true if local Codex config would block trusted lane work and needs the bypass flag.
+export proc codex_config_needs_bypass() -> Bool {
+  let override = env.get("CODEX_HOME") ?? ""
+  let home = env.get("HOME") ?? ""
+  let config_path = if override != "" {
+    fp"{override}/config.toml"
+  } else if home != "" {
+    fp"{home}/.codex/config.toml"
+  } else {
+    return true
+  }
+  let text = match config_path.read_text() {
+    Ok(content) => content
+    Err(_) => { return true }
+  }
+  codex_config_blocks_text(text)
+}
+
+## Build argv for `codex exec`.
+export proc codex_run_argv(model: Str, effort: Str?, cwd: Str, last_msg: Path, bypass: Bool) -> List[Str] {
+  var argv = ["codex", "exec", "-C", cwd, "-m", model]
+  if let eff = effort {
+    argv = argv + ["-c", f"model_reasoning_effort={eff}"]
+  }
+  if bypass {
+    argv = argv + ["--dangerously-bypass-approvals-and-sandbox"]
+  }
+  argv + ["--json", "-o", last_msg.display(), "-"]
+}
+
+## Build argv for `codex exec resume`.
+export proc codex_resume_argv(model: Str, effort: Str?, thread_id: Str, last_msg: Path, bypass: Bool) -> List[Str] {
+  var argv = ["codex", "exec", "resume", "-m", model]
+  if let eff = effort {
+    argv = argv + ["-c", f"model_reasoning_effort={eff}"]
+  }
+  if bypass {
+    argv = argv + ["--dangerously-bypass-approvals-and-sandbox"]
+  }
+  argv + ["--json", "-o", last_msg.display(), thread_id, "-"]
+}
+
+## Build argv for `agy` single-turn non-interactive execution.
+export proc agy_run_argv(model: Str, profile: Str?, brief_text: Str) -> List[Str] {
+  var argv = ["agy", "--model", model, "--dangerously-skip-permissions", "--output-format", "stream-json"]
+  if let agent = profile {
+    argv = argv + ["--agent", agent]
+  }
+  argv + ["-p", brief_text]
+}
+
+## Build argv for `agy --conversation` resume execution.
+export proc agy_resume_argv(model: Str, profile: Str?, conversation_id: Str, brief_text: Str) -> List[Str] {
+  var argv = ["agy", "--conversation", conversation_id, "--model", model, "--dangerously-skip-permissions", "--output-format", "stream-json"]
+  if let agent = profile {
+    argv = argv + ["--agent", agent]
+  }
+  argv + ["-p", brief_text]
+}
+
+proc run_process(program: Str, argv: List[Str], work_dir: Path, stdin_path: Path, stdout_path: Path, stderr_path: Path, timeout_seconds: Int?) -> Result[ExecOutcome, Error] {
+  let plan = if let secs = timeout_seconds {
+    process.command_argv(program, argv, cwd: work_dir, stdin: stdin_path, stdout: stdout_path, stderr: stderr_path, timeout: time.seconds(secs))
+  } else {
+    process.command_argv(program, argv, cwd: work_dir, stdin: stdin_path, stdout: stdout_path, stderr: stderr_path)
+  }
+  let status = match process.run(plan) {
+    Ok(found) => found
+    Err(failure) => {
+      if failure is ProcessError.Timeout {
+        return Ok(ExecOutcome(state: "timed-out", exit_code: null))
+      }
+      return Err(RunnerError.Failed(f"failed to launch {program}: {failure.message}"))
+    }
+  }
+  let code = if status.signaled() {
+    0 - status.signal_number()?
+  } else if status.exited() {
+    status.exit_code()?
+  } else {
+    return Err(RunnerError.Failed(f"failed to spawn {program}"))
+  }
+  Ok(ExecOutcome(state: "exited", exit_code: code))
+}
+
+proc ssh_run(host: Str, script: Str, stdin_path: Path, timeout_seconds: Int) -> Result[SshResult, Error] {
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let dir = scratch.host_path()?
+  let out = fp"{dir}/stdout"
+  let err = fp"{dir}/stderr"
+  let argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "sh", "-c", script]
+  let plan = process.command_argv("ssh", argv, stdin: stdin_path, stdout: out, stderr: err, timeout: time.seconds(timeout_seconds))
+  let status = match process.run(plan) {
+    Ok(found) => found
+    Err(failure) => {
+      if failure is ProcessError.Timeout {
+        return Err(RunnerError.Timeout(f"ssh to {host} timed out"))
+      }
+      return Err(RunnerError.Failed(f"ssh to {host} failed: {failure.message}"))
+    }
+  }
+  let code = if status.signaled() {
+    0 - status.signal_number()?
+  } else if status.exited() {
+    status.exit_code()?
+  } else {
+    return Err(RunnerError.Failed("failed to spawn ssh"))
+  }
+  Ok(SshResult(code: code, stdout: out.read_text()?, stderr: err.read_text()?))
+}
+
+proc build_remote_exec_script(
+  harness: Str,
+  binary_abs: Str,
+  model: Str,
+  effort: Str?,
+  profile: Str?,
+  cwd: Str,
+  remote_run_dir: Str,
+  brief_remote: Str,
+  events_remote: Str,
+  stderr_remote: Str,
+  last_remote: Str,
+  exit_remote: Str,
+  codex_bypass: Bool,
+  resume_id: Str?,
+) -> Str {
+  var cmd = ""
+  if harness == "codex" {
+    var parts: List[Str] = [sh_quote(binary_abs), "exec"]
+    if let tid = resume_id {
+      parts = parts + ["resume", "-m", sh_quote(model)]
+      if let eff = effort {
+        parts = parts + ["-c", sh_quote(f"model_reasoning_effort={eff}")]
+      }
+      if codex_bypass { parts = parts.push("--dangerously-bypass-approvals-and-sandbox") }
+      parts = parts + ["--json", "-o", sh_quote(last_remote), sh_quote(tid), "-"]
+    } else {
+      parts = parts + ["-C", sh_quote(cwd), "-m", sh_quote(model)]
+      if let eff = effort {
+        parts = parts + ["-c", sh_quote(f"model_reasoning_effort={eff}")]
+      }
+      if codex_bypass { parts = parts.push("--dangerously-bypass-approvals-and-sandbox") }
+      parts = parts + ["--json", "-o", sh_quote(last_remote), "-"]
+    }
+    cmd = parts.join(separator: " ") + f" < {sh_quote(brief_remote)} > {sh_quote(events_remote)} 2> {sh_quote(stderr_remote)}"
+  } else {
+    var parts: List[Str] = [sh_quote(binary_abs)]
+    if let cid = resume_id {
+      parts = parts + ["--conversation", sh_quote(cid)]
+    }
+    parts = parts + ["--model", sh_quote(model), "--dangerously-skip-permissions", "--output-format", "stream-json"]
+    if let agent = profile {
+      parts = parts + ["--agent", sh_quote(agent)]
+    }
+    cmd = "brief_text=$(cat " + sh_quote(brief_remote) + ")\n" +
+      parts.join(separator: " ") + r""" -p "$brief_text" > """ + sh_quote(events_remote) + " 2> " + sh_quote(stderr_remote)
+  }
+  "#!/bin/sh\n" +
+  "PATH=" + REMOTE_PATH + "\n" +
+  "export PATH\n" +
+  "cd " + sh_quote(cwd) + " || { printf '%s\\n' 127 > " + sh_quote(exit_remote) + "; exit 127; }\n" +
+  "set +e\n" +
+  cmd + "\n" +
+  r"""rc=$?""" + "\n" +
+  r"""printf '%s\n' "$rc" > """ + sh_quote(exit_remote + ".tmp") + " && mv -f " + sh_quote(exit_remote + ".tmp") + " " + sh_quote(exit_remote) + "\n" +
+  r"""exit $rc""" + "\n"
+}
+
+proc launch_remote(
+  host: Str,
+  harness: Str,
+  resolved: policy.ResolvedTarget,
+  profile: Str?,
+  cwd: Str,
+  run_dir: Path,
+  brief_copy: Path,
+  remote_run_dir: Str,
+  tmux_session: Str,
+  turn: Int,
+  resume_id: Str?,
+) -> Result[record.RunRecord, Error] {
+  let probe_script = "PATH=" + REMOTE_PATH + "; export PATH; " +
+    "mkdir -p " + sh_quote(remote_run_dir) + " || exit 1; " +
+    "bin=$(command -v " + sh_quote(harness) + " || true); " +
+    "tm=$(command -v tmux || true); " +
+    r"""printf 'BIN=%s\nTMUX=%s\n' "$bin" "$tm"; """ +
+    r"""if [ -f "${CODEX_HOME:-$HOME/.codex}/config.toml" ]; then printf 'CFG_START\n'; cat "${CODEX_HOME:-$HOME/.codex}/config.toml"; fi"""
+  let probed = ssh_run(host, probe_script, p"/dev/null", 30)?
+  if probed.code != 0 {
+    return Err(RunnerError.Failed(f"remote probe on {host} failed (exit {probed.code}): {probed.stderr.trim()}"))
+  }
+  var binary_abs = ""
+  var tmux_abs = ""
+  var in_cfg = false
+  var cfg_lines: List[Str] = []
+  for line in probed.stdout.lines() {
+    if in_cfg {
+      cfg_lines = cfg_lines.push(line)
+    } else if line == "CFG_START" {
+      in_cfg = true
+    } else if line.starts_with("BIN=") {
+      binary_abs = line[4..].trim()
+    } else if line.starts_with("TMUX=") {
+      tmux_abs = line[5..].trim()
+    }
+  }
+  if binary_abs == "" {
+    return Err(RunnerError.Failed(f"remote host {host}: {harness} not found on PATH"))
+  }
+  if tmux_abs == "" {
+    return Err(RunnerError.Failed(f"remote host {host}: tmux not found on PATH"))
+  }
+  let codex_bypass = if harness == "codex" {
+    if !in_cfg { true } else { codex_config_blocks_text(cfg_lines.join(separator: "\n")) }
+  } else {
+    false
+  }
+  let brief_remote = f"{remote_run_dir}/brief-turn-{turn}.md"
+  let copy_res = ssh_run(host, f"cat > {sh_quote(brief_remote)}", brief_copy, 30)?
+  if copy_res.code != 0 {
+    return Err(RunnerError.Failed(f"failed to copy brief to {host}: {copy_res.stderr.trim()}"))
+  }
+  let events_remote = f"{remote_run_dir}/events.jsonl"
+  let stderr_remote = f"{remote_run_dir}/stderr.log"
+  let last_remote = f"{remote_run_dir}/last.md"
+  let exit_remote = f"{remote_run_dir}/exit_code"
+  let exec_remote = f"{remote_run_dir}/exec-turn-{turn}.sh"
+  let exec_script = build_remote_exec_script(
+    harness, binary_abs, resolved.model, resolved.effort, profile, cwd,
+    remote_run_dir, brief_remote, events_remote, stderr_remote, last_remote, exit_remote,
+    codex_bypass, resume_id,
+  )
+  let script_local = fp"{run_dir}/remote-exec-turn-{turn}.sh"
+  script_local.write(exec_script)?
+  let upload_script = ssh_run(host, f"rm -f {sh_quote(exit_remote)} && cat > {sh_quote(exec_remote)} && chmod 700 {sh_quote(exec_remote)}", script_local, 30)?
+  if upload_script.code != 0 {
+    return Err(RunnerError.Failed(f"failed to stage remote runner on {host}: {upload_script.stderr.trim()}"))
+  }
+  let start_cmd = f"{sh_quote(tmux_abs)} new-session -d -s {sh_quote(tmux_session)} /bin/sh {sh_quote(exec_remote)}"
+  let started = ssh_run(host, start_cmd, p"/dev/null", 30)?
+  if started.code != 0 {
+    return Err(RunnerError.Failed(f"failed to start tmux session {tmux_session} on {host}: {started.stderr.trim()}"))
+  }
+  let events_local = fp"{run_dir}/events.jsonl"
+  let stderr_local = fp"{run_dir}/stderr.log"
+  let last_local = fp"{run_dir}/last.md"
+  let rec = record.RunRecord(
+    schema_version: 1,
+    harness: harness,
+    tier: resolved.tier,
+    requested: record.Requested(model: resolved.model, effort: resolved.effort),
+    profile: profile,
+    cwd: cwd,
+    host: host,
+    remote: record.RemoteInfo(run_dir: remote_run_dir, tmux_session: tmux_session),
+    ids: record.Ids(
+      thread_id: if harness == "codex" { resume_id } else { null },
+      conversation_id: if harness == "agy" { resume_id } else { null },
+    ),
+    model_evidence: evidence.ModelEvidence(
+      level: "requested",
+      requested: resolved.model,
+      resolved: null,
+      resolved_effort: null,
+      source: null,
+    ),
+    completion: record.Completion(
+      transport: record.Transport(state: "running", exit_code: null, terminal_event: null),
+      execution: record.Execution(status: "running", detail: null, resumable: true, note: null),
+      accepted: null,
+    ),
+    artifacts: record.Artifacts(
+      brief: brief_copy.display(),
+      events: events_local.display(),
+      stderr: stderr_local.display(),
+      last_message: last_local.display(),
+    ),
+    turns: turn,
+  )
+  record.save(run_dir, rec)?
+  Ok(rec)
+}
+
+proc collect_remote_evidence(host: Str, harness: Str, requested: Str, thread_id: Str?, conversation_id: Str?) -> evidence.ModelEvidence {
+  let fallback = evidence.ModelEvidence(
+    level: "requested",
+    requested: requested,
+    resolved: null,
+    resolved_effort: null,
+    source: null,
+  )
+  if harness == "codex" {
+    let tid = if let value = thread_id { value } else { return fallback }
+    let script = r"""base="${CODEX_HOME:-$HOME/.codex}"; """ +
+      r"""found=$(find "$base/sessions" "$base/archived_sessions" -type f -name """ + sh_quote(f"rollout-*-{tid}.jsonl") + " 2>/dev/null | head -n 1); " +
+      r"""if [ -n "$found" ]; then printf 'SRC=%s\n' "$found"; cat "$found"; fi"""
+    let res = match ssh_run(host, script, p"/dev/null", 20) {
+      Ok(found) => found
+      Err(_) => { return fallback }
+    }
+    if res.code != 0 or !res.stdout.starts_with("SRC=") { return fallback }
+    let lines = res.stdout.lines()
+    let source = lines[0][4..].trim()
+    let body = lines[1..].join(separator: "\n")
+    return evidence.parse_codex_rollout_text(body, requested, f"{host}:{source}")
+  }
+  let cid = if let value = conversation_id { value } else { return fallback }
+  let script = r"""base="${ANTIGRAVITY_HOME:-$HOME/.gemini/antigravity-cli}"; """ +
+    r"""found="$base/brain/""" + cid + r"""/.system_generated/logs/transcript_full.jsonl"; """ +
+    r"""if [ -f "$found" ]; then printf 'SRC=%s\n' "$found"; cat "$found"; fi"""
+  let res = match ssh_run(host, script, p"/dev/null", 20) {
+    Ok(found) => found
+    Err(_) => { return fallback }
+  }
+  if res.code != 0 or !res.stdout.starts_with("SRC=") { return fallback }
+  let lines = res.stdout.lines()
+  let source = lines[0][4..].trim()
+  let body = lines[1..].join(separator: "\n")
+  evidence.parse_agy_transcript_text(body, requested, f"{host}:{source}")
+}
+
+proc refresh_remote(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRecord, Error] {
+  let host = if let value = rec.host { value } else { return Ok(rec) }
+  let remote = if let info = rec.remote { info } else { return Ok(rec) }
+  let rdir = remote.run_dir
+  let sess = remote.tmux_session
+  let script = "PATH=" + REMOTE_PATH + "; export PATH; " +
+    "tm=$(command -v tmux || true); " +
+    r"""if [ -n "$tm" ] && "$tm" has-session -t """ + sh_quote(sess) + r""" 2>/dev/null; then printf 'ALIVE=1\n'; else printf 'ALIVE=0\n'; fi; """ +
+    "if [ -f " + sh_quote(rdir + "/exit_code") + r""" ]; then printf 'EXIT=%s\n' "$(cat """ + sh_quote(rdir + "/exit_code") + r""")"; else printf 'EXIT=\n'; fi; """ +
+    "printf 'EVENTS_BEGIN\\n'; " +
+    "if [ -f " + sh_quote(rdir + "/events.jsonl") + " ]; then cat " + sh_quote(rdir + "/events.jsonl") + "; fi"
+  let res = ssh_run(host, script, p"/dev/null", 30)?
+  if res.code != 0 {
+    return Err(RunnerError.Failed(f"failed to inspect remote run on {host}: {res.stderr.trim()}"))
+  }
+  var alive = false
+  var exit_code: Int? = null
+  var in_events = false
+  var event_lines: List[Str] = []
+  for line in res.stdout.lines() {
+    if in_events {
+      event_lines = event_lines.push(line)
+    } else if line == "EVENTS_BEGIN" {
+      in_events = true
+    } else if line == "ALIVE=1" {
+      alive = true
+    } else if line.starts_with("EXIT=") {
+      let raw_exit = line[5..].trim()
+      if raw_exit != "" {
+        if let Ok(code) = raw_exit.parse_int() { exit_code = code }
+      }
+    }
+  }
+  let events_text = event_lines.join(separator: "\n")
+  let events_local = Path(rec.artifacts.events)
+  events_local.write(events_text)?
+  let transport_state = if exit_code != null {
+    "exited"
+  } else if alive {
+    "running"
+  } else {
+    "unknown"
+  }
+  let parsed = events.parse(rec.harness, events_text, exit_code, transport_state)
+  let tid = if parsed.thread_id != null { parsed.thread_id } else { rec.ids.thread_id }
+  let cid = if parsed.conversation_id != null { parsed.conversation_id } else { rec.ids.conversation_id }
+  if let msg = parsed.last_message {
+    let last_path = Path(rec.artifacts.last_message)
+    if !(last_path.is_file() ?? false) { last_path.write(msg)? }
+  }
+  let ev = collect_remote_evidence(host, rec.harness, rec.requested.model, tid, cid)
+  let updated = record.RunRecord(
+    schema_version: rec.schema_version,
+    harness: rec.harness,
+    tier: rec.tier,
+    requested: rec.requested,
+    profile: rec.profile,
+    cwd: rec.cwd,
+    host: rec.host,
+    remote: rec.remote,
+    ids: record.Ids(thread_id: tid, conversation_id: cid),
+    model_evidence: ev,
+    completion: record.Completion(
+      transport: record.Transport(state: transport_state, exit_code: exit_code, terminal_event: parsed.terminal_event),
+      execution: record.Execution(
+        status: parsed.execution_status,
+        detail: parsed.detail,
+        resumable: parsed.resumable,
+        note: parsed.note,
+      ),
+      accepted: null,
+    ),
+    artifacts: rec.artifacts,
+    turns: rec.turns,
+  )
+  record.save(run_dir, updated)?
+  Ok(updated)
+}
+
+proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRecord, Error] {
+  let events_path = Path(rec.artifacts.events)
+  let events_text = match events_path.read_text() {
+    Ok(content) => content
+    Err(_) => ""
+  }
+  let parsed = events.parse(rec.harness, events_text, rec.completion.transport.exit_code, rec.completion.transport.state)
+  let tid = if parsed.thread_id != null { parsed.thread_id } else { rec.ids.thread_id }
+  let cid = if parsed.conversation_id != null { parsed.conversation_id } else { rec.ids.conversation_id }
+  let ev = evidence.collect_local(rec.harness, rec.requested.model, tid, cid)
+  let updated = record.RunRecord(
+    schema_version: rec.schema_version,
+    harness: rec.harness,
+    tier: rec.tier,
+    requested: rec.requested,
+    profile: rec.profile,
+    cwd: rec.cwd,
+    host: rec.host,
+    remote: rec.remote,
+    ids: record.Ids(thread_id: tid, conversation_id: cid),
+    model_evidence: ev,
+    completion: record.Completion(
+      transport: record.Transport(
+        state: rec.completion.transport.state,
+        exit_code: rec.completion.transport.exit_code,
+        terminal_event: parsed.terminal_event,
+      ),
+      execution: record.Execution(
+        status: parsed.execution_status,
+        detail: parsed.detail,
+        resumable: parsed.resumable,
+        note: parsed.note,
+      ),
+      accepted: null,
+    ),
+    artifacts: rec.artifacts,
+    turns: rec.turns,
+  )
+  record.save(run_dir, updated)?
+  Ok(updated)
+}
+
+## Launch a new Codex or agy lane locally or on a remote SSH host.
+export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResult, Error] {
+  let resolved = policy.resolve(root, opts.harness, opts.tier, opts.model, opts.effort)?
+  let brief_src = absolute_path(opts.brief)?
+  let brief_text = match brief_src.read_text() {
+    Ok(content) => content
+    Err(failure) => { return Err(RunnerError.Failed(f"cannot read brief {brief_src.display()}: {failure.message}")) }
+  }
+  var cwd_str = opts.cwd
+  if opts.host == null {
+    let cwd_path = absolute_path(opts.cwd)?
+    if !(cwd_path.is_dir() ?? false) {
+      return Err(RunnerError.Failed(f"--cwd is not a directory: {cwd_path.display()}"))
+    }
+    cwd_str = cwd_path.resolve()?.display()
+  }
+  let run_dir = if let location = opts.out {
+    absolute_path(location)?
+  } else {
+    default_run_dir(cwd_str, opts.harness, opts.host)?
+  }
+  mkdir_p(run_dir)?
+  let brief_copy = fp"{run_dir}/brief.md"
+  brief_copy.write(brief_text)?
+  if let host = opts.host {
+    let run_name = run_dir.basename()
+    let remote_run_dir = f"{cwd_str}/.work/tmp/agent-run/{run_name}"
+    let tmux_session = sanitize_session(run_name)
+    let rec = launch_remote(host, opts.harness, resolved, opts.profile, cwd_str, run_dir, brief_copy, remote_run_dir, tmux_session, 1, null)?
+    return Ok(LaneResult(run_dir: run_dir, rec: rec))
+  }
+  let events_path = fp"{run_dir}/events.jsonl"
+  let stderr_path = fp"{run_dir}/stderr.log"
+  let last_path = fp"{run_dir}/last.md"
+  let outcome = if opts.harness == "codex" {
+    let bypass = codex_config_needs_bypass()
+    let argv = codex_run_argv(resolved.model, resolved.effort, cwd_str, last_path, bypass)
+    run_process("codex", argv, Path(cwd_str), brief_copy, events_path, stderr_path, opts.timeout_seconds)?
+  } else {
+    let argv = agy_run_argv(resolved.model, opts.profile, brief_text)
+    run_process("agy", argv, Path(cwd_str), p"/dev/null", events_path, stderr_path, opts.timeout_seconds)?
+  }
+  let events_text = match events_path.read_text() {
+    Ok(content) => content
+    Err(_) => ""
+  }
+  let parsed = events.parse(opts.harness, events_text, outcome.exit_code, outcome.state)
+  if opts.harness == "agy" {
+    if let msg = parsed.last_message {
+      last_path.write(msg)?
+    }
+  }
+  let ev = evidence.collect_local(opts.harness, resolved.model, parsed.thread_id, parsed.conversation_id)
+  let rec = record.RunRecord(
+    schema_version: 1,
+    harness: opts.harness,
+    tier: resolved.tier,
+    requested: record.Requested(model: resolved.model, effort: resolved.effort),
+    profile: opts.profile,
+    cwd: cwd_str,
+    host: null,
+    remote: null,
+    ids: record.Ids(thread_id: parsed.thread_id, conversation_id: parsed.conversation_id),
+    model_evidence: ev,
+    completion: record.Completion(
+      transport: record.Transport(state: outcome.state, exit_code: outcome.exit_code, terminal_event: parsed.terminal_event),
+      execution: record.Execution(
+        status: parsed.execution_status,
+        detail: parsed.detail,
+        resumable: parsed.resumable,
+        note: parsed.note,
+      ),
+      accepted: null,
+    ),
+    artifacts: record.Artifacts(
+      brief: brief_copy.display(),
+      events: events_path.display(),
+      stderr: stderr_path.display(),
+      last_message: last_path.display(),
+    ),
+    turns: 1,
+  )
+  record.save(run_dir, rec)?
+  Ok(LaneResult(run_dir: run_dir, rec: rec))
+}
+
+## Resume an existing lane run with a follow-up brief; refuses non-resumable runs.
+export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[LaneResult, Error] {
+  let run_dir = absolute_path(opts.run_dir)?
+  let existing = record.load(run_dir)?
+  if existing.completion.execution.status == "provider-refused" or !existing.completion.execution.resumable {
+    let reason = existing.completion.execution.note ?? "this run cannot be resumed; start a fresh thread"
+    return Err(RunnerError.Refused(reason))
+  }
+  let resolved = policy.resolve(root, existing.harness, existing.tier, if existing.tier == null { existing.requested.model } else { null }, if existing.tier == null { existing.requested.effort } else { null })?
+  let resume_id = if existing.harness == "codex" {
+    if let value = existing.ids.thread_id { value } else {
+      return Err(RunnerError.Failed("cannot resume codex run: no thread_id recorded in run.json"))
+    }
+  } else {
+    if let value = existing.ids.conversation_id { value } else {
+      return Err(RunnerError.Failed("cannot resume agy run: no conversation_id recorded in run.json"))
+    }
+  }
+  let brief_src = absolute_path(opts.brief)?
+  let brief_text = match brief_src.read_text() {
+    Ok(content) => content
+    Err(failure) => { return Err(RunnerError.Failed(f"cannot read brief {brief_src.display()}: {failure.message}")) }
+  }
+  let next_turn = existing.turns + 1
+  let brief_copy = fp"{run_dir}/brief-turn-{next_turn}.md"
+  brief_copy.write(brief_text)?
+  if let host = existing.host {
+    let remote = if let info = existing.remote { info } else {
+      return Err(RunnerError.Failed("remote run missing remote metadata"))
+    }
+    let rec = launch_remote(
+      host, existing.harness, resolved, existing.profile, existing.cwd,
+      run_dir, brief_copy, remote.run_dir, remote.tmux_session, next_turn, resume_id,
+    )?
+    return Ok(LaneResult(run_dir: run_dir, rec: rec))
+  }
+  let turn_events = fp"{run_dir}/events-turn-{next_turn}.jsonl"
+  let stderr_path = fp"{run_dir}/stderr.log"
+  let last_path = fp"{run_dir}/last.md"
+  let outcome = if existing.harness == "codex" {
+    let bypass = codex_config_needs_bypass()
+    let argv = codex_resume_argv(resolved.model, resolved.effort, resume_id, last_path, bypass)
+    run_process("codex", argv, Path(existing.cwd), brief_copy, turn_events, stderr_path, opts.timeout_seconds)?
+  } else {
+    let argv = agy_resume_argv(resolved.model, existing.profile, resume_id, brief_text)
+    run_process("agy", argv, Path(existing.cwd), p"/dev/null", turn_events, stderr_path, opts.timeout_seconds)?
+  }
+  let turn_text = match turn_events.read_text() {
+    Ok(content) => content
+    Err(_) => ""
+  }
+  let events_path = Path(existing.artifacts.events)
+  let prior_events = match events_path.read_text() {
+    Ok(content) => content
+    Err(_) => ""
+  }
+  let combined_events = if prior_events == "" {
+    turn_text
+  } else if prior_events.ends_with("\n") {
+    prior_events + turn_text
+  } else {
+    prior_events + "\n" + turn_text
+  }
+  events_path.write(combined_events)?
+  let parsed = events.parse(existing.harness, turn_text, outcome.exit_code, outcome.state)
+  let tid = if existing.harness == "codex" {
+    if parsed.thread_id != null { parsed.thread_id } else { existing.ids.thread_id }
+  } else {
+    null
+  }
+  let cid = if existing.harness == "agy" {
+    if parsed.conversation_id != null { parsed.conversation_id } else { existing.ids.conversation_id }
+  } else {
+    null
+  }
+  if existing.harness == "agy" {
+    if let msg = parsed.last_message {
+      last_path.write(msg)?
+    }
+  }
+  let ev = evidence.collect_local(existing.harness, resolved.model, tid, cid)
+  let updated = record.RunRecord(
+    schema_version: existing.schema_version,
+    harness: existing.harness,
+    tier: existing.tier,
+    requested: existing.requested,
+    profile: existing.profile,
+    cwd: existing.cwd,
+    host: null,
+    remote: null,
+    ids: record.Ids(thread_id: tid, conversation_id: cid),
+    model_evidence: ev,
+    completion: record.Completion(
+      transport: record.Transport(state: outcome.state, exit_code: outcome.exit_code, terminal_event: parsed.terminal_event),
+      execution: record.Execution(
+        status: parsed.execution_status,
+        detail: parsed.detail,
+        resumable: parsed.resumable,
+        note: parsed.note,
+      ),
+      accepted: null,
+    ),
+    artifacts: record.Artifacts(
+      brief: brief_copy.display(),
+      events: events_path.display(),
+      stderr: stderr_path.display(),
+      last_message: last_path.display(),
+    ),
+    turns: next_turn,
+  )
+  record.save(run_dir, updated)?
+  Ok(LaneResult(run_dir: run_dir, rec: updated))
+}
+
+## Refresh and return the status of a local or remote lane run.
+export proc status_lane(opts: arguments.StatusOptions) -> Result[LaneResult, Error] {
+  let run_dir = absolute_path(opts.run_dir)?
+  let rec = record.load(run_dir)?
+  let refreshed = if rec.host != null {
+    refresh_remote(run_dir, rec)?
+  } else {
+    refresh_local(run_dir, rec)?
+  }
+  Ok(LaneResult(run_dir: run_dir, rec: refreshed))
+}
+
+## Poll a local or remote lane run until it reaches a terminal state or times out.
+export proc wait_lane(opts: arguments.WaitOptions) -> Result[LaneResult, Error] {
+  let run_dir = absolute_path(opts.run_dir)?
+  let started = time.monotonic()?
+  while true {
+    let rec = record.load(run_dir)?
+    let refreshed = if rec.host != null {
+      refresh_remote(run_dir, rec)?
+    } else {
+      refresh_local(run_dir, rec)?
+    }
+    if refreshed.completion.transport.state != "running" and refreshed.completion.execution.status != "running" {
+      return Ok(LaneResult(run_dir: run_dir, rec: refreshed))
+    }
+    if let limit = opts.timeout_seconds {
+      let elapsed_ns = time.monotonic()? - started
+      if elapsed_ns >= limit * 1000000000 {
+        return Err(RunnerError.Timeout(f"wait timed out after {limit}s"))
+      }
+    }
+    time.sleep(250ms)?
+  }
+  Err(RunnerError.Failed("unreachable wait loop exit"))
+}
