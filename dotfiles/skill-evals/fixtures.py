@@ -46,7 +46,14 @@ def source_contract(version: str) -> str:
 
 def copy_skills(destination: Path, version: str) -> None:
     if version == "candidate":
-        shutil.copytree(SKILL_TREE, destination, symlinks=False)
+        listed = git(SKILL_TREE, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".")
+        for name in filter(None, listed.split("\0")):
+            source = SKILL_TREE / name
+            if not source.exists():
+                continue
+            target = destination / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
         return
     archive = subprocess.run(
         ["git", "-C", str(REPO), "archive", "--format=tar", "HEAD", "dotfiles/base/.agents/skills"],

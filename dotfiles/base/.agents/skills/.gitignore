@@ -5,3 +5,5 @@
 !/.sym-dir
 !/[!.]*/
 !/**/SKILL.md
+# Claude Code's built-in skill sync writes here through ~/.claude/skills.
+/synced/

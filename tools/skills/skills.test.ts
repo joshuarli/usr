@@ -34,6 +34,9 @@ test('links do not change invocation', () => fixture((root, skill) => {
   const refs = JSON.parse(run('refs', 'alpha', '--json', '--root', root).stdout); assert.equal(refs[0].invocation, 'explicit')
 }))
 test('real tree is current', () => { assert.equal(run('check').status, 0); assert.equal(run('generate', '--check').status, 0) })
+test('real skill root ignores the Claude Code skill sync', () => {
+  assert.equal(spawnSync('git', ['-C', repo, 'check-ignore', '-q', '--no-index', 'dotfiles/base/.agents/skills/synced/bundle/docx/SKILL.md']).status, 0)
+})
 
 test('blank lines inside policy are normalized', () => fixture((root, skill) => {
   const file = join(skill, 'SKILL.md'), yaml = join(skill, 'agents/openai.yaml')
@@ -64,6 +67,13 @@ test('links to the same skill are deduplicated', () => fixture((root, skill) => 
   const result = run('list', '--json', '--root', installed); assert.equal(result.status, 0, result.stderr); assert.equal(JSON.parse(result.stdout).length, 1)
 }))
 
+test('foreign directories must be ignored by the skill root', () => fixture((root) => {
+  assert.equal(spawnSync('git', ['init', '-q', root]).status, 0)
+  mkdirSync(join(root, 'synced/bundle/docx'), { recursive: true }); writeFileSync(join(root, 'synced/bundle/docx/SKILL.md'), 'foreign\n')
+  const stray = run('check', '--root', root); assert.equal(stray.status, 1); assert.match(stray.stderr, /synced: no SKILL\.md/)
+  writeFileSync(join(root, '.gitignore'), '/synced/\n')
+  const ignored = run('list', '--json', '--root', root); assert.equal(ignored.status, 0, ignored.stderr); assert.deepEqual(JSON.parse(ignored.stdout).map((s: { id: string }) => s.id), ['alpha'])
+}))
 test('explicit skills cannot describe a situational trigger', () => fixture((root, skill) => {
   const file = join(skill, 'SKILL.md'), original = readFileSync(file, 'utf8')
   writeFileSync(file, original.replace('description: "Use it. Skip other work."', 'description: "Use when the user says they are going to sleep."\ndisable-model-invocation: true'))

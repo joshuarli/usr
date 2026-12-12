@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync, unlink
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 
 type Record = { id: string; description: string; invocation: 'auto' | 'explicit'; path: string; body: string; references: string[]; sha256: string }
 type Skill = { record: Record; text: string; front: string[]; yaml: string | null; file: string; yamlFile: string; missing: string[] }
@@ -11,13 +11,20 @@ const globalRoot = resolve(repo, 'dotfiles/base/.agents/skills')
 const rel = (path: string) => relative(repo, path)
 const read = (path: string) => readFileSync(path, 'utf8')
 const sizeExempt = new Set(['orchestrate', 'ultrareview'])
+// Harnesses write into the linked skill root; its .gitignore names the directories they own.
+function assertHarnessOwned(root: string, name: string) {
+  const probe = spawnSync('git', ['-C', root, 'check-ignore', '-q', '--', `${name}/`])
+  if (probe.status === 0) return
+  if (probe.status !== 1) throw Error(`${rel(join(root, name))}: no SKILL.md, and git check-ignore failed (${probe.error?.message ?? `exit ${probe.status ?? probe.signal}`})`)
+  throw Error(`${rel(join(root, name))}: no SKILL.md; add it, or ignore a harness-owned directory in ${rel(join(root, '.gitignore'))}`)
+}
 function parse(root: string): Skill[] {
-  const entries = readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory() || e.isSymbolicLink()).map(e => {
+  const entries = readdirSync(root, { withFileTypes: true }).filter(e => !e.name.startsWith('.') && (e.isDirectory() || e.isSymbolicLink())).map(e => {
     const path = join(root, e.name)
     let directory: boolean
     try { directory = statSync(path).isDirectory() } catch (error) { throw Error(`${rel(path)}: ${error instanceof Error ? error.message : String(error)}`) }
     return { name: e.name, path, directory, target: realpathSync(path) }
-  }).filter(e => e.directory).sort((a, b) => Number(b.name === basename(b.target)) - Number(a.name === basename(a.target)) || a.name.localeCompare(b.name))
+  }).filter(e => e.directory && (existsSync(join(e.path, 'SKILL.md')) || (assertHarnessOwned(root, e.name), false))).sort((a, b) => Number(b.name === basename(b.target)) - Number(a.name === basename(a.target)) || a.name.localeCompare(b.name))
   const seen = new Set<string>()
   return entries.filter(e => { if (seen.has(e.target)) return false; seen.add(e.target); return true }).map(e => {
     const id = e.name, file = join(root, id, 'SKILL.md'), text = read(file), lines = text.split('\n')
