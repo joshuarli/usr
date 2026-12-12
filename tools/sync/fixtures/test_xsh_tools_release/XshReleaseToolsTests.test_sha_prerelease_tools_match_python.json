@@ -1,0 +1,1504 @@
+[
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.cargo-mutants.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.cargo-mutants.<stage>",
+   "3195506412 89 $ROOT/home/.local/bin/.cargo-mutants.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.img.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.img.<stage>",
+   "3484184267 79 $ROOT/home/.local/bin/.img.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.less.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.less.<stage>",
+   "357340732 78 $ROOT/home/.local/bin/.less.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 3,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:cargo-mutants",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:lz",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "✓ Installed $ROOT/home/.local/bin/img",
+   "✓ Installed $ROOT/home/.local/bin/less"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 3,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:cargo-mutants",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:lz",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· cargo-mutants is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
+   "· img is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
+   "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.cargo-mutants.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.cargo-mutants.<stage>",
+   "3195506412 89 $ROOT/home/.local/bin/.cargo-mutants.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.img.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.img.<stage>",
+   "1850927934 79 $ROOT/home/.local/bin/.img.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 3,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:cargo-mutants",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:lz",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "✓ Installed $ROOT/home/.local/bin/img",
+   "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'\n",
+   ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"three\"\n",
+   ".local/state/dl/img": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:\"two\"\n",
+   ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: release checksum mismatch",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: release checksum mismatch"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: img-aarch64-apple-darwin.tar.xz is not listed in SHA256SUMS",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: img-aarch64-apple-darwin.tar.xz is not listed in SHA256SUMS"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: SHA256SUMS download failed",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: SHA256SUMS download failed"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: img-aarch64-apple-darwin.tar.xz download failed",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: img-aarch64-apple-darwin.tar.xz download failed"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: img-aarch64-apple-darwin.tar.xz does not contain img-aarch64-apple-darwin",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: img-aarch64-apple-darwin.tar.xz does not contain img-aarch64-apple-darwin"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: no valid release-<sha> prerelease found",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: no valid release-<sha> prerelease found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: no valid release-<sha> prerelease found",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: no valid release-<sha> prerelease found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: https://github.com/joshuarli/img/releases/download/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/img-aarch64-apple-darwin archive is unreachable",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: https://github.com/joshuarli/img/releases/download/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/img-aarch64-apple-darwin archive is unreachable"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.img.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.img.<stage>",
+   "3484184267 79 $ROOT/home/.local/bin/.img.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/img"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: keeping installed img (no valid release-<sha> prerelease found; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.img.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.img.<stage>",
+   "3484184267 79 $ROOT/home/.local/bin/.img.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/img"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: keeping installed img (no valid release-<sha> prerelease found; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.img.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.img.<stage>",
+   "3484184267 79 $ROOT/home/.local/bin/.img.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/img"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: keeping installed img (https://github.com/joshuarli/img/releases/download/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/img-aarch64-apple-darwin archive is unreachable; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 3,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:cargo-mutants",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:lz",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "✓ Installed $ROOT/home/.local/bin/img",
+   "✓ Installed $ROOT/home/.local/bin/less"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 3,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:cargo-mutants",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:lz",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· cargo-mutants is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
+   "· img is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
+   "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 3,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:cargo-mutants",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:lz",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "✓ Installed $ROOT/home/.local/bin/img",
+   "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'\n",
+   ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"three\"\n",
+   ".local/state/dl/img": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:\"two\"\n",
+   ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: release checksum mismatch",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: release checksum mismatch"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: img-x86_64-unknown-linux-musl-static.tar.xz is not listed in SHA256SUMS",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: img-x86_64-unknown-linux-musl-static.tar.xz is not listed in SHA256SUMS"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: SHA256SUMS download failed",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: SHA256SUMS download failed"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: img-x86_64-unknown-linux-musl-static.tar.xz download failed",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: img-x86_64-unknown-linux-musl-static.tar.xz download failed"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: img-x86_64-unknown-linux-musl-static.tar.xz does not contain img-x86_64-unknown-linux-musl-static",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: img-x86_64-unknown-linux-musl-static.tar.xz does not contain img-x86_64-unknown-linux-musl-static"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: no valid release-<sha> prerelease found",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: no valid release-<sha> prerelease found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: no valid release-<sha> prerelease found",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: no valid release-<sha> prerelease found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install img skipped: https://github.com/joshuarli/img/releases/download/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/img-x86_64-unknown-linux-musl-static archive is unreachable",
+     "name": "tool:img",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping img: https://github.com/joshuarli/img/releases/download/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/img-x86_64-unknown-linux-musl-static archive is unreachable"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/img"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: keeping installed img (no valid release-<sha> prerelease found; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/img"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: keeping installed img (no valid release-<sha> prerelease found; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "✓ Installed $ROOT/home/.local/bin/img"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:img",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "! Warning: keeping installed img (https://github.com/joshuarli/img/releases/download/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/img-x86_64-unknown-linux-musl-static archive is unreachable; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/state/dl/img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ }
+]

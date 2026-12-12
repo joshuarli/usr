@@ -1,0 +1,55 @@
+[
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.fastermod.<stage>",
+   "managed codesign"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fastermod"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/nodejs": "dir 755",
+   ".local/share/nodejs/current": "dir 755",
+   ".local/share/nodejs/current/bin": "dir 755",
+   ".local/share/nodejs/current/bin/codesign": "file 755 text:#!/bin/sh\nprintf 'managed codesign\\n' >> '$ROOT/commands.log'\n",
+   ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fastermod": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ }
+]

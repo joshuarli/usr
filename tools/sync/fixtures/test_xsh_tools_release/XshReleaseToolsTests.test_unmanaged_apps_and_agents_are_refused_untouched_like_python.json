@@ -1,0 +1,184 @@
+[
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 2,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install mactop skipped: existing $ROOT/home/Applications/mactop.app is not managed by sync",
+     "name": "tool:mactop",
+     "state": "failed"
+    },
+    {
+     "detail": "RuntimeError: install view skipped: existing $ROOT/home/Applications/View.app is not managed by sync",
+     "name": "tool:view",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync",
+   "✗ Skipping view: existing $ROOT/home/Applications/View.app is not managed by sync"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   "Applications": "dir 755",
+   "Applications/View.app": "dir 755",
+   "Applications/View.app/Contents": "dir 755",
+   "Applications/View.app/Contents/mine": "file 644 text:mine",
+   "Applications/mactop.app": "dir 755",
+   "Applications/mactop.app/Contents": "dir 755",
+   "Applications/mactop.app/Contents/mine": "file 644 text:mine"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 2,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install mactop skipped: existing $ROOT/home/Applications/mactop.app is not managed by sync",
+     "name": "tool:mactop",
+     "state": "failed"
+    },
+    {
+     "detail": "RuntimeError: install view skipped: existing $ROOT/home/Applications/View.app is not managed by sync",
+     "name": "tool:view",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync",
+   "✗ Skipping view: existing $ROOT/home/Applications/View.app is not managed by sync"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   "Applications": "dir 755",
+   "Applications/View.app": "link $ROOT/elsewhere",
+   "Applications/mactop.app": "link $ROOT/elsewhere"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install mactop skipped: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync",
+     "name": "tool:mactop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping mactop: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   "Applications": "dir 755",
+   "Library": "dir 755",
+   "Library/LaunchAgents": "dir 755",
+   "Library/LaunchAgents/com.mactop.plist": "file 644 text:mine"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "sentry",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install mactop skipped: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync",
+     "name": "tool:mactop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping mactop: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   "Applications": "dir 755",
+   "Library": "dir 755",
+   "Library/LaunchAgents": "dir 755",
+   "Library/LaunchAgents/com.mactop.plist": "link $ROOT/elsewhere/plist"
+  }
+ }
+]
