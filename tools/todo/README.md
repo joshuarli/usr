@@ -1,6 +1,6 @@
 # todo
 
-`todo` manages the nearest `TODO.md` in the current directory or an ancestor. `--file NAME`, given before the subcommand, selects another backlog file name, such as `todo --file TODO-DESLOP.md list --json`; it is a file name, not a path, and each backlog keeps its own prefix and `Next`. It needs Python 3 and the synced dotfiles checkout. Create a backlog with `Prefix: ABC` and `Next: 1` on separate lines before filing its first ticket. The prefix is three or four uppercase letters. IDs never reuse a number. `todo -h`, or `todo` with no arguments, prints the full reference: every command with its options and an example.
+`todo` manages the nearest `TODO.md` in the current directory or an ancestor. `--file NAME`, given before the subcommand, selects another backlog file name, such as `todo --file TODO-DESLOP.md list --json`; it is a file name, not a path, and each backlog keeps its own prefix and `Next`. Create a backlog with `Prefix: ABC` and `Next: 1` on separate lines before filing its first ticket. The prefix is three or four uppercase letters. IDs never reuse a number. `todo -h`, or `todo` with no arguments, prints the full reference: every command with its options and an example.
 
 `todo show CHB-10` also works outside the owning repository. It checks the nearest `TODO.md` first, then searches repository-root `TODO*.md` backlogs under `~/repos` and this tool's checkout. Set `REPOMOD_ROOT` to another absolute workspace directory. Discovery skips hidden directories, including `.work` worktrees, and follows repository symlinks once. Multiple matching global records fail with the candidate paths. Explicit `--file NAME` selects only the nearest named backlog. Show validates the requested record, so malformed unrelated tickets do not prevent reading it. Other commands operate on the selected local backlog.
 
@@ -54,6 +54,8 @@ Check also fails on a malformed Blocked by field, a closed or unknown blocker, a
 
 Changes use a lock covering the read–modify–write transaction and an atomic replacement in the backlog directory. Git checkouts keep the lock in their worktree-specific Git directory; other directories use `.todo.lock`. The lock serializes cooperating processes in one checkout, not different worktrees. A single integrator owns cross-worktree changes. The tool preserves text outside ticket fields and retains unchanged ticket text; every write collapses runs of blank lines to one, and formatting orders tickets by priority and ID. It does not commit changes or determine whether work is complete.
 
-## XSH candidate
+## Launcher and checks
 
-[tools/todo/run.sh](run.sh) runs the XSH implementation with the dotfiles checkout’s pinned runtime. The synced Python launcher is still used by the benchmark workloads tracked in [USR-188](../../TODO.md).
+`sh sync links` links the base-layer [todo launcher](../../dotfiles/base/.local/bin/todo) into `~/.local/bin`. The launcher uses the dotfiles checkout’s pinned XSH runtime. [tools/todo/run.sh](run.sh) resolves to the same launcher for use from the checkout.
+
+Run `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` from the checkout root to replay the recorded CLI outputs and file changes and verify concurrent ticket allocation. The benchmark’s `todo-list`, `todo-check`, and `todo-add` workloads also use the base-layer launcher.
