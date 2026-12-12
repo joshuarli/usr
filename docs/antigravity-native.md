@@ -38,3 +38,53 @@ After updating and pulling, review `sh sync plan`, resolve any conflicts, then r
 ## Evidence-based child attestation
 
 On the actual authenticated host, obtain each native child's **resolved** concrete model, effective effort and evidence of one bounded tool call. Write a private JSON receipt (not a fabricated config-derived value) containing `harness`, `requested_model`, `observed_model`, `requested_effort`, `observed_effort`, `probe_ok` and `evidence` (path/identifier to the original host log); run `model-attest < receipt.json`. The validator only compares evidence fields and banned families; it does not remotely interrogate the CLI. If the alias cannot resolve to the exact intended Hydrogen/Neon ID and effort, leave that tier unqualified rather than asserting compliance.
+
+## Coordinator-launched headless lanes (Codex vs Antigravity Neon)
+
+Owner decisions (2026-12-12) for when a coordinator (such as a Claude Code session) delegates work to external CLI lanes:
+
+- **Most difficult work:** Use `agy` with `gemini-4-neon-medium`. Neon XHigh and `god` reasoning budgets are overkill.
+- **Security-adjacent work:** Route clearly security-adjacent tasks (sandboxing, setuid helpers, symlink races, fault injection) to `gemini-4-neon-medium` up front.
+- **Codex safety-filter fallback:** When a Codex CLI lane is tripped by its safety filter, move the work to `agy` on `gemini-4-neon-medium`.
+- **Independent review:** For security-sensitive changes, use the other harness as the independent reviewer. On the same `buildlib` cache code during the 2026-12-12 spike, a Neon Medium review reported three high-severity race findings that a Codex expert review had not (still being verified at the time of writing).
+- **Relation to native tier pins:** This is a routing rule for coordinator-launched headless lanes; it does not change any harness's native subagent tier pins. Top-level `agy` sessions keep the `usr-*` table above, and top-level Codex sessions keep their native subagent pins.
+
+### Codex safety filter (`turn.failed`)
+
+Codex CLI lanes can terminate with `"This content was flagged for possible cybersecurity risk..."` (`turn.failed`). Resuming that thread with any message fails the same way, so the thread is unusable.
+
+- **Observed triggers (2026-12-12):** kernel filesystem journal qualification with injected flush failures and crash cuts; cache-hardening work on symlink races and time-of-check/time-of-use (TOCTOU).
+- **Recovery:** The lane's commits survive in the worktree. Push them, then continue in a fresh thread (prefer `agy` with `gemini-4-neon-medium`) with a neutral brief describing the current state.
+
+## Running headless lanes
+
+Spike evidence recorded on 2026-12-12 with `agy 1.5.30` on macOS and `threadripper`.
+
+### Antigravity CLI (`agy -p`)
+
+```sh
+cd <worktree> && agy -p "<brief>" --model gemini-4-neon-medium --output-format stream-json --dangerously-skip-permissions --print-timeout <dur>
+```
+
+- **Working directory:** `agy` has no `-C` flag; `cd` into the worktree first. `AGENTS.md` in the working directory is honored.
+- **Model and effort:** Effort is encoded in the model ID; adding a conflicting `--effort` is rejected before any work (fails closed).
+- **JSON event stream (`--output-format stream-json`):**
+  - `init`: `conversation_id`, `model`, `cwd`, `tools`, `permission_mode`
+  - `step_update`: text deltas and per-step usage
+  - `result`: `status`, `response`, `num_turns`, `usage`
+- **Resume:** Pass `--conversation <id>` using the `conversation_id` from `init`.
+- **Quota and hosts:** `agy usage` shows quota. On 2026-12-12 the same CLI version (`1.5.30`) and quota were available on `threadripper`.
+- **Observed speed (2026-12-12 spike):** a small fix-test-commit task finished in 28 s on Neon High; a read-only security review finished in 212 s on Neon Medium.
+- **Known gaps and brief requirements:**
+  - **Model attestation:** the `init` event only echoes the requested model, and there is no per-step served-model field. Record headless `agy` lanes as `"requested <model>"` unless a stronger check exists.
+  - **Auto-approved tool surface:** with `--dangerously-skip-permissions`, the tool surface includes browser control, web search, image generation, scheduling, and messaging, all auto-approved. Briefs must explicitly forbid any tools or network use the lane must not touch.
+  - **Sandbox flag:** `--sandbox` exists in the CLI but is untested.
+
+### Codex CLI (`codex exec`) for comparison
+
+```sh
+codex exec -C <dir> -m <model> -c model_reasoning_effort=<e> --json -o <last.md> - < brief
+```
+
+- **Resume:** `codex exec resume <thread_id>`.
+- **Served-model verification:** Inspect `~/.codex/sessions/**/rollout-*-<thread_id>.jsonl` for the served model.
