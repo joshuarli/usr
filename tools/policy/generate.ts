@@ -172,7 +172,8 @@ function codexNative(policy: Policy): string {
     `${tier}: ${code(pin.model)} (${code(pin.effort)})`).join("; ")
   const pins = `The native model and reasoning-effort pins are: ${mappings}. ` +
     "Pass both on every spawn; never rely on the unspecified-child defaults in `.codex/config.toml`. If the spawn tool requires a fresh context for model and reasoning-effort overrides, use `fork_turns=\"none\"` with a self-contained brief. If a configured pin is unavailable, report that lane unavailable instead of silently substituting another model. " +
-    `If OpenAI's cybersecurity content filter stops a lane (\`flagged for possible cybersecurity risk\`), rerun it from its preserved work in a fresh session on ${code(policy.codexNative.expert.model)} at the same effort; this is the one sanctioned substitution. `
+    `If OpenAI's cybersecurity content filter stops a lane (\`flagged for possible cybersecurity risk\`), rerun it from its preserved work in a fresh session on ${code(policy.codexNative.expert.model)} at the same effort; this is the one sanctioned substitution. ` +
+    (enabled(policy, "antigravity") ? "For coordinator-launched headless Codex lanes, move filter-stopped work to Antigravity CLI (`gemini-4-neon-medium`) instead. " : "")
   if (!bridgeSwitchEnabled(policy.harnesses)) return "**Codex native subagents:** Use tier-matched native subagents directly. " + pins +
     "Use the same brief, worktree, scope and independent verification, without bridge lane registration. No hook gates native subagents."
   return "**Codex native subagents:** " +
@@ -286,6 +287,35 @@ function expertGuidance(policy: Policy): string {
     codex +
     (parents.length ? `Native-only ${conjunction(parents)} parents keep their configured expert agent. ` : "") +
     "Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. Never substitute a weaker model for a blocked expert lane."
+}
+
+function coordinatorLanesSummary(policy: Policy): string {
+  if (!enabled(policy, "antigravity")) return ""
+  const codex = enabled(policy, "codex")
+    ? " If a Codex lane is stopped by OpenAI's cybersecurity content filter (`flagged for possible cybersecurity risk`), push its surviving commits and move the work to a fresh `agy` lane on `gemini-4-neon-medium` with a neutral brief. For security-sensitive changes, use the other harness as the independent reviewer."
+    : ""
+  return "**Coordinator-launched headless lanes:** When a coordinator launches external CLI lanes instead of native subagents, use Antigravity CLI (`agy`) with `gemini-4-neon-medium` for the most difficult work and for clearly security-adjacent work (sandboxing, setuid helpers, symlink races, fault injection); Neon XHigh and `god` budgets are overkill." +
+    codex +
+    " This is a routing rule for coordinator-launched lanes, not a change to any harness's native subagent pins. See [references/pins.md](references/pins.md) and `docs/antigravity-native.md`."
+}
+
+function coordinatorLanesReference(policy: Policy): string {
+  if (!enabled(policy, "antigravity")) return ""
+  const lines = [
+    "**Coordinator-launched headless lanes:** Owner direction (2026-12-12) for external CLI lanes launched by a coordinator; native subagent pins above remain unchanged.",
+    "",
+    "- **Routing:** Use Antigravity CLI (`agy`) with `gemini-4-neon-medium` for the most difficult work and up front for clearly security-adjacent work (sandboxing, setuid helpers, symlink races, fault injection). Neon XHigh and `god` budgets are overkill.",
+    "- **Antigravity headless recipe (`agy`):** `agy` has no `-C` flag, so `cd` into the worktree first (`AGENTS.md` in the working directory is honored): `agy -p \"<brief>\" --model gemini-4-neon-medium --output-format stream-json --dangerously-skip-permissions --print-timeout <dur>`. Resume with `--conversation <id>` from the `init` event. Effort is encoded in the model ID (a conflicting `--effort` fails closed). Record lanes as `requested <model>` (`init` only echoes the requested model) and forbid unused auto-approved tools (browser, web search, image generation, scheduling, messaging) in the brief.",
+  ]
+  if (enabled(policy, "codex")) {
+    lines.push(
+      "- **Codex headless recipe (`codex exec`):** `codex exec -C <dir> -m <model> -c model_reasoning_effort=<e> --json -o <last.md> - < brief`; resume with `codex exec resume <thread_id>`; verify the served model from `~/.codex/sessions/**/rollout-*-<thread_id>.jsonl`.",
+      "- **Codex safety-filter recovery:** A lane stopped with `This content was flagged for possible cybersecurity risk...` (`turn.failed`) cannot be resumed on the same thread. Its commits survive in the worktree: push them, then continue in a fresh `agy` lane on `gemini-4-neon-medium` with a neutral brief describing current state.",
+      "- **Independent review:** For security-sensitive changes, use the other harness as the independent reviewer.",
+    )
+  }
+  lines.push("", "Full spike evidence, observed timings, event schema and gaps are in `docs/antigravity-native.md`.")
+  return lines.join("\n")
 }
 
 function nesting(policy: Policy): string {
@@ -582,6 +612,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     "routing-intro": routingIntro(policy),
     "go-boundary": goBoundary(policy),
     "expert-guidance": expertGuidance(policy),
+    "coordinator-lanes": coordinatorLanesSummary(policy),
     "devin-review": devinReview(policy),
     "nesting": nesting(policy),
     "pin-check": bridgeSwitchEnabled(policy.harnesses) ? PIN_CHECK : "Use the native tier mappings in [references/pins.md](references/pins.md). Bridge model-check and worker tools are disabled.",
@@ -590,6 +621,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
   })
   document("dotfiles/base/.agents/skills/orchestrate/references/pins.md", {
     "native-parents": [...NATIVE_PARENTS.map(id => NATIVE_DESCRIPTIONS[id](policy)), nativeFallback(policy), codexNative(policy)].filter(Boolean).join("\n\n"),
+    "coordinator-lanes": coordinatorLanesReference(policy),
   })
   document("dotfiles/base/.codex/config.toml", {
     "bridge-mcp": bridgeSwitchEnabled(policy.harnesses) && enabled(policy, "codex") ? '[mcp_servers.pi-subagent-bridge]\ncommand = "pi-subagent-bridge"\nargs = ["mcp"]' : "",
