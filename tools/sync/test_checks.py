@@ -252,15 +252,12 @@ class PlannerTests(unittest.TestCase):
 
 
 class SuiteAndDocsTests(unittest.TestCase):
-    def test_suite_runs_the_previous_check_sh_commands_in_order(self):
-        previous = [
+    def test_suite_runs_the_registered_commands_in_order(self):
+        expected = [
             "python3 -I host/macos/sync-test.py",
             "python3 -I tools/sync/claude-worker-test.py",
             "python3 -I tools/sync/pi-worker-test.py",
             'TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail',
-            "python3 -I tools/sync/test_links.py LinkTests",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests",
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_json_text.py',
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_capabilities.py',
@@ -322,7 +319,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py',
         ]
         rendered = [checks.render_argv(checks.BY_ID[i], checks.BY_ID[i].argv) for i in checks.SUITE]
-        self.assertEqual(previous, rendered)
+        self.assertEqual(expected, rendered)
 
     def test_registry_ids_are_unique_and_suite_entries_exist(self):
         self.assertEqual(len(checks.REGISTRY), len(checks.BY_ID))

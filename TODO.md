@@ -154,15 +154,6 @@ Next: 190
 - **Fix with:** none
 - **Effort:** M
 
-### USR-187 · P2 · Move the verification journey and FX Node pins off Python sync
-
-- **Area:** Sync · Python retirement
-- **Where:** .agents/skills/verify-usr/scripts/links-journey.sh; tools/pi-subagent-bridge/experiment/fx/linux.sh
-- **Problem:** The verify-usr links journey imports the Python discovery, planning and apply modules, which also require Python recovery and ownership. The FX Alpine experiment reads Node mirror pins from the Python installer, which still imports ffmpeg_runtime, host_files and ownership.
-- **Recommendation:** Drive the verification journey through XSH in its scratch fixture and make the FX Alpine experiment read Node pins from sync's XSH source of truth. Remove the eight Python modules and their Python-only tests and check registrations once both consumers move. Preserve the XSH replay tests.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-188 · P2 · Delete pinact once workflow-lint (XSH port) lands
 
 - **Area:** GitHub Actions · workflow lint

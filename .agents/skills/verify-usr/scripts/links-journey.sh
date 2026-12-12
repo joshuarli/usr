@@ -1,6 +1,5 @@
 #!/bin/sh
-# Scratch-only journey for the Python sync link reconciler.
-set -u
+set -eu
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
 repo=$(cd "$script_dir/../../../.." && pwd) || exit 1
 scratch_tmp="$repo/.work/tmp"
@@ -37,43 +36,35 @@ cleanup() {
 trap cleanup 0
 trap 'exit 130' 1 2 3 15
 
-record() { printf '%s\n' "$*" | tee -a "$evidence"; }
+record() {
+    printf '%s\n' "$*" >> "$evidence"
+    printf '%s\n' "$*"
+}
 fail() { record "FAIL: $*"; exit 1; }
 
-# The fixture is independent of the usr checkout; only the Python linker
-# modules are imported from usr. No writes reach HOME.
-python_links() {
-    action=$1
-    python3 -I - "$repo/tools/sync" "$fixture" "$action" <<'PY'
-from pathlib import Path
-import sys
-sys.path.insert(0, sys.argv[1])
-from links import discover
-from link_plan import plan_links
-from link_apply import apply
-root = Path(sys.argv[2])
-mode = sys.argv[3]
-plan = plan_links(discover(root, root / "home", "linux"), root / "owned")
-for line in plan.lines():
-    print(line)
-if plan.conflicts:
-    sys.exit(1)
-if mode == "apply":
-    apply(plan, root / "owned")
-PY
+isolated() {
+    env -i PATH="$PATH" LC_ALL=C HOME="$run_dir/home" TARGET="$fixture/home" TMPDIR="$run_dir" \
+        SYNC_XSH_CACHE="$scratch_tmp/verify-usr-xsh" XSH_PREPARED_CACHE="$run_dir/prepared" \
+        GIT_CONFIG_NOSYSTEM=1 "$@"
 }
 
-mkdir -p "$fixture/dotfiles/base/.config" "$fixture/home" || fail 'cannot prepare scratch fixture'
+mkdir -p "$fixture/dotfiles/base/.config" "$fixture/home" "$fixture/bootstrap" "$fixture/tools/sync" \
+    "$run_dir/home/.config/sh" || fail 'cannot prepare scratch fixture'
+: > "$run_dir/home/.config/sh/config.sh" || fail 'cannot prepare scratch shell configuration'
+cp "$repo/sync" "$repo/harnesses.json" "$fixture" || fail 'cannot stage the sync launcher'
+cp "$repo/bootstrap/xsh-run" "$repo/bootstrap/xsh-library-run" "$repo"/bootstrap/xsh-*.lock "$fixture/bootstrap" ||
+    fail 'cannot stage the XSH bootstrap'
+cp "$repo"/tools/sync/*.xsh "$repo/tools/sync/tools.lock.json" "$fixture/tools/sync" || fail 'cannot stage the sync modules'
+cp "$repo/dotfiles/migrate-pinact.sh" "$fixture/dotfiles" || fail 'cannot stage the pinact migration'
 printf 'fixture setting\n' > "$fixture/dotfiles/base/.config/app.conf" || fail 'cannot write source fixture'
-git init -q "$fixture" || fail 'cannot initialize isolated fixture'
-git -C "$fixture" add dotfiles/base/.config/app.conf || fail 'cannot register source fixture'
+isolated git init -q "$fixture" || fail 'cannot initialize isolated fixture'
+isolated git -C "$fixture" add dotfiles/base/.config/app.conf || fail 'cannot register source fixture'
 record 'success journey: create link'
-if python_links apply > "$run_dir/link.out" 2>&1; then
-    cat "$run_dir/link.out" | tee -a "$evidence"
-else
-    cat "$run_dir/link.out" | tee -a "$evidence"
-    fail 'Python link planner rejected a clean scratch target'
+if ! isolated sh "$fixture/sync" links > "$run_dir/link.out" 2>&1; then
+    tee -a "$evidence" < "$run_dir/link.out"
+    fail 'sync links rejected a clean scratch target'
 fi
+tee -a "$evidence" < "$run_dir/link.out"
 link="$fixture/home/.config/app.conf"
 [ -L "$link" ] || fail 'planner did not create the expected link'
 [ "$(readlink "$link")" = '../../dotfiles/base/.config/app.conf' ] || fail 'planner created an unexpected target'
@@ -81,23 +72,27 @@ link="$fixture/home/.config/app.conf"
 record 'observed: link target and contents match the fixture'
 
 record 'success journey: repeat the same operation'
-if python_links apply > "$run_dir/repeat.out" 2>&1; then
-    [ ! -s "$run_dir/repeat.out" ] || fail 'the repeat run was not a no-op'
-else
-    fail 'Python linker rejected an idempotent repeat'
+if ! isolated sh "$fixture/sync" links --json > "$run_dir/repeat.out" 2>&1; then
+    tee -a "$evidence" < "$run_dir/repeat.out"
+    fail 'sync links rejected an idempotent repeat'
 fi
-record 'observed: repeat run produced no changes or output'
+tee -a "$evidence" < "$run_dir/repeat.out"
+jaq -e '[.tasks[] | [.name, .state]] == [["links", "current"]]' "$run_dir/repeat.out" >/dev/null ||
+    fail 'the repeat run was not current'
+[ "$(readlink "$link")" = '../../dotfiles/base/.config/app.conf' ] &&
+    [ "$(cat "$link")" = 'fixture setting' ] || fail 'the repeat changed the link'
+record 'observed: repeat run reported links current and preserved target and contents'
 
 record 'negative journey: preserve a conflicting destination'
 printf 'new fixture setting\n' > "$fixture/dotfiles/base/.config/blocked.conf" || fail 'cannot add conflict source'
-git -C "$fixture" add dotfiles/base/.config/blocked.conf || fail 'cannot register conflict source'
+isolated git -C "$fixture" add dotfiles/base/.config/blocked.conf || fail 'cannot register conflict source'
 printf 'owner data\n' > "$fixture/home/.config/blocked.conf" || fail 'cannot create conflict destination'
 status=0
-python_links apply > "$run_dir/conflict.out" 2>&1 || status=$?
-cat "$run_dir/conflict.out" | tee -a "$evidence"
-[ "$status" -ne 0 ] || fail 'Python linker accepted a conflicting destination'
-grep -q 'CONFLICT: .*home/.config/blocked.conf already exists' "$run_dir/conflict.out" || fail 'linker did not report the destination conflict'
+isolated sh "$fixture/sync" links > "$run_dir/conflict.out" 2>&1 || status=$?
+tee -a "$evidence" < "$run_dir/conflict.out"
+[ "$status" -eq 1 ] || fail "sync links returned $status for a conflicting destination"
+rg -q 'CONFLICT: .*home/\.config/blocked\.conf already exists' "$run_dir/conflict.out" || fail 'linker did not report the destination conflict'
 [ "$(cat "$fixture/home/.config/blocked.conf")" = 'owner data' ] || fail 'the conflicting destination changed'
 [ -L "$link" ] && [ "$(cat "$link")" = 'fixture setting' ] || fail 'the existing valid link changed'
 [ -f "$fixture/dotfiles/base/.config/blocked.conf" ] || fail 'the source fixture was removed'
-record 'observed: Python linker reported the conflict and preserved both destination and source'
+record 'observed: sync links reported the conflict and preserved both destination and source'

@@ -15,7 +15,8 @@ const liveProfile = mode === '--live' ? args[1] : undefined
 if (args.length > (mode === '--live' ? 2 : 1) || !['--setup', '--local-protocol', '--local-acp', '--local', '--live', '--bench'].includes(mode) || (mode === '--live' && args.length === 2 && !args[1])) throw new Error('usage: spike:fx [--setup|--local-protocol|--local-acp|--local|--live [profile]|--bench]')
 mkdirSync(scratch, { recursive: true })
 if (mode === '--setup') {
-  const result = spawnSync('python3', ['-I', fileURLToPath(new URL('./setup.py', import.meta.url)), installHome], { stdio: 'inherit', timeout: 300000, env: { ...process.env, TMPDIR: scratch } })
+  const launcher = fileURLToPath(new URL('./run-xsh.sh', import.meta.url))
+  const result = spawnSync('sh', [launcher, 'setup.xsh', FX_TARGET], { stdio: 'inherit', timeout: 300000, env: { ...process.env, TMPDIR: scratch } })
   process.exitCode = result.status ?? 1
 } else if (mode === '--live') {
   if (!pin) throw new Error('No pinned FX artifact for ' + FX_TARGET)
