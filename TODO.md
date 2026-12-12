@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 189
+Next: 190
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -163,13 +163,22 @@ Next: 189
 - **Fix with:** none
 - **Effort:** M
 
-### USR-188 · P2 · Decouple the standards CLI from the usr-hook release before switching to XSH
+### USR-188 · P2 · Delete pinact once workflow-lint (XSH port) lands
+
+- **Area:** GitHub Actions · workflow lint
+- **Where:** tools/pinact/; dotfiles/base/.local/bin/pinact; dotfiles/migrate-pinact.sh and its call in tools/sync/sync.xsh; tools/bench/bench.py; tools/bench/test_bench.py; tools/sync/checks.py; tools/sync/test_checks.py; tools/python-allowlist/allowlist.txt
+- **Problem:** GitHub Actions pins dependencies through actions.lock. The remaining pinact workflow lint runs in Python and still flags lockfile-covered tags as unpinned. The pinact-check and pinact-lint benchmark rows require inline SHAs.
+- **Recommendation:** Land the XSH workflow-lint port and its regression coverage, accounting for lockfile-covered actions. Then remove tools/pinact, its launcher, the migration script and sync.xsh call, both benchmark rows and their tests, the pinact checks and docs references, and the allowlist entries for deleted Python files.
+- **Fix with:** none
+
+### USR-189 · P2 · Decouple the standards CLI from the usr-hook release before switching to XSH
 
 - **Area:** Coding standards and native hooks
 - **Where:** tools/sync/usr_hook_release.py RELEASE_INPUTS; tools/usr-hook/src/fallback.rs; tools/usr-hook/src/standards.rs locate; tools/hook-fastpath/replay.py; dotfiles/base/.codex/config.toml; dotfiles/base/.claude/settings.json
 - **Problem:** The pinned usr-hook release covers both standards.py and the installed standards launcher. The Rust fallback, harness fallbacks, and reference replay pass the launcher to python3 -I -S. Replacing the launcher with a shell entry point would fail both the release drift check and Python's fallback execution even with standards.py retained.
 - **Recommendation:** Keep the frozen Python hook reference callable independently of the CLI and update the native and harness fallbacks, release input list, native path resolver, and replay to use that reference. Publish usr-hook and bump tools/sync/usr-hook.pin.json as described in docs/sync.md. Qualify the XSH CLI against the recorded corpus before switching the launcher. Remove the frozen Python source and tests in a coordinated hook release once the remaining fallback and replay consumers have migrated.
 - **Fix with:** reference-parity
+||||||| a12914ec
 - **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts

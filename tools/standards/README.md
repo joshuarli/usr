@@ -25,5 +25,5 @@ revision, and `measure` to time 20 fresh CLI processes running a clean
 The shipped native hook and the harness fallbacks both use
 `python3 -I -S ~/.local/bin/standards hook`. The usr-hook release drift
 check compares both that launcher and `standards.py` to the pinned release.
-USR-188 tracks moving these consumers to an independent reference and
+USR-189 tracks moving these consumers to an independent reference and
 releasing the updated hook so the CLI can switch to XSH.

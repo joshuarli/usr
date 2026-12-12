@@ -18,7 +18,7 @@ A whole-repo refresh includes enforcement and ablation. For a requested change, 
 
 ## Inventory and classify
 
-Save the original text and source commit. Run the bundled [helper](scripts/docs-refresh-audit.py) with `inventory --root REPO`, `--untracked` for drafts, and repeated `--include PATH` for unusual files. It reports paths, exact bytes, hashes, and kinds; `--help` describes limits and failures. Reads are checked per file; inventory submodules separately. Review its discovery gaps; record inline instruction fields and their containers manually. Filename matching cannot classify claims. Count Markdown lines too.
+Save the original text and source commit. List tracked paths with `git ls-files` and drafts with `git ls-files --others --exclude-standard`. Inventory submodules separately and record inline instruction fields and their containers manually. Run `mdtool check` over the scoped docs, adding `--untracked` for drafts, and use `mdtool anchors` to inspect headings as needed. Count Markdown lines too.
 
 For every doc, rule, and skill, record audience, generated source or symlink target, code consumers, and delivery mode: injected, advertised metadata, or available on demand. Record independent purposes such as human manuals, legal notices, history, and executable fixtures.
 
