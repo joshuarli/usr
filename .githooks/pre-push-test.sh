@@ -44,20 +44,21 @@ run() {
     fi
 }
 
-run 'an update checks from the remote sha' 0 "check --changed --base $second" 0 "refs/heads/topic $third refs/heads/topic $second"
+run 'an update checks what differs from both the remote sha and origin/main' 0 "check --changed --base $second --base $first" 0 "refs/heads/topic $third refs/heads/topic $second"
 run 'a new branch checks from the merge base with origin/main' 0 "check --changed --base $first" 0 "refs/heads/topic $third refs/heads/topic $zero"
-run 'a failing check fails the push' 1 "check --changed --base $second" 1 "refs/heads/topic $third refs/heads/topic $second"
+run 'a failing check fails the push' 1 "check --changed --base $second --base $first" 1 "refs/heads/topic $third refs/heads/topic $second"
 run 'a deletion runs no check' 0 '' 1 "(delete) $zero refs/heads/topic $second"
 run 'a push of a ref that is not checked out fails without a check' 1 '' 0 "refs/heads/topic $second refs/heads/topic $first"
-run 'every pushed ref is checked' 0 "check --changed --base $first
-check --changed --base $second" 0 "refs/heads/topic $third refs/heads/a $first
+run 'every pushed ref is checked' 0 "check --changed --base $first --base $first
+check --changed --base $second --base $first" 0 "refs/heads/topic $third refs/heads/a $first
 refs/heads/topic $third refs/heads/b $second"
 
 GIT_DIR=$(git rev-parse --absolute-git-dir) GIT_WORK_TREE=$repo; export GIT_DIR GIT_WORK_TREE
-run 'checks run without the git environment a linked worktree hook inherits' 0 "check --changed --base $second" 0 "refs/heads/topic $third refs/heads/topic $second"
+run 'checks run without the git environment a linked worktree hook inherits' 0 "check --changed --base $second --base $first" 0 "refs/heads/topic $third refs/heads/topic $second"
 unset GIT_DIR GIT_WORK_TREE
 
 git update-ref -d refs/remotes/origin/main
+run 'an update with no origin/main checks from the remote sha' 0 "check --changed --base $second" 0 "refs/heads/topic $third refs/heads/topic $second"
 run 'a new branch with no origin/main fails without a check' 1 '' 0 "refs/heads/topic $third refs/heads/topic $zero"
 
 echo "testing finished."
