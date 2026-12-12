@@ -10,11 +10,9 @@ import unittest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
-xsh_prepared.pin()
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 TAG = "release-" + "a" * 40
 
 PYTHON_RUNNER = """
@@ -93,7 +91,7 @@ def snapshot(root: Path) -> dict[str, tuple[str, int, str]]:
     return found
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB select the XSH runtime")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class HostTaskTests(unittest.TestCase):
     maxDiff = None
 
@@ -124,11 +122,9 @@ class HostTaskTests(unittest.TestCase):
             change(lane / "home")
 
     def env(self, lane: Path) -> dict[str, str]:
-        env = {key: value for key, value in os.environ.items() if not key.startswith(("XDG_", "CARGO_HOME", "KACHE"))}
-        env.update(HOME=str(lane / "home"), PATH=f"{lane / 'bin'}:/usr/bin:/bin", TMPDIR=str(lane / "tmp"), SYNC_HOST_ROOT=str(lane / "host"))
-        env.update({key: value.replace("<HOME>", str(lane / "home")) for key, value in self.extra.items()})
-        (lane / "tmp").mkdir(exist_ok=True)
-        return env
+        extra = {key: type(value)(value.replace("<HOME>", str(lane / "home")).replace("<LANE>", str(lane))) for key, value in self.extra.items()}
+        return xsh_prepared.environment(lane, {"SYNC_HOST_ROOT": str(lane / "host"), **extra}, PATH=f"{lane / 'bin'}:/usr/bin:/bin",
+                                        PYTHONPATH=xsh_prepared.python_path())
 
     def step(self, task: str, action: str, platform: str = "linux") -> str:
         outputs = self.run_lanes(task, action, platform)
@@ -245,7 +241,7 @@ class HostTaskTests(unittest.TestCase):
         self.rustup()
         self.extra["CARGO_HOME"] = "relative/cargo"
         self.assertEqual(self.step("kache", "status"), "error: ValueError: CARGO_HOME must be an absolute path")
-        self.extra["CARGO_HOME"] = "/opt/cargo"
+        self.extra["CARGO_HOME"] = "<LANE>/opt/cargo"
         self.assertEqual(self.step("kache", "apply"), "error: ValueError: managed kache must be installed beneath HOME")
         self.extra["CARGO_HOME"] = "<HOME>/cargo"
         self.assertEqual(self.step("kache", "apply"), "ok")
@@ -276,7 +272,7 @@ class HostTaskTests(unittest.TestCase):
         self.assertEqual(self.step("alpine", "status"), "true Unbound config valid")
 
     def test_relative_host_root_is_refused_without_the_launcher(self) -> None:
-        self.extra["SYNC_HOST_ROOT"] = "host"
+        self.extra["SYNC_HOST_ROOT"] = xsh_prepared.Unchecked("host")
         python, xsh = (stdout.splitlines()[-1] for stdout, _ in self.run_lanes("alpine", "status"))
         self.assertEqual(python, "error: ValueError: SYNC_HOST_ROOT must be an absolute path")
         self.assertEqual(xsh, "error: SYNC_HOST_ROOT must be an absolute path")

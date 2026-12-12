@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_integration import SOURCE, XSH, XSH_BUILDLIB, XshHomeFixture
+import xsh_prepared
+from test_integration import SOURCE, XSH, XshHomeFixture
 
 SHELL_NOISE = re.compile(r"^sh: .*/\.config/sh/config\.sh not readable, continuing without shared environment$")
 DOCTOR = SOURCE.parents[1] / "dotfiles/doctor"
@@ -27,7 +28,7 @@ exec sh "$(dirname -- "$0")/sync.real" "$@"
 """
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshDoctorTests(XshHomeFixture):
     """Each case runs the shell doctor with Python and `sync doctor` with Python replaced by a stub that fails, from one home."""
 
@@ -39,7 +40,7 @@ class XshDoctorTests(XshHomeFixture):
         (self.root / "python-stub").mkdir()
         self._script("python-stub/python3", "#!/bin/sh\necho python-attempted >&2\nexit 99\n")
         self.xsh_env["PATH"] = str(self.root / "python-stub") + os.pathsep + self.xsh_env["PATH"]
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "init", "-q", str(self.root)], env=self.env, check=True)
         self.switch(pi_subagent_bridge=False)
 
     def only(self, **changes: bool) -> None:
@@ -83,9 +84,11 @@ class XshDoctorTests(XshHomeFixture):
         return path
 
     def oracle(self) -> subprocess.CompletedProcess[str]:
+        xsh_prepared.verify(self.env, self.root)
         return subprocess.run(["sh", str(self.root / "dotfiles/doctor")], env=self.env, cwd=self.root, text=True, capture_output=True, timeout=120)
 
     def xsh_doctor(self, *flags: str) -> subprocess.CompletedProcess[str]:
+        xsh_prepared.verify(self.xsh_env, self.root)
         result = subprocess.run(["sh", str(self.root / "sync"), "doctor", *flags], env=self.xsh_env, cwd=self.root, text=True,
                                 capture_output=True, timeout=120)
         self.assertNotIn("python-attempted", result.stdout + result.stderr)
@@ -134,7 +137,7 @@ class XshDoctorTests(XshHomeFixture):
 
     def test_link_plan_passing_and_conflicting(self):
         self.write("dotfiles/base/.bashrc", "bash")
-        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
         self.healthy()
         (self.root / "home/.bashrc").write_text("mine")
         python = self.compare()
@@ -333,7 +336,7 @@ class XshDoctorTests(XshHomeFixture):
         self.healthy()
         self.write("dotfiles/base/.agents/instructions/AGENTS.md", "rules")
         self.write("dotfiles/base/.agents/skills/skill/SKILL.md", "skill")
-        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
         python = self.compare(quiet=True)
         self.assertIn("problem: canonical agent instructions are unavailable at ~/.agents/instructions/AGENTS.md", python.stdout)
         self.assertIn("problem: shared agent skills are unavailable at ~/.agents/skills", python.stdout)

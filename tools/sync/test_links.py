@@ -25,10 +25,8 @@ from link_plan import plan_links
 from link_apply import LinkApplyError, Ownership, apply
 from ownership import ordering, ordering_for, records, read_manifest
 
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 import xsh_prepared  # noqa: E402
-xsh_prepared.pin()
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 DRIVER = Path(__file__).resolve().parent / "test_links_driver.xsh"
 DRIVER_ERRORS: dict[str, type[Exception]] = {
     "LinkError": LinkError, "LinkApplyError": LinkApplyError, "ValueError": ValueError,
@@ -936,13 +934,13 @@ class XshPlan:
         return list(self.lines_text)
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshLinkTests(LinkTests):
     """Every case above, with discovery, planning and apply run by sync_links.xsh."""
 
     def driver(self, *argv: object) -> dict[str, Any]:
         result = subprocess.run([XSH, str(DRIVER), "--", *map(str, argv)], capture_output=True, text=True, timeout=60,
-                                env={**os.environ, "XSH_MODULE_PATH": XSH_BUILDLIB})
+                                env=xsh_prepared.environment(self.root, home=self.home, XSH_MODULE_PATH=XSH_BUILDLIB))
         try:
             data = json.loads(result.stdout)
         except ValueError:

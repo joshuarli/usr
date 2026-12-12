@@ -1,7 +1,6 @@
 """sync_auth.xsh login probes against Python's auth.login_lines on a disposable home with fake harness CLIs."""
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -10,13 +9,11 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 import xsh_prepared  # noqa: E402
-xsh_prepared.pin()
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class LoginProbeTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -26,8 +23,7 @@ class LoginProbeTests(unittest.TestCase):
         (self.home / ".local/bin").mkdir(parents=True)
         switches = json.loads((SOURCE.parents[1] / "harnesses.json").read_text())
         self.switches = dict.fromkeys(switches, True)
-        self.env = {key: value for key, value in os.environ.items()
-                    if key not in {"META_API_KEY", "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME"}}
+        self.env = xsh_prepared.environment(self.root, home=self.home)
 
     def cli(self, name: str, body: str) -> None:
         path = self.home / ".local/bin" / name
@@ -39,7 +35,7 @@ class LoginProbeTests(unittest.TestCase):
         python = [[line.name, line.state, line.detail] for line in auth.login_lines(self.home, self.env, switches=self.switches)]
         (self.root / "harnesses.json").write_text(json.dumps(self.switches))
         result = subprocess.run([XSH, str(SOURCE / "test_auth_driver.xsh"), "--", str(self.home), str(self.root)],
-                                env=dict(self.env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}"), text=True,
+                                env=xsh_prepared.environment(self.root, home=self.home, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}"), text=True,
                                 capture_output=True, timeout=60, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         xsh = [[line["name"], line["state"], line["detail"]] for line in json.loads(result.stdout)]

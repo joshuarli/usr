@@ -16,6 +16,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Literal, Optional, Sequence
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import xsh_prepared  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 DOC = "docs/development.md"
 BEGIN = "<!-- checks:begin -->"
@@ -44,6 +47,8 @@ class Check:
     per_file: bool = False
     sh_shebang: bool = False
     lint: bool = False
+    xsh: bool = False
+    slow: bool = False
     note: str = ""
 
 
@@ -126,6 +131,9 @@ CODE_MODE = Area("Claude Code Mode toggle or qualification probe (`tools/code-mo
                  "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; "
                  "`sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
 MARKDOWN = Area("Markdown", "see below for `mdtool refs`, `router`, and `check`")
+XSH = Area("XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment",
+           "a check is skipped when the pinned XSH runtime cannot be obtained, and `--changed` names a slow one instead of running it: "
+           "run those before merging an executor change")
 
 SKILL_PATHS = ("dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md")
 CONTRACT_PROJECTIONS = ("dotfiles/base/.commandcode/AGENTS.md", "dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
@@ -144,14 +152,30 @@ USR_HOOK_RELEASE_INPUTS = ("tools/usr-hook/", "dotfiles/base/.local/bin/agent-di
 BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
 SYNC_CORE = ("sync", "tools/sync/main.py", "tools/sync/host_files.py", *BOOTSTRAP, "tools/sync/pi_auth.py")
 WORKER_REG = ("tools/sync/claude-worker.py", "tools/sync/pi-worker.py", "tools/sync/opencode-worker.py", "tools/pi/sync_bridge.py")
+XSH_RUNTIME = ("bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
+               "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh")
+PY_ORACLE = (*LINK_CODE, *SYNC_CORE, "tools/sync/auth.py", "tools/sync/capabilities.py", "tools/sync/ctrs_release.py", "tools/sync/ffmpeg_runtime.py",
+             "tools/sync/fleet.py", "tools/sync/installer.py", "tools/sync/mail_mcp.py", "tools/sync/pi_extensions.py", "tools/sync/pi_offline.py",
+             "tools/sync/pi_release.py", "tools/sync/report.py", "tools/sync/uninstall.py", "tools/sync/usr_hook_release.py", "tools/sync/offline/")
+XSH_SUITE = (*XSH_RUNTIME, "tools/sync/*.xsh", *PY_ORACLE)
+FIXTURE = ("tools/sync/test_integration.py",)
+RELEASE_FIXTURE = (*FIXTURE, "tools/sync/test_xsh_tools_release.py")
+ARCHIVE_FIXTURE = (*RELEASE_FIXTURE, "tools/sync/test_xsh_tools_archive.py", "tools/sync/test_ffmpeg_runtime.py")
+RECOVERY_FIXTURE = (*ARCHIVE_FIXTURE, "tools/sync/test_xsh_recovery.py")
+
+
+def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] = (), slow: bool = False, run: Callable[..., tuple[str, ...]] = bl) -> Check:
+    path = f"tools/sync/{module}"
+    return Check(check_id, (XSH,), run(path, *tests), (*XSH_SUITE, *fixture, path), tmpdir=True, xsh=True, slow=slow)
 
 REGISTRY: tuple[Check, ...] = (
     Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py"), tmpdir=True),
     Check("sbx", (SBX,), py("dotfiles/sbx-test.py"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True),
     Check("sbx-live", (SBX,), py("dotfiles/sbx-test.py", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
-    Check("sync-links", (LINKS,), py("tools/sync/test_links.py"), (*LINK_CODE, "tools/sync/test_links.py")),
+    Check("sync-links", (LINKS,), py("tools/sync/test_links.py", "LinkTests"), (*LINK_CODE, "tools/sync/test_links.py")),
     Check("sync-main", (LINKS, DAG), bl("tools/sync/test_main.py"), (*LINK_CODE, *SYNC_CORE, "tools/sync/test_main.py")),
-    Check("sync-integration", (LINKS, DAG), bl("tools/sync/test_integration.py"), (*LINK_CODE, *SYNC_CORE, "tools/sync/test_integration.py")),
+    Check("sync-integration", (LINKS, DAG), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "SyncIntegrationTests"),
+          (*LINK_CODE, *SYNC_CORE, "tools/sync/test_integration.py", "tools/sync/xsh_prepared.py")),
     Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
     Check("decide-ruff", (DECIDE,), ("uvx", "ruff", "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
     Check("doctor", (DOCTOR, DAG), ("sh", "dotfiles/doctor-test.sh"), ("dotfiles/doctor", "dotfiles/doctor-test.sh", "tools/sync/installer.py", "tools/sync/main.py", "tools/sync/host_files.py", "sync")),
@@ -196,7 +220,30 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-hosts", (DAG,), py("tools/sync/test_fleet.py"), ("tools/sync/fleet.py", "tools/sync/report.py", "tools/sync/test_fleet.py", "tailscale/policy.json")),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
     Check("xsh-lock", (DAG,), py("tools/sync/test_xsh_lock.py"), ("tools/sync/xsh_lock.py", "tools/sync/test_xsh_lock.py", "tools/sync/offline/sitecustomize.py", "tools/sync/*.xsh")),
-    Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), (*SYNC_CORE, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
+    Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), (*SYNC_CORE, *XSH_RUNTIME, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
+    xsh_check("xsh-json-text", "test_json_text.py"),
+    xsh_check("xsh-capabilities", "test_xsh_capabilities.py"),
+    xsh_check("xsh-auth", "test_xsh_auth.py"),
+    xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.py"),
+    xsh_check("xsh-host", "test_xsh_host.py"),
+    xsh_check("xsh-fleet", "test_xsh_fleet.py", fixture=FIXTURE),
+    xsh_check("xsh-uninstall", "test_xsh_uninstall.py", fixture=FIXTURE),
+    xsh_check("xsh-recovery", "test_xsh_recovery.py", fixture=ARCHIVE_FIXTURE),
+    xsh_check("xsh-rollback", "test_xsh_rollback.py", fixture=RECOVERY_FIXTURE),
+    xsh_check("xsh-tools-bundles", "test_xsh_tools_bundles.py", fixture=FIXTURE),
+    xsh_check("xsh-tools-harness-a", "test_xsh_tools_harness_a.py", fixture=RELEASE_FIXTURE),
+    xsh_check("xsh-tools-harness-b", "test_xsh_tools_harness_b.py", fixture=RELEASE_FIXTURE),
+    xsh_check("xsh-tools-node", "test_xsh_tools_node.py", fixture=FIXTURE),
+    xsh_check("xsh-tools-pi", "test_xsh_tools_pi.py", fixture=(*FIXTURE, "tools/sync/test_xsh_tools_node.py")),
+    xsh_check("xsh-tools-release", "test_xsh_tools_release.py", fixture=FIXTURE),
+    xsh_check("xsh-ownership", "test_xsh_ownership.py", fixture=(*FIXTURE, "tools/sync/test_ownership.py")),
+    xsh_check("xsh-concurrency", "test_xsh_concurrency.py", fixture=RECOVERY_FIXTURE),
+    xsh_check("xsh-acquire", "test_xsh_acquire.py", fixture=("sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"), run=py),
+    xsh_check("xsh-links", "test_links.py", "XshLinkTests", run=py),
+    xsh_check("xsh-integration", "test_integration.py", "XshLinksIntegrationTests", "XshToolsIntegrationTests", "XshHomeIntegrationTests", slow=True),
+    xsh_check("xsh-bridges", "test_xsh_bridges.py", slow=True),
+    xsh_check("xsh-doctor", "test_xsh_doctor.py", fixture=(*FIXTURE, "dotfiles/doctor"), slow=True),
+    xsh_check("xsh-tools-archive", "test_xsh_tools_archive.py", fixture=ARCHIVE_FIXTURE, slow=True),
     Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/host_files.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py", "tools/sync/usr_hook_release.py", "tools/sync/usr-hook.pin.json", "host/alpine/tools-server.txt")),
     Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/scripts/require-green-ci.mts", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),
     Check("ffmpeg-runtime", (INSTALLER,), bl("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py", "tools/sync/host_files.py")),
@@ -369,7 +416,10 @@ REGISTRY: tuple[Check, ...] = (
 
 SUITE: tuple[str, ...] = (
     "macos-sync", "claude-worker", "pi-worker", "mail", "mail-mcp", "sync-dag", "sync-main", "pi-extensions", "sync-links",
-    "uninstall", "kache", "installer", "ffmpeg-runtime", "sync-integration", "doctor",
+    "uninstall", "kache", "installer", "ffmpeg-runtime", "sync-integration",
+    "xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery", "xsh-rollback",
+    "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release",
+    "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "doctor",
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
     "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
     "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint", "xsh-fs-lint-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
@@ -389,6 +439,7 @@ class Change:
 class Host:
     platform: Platform
     commands: frozenset[str]
+    xsh_unavailable: Callable[[], Optional[str]]
 
 
 @dataclass(frozen=True)
@@ -418,7 +469,13 @@ def unmet(check: Check, host: Host) -> Optional[str]:
     if check.platform != "any" and check.platform != host.platform:
         return f"requires {check.platform}"
     missing = [c for c in check.needs if c not in host.commands]
-    return f"requires {', '.join(missing)} on PATH" if missing else None
+    if missing:
+        return f"requires {', '.join(missing)} on PATH"
+    if check.slow:
+        return f"slow; run `{render_argv(check, check.argv)}` before merging"
+    if check.xsh and (reason := host.xsh_unavailable()):
+        return f"requires the pinned XSH runtime: {reason}"
+    return None
 
 
 def plan(changes: Sequence[Change], host: Host, first_line: Callable[[str], str],
@@ -490,7 +547,11 @@ def index_differs(root: Path) -> tuple[str, ...]:
 def host_facts(registry: Iterable[Check] = REGISTRY) -> Host:
     platform: Platform = "darwin" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else "any"
     needed = {c for check in registry for c in check.needs}
-    return Host(platform, frozenset(c for c in needed if shutil.which(c)))
+    return Host(platform, frozenset(c for c in needed if shutil.which(c)), xsh_unavailable)
+
+
+def xsh_unavailable() -> Optional[str]:
+    return xsh_prepared.unavailable() or None
 
 
 def first_line_of(root: Path) -> Callable[[str], str]:
@@ -606,8 +667,12 @@ def unpack_buildlib(root: Path) -> None:
 
 
 def run_suite(root: Path) -> int:
+    host = host_facts()
     for check_id in SUITE:
         check = BY_ID[check_id]
+        if check.xsh and (reason := unmet(check, host)):
+            print(f"skipped {check.id}: {reason}")
+            continue
         if subprocess.run(list(check.argv), cwd=root / check.cwd, env=environment(root, check)).returncode:
             print(f"check failed: {check.id}: {render_argv(check, check.argv)}", file=sys.stderr)
             return 1
@@ -688,6 +753,8 @@ def render_check(check: Check) -> str:
         text = "on Linux " + text
     if check.per_file:
         text += " for each changed match"
+    if check.slow:
+        text += " (slow)"
     if check.note:
         text += f" ({check.note})"
     return text

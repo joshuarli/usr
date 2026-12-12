@@ -1,7 +1,6 @@
 """sync_json_text.xsh against Python's json module: key order, member edits and `json.dumps(indent=2)` text."""
 
 import json
-import os
 import sys
 import random
 import subprocess
@@ -10,11 +9,9 @@ import unittest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
-xsh_prepared.pin()
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 SAMPLES = (
     '{"z": 1, "a": {"y": [1, "é", null, true, false], "b": {}}, "m": [], "k": [[]]}',
     '{"floats": [0.01, 1.50, 100000.0, 1e5, 1.5e-7, 0.12345678901234567891, 1e22, 123456789012345678.0, -0.0, 0.0001, 1e16, 9.999e15, 1e400, -1e400]}',
@@ -46,18 +43,19 @@ def document(rng: random.Random, depth: int = 0):
     return {key: document(rng, depth + 1) for key in keys}
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class JsonTextTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.file = Path(self.temp.name) / "doc.json"
+        root = Path(self.temp.name).resolve()
+        self.file = root / "doc.json"
+        self.env = xsh_prepared.environment(root, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
 
     def xsh(self, text: str, *args: str) -> str:
         self.file.write_text(text, encoding="utf-8")
-        env = dict(os.environ, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
         result = subprocess.run([XSH, str(SOURCE / "test_json_text_driver.xsh"), "--", args[0], str(self.file), *args[1:]],
-                                env=env, encoding="utf-8", capture_output=True, timeout=60, check=False)
+                                env=self.env, encoding="utf-8", capture_output=True, timeout=60, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.removesuffix("\n")
 
@@ -88,9 +86,8 @@ class JsonTextTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 json.loads(text)
             self.file.write_text(text, encoding="utf-8")
-            env = dict(os.environ, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
             result = subprocess.run([XSH, str(SOURCE / "test_json_text_driver.xsh"), "--", "render", str(self.file), "utf8"],
-                                    env=env, encoding="utf-8", capture_output=True, timeout=60, check=False)
+                                    env=self.env, encoding="utf-8", capture_output=True, timeout=60, check=False)
             self.assertNotEqual(result.returncode, 0, text)
             self.assertIn("invalid JSON", result.stderr, text)
 
@@ -100,7 +97,7 @@ class JsonTextTests(unittest.TestCase):
                                    ("remove", "missing", None), ("set", "first", '{"type": "stdio", "args": []}'),
                                    ("set", "new", '"value"'), ("set", "dup", "9"), ("set", "last", "[]")):
             data = json.loads(base)
-            if action == "remove":
+            if value is None:
                 data.pop(key, None)
             else:
                 data[key] = json.loads(value)

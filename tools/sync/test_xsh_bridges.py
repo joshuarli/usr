@@ -10,15 +10,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Any, TypedDict
 
 SOURCE = Path(__file__).resolve().parent
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
-xsh_prepared.pin()
+from xsh_prepared import Unchecked  # noqa: E402
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 SCRIPTS = {"opencode": "opencode-worker.py", "mail": "mail_mcp.py", "claude": "claude-worker.py", "pi": "pi-worker.py"}
 SHIM = {"type": "local", "command": ["pi-subagent-bridge", "mcp"], "codemode": False}
 CLAUDE_ENTRY = {"type": "stdio", "command": "agent-mail", "args": ["mcp"]}
@@ -60,8 +60,14 @@ def worker_entry(helper: str, node_path: str, server: str, **extra: object) -> d
     return {**entry, "command": node_path, "args": [STRIP, server], **extra}
 
 
-def install_runtime(home: "Home", data: str = ".local/share", pin_change: Callable[[dict], None] | None = None,
-                    receipt_change: Callable[[dict], None] | None = None, pointer: str | None = None) -> str:
+class RuntimeChange(TypedDict, total=False):
+    pin_change: Callable[[dict[str, Any]], object]
+    receipt_change: Callable[[dict[str, Any]], object]
+    pointer: str
+
+
+def install_runtime(home: "Home", data: str = ".local/share", pin_change: Callable[[dict[str, Any]], object] | None = None,
+                    receipt_change: Callable[[dict[str, Any]], object] | None = None, pointer: str | None = None) -> str:
     """Lay out a selected Pi closure receipt as sync leaves it, without the closure's files."""
     key, triple = host_platform()
     sha = "b" * 64
@@ -148,7 +154,7 @@ def snapshot(home: Path, hide: str, usr: Path | None = None) -> dict[str, tuple[
 Setup = Callable[[Home], object]
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class BridgeTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="usr-bridges-")
@@ -165,12 +171,9 @@ class BridgeTests(unittest.TestCase):
         self.rounds = 0
         self.server = str(self.usr / "tools/pi-subagent-bridge/src/server.ts")
 
-    def environment(self, home: Path, extra: dict[str, str]) -> dict[str, str]:
-        env = {"HOME": str(home), "XDG_CONFIG_HOME": f"{home}/.config", "XDG_STATE_HOME": f"{home}/.local/state",
-               "XDG_DATA_HOME": f"{home}/.local/share", "PATH": f"{home}/bin:/usr/bin:/bin", "LC_ALL": "C.UTF-8",
-               "XSH_PREPARED_CACHE": os.environ["XSH_PREPARED_CACHE"]}
-        env.update(extra)
-        return {key: value.replace("<HOME>", str(home)) for key, value in env.items() if value is not None}
+    def environment(self, home: Path, extra: Mapping[str, str | None]) -> dict[str, str]:
+        values = {key: value if value is None else type(value)(value.replace("<HOME>", str(home))) for key, value in extra.items()}
+        return xsh_prepared.environment(self.root, {"PATH": f"{home}/bin:/usr/bin:/bin", "XDG_CACHE_HOME": None, **values}, home=home)
 
     def twin(self, setup: Setup, service: str | None) -> list[Path]:
         homes = []
@@ -185,7 +188,8 @@ class BridgeTests(unittest.TestCase):
             homes.append(home)
         return homes
 
-    def sided_run(self, setup: Setup, steps: tuple[tuple[str, ...], ...], side: str, env: dict[str, str]) -> list[tuple[Outcome, dict]]:
+    def sided_run(self, setup: Setup, steps: tuple[tuple[str, ...], ...], side: str,
+                  env: Mapping[str, str]) -> list[tuple[Outcome, dict[str, tuple[object, ...]]]]:
         """Run every step on one fresh home and usr checkout at the same paths for each side, so path-derived records match."""
         home, usr = self.root / f"round{self.rounds}" / "home", self.root / f"round{self.rounds}" / "usr"
         for directory in (home, usr):
@@ -199,7 +203,7 @@ class BridgeTests(unittest.TestCase):
             results.append((self.execute(side, home, helper, action, env, usr), snapshot(home, str(home), usr)))
         return results
 
-    def execute(self, side: str, home: Path, helper: str, action: list[str], extra: dict[str, str], usr: Path | None = None) -> Outcome:
+    def execute(self, side: str, home: Path, helper: str, action: list[str], extra: Mapping[str, str], usr: Path | None = None) -> Outcome:
         env = self.environment(home, extra)
         usr = usr or self.usr
         if side == "python":
@@ -211,7 +215,7 @@ class BridgeTests(unittest.TestCase):
         done = subprocess.run(command, env=run_env, cwd=usr, text=True, capture_output=True, timeout=120, check=False)
         return done.returncode, done.stdout.replace(str(home), "<HOME>").replace(str(usr), "<USR>"), done.stderr.replace(str(home), "<HOME>").replace(str(usr), "<USR>")
 
-    def play(self, setup: Setup, *steps: tuple[str, ...], service: str | None = "stopped", env: dict[str, str] | None = None,
+    def play(self, setup: Setup, *steps: tuple[str, ...], service: str | None = "stopped", env: Mapping[str, str] | None = None,
              crash: bool = False, switches: dict[str, bool] | None = None, sided: bool = False) -> list[Outcome]:
         (self.usr / "harnesses.json").write_text(json.dumps(switches or self.switches))
         if sided:
@@ -224,7 +228,7 @@ class BridgeTests(unittest.TestCase):
             for helper, *action in steps:
                 python_runs.append((self.execute("python", python_home, helper, action, env or {}), snapshot(python_home, str(python_home))))
                 xsh_runs.append((self.execute("xsh", xsh_home, helper, action, env or {}), snapshot(xsh_home, str(xsh_home))))
-        outcomes = []
+        outcomes: list[Outcome] = []
         for (helper, *action), (python, python_state), (xsh, xsh_state) in zip(steps, python_runs, xsh_runs, strict=True):
             label = f"{helper} {action}"
             self.assertEqual(xsh[0], python[0], (label, python, xsh))
@@ -470,7 +474,7 @@ class BridgeTests(unittest.TestCase):
             home.opencode({"pi-subagent-bridge": SHIM})
             home.put("other/opencode", "#!/bin/sh\necho elsewhere >> \"$HOME/opencode.log\"\necho stopped\n", 0o755)
             home.put("plain/opencode", "not executable\n", 0o644)
-        for path in ("<HOME>/plain:<HOME>/other:<HOME>/bin", "<HOME>/plain:/usr/bin:/bin", "", "<HOME>/other:/nonexistent"):
+        for path in ("<HOME>/plain:<HOME>/other:<HOME>/bin", "<HOME>/plain:/usr/bin:/bin", "", "<HOME>/other:<HOME>/nonexistent"):
             with self.subTest(path=path):
                 self.opencode_remove_and_verify(setup, service="running", env={"PATH": path})
 
@@ -792,8 +796,8 @@ class BridgeTests(unittest.TestCase):
                           ("mail", "install"), ("mail", "remove"))
 
     def test_mail_environment_must_be_absolute(self):
-        for extra in ({"HOME": "relative/home"}, {"HOME": ""}, {"XDG_DATA_HOME": "relative"}, {"XDG_CONFIG_HOME": "relative"},
-                      {"XDG_DATA_HOME": ""}, {"XDG_CONFIG_HOME": ""}):
+        for extra in ({"HOME": Unchecked("relative/home")}, {"HOME": Unchecked("")}, {"XDG_DATA_HOME": "relative"},
+                      {"XDG_CONFIG_HOME": "relative"}, {"XDG_DATA_HOME": ""}, {"XDG_CONFIG_HOME": ""}):
             with self.subTest(extra=extra):
                 outcomes = self.play(lambda home: None, ("mail", "check"), ("mail", "install"), ("mail", "remove"), env=extra)
                 self.assertTrue(any(item[0] for item in outcomes))
@@ -848,7 +852,7 @@ class BridgeTests(unittest.TestCase):
                 outcomes = self.play(setup, ("mail", "check"))
                 self.assertEqual(outcomes[0][0], status)
 
-    def worker(self, setup: Setup, *steps: tuple[str, ...], on: bool = True, env: dict[str, str] | None = None,
+    def worker(self, setup: Setup, *steps: tuple[str, ...], on: bool = True, env: Mapping[str, str] | None = None,
                crash: bool = False) -> list[Outcome]:
         return self.play(setup, *steps, service=None, sided=True, switches={**self.switches, BRIDGE: on}, env=env, crash=crash)
 
@@ -1223,7 +1227,7 @@ class BridgeTests(unittest.TestCase):
         def receipt(**changes):
             return lambda document: document.update(changes)
 
-        cases = {
+        cases: dict[str, RuntimeChange] = {
             "valid": {}, "bad pointer": {"pointer": "releases/xyz"}, "absolute pointer": {"pointer": "/tmp/x"},
             "other sha": {"pointer": "releases/" + "c" * 64},
             "schema": {"pin_change": pin(schema=2)}, "bool schema": {"pin_change": pin(schema=True)}, "profile": {"pin_change": pin(profile="x")},
@@ -1241,7 +1245,8 @@ class BridgeTests(unittest.TestCase):
                 with self.subTest(helper=helper, case=label):
                     def setup(home, options=options):
                         home.put("bin/node", "#!/bin/sh\n", 0o755)
-                        install_runtime(home, **options)
+                        install_runtime(home, pin_change=options.get("pin_change"), receipt_change=options.get("receipt_change"),
+                                        pointer=options.get("pointer"))
                     self.worker(setup, (helper, "install", "--core"), (helper, "check"), (helper, "plan"), (helper, "install"), (helper, "check"))
 
     def test_workers_require_the_selection_to_name_the_pinned_generation(self):

@@ -12,17 +12,19 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ownership
 from ownership import journal_path, manifest_path
-from test_integration import SOURCE, XSH, XSH_BUILDLIB, XshHomeFixture
+import xsh_prepared
+from test_integration import SOURCE, XSH, XshHomeFixture
 from test_ownership import Crash, crash_at
 
 EXECUTORS = ("python", "xsh")
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshOwnershipTests(XshHomeFixture):
     """`tools`, `links`, `uninstall` and `doctor` agree on `$XDG_STATE_HOME/sync/dl-owned`, and both executors fold the earlier `$HOME/.local/state` record into it."""
 
@@ -33,8 +35,8 @@ class XshOwnershipTests(XshHomeFixture):
         self.record = self.state / "sync/dl-owned"
         self.previous = self.root / "home/.local/state/sync/dl-owned"
         (self.root / "dotfiles/base/.bashrc").write_text("bash")
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], check=True)
+        subprocess.run(["git", "init", "-q", str(self.root)], env=self.env, check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
 
     def home_files(self) -> dict[str, str]:
         """The home's files except the never-unlinked writer leases; manifests by content, since each executor serializes its own."""
@@ -53,7 +55,7 @@ class XshOwnershipTests(XshHomeFixture):
                                                               else hashlib.sha256(path.read_bytes()).hexdigest())
         return found
 
-    def proofs(self, record: Path) -> dict[str, dict[str, str]]:
+    def proofs(self, record: Path) -> Any:
         return json.loads(manifest_path(record).read_text())["entries"] if manifest_path(record).exists() else {}
 
     def lines(self, record: Path) -> list[str]:
@@ -315,7 +317,7 @@ class XshOwnershipTests(XshHomeFixture):
                     spelling = self.spellings().get(name)
                     if spelling is None:
                         self.skipTest(f"no {name} spelling of {home / '.local/state'} on this filesystem")
-                    self.env["XDG_STATE_HOME"] = self.xsh_env["XDG_STATE_HOME"] = str(spelling)
+                    self.env["XDG_STATE_HOME"] = self.xsh_env["XDG_STATE_HOME"] = xsh_prepared.Unchecked(str(spelling))
                     self.sync_with("python", "tools", "fd")
                     claims, proofs = self.lines(self.previous), self.proofs(self.previous)
                     self.assertIn(f"F\t{home}/.local/bin/fd", claims)
@@ -458,7 +460,8 @@ class XshOwnershipTests(XshHomeFixture):
                 try:
                     fcntl.flock(held, fcntl.LOCK_EX)
                     env = self.xsh_env if executor == "xsh" else self.env
-                    run = subprocess.Popen(["sh", str(self.root / "sync"), "uninstall"], env=env, text=True,
+                    xsh_prepared.verify(env, self.root)
+                    run: subprocess.Popen[str] = subprocess.Popen(["sh", str(self.root / "sync"), "uninstall"], env=env, text=True,
                                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
                     try:
                         self.assertTrue(self.lease_taken(Path(str(self.record) + ".lock"), run), "the run never took the record's lease")
@@ -480,7 +483,7 @@ class XshOwnershipTests(XshHomeFixture):
                 self.assertFalse(self.previous.exists())
                 self.assertEqual(self.lines(self.record), ["F\t/outside/old"])
 
-    def lease_taken(self, lease: Path, run: subprocess.Popen) -> bool:
+    def lease_taken(self, lease: Path, run: subprocess.Popen[str]) -> bool:
         """Whether `run` holds `lease` before it exits or a minute passes."""
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline and run.poll() is None:

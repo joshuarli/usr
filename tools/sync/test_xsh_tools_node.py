@@ -19,9 +19,11 @@ import tempfile
 import unittest
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any, TypeIs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_integration  # noqa: E402
+import xsh_prepared  # noqa: E402
 
 NODE_DIGESTS = {
     "darwin-arm64": "ed2461748e9a1e17ade92ec7b2a55c23ec72f09b6ff7eeb00202bd788484a15c",
@@ -91,7 +93,7 @@ def tar_bytes(members: dict[str, bytes | None], *, compression: str, modes: dict
               executable: tuple[str, ...] = ()) -> bytes:
     """A tar archive; a `None` body is a directory and `bin/` members and `executable` names are 0755."""
     stream = io.BytesIO()
-    with tarfile.open(fileobj=stream, mode="w:xz" if compression == "xz" else "w") as bundle:
+    with (tarfile.open(fileobj=stream, mode="w:xz") if compression == "xz" else tarfile.open(fileobj=stream, mode="w")) as bundle:
         for name, body in members.items():
             info = tarfile.TarInfo(name)
             info.mode = (modes or {}).get(name, 0o755 if body is None or name.startswith("bin/") or name in executable else 0o644)
@@ -102,6 +104,14 @@ def tar_bytes(members: dict[str, bytes | None], *, compression: str, modes: dict
                 info.size = len(body)
                 bundle.addfile(info, io.BytesIO(body))
     return gzip.compress(stream.getvalue(), mtime=0) if compression == "gz" else stream.getvalue()
+
+
+Run = tuple[tuple[str, ...], int] | tuple[tuple[str, ...], int, str]
+Step = Run | Callable[[], object]
+
+
+def is_run(item: Step) -> TypeIs[Run]:
+    return isinstance(item, tuple)
 
 
 class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
@@ -166,7 +176,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
         entries = json.loads(self.normalize(manifest.read_text())) if manifest.exists() else None
         return lines, entries
 
-    def step(self, executor: str, *args: str, status: int = 0, command: str = "tools"):
+    def step(self, executor: str, *args: str, status: int = 0, command: str = "tools") -> dict[str, Any]:
         self.log.write_text("")
         result = self.sync_with(executor, command, *args, "--json", status=status)
         lines = result.stdout.splitlines()
@@ -175,7 +185,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 "log": [self.normalize(line) for line in self.log.read_text().splitlines()],
                 "tree": self.tree(), "ownership": self.ownership()}
 
-    def journey(self, steps: list, prepare: Callable[[], None] | None = None, unordered: tuple[str, ...] = ()) -> list[dict]:
+    def journey(self, steps: list[Step], prepare: Callable[[], object] | None = None, unordered: tuple[str, ...] = ()) -> list[dict[str, Any]]:
         """Run the steps on a fresh home for each executor, require identical outcomes, and return Python's.
 
         A step is `(arguments, status)` or `(arguments, status, command)` or a callable that changes the home between runs.
@@ -188,10 +198,10 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 prepare()
             results = []
             for item in steps:
-                if callable(item):
-                    item()
-                else:
+                if is_run(item):
                     results.append(self.step(executor, *item[0], status=item[1], command=item[2] if len(item) > 2 else "tools"))
+                else:
+                    item()
             outcomes.append(results)
         python, xsh = outcomes
         for index, (expected, actual) in enumerate(zip(python, xsh, strict=True)):
@@ -200,7 +210,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 self.assertEqual(*same, f"step {index} {key}")
         return python
 
-    def refusal(self, args: tuple[str, ...], prepare: Callable[[], None] | None, detail: str, *, status: int = 1) -> dict:
+    def refusal(self, args: tuple[str, ...], prepare: Callable[[], object] | None, detail: str, *, status: int = 1) -> dict[str, Any]:
         """One refused install: the report, progress, warnings, files and ownership match Python."""
         outcome = self.journey([(args, status)], prepare)[0]
         self.assertIn(detail, json.dumps(outcome["report"]) + "\n".join(outcome["stderr"]))
@@ -1218,7 +1228,7 @@ class XshNodeToolsTests(test_integration.XshToolsIntegrationTests):
                 self.assertEqual(outcome["tree"][".local/bin/dsh"][0], "link")
 
 
-@unittest.skipUnless(test_integration.XSH and test_integration.XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(test_integration.XSH, xsh_prepared.unavailable())
 class XshFetchAuthorizationTests(unittest.TestCase):
     """The GitHub token reaches api.github.com and no other host, exactly where Python's `fetch` sends it."""
 
@@ -1234,7 +1244,7 @@ class XshFetchAuthorizationTests(unittest.TestCase):
     def fetch(self, urls: tuple[str, ...], **env: str) -> list[str]:
         from urllib.parse import urlsplit
 
-        directory = Path(tempfile.mkdtemp())
+        directory = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
         fixtures = {}
         for url in urls:
@@ -1242,9 +1252,8 @@ class XshFetchAuthorizationTests(unittest.TestCase):
             sent = f"Bearer {token}" if token and urlsplit(url).hostname == "api.github.com" else ""
             fixtures[url] = {"authorization": sent}
         (directory / "urls.json").write_text(json.dumps(fixtures))
-        environment = {key: value for key, value in os.environ.items() if key not in {"GITHUB_TOKEN", "GH_TOKEN"}}
-        environment.update(env, SYNC_XSH_OFFLINE_URLS=str(directory / "urls.json"),
-                           XSH_MODULE_PATH=f"{test_integration.XSH_BUILDLIB}:{test_integration.SOURCE}")
+        environment = xsh_prepared.environment(directory, env, SYNC_XSH_OFFLINE_URLS=str(directory / "urls.json"),
+                                               XSH_MODULE_PATH=f"{test_integration.XSH_BUILDLIB}:{test_integration.SOURCE}")
         result = subprocess.run([test_integration.XSH, str(test_integration.SOURCE / "test_fetch_driver.xsh"), "--", *urls], env=environment,
                                 text=True, capture_output=True, timeout=60, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1252,12 +1261,11 @@ class XshFetchAuthorizationTests(unittest.TestCase):
 
     def requiring(self, url: str, authorization: str, **env: str) -> str:
         """Fetch `url` from a fixture that answers only a request carrying exactly this Authorization header."""
-        directory = Path(tempfile.mkdtemp())
+        directory = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
         (directory / "urls.json").write_text(json.dumps({url: {"authorization": authorization}}))
-        environment = {key: value for key, value in os.environ.items() if key not in {"GITHUB_TOKEN", "GH_TOKEN"}}
-        environment.update(env, SYNC_XSH_OFFLINE_URLS=str(directory / "urls.json"),
-                           XSH_MODULE_PATH=f"{test_integration.XSH_BUILDLIB}:{test_integration.SOURCE}")
+        environment = xsh_prepared.environment(directory, env, SYNC_XSH_OFFLINE_URLS=str(directory / "urls.json"),
+                                               XSH_MODULE_PATH=f"{test_integration.XSH_BUILDLIB}:{test_integration.SOURCE}")
         result = subprocess.run([test_integration.XSH, str(test_integration.SOURCE / "test_fetch_driver.xsh"), "--", url], env=environment,
                                 text=True, capture_output=True, timeout=60, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)

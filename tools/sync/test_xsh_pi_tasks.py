@@ -10,11 +10,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
-xsh_prepared.pin()
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 
 PYTHON_RUNNER = """
 import os
@@ -56,7 +54,7 @@ def snapshot(root: Path) -> dict[str, tuple[str, int, str]]:
     return found
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB select the XSH runtime")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class PiTaskTests(unittest.TestCase):
     maxDiff = None
 
@@ -88,16 +86,15 @@ class PiTaskTests(unittest.TestCase):
     def step(self, task: str, action: str) -> str:
         outputs = []
         for name, lane in self.lanes.items():
-            env = {key: value for key, value in os.environ.items()
-                   if not key.startswith(("XDG_", "PI_CODING_AGENT_DIR"))}
-            env.update(HOME=str(lane / "home"), TMPDIR=str(self.base))
-            env.update({key: value.replace("<LANE>", str(lane)) for key, value in self.extra.items()})
+            env = xsh_prepared.environment(self.base, {key: value.replace("<LANE>", str(lane)) for key, value in self.extra.items()},
+                                           home=lane / "home", PYTHONPATH=xsh_prepared.python_path())
             root = str(lane / "usr")
             if name == "python":
                 argv = [sys.executable, "-s", "-c", PYTHON_RUNNER, str(SOURCE), root, task, action]
             else:
                 env["XSH_MODULE_PATH"] = f"{XSH_BUILDLIB}:{SOURCE}"
                 argv = [XSH, str(SOURCE / "test_pi_tasks_driver.xsh"), "--", root, task, action]
+            xsh_prepared.verify(env, self.base)
             result = subprocess.run(argv, env=env, capture_output=True, encoding="utf-8", timeout=60, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs.append(result.stdout.replace(str(lane), "<LANE>"))

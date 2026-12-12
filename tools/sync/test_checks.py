@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks  # noqa: E402
@@ -18,8 +19,12 @@ from checks import Area, Change, Check, Host  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / ".work" / "tmp"
 ALL = frozenset({"node", "npm", "dash", "shellcheck", "uvx", "busybox"})
-LINUX = Host("linux", ALL)
-DARWIN = Host("darwin", ALL)
+LINUX = Host("linux", ALL, lambda: None)
+DARWIN = Host("darwin", ALL, lambda: None)
+PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
+                "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
+                "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links"}
+SLOW_XSH = {"xsh-integration", "xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
 
 
 def no_shebang(_: str) -> str:
@@ -154,9 +159,45 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual("requires darwin", live.skip)
         live = next(p for p in checks.plan(change, DARWIN, no_shebang).checks if p.check.id == "sbx-live")
         self.assertIsNone(live.skip)
-        bare = Host("linux", frozenset())
+        bare = Host("linux", frozenset(), lambda: None)
         dash = next(p for p in checks.plan([Change("dotfiles/doctor")], bare, no_shebang).checks if p.check.id == "doctor-dash-syntax")
         self.assertEqual("requires dash on PATH", dash.skip)
+
+    def test_xsh_executor_and_runtime_changes_select_every_xsh_suite(self):
+        for path in ("tools/sync/sync_host.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run",
+                     "bootstrap/xsh-library-run", "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh", "tools/sync/main.py"):
+            with self.subTest(path=path):
+                plan = checks.plan([Change(path)], LINUX, no_shebang)
+                self.assertLessEqual(PER_PUSH_XSH | SLOW_XSH, set(ids(plan)))
+                self.assertEqual((), plan.unmapped)
+                skipped = {p.check.id for p in plan.checks if p.skip}
+                self.assertEqual(SLOW_XSH, skipped & (PER_PUSH_XSH | SLOW_XSH))
+        fixture = set(ids(checks.plan([Change("tools/sync/test_integration.py")], LINUX, no_shebang)))
+        self.assertLessEqual({"sync-integration", "xsh-integration", "xsh-fleet", "xsh-doctor", "xsh-recovery", "xsh-tools-node"}, fixture)
+        self.assertNotIn("xsh-json-text", fixture)
+
+    def test_each_xsh_test_module_selects_its_own_check(self):
+        modules = {"test_json_text.py": "xsh-json-text", "test_xsh_host.py": "xsh-host", "test_xsh_tools_pi.py": "xsh-tools-pi",
+                   "test_links.py": "xsh-links", "test_xsh_acquire.py": "xsh-acquire", "test_xsh_concurrency.py": "xsh-concurrency",
+                   "test_xsh_bridges.py": "xsh-bridges"}
+        for module, check_id in modules.items():
+            with self.subTest(module=module):
+                self.assertIn(check_id, ids(checks.plan([Change(f"tools/sync/{module}")], LINUX, no_shebang)))
+        registered = {arg.removeprefix("tools/sync/") for check in checks.REGISTRY if check.xsh for arg in check.argv}
+        present = {path.name for path in (ROOT / "tools/sync").glob("test_xsh_*.py")} - {"test_xsh_lock.py", "test_xsh_tools_journey.py"}
+        self.assertLessEqual(present | {"test_json_text.py", "test_links.py", "test_integration.py"}, registered)
+
+    def test_xsh_checks_are_unrunnable_without_the_runtime_and_slow_ones_never_resolve_it(self):
+        asked = []
+        offline = Host("linux", ALL, lambda: asked.append(1) or "no network")
+        plan = checks.plan([Change("tools/sync/sync_host.xsh")], offline, no_shebang)
+        skips = {p.check.id: p.skip for p in plan.checks}
+        self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-host"])
+        self.assertEqual('slow; run `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_bridges.py` before merging', skips["xsh-bridges"])
+        self.assertIsNone(skips["xsh-lock"])
+        self.assertEqual(len(PER_PUSH_XSH), len(asked))
+        self.assertEqual([], [p.check.id for p in checks.plan([Change("tools/decide/new.txt")], offline, no_shebang).checks if p.check.xsh])
+        self.assertEqual(len(PER_PUSH_XSH), len(asked))
 
     def test_per_file_checks_expand_once_per_changed_script(self):
         heads = {
@@ -188,12 +229,31 @@ class SuiteAndDocsTests(unittest.TestCase):
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_dag.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_main.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_pi_extensions.py",
-            "python3 -I tools/sync/test_links.py",
+            "python3 -I tools/sync/test_links.py LinkTests",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_uninstall.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_kache.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests SyncIntegrationTests",
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_json_text.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_capabilities.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_auth.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_pi_tasks.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_host.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_fleet.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_uninstall.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_recovery.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_rollback.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_bundles.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_harness_a.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_harness_b.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_node.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_pi.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_release.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_ownership.py',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_concurrency.py',
+            'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_xsh_acquire.py',
+            'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_links.py XshLinkTests',
             "sh dotfiles/doctor-test.sh",
             "node dotfiles/pi-git-guard-test.mjs",
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py',
@@ -241,6 +301,18 @@ class SuiteAndDocsTests(unittest.TestCase):
     def test_registry_ids_are_unique_and_suite_entries_exist(self):
         self.assertEqual(len(checks.REGISTRY), len(checks.BY_ID))
         self.assertFalse([i for i in checks.SUITE if checks.BY_ID[i].per_file])
+        self.assertFalse([i for i in checks.SUITE if checks.BY_ID[i].slow])
+        self.assertEqual(PER_PUSH_XSH, {i for i in checks.SUITE if checks.BY_ID[i].xsh})
+        self.assertEqual(SLOW_XSH, {check.id for check in checks.REGISTRY if check.slow})
+
+    def test_suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest(self):
+        area = Area("fake")
+        fakes = (Check("fake-xsh", (area,), ("sh", "-c", "exit 3"), (), xsh=True), Check("fake", (area,), ("true",), ()))
+        output = io.StringIO()
+        with mock.patch.object(checks, "SUITE", ("fake-xsh", "fake")), mock.patch.dict(checks.BY_ID, {c.id: c for c in fakes}), \
+                mock.patch.object(checks.xsh_prepared, "unavailable", return_value="no network"), contextlib.redirect_stdout(output):
+            self.assertEqual(0, checks.run_suite(ROOT))
+        self.assertEqual("skipped fake-xsh: requires the pinned XSH runtime: no network\n", output.getvalue())
 
     def test_docs_render_is_deterministic_and_check_detects_drift(self):
         WORK.mkdir(parents=True, exist_ok=True)
