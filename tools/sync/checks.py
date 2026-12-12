@@ -43,6 +43,7 @@ class Check:
     platform: Platform = "any"
     per_file: bool = False
     sh_shebang: bool = False
+    lint: bool = False
     note: str = ""
 
 
@@ -111,6 +112,8 @@ EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `e
 CI_CAMPAIGN = Area("`ci-campaign` GitHub Actions evidence and experiment records")
 SESSION = Area("`tools/session` session inspector")
 TODO = Area("`todo` backlog tool (`tools/todo`)")
+USAGE_TOOL = Area("`usage` quota reader (`tools/usage`)")
+CLOSE_STALE_PRS = Area("`close-stale-prs`")
 STANDARDS = Area("coding standards or the `standards` selector")
 WORKFLOW_SCRIPTS = Area("`actions/github-script` modules (`.github/scripts`)")
 USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
@@ -156,6 +159,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("pi-git-guard", (GUARD,), ("node", "dotfiles/pi-git-guard-test.mjs"), ("dotfiles/pi-git-guard-test.mjs", "dotfiles/base/.pi/agent/extensions/git-guard"), needs=("node",), note="no Pi login or network"),
     Check("pi-release-install", (PI_RELEASE,), bl("tools/pi/test_release_install.py"), ("tools/pi/",), tmpdir=True),
     Check("pi-offline", (PI_RELEASE,), bl("tools/pi/test_offline.py"), ("tools/pi/",), tmpdir=True),
+    Check("pi-runtime-profiles", (PI_RELEASE,), py("tools/pi/test_runtime_profiles.py"),
+          ("tools/pi/test_runtime_profiles.py", "tools/sync/pi_offline.py")),
     Check("pi-sync-bridge-offline", (PI_BRIDGE_INSTALL,), bl("tools/pi/test_sync_bridge_offline.py"), (*WORKER_REG, "tools/pi/test_sync_bridge_offline.py"), note="in a disposable checkout"),
     Check("claude-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/claude-worker-test.py"), ("tools/sync/claude-worker.py", "tools/sync/claude-worker-test.py")),
     Check("pi-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/pi-worker-test.py"), ("tools/sync/pi-worker.py", "tools/sync/pi-worker-test.py")),
@@ -220,6 +225,8 @@ REGISTRY: tuple[Check, ...] = (
            "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/sh/config.sh"), tmpdir=True),
     Check("kache", (KACHE,), bl("tools/sync/test_kache.py"), ("tools/sync/test_kache.py", "tools/sync/main.py", "dotfiles/base/.local/bin/setup-kache")),
     Check("setup-kache", (KACHE,), py("dotfiles/setup-kache-test.py"), ("dotfiles/base/.local/bin/setup-kache", "dotfiles/setup-kache-test.py")),
+    Check("kache-archive", (KACHE,), py("tools/sync/test_kache_archive.py"),
+          ("tools/sync/test_kache_archive.py", "dotfiles/setup-kache-test.py", "dotfiles/base/.local/bin/setup-kache")),
     Check("cargo-wrappers", (KACHE,), ("sh", "dotfiles/cargo-wrappers-test.sh"),
           ("dotfiles/cargo-wrappers-test.sh", "dotfiles/base/.cargo/config.toml")),
     Check("pinact", (PINACT,), py("tools/pinact/test_pinact.py"), ("tools/pinact/", "dotfiles/base/.local/bin/pinact"), tmpdir=True),
@@ -310,8 +317,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("power-policy-shellcheck", (POWER,), ("shellcheck", "-s", "sh", "dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("shellcheck",)),
     Check("shellcheck-sh", (SHELL,), ("shellcheck", "-s", "sh", "{file}"), ("*.sh",), needs=("shellcheck",), per_file=True),
     Check("shellcheck-bin", (SHELL,), ("shellcheck", "-s", "sh", "{file}"), ("dotfiles/*/.local/bin/*",), needs=("shellcheck",), per_file=True, sh_shebang=True),
-    Check("ruff", (PYTHON,), ("uvx", "ruff", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True),
-    Check("ty", (PYTHON,), ("uvx", "ty", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True),
+    Check("ruff", (PYTHON,), ("uvx", "ruff", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
+    Check("ty", (PYTHON,), ("uvx", "ty", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
     Check("markdown-links", (MARKDOWN,), py("dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"), ("*.md",), per_file=True),
     Check("hook-fastpath", (HOOK_FASTPATH,), py("tools/hook-fastpath/test_replay.py"),
           ("tools/hook-fastpath/", "harnesses.json", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml",
@@ -335,6 +342,9 @@ REGISTRY: tuple[Check, ...] = (
     Check("code-mode-tools", (CODE_MODE,), py("tools/code-mode/test_tools.py"),
           ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
     Check("todo", (TODO,), py("tools/todo/tests/test_todo.py"), ("tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
+    Check("usage", (USAGE_TOOL,), py("tools/usage/tests/test_usage.py"), ("tools/usage/", "dotfiles/base/.local/bin/usage"), tmpdir=True),
+    Check("close-stale-prs", (CLOSE_STALE_PRS,), py("tools/close-stale-prs/tests/test_close_stale_prs.py"),
+          ("tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs.py"), tmpdir=True),
     Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
     Check("experiment", (EXPERIMENT,), py("tools/experiment/tests/test_experiment.py"),
           ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment"), tmpdir=True),
@@ -413,7 +423,8 @@ def plan(changes: Sequence[Change], host: Host, first_line: Callable[[str], str]
             hits = [(c, p) for c, p in hits if not c.deleted and (not check.sh_shebang or first_line(c.path).startswith("#!/bin/sh"))]
         if not hits:
             continue
-        covered.update(c.path for c, _ in hits)
+        if not check.lint:
+            covered.update(c.path for c, _ in hits)
         skip = unmet(check, host)
         if check.per_file:
             for change, pattern in hits:
