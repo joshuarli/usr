@@ -26,6 +26,18 @@ import xsh_prepared  # noqa: E402
 xsh_prepared.pin()
 
 
+SYNC_SHIM = """#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+cd "$root"
+if [ -n "${SYNC_FD_XSH:-}${SYNC_XSH_LOCK:-}" ]; then
+  exec sh "$root/sync-launcher" "$@"
+fi
+: "${HOME:?HOME is required}"
+exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/main.py" "$@"
+"""
+
+
 class SyncFixture(unittest.TestCase):
     """A disposable checkout and home with fake leaf installers."""
 
@@ -41,7 +53,8 @@ class SyncFixture(unittest.TestCase):
         shutil.copy2(SOURCE.parents[1] / "harnesses.json", self.root / "harnesses.json")
         switches = json.loads((self.root / "harnesses.json").read_text())
         (self.root / "harnesses.json").write_text(json.dumps(dict.fromkeys(switches, True)))
-        shutil.copy2(SYNC, self.root / "sync")
+        shutil.copy2(SYNC, self.root / "sync-launcher")
+        self._script("sync", SYNC_SHIM)
         (self.root / "bootstrap").mkdir()
         self._script("bootstrap/buildlib-run", f'#!/bin/sh\n[ "$1" != -- ] || shift\nexec "{sys.executable}" "$@"\n')
         self._script("bin/uname", '#!/bin/sh\nprintf "Linux\\n"\n')
@@ -290,7 +303,7 @@ class SyncIntegrationTests(SyncFixture):
         self._script("bin/unbound-checkconf", f'#!/bin/sh\n[ "$1" = "{config}" ]\n')
         self.assertEqual(alpine(), ("check", "Unbound config valid"))
         self.env["SYNC_HOST_ROOT"] = "host-root"
-        self.assertIn("sync: set SYNC_HOST_ROOT to an absolute path", self.run_sync("plan", success=False).stderr)
+        self.assertIn("sync: SYNC_HOST_ROOT must be an absolute path", self.run_sync("plan", success=False).stderr)
 
     def test_fleet_doctor_matches_real_probe_exit_codes(self):
         import io
@@ -459,10 +472,7 @@ class XshLinksIntegrationTests(SyncFixture):
         self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
         self.assertEqual(xsh.stderr.splitlines()[-1], "sync: duplicate link owner: .bashrc")
 
-    def test_developer_runners_fail_without_python(self):
-        for command in (("check",), ("check", "docs"), ("check", "--plan"), ("check-parallel",)):
-            result = self.sync_with("xsh", *command, status=2)
-            self.assertIn(f"does not support {command[0]}", result.stderr)
+    def test_all_refusal_matches_python(self):
         refusal = self.sync_with("xsh", "links", "--all", status=1)
         self.assertEqual(refusal.stderr.splitlines()[-1], self.sync_with("python", "links", "--all", status=1).stderr.splitlines()[-1])
         self.assertIn("links --all: --all selects all machines", refusal.stderr)

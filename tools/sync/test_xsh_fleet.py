@@ -121,7 +121,7 @@ class FleetFixture(test_integration.SyncFixture):
                                                f'[ "$1" != -- ] || shift\nexec "{sys.executable}" "$@"\n')
         self._script("bin/ssh", FAKE_SSH)
         self._script("bin/tailscale", FAKE_TAILSCALE)
-        shutil.copy2(SOURCE.parents[1] / "sync", self.root / "hosts-sync")
+        self._script("hosts-sync", test_integration.SYNC_SHIM)
         self.fake = self.root / "fake"
         (self.fake / "log").mkdir(parents=True)
         (self.root / "tailscale").mkdir()
