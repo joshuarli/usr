@@ -3,7 +3,9 @@ set -eu
 top=$(git rev-parse --show-toplevel)
 cd "$top"
 # Git exports GIT_DIR to hooks in a linked worktree; checks that create their own repositories must not inherit it.
-unset $(git rev-parse --local-env-vars)
+for var in $(git rev-parse --local-env-vars); do
+    unset "$var"
+done
 zero=0000000000000000000000000000000000000000
 head=$(git rev-parse HEAD)
 status=0
