@@ -171,7 +171,8 @@ function codexNative(policy: Policy): string {
   const mappings = Object.entries(policy.codexNative).map(([tier, pin]) =>
     `${tier}: ${code(pin.model)} (${code(pin.effort)})`).join("; ")
   const pins = `The native model and reasoning-effort pins are: ${mappings}. ` +
-    "Pass both on every spawn; never rely on the unspecified-child defaults in `.codex/config.toml`. If the spawn tool requires a fresh context for model and reasoning-effort overrides, use `fork_turns=\"none\"` with a self-contained brief. If a configured pin is unavailable, report that lane unavailable instead of silently substituting another model. "
+    "Pass both on every spawn; never rely on the unspecified-child defaults in `.codex/config.toml`. If the spawn tool requires a fresh context for model and reasoning-effort overrides, use `fork_turns=\"none\"` with a self-contained brief. If a configured pin is unavailable, report that lane unavailable instead of silently substituting another model. " +
+    `If OpenAI's cybersecurity content filter stops a lane (\`flagged for possible cybersecurity risk\`), rerun it from its preserved work in a fresh session on ${code(policy.codexNative.expert.model)} at the same effort; this is the one sanctioned substitution. `
   if (!bridgeSwitchEnabled(policy.harnesses)) return "**Codex native subagents:** Use tier-matched native subagents directly. " + pins +
     "Use the same brief, worktree, scope and independent verification, without bridge lane registration. No hook gates native subagents."
   return "**Codex native subagents:** " +
