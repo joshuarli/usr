@@ -2,6 +2,12 @@
 
 Use `macos` to find preference changes, select portable values, compare them with the current Mac, and apply them.
 
+## What the manifest manages
+
+`host/macos/preferences.plist` holds only selected user preferences: keyboard repeat and text substitution, trackpad clicking (built-in and Bluetooth), scroll direction, Finder view and desktop items, the Dock's bottom-right hot corner, menu bar clock format, the Fn key action and Terminal secure keyboard entry. It was last refreshed from macOS 27.2.1.
+
+`macos lean` owns the animation, Dock timing, Software Update, window-restore and iCloud-save defaults. Keep each key in one owner; do not promote a key that `host/macos/lean.py` already writes.
+
 ## Capture preference changes
 
 Create two private snapshots around a change in System Settings:
@@ -34,6 +40,8 @@ Promote only keys you want to manage across Macs. The command updates the manife
 `-g` selects the global user domain. Each `--select` names one top-level key that appears in the snapshot. Promotion reads only user preferences. Current-host preferences stay in snapshots and do not enter the portable manifest.
 
 Promotion copies selected values as-is; review the manifest for personal paths, account data, and device identifiers before checking it in.
+
+To refresh every managed value from the current Mac, take a new snapshot, move the old manifest aside and promote the same keys again. `diff --live` then reports a match.
 
 ## Compare and apply the manifest
 

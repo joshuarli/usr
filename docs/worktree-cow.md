@@ -28,6 +28,10 @@ Worktrunk also [reverted atomic directory cloning](https://github.com/max-sixty/
 
 The likely first target is explicitly allowed, quiescent build-cache seeding, provided those caches dominate measured duplicated storage. This is an engineering hypothesis. Source-only CoW can still be worthwhile for disk savings even when checkout latency is unchanged.
 
+## Removal cost
+
+Removing a worktree unlinks every file, and each unlink is a filesystem event that `fseventsd` and endpoint-security agents process. Several large checkouts removed in parallel can hold `fseventsd` near a full core until they finish (observed 2026-12-11: eight CPython-sized `git worktree remove` runs at once). macOS cannot exclude a directory from FSEvents. `.fseventsd/no_log` works only per volume and still delivers events to clients, so remove large worktrees one at a time instead. `host/macos/fsevents-diag` separates this burst from a stuck `fseventsd`.
+
 ## Required boundaries
 
 - Keep one lifecycle owner. A new template is another retained checkout; record who owns it and when it is safe to reclaim. Do not enable a wrapper's independent GC alongside usr.
