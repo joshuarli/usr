@@ -16,6 +16,8 @@ The `python-allowlist` check (`tools/python-allowlist/check.xsh`, run through th
 
 The `xsh-fs-lint` check (`tools/xsh-fs-lint/check.xsh`, run by `sh tools/xsh-fs-lint/check.sh`) counts bare file predicates (`.is_dir(`, `.is_file(`, `.exists(`) and `.chmod(` calls in each `tools/sync/*.xsh` file except the `test_*_driver.xsh` drivers, and compares them with `tools/xsh-fs-lint/baseline.txt`, one `RULE PATH COUNT` line per rule and file. XSH's `Path.is_dir` does not follow a final symlink where Python's does (`a4da6251`), and a plain directory `chmod` clears an inherited set-group-ID bit (`884fc40e`, `e616736f`, `3454a818`), so predicates belong in `sync_locked.xsh` (`followed_dir`, `followed_file`, `lexists`) and directory modes in `sync_ownership.xsh` (`set_directory_mode`, `make_private`); those two modules are exempt for their rule. Every other file is ratcheted: the check fails when a count rises, when a count falls without the baseline following (the message gives the line to write), when a baselined file no longer exists, and when a baseline line names an exempt module or driver. The `chmod` rule cannot tell a directory from a file, so a file `chmod` such as an executable's `493` is baselined too; raise a count only for a call that cannot go through those helpers.
 
+When changing workflow dependencies, run `gh actions-lock` with GitHub authentication and review the commits in `.github/workflows/actions.lock`. GitHub Actions runs the locked commits for onboarded workflows, including transitive actions. CI runs `gh actions-lock --verify` to check provenance. The local coverage check runs offline and reports a skip if `gh actions-lock` is unavailable. The `gh` installed by `sh sync tools gh` includes the command.
+
 <!-- checks:begin -->
 | Changed | Run |
 | --- | --- |
@@ -39,7 +41,8 @@ The `xsh-fs-lint` check (`tools/xsh-fs-lint/check.xsh`, run by `sh tools/xsh-fs-
 | owned shell tool help | `sh dotfiles/owned-help-test.sh` |
 | `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/ctrs-docker-test.py` |
 | `kache` setup | `python3 -I dotfiles/setup-kache-test.py`, `python3 -I tools/sync/test_kache_archive.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
-| `pinact` and workflow pins | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_yaml.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_lint_rules.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_expressions.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py`, and `python3 -I dotfiles/base/.local/bin/pinact --check` |
+| `pinact` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_yaml.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_lint_rules.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_expressions.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py` |
+| GitHub Actions workflows and lockfile | `gh actions-lock --verify-local --fail-on-warning` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cleanup-sessions-test.py` |
 | `sweep` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sweep-test.py` |
@@ -127,6 +130,8 @@ The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>
 | `pinact-lint` | `pinact lint --format json` over copies of the workflows plus one added unpinned workflow | it exits 1 with exactly one `unpinned-uses` finding, at the added step |
 | `mdtool-check` | `mdtool check --json` over a Git copy of the tracked tree with one added note containing a broken link | it exits 1, reports `L001` for that link, and checked files |
 | `todo-list`, `todo-check`, `todo-add` | `todo list --json`, `todo check --json`, and `todo add` on a 200-ticket backlog built from the ticket bodies in `TODO.md` | they return all 200 tickets, report no errors, and write the new ticket with `Next` advanced |
+
+The two legacy `pinact` workloads expect inline SHA pins and fail against workflows that use `actions.lock`. USR-188 tracks their retirement with the XSH workflow linter.
 
 Each sync row is checked after the timed run, outside the timer, against an expectation built from the fixture and its declared inputs, never from another run's output. Hosts differ only where declared: `host:alpine` and `host:mac-packages` states, and the empty `.local/state/dl` directory that `sync plan` creates. `test_bench.py` fails if a row named for an executor does not launch that executor's runtime.
 

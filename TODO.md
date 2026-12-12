@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 188
+Next: 189
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -160,6 +160,15 @@ Next: 188
 - **Where:** .agents/skills/verify-usr/scripts/links-journey.sh; tools/pi-subagent-bridge/experiment/fx/linux.sh
 - **Problem:** The verify-usr links journey imports the Python discovery, planning and apply modules, which also require Python recovery and ownership. The FX Alpine experiment reads Node mirror pins from the Python installer, which still imports ffmpeg_runtime, host_files and ownership.
 - **Recommendation:** Drive the verification journey through XSH in its scratch fixture and make the FX Alpine experiment read Node pins from sync's XSH source of truth. Remove the eight Python modules and their Python-only tests and check registrations once both consumers move. Preserve the XSH replay tests.
+- **Fix with:** none
+- **Effort:** M
+
+### USR-188 · P2 · Delete pinact once workflow-lint (XSH port) lands
+
+- **Area:** GitHub Actions · workflow lint
+- **Where:** tools/pinact/; dotfiles/base/.local/bin/pinact; dotfiles/migrate-pinact.sh and its call in tools/sync/sync.xsh; tools/bench/bench.py; tools/bench/test_bench.py; tools/sync/checks.py; tools/sync/test_checks.py; tools/python-allowlist/allowlist.txt
+- **Problem:** GitHub Actions pins dependencies through actions.lock. The remaining pinact workflow lint runs in Python and still flags lockfile-covered tags as unpinned. The pinact-check and pinact-lint benchmark rows require inline SHAs.
+- **Recommendation:** Land the XSH workflow-lint port and its regression coverage, accounting for lockfile-covered actions. Then remove tools/pinact, its launcher, the migration script and sync.xsh call, both benchmark rows and their tests, the pinact checks and docs references, and the allowlist entries for deleted Python files.
 - **Fix with:** none
 - **Effort:** M
 

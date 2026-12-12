@@ -12,6 +12,7 @@ on:
       - "dotfiles/base/.local/lib/harness-shims/**"
       - ".github/workflows/pi-offline-verify.yml"
   workflow_dispatch:
+permissions: {}
 concurrency:
   group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
   cancel-in-progress: true
@@ -21,14 +22,18 @@ defaults:
 
 jobs:
   offline:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-26.04-arm, ubuntu-26.04-arm, xcode-27]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: laputa-systems/buildlib/setup@93bc21bee5531eab4793e7a66649767d8bdd4337 # v0.13.0
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: laputa-systems/buildlib/setup@v0.13.0
         with:
           tools: node
           lock: tools/sync/tools.lock.json
