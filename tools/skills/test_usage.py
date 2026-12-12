@@ -102,6 +102,53 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(rows["sync"]["flags"], {"--changed": 1})
         self.assertEqual(rows["sync"]["codex"], 1)
 
+    def test_case_1_claude_repl_skill_calls_count_as_loads(self) -> None:
+        repl = assistant("Loading.")
+        repl["message"]["content"].append({"type": "tool_use", "name": "REPL", "input": {"code": 'await tools.Skill({skill: "review"});\nawait tools.Skill({skill: "sleep"})'}})
+        jsonl(self.home / ".claude/projects/p/repl.jsonl", user("go"), repl)
+        rows = {row["skill"]: row for row in self.run_tool("loads")["skills"]}
+        self.assertEqual((rows["review"]["claude"], rows["sleep"]["claude"]), (1, 1))
+
+    def test_case_2_claude_repl_code_commands_count_as_tool_calls(self) -> None:
+        repl = assistant("Working.")
+        code = "const a = await $`fastermod -F old new --apply && sed -i '' s/a/b/ f.md`;\nawait tools.Bash({command: \"fastermod -S x y --apply\"});"
+        repl["message"]["content"].append({"type": "tool_use", "name": "REPL", "input": {"code": code}})
+        jsonl(self.home / ".claude/projects/p/repl.jsonl", user("go"), repl)
+        rows = {row["tool"]: row for row in self.run_tool("tools", "fastermod", "sed")["tools"]}
+        self.assertEqual((rows["fastermod"]["claude"], rows["sed"]["claude"]), (3, 2))
+        self.assertEqual(rows["fastermod"]["flags"]["-F"], 1)
+
+    def test_case_3_codex_backtick_cmd_is_matched(self) -> None:
+        jsonl(self.home / ".codex/sessions/backtick.jsonl", *codex("/r", {
+            "type": "custom_tool_call",
+            "name": "exec",
+            "input": "const r = await tools.exec_command({cmd: `fastermod -F a b --apply\nsed -i '' s/a/b/ t.md \\`date\\``, workdir: \"/r\"})",
+        }))
+        rows = {row["tool"]: row for row in self.run_tool("tools", "fastermod", "sed")["tools"]}
+        self.assertEqual((rows["fastermod"]["codex"], rows["sed"]["codex"]), (3, 2))
+
+    def test_case_4_claude_subagents_load_only_with_include_children(self) -> None:
+        jsonl(self.home / ".claude/projects/p/a/subagents/agent-2.jsonl", assistant(skill="review"))
+        (self.home / ".claude/projects/p/a/subagents/agent-2.meta.json").write_text("{}")
+        default = self.run_tool("loads")
+        self.assertEqual(default["sessions"]["claude"], 2)
+        self.assertEqual({row["skill"]: row for row in default["skills"]}["review"]["claude"], 0)
+        children = self.run_tool("loads", "--include-children")
+        self.assertEqual(children["sessions"]["claude"], 4)
+        rows = {row["skill"]: row for row in children["skills"]}
+        self.assertEqual((rows["review"]["claude"], rows["do"]["claude"]), (1, 2))
+
+    def test_case_5_tools_count_claude_subagent_commands(self) -> None:
+        child = assistant("Child.")
+        child["message"]["content"].append(bash("fastermod -F a b --apply"))
+        jsonl(self.home / ".claude/projects/p/a/subagents/agent-2.jsonl", child)
+        self.assertEqual(self.run_tool("tools", "fastermod")["tools"][0]["claude"], 2)
+
+    def test_case_6_include_children_is_for_loads_only(self) -> None:
+        result = subprocess.run([sys.executable, "-I", str(TOOL), "stalls", "--include-children"], env={**os.environ, "HOME": str(self.home)}, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--include-children", result.stderr)
+
     def test_resumed_session_counts_only_recent_events(self) -> None:
         now = datetime.now(timezone.utc)
         old = now - timedelta(days=5)
