@@ -29,6 +29,7 @@ from test_integration import XSH  # noqa: E402
 import xsh_prepared  # noqa: E402
 
 EXECUTORS = ("python", "xsh")
+TaskReport = dict[str, dict[str, str]]
 CLAIM_KINDS = ("F", "D", "E", "K", "S")
 DEADLINE = 600.0
 LAYERS = {"base/.bashrc": "bash", "base/.config/mpv/mpv.conf": "mpv", "base/agent/.sym-dir": "", "base/agent/keep": "keep",
@@ -317,17 +318,17 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         """The executors this run starts: a replay starts no Python."""
         return EXECUTORS if xsh_prepared.recording() else ("xsh",)
 
-    def capture(self) -> dict[str, object]:
+    def capture(self) -> xsh_prepared.HomeSnapshot:
         return xsh_prepared.capture(self.root / "home", self.root)
 
-    def relay(self, steps: Sequence[tuple[str, Callable[[], object]]]) -> list[object]:
+    def relay(self, steps: Sequence[tuple[str, Callable[[], TaskReport | None]]]) -> list[TaskReport | None]:
         """Run each step, by its executor, on the home the step before it left, and return what each returned.
 
         A Python step runs only while recording and returns None on replay. Where Python hands the home to XSH, it is
         restored from the fixture recorded from that Python run; where XSH hands it to Python, the home XSH left is checked
         against the recorded one, which the recorded Python step took over.
         """
-        results: list[object] = []
+        results: list[TaskReport | None] = []
         previous = ""
         for executor, step in steps:
             if (previous, executor) == ("python", "xsh"):
@@ -518,6 +519,15 @@ class XshRecoveryTests(XshRecoveryFixture):
             return "journal"
 
         self.interrupted(["links"], "links", lambda: None, arm, self.not_current("links"))
+
+    def test_malformed_snapshot_keeps_the_existing_home(self):
+        self.reset_home()
+        home = self.root / "home"
+        marker = home / "keep"
+        marker.write_text("original")
+        with self.assertRaisesRegex(ValueError, "home snapshot"):
+            xsh_prepared.restore({"entries": {"keep": None}, "hardlinks": []}, home, self.root)
+        self.assertEqual(marker.read_text(), "original")
 
     @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
     def test_a_corrupted_recording_fails_the_replay(self):

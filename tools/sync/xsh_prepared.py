@@ -26,7 +26,7 @@ import tempfile
 import unittest
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard, TypedDict
 
 SOURCE = Path(__file__).resolve().parent
 REPOSITORY = SOURCE.parents[1]
@@ -370,7 +370,21 @@ def _identified(journal: Mapping[str, Any]) -> dict[str, Path]:
     return dict(zip(IDENTITIES, (destination.parent / journal["stage"], destination)))
 
 
-def capture(home: Path, root: Path) -> dict[str, object]:
+class HomeSnapshot(TypedDict):
+    entries: dict[str, str]
+    hardlinks: list[list[str]]
+
+
+def _snapshot(value: object) -> TypeGuard[HomeSnapshot]:
+    match value:
+        case {"entries": dict() as entries, "hardlinks": list() as groups}:
+            return (all(isinstance(name, str) and isinstance(entry, str) for name, entry in entries.items())
+                    and all(isinstance(group, list) and group and all(isinstance(name, str) for name in group) for group in groups))
+        case _:
+            return False
+
+
+def capture(home: Path, root: Path) -> HomeSnapshot:
     """A listing of `home` that `restore()` rebuilds under another test root: "entries", each in `tree()`'s form but with a
     file's whole content as "text:TEXT" or "base64:DATA", and "hardlinks", the groups of names that share an inode.
 
@@ -431,7 +445,7 @@ def capture(home: Path, root: Path) -> dict[str, object]:
     return {"entries": entries, "hardlinks": sorted(sorted(group) for group in shared.values() if len(group) > 1)}
 
 
-def restore(listing: Mapping[str, Any], home: Path, root: Path) -> None:
+def restore(listing: object, home: Path, root: Path) -> None:
     """Replace `home` with the one `listing`, a decoded `capture()` taken under any test root, describes, rebuilt under `root`.
 
     Hard-linked names share an inode again; a link journal holds the device and inode of the entry it identifies, or zeros,
@@ -440,6 +454,8 @@ def restore(listing: Mapping[str, Any], home: Path, root: Path) -> None:
     passes down. Modification times are not kept.
     """
     prefix = str(root)
+    if not _snapshot(listing):
+        raise ValueError("expected a home snapshot with entries and hardlinks")
     linked = {name: group[0] for group in listing["hardlinks"] for name in group[1:]}
     shutil.rmtree(home)
     home.mkdir()
