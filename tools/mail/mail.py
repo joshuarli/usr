@@ -16,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -333,7 +333,9 @@ class MailServer(ThreadingHTTPServer):
 
     def server_bind(self):
         socketserver.TCPServer.server_bind(self)
-        self.server_name, self.server_port = self.server_address[:2]
+        host, self.server_port = self.server_address[:2]
+        assert isinstance(host, str)
+        self.server_name = host
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -537,7 +539,7 @@ def tool_arguments(tool: str, arguments: object) -> dict[str, object]:
 
 
 @contextmanager
-def poll_inbox(client: Client, started: int | None, after: int, messages: list[object]) -> Iterator[None]:
+def poll_inbox(client: Client, started: int | None, after: int, messages: list[object]) -> Generator[None, None, None]:
     if started is None:
         yield
         return
