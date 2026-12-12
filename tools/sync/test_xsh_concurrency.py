@@ -69,8 +69,7 @@ class XshConcurrencyTests(XshRecoveryFixture):
     def killed_holder(self, command: list[str], task: str, prepare: Callable[[], None], arm: Callable[[], str]):
         """SIGKILL the holder at its gate; the waiter takes the lease, recovers and leaves an uninterrupted run's home.
 
-        A pairing with Python also hands the home of a holder killed with no waiter to the waiter's executor through
-        `relay()`; it contends only while recording.
+        The recorded handovers cover recovery from an earlier holder and the state left by an XSH holder.
         """
         for pair in self.pairs():
             with self.subTest(killed=pair[0], waiting=pair[1]):
@@ -125,7 +124,6 @@ class XshConcurrencyTests(XshRecoveryFixture):
         """The holder dies with its first link journaled but unrecorded; the waiter recovers it."""
         def arm():
             self.gate("link")
-            self.inject("link_apply.py", 'owner.add("F", action.path)', "link", before=True)
             self.inject("sync_links.xsh", 'owner = own(owner, "F", action.path)?', "link", before=True)
             return "link"
 
@@ -135,17 +133,16 @@ class XshConcurrencyTests(XshRecoveryFixture):
         """The holder dies with fastermod staged in `~/.local/bin`; the waiter installs it and removes the stage."""
         def prepare():
             self.release("fastermod")
-            self.complete(self.fixture.executor, "plan")
+            self.complete("xsh", "plan")
 
         def arm():
             self.gate("staged")
-            self.inject("installer.py", "staged.chmod(staged.stat().st_mode | 0o111)", "staged", within="def install_binary(")
             self.inject("sync_release_tools.xsh", "staged.chmod(457)?", "staged")
             return "staged"
 
         self.killed_holder(["tools", "fastermod"], "tool:fastermod", prepare, arm)
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_recording_fails_the_replay(self):
         """XSH `links` waiting on a Python holder does not find the recorded home current once one of its links points elsewhere."""
         recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / "XshConcurrencyTests.test_links_runs_serialize.json").read_text())

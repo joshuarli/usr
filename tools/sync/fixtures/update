@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+usage="usage: sh tools/sync/fixtures/update MODULE [CLASS.TEST ...]"
+[ "$#" -ge 1 ] || { echo "$usage" >&2; exit 2; }
+module=$1
+shift
+script_dir=$(dirname -- "$0")
+repo=$(CDPATH='' cd -- "$script_dir/../../.." && pwd)
+case "$module" in
+    *[!a-zA-Z0-9_]*) printf '%s\n' "$usage" >&2; exit 2 ;;
+    test_*) ;;
+    *) printf '%s\n' "$usage" >&2; exit 2 ;;
+esac
+test -f "$repo/tools/sync/$module.py" || { echo "update: no tools/sync/$module.py; $usage" >&2; exit 2; }
+: "${TMPDIR:?update: set TMPDIR to a scratch directory, such as $repo/.work/tmp}"
+staging=$(mktemp -d "$TMPDIR/update.XXXXXX")
+pending=
+cleanup() {
+    if [ -n "$pending" ]; then rm -f "$pending"; fi
+    rm -rf "$staging"
+}
+interrupted() {
+    printf 'update: interrupted by %s\n' "$1" >&2
+    trap - EXIT "$1"
+    cleanup
+    kill -s "$1" "$$"
+}
+trap cleanup EXIT
+trap 'interrupted INT' INT
+trap 'interrupted TERM' TERM
+trap 'interrupted HUP' HUP
+trap 'interrupted QUIT' QUIT
+cd "$repo"
+SYNC_UPDATE_FIXTURES=$staging sh bootstrap/buildlib-run -- -P -s "tools/sync/$module.py" "$@"
+updated=$staging/$module
+test -d "$updated" || { echo "update: $module produced no observation" >&2; exit 1; }
+SYNC_FIXTURE_OVERLAY=$staging sh bootstrap/buildlib-run -- -P -s "tools/sync/$module.py" "$@"
+target=tools/sync/fixtures/$module
+mkdir -p "$target"
+for fixture in "$updated"/*.json; do
+    pending=$(mktemp "$target/.update.XXXXXX")
+    cp -p "$fixture" "$pending"
+    mv -f "$pending" "$target/${fixture##*/}"
+    pending=
+done
+printf 'update: wrote %s after a passing XSH replay\n' "$target" >&2

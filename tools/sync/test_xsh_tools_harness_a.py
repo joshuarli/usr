@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import io
 import json
@@ -22,7 +21,7 @@ SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 import test_integration  # noqa: E402
 import xsh_prepared  # noqa: E402
-from test_xsh_tools_release import PLATFORMS, SHIM  # noqa: E402
+from test_xsh_tools_release import PLATFORMS  # noqa: E402
 
 MODULE = "sync_harness_tools.xsh"
 MODULE_TEXT = (SOURCE / MODULE).read_text()
@@ -36,7 +35,6 @@ OPENCODE_TARGETS = {"darwin": "darwin-arm64", "linux": "linux-x64"}
 DEVIN_TARGETS = {"darwin": "aarch64-apple-darwin", "linux": "x86_64-unknown-linux"}
 PROGRAM = b"#!/bin/sh\necho harness\n"
 SHIM_TEXT = '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"'
-PIN_NAMES = {"INSTALL_SCRIPT_MIRROR_SHA256": "claude", "MIRROR_BASE": "mirror_base", "DEVIN_BASE": "devin_base", "OPENCODE_SHIM": "shim"}
 
 
 def constant(name: str) -> str:
@@ -104,7 +102,7 @@ def digest(data: bytes) -> str:
 @unittest.skipUnless(test_integration.XSH, xsh_prepared.unavailable())
 class XshHarnessATests(test_integration.XshToolsFixture):
     """`sync tools` for claude, codex, devin and opencode through the public launcher, checked against the fixtures in
-    `tools/sync/fixtures/test_xsh_tools_harness_a` (recorded with `sh tools/sync/fixtures/record test_xsh_tools_harness_a`)."""
+    `tools/sync/fixtures/test_xsh_tools_harness_a`."""
 
     maxDiff = None
 
@@ -115,9 +113,6 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         self.fixtures: dict[str, dict[str, Any]] = {}
         self.files = self.root / "served"
         self.files.mkdir()
-        shim = self.root / "shim"
-        shim.mkdir()
-        (shim / "sitecustomize.py").write_text(SHIM)
         self.commands = self.root / "commands.log"
         self.signing = self.root / "signing-status"
         self.current: dict[str, str] = {}
@@ -130,7 +125,6 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         self.setenv("SYNC_JOBS", "1")
         self.setenv("PYTHONDONTWRITEBYTECODE", "1")
         self.setenv("SYNC_TEST_LOG", str(self.commands))
-        self.env["PYTHONPATH"] = os.pathsep.join([str(shim), self.env["PYTHONPATH"]])
         self.use("darwin")
 
     def setenv(self, name: str, value: str):
@@ -141,11 +135,10 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         self.xsh_env.pop(name, None)
 
     def use(self, platform: str):
-        """Make the executor see this host: `uname` for the launcher and `platform` for Python's installer."""
+        """Set the host identity that the launcher reads from `uname`."""
         self.platform = platform
         system, machine, self.arch = PLATFORMS[platform]
         self._script("bin/uname", f"#!/bin/sh\ncase \"$1\" in -s) echo {system} ;; -m) echo {machine} ;; *) exec /usr/bin/uname \"$@\" ;; esac\n")
-        self.setenv("SYNC_TEST_UNAME", f"{system} {machine}")
 
     def minimal(self, *extra: str, programs: tuple[str, ...] = MINIMAL):
         """Restrict PATH to the fakes in `bin` plus a short list of system programs, without `file`."""
@@ -177,7 +170,7 @@ class XshHarnessATests(test_integration.XshToolsFixture):
 
     def pin(self, original: str, body: bytes):
         """Make the executor accept `body` where it pins `original`, by rewriting the digest in this test's checkout."""
-        for name in ("installer.py", MODULE) if self.fixture.executor == "python" else (MODULE,):
+        for name in (MODULE,):
             path = self.root / "tools/sync" / name
             text = path.read_text()
             assert self.current.get(original, original) in text, (name, original)
@@ -215,7 +208,7 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         observed = []
         for prepare, status in steps:
             prepare()
-            env = self.xsh_env if self.fixture.executor == "xsh" else self.env
+            env = self.xsh_env
             xsh_prepared.verify(env, self.root)
             result = subprocess.run(["sh", str(self.root / "sync"), "tools", *tools, "--json"], env=env, text=True, capture_output=True, timeout=120)
             self.assertNotIn("python-attempted", result.stderr)
@@ -337,17 +330,7 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         self._script("bin/ldd", f"#!/bin/sh\nprintf '%s\\n' '{text}' >&2\n")
 
     def test_pinned_digests_and_versions_match_python(self):
-        if self.fixture.executor == "python":
-            pins: dict[str, object] = {}
-            for assignment in ast.parse((SOURCE / "installer.py").read_text()).body:
-                if isinstance(assignment, ast.Assign):
-                    for target in assignment.targets:
-                        if isinstance(target, ast.Name) and target.id in PIN_NAMES:
-                            value = ast.literal_eval(assignment.value)
-                            name = PIN_NAMES[target.id]
-                            pins[name] = value["claude-install"] if name == "claude" else value
-        else:
-            pins = {"claude": CLAUDE_DIGEST, "mirror_base": MIRROR_BASE, "devin_base": DEVIN_BASE, "shim": SHIM_TEXT}
+        pins = {"claude": CLAUDE_DIGEST, "mirror_base": MIRROR_BASE, "devin_base": DEVIN_BASE, "shim": SHIM_TEXT}
         self.fixture.check(pins)
         self.assertEqual(pins["shim"], SHIM_TEXT)
         self.assertIn(r'f"#!/bin/sh\nexec \"${{HOME}}/.opencode/bin/opencode\" \"$@\""', MODULE_TEXT)
@@ -687,8 +670,8 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         self.assertEqual(content(home[".local/state/dl/devin"]), f"devin-1.2.3-{target}\n")
         self.assertEqual(steps[3]["home"][f"{versions}/current"], f"link {self.root}/home/{versions}/1.2.3")
 
-    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / "test_xsh_tools_harness_a" / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's installers: run sh tools/sync/fixtures/record test_xsh_tools_harness_a on Linux, where a set-group-ID home passes the bit down")
+    @unittest.skipIf(not (xsh_prepared.FIXTURES / "test_xsh_tools_harness_a" / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's installers")
     def test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) the release directories keep the inherited bit, so modes and fingerprints match and the executor takes over."""
         self.use("linux")
@@ -715,14 +698,14 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         downgraded = self.trace_more(["devin"], 0)
         self.fixture.check(downgraded)
         self.assertEqual(downgraded["stdout"], [f"✓ Installed {self.root}/home/.local/bin/devin"])
-        uninstall = self.sync_with(self.fixture.executor, "uninstall")
+        uninstall = self.sync_with("xsh", "uninstall")
         left = [name for name in self.snapshot() if name.startswith((f"{release}", f"{versions}/1.2."))]
         self.fixture.check(left)
         self.assertEqual(left, [], uninstall.stdout)
 
     def trace_more(self, tools: list[str], status: int) -> dict[str, Any]:
         """Run one more `sync tools` step on the current home, as `trace` runs each step."""
-        return self.observe(self.sync_with(self.fixture.executor, "tools", *tools, "--json", status=status))
+        return self.observe(self.sync_with("xsh", "tools", *tools, "--json", status=status))
 
     def test_devin_relative_current_and_foreign_links_match_python(self):
         self.use("darwin")
@@ -1166,7 +1149,7 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         self.assertEqual([line for line in steps[0]["commands"] if "codesign" in line], ["managed codesign"])
         self.assertEqual(steps[0]["stdout"][0], "↓ Downloading opencode ...")
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         self.use("linux")
         name = "XshHarnessATests.test_a_symlinked_directory_launcher_is_replaced_like_python.json"

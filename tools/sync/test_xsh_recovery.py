@@ -69,7 +69,6 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(SOURCE.parents[1] / relative, self.root / relative)
         self._script("bin/brew", "#!/bin/sh\nexit 1\n")
-        self._script("dotfiles/doctor", "#!/bin/sh\nexit 0\n")
         for relative, text in LAYERS.items():
             path = self.root / "dotfiles" / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -131,7 +130,7 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         shutil.rmtree(self.gates / f"{name}.taken", ignore_errors=True)
 
     def start(self, executor: str, *args: str) -> Running:
-        env = self.xsh_env if executor == "xsh" else self.env
+        env = self.xsh_env
         index = len(self.running)
         stdout, stderr = self.logs / f"{index}.out", self.logs / f"{index}.err"
         xsh_prepared.verify(env, self.root)
@@ -222,11 +221,8 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
     def inject(self, module: str, anchor: str, name: str, *, before: bool = False, when: str = "", within: str = ""):
         """Make the copied executor source pass gate `name` beside the line containing `anchor`; `when` guards it.
 
-        The anchor must be unique, or unique after the first line containing `within`, up to the next match. A replay runs
-        no Python, so it leaves a Python source alone.
+        The anchor must be unique, or unique after the first line containing `within`, up to the next match.
         """
-        if module.endswith(".py") and not xsh_prepared.recording():
-            return
         path = self.root / "tools/sync" / module
         text = self.originals.setdefault(path, path.read_text())
         lines = text.splitlines(keepends=True)
@@ -238,12 +234,8 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         line = lines[found[0]]
         indent = line[:len(line) - len(line.lstrip())]
         argv = f'["sh", "{self.root}/bin/gate", "{name}"]'
-        if module.endswith(".py"):
-            call = f'__import__("subprocess").run({argv}, check=False)'
-            statement = f"{indent}{call} if {when} else None\n" if when else f"{indent}{call}\n"
-        else:
-            call = f'let _ = process.run(process.command_argv("sh", {argv}))?'
-            statement = f"{indent}if {when} {{ {call} }}\n" if when else f"{indent}{call}\n"
+        call = f'let _ = process.run(process.command_argv("sh", {argv}))?'
+        statement = f"{indent}if {when} {{ {call} }}\n" if when else f"{indent}{call}\n"
         lines.insert(found[0] if before else found[0] + 1, statement)
         path.write_text("".join(lines))
 
@@ -315,7 +307,7 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
 
     def runnable(self) -> tuple[str, ...]:
         """The executors this run starts: a replay starts no Python."""
-        return EXECUTORS if xsh_prepared.recording() else ("xsh",)
+        return ("xsh",)
 
     def capture(self) -> xsh_prepared.HomeSnapshot:
         return xsh_prepared.capture(self.root / "home", self.root)
@@ -323,7 +315,7 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
     def relay(self, steps: Sequence[tuple[str, Callable[[], TaskReport | None]]]) -> list[TaskReport | None]:
         """Run each step, by its executor, on the home the step before it left, and return what each returned.
 
-        A Python step runs only while recording and returns None on replay. Where Python hands the home to XSH, it is
+        A recorded step returns None. Where Python hands the home to XSH, it is
         restored from the fixture recorded from that Python run; where XSH hands it to Python, the home XSH left is checked
         against the recorded one, which the recorded Python step took over.
         """
@@ -331,7 +323,7 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         previous = ""
         for executor, step in steps:
             if (previous, executor) == ("python", "xsh"):
-                xsh_prepared.restore(xsh_prepared.given(self.fixture, self.capture), self.root / "home", self.root)
+                xsh_prepared.restore(xsh_prepared.given(self.fixture), self.root / "home", self.root)
             elif (previous, executor) == ("xsh", "python"):
                 self.fixture.check(self.capture())
             results.append(step() if executor in self.runnable() else None)
@@ -463,7 +455,6 @@ class XshRecoveryTests(XshRecoveryFixture):
 
         def arm():
             self.gate("staged")
-            self.inject("installer.py", "staged.chmod(staged.stat().st_mode | 0o111)", "staged", within="def install_binary(")
             self.inject("sync_release_tools.xsh", "staged.chmod(457)?", "staged")
             return "staged"
 
@@ -473,7 +464,6 @@ class XshRecoveryTests(XshRecoveryFixture):
         """git has switched `current` and linked its first launcher, not the rest."""
         def arm():
             self.gate("launcher")
-            self.inject("installer.py", "self.link_symlink(self.dest / command, wants[command])", "launcher", when="command == commands[0]")
             self.inject("sync_locked.xsh", "link_symlink(fp\"{site.dest}/{name}\", wants.get(name)?)?", "launcher",
                         when="name == activation.launchers[0]")
             return "launcher"
@@ -487,7 +477,6 @@ class XshRecoveryTests(XshRecoveryFixture):
         """
         def arm():
             self.gate("record")
-            self.inject("ownership.py", 'stream.write("".join(line + "\\n" for line in kept))', "record")
             self.inject("sync_ownership.xsh", "file.write(value, mode: mode)?", "record")
             return "record"
 
@@ -503,7 +492,6 @@ class XshRecoveryTests(XshRecoveryFixture):
         """The first link exists and is journaled, but not yet recorded."""
         def arm():
             self.gate("link")
-            self.inject("link_apply.py", 'owner.add("F", action.path)', "link", before=True)
             self.inject("sync_links.xsh", 'owner = own(owner, "F", action.path)?', "link", before=True)
             return "link"
 
@@ -513,7 +501,6 @@ class XshRecoveryTests(XshRecoveryFixture):
         """The first link's stage exists and its journal entry is unpublished."""
         def arm():
             self.gate("journal")
-            self.inject("link_recovery.py", "durable_sync(stream.fileno(), durability)", "journal")
             self.inject("sync_links.xsh", "root.write_atomic(Path(entry.journal.name()).require(RelPath)?", "journal", before=True)
             return "journal"
 
@@ -528,7 +515,7 @@ class XshRecoveryTests(XshRecoveryFixture):
             xsh_prepared.restore({"entries": {"keep": None}, "hardlinks": []}, home, self.root)
         self.assertEqual(marker.read_text(), "original")
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_recording_fails_the_replay(self):
         """The home a killed Python `links` left is recovered as recorded, and not once its journal stops identifying the stage."""
         recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / "XshRecoveryTests.test_links_mid_apply.json").read_text())

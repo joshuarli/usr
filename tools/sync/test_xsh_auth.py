@@ -33,15 +33,11 @@ class LoginProbeTests(unittest.TestCase):
 
     def compare(self):
         (self.root / "harnesses.json").write_text(json.dumps(self.switches))
-        if self.fixture.executor == "python":
-            import auth
-            lines = [[line.name, line.state, line.detail] for line in auth.login_lines(self.home, self.env, switches=self.switches)]
-        else:
-            result = subprocess.run([XSH, str(SOURCE / "test_auth_driver.xsh"), "--", str(self.home), str(self.root)],
-                                    env=xsh_prepared.environment(self.root, home=self.home, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}"), text=True,
-                                    capture_output=True, timeout=60, check=False)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            lines = [[line["name"], line["state"], line["detail"]] for line in json.loads(result.stdout)]
+        result = subprocess.run([XSH, str(SOURCE / "test_auth_driver.xsh"), "--", str(self.home), str(self.root)],
+                                env=xsh_prepared.environment(self.root, home=self.home, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}"), text=True,
+                                capture_output=True, timeout=60, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = [[line["name"], line["state"], line["detail"]] for line in json.loads(result.stdout)]
         self.fixture.check(lines)
         return lines
 
@@ -90,7 +86,7 @@ class LoginProbeTests(unittest.TestCase):
         self.switches["claude"] = False
         self.assertEqual(self.compare(), [])
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = xsh_prepared.FIXTURES / self.fixture.module / "LoginProbeTests.test_disabled_and_missing_harnesses_are_skipped.json"
         recorded = json.loads(source.read_text())

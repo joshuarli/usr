@@ -1,4 +1,4 @@
-##! Remove or check the OpenCode worker bridge and the agent-mail MCP registration as `opencode-worker.py` and `mail_mcp.py` do.
+##! Remove or check the OpenCode worker bridge and the agent-mail MCP registration.
 
 use sync_json_text
 use sync_pi
@@ -27,10 +27,10 @@ const PI_ENTRY = "{\"command\": \"agent-mail\", \"args\": [\"mcp\"], \"exposure\
 ## A failure the Python helper reports: `Die` is its handled `ValueError` and `Crash` an uncaught exception whose traceback ends with the message.
 export error BridgeError = Die | Crash
 
-## What `opencode-worker.py` reads from its environment; an empty `config_home` or `state_home` means unset, and `path` is the search path for `opencode`.
+## OpenCode environment; an empty `config_home` or `state_home` means unset, and `path` is the search path for `opencode`.
 export type OpencodeEnv = {root: Str, home: Str, config_home: Str, state_home: Str, session: Bool, path: Str}
 
-## What `mail_mcp.py` reads from its environment and the harness switchboard; an empty text means unset.
+## Agent-mail environment and harness switches; an empty text means unset.
 export type MailEnv = {home: Str, data_home: Str, config_home: Str, claude: Bool, pi: Bool}
 
 type Document = {found: List[sync_json_text.Token], original: Str?}
@@ -476,12 +476,12 @@ proc opencode_result(outcome: Result[Unit, Error]) -> Result[Unit, Error] {
   }
 }
 
-## Unregister usr's owned OpenCode MCP entries, restart a running OpenCode service, and drop the ownership record, as `opencode-worker.py remove` does.
+## Unregister usr's owned OpenCode MCP entries, restart a running OpenCode service, and drop the ownership record.
 export proc opencode_remove(ctx: OpencodeEnv) -> Result[Unit, Error] {
   opencode_result(remove_inner(ctx))
 }
 
-## Fail while an owned OpenCode MCP entry is still registered, as `opencode-worker.py verify-absent` does, without its `ok:` line.
+## Fail while an owned OpenCode MCP entry is still registered.
 export proc opencode_verify_absent(ctx: OpencodeEnv) -> Result[Unit, Error] {
   opencode_result(verify_inner(ctx))
 }
@@ -888,17 +888,17 @@ proc mail_result(outcome: Result[Unit, Error]) -> Result[Unit, Error] {
   }
 }
 
-## Register `agent-mail` for the enabled harnesses and retire the Intercom installation, as `mail_mcp.py install` does.
+## Register `agent-mail` for the enabled harnesses and retire the Intercom installation.
 export proc mail_install(ctx: MailEnv) -> Result[Unit, Error] {
   mail_result(install_inner(ctx))
 }
 
-## Fail unless `agent-mail` is registered and Intercom is retired, as `mail_mcp.py check` does, without its `ok:` line.
+## Fail unless `agent-mail` is registered and Intercom is retired.
 export proc mail_check(ctx: MailEnv) -> Result[Unit, Error] {
   mail_result(check_inner(ctx))
 }
 
-## Retire the Intercom installation and unregister `agent-mail`, as `mail_mcp.py remove` does.
+## Retire the Intercom installation and unregister `agent-mail`.
 export proc mail_remove(ctx: MailEnv) -> Result[Unit, Error] {
   mail_result(remove_inner_mail(ctx))
 }

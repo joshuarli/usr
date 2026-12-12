@@ -50,7 +50,7 @@ class XshRollbackTests(XshRecoveryFixture):
     def test_xsh_adopts_a_python_home(self):
         self.adopted("python", "xsh")
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_recording_fails_the_replay(self):
         """XSH does not adopt the recorded Python home unchanged once one of its links points elsewhere."""
         recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / "XshRollbackTests.test_xsh_adopts_a_python_home.json").read_text())

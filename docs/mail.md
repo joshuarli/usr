@@ -121,7 +121,7 @@ configures:
 
 | Harness | Where the entry lives |
 | --- | --- |
-| Claude Code | `agent-mail` in `~/.claude.json` `mcpServers`, written by `tools/sync/mail_mcp.py` |
+| Claude Code | `agent-mail` in `~/.claude.json` `mcpServers`, written by the `mail-mcp` task in `tools/sync/sync_bridges.xsh` |
 | Pi | `agent-mail` in `~/.pi/agent/mcp.json` `mcpServers`, written by the same task |
 | Codex | the tracked `[mcp_servers.agent-mail]` entry in `~/.codex/config.toml` |
 | OpenCode | the tracked `mcp.servers.agent-mail` entry in `~/.config/opencode/opencode.json` |

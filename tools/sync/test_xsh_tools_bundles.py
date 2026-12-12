@@ -222,7 +222,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.reset_home()
         if prepare is not None:
             prepare()
-        outcome = steps(self.fixture.executor)
+        outcome = steps("xsh")
         self.fixture.check(outcome)
         return outcome
 
@@ -975,7 +975,6 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"abc123"\n')
         self.assertEqual(self.home(".local/bin/uv").stat().st_mode & 0o777, 0o711)
 
-    @unittest.skipIf(xsh_prepared.recording(), "checks XSH's partial install")
     def test_uv_partial_install_with_unusable_second_member(self):
         asset = f"uv-{self.uv_target()}"
         first = entry(f"{asset}/uv", UV, 0o755)
@@ -989,7 +988,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             with self.subTest(case=case):
                 self.reset_home()
                 self.uv([first, *extra])
-                outcome = self.run_tool(self.fixture.executor, "uv", 1)
+                outcome = self.run_tool("xsh", "uv", 1)
                 self.assertIn("does not contain uvx", self.detail(outcome))
                 self.assertEqual(outcome["stdout"][-1], f"✓ Installed {self.home('.local/bin/uv')}")
                 self.assertEqual(self.home(".local/bin/uv").read_bytes(), UV)
@@ -1004,14 +1003,13 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.single("uv", 0)
         self.assertEqual(self.home(".local/bin/uv").read_bytes(), UV)
 
-    @unittest.skipIf(xsh_prepared.recording(), "checks XSH's gzip validation")
     def test_uv_refuses_a_bad_gzip_trailer_despite_matching_release_digest(self):
         asset = f"uv-{self.uv_target()}"
         archive = bytearray(tar_bytes([entry(f"{asset}/uv", UV, 0o755), entry(f"{asset}/uvx", UV, 0o755)], "w:gz"))
         archive[-8] ^= 1
         corrupt = bytes(archive)
         self.uv(served=corrupt, sums=f"{digest(corrupt)}  {asset}.tar.gz\n")
-        outcome = self.run_tool(self.fixture.executor, "uv", 1)
+        outcome = self.run_tool("xsh", "uv", 1)
         self.assertIn("does not contain uv", self.detail(outcome))
         self.assertNotIn(".local/bin/uv", outcome["tree"])
         self.assertNotIn(".local/state/dl/uv", outcome["tree"])
@@ -1088,13 +1086,13 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.single("uv", 0)
         self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"padded"\n')
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = xsh_prepared.FIXTURES / self.fixture.module / "XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python.json"
         recorded = json.loads(source.read_text())
         self.uv(etag='  "padded"  ')
         self.reset_home()
-        observation = self.run_tool(self.fixture.executor, "uv")
+        observation = self.run_tool("xsh", "uv")
         directory = self.root / "corrupted"
         directory.mkdir()
         replay = directory / self.fixture.path.name
@@ -1110,7 +1108,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             with self.subTest(corrupted=where), self.assertRaises(self.failureException):
                 replays([value])
 
-    @unittest.skipIf(xsh_prepared.recording(), "checks skipping a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "negative control requires a recorded fixture")
     def test_unrecorded_host_skips_replay(self):
         result = unittest.TestResult()
         test = XshToolsBundlesTests("test_uv_record_is_the_stripped_etag_like_python")

@@ -17,7 +17,7 @@ SKIPPED = (".local/share/buildlib/cache", "Library")
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshUninstallTests(XshHomeFixture):
     """Each case installs fd, prepares the home, uninstalls, and checks what it observed against the recorded fixture
-    (`tools/sync/fixtures/test_xsh_uninstall`, recorded with `sh tools/sync/fixtures/record test_xsh_uninstall`)."""
+    (`tools/sync/fixtures/test_xsh_uninstall`)."""
 
     def setUp(self):
         super().setUp()
@@ -31,7 +31,7 @@ class XshUninstallTests(XshHomeFixture):
 
     def installed(self, prepare: Callable[[], None] | None = None) -> dict[str, str]:
         self.reset_home()
-        self.sync_with(self.fixture.executor, "tools", "fd")
+        self.sync_with("xsh", "tools", "fd")
         if prepare:
             prepare()
         return self.home()
@@ -41,7 +41,7 @@ class XshUninstallTests(XshHomeFixture):
         before = self.installed(prepare)
         if target:
             self.env["TARGET"] = self.xsh_env["TARGET"] = str(target)
-        result = self.sync_with(self.fixture.executor, "uninstall", status=status)
+        result = self.sync_with("xsh", "uninstall", status=status)
         after = self.home()
         observation = {"before": before, "after": after, "stdout": result.stdout, "stderr": result.stderr.splitlines()[-1:],
                        "exit": result.returncode}
@@ -159,7 +159,7 @@ class XshUninstallTests(XshHomeFixture):
         self.assertEqual(after, before)
         self.assertIn("TARGET different from HOME", result.stderr)
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = xsh_prepared.FIXTURES / self.fixture.module / "XshUninstallTests.test_removes_verified_installs_and_both_records.json"
         recorded = json.loads(source.read_text())

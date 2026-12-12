@@ -123,7 +123,7 @@ def closure(profile: str = "headless-usr", **changes: bytes | None) -> dict[str,
 
 class XshPiToolsTests(node_tests.XshNodeToolsTests):
     """`sync tools pi` through the public launcher on reset homes: every observable effect is checked against the fixtures in
-    `tools/sync/fixtures/test_xsh_tools_pi` (recorded with `sh tools/sync/fixtures/record test_xsh_tools_pi`)."""
+    `tools/sync/fixtures/test_xsh_tools_pi`."""
 
     maxDiff = None
 
@@ -254,8 +254,8 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
             self.assertIn("F\t<root>/home/.local/state/dl/pi", outcome["ownership"][0])
         self.assertIn("D\t<root>/home/.cache/usr/pi-releases", installed["ownership"][0])
 
-    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / "test_xsh_tools_pi" / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's Pi install: run sh tools/sync/fixtures/record test_xsh_tools_pi on Linux, where a set-group-ID home passes the bit down")
+    @unittest.skipIf(not (xsh_prepared.FIXTURES / "test_xsh_tools_pi" / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's Pi install")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every Pi release directory keeps the inherited bit, so modes, receipts and fingerprints match."""
         self.setgid_home()
@@ -273,7 +273,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.reset_home()
         (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
         self.ready()
-        self.sync_with(self.fixture.executor, "tools", "pi", "--json")
+        self.sync_with("xsh", "tools", "pi", "--json")
         release = self.root / "home/.local/share/pi-runtime/releases" / self.sha()
         receipt_path = release / ".usr-pi-release.json"
         receipt_bytes, launcher_bytes = receipt_path.read_bytes(), (release / "bin/pi").read_bytes()
@@ -289,7 +289,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.assertIn("export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1\n", text)
         self.assertIn(' "$@"\nfi\nexec node ', text)
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         name = "XshPiToolsTests.test_install_repeat_and_heal_match_python.json"
         recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
@@ -629,7 +629,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
                 self.reset_home()
                 (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
                 self.ready(pinned=body)
-                outcome = self.step(self.fixture.executor, "pi", status=1)
+                outcome = self.step("xsh", "pi", status=1)
                 self.fixture.check({"tree": outcome["tree"], "ownership": outcome["ownership"]})
                 detail = json.dumps(outcome["report"])
                 self.assertIn(f"install pi skipped: unsafe Pi release archive: {self.sha()}.tar.xz: not a readable tar archive: ", detail)

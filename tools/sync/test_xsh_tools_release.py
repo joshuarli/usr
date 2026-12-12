@@ -22,64 +22,6 @@ import test_integration  # noqa: E402
 import xsh_prepared  # noqa: E402
 from test_xsh_uninstall import corruptions  # noqa: E402
 
-SHIM = '''"""Serve Python sync's urllib requests from `SYNC_XSH_OFFLINE_URLS` with ETags, ranged-only statuses and an emulated host."""
-
-import io
-import json
-import os
-import platform
-import urllib.error
-import urllib.request
-from email.message import Message
-
-_MAP = os.environ.get("SYNC_XSH_OFFLINE_URLS", "")
-_HOST = os.environ.get("SYNC_TEST_UNAME", "").split()
-
-
-class _Response(io.BytesIO):
-    def __init__(self, body, url, etag):
-        super().__init__(body)
-        self.url = url
-        self.status = 200
-        self.headers = Message()
-        if etag:
-            self.headers["ETag"] = etag
-
-    def geturl(self):
-        return self.url
-
-
-def _urlopen(request, data=None, timeout=None, **_):
-    target = request.full_url if isinstance(request, urllib.request.Request) else str(request)
-    ranged = isinstance(request, urllib.request.Request) and request.get_header("Range") is not None
-    with open(_MAP) as stream:
-        fixtures = json.load(stream)
-    for _ in range(10):
-        entry = fixtures.get(target)
-        if entry is None:
-            raise urllib.error.URLError(f"offline fixture has no {target}")
-        if "location" in entry:
-            target = entry["location"]
-            continue
-        status = entry.get("status", 200)
-        if not ranged and "status_unranged" in entry:
-            status = entry["status_unranged"]
-        if not 200 <= status < 300:
-            raise urllib.error.HTTPError(target, status, "fixture status", Message(), None)
-        body = b""
-        if "path" in entry:
-            with open(entry["path"], "rb") as stream:
-                body = stream.read()
-        return _Response(body, target, entry.get("etag", ""))
-    raise urllib.error.URLError(f"too many redirects from {target}")
-
-
-if _MAP:
-    urllib.request.urlopen = _urlopen
-if _HOST:
-    platform.system = lambda: _HOST[0]
-    platform.machine = lambda: _HOST[1]
-'''
 
 PLATFORMS = {"darwin": ("Darwin", "arm64", "aarch64"), "linux": ("Linux", "x86_64", "x86_64")}
 OWNERS = {"e": ("laputa-systems", "e"), "fz": ("laputa-systems", "fz"), "fastermod": ("laputa-systems", "fastermod"),
@@ -152,9 +94,6 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         self.fixtures: dict[str, dict[str, Any]] = {}
         self.files = self.root / "served"
         self.files.mkdir()
-        shim = self.root / "shim"
-        shim.mkdir()
-        (shim / "sitecustomize.py").write_text(SHIM)
         self.commands = self.root / "commands.log"
         self.signing = self.root / "signing-status"
         self._script("bin/xattr", f"#!/bin/sh\nprintf 'xattr %s\\n' \"$*\" >> '{self.commands}'\n"
@@ -164,18 +103,16 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
                                      f"[ ! -f '{self.signing}' ] || exit \"$(cat '{self.signing}')\"\n")
         self.setenv("SYNC_VERBOSE", "1")
         self.setenv("SYNC_JOBS", "1")
-        self.env["PYTHONPATH"] = os.pathsep.join([str(shim), self.env["PYTHONPATH"]])
         self.use("darwin")
 
     def setenv(self, name: str, value: str):
         self.env[name] = self.xsh_env[name] = value
 
     def use(self, platform: str):
-        """Make the executor see this host: `uname` for the launcher and `platform` for Python's installer."""
+        """Set the host identity that the launcher reads from `uname`."""
         self.platform = platform
         system, machine, self.arch = PLATFORMS[platform]
         self._script("bin/uname", f"#!/bin/sh\ncase \"$1\" in -s) echo {system} ;; -m) echo {machine} ;; *) exec /usr/bin/uname \"$@\" ;; esac\n")
-        self.setenv("SYNC_TEST_UNAME", f"{system} {machine}")
         self.triple = f"{self.arch}-apple-darwin" if platform == "darwin" else f"{self.arch}-unknown-linux-musl"
 
     def publish(self):
@@ -265,7 +202,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         return found
 
     def replays(self) -> bool:
-        return (type(self) is XshReleaseToolsTests or xsh_prepared.recording()
+        return (type(self) is XshReleaseToolsTests
                 or (xsh_prepared.FIXTURES / self.fixture.module).is_dir())
 
     def tree(self) -> dict[str, str]:
@@ -302,12 +239,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
 
     def compare(self, tools: list[str], steps) -> list[dict[str, Any]]:
         """Run the steps on a fresh home and check each observation against the recorded one; returns what the run observed."""
-        if not self.replays():
-            outcomes = [self.trace(executor, tools, steps) for executor in ("python", "xsh")]
-            for index, (python, xsh) in enumerate(zip(outcomes[0], outcomes[1])):
-                self.assertEqual(xsh, python, f"step {index}")
-            return outcomes[0]
-        outcome = self.trace(self.fixture.executor, tools, steps)
+        outcome = self.trace("xsh", tools, steps)
         for step in outcome:
             self.fixture.check(self.recorded(step))
         return outcome
@@ -429,11 +361,11 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         result = self.compare(["fastermod"], [(self.directory_at_the_launcher, 1)])
         self.expect_failure(result[0], "install fastermod skipped: no release found")
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = xsh_prepared.FIXTURES / self.fixture.module / "XshReleaseToolsTests.test_a_directory_at_the_launcher_is_not_an_install.json"
         recorded = json.loads(source.read_text())
-        observation = self.recorded(self.trace(self.fixture.executor, ["fastermod"], [(self.directory_at_the_launcher, 1)])[0])
+        observation = self.recorded(self.trace("xsh", ["fastermod"], [(self.directory_at_the_launcher, 1)])[0])
         directory = self.root / "corrupted"
         directory.mkdir()
         replay = directory / self.fixture.path.name
@@ -632,8 +564,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
     def test_cargo_llvm_cov_matches_python(self):
         mirrored = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "sync_release_tools.xsh").read_text())
         self.assertEqual(sorted(triple for triple, _ in mirrored), ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"])
-        pinned = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "installer.py").read_text()) if xsh_prepared.recording() else mirrored
-        self.fixture.check([pair for pair in pinned if pair in mirrored])
+        self.fixture.check(mirrored)
         for platform in ("darwin", "linux"):
             with self.subTest(platform=platform):
                 self.cargo_llvm_cov_matches_python_on(platform)
@@ -993,7 +924,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
     def compare_frozen(self, tools: list[str], steps) -> list[list[dict[str, Any]]]:
         """Run steps that leave immutable or unwritable files, thaw them, and check each observation apart from error text."""
         self.addCleanup(self.thaw)
-        outcome = self.trace(self.fixture.executor, tools, steps)
+        outcome = self.trace("xsh", tools, steps)
         self.thaw()
         for step in outcome:
             kept = self.recorded(step)

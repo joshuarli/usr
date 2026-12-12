@@ -1338,28 +1338,6 @@ sys.exit(1)
                     self.make(bad).install("zig")
                 self.assertFalse(launcher.exists())
 
-    def test_zig_uninstall_checks_installed_tree_fingerprint(self):
-        import main
-        from uninstall import uninstall
-        sha = "5" * 40
-        routes, _, _ = self._zig_routes(sha)
-        ctx = main.Context(self.root, self.home, "linux", "desktop", {"HOME": str(self.home)})
-        with patch.object(main, "Installer", side_effect=lambda *a, **kw: self.make(routes)):
-            main.apply_tool(ctx, "zig")
-        release = self.home / ".local/share/zig/releases" / f"release-{sha}-x86_64-unknown-linux-musl"
-        library = release / "lib/std/std.zig"
-        library.write_text("tampered")
-        with patch.object(main, "command") as command:
-            command.return_value.returncode = 0
-            with self.assertRaisesRegex(RuntimeError, "unverified or modified"):
-                uninstall(ctx)
-            command.assert_not_called()
-            self.assertTrue(self.dest_path("zig").is_symlink())
-            library.write_bytes(b"lib")
-            uninstall(ctx)
-        self.assertFalse(release.exists())
-        self.assertFalse(self.dest_path("zig").is_symlink())
-
     def test_zig_supported_arm_platforms_and_custom_data_home(self):
         for os_name, triple in (("darwin", "aarch64-apple-darwin"),
                                 ("linux", "aarch64-unknown-linux-musl")):

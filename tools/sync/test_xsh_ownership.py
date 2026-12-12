@@ -17,7 +17,7 @@ from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import xsh_prepared
-from test_integration import SOURCE, XSH, XshHomeFixture
+from test_integration import XSH, XshHomeFixture
 
 MODULE = Path(__file__).stem
 SKIPPED = (".local/share/buildlib/cache", "Library")
@@ -48,7 +48,7 @@ class XshOwnershipTests(XshHomeFixture):
         subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
 
     def sync(self, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
-        return self.sync_with(self.fixture.executor, *args, status=status)
+        return self.sync_with("xsh", *args, status=status)
 
     def home(self) -> dict[str, str]:
         """The home's entries except the never-unlinked writer leases."""
@@ -67,7 +67,7 @@ class XshOwnershipTests(XshHomeFixture):
 
     def old_layout(self, *args: str) -> None:
         """Run one command as earlier syncs did, with the record under `$HOME/.local/state`."""
-        env = self.xsh_env if self.fixture.executor == "xsh" else self.env
+        env = self.xsh_env
         saved = env.pop("XDG_STATE_HOME")
         try:
             self.sync(*args)
@@ -98,7 +98,6 @@ class XshOwnershipTests(XshHomeFixture):
         return lines[lines.index("owned paths:"):lines.index("default tools:")]
 
     def test_links_then_doctor_check_the_record_links_wrote(self):
-        self._script("dotfiles/doctor", (SOURCE.parents[1] / "dotfiles/doctor").read_text())
         other = self.root / "other"
         for target in (self.root / "home", other):
             with self.subTest(target=target.name):
@@ -192,7 +191,6 @@ class XshOwnershipTests(XshHomeFixture):
         return [task for task in tasks if task["name"] == "ownership"]
 
     def test_plan_and_doctor_report_an_unfolded_record_and_never_migrate_it(self):
-        self._script("dotfiles/doctor", (SOURCE.parents[1] / "dotfiles/doctor").read_text())
         legacy = self.state / "make/dl-owned"
         for case in ("fold", "adopt", "conflict"):
             with self.subTest(case=case):
@@ -234,18 +232,6 @@ class XshOwnershipTests(XshHomeFixture):
             for name, text in pending.items():
                 (journal_path(record) / name).write_text(text)
 
-    def left(self) -> dict[str, list[Any]]:
-        """Every entry of both state directories except the leases: its kind, mode and text."""
-        home = self.root / "home"
-        found: dict[str, list[Any]] = {}
-        for base in (self.state, home / ".local/state"):
-            for path in sorted(base.rglob("*")) if base.exists() else ():
-                if path.name.endswith(".lock"):
-                    continue
-                mode = stat.S_IMODE(path.lstat().st_mode)
-                found[str(path.relative_to(home))] = ["dir", mode] if path.is_dir() else ["file", mode, path.read_text()]
-        return found
-
     def restore(self, left: dict[str, list[Any]]) -> None:
         home = self.root / "home"
         for base in (self.state, home / ".local/state"):
@@ -264,18 +250,6 @@ class XshOwnershipTests(XshHomeFixture):
 
         Only Python's fold can be killed between writes, so its states are recorded and a replay writes them back.
         """
-        if self.fixture.executor == "python":
-            import ownership
-            from test_ownership import Crash, crash_at
-            finished = False
-            with crash_at(step):
-                try:
-                    ownership.settle(self.env, self.root / "home")
-                    finished = True
-                except Crash:
-                    pass
-            self.fixture.check({"finished": finished, "left": self.left()})
-            return finished
         recorded = self.fixture.recorded
         index = len(self.fixture.observed)
         if recorded is None or index >= len(recorded):
@@ -304,8 +278,8 @@ class XshOwnershipTests(XshHomeFixture):
             step += 1
         self.assertGreaterEqual(step, 7)
 
-    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / MODULE / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's fold: run sh tools/sync/fixtures/record test_xsh_ownership on Linux, where a set-group-ID state directory passes the bit down")
+    @unittest.skipIf(not (xsh_prepared.FIXTURES / MODULE / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's fold")
     def test_a_folded_journal_keeps_the_set_group_id_bit_its_state_directory_passes_down(self):
         """Python's mkdir(mode=0o700) keeps the bit Linux gives a journal made under a set-group-ID state directory."""
         self.reset_home()
@@ -479,7 +453,7 @@ class XshOwnershipTests(XshHomeFixture):
         held = os.open(str(self.previous) + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
         try:
             fcntl.flock(held, fcntl.LOCK_EX)
-            env = self.xsh_env if self.fixture.executor == "xsh" else self.env
+            env = self.xsh_env
             xsh_prepared.verify(env, self.root)
             run: subprocess.Popen[str] = subprocess.Popen(["sh", str(self.root / "sync"), "uninstall"], env=env, text=True,
                                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -520,7 +494,7 @@ class XshOwnershipTests(XshHomeFixture):
             time.sleep(0.1)
         return False
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         recorded = json.loads((xsh_prepared.FIXTURES / MODULE / "XshOwnershipTests.test_tools_then_uninstall_removes_the_tool.json").read_text())[0]
         observation = self.removal()

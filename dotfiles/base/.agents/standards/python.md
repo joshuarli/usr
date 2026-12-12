@@ -9,7 +9,7 @@ paths = ["*.py", "*.pyi", "!*_pb2.py", "!*_pb2.pyi", "pyproject.toml", "ruff.tom
 shebang = ['^#!.*\bpython[0-9.]*\b']
 
 [examples]
-match = ["tools/sync/main.py", "stubs/x.pyi", "pyproject.toml", { path = "dotfiles/base/.local/bin/todo", text = "#!/usr/bin/env python3\n" }]
+match = ["stubs/x.pyi", "pyproject.toml", { path = "dotfiles/base/.local/bin/todo", text = "#!/usr/bin/env python3\n" }]
 skip = ["gen/api_pb2.py", "README.md", { path = "bin/run", text = "#!/bin/sh\n" }]
 +++
 

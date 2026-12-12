@@ -1,4 +1,4 @@
-"""`sync doctor` through the XSH executor, replayed against fixtures recorded from `dotfiles/doctor` on the same disposable home, with Python unavailable to the XSH run."""
+"""`sync doctor` through the XSH executor, checked against fixtures on a disposable home, with Python unavailable to the XSH run."""
 
 import json
 import os
@@ -15,7 +15,6 @@ import xsh_prepared
 from test_integration import SOURCE, XSH, XSH_BUILDLIB, XshHomeFixture
 
 SHELL_NOISE = re.compile(r"^sh: .*/\.config/sh/config\.sh not readable, continuing without shared environment$")
-DOCTOR = SOURCE.parents[1] / "dotfiles/doctor"
 FEATURES = ("pi-subagent-bridge", "devin-free")
 BRIDGE_TABLE = "[mcp_servers.pi-subagent-bridge]\ncommand = 'x'\n"
 MAIL_TABLE = "[mcp_servers.agent-mail]\ncommand = 'agent-mail'\n"
@@ -37,11 +36,10 @@ class Observation(TypedDict):
 
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
-@unittest.skipUnless(sys.platform == "darwin" or xsh_prepared.recording(),
+@unittest.skipUnless(sys.platform == "darwin",
                      "the doctor's launcher list and Darwin branch follow the host; only the macOS recording exists, no Linux recording")
 class XshDoctorTests(XshHomeFixture):
-    """Each case runs `sync doctor` with Python replaced by a stub that fails and checks it against the shell doctor's output
-    recorded from the same home (`tools/sync/fixtures/test_xsh_doctor`, recorded with `sh tools/sync/fixtures/record test_xsh_doctor`)."""
+    """Replay doctor observations with a Python stub that fails if invoked."""
 
     @override
     def setUp(self) -> None:
@@ -49,8 +47,6 @@ class XshDoctorTests(XshHomeFixture):
         self.fixture = xsh_prepared.Fixture(self, self.root)
         (self.root / "sync").rename(self.root / "sync.real")
         self._script("sync", FAKE_SYNC)
-        if self.fixture.executor == "python":
-            self._script("dotfiles/doctor", DOCTOR.read_text())
         (self.root / "python-stub").mkdir()
         self._script("python-stub/python3", "#!/bin/sh\necho python-attempted >&2\nexit 99\n")
         self.xsh_env["PATH"] = str(self.root / "python-stub") + os.pathsep + self.xsh_env["PATH"]
@@ -72,16 +68,13 @@ class XshDoctorTests(XshHomeFixture):
             self._script(f"home/.local/bin/{name}", "#!/bin/sh\nexit 0\n")
 
     def launchers(self) -> list[str]:
-        tools = self.sync_with(self.fixture.executor, "list").stdout.split()
-        lines = self.sync_with(self.fixture.executor, "launchers", *tools).stdout
+        tools = self.sync_with("xsh", "list").stdout.split()
+        lines = self.sync_with("xsh", "launchers", *tools).stdout
         return [name for line in lines.splitlines() for name in line.split()[1:]]
 
     def install_claude_core(self) -> None:
-        if self.fixture.executor == "python":
-            command, env = [sys.executable, "-I", str(self.root / "tools/sync/claude-worker.py"), "install", "--core"], self.env
-        else:
-            command = [XSH, str(SOURCE / "test_bridges_driver.xsh"), "--", "claude", "install", "--core"]
-            env = dict(self.xsh_env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}", BRIDGE_ROOT=str(self.root))
+        command = [XSH, str(SOURCE / "test_bridges_driver.xsh"), "--", "claude", "install", "--core"]
+        env = dict(self.xsh_env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}", BRIDGE_ROOT=str(self.root))
         xsh_prepared.verify(env, self.root)
         subprocess.run(command, env=env, cwd=self.root, check=True, capture_output=True, timeout=120)
 
@@ -106,10 +99,6 @@ class XshDoctorTests(XshHomeFixture):
         path.write_text(text)
         return path
 
-    def oracle(self) -> subprocess.CompletedProcess[str]:
-        xsh_prepared.verify(self.env, self.root)
-        return subprocess.run(["sh", str(self.root / "dotfiles/doctor")], env=self.env, cwd=self.root, text=True, capture_output=True, timeout=120)
-
     def xsh_doctor(self, *flags: str) -> subprocess.CompletedProcess[str]:
         xsh_prepared.verify(self.xsh_env, self.root)
         result = subprocess.run(["sh", str(self.root / "sync"), "doctor", *flags], env=self.xsh_env, cwd=self.root, text=True,
@@ -118,19 +107,14 @@ class XshDoctorTests(XshHomeFixture):
         return result
 
     def observe(self, quiet: bool) -> Observation:
-        if self.fixture.executor == "python":
-            shell = self.oracle()
-            lines, errors, passed = self.lines(shell.stdout), self.errors(shell), shell.returncode == 0
-            quiet_errors = self.quiet_tail(shell) if quiet else None
-        else:
-            xsh = self.xsh_doctor()
-            lines = self.lines(xsh.stdout)
-            self.assertIn("links:", lines, xsh.stdout)
-            lines = lines[lines.index("links:"):]
-            errors, passed = self.errors(xsh), "ok: doctor passed" in lines
-            if not passed:
-                self.assertEqual(xsh.returncode, 1)
-            quiet_errors = self.quiet_errors() if quiet else None
+        xsh = self.xsh_doctor()
+        lines = self.lines(xsh.stdout)
+        self.assertIn("links:", lines, xsh.stdout)
+        lines = lines[lines.index("links:"):]
+        errors, passed = self.errors(xsh), "ok: doctor passed" in lines
+        if not passed:
+            self.assertEqual(xsh.returncode, 1)
+        quiet_errors = self.quiet_errors() if quiet else None
         return Observation(stdout=lines, stderr=errors, passed=passed, quiet_stderr=quiet_errors)
 
     def compare(self, quiet: bool = False) -> subprocess.CompletedProcess[str]:
@@ -149,10 +133,6 @@ class XshDoctorTests(XshHomeFixture):
         """The stderr lines, without the notice some hosts' `sh` prints on every start."""
         return self.lines(result.stderr)
 
-    def quiet_tail(self, shell: subprocess.CompletedProcess[str]) -> list[str]:
-        text = ("\n".join(self.errors(shell)).strip() or "\n".join(self.lines(shell.stdout)).strip()) if shell.returncode else ""
-        return [line[:200] for line in text.splitlines()[-20:]]
-
     def quiet_errors(self) -> list[str]:
         quiet = self.xsh_doctor("--json")
         self.assertNotIn("links:", quiet.stdout)
@@ -164,7 +144,7 @@ class XshDoctorTests(XshHomeFixture):
         self.assertEqual(doctor.returncode, 0, doctor.stdout + doctor.stderr)
         self.assertIn("ok: doctor passed", doctor.stdout)
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self) -> None:
         self.healthy()
         observation = self.observe(quiet=True)
@@ -194,7 +174,7 @@ class XshDoctorTests(XshHomeFixture):
         doctor = self.compare()
         self.assertIn("problem: sync plan failed (1)", doctor.stdout)
         (self.root / "home/.bashrc").unlink()
-        self.sync_with(self.fixture.executor, "links")
+        self.sync_with("xsh", "links")
         doctor = self.compare(quiet=True)
         self.assertIn("ok: all declared layer links match", doctor.stdout)
         self.assertEqual(doctor.returncode, 0, doctor.stdout)
@@ -334,7 +314,7 @@ class XshDoctorTests(XshHomeFixture):
         self.switch(pi=False, codex=False, command_code=False, claude=True)
         doctor = self.compare()
         self.assertIn("problem: agent-mail is unregistered or the old Intercom installation remains", doctor.stdout)
-        self.sync_with(self.fixture.executor, "bridge")
+        self.sync_with("xsh", "bridge")
         doctor = self.compare()
         self.assertIn("ok: agent-mail is registered and Intercom is retired", doctor.stdout)
         self.write("home/.local/share/agent-intercom-claude/x", "old")
@@ -390,7 +370,7 @@ class XshDoctorTests(XshHomeFixture):
         doctor = self.compare(quiet=True)
         self.assertIn("problem: canonical agent instructions are unavailable at ~/.agents/instructions/AGENTS.md", doctor.stdout)
         self.assertIn("problem: shared agent skills are unavailable at ~/.agents/skills", doctor.stdout)
-        self.sync_with(self.fixture.executor, "links")
+        self.sync_with("xsh", "links")
         doctor = self.compare(quiet=True)
         self.assertEqual(doctor.returncode, 0, doctor.stdout)
         self.assertIn("ok: canonical agent instructions are available or not declared", doctor.stdout)

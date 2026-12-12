@@ -24,10 +24,7 @@ class CapabilityTests(unittest.TestCase):
         self.fixture = xsh_prepared.Fixture(self, self.root)
 
     def run_doctor(self, arguments):
-        if self.fixture.executor == "python":
-            argv = [sys.executable, "-I", str(SOURCE / "capabilities.py"), "--doctor", "--policy", *arguments[:1], "--switches", *arguments[1:]]
-        else:
-            argv = [XSH, str(SOURCE / "test_capabilities_driver.xsh"), "--", *arguments]
+        argv = [XSH, str(SOURCE / "test_capabilities_driver.xsh"), "--", *arguments]
         return subprocess.run(argv, env=self.env, text=True, capture_output=True, timeout=60, check=False)
 
     def both(self, policy, switches):
@@ -75,7 +72,7 @@ class CapabilityTests(unittest.TestCase):
         self.assertEqual(self.both({"capabilities": [dict(good, evidence=None)]}, switches), [])
         self.assertIsNone(self.both({"capabilities": []}, dict(switches, zeta="yes")))
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = xsh_prepared.FIXTURES / self.fixture.module / "CapabilityTests.test_lines_follow_switchboard_and_inventory_order.json"
         recorded = json.loads(source.read_text())[0]

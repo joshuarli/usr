@@ -4,8 +4,7 @@
 when both are set, otherwise the pinned runtime and modules `sh sync` runs, taken from the runtime cache or acquired
 into it as the launcher does. `environment()` builds a child environment from no inherited variable, with a fixed
 `PATH`, every redirect inside the test root and an empty offline URL map; `verify()` rejects an environment that
-reaches outside its test root. `Fixture` records what the Python oracle observed in a scenario under `fixtures/` and
-replays an XSH run of the same scenario against it; `tree()` lists a home in the portable form fixtures hold.
+reaches outside its test root. `Fixture` checks XSH observations against references under `fixtures/`; `tree()` lists a home in the portable form fixtures hold.
 """
 
 from __future__ import annotations
@@ -39,7 +38,7 @@ REDIRECTS = ("HOME", "TMPDIR", "XSH_PREPARED_CACHE", "SYNC_HOST_ROOT", "SYNC_APP
 SEARCH_PATHS = ("PATH", "PYTHONPATH", "XSH_MODULE_PATH")
 OFFLINE = SOURCE / "offline"
 FIXTURES = SOURCE / "fixtures"
-RECORD = "SYNC_RECORD_FIXTURES"
+UPDATE = "SYNC_UPDATE_FIXTURES"
 ROOT_TOKEN = "$ROOT"
 TEXT_LIMIT = 4096
 UMASK = 0o022
@@ -182,9 +181,9 @@ def verify(env: Mapping[str, str], root: Path) -> None:
         raise LeakedEnvironment(f"test environment reaches outside {root}: " + ", ".join(problems))
 
 
-def recording() -> bool:
-    """Whether this process records fixtures: `tools/sync/fixtures/record` names a staging directory in SYNC_RECORD_FIXTURES."""
-    return bool(os.environ.get(RECORD))
+def updating() -> bool:
+    """Whether the fixture updater supplied a staging directory."""
+    return bool(os.environ.get(UPDATE))
 
 
 def fingerprint(path: Path, kind: str) -> str | None:
@@ -300,59 +299,52 @@ def _portable(value: object, root: str) -> object:
 
 
 class Fixture:
-    """The observations a differential test makes of the sync executor it runs, recorded from the Python oracle and
-    replayed against XSH.
-
-    While `recording()`, `executor` is "python" and `check()` collects each observation, written when the test ends
-    to `MODULE/CLASS.METHOD.json` in the staging directory. Otherwise `executor` is "xsh" and `check()` compares each
-    observation, in order, with the one recorded in `directory` (default `fixtures/MODULE`), so a replay never runs
-    Python. An observation is a JSON value in which the test root becomes ROOT_TOKEN. The process umask is UMASK for
-    the test, so recorded modes do not depend on the developer's umask.
-    """
+    """Check each portable observation of an XSH run against its fixture, or stage updated observations."""
 
     def __init__(self, test: unittest.TestCase, root: Path, directory: Path | None = None):
         self.test = test
         self.root = str(root)
         self.module = Path(inspect.getfile(type(test))).stem
         name = ".".join(test.id().rsplit(".", 2)[-2:]) + ".json"
-        self.executor = "python" if recording() else "xsh"
         self.observed: list[object] = []
         test.addCleanup(os.umask, os.umask(UMASK))
-        if recording():
-            self.path = Path(os.environ[RECORD]) / self.module / name
-            self.recorded: list[object] | None = None
-            test.addCleanup(self._write)
+        self.path = (directory or FIXTURES / self.module) / name
+        if directory is None and (overlay := os.environ.get("SYNC_FIXTURE_OVERLAY")):
+            staged = Path(overlay) / self.module / name
+            if staged.is_file():
+                self.path = staged
+        self.recorded = json.loads(self.path.read_text()) if self.path.is_file() else None
+        if updating():
+            test.addCleanup(self._write, Path(os.environ[UPDATE]) / self.module / name)
         else:
-            self.path = (directory or FIXTURES / self.module) / name
-            self.recorded = json.loads(self.path.read_text()) if self.path.is_file() else None
             test.addCleanup(self._replayed)
 
     def check(self, observation: object) -> None:
         portable = json.loads(json.dumps(_portable(observation, self.root)))
         self.observed.append(portable)
-        if recording():
+        if updating():
             return
         index = len(self.observed) - 1
         if self.recorded is None:
-            self.test.fail(f"no recorded fixture {self.path}; record it with sh tools/sync/fixtures/record {self.module}")
+            self.test.fail(f"no recorded fixture {self.path}; update it with sh tools/sync/fixtures/update {self.module}")
         if index >= len(self.recorded):
-            self.test.fail(f"{self.path} holds {len(self.recorded)} observations and the test made more; re-record it")
+            self.test.fail(f"{self.path} holds {len(self.recorded)} observations and the test made more; update it")
         self.test.assertEqual(portable, self.recorded[index], f"observation {index + 1} of {self.path}")
 
-    def _write(self) -> None:
+    def _write(self, path: Path) -> None:
         if not self.observed:
             return
         text = json.dumps(self.observed, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
         leaks = [place for place in {os.path.realpath(tempfile.gettempdir()), str(Path.home())}
                  if len(Path(place).parts) > 1 and re.search(f"(?<!{re.escape(ROOT_TOKEN)}){re.escape(place)}", text)]
         if leaks:
-            raise AssertionError(f"{self.path.name} would record absolute paths outside the test root: {', '.join(sorted(leaks))}")
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(text)
+            raise AssertionError(f"{self.path.name} would write absolute paths outside the test root: {', '.join(sorted(leaks))}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
 
     def _replayed(self) -> None:
         if self.recorded is not None and len(self.observed) < len(self.recorded):
-            raise AssertionError(f"{self.path} holds {len(self.recorded)} observations and the test made {len(self.observed)}; re-record it")
+            raise AssertionError(f"{self.path} holds {len(self.recorded)} observations and the test made {len(self.observed)}; update it")
 
 
 STAGED_NAMES = (re.compile(r"\.sync-link-(?P<random>[0-9a-f]{32})"), re.compile(r"\.(?:pending|dl-owned)-(?P<random>[a-z0-9_]{8})"),
@@ -524,14 +516,10 @@ def restore(listing: object, home: Path, root: Path) -> None:
         path.chmod(mode)
 
 
-def given(fixture: Fixture, make: Callable[[], object]) -> object:
-    """The next observation of `fixture` as an input the test acts on: while recording, what `make()` returns, recorded as
-    `Fixture.check()` records it and returned in that portable form; on replay, the recorded one, without calling `make`."""
-    if recording():
-        fixture.check(make())
-        return fixture.observed[-1]
+def given(fixture: Fixture) -> object:
+    """Use and retain the next fixture observation as a test input."""
     index = len(fixture.observed)
     if fixture.recorded is None or index >= len(fixture.recorded):
-        fixture.test.fail(f"{fixture.path} holds no observation {index + 1}; record it with sh tools/sync/fixtures/record {fixture.module}")
+        fixture.test.fail(f"{fixture.path} holds no input observation {index + 1}")
     fixture.observed.append(fixture.recorded[index])
     return fixture.recorded[index]
