@@ -167,7 +167,9 @@ proc fetch_file(url: Str, dest: Path) -> Bool {
   }
 }
 
-proc latest_release(site: sync_locked.Site, tool: Str, repo: Str, prefix: Str) -> Result[GithubRelease, Error] {
+proc github_release(tool: Str) -> GithubRelease? {
+  let repo = if tool == "codex" { "openai/codex" } else { "anomalyco/opencode" }
+  let prefix = if tool == "codex" { "rust-v" } else { "v" }
   let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/latest")
   let parsed: Result[GithubRelease?, Error] = try {
     let release = json.decode(text)?.require(Map[Any])?
@@ -177,7 +179,11 @@ proc latest_release(site: sync_locked.Site, tool: Str, repo: Str, prefix: Str) -
       GithubRelease(version: tag[prefix.count_chars()..], assets: assets)
     } else { null }
   }
-  if let release = parsed ?? null { return Ok(release) }
+  parsed ?? null
+}
+
+proc latest_release(site: sync_locked.Site, tool: Str) -> Result[GithubRelease, Error] {
+  if let release = github_release(tool) { return Ok(release) }
   Err(sync_locked.skip(site, tool, "could not resolve the latest GitHub release"))
 }
 
@@ -230,6 +236,33 @@ proc current_version(installed: Str, latest: Str) -> Bool {
     if left != right { return left > right }
   }
   "-" not in installed
+}
+
+proc recorded_version(site: sync_locked.Site, tool: Str) -> Result[Str, Error] {
+  let record = sync_locked.state_text(site, tool)
+  let arch = arch_of(site)
+  let target = if tool == "codex" { codex_target(site.platform, arch) } else { opencode_target(site.platform, arch) }
+  let prefix = tool + "-"
+  if target == "" or !record.starts_with(prefix) { return Ok("") }
+  let suffix = if tool == "opencode" and record.ends_with(f"-{target}-musl") { f"-{target}-musl" } else { f"-{target}" }
+  if !record.ends_with(suffix) or record.count_chars() <= prefix.count_chars() + suffix.count_chars() { return Ok("") }
+  let version = record[prefix.count_chars()..record.count_chars() - suffix.count_chars()]
+  Ok(if regex.compile(f"^{VERSION_CORE}(-[A-Za-z0-9.-]+)?$")?.matches(version) { version } else { "" })
+}
+
+## Report the version of a runnable Codex or OpenCode launcher. Release lookup failures are informational.
+export proc version_detail(site: sync_locked.Site, tool: Str, query_latest: Bool) -> Str {
+  let recorded = recorded_version(site, tool) ?? ""
+  let prefix = if tool == "codex" { "codex-cli " } else { "" }
+  let have = if recorded != "" { recorded } else { installed_version(site, fp"{site.dest}/{tool}", prefix) ?? "" }
+  let detail = if have == "" { "installed (version unknown)" } else { f"installed {have}" }
+  if !query_latest { return detail }
+  if let release = github_release(tool) {
+    if have == "" { return f"{detail}, latest {release.version}" }
+    if current_version(have, release.version) { return f"{detail} (current)" }
+    return f"{detail}, latest {release.version} (update available)"
+  }
+  f"{detail}, latest release unknown"
 }
 
 pure trim_slashes(name: Str) -> Str {
@@ -431,7 +464,7 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   if is_link(releases) or (kind_of(releases) != "" and !is_dir(releases)) {
     return Err(sync_locked.skip(site, "codex", f"{releases} is not a directory"))
   }
-  let release = latest_release(site, "codex", "openai/codex", "rust-v")?
+  let release = latest_release(site, "codex")?
   if current_version(have, release.version) {
     sync_locked.current(site, f"codex is current ({have})")
     let record = f"codex-{have}-{target}"
@@ -808,7 +841,7 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
       return Err(sync_locked.skip(site, "opencode", f"{binary} already exists"))
     }
   }
-  let release = latest_release(site, "opencode", "anomalyco/opencode", "v")?
+  let release = latest_release(site, "opencode")?
   if current_version(have, release.version) {
     sync_locked.current(site, "opencode is current")
     let record = f"opencode-{have}-{target}"

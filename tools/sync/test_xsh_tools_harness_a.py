@@ -100,7 +100,7 @@ def digest(data: bytes) -> str:
 
 
 @unittest.skipUnless(test_integration.XSH, xsh_prepared.unavailable())
-class XshHarnessATests(test_integration.XshToolsFixture):
+class XshHarnessATests(test_integration.XshHomeFixture):
     """`sync tools` for claude, codex, devin and opencode through the public launcher, checked against the fixtures in
     `tools/sync/fixtures/test_xsh_tools_harness_a`."""
 
@@ -253,6 +253,44 @@ class XshHarnessATests(test_integration.XshToolsFixture):
             for recorded in (True, False):
                 with self.subTest(tool=tool, recorded=recorded):
                     self.check_latest_harness(tool, recorded, "current")
+
+    def test_plan_reports_harness_release_status(self):
+        self.use("linux")
+        self.switch(codex=True, opencode=True, pi=False, pi_subagent_bridge=False)
+        self.setenv("DL_PROFILE", "desktop")
+        state = self.home(".state")
+        self.setenv("XDG_STATE_HOME", str(state))
+        codex_url = "https://api.github.com/repos/openai/codex/releases/latest"
+        opencode_url = "https://api.github.com/repos/anomalyco/opencode/releases/latest"
+        for scenario, recorded, latest in (("update", True, "9.2.0"), ("current", False, "9.1.0"),
+                                           ("offline", True, None), ("failed query", True, None)):
+            with self.subTest(scenario=scenario):
+                for tool, targets, prefix, url, tag in (
+                    ("codex", CODEX_TARGETS, "codex-cli ", codex_url, "rust-v"),
+                    ("opencode", OPENCODE_TARGETS, "", opencode_url, "v"),
+                ):
+                    self.write(f".local/bin/{tool}", f"#!/bin/sh\n[ \"$1\" = --version ] && echo '{prefix}9.1.0'\n"
+                               if not recorded else "#!/bin/sh\nexit 1\n")
+                    receipt = state / "dl" / tool
+                    receipt.parent.mkdir(parents=True, exist_ok=True)
+                    if recorded:
+                        receipt.write_text(f"{tool}-9.1.0-{targets['linux']}\n")
+                    else:
+                        receipt.unlink(missing_ok=True)
+                    if latest is not None:
+                        self.put(url, json.dumps({"tag_name": tag + latest, "assets": []}).encode())
+                    elif scenario == "failed query":
+                        self.refuse(url, 503)
+                    else:
+                        self.fixtures.pop(url, None)
+                self.publish()
+                result = self.sync_with("xsh", "plan")
+                detail = {"update": "installed 9.1.0, latest 9.2.0 (update available)",
+                          "current": "installed 9.1.0 (current)",
+                          "offline": "installed 9.1.0, latest release unknown",
+                          "failed query": "installed 9.1.0, latest release unknown"}[scenario]
+                for tool in ("codex", "opencode"):
+                    self.assertRegex(result.stdout, rf"(?m)tool:{tool}\s+{re.escape(detail)}$")
 
     def check_latest_harness(self, tool: str, recorded: bool, outcome: str) -> None:
         self.use("linux")

@@ -73,7 +73,10 @@ export pure healthy(tally: List[Tally], command: Str) -> Bool {
 
 ## The detail rows for the lines a report shows.
 export pure rows(lines: List[TaskLine], show_all: Bool, color: Bool) -> List[Str] {
-  let shown = [line for line in lines if show_all or line.state not in HIDDEN]
+  format_rows([line for line in lines if show_all or line.state not in HIDDEN], color)
+}
+
+pure format_rows(shown: List[TaskLine], color: Bool) -> List[Str] {
   var width = 0
   for line in shown {
     if line.name.count_chars() > width { width = line.name.count_chars() }
@@ -101,7 +104,10 @@ export proc render(command: Str, host: Str, lines: List[TaskLine], show_all: Boo
   let color = color_output()?
   let tally = counts(lines, states_for(command))
   print f"{paint(f"sync {command}", "1", color)}  {host}"
-  for row in rows(lines, show_all, color) {
+  let versions = command in ["plan", "doctor"]
+  let shown = [line for line in lines if show_all or line.state not in HIDDEN or
+               (versions and line.name in ["tool:codex", "tool:opencode"])]
+  for row in format_rows(shown, color) {
     print $row
   }
   let mark = if healthy(tally, command) { paint("✓", "32", color) } else { paint("✗", "31", color) }
