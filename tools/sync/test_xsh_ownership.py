@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -357,7 +358,7 @@ class XshOwnershipTests(XshHomeFixture):
                 self.assertEqual(self.proofs(self.previous).keys() - {f"{home}/.bashrc"}, proofs.keys())
                 self.fixture.check(self.files())
 
-    def refused(self, name: str, prepare, message: str, unreadable: bool = False) -> None:
+    def refused(self, prepare: Callable[[], object], message: str, unreadable: bool = False) -> None:
         self.reset_home()
         prepare()
         before = (self.ownership_paths(), self.files())
@@ -392,7 +393,7 @@ class XshOwnershipTests(XshHomeFixture):
         }
         for name, (prepare, message) in cases.items():
             with self.subTest(name):
-                self.refused(name, prepare, message)
+                self.refused(prepare, message)
 
     @unittest.skipIf(os.geteuid() == 0, "root reads a directory whatever its mode")
     def test_unreadable_state_is_refused_by_plan_and_a_mutating_run(self):
@@ -400,7 +401,7 @@ class XshOwnershipTests(XshHomeFixture):
             self.previous.parent.mkdir(parents=True)
             self.previous.write_text("F\t/outside/x\n")
 
-        self.refused("unreadable", prepare, f"{self.previous}: Permission denied (os error 13)", unreadable=True)
+        self.refused(prepare, f"{self.previous}: Permission denied (os error 13)", unreadable=True)
 
     def test_state_home_spelled_with_a_trailing_slash_or_dot_names_the_same_record(self):
         for spelling in (f"{self.state}/", f"{self.root}/home/./.xdg-state", f"{self.root}/home//.xdg-state/."):

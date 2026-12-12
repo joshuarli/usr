@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
@@ -95,7 +96,7 @@ class HostTaskTests(unittest.TestCase):
         program.write_text("#!/bin/sh\n")
         program.chmod(0o755)
 
-    def edit(self, change) -> None:
+    def edit(self, change: Callable[[Path], object]) -> None:
         change(self.lane / "home")
 
     def env(self) -> dict[str, str]:
