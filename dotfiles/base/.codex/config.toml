@@ -340,17 +340,17 @@ timeout = 5
 
 [[hooks.Stop.hooks]]
 type = "command"
-command = '"$HOME/.local/bin/codex-campaign-closeout.py" hook'
+command = '"$HOME/.local/bin/codex-campaign-closeout" hook'
 timeout = 30
 statusMessage = "Checking campaign worktrees"
 
 [hooks.state]
 
 [hooks.state."/Users/josh/.codex/config.toml:stop:0:0"]
-trusted_hash = "sha256:0d0564abe1b14925cf07bc041fb4dc0ebec5a0d659f1b51b3aa91523be13e37e"
+trusted_hash = "sha256:0613278df4aa81125aaf81f2052ee9451e8df1b824ab5478c8012ce2ea744c9f"
 
 [hooks.state."/home/josh/.codex/config.toml:stop:0:0"]
-trusted_hash = "sha256:0d0564abe1b14925cf07bc041fb4dc0ebec5a0d659f1b51b3aa91523be13e37e"
+trusted_hash = "sha256:0613278df4aa81125aaf81f2052ee9451e8df1b824ab5478c8012ce2ea744c9f"
 
 [hooks.state."/Users/josh/.codex/config.toml:session_start:0:0"]
 trusted_hash = "sha256:4aeeadc7be8a7a6004290c2fd1a324665b307ca52cb3aa034c47d75b7aa985a8"

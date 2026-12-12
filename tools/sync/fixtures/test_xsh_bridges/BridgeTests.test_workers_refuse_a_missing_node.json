@@ -9,7 +9,7 @@
     ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
@@ -25,7 +25,7 @@
     ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
@@ -42,7 +42,7 @@
     ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
@@ -59,7 +59,7 @@
     ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
@@ -78,7 +78,7 @@
     ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
@@ -94,7 +94,7 @@
     ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
@@ -111,7 +111,7 @@
     ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
@@ -128,7 +128,7 @@
     ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.8.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.8.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"

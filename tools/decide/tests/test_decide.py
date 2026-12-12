@@ -1224,10 +1224,8 @@ class DecideTests(unittest.TestCase):
         orchestrate = ROOT / "dotfiles/base/.agents/skills/orchestrate/SKILL.md"
         self.assertTrue(orchestrate.is_file())
         self.assertTrue((ROOT / "dotfiles/base/.agents/skills/.sym-dir").is_file())
-        for path in ("dotfiles/base/.gemini/antigravity-cli/skills",):
-            link = ROOT / path
-            self.assertTrue(link.is_symlink(), path)
-            self.assertEqual(link.resolve(strict=True), orchestrate.parent.parent, path)
+        legacy_agy_skills = ROOT / "dotfiles/base/.gemini/antigravity-cli/skills"
+        self.assertFalse(legacy_agy_skills.is_symlink(), "legacy CLI skills shadow workspace skills")
         pi_settings = json.loads((ROOT / "dotfiles/base/.pi/agent/settings.json").read_text())
         self.assertIn("~/.agents/skills", pi_settings["skills"])
         do = (ROOT / "dotfiles/base/.agents/skills/do/SKILL.md").read_text()

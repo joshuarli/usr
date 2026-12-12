@@ -351,9 +351,9 @@ The retired Intercom trees under `~/.local/share/agent-intercom` keep no ownersh
 
 ## Link reconciliation implementation
 
-The Python link manager comprises `links.py` (Git-aware discovery with `.sym-dir` directory ownership), `link_plan.py` (typed desired/observed state and an immutable global plan), and `link_apply.py` (no-overwrite filesystem operations and ownership recording). A single plan compares **all** sync layers at once, eliminating the old shell `SYM_PLANNED_PRUNES` handoff. The `links` DAG task re-plans and verifies convergence after applying changes.
+The XSH link manager in `tools/sync/sync_links.xsh` discovers files through Git when available and recognizes `.sym-dir` directory ownership. A single plan compares desired and observed state across all sync layers. The `links` task re-plans and verifies convergence after applying changes.
 
-Before mutation, the planner checks duplicate or overlapping destinations, foreign content, symlink-parent escapes, and ownership-based pruning. The applier checks live snapshots again, operates with directory file descriptors under the physical target root, and uses exclusive symlink creation. New links are fingerprinted into the ownership manifest; preexisting correct foreign links are never claimed. Recovery is per action, using the journal and destination identity described below; there is no transactional rollback of an entire home. Test with `python3 -I tools/sync/test_links.py` and `python3 -I tools/sync/test_integration.py` in scratch homes only.
+Before mutation, the planner checks duplicate or overlapping destinations, foreign content, symlink-parent escapes, and ownership-based pruning. The applier checks live snapshots again, operates with directory file descriptors under the physical target root, and uses exclusive symlink creation. The ownership manifest fingerprints new links; preexisting correct foreign links stay unclaimed. Recovery runs per action using the journal and destination identity described below. Run `sh .agents/skills/verify-usr/scripts/links-journey.sh` to exercise creation, repeat, and conflict through the launcher, or run the [replay tests](#replay-tests).
 
 ### Interrupted link installation recovery
 

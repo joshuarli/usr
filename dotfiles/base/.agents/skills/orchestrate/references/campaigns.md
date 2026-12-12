@@ -68,6 +68,6 @@ Choose checks from the diff and the affected consumers. Import, registration, sc
 
 Close a campaign when every local deliverable's acceptance passes. **Needs environment** items stay listed for the owner and do not hold the campaign open. Move what a future reader needs (rationale, invariants, decisions still in force) into the topic docs in domain terms, then delete the campaign's section and its **Sequence** items from the roadmap and update **Status**. The roadmap itself stays; with no work left, **Status** says `idle`.
 
-In Codex, close with the [closeout guard](codex-closeout.md) before retiring lanes.
+In Codex, use [`codex-campaign-closeout`](codex-closeout.md) before retiring lanes.
 
 To pause, use `campaign-winddown`. It pauses the whole roadmap.

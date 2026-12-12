@@ -37,6 +37,13 @@ def ids(plan: checks.Plan) -> list[str]:
 
 
 class PlannerTests(unittest.TestCase):
+    def test_standards_changes_run_xsh_against_the_recorded_corpus(self):
+        for name in ("standards.xsh", "manifest.xsh", "reference-corpus.jsonl", "standards.py"):
+            with self.subTest(name=name):
+                plan = checks.plan([Change(f"tools/standards/{name}")], LINUX, no_shebang)
+                commands = [item.check.argv for item in plan.checks if not item.skip]
+                self.assertIn(("sh", "tools/standards/reference-corpus.sh", "check"), commands)
+
     def test_workflow_lock_check_requires_actions_lock_and_verifies_the_full_directory(self):
         check = checks.BY_ID["actions-lock"]
         for path in (".github/workflows/ci.yml", ".github/workflows/actions.lock"):
@@ -148,7 +155,6 @@ class PlannerTests(unittest.TestCase):
 
     def test_python_sources_and_tests_select_their_behavior_suites(self):
         pins = {
-            "tools/todo/src/todo.py": "todo",
             "tools/usage/src/usage": "usage",
             "tools/usage/tests/test_usage.py": "usage",
             "dotfiles/base/.local/bin/usage": "usage",
@@ -157,7 +163,6 @@ class PlannerTests(unittest.TestCase):
             "dotfiles/base/.local/bin/close-stale-prs.py": "close-stale-prs",
             "tools/sync/checks.py": "sync-checks",
             "tools/sync/test_checks.py": "sync-checks",
-            "tools/todo/tests/test_todo.py": "todo",
             "tools/sync/test_kache_archive.py": "kache-archive",
             "dotfiles/setup-kache-test.py": "kache-archive",
             "tools/pi/test_runtime_profiles.py": "pi-runtime-profiles",
@@ -166,6 +171,14 @@ class PlannerTests(unittest.TestCase):
             plan = checks.plan([Change(path)], LINUX, no_shebang)
             self.assertIn(check_id, ids(plan), path)
             self.assertEqual((), plan.unmapped, path)
+
+    def test_todo_parity_covers_xsh_tool_and_runtime(self):
+        for path in ("dotfiles/base/.local/bin/todo", "tools/todo/src/todo.xsh",
+                     "tools/todo/tests/fixtures/replay.json", "bootstrap/xsh-run",
+                     "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"):
+            plan = checks.plan([Change(path)], LINUX, no_shebang)
+            parity = next(entry for entry in plan.checks if entry.check.id == "todo")
+            self.assertEqual(("sh", "tools/todo/tests/parity.sh"), parity.argv)
 
     def test_platform_and_command_requirements_mark_checks_unrunnable(self):
         change = [Change("dotfiles/sbx-test.py")]
@@ -239,15 +252,12 @@ class PlannerTests(unittest.TestCase):
 
 
 class SuiteAndDocsTests(unittest.TestCase):
-    def test_suite_runs_the_previous_check_sh_commands_in_order(self):
-        previous = [
+    def test_suite_runs_the_registered_commands_in_order(self):
+        expected = [
             "python3 -I host/macos/sync-test.py",
             "python3 -I tools/sync/claude-worker-test.py",
             "python3 -I tools/sync/pi-worker-test.py",
             'TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail',
-            "python3 -I tools/sync/test_links.py LinkTests",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests",
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_json_text.py',
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_capabilities.py',
@@ -294,7 +304,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             "python3 -I dotfiles/worktree-retire-test.py",
             "python3 -I dotfiles/disk-pressure-test.py",
             "node dotfiles/pi-disk-pressure-test.mjs",
-            'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-campaign-closeout-test.py',
+            'TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh',
             "(cd dotfiles && sh zsh-shim-test.sh)",
             "(cd dotfiles && sh zshenv-test.sh)",
             "python3 -I dotfiles/harness-lean-test.py",
@@ -309,7 +319,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py',
         ]
         rendered = [checks.render_argv(checks.BY_ID[i], checks.BY_ID[i].argv) for i in checks.SUITE]
-        self.assertEqual(previous, rendered)
+        self.assertEqual(expected, rendered)
 
     def test_registry_ids_are_unique_and_suite_entries_exist(self):
         self.assertEqual(len(checks.REGISTRY), len(checks.BY_ID))

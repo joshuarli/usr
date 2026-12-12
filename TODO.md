@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 189
+Next: 190
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -154,15 +154,6 @@ Next: 189
 - **Fix with:** none
 - **Effort:** M
 
-### USR-187 · P2 · Move the verification journey and FX Node pins off Python sync
-
-- **Area:** Sync · Python retirement
-- **Where:** .agents/skills/verify-usr/scripts/links-journey.sh; tools/pi-subagent-bridge/experiment/fx/linux.sh
-- **Problem:** The verify-usr links journey imports the Python discovery, planning and apply modules, which also require Python recovery and ownership. The FX Alpine experiment reads Node mirror pins from the Python installer, which still imports ffmpeg_runtime, host_files and ownership.
-- **Recommendation:** Drive the verification journey through XSH in its scratch fixture and make the FX Alpine experiment read Node pins from sync's XSH source of truth. Remove the eight Python modules and their Python-only tests and check registrations once both consumers move. Preserve the XSH replay tests.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-188 · P2 · Delete pinact once workflow-lint (XSH port) lands
 
 - **Area:** GitHub Actions · workflow lint
@@ -170,6 +161,15 @@ Next: 189
 - **Problem:** GitHub Actions pins dependencies through actions.lock. The remaining pinact workflow lint runs in Python and still flags lockfile-covered tags as unpinned. The pinact-check and pinact-lint benchmark rows require inline SHAs.
 - **Recommendation:** Land the XSH workflow-lint port and its regression coverage, accounting for lockfile-covered actions. Then remove tools/pinact, its launcher, the migration script and sync.xsh call, both benchmark rows and their tests, the pinact checks and docs references, and the allowlist entries for deleted Python files.
 - **Fix with:** none
+- **Effort:** M
+
+### USR-189 · P2 · Decouple the standards CLI from the usr-hook release before switching to XSH
+
+- **Area:** Coding standards and native hooks
+- **Where:** tools/sync/usr_hook_release.py RELEASE_INPUTS; tools/usr-hook/src/fallback.rs; tools/usr-hook/src/standards.rs locate; tools/hook-fastpath/replay.py; dotfiles/base/.codex/config.toml; dotfiles/base/.claude/settings.json
+- **Problem:** The pinned usr-hook release covers both standards.py and the installed standards launcher. The Rust fallback, harness fallbacks, and reference replay pass the launcher to python3 -I -S. Replacing the launcher with a shell entry point would fail both the release drift check and Python's fallback execution even with standards.py retained.
+- **Recommendation:** After tfp-mail lands, decouple the native and harness fallbacks, release inputs, path resolver, and replay from the installed launcher. Publish usr-hook and bump tools/sync/usr-hook.pin.json as described in docs/sync.md. Switch dotfiles/base/.local/bin/standards to the existing tools/standards/standards.xsh and rerun the registered standards-xsh check and fallback tests. Once no consumer needs Python, delete standards.py, the Python tests and their allowlist entries.
+- **Fix with:** reference-parity
 - **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
@@ -427,7 +427,7 @@ Next: 189
 ### USR-154 · P3 · Owned commands lack a standard terminal version response
 
 - **Area:** Owned-tool CLI
-- **Where:** `tools/decide/src/decide.py`; `tools/decide/tests/test_decide.py`; `tools/mdtool/src/mdtool.py`; `tools/mdtool/tests/mdtool-test.sh`; `tools/pinact/src/pinact/pinning.py`; `tools/pinact/test_pinact.py`; `tools/todo/src/todo.py`; `tools/todo/tests/test_todo.py`; `tools/usage/src/usage`; `tools/usage/tests/test_usage.py`; `26ff3aeb4af1`; https://github.com/joshuarli/usr/blob/d90ae42ca55055ff4a665b861168ac77ee87feb9/dotfiles/base/.agents/standards/design-cli.md#owned-tools
+- **Where:** `tools/decide/src/decide.py`; `tools/decide/tests/test_decide.py`; `tools/mdtool/src/mdtool.py`; `tools/mdtool/tests/mdtool-test.sh`; `tools/pinact/src/pinact/pinning.py`; `tools/pinact/test_pinact.py`; `tools/todo/src/todo.xsh`; `tools/todo/tests/parity.sh`; `tools/usage/src/usage`; `tools/usage/tests/test_usage.py`; `26ff3aeb4af1`; https://github.com/joshuarli/usr/blob/d90ae42ca55055ff4a665b861168ac77ee87feb9/dotfiles/base/.agents/standards/design-cli.md#owned-tools
 - **Problem:** The provenance-verified macOS installation exited 2 for `decide --version`, `mdtool --version`, `pinact --version`, `todo --version`, `usage --version` with stdout on a pseudoterminal. Confirm the supported version entry points and any existing short-flag meanings before making changes. Terminal version output is a support discovery path.
 - **Recommendation:** Implement both `--version` and the `version` subcommand. Show the same maintainer footer once in both terminal responses. Preserve the existing redirected and structured version formats. Keep `-v` as an alias only where it already means version, and preserve verbose or other meanings elsewhere. Test both required forms on a PTY and under capture.
 - **Fix with:** none

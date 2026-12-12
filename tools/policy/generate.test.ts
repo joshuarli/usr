@@ -672,3 +672,29 @@ test("normal and lean contracts render the shared rules from one source and carr
   assert.match(content(NORMAL_CONTRACTS.antigravity!), /Antigravity main:/)
   assert.doesNotMatch(content(NORMAL_CONTRACTS.codex!), /Antigravity main:/)
 })
+
+test("coordinator headless lane routing follows antigravity and codex switches", () => {
+  const f = fixture(ENABLED_POLICY)
+  try {
+    const readBlock = (outputs: ReturnType<typeof renderOutputs>, path: string) =>
+      outputs.find(output => output.path === path)!.content
+        .split("<!-- policy:begin coordinator-lanes -->")[1]!
+        .split("<!-- policy:end coordinator-lanes -->")[0]!
+    const skillPath = "dotfiles/base/.agents/skills/orchestrate/SKILL.md"
+    const pinsPath = "dotfiles/base/.agents/skills/orchestrate/references/pins.md"
+
+    const both = renderOutputs(f.root, ENABLED_POLICY)
+    assert.match(readBlock(both, skillPath), /gemini-4-neon-medium/)
+    assert.match(readBlock(both, skillPath), /Codex/)
+    assert.match(readBlock(both, pinsPath), /codex exec/)
+
+    const noCodex = renderOutputs(f.root, policyForHarnesses({ ...ALL_ENABLED, codex: false }))
+    assert.match(readBlock(noCodex, skillPath), /gemini-4-neon-medium/)
+    assert.doesNotMatch(readBlock(noCodex, skillPath), /\bCodex\b/)
+    assert.doesNotMatch(readBlock(noCodex, pinsPath), /\bCodex\b|codex exec/)
+
+    const noAgy = renderOutputs(f.root, policyForHarnesses({ ...ALL_ENABLED, antigravity: false }))
+    assert.equal(readBlock(noAgy, skillPath).trim(), "")
+    assert.equal(readBlock(noAgy, pinsPath).trim(), "")
+  } finally { f.close() }
+})

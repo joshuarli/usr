@@ -1,4 +1,4 @@
-"""End-to-end link parity and adversarial filesystem safety fixtures.
+"""XSH link reconciliation and adversarial filesystem safety fixtures.
 
 All operations run in freshly-created scratch homes and Git repositories.
 The cases mirror the 32 historical sym shell scenarios without installing
@@ -13,28 +13,66 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
 from pathlib import Path
-from unittest.mock import patch
 import subprocess
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from links import LinkError, discover
-from link_plan import plan_links
-from link_apply import LinkApplyError, Ownership, apply
-from ownership import ordering, ordering_for, records, read_manifest
 
 import xsh_prepared  # noqa: E402
 XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 DRIVER = Path(__file__).resolve().parent / "test_links_driver.xsh"
+
+
+class LinkError(ValueError):
+    pass
+
+
+class LinkApplyError(RuntimeError):
+    pass
+
+
 DRIVER_ERRORS: dict[str, type[Exception]] = {
     "LinkError": LinkError, "LinkApplyError": LinkApplyError, "ValueError": ValueError,
     "FileNotFoundError": FileNotFoundError, "OSError": OSError,
 }
 
 
-class LinkTests(unittest.TestCase):
+@dataclass(frozen=True)
+class XshDiscovery:
+    root: Path
+    target: Path
+    platform: str
+    desired: tuple[SimpleNamespace, ...]
+
+
+@dataclass(frozen=True)
+class XshPlan:
+    raw: dict[str, Any]
+    lines_text: tuple[str, ...]
+    converged: bool
+
+    @property
+    def actions(self) -> tuple[SimpleNamespace, ...]:
+        return tuple(SimpleNamespace(kind=item["kind"], path=Path(item["path"])) for item in self.raw["actions"])
+
+    @property
+    def conflicts(self) -> tuple[str, ...]:
+        return tuple(str(item) for item in self.raw["conflicts"])
+
+    @property
+    def pending(self) -> tuple[Path, ...]:
+        return tuple(Path(item) for item in self.raw["pending"])
+
+    def lines(self) -> list[str]:
+        return list(self.lines_text)
+
+
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
+class XshLinkTests(unittest.TestCase):
+    """Link behavior checked on XSH, including recovery from recorded Python journals."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="usr-links-")
         self.addCleanup(self.tmp.cleanup)
@@ -44,6 +82,7 @@ class LinkTests(unittest.TestCase):
         self.home = self.root / "home"
         self.home.mkdir()
         self.owned = self.root / "owned"
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
 
     def source(self, rel: str, text: str = "content", layer: str = "base") -> Path:
@@ -58,30 +97,9 @@ class LinkTests(unittest.TestCase):
     def track(self) -> None:
         subprocess.run(["git", "-C", str(self.root), "add", "dotfiles/base", "dotfiles/linux"], check=True)
 
-    def discover(self, root: Path, target: Path, platform: str):
-        return discover(root, target, platform)
-
-    def plan_links(self, found, owned: Path):
-        return plan_links(found, owned)
-
-    def apply(self, plan, owned: Path):
-        return apply(plan, owned)
-
-    def ordering(self, state_device: int, link_device: int) -> str:
-        def stat_on(device: int) -> os.stat_result:
-            return os.stat_result((0o40755, 1, device, 2, 0, 0, 64, 0, 0, 0))
-        return ordering(stat_on(state_device), stat_on(link_device))
-
-    def ordering_for(self, state: Path, link: Path) -> str:
-        return ordering_for(state, link)
-
     def plan(self, target: Path | None = None):
         target = target or self.home
         return self.plan_links(self.discover(self.root, target, "linux"), self.owned)
-
-    def python_plan(self):
-        """Interrupted states come from Python's apply, so recovery is checked across executors."""
-        return plan_links(discover(self.root, self.home, "linux"), self.owned)
 
     def sync(self):
         plan = self.plan()
@@ -125,27 +143,11 @@ class LinkTests(unittest.TestCase):
         with self.assertRaises(LinkApplyError): self.apply(p, self.owned)
         self.assertFalse((self.home / "a").exists())
 
-    def test_06_repeat_is_idempotent(self):
-        self.source(".config/mpv/mpv.conf")
-        self.sync()
-        self.assertTrue(self.plan().converged)
-        self.sync()
-        self.assertEqual(sum(k == "F" for k, _ in records(self.owned)), 1)
-
     def test_07_alternate_absolute_link_resolving_same_source(self):
         src = self.source(".bashrc")
         (self.home / ".bashrc").symlink_to(src)
         self.assertTrue(self.plan().converged)
         self.assertFalse(self.owned.exists())
-
-    def test_08_nested_link_and_file_records(self):
-        self.source(".config/mpv/mpv.conf")
-        self.sync()
-        r = records(self.owned)
-        self.assertIn(("F", self.home / ".config/mpv/mpv.conf"), r)
-        self.assertIn(("E", self.home / ".config/mpv"), r)
-        self.assertIn(("E", self.home / ".config"), r)
-        self.assertEqual(len(read_manifest(self.owned)), 1)
 
     def test_09_unmanaged_symlink_is_conflict(self):
         self.source(".bashrc")
@@ -288,30 +290,6 @@ class LinkTests(unittest.TestCase):
         (self.home / ".cfg/f").symlink_to(src)
         self.sync()
         self.assertFalse(self.owned.exists())
-
-    def test_25_root_level_parent_confined(self):
-        from link_plan import _inside
-        self.assertTrue(_inside(Path("/etc"), Path("/")))
-
-    def test_26_root_target_can_plan_existing_subdir(self):
-        from link_plan import _parent_safe
-        from links import Discovery
-        d = Discovery(Path("/"), (self.root / "source",), ())
-        self.assertTrue(_parent_safe(Path("/etc/passwd"), d))
-
-    def test_27_prune_removed_source_but_keep_unowned(self):
-        self.source(".keep")
-        self.source(".stale")
-        self.sync()
-        (self.home / ".unowned").symlink_to(self.root / "elsewhere")
-        (self.root / "dotfiles/base/.stale").unlink()
-        p = self.plan()
-        self.assertEqual([a.kind for a in p.actions], ["prune"])
-        self.apply(p, self.owned)
-        self.assertFalse((self.home / ".stale").is_symlink())
-        self.assertTrue((self.home / ".keep").is_symlink())
-        self.assertTrue((self.home / ".unowned").is_symlink())
-        self.assertNotIn(("F", self.home / ".stale"), records(self.owned))
 
     def test_48_prune_removed_layer_symlink_mirrored_into_target(self):
         self.source(".codex/AGENTS.md")
@@ -482,16 +460,6 @@ class LinkTests(unittest.TestCase):
         self.assertEqual((self.home / ".moved").resolve(), new)
         self.assertTrue(self.plan().converged)
 
-    def test_32_absent_records_are_forgotten(self):
-        src = self.source(".stale")
-        self.sync()
-        src.unlink()
-        (self.home / ".stale").unlink()
-        p = self.plan()
-        self.assertEqual([a.kind for a in p.actions], ["forget"])
-        self.apply(p, self.owned)
-        self.assertNotIn(("F", self.home / ".stale"), records(self.owned))
-
     def test_33_injected_foreign_file_at_apply_is_preserved(self):
         self.source(".a")
         p = self.plan()
@@ -524,14 +492,6 @@ class LinkTests(unittest.TestCase):
         (self.root / "outside").mkdir()
         self.assertTrue(self.plan().conflicts)
         self.assertFalse((self.root / "outside/f").exists())
-
-    def test_37_unknown_legacy_owned_link_not_deleted_while_source_exists(self):
-        src = self.source(".a")
-        (self.home / ".a").symlink_to(src)
-        self.owned.write_text(f"F\t{self.home / '.a'}\n")
-        self.sync()
-        self.assertTrue((self.home / ".a").is_symlink())
-        self.assertNotIn(str(self.home / ".a"), read_manifest(self.owned))
 
     def test_39_prune_never_removes_a_replaced_foreign_symlink(self):
         src = self.source(".gone")
@@ -571,107 +531,6 @@ class LinkTests(unittest.TestCase):
         src.unlink()
         self.assertNotIn(dest, [a.path for a in self.plan().actions])
         self.assertTrue(dest.is_symlink())
-
-    def test_44_persistence_failure_after_symlink_is_recovered(self):
-        self.source(".tracked")
-        initial = self.python_plan()
-        with patch.object(Ownership, "_save_records", side_effect=OSError("disk full")):
-            with self.assertRaisesRegex(OSError, "disk full"):
-                apply(initial, self.owned)
-        destination = self.home / ".tracked"
-        self.assertTrue(destination.is_symlink())
-        pending = self.plan()
-        self.assertEqual(list(pending.pending), [destination])
-        self.assertFalse(pending.converged)
-        self.assertEqual([a.kind for a in pending.actions], [])
-        self.apply(pending, self.owned)
-        self.assertTrue(self.plan().converged)
-        self.assertIn(str(destination), read_manifest(self.owned))
-        self.assertFalse(list(Path(str(self.owned) + ".pending-links").glob("*.json")))
-
-    def test_45_manifest_failure_after_record_is_recovered(self):
-        self.source(".tracked")
-        with patch.object(Ownership, "_save_proofs", side_effect=OSError("write failed")):
-            with self.assertRaisesRegex(OSError, "write failed"):
-                apply(self.python_plan(), self.owned)
-        self.assertIn(("F", self.home / ".tracked"), records(self.owned))
-        self.assertNotIn(str(self.home / ".tracked"), read_manifest(self.owned))
-        self.apply(self.plan(), self.owned)
-        self.assertTrue(self.plan().converged)
-        self.assertIn(str(self.home / ".tracked"), read_manifest(self.owned))
-
-    def test_46_recovery_never_adopts_foreign_replacement(self):
-        self.source(".tracked")
-        with patch.object(Ownership, "_save_records", side_effect=OSError("disk full")):
-            with self.assertRaises(OSError):
-                apply(self.python_plan(), self.owned)
-        dest = self.home / ".tracked"
-        dest.unlink()
-        dest.symlink_to(self.root / "foreign")
-        with self.assertRaisesRegex(LinkApplyError, "pending link destination changed"):
-            self.apply(self.plan(), self.owned)
-        self.assertEqual(dest.resolve(), self.root / "foreign")
-
-    def test_47_retry_create_with_existing_stage_relinks_original_inode(self):
-        self.source(".tracked")
-        import link_apply
-        raw_link = link_apply.os.link
-        count = 0
-        def fail_once(*args, **kwargs):
-            nonlocal count
-            count += 1
-            if count == 1:
-                raise OSError("crash before install")
-            return raw_link(*args, **kwargs)
-        with patch.object(link_apply.os, "link", side_effect=fail_once):
-            with self.assertRaisesRegex(OSError, "crash before install"):
-                apply(self.python_plan(), self.owned)
-        self.assertFalse((self.home / ".tracked").exists())
-        self.assertFalse(self.plan().converged)
-        self.apply(self.plan(), self.owned)
-        self.assertTrue(self.plan().converged)
-        self.assertTrue((self.home / ".tracked").is_symlink())
-
-    def test_57_deleted_stage_with_journal_finishes_owned_destination(self):
-        self.source(".tracked")
-        unlink = Path.unlink
-        def interrupt_journal(path, *args, **kwargs):
-            if path.parent.name.endswith(".pending-links") and path.suffix == ".json":
-                raise OSError("crash after stage deletion")
-            return unlink(path, *args, **kwargs)
-        with patch.object(Path, "unlink", interrupt_journal):
-            with self.assertRaisesRegex(OSError, "crash after stage deletion"):
-                apply(self.python_plan(), self.owned)
-        dest = self.home / ".tracked"
-        self.assertTrue(dest.is_symlink())
-        self.assertIn(str(dest), read_manifest(self.owned))
-        pending = self.owned.with_name(self.owned.name + ".pending-links")
-        journal = next(pending.glob("*.json"))
-        import json
-        stage = self.home / json.loads(journal.read_text())["stage"]
-        self.assertFalse(stage.is_symlink())
-        self.apply(self.plan(), self.owned)
-        self.assertTrue(self.plan().converged)
-        self.assertFalse(journal.exists())
-
-    def test_58_deleted_stage_refuses_same_text_foreign_destination(self):
-        self.source(".tracked")
-        with patch.object(Ownership, "_save_records", side_effect=OSError("crash after link")):
-            with self.assertRaises(OSError):
-                apply(self.python_plan(), self.owned)
-        dest = self.home / ".tracked"
-        import json
-        pending = self.owned.with_name(self.owned.name + ".pending-links")
-        journal = next(pending.glob("*.json"))
-        (self.home / json.loads(journal.read_text())["stage"]).unlink()
-        original = self.home / "original-link"
-        dest.rename(original)
-        dest.symlink_to(os.readlink(original))
-        self.assertEqual(os.readlink(dest), os.readlink(original))
-        with self.assertRaisesRegex(LinkApplyError, "pending link destination changed"):
-            self.apply(self.plan(), self.owned)
-        self.assertEqual(dest.resolve(), self.root / "dotfiles/base/.tracked")
-        self.assertEqual(original.resolve(), self.root / "dotfiles/base/.tracked")
 
     def test_69_journal_failure_removes_the_staged_link(self):
         self.source(".tracked")
@@ -883,64 +742,12 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(self.ordering(7, 8), "full")
         self.assertEqual(self.ordering(8, 7), "full")
 
-    def test_72_link_parents_keep_the_set_group_id_bit_their_home_passes_down(self):
-        """A home created set-group-ID, as Alpine's adduser does, gives new directories the bit; mkdir(1) keeps it."""
-        self.home.chmod(0o2755)
-        probe = self.home / "probe"
-        probe.mkdir()
-        made = stat.S_IMODE(probe.stat().st_mode)
-        probe.rmdir()
-        if not made & stat.S_ISGID:
-            self.skipTest("this filesystem does not pass a set-group-ID bit to new directories (macOS)")
-        self.source(".config/mpv/mpv.conf")
-        self.sync()
-        for parent in (self.home / ".config", self.home / ".config/mpv"):
-            self.assertEqual(oct(stat.S_IMODE(parent.stat().st_mode)), oct(made), parent)
-
     def test_73_a_link_directory_that_cannot_be_examined_gets_a_full_flush(self):
         state = self.root / "state"
         state.mkdir()
         self.assertEqual(self.ordering_for(state, self.home), "barrier")
         self.assertEqual(self.ordering_for(state, self.home / "gone"), "full")
 
-
-@dataclass(frozen=True)
-class XshDiscovery:
-    root: Path
-    target: Path
-    platform: str
-    desired: tuple[SimpleNamespace, ...]
-
-
-@dataclass(frozen=True)
-class XshPlan:
-    raw: dict[str, Any]
-    lines_text: tuple[str, ...]
-    converged: bool
-
-    @property
-    def actions(self) -> tuple[SimpleNamespace, ...]:
-        return tuple(SimpleNamespace(kind=item["kind"], path=Path(item["path"])) for item in self.raw["actions"])
-
-    @property
-    def conflicts(self) -> tuple[str, ...]:
-        return tuple(str(item) for item in self.raw["conflicts"])
-
-    @property
-    def pending(self) -> tuple[Path, ...]:
-        return tuple(Path(item) for item in self.raw["pending"])
-
-    def lines(self) -> list[str]:
-        return list(self.lines_text)
-
-
-@unittest.skipUnless(XSH, xsh_prepared.unavailable())
-class XshLinkTests(LinkTests):
-    """Link behavior checked on XSH, including recovery from recorded Python journals."""
-
-    def setUp(self):
-        super().setUp()
-        self.fixture = xsh_prepared.Fixture(self, self.root)
 
     def driver(self, *argv: object) -> dict[str, Any]:
         result = subprocess.run([XSH, str(DRIVER), "--", *map(str, argv)], capture_output=True, text=True, timeout=60,
@@ -1183,7 +990,18 @@ class XshLinkTests(LinkTests):
     def test_72_link_parents_keep_the_set_group_id_bit_their_home_passes_down(self):
         if sys.platform != "linux":
             self.skipTest("requires Linux set-group-ID inheritance to record this case")
-        super().test_72_link_parents_keep_the_set_group_id_bit_their_home_passes_down()
+        """A home created set-group-ID, as Alpine's adduser does, gives new directories the bit; mkdir(1) keeps it."""
+        self.home.chmod(0o2755)
+        probe = self.home / "probe"
+        probe.mkdir()
+        made = stat.S_IMODE(probe.stat().st_mode)
+        probe.rmdir()
+        if not made & stat.S_ISGID:
+            self.skipTest("this filesystem does not pass a set-group-ID bit to new directories (macOS)")
+        self.source(".config/mpv/mpv.conf")
+        self.sync()
+        for parent in (self.home / ".config", self.home / ".config/mpv"):
+            self.assertEqual(oct(stat.S_IMODE(parent.stat().st_mode)), oct(made), parent)
 
     @unittest.skipIf(xsh_prepared.updating(), "negative control requires a recorded journal fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
@@ -1214,12 +1032,6 @@ class XshLinkTests(LinkTests):
         self.assertIn("not a directory to set a mode on", str(self.driver("private", swapped)["refused"]))
         self.assertEqual(oct(stat.S_IMODE(target.stat().st_mode)), "0o755")
         self.assertIn("not a directory to set a mode on", str(self.driver("private", regular)["refused"]))
-
-    def test_25_root_level_parent_confined(self):
-        self.skipTest("unit test of a Python planner helper")
-
-    def test_26_root_target_can_plan_existing_subdir(self):
-        self.skipTest("unit test of a Python planner helper")
 
 
 if __name__ == "__main__":

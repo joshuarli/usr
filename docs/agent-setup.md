@@ -25,7 +25,7 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 | Muse Code | `~/.config/muse/AGENTS.md` | `~/.agents/skills/` |
 | OpenCode | `~/.config/opencode/AGENTS.md` | `~/.agents/skills/` |
 | Devin | `~/.config/devin/AGENTS.md` | `~/.agents/skills/` |
-| Antigravity CLI | `~/.gemini/config/AGENTS.md` | `~/.gemini/antigravity-cli/skills/` |
+| Antigravity CLI | `~/.gemini/config/AGENTS.md` | `~/.agents/skills/` (CLI 1.5.16+) |
 | DeepSeek Harness | `${DSH_HOME:-~/.dsh}/AGENTS.md` | `${DSH_AGENTS_HOME:-~/.agents}/skills/` |
 | Pi | `~/.pi/agent/AGENTS.md` | `~/.agents/skills/` |
 | Command Code (`cmd`) | `~/.commandcode/AGENTS.md` | `~/.agents/skills/` |

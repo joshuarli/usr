@@ -73,7 +73,7 @@ Run with `TMPDIR="$PWD/.work/tmp"`; interpreter and Node requirements are in [de
 - GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline and `gh actions-lock --verify` with GitHub authentication.
 - `pinact` CLI and workflow YAML lint fixtures: `tools/pinact/test_pinact.py`, `tools/pinact/tests/`.
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh`; `decide` CLI and JSON: `tools/decide/tests/test_decide.py`.
-- Many registered checks, including `tools/todo/tests/test_todo.py`, run through `sh sync check --changed` rather than `make test`.
+- Many registered checks, including `tools/todo/tests/parity.sh`, run through `sh sync check --changed` rather than `make test`.
 - Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/`; full suite requires its documented development install.
 - Session inspector readers and handoff: `tools/session/tests/test_session.py`.
 - Pi release and runtime formats: `tools/pi/test_release_install.py`, `test_offline.py`, `test_runtime_profiles.py`.

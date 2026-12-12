@@ -62,7 +62,6 @@ def bl(*args: str) -> tuple[str, ...]:
 
 
 SBX = Area("`dotfiles/base/.local/bin/sbx` or its policy spec")
-LINKS = Area("Python link discovery, planning or apply")
 DECIDE = Area("`tools/decide`")
 DOCTOR = Area("`sync doctor` and default tool inventory")
 GUARD = Area("Pi Git tool-call guard")
@@ -77,7 +76,6 @@ PI_PROFILE = Area("Pi profile and extensions")
 DAG = Area("`sync` DAG/bootstrap")
 CHECK_PLANNING = Area("`sync check` planner and check registry")
 INSTALLER = Area("Private tool installer")
-UNINSTALL = Area("`sync uninstall`")
 OWNED_HELP = Area("owned shell tool help")
 CTRS = Area("`docker` (ctrs) launcher, ctrs install, or shell PATH")
 KACHE = Area("`kache` setup")
@@ -146,7 +144,6 @@ GENERATED_POLICY = (*CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/l
                     "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md", "docs/agent-setup.md")
 HARNESS_SWITCHES = ("harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled")
 DEVIN_GUARD = Area("Devin native bridge guard")
-LINK_CODE = (*HARNESS_SWITCHES, "tools/sync/links.py", "tools/sync/link_plan.py", "tools/sync/link_apply.py", "tools/sync/link_recovery.py", "tools/sync/ownership.py")
 USR_HOOK_RELEASE_INPUTS = ("tools/usr-hook/", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.config/devin/hooks/pi-bridge-guard.py",
                            "tools/mail/mail.py", "tools/standards/standards.py", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail")
 BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
@@ -155,7 +152,7 @@ XSH_RUNTIME = ("bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "boot
                "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh")
 FIXTURE = ("tools/sync/test_integration.py",)
 RELEASE_FIXTURE = (*FIXTURE, "tools/sync/test_xsh_tools_release.py")
-ARCHIVE_FIXTURE = (*RELEASE_FIXTURE, "tools/sync/test_xsh_tools_archive.py", "tools/sync/test_ffmpeg_runtime.py")
+ARCHIVE_FIXTURE = (*RELEASE_FIXTURE, "tools/sync/test_xsh_tools_archive.py")
 RECOVERY_FIXTURE = (*ARCHIVE_FIXTURE, "tools/sync/test_xsh_recovery.py")
 
 
@@ -171,8 +168,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py"), tmpdir=True),
     Check("sbx", (SBX,), py("dotfiles/sbx-test.py"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True),
     Check("sbx-live", (SBX,), py("dotfiles/sbx-test.py", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
-    Check("sync-links", (LINKS,), py("tools/sync/test_links.py", "LinkTests"), (*LINK_CODE, "tools/sync/test_links.py")),
-    Check("sync-integration", (LINKS, DAG), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "FixtureTreeTests"),
+    Check("sync-integration", (DAG,), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "FixtureTreeTests"),
           ("tools/sync/test_integration.py", "tools/sync/xsh_prepared.py", "tools/sync/fixtures/update")),
     Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
     Check("decide-ruff", (DECIDE,), ("uvx", "ruff", "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
@@ -221,7 +217,7 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-tools-node", "test_xsh_tools_node.py", fixture=FIXTURE, replayed=True),
     xsh_check("xsh-tools-pi", "test_xsh_tools_pi.py", fixture=(*FIXTURE, "tools/sync/test_xsh_tools_node.py"), replayed=True),
     xsh_check("xsh-tools-release", "test_xsh_tools_release.py", fixture=(*FIXTURE, "tools/sync/test_xsh_uninstall.py"), replayed=True),
-    xsh_check("xsh-ownership", "test_xsh_ownership.py", fixture=(*FIXTURE, "tools/sync/test_ownership.py"), replayed=True),
+    xsh_check("xsh-ownership", "test_xsh_ownership.py", fixture=FIXTURE, replayed=True),
     xsh_check("xsh-concurrency", "test_xsh_concurrency.py", fixture=RECOVERY_FIXTURE, replayed=True),
     xsh_check("xsh-acquire", "test_xsh_acquire.py", fixture=("sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"), run=py),
     xsh_check("xsh-links", "test_links.py", "XshLinkTests", run=py, replayed=True),
@@ -229,10 +225,11 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-bridges", "test_xsh_bridges.py", slow=True, replayed=True),
     xsh_check("xsh-doctor", "test_xsh_doctor.py", fixture=FIXTURE, slow=True, replayed=True),
     xsh_check("xsh-tools-archive", "test_xsh_tools_archive.py", fixture=ARCHIVE_FIXTURE, slow=True, replayed=True),
-    Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/host_files.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py", "tools/sync/usr_hook_release.py", "tools/sync/usr-hook.pin.json", "host/alpine/tools-server.txt")),
+    Check("fx-node-mirror", (Area("FX Alpine Node mirror pins"),),
+          ("sh", "tools/pi-subagent-bridge/experiment/fx/run-xsh.sh", "node-mirror-test.xsh"),
+          ("tools/pi-subagent-bridge/experiment/fx/", "tools/sync/sync_node.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"),
+          tmpdir=True, xsh=True),
     Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/scripts/require-green-ci.mts", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),
-    Check("ffmpeg-runtime", (INSTALLER,), bl("tools/sync/test_ffmpeg_runtime.py"), ("tools/sync/ffmpeg_runtime.py", "tools/sync/test_ffmpeg_runtime.py", "tools/sync/installer.py", "tools/sync/host_files.py")),
-    Check("sync-ownership", (LINKS, UNINSTALL), bl("tools/sync/test_ownership.py"), ("tools/sync/ownership.py", "tools/sync/test_ownership.py")),
     Check("owned-help", (OWNED_HELP,), ("sh", "dotfiles/owned-help-test.sh"), (
         "dotfiles/base/.local/bin/drive-artifacts",
         "dotfiles/base/.local/bin/pk",
@@ -315,6 +312,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("skills-usage", (SKILLS,), py("tools/skills/test_usage.py"), ("tools/skills/", "dotfiles/base/.agents/skills/")),
     Check("skills-campaign", (SKILLS,), py("dotfiles/skills-campaign-test.py"), (*SKILL_PATHS, *CONTRACTS, "dotfiles/skills-campaign-test.py", "dotfiles/skill-evals/")),
     Check("standards", (STANDARDS,), py("tools/standards/test_standards.py"), ("tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/base/.agents/instructions/coding-standards.md"), tmpdir=True),
+    Check("standards-xsh", (STANDARDS,), ("sh", "tools/standards/reference-corpus.sh", "check"),
+          ("tools/standards/", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")),
     Check("policy-generated", (POLICY,), ("node", "tools/policy/generate.ts", "--check"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", *GENERATED_POLICY), needs=("node",)),
     Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
     Check("capability-inventory", (POLICY, DOCTOR), py("tools/sync/test_capabilities.py"), ("tools/sync/capabilities.py", "tools/sync/test_capabilities.py", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
@@ -339,7 +338,10 @@ REGISTRY: tuple[Check, ...] = (
     Check("worktree-prepare", (HOOKS,), py("dotfiles/worktree-prepare-test.py"), ("dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-prepare", "dotfiles/worktree-prepare-test.py", "docs/worktree-cow.md", "docs/sync.md")),
     Check("disk-pressure", (HOOKS,), py("dotfiles/disk-pressure-test.py"), ("dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/disk-pressure-test.py", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "docs/agent-disk-pressure.md")),
     Check("pi-disk-pressure", (HOOKS,), ("node", "dotfiles/pi-disk-pressure-test.mjs"), ("dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/pi-disk-pressure-test.mjs"), needs=("node",)),
-    Check("campaign-closeout", (HOOKS,), py("dotfiles/codex-campaign-closeout-test.py"), ("dotfiles/base/.local/bin/codex-campaign-closeout.py", "dotfiles/codex-campaign-closeout-test.py"), tmpdir=True),
+    Check("campaign-closeout", (HOOKS,), ("sh", "dotfiles/codex-campaign-closeout-test.sh"),
+          ("dotfiles/base/.local/bin/codex-campaign-closeout", "dotfiles/base/.local/bin/codex_campaign_closeout.xsh",
+           "dotfiles/codex-campaign-closeout-test.sh", "dotfiles/codex-campaign-closeout-test.xsh",
+           "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"), tmpdir=True),
     Check("zshenv", (ZSH,), ("sh", "zshenv-test.sh"), ("dotfiles/base/.zshenv", "dotfiles/base/.zprofile", "dotfiles/base/.config/sh/config.sh", "dotfiles/zshenv-test.sh"), cwd="dotfiles"),
     Check("zsh-shim", (ZSH,), ("sh", "zsh-shim-test.sh"), ("dotfiles/darwin/.local/bin/zsh", "dotfiles/base/.local/bin/bash", "dotfiles/base/.config/sh/config.sh", "dotfiles/zsh-shim-test.sh"), cwd="dotfiles"),
     Check("mdtool-selftest", (MDTOOL,), py("tools/mdtool/src/mdtool.py", "selftest"), ("tools/mdtool/", "dotfiles/base/.local/bin/mdtool")),
@@ -382,7 +384,9 @@ REGISTRY: tuple[Check, ...] = (
     Check("code-mode-matrix", (CODE_MODE,), py("tools/code-mode/test_matrix.py"), ("tools/code-mode/",), tmpdir=True),
     Check("code-mode-tools", (CODE_MODE,), py("tools/code-mode/test_tools.py"),
           ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
-    Check("todo", (TODO,), py("tools/todo/tests/test_todo.py"), ("tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
+    Check("todo", (TODO,), ("sh", "tools/todo/tests/parity.sh"),
+          ("tools/todo/", "dotfiles/base/.local/bin/todo", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
+           "tools/sync/sync_json_text.xsh"), tmpdir=True),
     Check("usage", (USAGE_TOOL,), py("tools/usage/tests/test_usage.py"), ("tools/usage/", "dotfiles/base/.local/bin/usage"), tmpdir=True),
     Check("close-stale-prs", (CLOSE_STALE_PRS,), py("tools/close-stale-prs/tests/test_close_stale_prs.py"),
           ("tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs.py"), tmpdir=True),
@@ -401,8 +405,8 @@ REGISTRY: tuple[Check, ...] = (
 )
 
 SUITE: tuple[str, ...] = (
-    "macos-sync", "claude-worker", "pi-worker", "mail", "sync-links",
-    "installer", "ffmpeg-runtime", "sync-integration",
+    "macos-sync", "claude-worker", "pi-worker", "mail",
+    "sync-integration",
     "xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery", "xsh-rollback",
     "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release",
     "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration",
