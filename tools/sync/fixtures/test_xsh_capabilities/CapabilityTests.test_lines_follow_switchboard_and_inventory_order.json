@@ -1,0 +1,10 @@
+[
+ {
+  "failed": false,
+  "stdout": "zeta: unverified resume, fork\nalpha: unverified resume\n"
+ },
+ {
+  "failed": false,
+  "stdout": "alpha: unverified resume\n"
+ }
+]

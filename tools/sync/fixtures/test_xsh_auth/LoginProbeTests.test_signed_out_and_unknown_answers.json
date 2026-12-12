@@ -1,0 +1,96 @@
+[
+ [
+  [
+   "auth:agy",
+   "login",
+   "not signed in — run `agy` to sign in"
+  ],
+  [
+   "auth:claude",
+   "login",
+   "not signed in — claude auth login"
+  ],
+  [
+   "auth:cmd",
+   "login",
+   "not signed in — cmd login"
+  ],
+  [
+   "auth:codex",
+   "login",
+   "not signed in — codex login"
+  ],
+  [
+   "auth:devin",
+   "login",
+   "not signed in — devin auth login"
+  ],
+  [
+   "auth:fx",
+   "login",
+   "not signed in — fx login"
+  ],
+  [
+   "auth:muse",
+   "login",
+   "not signed in — muse login"
+  ],
+  [
+   "auth:opencode",
+   "login",
+   "no credentials — opencode auth login"
+  ],
+  [
+   "auth:pi",
+   "login",
+   "not configured — run `sh sync` to seed Pi from the opencode login"
+  ]
+ ],
+ [
+  [
+   "auth:agy",
+   "login",
+   "could not check — agy models"
+  ],
+  [
+   "auth:claude",
+   "login",
+   "could not check — claude auth status"
+  ],
+  [
+   "auth:cmd",
+   "login",
+   "not signed in — cmd login"
+  ],
+  [
+   "auth:codex",
+   "login",
+   "could not check — codex login"
+  ],
+  [
+   "auth:devin",
+   "login",
+   "not signed in — devin auth login"
+  ],
+  [
+   "auth:fx",
+   "login",
+   "could not check — fx status --json"
+  ],
+  [
+   "auth:muse",
+   "login",
+   "not signed in — muse login"
+  ],
+  [
+   "auth:opencode",
+   "login",
+   "could not check — opencode auth list"
+  ],
+  [
+   "auth:pi",
+   "login",
+   "not configured — run `sh sync` to seed Pi from the opencode login"
+  ]
+ ]
+]

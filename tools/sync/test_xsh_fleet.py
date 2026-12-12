@@ -1,7 +1,8 @@
-"""Compare `sync hosts` and `sync COMMAND --all` between the Python executor and the XSH executor through the public launcher.
+"""`sync hosts` and `sync COMMAND --all` through the public launcher on the XSH executor, replayed against fixtures recorded
+from the Python executor.
 
-Both lanes run against the same scratch checkout, a fake `ssh` that answers by host name, a fake `tailscale`, and a
-policy file under the scratch root; nothing contacts a real host.
+Each run uses a scratch checkout, a fake `ssh` that answers by host name, a fake `tailscale`, and a policy file under
+the scratch root; nothing contacts a real host.
 """
 
 from __future__ import annotations
@@ -20,10 +21,11 @@ SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 import test_integration  # noqa: E402
 import xsh_prepared  # noqa: E402
-from report import APPLY_STATES, PLAN_STATES, TaskLine, counts  # noqa: E402
 
 XSH = test_integration.XSH
 XSH_BUILDLIB = test_integration.XSH_BUILDLIB
+PLAN_STATES = ("conflict", "apply", "check", "current", "login", "warn")
+APPLY_STATES = ("failed", "blocked", "applied", "current", "tolerated", "login")
 
 FAKE_SSH = """#!/bin/sh
 [ "$#" -eq 6 ] && [ "$1" = -o ] && [ "$2" = BatchMode=yes ] && [ "$3" = -o ] && [ "$4" = ConnectTimeout=8 ] || { echo "fake ssh: unexpected arguments" >&2; exit 97; }
@@ -98,10 +100,12 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAM
 
 
 def report(command: str, *tasks: tuple[str, str, str]) -> str:
-    lines = [TaskLine(*one) for one in tasks]
     states = APPLY_STATES if command == "apply" else PLAN_STATES
-    return json.dumps({"schema": 1, "command": command, "host": "x", "tasks": [line.__dict__ for line in lines],
-                       "counts": counts(lines, states)}) + "\n"
+    tally = dict.fromkeys(states, 0)
+    for _, state, _ in tasks:
+        tally[state] = tally.get(state, 0) + 1
+    return json.dumps({"schema": 1, "command": command, "host": "x",
+                       "tasks": [{"name": name, "state": state, "detail": detail} for name, state, detail in tasks], "counts": tally}) + "\n"
 
 
 CURRENT = (("links", "current", "links match"), ("tool:fd", "check", "installed"))
@@ -109,7 +113,7 @@ CURRENT = (("links", "current", "links match"), ("tool:fd", "check", "installed"
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class FleetFixture(test_integration.SyncFixture):
-    """A scratch checkout whose policy, `ssh` and `tailscale` are fakes, run through both executors."""
+    """A scratch checkout whose policy, `ssh` and `tailscale` are fakes, run through the executor the fixture names."""
 
     maxDiff = None
 
@@ -131,6 +135,8 @@ class FleetFixture(test_integration.SyncFixture):
         self.env["FLEET_FAKE"] = str(self.fake)
         self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
         self.tailscale("100.9.9.9\nfd7a::1\n")
+        self.fixture = xsh_prepared.Fixture(self, self.root)
+        self.known: dict[str, str] = {}
         shared = self.root / "home/.config/sh"
         shared.mkdir(parents=True)
         (shared / "config.sh").write_text("# fixture stub\n")
@@ -210,26 +216,22 @@ class FleetFixture(test_integration.SyncFixture):
         self.assertNotIn("python-attempted", result.stderr)
         return result, logs
 
+    def scrub(self, text: str) -> str:
+        for sha, token in self.known.items():
+            text = text.replace(sha, token).replace(sha[:7], token)
+        return text
+
     def compare(self, *args: str, status: int | None = None, prepare=None, strict_order: bool = False, **options):
-        found = {}
-        for executor in ("python", "xsh"):
-            if prepare is not None:
-                prepare()
-            found[executor] = self.lane(executor, *args, **options)
-        (python, python_logs), (xsh, xsh_logs) = found["python"], found["xsh"]
-        self.assertEqual(xsh.stdout, python.stdout)
-        self.assertEqual(xsh.returncode, python.returncode, xsh.stdout + xsh.stderr)
-        python_err, xsh_err = (re.sub(r"done in \d+s", "done in Ns", text) for text in (python.stderr, xsh.stderr))
-        if strict_order:
-            self.assertEqual(xsh_err, python_err)
-        else:
-            first, *rest = python_err.splitlines()
-            other_first, *other_rest = xsh_err.splitlines()
-            self.assertEqual((other_first, sorted(other_rest)), (first, sorted(rest)))
-        self.assertEqual(xsh_logs, python_logs)
+        if prepare is not None:
+            prepare()
+        result, logs = self.lane(self.fixture.executor, *args, **options)
+        stderr = self.scrub(re.sub(r"done in \d+s", "done in Ns", result.stderr)).splitlines()
+        self.fixture.check({"stdout": self.scrub(result.stdout), "exit": result.returncode,
+                            "stderr": stderr if strict_order else {"first": stderr[:1], "rest": sorted(stderr[1:])},
+                            "logs": {name: self.scrub(text) for name, text in logs.items()}})
         if status is not None:
-            self.assertEqual(python.returncode, status, python.stdout + python.stderr)
-        return python
+            self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        return result
 
     def hosts(self, *args: str, **options):
         return self.compare("hosts", *args, **options)
@@ -249,7 +251,7 @@ class FleetReportTests(FleetFixture):
         super().setUp()
         self.matrix()
 
-    def test_plan_classifies_every_host_like_python(self):
+    def test_plan_classifies_every_host(self):
         out = self.hosts("plan", status=1).stdout
         self.assertRegex(out, r"(?m)^  down +- +unreachable$")
         self.assertRegex(out, r"(?m)^  gone +- +no ~/usr +skipped$")
@@ -286,10 +288,10 @@ class FleetReportTests(FleetFixture):
         self.assertRegex(out, r"(?m)^  fetchfail +abc1234 +fetch failed$")
         self.assertRegex(out, r"(?m)^  diverged +abc1234 +diverged \(3 ahead, 1 behind\)$")
         self.assertRegex(out, r"(?m)^  feature +abc1234 +on feature, not main$")
-        self.assertFalse(any(name.endswith(".sync.argv") for name in self.lane("xsh", "hosts", "pull")[1]))
+        self.assertFalse(any(name.endswith(".sync.argv") for name in self.lane(self.fixture.executor, "hosts", "pull")[1]))
 
     def test_apply_syncs_only_hosts_whose_checkout_is_usable(self):
-        _, logs = self.lane("python", "hosts", "apply")
+        _, logs = self.lane(self.fixture.executor, "hosts", "apply")
         syncs = sorted(name.split(".")[0] for name in logs if name.endswith(".sync.argv"))
         self.assertEqual(syncs, sorted(["work", "ok", "busy", "conflict", "nojson", "doc", "multi", "badschema", "broken", "ahead", "longerr", "silent"]))
         out = self.hosts("apply", status=1).stdout
@@ -326,7 +328,7 @@ class FleetReportTests(FleetFixture):
             self.assertEqual(shown.stdout, self.hosts(command, "--show-all", status=1).stdout)
             self.assertTrue(mapped.stdout.startswith(f"sync hosts {command}\n"))
 
-    def test_all_refusals_match_python(self):
+    def test_all_refusals(self):
         refusals = {
             ("--all",): "sync: --all needs a command; use 'sh sync apply --all' to sync every machine\n",
             ("--all", "--json"): "sync: --all needs a command; use 'sh sync apply --all' to sync every machine\n",
@@ -361,7 +363,7 @@ class FleetPolicyTests(FleetFixture):
         names = [line.split()[0].rstrip("*") for line in out.splitlines()[2:2 + len(REMOTE)]]
         self.assertEqual(names, REMOTE)
 
-    def test_policy_failures_match_python(self):
+    def test_policy_failures(self):
         self.policy.write_text('{"hosts": {}}')
         self.assertEqual(self.hosts("plan", status=1).stderr, "sync: tailscale/policy.json has no hosts map; add the usr machines there\n")
         self.policy.write_text('{"acls": []}')
@@ -382,7 +384,7 @@ class FleetPolicyTests(FleetFixture):
         found = self.hosts("plan", status=0)
         self.assertNotIn("this machine", found.stdout)
         self.assertLess(found.stdout.index("\n  b "), found.stdout.index("\n  a "))
-        self.assertEqual(self.lane("xsh", "hosts", "plan", "b")[1]["b.repo.argv"].splitlines()[4], "b")
+        self.assertEqual(self.lane(self.fixture.executor, "hosts", "plan", "b")[1]["b.repo.argv"].splitlines()[4], "b")
 
     def test_a_missing_tailscale_leaves_every_host_remote(self):
         (self.root / "bin/tailscale").unlink()
@@ -430,11 +432,13 @@ class FleetLocalHostTests(FleetFixture):
         self.git(self.root, "remote", "add", "origin", str(origin))
         self.git(self.root, "push", "-q", "-u", "origin", "main")
         self.base = self.git(self.root, "rev-parse", "HEAD")
+        self.known[self.base] = "<BASE>"
         seed = self.side / "seed"
         self.git(self.side, "clone", "-q", str(origin), str(seed))
         (seed / "note.txt").write_text("advanced\n")
         self.git(seed, "commit", "-qam", "advance")
         self.git(seed, "push", "-q", "origin", "main")
+        self.known[self.git(seed, "rev-parse", "HEAD")] = "<ADVANCED>"
 
     def reset(self, dirty: bool = False):
         def prepare():
@@ -447,7 +451,7 @@ class FleetLocalHostTests(FleetFixture):
         found = self.hosts("plan", prepare=self.reset(), status=0)
         self.assertRegex(found.stdout, r"(?m)^  work\* +[0-9a-f]{7} +1 behind +✓ 1 to apply · 1 up to date$")
         self.assertIn("\n  * this machine\n", found.stdout)
-        _, logs = self.lane("xsh", "hosts", "plan")
+        _, logs = self.lane(self.fixture.executor, "hosts", "plan")
         self.assertEqual(logs["local.sync.argv"], "plan\n--json\n")
         self.assertNotIn("work.repo.argv", logs)
         self.assertIn("ok.repo.argv", logs)
@@ -460,7 +464,7 @@ class FleetLocalHostTests(FleetFixture):
     def test_local_blocked_pull_never_applies(self):
         found = self.hosts("apply", prepare=self.reset(dirty=True), status=1)
         self.assertIn("pull blocked by local changes", found.stdout)
-        self.assertNotIn("local.sync.argv", self.lane("xsh", "hosts", "apply")[1])
+        self.assertNotIn("local.sync.argv", self.lane(self.fixture.executor, "hosts", "apply")[1])
 
     def test_pull_and_doctor_on_the_local_host(self):
         self.hosts("pull", prepare=self.reset(), status=0)
@@ -480,11 +484,38 @@ class FleetTimeoutTests(FleetFixture):
         self.behave("ok", "repo", out=REPO_OK)
         self.behave("ok", "sync", out=report("plan", *CURRENT))
 
-    def test_timeouts_classify_like_python(self):
+    def test_timeouts_classify(self):
         found = self.compare("plan", status=1, driver=["1", "1"])
         self.assertRegex(found.stdout, r"(?m)^  slow +- +timed out$")
         self.assertRegex(found.stdout, r"(?m)^  late +abc1234 +up to date +sync plan timed out$")
         self.assertRegex(found.stdout, r"(?m)^  ok +abc1234 +up to date +✓ ")
+
+
+class FleetReplayTests(FleetFixture):
+    def setUp(self):
+        super().setUp()
+        self.matrix()
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        source = xsh_prepared.FIXTURES / self.fixture.module / "FleetReportTests.test_default_command_is_plan_and_show_all_lists_quiet_tasks.json"
+        recorded = json.loads(source.read_text())[0]
+        directory = self.root / "corrupted"
+        directory.mkdir()
+
+        def replays(observation):
+            (directory / self.fixture.path.name).write_text(json.dumps([observation]))
+            self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+            self.hosts(status=1)
+
+        replays(recorded)
+        entry = next(iter(recorded["logs"]))
+        for corrupted in ({**recorded, "stdout": recorded["stdout"] + "x"}, {**recorded, "exit": 0},
+                          {**recorded, "stderr": {**recorded["stderr"], "rest": recorded["stderr"]["rest"][1:]}},
+                          {**recorded, "logs": {**recorded["logs"], entry: recorded["logs"][entry] + "x"}},
+                          {**recorded, "logs": {name: text for name, text in recorded["logs"].items() if name != entry}}):
+            with self.assertRaises(self.failureException):
+                replays(corrupted)
 
 
 if __name__ == "__main__":

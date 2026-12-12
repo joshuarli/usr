@@ -1,0 +1,31 @@
+[
+ {
+  "stdout": "ok\n",
+  "tree": {
+   "agent": "dir 755",
+   "agent/auth.json": "file 600 text:{\n  \"opencode-go\": {\n    \"type\": \"api_key\",\n    \"key\": \"!opencode auth export opencode | jaq -r '.[] | select(.active) | .value.access'\"\n  }\n}\n",
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "ok\n",
+  "tree": {
+   "agent": "dir 755",
+   "agent/auth.json": "file 600 text:{\n  \"opencode-go\": {\n    \"type\": \"api_key\",\n    \"key\": \"!opencode auth export opencode | jaq -r '.[] | select(.active) | .value.access'\"\n  }\n}\n",
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 600 text:{\n  \"opencode-go\": {\n    \"type\": \"api_key\",\n    \"key\": \"!opencode auth export opencode | jaq -r '.[] | select(.active) | .value.access'\"\n  }\n}\n",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ }
+]

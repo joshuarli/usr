@@ -1,0 +1,534 @@
+[
+ {
+  "stdout": "false true refusing to manage a symlinked Pi credential file\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "link elsewhere.json",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to manage a symlinked Pi credential file: <LANE>/home/.pi/agent/auth.json\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "link elsewhere.json",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: expected a JSON object\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:[]",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: expected a JSON object\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:[]",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Expecting value: line 1 column 1 (char 0)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Expecting value: line 1 column 1 (char 0)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\"a\": 1,}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\"a\": 1,}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Expecting ':' delimiter: line 1 column 6 (char 5)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\"a\" 1}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Expecting ':' delimiter: line 1 column 6 (char 5)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\"a\" 1}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Expecting value: line 1 column 7 (char 6)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\"a\": tru}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Expecting value: line 1 column 7 (char 6)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\"a\": tru}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Extra data: line 1 column 4 (char 3)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{} x",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Extra data: line 1 column 4 (char 3)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{} x",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:﻿{}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:﻿{}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:88c33a076d6c13228dc93728ed09cac76bab58b4401aa14cb52b646ffdb6ae58",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:88c33a076d6c13228dc93728ed09cac76bab58b4401aa14cb52b646ffdb6ae58",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: 'utf-8' codec can't decode byte 0xc3 in position 7: invalid continuation byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:a5705a190b8dc7682e8de1d33dc301fbfc8627a76c36fe9d0aaa05167fac9e87",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: 'utf-8' codec can't decode byte 0xc3 in position 7: invalid continuation byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:a5705a190b8dc7682e8de1d33dc301fbfc8627a76c36fe9d0aaa05167fac9e87",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: 'utf-8' codec can't decode byte 0xe0 in position 7: invalid continuation byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:02888788af4cdea5c414dbd7b19b78273cbde451fdc8cea7fd0d42616412965d",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: 'utf-8' codec can't decode byte 0xe0 in position 7: invalid continuation byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:02888788af4cdea5c414dbd7b19b78273cbde451fdc8cea7fd0d42616412965d",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: 'utf-8' codec can't decode byte 0xc0 in position 7: invalid start byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:25b38711d31074553f72a5ef25c030ae4cdb960e173835868ebc76f935547ef5",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: 'utf-8' codec can't decode byte 0xc0 in position 7: invalid start byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:25b38711d31074553f72a5ef25c030ae4cdb960e173835868ebc76f935547ef5",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: 'utf-8' codec can't decode byte 0x80 in position 0: invalid start byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:21c9d2e92683a880e528b1dac8cc44bf82a3a3efd4e20498c6f0d91b91c1f8bc",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: 'utf-8' codec can't decode byte 0x80 in position 0: invalid start byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:21c9d2e92683a880e528b1dac8cc44bf82a3a3efd4e20498c6f0d91b91c1f8bc",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: 'utf-8' codec can't decode byte 0xed in position 7: invalid continuation byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:efc4a40b1095a56e02ed844f700fda3a57122a8c0853aac3cd35ee676eb2ade5",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: 'utf-8' codec can't decode byte 0xed in position 7: invalid continuation byte\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:efc4a40b1095a56e02ed844f700fda3a57122a8c0853aac3cd35ee676eb2ade5",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: 'utf-8' codec can't decode bytes in position 7-9: unexpected end of data\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:11e1cf2f03809bf96582071283d45877946115d10c0263535182ea6aca295861",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: 'utf-8' codec can't decode bytes in position 7-9: unexpected end of data\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:11e1cf2f03809bf96582071283d45877946115d10c0263535182ea6aca295861",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Invalid control character at: line 1 column 8 (char 7)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\"a\": \"\u0001\"}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Invalid control character at: line 1 column 8 (char 7)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\"a\": \"\u0001\"}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: Illegal trailing comma before end of array: line 3 column 3 (char 15)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\n  \"a\": [1,\n 2,]\n}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: RuntimeError: refusing to rewrite unreadable Pi credential file: Illegal trailing comma before end of array: line 3 column 3 (char 15)\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 text:{\n  \"a\": [1,\n 2,]\n}",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: file too large to be a Pi credential file\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "file 644 sha256:c15dd3c080e8c03999b60826245da6cf903aca3d57b4cc62e27dd41ecc32a5b7",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "false true unreadable Pi credential file: [Errno 21] Is a directory: '<LANE>/home/.pi/agent/auth.json'\n",
+  "tree": {
+   "home": "dir 755",
+   "home/.pi": "dir 755",
+   "home/.pi/agent": "dir 755",
+   "home/.pi/agent/auth.json": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ }
+]

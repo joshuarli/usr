@@ -1,0 +1,168 @@
+[
+ {
+  "stdout": "false true Invalid Pi package profile: [Errno 2] No such file or directory: '<LANE>/usr/dotfiles/base/.pi/agent/settings.json'\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "error: FileNotFoundError: [Errno 2] No such file or directory: '<LANE>/usr/dotfiles/base/.pi/agent/settings.json'\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755"
+  }
+ },
+ {
+  "stdout": "true false Pi extensions are bundled locally (no npm)\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"packages\": []}"
+  }
+ },
+ {
+  "stdout": "ok\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"packages\": []}"
+  }
+ },
+ {
+  "stdout": "false true Invalid Pi package profile: Pi packages must be an array\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"other\": 1}"
+  }
+ },
+ {
+  "stdout": "error: ValueError: Pi packages must be an array\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"other\": 1}"
+  }
+ },
+ {
+  "stdout": "false true Invalid Pi package profile: Pi packages must be an array\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"packages\": {}}"
+  }
+ },
+ {
+  "stdout": "error: ValueError: Pi packages must be an array\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"packages\": {}}"
+  }
+ },
+ {
+  "stdout": "false true Invalid Pi package profile: Pi npm/git/package installs are forbidden by offline usr runtime\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"packages\": [\"npm:x\"]}"
+  }
+ },
+ {
+  "stdout": "error: ValueError: Pi npm/git/package installs are forbidden by offline usr runtime\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"packages\": [\"npm:x\"]}"
+  }
+ },
+ {
+  "stdout": "false true Invalid Pi package profile: Pi npm/git/package installs are forbidden by offline usr runtime\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"packages\": [], \"packages\": [1]}"
+  }
+ },
+ {
+  "stdout": "error: ValueError: Pi npm/git/package installs are forbidden by offline usr runtime\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{\"packages\": [], \"packages\": [1]}"
+  }
+ },
+ {
+  "stdout": "false true Invalid Pi package profile: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{"
+  }
+ },
+ {
+  "stdout": "error: JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+  "tree": {
+   "home": "dir 755",
+   "usr": "dir 755",
+   "usr/dotfiles": "dir 755",
+   "usr/dotfiles/base": "dir 755",
+   "usr/dotfiles/base/.pi": "dir 755",
+   "usr/dotfiles/base/.pi/agent": "dir 755",
+   "usr/dotfiles/base/.pi/agent/settings.json": "file 644 text:{"
+  }
+ }
+]

@@ -1,0 +1,15 @@
+[
+ {
+  "plan": [
+   {
+    "detail": "$ROOT/home/.local/state/sync/dl-owned: Permission denied (os error 13)",
+    "name": "ownership",
+    "state": "conflict"
+   }
+  ],
+  "stderr": [
+   "sync: $ROOT/home/.local/state/sync/dl-owned: Permission denied (os error 13)"
+  ],
+  "stdout": ""
+ }
+]

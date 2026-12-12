@@ -1,0 +1,456 @@
+[
+ {
+  "finished": false,
+  "left": {
+   ".local/state/sync": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned": [
+    "file",
+    420,
+    "F\t/outside/link\nE\t/outside/dir\nD\t/outside/shared\nD\t/outside/kind\n"
+   ],
+   ".local/state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    420,
+    "pending-a\n"
+   ],
+   ".local/state/sync/dl-owned.verified.json": [
+    "file",
+    420,
+    "{\"schema\": 1, \"entries\": {\"/outside/link\": {\"kind\": \"F\", \"fingerprint\": \"l\"}, \"/outside/shared\": {\"kind\": \"F\", \"fingerprint\": \"s\"}}}"
+   ],
+   ".xdg-state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned": [
+    "file",
+    420,
+    "D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/b.json": [
+    "file",
+    420,
+    "pending-b\n"
+   ],
+   ".xdg-state/sync/dl-owned.verified.json": [
+    "file",
+    420,
+    "{\"schema\": 1, \"entries\": {\"/outside/tool\": {\"kind\": \"F\", \"fingerprint\": \"t\"}, \"/outside/shared\": {\"kind\": \"F\", \"fingerprint\": \"s\"}}}"
+   ]
+  }
+ },
+ {
+  "state": {
+   ".xdg-state/sync/dl-owned": "file 644 text:D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n",
+   ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n",
+   ".xdg-state/sync/dl-owned.pending-links/b.json": "file 644 text:pending-b\n",
+   ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/link\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "stderr": [
+   "sync: unsafe recorded uninstall path: /outside/kind"
+  ]
+ },
+ {
+  "finished": false,
+  "left": {
+   ".local/state/sync": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned": [
+    "file",
+    420,
+    "F\t/outside/link\nE\t/outside/dir\nD\t/outside/shared\nD\t/outside/kind\n"
+   ],
+   ".local/state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    420,
+    "pending-a\n"
+   ],
+   ".local/state/sync/dl-owned.verified.json": [
+    "file",
+    420,
+    "{\"schema\": 1, \"entries\": {\"/outside/link\": {\"kind\": \"F\", \"fingerprint\": \"l\"}, \"/outside/shared\": {\"kind\": \"F\", \"fingerprint\": \"s\"}}}"
+   ],
+   ".xdg-state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned": [
+    "file",
+    420,
+    "D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/b.json": [
+    "file",
+    420,
+    "pending-b\n"
+   ],
+   ".xdg-state/sync/dl-owned.verified.json": [
+    "file",
+    384,
+    "{\"entries\": {\"/outside/link\": {\"fingerprint\": \"l\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"s\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"t\", \"kind\": \"F\"}}, \"schema\": 1}\n"
+   ]
+  }
+ },
+ {
+  "state": {
+   ".xdg-state/sync/dl-owned": "file 644 text:D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n",
+   ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n",
+   ".xdg-state/sync/dl-owned.pending-links/b.json": "file 644 text:pending-b\n",
+   ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/link\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "stderr": [
+   "sync: unsafe recorded uninstall path: /outside/kind"
+  ]
+ },
+ {
+  "finished": false,
+  "left": {
+   ".local/state/sync": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned": [
+    "file",
+    420,
+    "F\t/outside/link\nE\t/outside/dir\nD\t/outside/shared\nD\t/outside/kind\n"
+   ],
+   ".local/state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    420,
+    "pending-a\n"
+   ],
+   ".xdg-state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned": [
+    "file",
+    420,
+    "D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/b.json": [
+    "file",
+    420,
+    "pending-b\n"
+   ],
+   ".xdg-state/sync/dl-owned.verified.json": [
+    "file",
+    384,
+    "{\"entries\": {\"/outside/link\": {\"fingerprint\": \"l\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"s\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"t\", \"kind\": \"F\"}}, \"schema\": 1}\n"
+   ]
+  }
+ },
+ {
+  "state": {
+   ".xdg-state/sync/dl-owned": "file 644 text:D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n",
+   ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n",
+   ".xdg-state/sync/dl-owned.pending-links/b.json": "file 644 text:pending-b\n",
+   ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/link\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "stderr": [
+   "sync: unsafe recorded uninstall path: /outside/kind"
+  ]
+ },
+ {
+  "finished": false,
+  "left": {
+   ".local/state/sync": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned": [
+    "file",
+    420,
+    "F\t/outside/link\nE\t/outside/dir\nD\t/outside/shared\nD\t/outside/kind\n"
+   ],
+   ".local/state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    420,
+    "pending-a\n"
+   ],
+   ".xdg-state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned": [
+    "file",
+    420,
+    "D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    384,
+    "pending-a\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/b.json": [
+    "file",
+    420,
+    "pending-b\n"
+   ],
+   ".xdg-state/sync/dl-owned.verified.json": [
+    "file",
+    384,
+    "{\"entries\": {\"/outside/link\": {\"fingerprint\": \"l\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"s\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"t\", \"kind\": \"F\"}}, \"schema\": 1}\n"
+   ]
+  }
+ },
+ {
+  "state": {
+   ".xdg-state/sync/dl-owned": "file 644 text:D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n",
+   ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n",
+   ".xdg-state/sync/dl-owned.pending-links/b.json": "file 644 text:pending-b\n",
+   ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/link\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "stderr": [
+   "sync: unsafe recorded uninstall path: /outside/kind"
+  ]
+ },
+ {
+  "finished": false,
+  "left": {
+   ".local/state/sync": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned": [
+    "file",
+    420,
+    "F\t/outside/link\nE\t/outside/dir\nD\t/outside/shared\nD\t/outside/kind\n"
+   ],
+   ".local/state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned": [
+    "file",
+    420,
+    "D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    384,
+    "pending-a\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/b.json": [
+    "file",
+    420,
+    "pending-b\n"
+   ],
+   ".xdg-state/sync/dl-owned.verified.json": [
+    "file",
+    384,
+    "{\"entries\": {\"/outside/link\": {\"fingerprint\": \"l\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"s\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"t\", \"kind\": \"F\"}}, \"schema\": 1}\n"
+   ]
+  }
+ },
+ {
+  "state": {
+   ".xdg-state/sync/dl-owned": "file 644 text:D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n",
+   ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n",
+   ".xdg-state/sync/dl-owned.pending-links/b.json": "file 644 text:pending-b\n",
+   ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/link\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "stderr": [
+   "sync: unsafe recorded uninstall path: /outside/kind"
+  ]
+ },
+ {
+  "finished": false,
+  "left": {
+   ".local/state/sync": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned": [
+    "file",
+    420,
+    "F\t/outside/link\nE\t/outside/dir\nD\t/outside/shared\nD\t/outside/kind\n"
+   ],
+   ".xdg-state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned": [
+    "file",
+    420,
+    "D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    384,
+    "pending-a\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/b.json": [
+    "file",
+    420,
+    "pending-b\n"
+   ],
+   ".xdg-state/sync/dl-owned.verified.json": [
+    "file",
+    384,
+    "{\"entries\": {\"/outside/link\": {\"fingerprint\": \"l\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"s\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"t\", \"kind\": \"F\"}}, \"schema\": 1}\n"
+   ]
+  }
+ },
+ {
+  "state": {
+   ".xdg-state/sync/dl-owned": "file 644 text:D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n",
+   ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n",
+   ".xdg-state/sync/dl-owned.pending-links/b.json": "file 644 text:pending-b\n",
+   ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/link\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "stderr": [
+   "sync: unsafe recorded uninstall path: /outside/kind"
+  ]
+ },
+ {
+  "finished": false,
+  "left": {
+   ".local/state/sync": [
+    "dir",
+    493
+   ],
+   ".local/state/sync/dl-owned": [
+    "file",
+    420,
+    "F\t/outside/link\nE\t/outside/dir\nD\t/outside/shared\nD\t/outside/kind\n"
+   ],
+   ".xdg-state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned": [
+    "file",
+    420,
+    "D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    384,
+    "pending-a\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/b.json": [
+    "file",
+    420,
+    "pending-b\n"
+   ],
+   ".xdg-state/sync/dl-owned.verified.json": [
+    "file",
+    384,
+    "{\"entries\": {\"/outside/link\": {\"fingerprint\": \"l\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"s\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"t\", \"kind\": \"F\"}}, \"schema\": 1}\n"
+   ]
+  }
+ },
+ {
+  "state": {
+   ".xdg-state/sync/dl-owned": "file 644 text:D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n",
+   ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n",
+   ".xdg-state/sync/dl-owned.pending-links/b.json": "file 644 text:pending-b\n",
+   ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/link\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "stderr": [
+   "sync: unsafe recorded uninstall path: /outside/kind"
+  ]
+ },
+ {
+  "finished": true,
+  "left": {
+   ".local/state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned": [
+    "file",
+    420,
+    "D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links": [
+    "dir",
+    493
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/a.json": [
+    "file",
+    384,
+    "pending-a\n"
+   ],
+   ".xdg-state/sync/dl-owned.pending-links/b.json": [
+    "file",
+    420,
+    "pending-b\n"
+   ],
+   ".xdg-state/sync/dl-owned.verified.json": [
+    "file",
+    384,
+    "{\"entries\": {\"/outside/link\": {\"fingerprint\": \"l\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"s\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"t\", \"kind\": \"F\"}}, \"schema\": 1}\n"
+   ]
+  }
+ },
+ {
+  "state": {
+   ".xdg-state/sync/dl-owned": "file 644 text:D\t/outside/tool\nD\t/outside/shared\nF\t/outside/kind\nF\t/outside/link\nE\t/outside/dir\nD\t/outside/kind\n",
+   ".xdg-state/sync/dl-owned.pending-links/a.json": "file 600 text:pending-a\n",
+   ".xdg-state/sync/dl-owned.pending-links/b.json": "file 644 text:pending-b\n",
+   ".xdg-state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"/outside/link\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/shared\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"/outside/tool\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+  },
+  "stderr": [
+   "sync: unsafe recorded uninstall path: /outside/kind"
+  ]
+ }
+]

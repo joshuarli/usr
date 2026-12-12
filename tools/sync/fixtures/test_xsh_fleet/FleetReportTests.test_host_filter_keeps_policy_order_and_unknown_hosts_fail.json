@@ -1,0 +1,64 @@
+[
+ {
+  "exit": 1,
+  "logs": {
+   "doc.repo.argv": "-o\nBatchMode=yes\n-o\nConnectTimeout=8\ndoc\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; cd \"$HOME/usr\" 2>/dev/null || { echo \"repo=missing\"; exit 0; }; \necho \"before=$(git rev-parse --short=7 HEAD)\"\necho \"branch=$(git symbolic-ref --short -q HEAD || echo HEAD)\"\necho \"dirty=$(git status --porcelain | wc -l | tr -d ' ')\"\nif ! git fetch -q origin 2>/dev/null; then echo \"fetch=failed\"; exit 0; fi\necho \"behind=$(git rev-list --count HEAD..origin/main)\"\necho \"ahead=$(git rev-list --count origin/main..HEAD)\"\n\n",
+   "doc.sync.argv": "-o\nBatchMode=yes\n-o\nConnectTimeout=8\ndoc\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; cd \"$HOME/usr\" 2>/dev/null || { echo \"repo=missing\"; exit 0; }; sh sync plan --json\n",
+   "ok.repo.argv": "-o\nBatchMode=yes\n-o\nConnectTimeout=8\nok\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; cd \"$HOME/usr\" 2>/dev/null || { echo \"repo=missing\"; exit 0; }; \necho \"before=$(git rev-parse --short=7 HEAD)\"\necho \"branch=$(git symbolic-ref --short -q HEAD || echo HEAD)\"\necho \"dirty=$(git status --porcelain | wc -l | tr -d ' ')\"\nif ! git fetch -q origin 2>/dev/null; then echo \"fetch=failed\"; exit 0; fi\necho \"behind=$(git rev-list --count HEAD..origin/main)\"\necho \"ahead=$(git rev-list --count origin/main..HEAD)\"\n\n",
+   "ok.sync.argv": "-o\nBatchMode=yes\n-o\nConnectTimeout=8\nok\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; cd \"$HOME/usr\" 2>/dev/null || { echo \"repo=missing\"; exit 0; }; sh sync plan --json\n"
+  },
+  "stderr": {
+   "first": [
+    "sync hosts plan: ok doc"
+   ],
+   "rest": [
+    "· ok done in Ns",
+    "✗ doc done in Ns"
+   ]
+  },
+  "stdout": "sync hosts plan\n  host  revision  repo        sync\n  ok    abc1234   up to date  ✓ 2 up to date\n  doc   abc1234   up to date  ✗ 1 to apply\n\ndoc\n  apply     links  drift\n"
+ },
+ {
+  "exit": 0,
+  "logs": {
+   "ok.repo.argv": "-o\nBatchMode=yes\n-o\nConnectTimeout=8\nok\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; cd \"$HOME/usr\" 2>/dev/null || { echo \"repo=missing\"; exit 0; }; \necho \"before=$(git rev-parse --short=7 HEAD)\"\necho \"branch=$(git symbolic-ref --short -q HEAD || echo HEAD)\"\necho \"dirty=$(git status --porcelain | wc -l | tr -d ' ')\"\nif ! git fetch -q origin 2>/dev/null; then echo \"fetch=failed\"; exit 0; fi\necho \"behind=$(git rev-list --count HEAD..origin/main)\"\necho \"ahead=$(git rev-list --count origin/main..HEAD)\"\n\n",
+   "ok.sync.argv": "-o\nBatchMode=yes\n-o\nConnectTimeout=8\nok\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; cd \"$HOME/usr\" 2>/dev/null || { echo \"repo=missing\"; exit 0; }; sh sync plan --json\n"
+  },
+  "stderr": {
+   "first": [
+    "sync hosts plan: ok"
+   ],
+   "rest": [
+    "· ok done in Ns"
+   ]
+  },
+  "stdout": "sync hosts plan\n  host  revision  repo        sync\n  ok    abc1234   up to date  ✓ 2 up to date\n"
+ },
+ {
+  "exit": 0,
+  "logs": {
+   "ok.repo.argv": "-o\nBatchMode=yes\n-o\nConnectTimeout=8\nok\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; cd \"$HOME/usr\" 2>/dev/null || { echo \"repo=missing\"; exit 0; }; \necho \"before=$(git rev-parse --short=7 HEAD)\"\necho \"branch=$(git symbolic-ref --short -q HEAD || echo HEAD)\"\necho \"dirty=$(git status --porcelain | wc -l | tr -d ' ')\"\nif ! git fetch -q origin 2>/dev/null; then echo \"fetch=failed\"; exit 0; fi\necho \"behind=$(git rev-list --count HEAD..origin/main)\"\necho \"ahead=$(git rev-list --count origin/main..HEAD)\"\n\n",
+   "ok.sync.argv": "-o\nBatchMode=yes\n-o\nConnectTimeout=8\nok\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; cd \"$HOME/usr\" 2>/dev/null || { echo \"repo=missing\"; exit 0; }; sh sync plan --json\n"
+  },
+  "stderr": {
+   "first": [
+    "sync hosts plan: ok"
+   ],
+   "rest": [
+    "· ok done in Ns"
+   ]
+  },
+  "stdout": "sync hosts plan\n  host  revision  repo        sync\n  ok    abc1234   up to date  ✓ 2 up to date\n"
+ },
+ {
+  "exit": 1,
+  "logs": {},
+  "stderr": {
+   "first": [
+    "sync: not in the tailnet policy hosts: nope, nada"
+   ],
+   "rest": []
+  },
+  "stdout": ""
+ }
+]
