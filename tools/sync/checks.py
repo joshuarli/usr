@@ -231,7 +231,7 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-host", "test_xsh_host.py"),
     xsh_check("xsh-fleet", "test_xsh_fleet.py", fixture=FIXTURE),
     xsh_check("xsh-uninstall", "test_xsh_uninstall.py", fixture=FIXTURE, replayed=True),
-    xsh_check("xsh-recovery", "test_xsh_recovery.py", fixture=ARCHIVE_FIXTURE),
+    xsh_check("xsh-recovery", "test_xsh_recovery.py", fixture=ARCHIVE_FIXTURE, replayed=True),
     xsh_check("xsh-rollback", "test_xsh_rollback.py", fixture=RECOVERY_FIXTURE),
     xsh_check("xsh-tools-bundles", "test_xsh_tools_bundles.py", fixture=FIXTURE),
     xsh_check("xsh-tools-harness-a", "test_xsh_tools_harness_a.py", fixture=RELEASE_FIXTURE),
