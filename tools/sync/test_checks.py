@@ -25,7 +25,7 @@ PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
 SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
-REPLAYED_XSH = {"xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-uninstall"}
+REPLAYED_XSH = {"xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-uninstall"}
 
 
 def no_shebang(_: str) -> str:

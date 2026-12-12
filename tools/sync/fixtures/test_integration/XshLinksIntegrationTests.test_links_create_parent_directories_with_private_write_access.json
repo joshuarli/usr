@@ -1,0 +1,11 @@
+[
+ {
+  ".claude": "dir 755",
+  ".codex": "dir 755",
+  ".config": "dir 755",
+  ".config/mpv": "dir 755",
+  ".local": "dir 755",
+  ".local/state": "dir 755",
+  ".local/state/sync": "dir 755"
+ }
+]

@@ -1,0 +1,37 @@
+[
+ {
+  ".bashrc": "link ../dotfiles/base/.bashrc",
+  ".claude": "dir 755",
+  ".claude/AGENTS.md": "link ../.codex/AGENTS.md",
+  ".codex": "dir 755",
+  ".codex/AGENTS.md": "link ../../dotfiles/base/.codex/AGENTS.md",
+  ".config": "dir 755",
+  ".config/mpv": "dir 755",
+  ".config/mpv/mpv.conf": "link ../../../dotfiles/base/.config/mpv/mpv.conf",
+  ".local": "dir 755",
+  ".local/state": "dir 755",
+  ".local/state/sync": "dir 755",
+  ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.claude\nE\t$ROOT/home/.codex\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.bashrc\nF\t$ROOT/home/.claude/AGENTS.md\nF\t$ROOT/home/.codex/AGENTS.md\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
+  ".local/state/sync/dl-owned.lock": "file 600 text:",
+  ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.bashrc\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.claude/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.codex/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+  ".profile": "link ../dotfiles/linux/.profile",
+  "agent": "link ../dotfiles/base/agent"
+ },
+ {
+  ".claude": "dir 755",
+  ".claude/AGENTS.md": "link ../.codex/AGENTS.md",
+  ".codex": "dir 755",
+  ".codex/AGENTS.md": "link ../../dotfiles/base/.codex/AGENTS.md",
+  ".config": "dir 755",
+  ".config/mpv": "dir 755",
+  ".config/mpv/mpv.conf": "link ../../../dotfiles/base/.config/mpv/mpv.conf",
+  ".local": "dir 755",
+  ".local/state": "dir 755",
+  ".local/state/sync": "dir 755",
+  ".local/state/sync/dl-owned": "file 600 text:E\t$ROOT/home/.claude\nE\t$ROOT/home/.codex\nE\t$ROOT/home/.config\nE\t$ROOT/home/.config/mpv\nF\t$ROOT/home/.claude/AGENTS.md\nF\t$ROOT/home/.codex/AGENTS.md\nF\t$ROOT/home/.config/mpv/mpv.conf\nF\t$ROOT/home/.profile\nF\t$ROOT/home/agent\n",
+  ".local/state/sync/dl-owned.lock": "file 600 text:",
+  ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.claude/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.codex/AGENTS.md\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.config/mpv/mpv.conf\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.profile\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+  ".profile": "link ../dotfiles/linux/.profile",
+  "agent": "link ../dotfiles/base/agent"
+ }
+]

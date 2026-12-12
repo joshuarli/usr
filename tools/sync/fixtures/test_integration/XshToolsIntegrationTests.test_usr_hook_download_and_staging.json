@@ -1,0 +1,84 @@
+[
+ [
+  [
+   {
+    "detail": "usr-hook <pinned-short-sha256> is current",
+    "name": "tool:usr-hook",
+    "state": "applied"
+   }
+  ],
+  [
+   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
+  ],
+  {
+   "<pinned-sha256>": "dir 755",
+   "<pinned-sha256>/THIRD-PARTY-NOTICES.txt": "file 644 text:notices\n",
+   "<pinned-sha256>/usr-hook": "file 755 text:#!/bin/sh\nprintf 'usr-hook 0.2.0\\n'\n"
+  }
+ ],
+ [
+  [
+   {
+    "detail": "RuntimeError: install usr-hook skipped: usr-hook-<target>.tar.xz must contain exactly usr-hook-<target> and THIRD-PARTY-NOTICES.txt",
+    "name": "tool:usr-hook",
+    "state": "failed"
+   }
+  ],
+  [
+   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
+  ],
+  {}
+ ],
+ [
+  [
+   {
+    "detail": "RuntimeError: install usr-hook skipped: the release binary does not run: $ROOT/home/.local/share/buildlib/cache/usr-hook/<stage>/tree/usr-hook --version printed 'nope\\n'",
+    "name": "tool:usr-hook",
+    "state": "failed"
+   }
+  ],
+  [
+   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
+  ],
+  {}
+ ],
+ [
+  [
+   {
+    "detail": "RuntimeError: install usr-hook skipped: download failed: usr-hook-<target>.tar.xz: no URL served the pinned bytes: usr-hook-<target>.tar.xz: https://github.com/joshuarli/usr/releases/download/usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/usr-hook-<target>.tar.xz served sha256 <served-sha256>, pinned <pinned-sha256>",
+    "name": "tool:usr-hook",
+    "state": "failed"
+   }
+  ],
+  [
+   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
+  ],
+  {}
+ ],
+ [
+  [
+   {
+    "detail": "RuntimeError: install usr-hook skipped: download failed: usr-hook-<target>.tar.xz: no URL served the pinned bytes: usr-hook-<target>.tar.xz: https://github.com/joshuarli/usr/releases/download/usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/usr-hook-<target>.tar.xz served <served-size> bytes, pinned <pinned-size>",
+    "name": "tool:usr-hook",
+    "state": "failed"
+   }
+  ],
+  [
+   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
+  ],
+  {}
+ ],
+ [
+  [
+   {
+    "detail": "RuntimeError: install usr-hook skipped: download failed: usr-hook-<target>.tar.xz: no URL served the pinned bytes: usr-hook-<target>.tar.xz: https://github.com/joshuarli/usr/releases/download/usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/usr-hook-<target>.tar.xz served more than the pinned <pinned-size> bytes",
+    "name": "tool:usr-hook",
+    "state": "failed"
+   }
+  ],
+  [
+   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
+  ],
+  {}
+ ]
+]

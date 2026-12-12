@@ -1,0 +1,48 @@
+[
+ {
+  "home": {
+   ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+   ".local": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "stdout": [
+   [
+    "sync: registered agent-mail MCP server for Claude Code"
+   ],
+   {
+    "command": "bridge",
+    "counts": {
+     "applied": 1,
+     "blocked": 0,
+     "current": 2,
+     "failed": 0,
+     "login": 0,
+     "tolerated": 0
+    },
+    "host": "<host>",
+    "schema": 1,
+    "tasks": [
+     {
+      "detail": "links match",
+      "name": "links",
+      "state": "current"
+     },
+     {
+      "detail": "bridge absent",
+      "name": "opencode-mcp",
+      "state": "current"
+     },
+     {
+      "detail": "agent-mail registered",
+      "name": "mail-mcp",
+      "state": "applied"
+     }
+    ]
+   }
+  ]
+ }
+]

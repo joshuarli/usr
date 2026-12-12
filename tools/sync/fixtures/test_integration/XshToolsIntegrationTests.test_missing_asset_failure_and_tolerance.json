@@ -1,0 +1,26 @@
+[
+ [
+  {
+   "detail": "RuntimeError: install fd skipped: tools.lock.json has no fd asset for <target>",
+   "name": "tool:fd",
+   "state": "failed"
+  },
+  {
+   "detail": "gluon f7d0155b0c0f is current",
+   "name": "tool:gluon",
+   "state": "applied"
+  }
+ ],
+ [
+  {
+   "detail": "RuntimeError: install fd skipped: tools.lock.json has no fd asset for <target>",
+   "name": "tool:fd",
+   "state": "tolerated"
+  },
+  {
+   "detail": "gluon f7d0155b0c0f is current",
+   "name": "tool:gluon",
+   "state": "applied"
+  }
+ ]
+]

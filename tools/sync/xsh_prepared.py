@@ -235,6 +235,19 @@ def _content(content: bytes) -> str:
     return "sha256:" + hashlib.sha256(content).hexdigest()
 
 
+def sorted_ownership(path: Path) -> bytes:
+    data = path.read_bytes()
+    if path.name == "dl-owned":
+        return b"".join(sorted(data.splitlines(keepends=True)))
+    return data
+
+
+def host_text(text: str) -> str:
+    host = os.uname().nodename.split(".", 1)[0]
+    text = re.sub(r"^(sync \S+  )" + re.escape(host) + "$", r"\1<host>", text, flags=re.MULTILINE)
+    return re.sub(r'("host"\s*:\s*)' + re.escape(json.dumps(host)), r'\1"<host>"', text)
+
+
 def tree(home: Path, root: Path, skip: Sequence[str] = (), *,
          read_file: Callable[[Path], bytes | None] = Path.read_bytes) -> dict[str, str]:
     """Every entry below `home` except those at or below a `skip` path relative to it, in a form that does not depend on

@@ -1,0 +1,3 @@
+[
+ "sync: links --all: --all selects all machines; use 'sh sync hosts apply' to sync every machine"
+]

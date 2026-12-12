@@ -1,0 +1,127 @@
+[
+ {
+  "stdout": [
+   [],
+   {
+    "command": "plan",
+    "counts": {
+     "apply": 20,
+     "check": 0,
+     "conflict": 0,
+     "current": 1,
+     "login": 0,
+     "warn": 0
+    },
+    "host": "<host>",
+    "schema": 1,
+    "tasks": [
+     {
+      "detail": "links match",
+      "name": "links",
+      "state": "current"
+     },
+     {
+      "detail": "Brewfile packages missing",
+      "name": "host:mac-packages",
+      "state": "apply"
+     },
+     {
+      "detail": "missing e",
+      "name": "tool:e",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fastermod",
+      "name": "tool:fastermod",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fd",
+      "name": "tool:fd",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fz",
+      "name": "tool:fz",
+      "state": "apply"
+     },
+     {
+      "detail": "missing gh",
+      "name": "tool:gh",
+      "state": "apply"
+     },
+     {
+      "detail": "missing git, git-shell, git-upload-archive, git-upload-pack, git-receive-pack",
+      "name": "tool:git",
+      "state": "apply"
+     },
+     {
+      "detail": "missing ish",
+      "name": "tool:ish",
+      "state": "apply"
+     },
+     {
+      "detail": "tools.lock.json has no jaq asset for aarch64-apple-darwin",
+      "name": "tool:jaq",
+      "state": "apply"
+     },
+     {
+      "detail": "missing python3, python3.15",
+      "name": "tool:python3",
+      "state": "apply"
+     },
+     {
+      "detail": "tools.lock.json has no rg asset for aarch64-apple-darwin",
+      "name": "tool:rg",
+      "state": "apply"
+     },
+     {
+      "detail": "missing shellcheck",
+      "name": "tool:shuck",
+      "state": "apply"
+     },
+     {
+      "detail": "missing srv",
+      "name": "tool:srv",
+      "state": "apply"
+     },
+     {
+      "detail": "missing stuff",
+      "name": "tool:stuff",
+      "state": "apply"
+     },
+     {
+      "detail": "missing tm",
+      "name": "tool:tm",
+      "state": "apply"
+     },
+     {
+      "detail": "missing usr-hook",
+      "name": "tool:usr-hook",
+      "state": "apply"
+     },
+     {
+      "detail": "missing uv",
+      "name": "tool:uv",
+      "state": "apply"
+     },
+     {
+      "detail": "missing vault",
+      "name": "tool:vault",
+      "state": "apply"
+     },
+     {
+      "detail": "missing zig",
+      "name": "tool:zig",
+      "state": "apply"
+     },
+     {
+      "detail": "kache missing",
+      "name": "kache",
+      "state": "apply"
+     }
+    ]
+   }
+  ]
+ }
+]
