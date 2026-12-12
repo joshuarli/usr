@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+top=$(git rev-parse --show-toplevel)
+cd "$top"
+zero=0000000000000000000000000000000000000000
+head=$(git rev-parse HEAD)
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ "$local_sha" = "$zero" ] && continue
+    pushed=$(git rev-parse "$local_sha^{commit}")
+    if [ "$pushed" != "$head" ]; then
+        printf 'pre-push: %s is not checked out; check it out to push it, or pass --no-verify\n' "$local_ref" >&2
+        status=1
+        continue
+    fi
+    if [ "$remote_sha" = "$zero" ]; then
+        if ! base=$(git merge-base "$head" refs/remotes/origin/main); then
+            printf 'pre-push: no merge base with origin/main for new ref %s; fetch origin or pass --no-verify\n' "$remote_ref" >&2
+            status=1
+            continue
+        fi
+    else
+        base=$remote_sha
+    fi
+    sh sync check --changed --base "$base" || status=1
+done
+exit "$status"
