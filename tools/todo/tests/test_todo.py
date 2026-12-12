@@ -48,6 +48,16 @@ class TodoTests(unittest.TestCase):
         self.cli('check')
         self.cli('fmt', '--check')
 
+    def test_empty_stdin_names_the_missing_ticket_and_points_at_help(self):
+        for command in (('add', '--json', '-'), ('edit', 'ABC-1', '--json', '-')):
+            for stdin in ('', ' \n'):
+                result = subprocess.run([sys.executable, str(CLI), *command], cwd=self.root, env=self.env, input=stdin, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('no JSON on stdin', result.stderr)
+                self.assertIn(f'todo {command[0]} --help', result.stderr)
+                self.assertNotIn('Expecting value', result.stderr)
+        self.assertEqual(self.path.read_text(), 'Prefix: ABC\nNext: 1\n\nIntroduction stays.\n\n')
+
     def test_validation_and_round_trip(self):
         self.cli('add', '--json', '-', data=ITEM)
         original = self.path.read_text()
