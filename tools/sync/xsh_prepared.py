@@ -21,6 +21,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from collections.abc import Callable, Mapping, Sequence
@@ -305,19 +306,37 @@ class Fixture:
         self.test = test
         self.root = str(root)
         self.module = Path(inspect.getfile(type(test))).stem
-        name = ".".join(test.id().rsplit(".", 2)[-2:]) + ".json"
+        case = ".".join(test.id().rsplit(".", 2)[-2:])
         self.observed: list[object] = []
         test.addCleanup(os.umask, os.umask(UMASK))
-        self.path = (directory or FIXTURES / self.module) / name
-        if directory is None and (overlay := os.environ.get("SYNC_FIXTURE_OVERLAY")):
-            staged = Path(overlay) / self.module / name
-            if staged.is_file():
-                self.path = staged
+        self.directory = directory or FIXTURES / self.module
+        self.overlay = os.environ.get("SYNC_FIXTURE_OVERLAY") if directory is None else None
+        self.path = self.reference(case + ".json")
         self.recorded = json.loads(self.path.read_text()) if self.path.is_file() else None
         if updating():
-            test.addCleanup(self._write, Path(os.environ[UPDATE]) / self.module / name)
+            test.addCleanup(self._write, Path(os.environ[UPDATE]) / self.module / self.path.name)
         else:
             test.addCleanup(self._replayed)
+
+    def reference(self, name: str) -> Path:
+        def resolve(filename: str) -> Path:
+            if self.overlay:
+                staged = Path(self.overlay) / self.module / filename
+                if staged.is_file():
+                    return staged
+            return self.directory / filename
+
+        case = name.removesuffix(".json")
+        shared = resolve(name)
+        branches = {host: resolve(f"{case}.{host}.json") for host in ("darwin", "linux")}
+        if not any(path.is_file() for path in branches.values()):
+            return shared
+        if shared.exists():
+            self.test.fail(f"{shared} conflicts with platform recordings")
+        for host, path in branches.items():
+            if not path.is_file() and not (updating() and host == sys.platform):
+                self.test.fail(f"missing {path}; run sh tools/sync/fixtures/update {self.module} {case} on {host}")
+        return branches[sys.platform]
 
     def check(self, observation: object) -> None:
         portable = json.loads(json.dumps(_portable(observation, self.root)))

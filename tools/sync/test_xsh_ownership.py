@@ -21,7 +21,6 @@ from test_integration import XSH, XshHomeFixture
 
 MODULE = Path(__file__).stem
 SKIPPED = (".local/share/buildlib/cache", "Library")
-SET_GROUP_ID = "XshOwnershipTests.test_a_folded_journal_keeps_the_set_group_id_bit_its_state_directory_passes_down.json"
 
 
 def manifest_path(record: Path) -> Path:
@@ -278,8 +277,6 @@ class XshOwnershipTests(XshHomeFixture):
             step += 1
         self.assertGreaterEqual(step, 7)
 
-    @unittest.skipIf(not (xsh_prepared.FIXTURES / MODULE / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's fold")
     def test_a_folded_journal_keeps_the_set_group_id_bit_its_state_directory_passes_down(self):
         """Python's mkdir(mode=0o700) keeps the bit Linux gives a journal made under a set-group-ID state directory."""
         self.reset_home()

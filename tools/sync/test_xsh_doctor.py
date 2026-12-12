@@ -36,8 +36,6 @@ class Observation(TypedDict):
 
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
-@unittest.skipUnless(sys.platform == "darwin",
-                     "the doctor's launcher list and Darwin branch follow the host; only the macOS recording exists, no Linux recording")
 class XshDoctorTests(XshHomeFixture):
     """Replay doctor observations with a Python stub that fails if invoked."""
 
@@ -148,7 +146,7 @@ class XshDoctorTests(XshHomeFixture):
     def test_a_corrupted_fixture_fails_the_replay(self) -> None:
         self.healthy()
         observation = self.observe(quiet=True)
-        source = xsh_prepared.FIXTURES / self.fixture.module / f"{type(self).__name__}.test_a_healthy_home_passes_with_a_silent_quiet_run.json"
+        source = self.fixture.reference(f"{type(self).__name__}.test_a_healthy_home_passes_with_a_silent_quiet_run.json")
         recorded = source.read_text()
         corrupted = recorded.replace('"quiet_stderr": []', '"quiet_stderr": ["unexpected diagnostic"]', 1)
         self.assertNotEqual(recorded, corrupted)
@@ -436,7 +434,7 @@ class XshDoctorTests(XshHomeFixture):
         self._script("bin/readlink", "#!/bin/sh\nexit 1\n")
         self.compare()
 
-    @unittest.skipUnless(sys.platform == "linux", "doctor checks Alpine DNS only on Linux; no Linux recording exists")
+    @unittest.skipUnless(sys.platform == "linux", "doctor checks Alpine DNS only on Linux")
     def test_alpine_dns_reads_the_host_root_not_the_real_etc(self):
         self.healthy()
         self.assertNotIn("Alpine DNS:", self.compare(quiet=True).stdout)

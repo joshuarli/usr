@@ -29,7 +29,6 @@ HOST = KEYS.get(("darwin" if sys.platform == "darwin" else "linux", os.uname().m
 URL = "https://pi.example.test/release/"
 REVISION = "8" * 40
 LEGACY = ".usr-pi-runtime.json"
-SET_GROUP_ID = "XshPiToolsTests.test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python.json"
 RECEIPT_FILE = re.compile(r'("([^"]+)": \{"mode": \d+, "sha256": ")([0-9a-f]{64})("\})')
 BRIDGE_CONFIG = {"claude-mcp-owner.json": ".claude.json", "pi-mcp-owner.json": ".pi/agent/mcp.json"}
 
@@ -254,8 +253,6 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
             self.assertIn("F\t<root>/home/.local/state/dl/pi", outcome["ownership"][0])
         self.assertIn("D\t<root>/home/.cache/usr/pi-releases", installed["ownership"][0])
 
-    @unittest.skipIf(not (xsh_prepared.FIXTURES / "test_xsh_tools_pi" / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's Pi install")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every Pi release directory keeps the inherited bit, so modes, receipts and fingerprints match."""
         self.setgid_home()
@@ -292,7 +289,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
     @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         name = "XshPiToolsTests.test_install_repeat_and_heal_match_python.json"
-        recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
+        recorded = json.loads(self.fixture.reference(name).read_text())[0]
         directory = self.root / "corrupted"
         directory.mkdir()
         self.pin_release()

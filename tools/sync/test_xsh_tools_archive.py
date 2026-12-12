@@ -1292,13 +1292,8 @@ esac
 
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every directory ssh, bctl, ffmpeg and player install keeps the inherited bit, so modes and fingerprints match."""
-        if self.fixture.recorded is None:
-            self.skipTest("needs a Linux recording of the Python executor with set-group-ID inheritance")
         self.player_host("linux")
-        try:
-            self.setgid_home()
-        except unittest.SkipTest as error:
-            self.skipTest(f"needs a Linux recording of the Python executor: {error}")
+        self.setgid_home()
 
         def fresh():
             self.build(members={**{name: release.program(name, "1.2.3") for name in SSH_COMMANDS}, "share/doc/": (None, 0o700),
