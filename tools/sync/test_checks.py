@@ -19,8 +19,8 @@ from checks import Area, Change, Check, Host  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / ".work" / "tmp"
 ALL = frozenset({"node", "npm", "dash", "shellcheck", "uvx", "busybox"})
-LINUX = Host("linux", ALL, lambda: None)
-DARWIN = Host("darwin", ALL, lambda: None)
+LINUX = Host("linux", ALL, lambda: None, lambda: False)
+DARWIN = Host("darwin", ALL, lambda: None, lambda: False)
 PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
@@ -37,6 +37,28 @@ def ids(plan: checks.Plan) -> list[str]:
 
 
 class PlannerTests(unittest.TestCase):
+    def test_workflow_lock_check_requires_actions_lock_and_verifies_the_full_directory(self):
+        check = checks.BY_ID["actions-lock"]
+        for path in (".github/workflows/ci.yml", ".github/workflows/actions.lock"):
+            with self.subTest(path=path):
+                change = [Change(path)]
+                missing = checks.plan(change, LINUX, no_shebang, (check,)).checks[0]
+                self.assertEqual("requires gh on PATH", missing.skip)
+
+                with mock.patch.object(checks.shutil, "which", return_value="/bin/gh"), \
+                        mock.patch.object(checks.subprocess, "run") as run:
+                    run.return_value.returncode = 1
+                    host = checks.host_facts((check,))
+                    unsupported = checks.plan(change, host, no_shebang, (check,)).checks[0]
+                    self.assertEqual("requires gh actions-lock; run sh sync tools gh", unsupported.skip)
+                    self.assertEqual(("gh", "actions-lock", "--version"), run.call_args_list[0].args[0])
+
+                    run.return_value.returncode = 0
+                    host = checks.host_facts((check,))
+                    supported = checks.plan(change, host, no_shebang, (check,)).checks[0]
+                    self.assertIsNone(supported.skip)
+                    self.assertEqual(("gh", "actions-lock", "--verify-local", "--fail-on-warning"), supported.argv)
+
     def test_doctor_change_selects_the_replay_with_a_reason(self):
         path = "tools/sync/sync_doctor.xsh"
         plan = checks.plan([Change(path)], LINUX, no_shebang)
@@ -193,7 +215,7 @@ class PlannerTests(unittest.TestCase):
 
     def test_xsh_checks_are_unrunnable_without_the_runtime_and_slow_ones_never_resolve_it(self):
         asked = []
-        offline = Host("linux", ALL, lambda: asked.append(1) or "no network")
+        offline = Host("linux", ALL, lambda: asked.append(1) or "no network", lambda: False)
         plan = checks.plan([Change("tools/sync/sync_host.xsh")], offline, no_shebang)
         skips = {p.check.id: p.skip for p in plan.checks}
         self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-host"])
@@ -260,7 +282,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_expressions.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py',
-            "python3 -I dotfiles/base/.local/bin/pinact --check",
+            "gh actions-lock --verify-local --fail-on-warning",
             "sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py",
             "node tools/policy/generate.ts --check",
             "node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts",
