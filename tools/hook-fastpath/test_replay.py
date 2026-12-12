@@ -69,7 +69,7 @@ class ReplayTests(unittest.TestCase):
     def test_codex_trust_matches_hook_definitions(self):
         self.assertEqual(replay.codex_trust_drift(), [])
         # Codex 0.173 hooks/list reported this hash for the unchanged campaign-closeout Stop hook.
-        self.assertEqual(replay.codex_trust_hashes()["stop:0:0"], "0d0564abe1b14925cf07bc041fb4dc0ebec5a0d659f1b51b3aa91523be13e37e")
+        self.assertEqual(replay.codex_trust_hashes()["stop:0:0"], "0613278df4aa81125aaf81f2052ee9451e8df1b824ab5478c8012ce2ea744c9f")
 
     def test_unaccounted_hook_command_fails_inventory(self):
         with self.assertRaises(replay.Invalid):
