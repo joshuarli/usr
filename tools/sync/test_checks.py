@@ -300,7 +300,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             "python3 -I dotfiles/worktree-retire-test.py",
             "python3 -I dotfiles/disk-pressure-test.py",
             "node dotfiles/pi-disk-pressure-test.mjs",
-            'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-campaign-closeout-test.py',
+            'TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh',
             "(cd dotfiles && sh zsh-shim-test.sh)",
             "(cd dotfiles && sh zshenv-test.sh)",
             "python3 -I dotfiles/harness-lean-test.py",
