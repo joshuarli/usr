@@ -53,7 +53,7 @@ The reference runs, before any state write, when:
 
 ## Mail
 
-`usr-hook mail EVENT` is a native `agent-mail hook EVENT`. It keeps the delivery contract: one synchronous `pending` read per enrolled `PostToolUse` or `UserPromptSubmit`, made under the per-identity lock; the context is printed before the cursor file is written; `Stop` makes one synchronous `open_asks` read. There is no cache, daemon or delayed delivery, so an empty reply is always a fresh answer.
+`usr-hook mail EVENT` is a native `agent-mail hook EVENT`. By default each enrolled `PostToolUse` or `UserPromptSubmit` makes one synchronous `pending` read under the per-identity lock. The hook prints context before writing the cursor. `Stop` makes one synchronous `open_asks` read. The [opt-in experiment](../../docs/mail.md#experimental-poll-reuse) lets PostToolUse reuse a concurrent MCP poll.
 
 - **Unconfigured host:** one `stat` of `host.json`, no network, no state.
 - **Identity:** `AGENT_MAIL_SESSION`, else the nearest agent ancestor, as `session_name()` derives it. On macOS the ancestors come from `proc_pidinfo` and `KERN_PROCARGS2` with `ps`'s own `lstart` formatting (a unit test compares every readable process against `ps`). Linux reads `LC_ALL=C ps -axo pid=,ppid=,lstart=,comm=` directly and preserves the spacing in `lstart` for the identity digest. Other platforms run the reference for this lookup.

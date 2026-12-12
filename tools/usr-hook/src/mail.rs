@@ -3,7 +3,7 @@
 //! Delivery is the reference's: each enrolled `PostToolUse`/`UserPromptSubmit` makes one
 //! synchronous `pending` read under the per-identity lock, prints the context, and only
 //! then advances the cursor; `Stop` makes one synchronous `open_asks` read. Nothing is
-//! cached or delayed. An unconfigured host is one `stat`.
+//! delayed. Opt-in PostToolUse may reuse a concurrent poll. An unconfigured host is one `stat`.
 //!
 //! The port runs the reference whenever it cannot prove its answer: before any request
 //! for unusual configuration, state or identity; after a request only when the reply is
@@ -12,6 +12,7 @@
 #[cfg(test)]
 mod fixture;
 mod http;
+mod inbox;
 mod session;
 mod state;
 
@@ -49,6 +50,7 @@ pub struct Env {
     proxied: bool,
     parent: u32,
     timeout: Duration,
+    boundary: Option<u64>,
 }
 
 impl Env {
@@ -60,6 +62,7 @@ impl Env {
             name.ends_with("_proxy") && name != "no_proxy" && !value.is_empty()
         });
         Env {
+            boundary: inbox::boundary(),
             home: var("HOME"),
             config_home: var("XDG_CONFIG_HOME"),
             state_home: var("XDG_STATE_HOME"),
@@ -189,7 +192,13 @@ fn deliver(
     let _held = state::Lock::acquire(&directory.join(format!("{key}.lock")))?;
     let cursor = directory.join(format!("{key}.json"));
     let after = state::read_cursor(&cursor)?;
-    let messages = http::read(endpoint, &config.token, &http::Request::Pending { identity, after }, env.timeout)?;
+    let snapshot = env.boundary.filter(|_| event == "PostToolUse").and_then(|start| {
+        inbox::read(&directory.join(format!("{key}.inbox")), start, config, identity, after)
+    });
+    let messages = match snapshot {
+        Some(messages) => messages,
+        None => http::read(endpoint, &config.token, &http::Request::Pending { identity, after }, env.timeout)?,
+    };
     if !pyjson::truthy(&messages) {
         return Ok(());
     }

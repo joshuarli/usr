@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
 import hashlib
 import importlib.util
@@ -1524,6 +1524,87 @@ def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: 
 
 
 @dataclass(frozen=True)
+class InboxRun:
+    case: str
+    enabled: bool
+    hook_requests: int
+    poll_requests: int
+    wall_ms: float
+    cpu_ms: float
+
+
+@contextmanager
+def polling(world: World, session: str, path: str) -> Generator[None, None, None]:
+    env = {**world.env, "AGENT_MAIL_SESSION": session, "AGENT_MAIL_INBOX": "1"}
+    with subprocess.Popen([MAIL, "mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as process:
+        try:
+            assert process.stdin
+            process.stdin.write(b'{"jsonrpc":"2.0","id":1,"method":"initialize"}\n')
+            process.stdin.flush()
+            deadline = time.monotonic() + 5
+            while not os.path.exists(path):
+                if process.poll() is not None or time.monotonic() >= deadline:
+                    raise Invalid("MCP poller did not publish its inbox")
+                time.sleep(0.005)
+            yield
+        finally:
+            try:
+                output, errors = process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+                raise
+        if process.returncode or errors:
+            raise Invalid("MCP poller failed")
+        messages = [json.loads(line) for line in output.splitlines()]
+        if session.startswith("inbox-ready") and [m.get("method") for m in messages] != [None, "notifications/claude/channel"]:
+            raise Invalid("missing or repeated MCP notification")
+
+
+def inbox_run(root: str, hub: Hub, native: str, case: str, enabled: bool) -> InboxRun:
+    session = f"inbox-{case}-{int(enabled)}"
+    world = World(os.path.join(root, session), hub, native)
+    world.enroll()
+    path = os.path.join(world.home, mail_key(session) + ".inbox")
+    event = "Stop" if case == "ask" else "PostToolUse"
+    if case in ("ready", "ask"):
+        world.mail("sender", "ask" if case == "ask" else "send", f"{MAIL_HOST}/{session}", "boundary")
+    env = {**world.env, "AGENT_MAIL_SESSION": session}
+    if enabled:
+        env["AGENT_MAIL_INBOX"] = "1"
+    if case != "stale":
+        env["HOOK_FASTPATH_BOUNDARY_NS"] = str(time.clock_gettime_ns(time.CLOCK_MONOTONIC))
+    before = world.requests()
+    with polling(world, session, path) if case != "absent" else nullcontext():
+        polls = world.requests() - before
+        if polls != int(case != "absent"):
+            raise Invalid(f"unexpected poll count {polls}")
+        if case == "mismatch":
+            env["AGENT_MAIL_SESSION"] = session + "-other"
+            os.rename(path, os.path.join(world.home, mail_key(env["AGENT_MAIL_SESSION"]) + ".inbox"))
+        if case in ("stale", "mismatch"):
+            world.mail("sender", "send", f"{MAIL_HOST}/{env['AGENT_MAIL_SESSION']}", "boundary")
+        world.count_python()
+        env["PATH"] = world.env["PATH"]
+        before = world.requests()
+        result = execute(shell(production_command("mail", event)), b"{}", env, world.repo)
+        requests = world.requests() - before
+        expected = int(not enabled or case not in ("empty", "ready"))
+        if result.exit_code or result.stderr or world.python_spawns() or requests != expected:
+            raise Invalid(f"exit {result.exit_code}, Python starts {world.python_spawns()}, requests {requests}, expected {expected}")
+        if case == "ask":
+            blocked("Unanswered asks:", "boundary")(result.stdout)
+        elif case in ("ready", "stale", "mismatch"):
+            context(event, "]: boundary")(result.stdout)
+            if world.files().get(mail_key(env["AGENT_MAIL_SESSION"]) + ".json", b"").strip() != b"1":
+                raise Invalid("hook cursor did not advance")
+        else:
+            silent(result.stdout)
+    return InboxRun(case, enabled, requests, polls, round(result.wall * 1000, 3), round(result.cpu * 1000, 3))
+
+
+@dataclass(frozen=True)
 class Step:
     tool: str
     tool_input: dict[str, object]
@@ -1628,6 +1709,7 @@ class CheckReport:
     inventory: list[HarnessHooks]
     journey: list[HookRun]
     elapsed_s: float
+    inbox: list[InboxRun] = field(default_factory=list)
     journey_dispatch: str = "emulated"
     mode: str = "reference"
     variants: tuple[str, ...] = ("reference",)
@@ -1660,8 +1742,17 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = (), 
                         for r in row.registrations if r.component != "session" and r.component not in covered)
     records: list[HookRun] = []
     runs = 0
+    inbox: list[InboxRun] = []
     native = (binary or build_native(fixture=True)) if components else None
     with scratch_root() as root, mail_hub(root) as hub:
+        if native and "mail" in components:
+            for scenario in ("empty", "stale", "absent", "mismatch", "ready", "ask"):
+                for enabled in (False, True):
+                    runs += 1
+                    try:
+                        inbox.append(inbox_run(root, hub, native, scenario, enabled))
+                    except (Invalid, subprocess.SubprocessError, OSError, ValueError) as error:
+                        failures.append(Failure(f"inbox/{scenario} enabled={enabled}", str(error)))
         for case in selected:
             for variant in variants:
                 runs += 1
@@ -1691,7 +1782,8 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = (), 
                 failures.append(Failure("journey", str(error)))
     mode = "slice:" + ",".join(components) if components else "reference"
     all_variants = variants + (("corrupt-binary", "stale-reference") if components else ())
-    return CheckReport(runs, failures, rows, records, round(time.perf_counter() - started, 3), mode=mode, variants=all_variants)
+    return CheckReport(runs, failures, rows, records, round(time.perf_counter() - started, 3), inbox=inbox,
+                       mode=mode, variants=all_variants)
 
 
 @dataclass(frozen=True)
