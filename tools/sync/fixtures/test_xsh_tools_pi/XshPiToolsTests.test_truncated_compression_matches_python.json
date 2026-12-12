@@ -1,0 +1,138 @@
+[
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/ec996948ea03c06985e2f45f5b48d168c4e3927135dc4f1438d91caa4b78656a.tar.xz": [
+    "file",
+    420,
+    "ec996948ea03c06985e2f45f5b48d168c4e3927135dc4f1438d91caa4b78656a"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

@@ -1,0 +1,1990 @@
+[
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.cache/usr/pi-releases",
+    "D\t<root>/home/.local/share/pi-runtime",
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/state/dl/pi"
+   ],
+   {
+    "entries": {
+     "<root>/home/.cache/usr/pi-releases": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/bin/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pi",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from http://127.0.0.1/release/ ...",
+   "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+    "file",
+    420,
+    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pi": [
+    "link",
+    "<root>/home/.local/share/pi-runtime/current/bin/pi"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/current": [
+    "link",
+    "releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/.usr-pi-release.json": [
+    "file",
+    420,
+    "17b0caf3a194fd358a928720429cf59e60079ba75eaeea6ed686845a696c5da6"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin/pi": [
+    "file",
+    493,
+    "531c5f2afd2c910994469ada881a1621bd2bf1c6445a0a473546b52c12e7d8bf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin/pi": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
+    "file",
+    420,
+    "d88986f75ee86951e59b49cff68244f90ae0b3e7eafdf19681b6b61f57fc7e91"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/package.json": [
+    "file",
+    420,
+    "4fe79e5ef156d712d1f2562cd042609ff850364fd63e5806a15a300132d3e3ab"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions/index.js": [
+    "file",
+    420,
+    "32e379fd1b481c5aa606236f8a448439fff30e3c6bc0ccb3ad5b56dad9ede2e3"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/package.json": [
+    "file",
+    420,
+    "47e33552cc14841c11d543635c5841588ae6929c77a6749dbf75549ec5ec48aa"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/package.json": [
+    "file",
+    420,
+    "05a596ba3aafa33144600e4beb74359c748450bd8e834430d81a33021bb94821"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src/index.js": [
+    "file",
+    420,
+    "363e6ec3f0b01a8fc571f81173d2719a650e7cf47a019e0043af290480b004d1"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/index.js": [
+    "file",
+    420,
+    "5e0509a4f9dbb718dd575480571bcdfb8698c6885b470e8a588e5717d1a44f59"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/package.json": [
+    "file",
+    420,
+    "c1a788a79bdca5bb632c671f0a87d86e00eb85a2ab4ea70f2530ebd2bb2abfdb"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pi": [
+    "file",
+    420,
+    "296c91352eaa37c8e72b2d9dc53ae5d3d1612838a61b9fdcf1733d94f2bd6a76"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.cache/usr/pi-releases",
+    "D\t<root>/home/.local/share/pi-runtime",
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/state/dl/pi"
+   ],
+   {
+    "entries": {
+     "<root>/home/.cache/usr/pi-releases": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/bin/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pi",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from http://localhost/release/ ...",
+   "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+    "file",
+    420,
+    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pi": [
+    "link",
+    "<root>/home/.local/share/pi-runtime/current/bin/pi"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/current": [
+    "link",
+    "releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/.usr-pi-release.json": [
+    "file",
+    420,
+    "dd6202b88a381aa4d836bd4f9bd72f55832687ae7924d65623683a9dd53f6665"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin/pi": [
+    "file",
+    493,
+    "531c5f2afd2c910994469ada881a1621bd2bf1c6445a0a473546b52c12e7d8bf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin/pi": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
+    "file",
+    420,
+    "d88986f75ee86951e59b49cff68244f90ae0b3e7eafdf19681b6b61f57fc7e91"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/package.json": [
+    "file",
+    420,
+    "4fe79e5ef156d712d1f2562cd042609ff850364fd63e5806a15a300132d3e3ab"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions/index.js": [
+    "file",
+    420,
+    "32e379fd1b481c5aa606236f8a448439fff30e3c6bc0ccb3ad5b56dad9ede2e3"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/package.json": [
+    "file",
+    420,
+    "47e33552cc14841c11d543635c5841588ae6929c77a6749dbf75549ec5ec48aa"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/package.json": [
+    "file",
+    420,
+    "05a596ba3aafa33144600e4beb74359c748450bd8e834430d81a33021bb94821"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src/index.js": [
+    "file",
+    420,
+    "363e6ec3f0b01a8fc571f81173d2719a650e7cf47a019e0043af290480b004d1"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/index.js": [
+    "file",
+    420,
+    "5e0509a4f9dbb718dd575480571bcdfb8698c6885b470e8a588e5717d1a44f59"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/package.json": [
+    "file",
+    420,
+    "c1a788a79bdca5bb632c671f0a87d86e00eb85a2ab4ea70f2530ebd2bb2abfdb"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pi": [
+    "file",
+    420,
+    "296c91352eaa37c8e72b2d9dc53ae5d3d1612838a61b9fdcf1733d94f2bd6a76"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.cache/usr/pi-releases",
+    "D\t<root>/home/.local/share/pi-runtime",
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/state/dl/pi"
+   ],
+   {
+    "entries": {
+     "<root>/home/.cache/usr/pi-releases": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/bin/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pi",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from http://[::1]/release/ ...",
+   "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+    "file",
+    420,
+    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pi": [
+    "link",
+    "<root>/home/.local/share/pi-runtime/current/bin/pi"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/current": [
+    "link",
+    "releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/.usr-pi-release.json": [
+    "file",
+    420,
+    "2e8e6ed7e2b0df21ab51314a0b09ad0f6ae46e046933048f45c8a6604052fe68"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin/pi": [
+    "file",
+    493,
+    "531c5f2afd2c910994469ada881a1621bd2bf1c6445a0a473546b52c12e7d8bf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin/pi": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
+    "file",
+    420,
+    "d88986f75ee86951e59b49cff68244f90ae0b3e7eafdf19681b6b61f57fc7e91"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/package.json": [
+    "file",
+    420,
+    "4fe79e5ef156d712d1f2562cd042609ff850364fd63e5806a15a300132d3e3ab"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions/index.js": [
+    "file",
+    420,
+    "32e379fd1b481c5aa606236f8a448439fff30e3c6bc0ccb3ad5b56dad9ede2e3"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/package.json": [
+    "file",
+    420,
+    "47e33552cc14841c11d543635c5841588ae6929c77a6749dbf75549ec5ec48aa"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/package.json": [
+    "file",
+    420,
+    "05a596ba3aafa33144600e4beb74359c748450bd8e834430d81a33021bb94821"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src/index.js": [
+    "file",
+    420,
+    "363e6ec3f0b01a8fc571f81173d2719a650e7cf47a019e0043af290480b004d1"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/index.js": [
+    "file",
+    420,
+    "5e0509a4f9dbb718dd575480571bcdfb8698c6885b470e8a588e5717d1a44f59"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/package.json": [
+    "file",
+    420,
+    "c1a788a79bdca5bb632c671f0a87d86e00eb85a2ab4ea70f2530ebd2bb2abfdb"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pi": [
+    "file",
+    420,
+    "296c91352eaa37c8e72b2d9dc53ae5d3d1612838a61b9fdcf1733d94f2bd6a76"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.cache/usr/pi-releases",
+    "D\t<root>/home/.local/share/pi-runtime",
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/state/dl/pi"
+   ],
+   {
+    "entries": {
+     "<root>/home/.cache/usr/pi-releases": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/bin/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pi",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from HTTPS://pi.example.test/release/ ...",
+   "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+    "file",
+    420,
+    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pi": [
+    "link",
+    "<root>/home/.local/share/pi-runtime/current/bin/pi"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/current": [
+    "link",
+    "releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/.usr-pi-release.json": [
+    "file",
+    420,
+    "230c223ea9b632b8e3701ee62bd2e8b55b05897088cebd69703cc130e5b47bc2"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin/pi": [
+    "file",
+    493,
+    "531c5f2afd2c910994469ada881a1621bd2bf1c6445a0a473546b52c12e7d8bf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin/pi": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
+    "file",
+    420,
+    "d88986f75ee86951e59b49cff68244f90ae0b3e7eafdf19681b6b61f57fc7e91"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/package.json": [
+    "file",
+    420,
+    "4fe79e5ef156d712d1f2562cd042609ff850364fd63e5806a15a300132d3e3ab"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions/index.js": [
+    "file",
+    420,
+    "32e379fd1b481c5aa606236f8a448439fff30e3c6bc0ccb3ad5b56dad9ede2e3"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/package.json": [
+    "file",
+    420,
+    "47e33552cc14841c11d543635c5841588ae6929c77a6749dbf75549ec5ec48aa"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/package.json": [
+    "file",
+    420,
+    "05a596ba3aafa33144600e4beb74359c748450bd8e834430d81a33021bb94821"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src/index.js": [
+    "file",
+    420,
+    "363e6ec3f0b01a8fc571f81173d2719a650e7cf47a019e0043af290480b004d1"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/index.js": [
+    "file",
+    420,
+    "5e0509a4f9dbb718dd575480571bcdfb8698c6885b470e8a588e5717d1a44f59"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/package.json": [
+    "file",
+    420,
+    "c1a788a79bdca5bb632c671f0a87d86e00eb85a2ab4ea70f2530ebd2bb2abfdb"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pi": [
+    "file",
+    420,
+    "296c91352eaa37c8e72b2d9dc53ae5d3d1612838a61b9fdcf1733d94f2bd6a76"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.cache/usr/pi-releases",
+    "D\t<root>/home/.local/share/pi-runtime",
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/state/dl/pi"
+   ],
+   {
+    "entries": {
+     "<root>/home/.cache/usr/pi-releases": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/bin/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pi",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://@pi.example.test/release/ ...",
+   "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+    "file",
+    420,
+    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pi": [
+    "link",
+    "<root>/home/.local/share/pi-runtime/current/bin/pi"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/current": [
+    "link",
+    "releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/.usr-pi-release.json": [
+    "file",
+    420,
+    "c0a5714ecfca771838d24b8dfb3699eb16d6a48b66bdf9a981b33f5981e1df34"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin/pi": [
+    "file",
+    493,
+    "531c5f2afd2c910994469ada881a1621bd2bf1c6445a0a473546b52c12e7d8bf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin/pi": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
+    "file",
+    420,
+    "d88986f75ee86951e59b49cff68244f90ae0b3e7eafdf19681b6b61f57fc7e91"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/package.json": [
+    "file",
+    420,
+    "4fe79e5ef156d712d1f2562cd042609ff850364fd63e5806a15a300132d3e3ab"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions/index.js": [
+    "file",
+    420,
+    "32e379fd1b481c5aa606236f8a448439fff30e3c6bc0ccb3ad5b56dad9ede2e3"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/package.json": [
+    "file",
+    420,
+    "47e33552cc14841c11d543635c5841588ae6929c77a6749dbf75549ec5ec48aa"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/package.json": [
+    "file",
+    420,
+    "05a596ba3aafa33144600e4beb74359c748450bd8e834430d81a33021bb94821"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src/index.js": [
+    "file",
+    420,
+    "363e6ec3f0b01a8fc571f81173d2719a650e7cf47a019e0043af290480b004d1"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/index.js": [
+    "file",
+    420,
+    "5e0509a4f9dbb718dd575480571bcdfb8698c6885b470e8a588e5717d1a44f59"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/package.json": [
+    "file",
+    420,
+    "c1a788a79bdca5bb632c671f0a87d86e00eb85a2ab4ea70f2530ebd2bb2abfdb"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pi": [
+    "file",
+    420,
+    "296c91352eaa37c8e72b2d9dc53ae5d3d1612838a61b9fdcf1733d94f2bd6a76"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.cache/usr/pi-releases",
+    "D\t<root>/home/.local/share/pi-runtime",
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/state/dl/pi"
+   ],
+   {
+    "entries": {
+     "<root>/home/.cache/usr/pi-releases": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/bin/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pi",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release ...",
+   "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+    "file",
+    420,
+    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pi": [
+    "link",
+    "<root>/home/.local/share/pi-runtime/current/bin/pi"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/current": [
+    "link",
+    "releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/.usr-pi-release.json": [
+    "file",
+    420,
+    "2f19ea6604a947f5e14c0f3ad8bbf05c32a38d98bd2aceddd49506a8d6b52192"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin/pi": [
+    "file",
+    493,
+    "531c5f2afd2c910994469ada881a1621bd2bf1c6445a0a473546b52c12e7d8bf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin/pi": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
+    "file",
+    420,
+    "d88986f75ee86951e59b49cff68244f90ae0b3e7eafdf19681b6b61f57fc7e91"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/package.json": [
+    "file",
+    420,
+    "4fe79e5ef156d712d1f2562cd042609ff850364fd63e5806a15a300132d3e3ab"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions/index.js": [
+    "file",
+    420,
+    "32e379fd1b481c5aa606236f8a448439fff30e3c6bc0ccb3ad5b56dad9ede2e3"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/package.json": [
+    "file",
+    420,
+    "47e33552cc14841c11d543635c5841588ae6929c77a6749dbf75549ec5ec48aa"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/package.json": [
+    "file",
+    420,
+    "05a596ba3aafa33144600e4beb74359c748450bd8e834430d81a33021bb94821"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src/index.js": [
+    "file",
+    420,
+    "363e6ec3f0b01a8fc571f81173d2719a650e7cf47a019e0043af290480b004d1"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/index.js": [
+    "file",
+    420,
+    "5e0509a4f9dbb718dd575480571bcdfb8698c6885b470e8a588e5717d1a44f59"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/package.json": [
+    "file",
+    420,
+    "c1a788a79bdca5bb632c671f0a87d86e00eb85a2ab4ea70f2530ebd2bb2abfdb"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pi": [
+    "file",
+    420,
+    "296c91352eaa37c8e72b2d9dc53ae5d3d1612838a61b9fdcf1733d94f2bd6a76"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.cache/usr/pi-releases",
+    "D\t<root>/home/.local/share/pi-runtime",
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/state/dl/pi"
+   ],
+   {
+    "entries": {
+     "<root>/home/.cache/usr/pi-releases": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/bin/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/pi": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pi",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test:8443/release/ ...",
+   "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c.tar.xz": [
+    "file",
+    420,
+    "e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pi": [
+    "link",
+    "<root>/home/.local/share/pi-runtime/current/bin/pi"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/current": [
+    "link",
+    "releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/.usr-pi-release.json": [
+    "file",
+    420,
+    "0f14e2a1be733ec6a10fdfa99177f7503a556862f1b4f1a76f7a65b170c5c4ee"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/bin/pi": [
+    "file",
+    493,
+    "531c5f2afd2c910994469ada881a1621bd2bf1c6445a0a473546b52c12e7d8bf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/.bin/pi": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
+    "file",
+    420,
+    "d88986f75ee86951e59b49cff68244f90ae0b3e7eafdf19681b6b61f57fc7e91"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/@earendil-works/pi-coding-agent/package.json": [
+    "file",
+    420,
+    "4fe79e5ef156d712d1f2562cd042609ff850364fd63e5806a15a300132d3e3ab"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/extensions/index.js": [
+    "file",
+    420,
+    "32e379fd1b481c5aa606236f8a448439fff30e3c6bc0ccb3ad5b56dad9ede2e3"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-devin-local/package.json": [
+    "file",
+    420,
+    "47e33552cc14841c11d543635c5841588ae6929c77a6749dbf75549ec5ec48aa"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/package.json": [
+    "file",
+    420,
+    "05a596ba3aafa33144600e4beb74359c748450bd8e834430d81a33021bb94821"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-muse-subscription/src/index.js": [
+    "file",
+    420,
+    "363e6ec3f0b01a8fc571f81173d2719a650e7cf47a019e0043af290480b004d1"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/index.js": [
+    "file",
+    420,
+    "5e0509a4f9dbb718dd575480571bcdfb8698c6885b470e8a588e5717d1a44f59"
+   ],
+   ".local/share/pi-runtime/releases/e5bced2d829340d3210ca9bd0ecbf3098fdadb86cbe1f13adfda44c37a102b6c/node_modules/pi-subagents/package.json": [
+    "file",
+    420,
+    "c1a788a79bdca5bb632c671f0a87d86e00eb85a2ab4ea70f2530ebd2bb2abfdb"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pi": [
+    "file",
+    420,
+    "296c91352eaa37c8e72b2d9dc53ae5d3d1612838a61b9fdcf1733d94f2bd6a76"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]
