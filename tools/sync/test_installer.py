@@ -2198,7 +2198,7 @@ esac
         path.write_text(json.dumps(pin))
         return path, routes, names
 
-    def ctrs_guest_archive(self, name="ctrs-guest-aarch64.tar.gz") -> bytes:
+    def ctrs_guest_archive(self, name: str = "ctrs-guest-aarch64.tar.gz") -> bytes:
         """A gzip or xz tar holding a sparse data.img, made by tar so the holes survive extraction."""
         source = self.root / "guest-source"
         source.mkdir(exist_ok=True)
@@ -2827,15 +2827,6 @@ esac
         self.assertIn("pnpm", result.stdout.splitlines())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 class AppRollbackTests(unittest.TestCase):
     """The macOS app and LaunchAgent rollback paths that stubbed commands cannot reach."""
 
@@ -2911,10 +2902,10 @@ class AppRollbackTests(unittest.TestCase):
         self.inst.env["BOOTSTRAP_STATUS"] = "5"
         real = shutil.rmtree
 
-        def rmtree(path, *args, **kwargs):
+        def rmtree(path, ignore_errors=False):
             if Path(path) == self.app:
                 raise PermissionError(1, "Operation not permitted")
-            return real(path, *args, **kwargs)
+            return real(path, ignore_errors=ignore_errors)
 
         with patch.object(shutil, "rmtree", rmtree), self.assertRaises(installer.InstallError) as caught:
             self.inst.install_mactop_app()
@@ -3049,3 +3040,7 @@ class DirectoryModeTests(unittest.TestCase):
                 installer.set_directory_mode(path, 0o700)
         self.assertEqual(oct(stat.S_IMODE(target.stat().st_mode)), oct(0o755))
         self.assertEqual(oct(stat.S_IMODE(regular.stat().st_mode)), oct(0o644))
+
+
+if __name__ == "__main__":
+    unittest.main()
