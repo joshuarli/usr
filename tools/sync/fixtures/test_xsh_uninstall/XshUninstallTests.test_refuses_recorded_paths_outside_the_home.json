@@ -1,0 +1,236 @@
+[
+ {
+  "after": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\t$ROOT/outside/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "before": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\t$ROOT/outside/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "exit": 1,
+  "stderr": [
+   "sync: unsafe recorded uninstall path: $ROOT/outside/victim"
+  ],
+  "stdout": ""
+ },
+ {
+  "after": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\t$ROOT/home/../outside/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "before": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\t$ROOT/home/../outside/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "exit": 1,
+  "stderr": [
+   "sync: unsafe recorded uninstall path: $ROOT/home/../outside/victim"
+  ],
+  "stdout": ""
+ },
+ {
+  "after": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\trelative/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "before": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\trelative/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "exit": 1,
+  "stderr": [
+   "sync: unsafe recorded uninstall path: relative/victim"
+  ],
+  "stdout": ""
+ },
+ {
+  "after": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\t$ROOT/home/escape/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "before": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\t$ROOT/home/escape/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "exit": 1,
+  "stderr": [
+   "sync: recorded uninstall path escapes its owner: $ROOT/home/escape/victim"
+  ],
+  "stdout": ""
+ },
+ {
+  "after": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\t$ROOT/home/dangling/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "before": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nF\t$ROOT/home/dangling/victim\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "exit": 1,
+  "stderr": [
+   "sync: recorded uninstall path escapes its owner: $ROOT/home/dangling/victim"
+  ],
+  "stdout": ""
+ },
+ {
+  "after": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nK\t$ROOT/home/.local/bin/kache\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "before": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/fd": "link $ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d/fd",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nK\t$ROOT/home/.local/bin/kache\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "dangling": "link $ROOT/outside/missing",
+   "escape": "link $ROOT/outside"
+  },
+  "exit": 1,
+  "stderr": [
+   "sync: unrecognized kache ownership path: $ROOT/home/.local/bin/kache"
+  ],
+  "stdout": ""
+ }
+]

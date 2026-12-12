@@ -1,21 +1,28 @@
-"""The XSH runtime and the hermetic child environment every XSH sync test uses.
+"""The XSH runtime, the hermetic child environment and the recorded fixtures every XSH sync test uses.
 
 `runtime()` selects the XSH executable and buildlib modules the tests run: `SYNC_LINKS_XSH` and `SYNC_LINKS_XSH_BUILDLIB`
 when both are set, otherwise the pinned runtime and modules `sh sync` runs, taken from the runtime cache or acquired
 into it as the launcher does. `environment()` builds a child environment from no inherited variable, with a fixed
 `PATH`, every redirect inside the test root and an empty offline URL map; `verify()` rejects an environment that
-reaches outside its test root.
+reaches outside its test root. `Fixture` records what the Python oracle observed in a scenario under `fixtures/` and
+replays an XSH run of the same scenario against it; `tree()` lists a home in the portable form fixtures hold.
 """
 
 from __future__ import annotations
 
 import atexit
 import functools
+import hashlib
 import importlib.util
+import inspect
+import json
 import os
+import re
 import shutil
+import stat
 import subprocess
 import tempfile
+import unittest
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -29,6 +36,11 @@ FIXED = {"LC_ALL": "C.UTF-8"}
 REDIRECTS = ("HOME", "TMPDIR", "XSH_PREPARED_CACHE", "SYNC_HOST_ROOT", "SYNC_APPLICATIONS_DIR", "GHOSTTY_APPLICATIONS_DIR")
 SEARCH_PATHS = ("PATH", "PYTHONPATH", "XSH_MODULE_PATH")
 OFFLINE = SOURCE / "offline"
+FIXTURES = SOURCE / "fixtures"
+RECORD = "SYNC_RECORD_FIXTURES"
+ROOT_TOKEN = "$ROOT"
+TEXT_LIMIT = 4096
+UMASK = 0o022
 
 
 class LeakedEnvironment(AssertionError):
@@ -166,3 +178,157 @@ def verify(env: Mapping[str, str], root: Path) -> None:
         problems += [f"{name}={part}" for part in parts if part.startswith("/") and not _within(part, root) and part not in _inputs(name)]
     if problems:
         raise LeakedEnvironment(f"test environment reaches outside {root}: " + ", ".join(problems))
+
+
+def recording() -> bool:
+    """Whether this process records fixtures: `tools/sync/fixtures/record` names a staging directory in SYNC_RECORD_FIXTURES."""
+    return bool(os.environ.get(RECORD))
+
+
+def fingerprint(path: Path, kind: str) -> str | None:
+    """The fingerprint the ownership manifest records for `path` claimed as `kind`: the test's reference for that format.
+
+    It covers content, modes, relative paths and symlink destinations without following links; an "S" claim covers a
+    file's mode and size, never its content. None when the path is absent or of the wrong kind.
+    """
+    if not path.is_symlink() and not path.exists():
+        return None
+    if kind == "D" and (not path.is_dir() or path.is_symlink()):
+        return None
+    if kind in ("F", "K", "S") and path.is_dir() and not path.is_symlink():
+        return None
+    digest = hashlib.sha256()
+
+    def visit(item: Path, label: str) -> None:
+        st = item.lstat()
+        mode = stat.S_IMODE(st.st_mode)
+        if stat.S_ISLNK(st.st_mode):
+            digest.update(f"L {label} {mode:o} {os.readlink(item)}\n".encode())
+        elif stat.S_ISREG(st.st_mode):
+            digest.update(f"F {label} {mode:o} {st.st_size}\n".encode())
+            if kind != "S":
+                digest.update(item.read_bytes())
+        elif stat.S_ISDIR(st.st_mode):
+            digest.update(f"D {label} {mode:o}\n".encode())
+            for child in sorted(item.iterdir(), key=lambda entry: entry.name):
+                visit(child, f"{label}/{child.name}")
+        else:
+            raise ValueError(f"unverifiable special file: {item}")
+
+    visit(path, ".")
+    return digest.hexdigest()
+
+
+def _verdicts(text: str) -> str:
+    manifest = json.loads(text)
+    for name, entry in manifest.get("entries", {}).items():
+        entry["fingerprint"] = "current" if entry.get("fingerprint") == fingerprint(Path(name), entry.get("kind", "")) else "stale"
+    return json.dumps(manifest, sort_keys=True)
+
+
+def _content(content: bytes) -> str:
+    if len(content) <= TEXT_LIMIT:
+        try:
+            return "text:" + content.decode()
+        except UnicodeDecodeError:
+            pass
+    return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def tree(home: Path, root: Path, skip: Sequence[str] = ()) -> dict[str, str]:
+    """Every entry below `home` except those at or below a `skip` path relative to it, in a form that does not depend on
+    the test root or the host: "dir MODE", "link TARGET", and "file MODE text:TEXT" for UTF-8 text up to TEXT_LIMIT
+    bytes or "file MODE sha256:HEX" otherwise, with `root` replaced by ROOT_TOKEN in targets and contents.
+
+    A directory's set-group-ID bit is left out when `home` has it, since every directory below inherits it there (an
+    Alpine `adduser` home). A verified manifest (`*.verified.json`) is compared as JSON, as the executors read it: its
+    text is the manifest with sorted keys and each fingerprint replaced by "current" or "stale" against the tree as
+    `fingerprint()` sees it, because a fingerprint covers absolute symlink targets and host-dependent modes.
+    """
+    inherited = home.stat().st_mode & stat.S_ISGID
+    prefix = str(root).encode()
+    found = {}
+    for path in sorted(home.rglob("*")):
+        relative = str(path.relative_to(home))
+        if any(relative == entry or relative.startswith(entry + "/") for entry in skip):
+            continue
+        st = path.lstat()
+        mode = stat.S_IMODE(st.st_mode)
+        if stat.S_ISLNK(st.st_mode):
+            found[relative] = "link " + os.readlink(path).replace(str(root), ROOT_TOKEN)
+        elif stat.S_ISDIR(st.st_mode):
+            found[relative] = f"dir {mode & ~inherited:o}"
+        elif stat.S_ISREG(st.st_mode):
+            content = path.read_bytes()
+            if path.name.endswith(".verified.json"):
+                content = _verdicts(content.decode()).encode()
+            found[relative] = f"file {mode:o} " + _content(content.replace(prefix, ROOT_TOKEN.encode()))
+        else:
+            found[relative] = f"other {mode:o}"
+    return found
+
+
+def _portable(value: object, root: str) -> object:
+    if isinstance(value, str):
+        return value.replace(root, ROOT_TOKEN)
+    if isinstance(value, (list, tuple)):
+        return [_portable(item, root) for item in value]
+    if isinstance(value, dict):
+        return {_portable(key, root): _portable(item, root) for key, item in value.items()}
+    return value
+
+
+class Fixture:
+    """The observations a differential test makes of the sync executor it runs, recorded from the Python oracle and
+    replayed against XSH.
+
+    While `recording()`, `executor` is "python" and `check()` collects each observation, written when the test ends
+    to `MODULE/CLASS.METHOD.json` in the staging directory. Otherwise `executor` is "xsh" and `check()` compares each
+    observation, in order, with the one recorded in `directory` (default `fixtures/MODULE`), so a replay never runs
+    Python. An observation is a JSON value in which the test root becomes ROOT_TOKEN. The process umask is UMASK for
+    the test, so recorded modes do not depend on the developer's umask.
+    """
+
+    def __init__(self, test: unittest.TestCase, root: Path, directory: Path | None = None):
+        self.test = test
+        self.root = str(root)
+        self.module = Path(inspect.getfile(type(test))).stem
+        name = ".".join(test.id().rsplit(".", 2)[-2:]) + ".json"
+        self.executor = "python" if recording() else "xsh"
+        self.observed: list[object] = []
+        test.addCleanup(os.umask, os.umask(UMASK))
+        if recording():
+            self.path = Path(os.environ[RECORD]) / self.module / name
+            self.recorded: list[object] | None = None
+            test.addCleanup(self._write)
+        else:
+            self.path = (directory or FIXTURES / self.module) / name
+            self.recorded = json.loads(self.path.read_text()) if self.path.is_file() else None
+            test.addCleanup(self._replayed)
+
+    def check(self, observation: object) -> None:
+        portable = json.loads(json.dumps(_portable(observation, self.root)))
+        self.observed.append(portable)
+        if recording():
+            return
+        index = len(self.observed) - 1
+        if self.recorded is None:
+            self.test.fail(f"no recorded fixture {self.path}; record it with sh tools/sync/fixtures/record {self.module}")
+        if index >= len(self.recorded):
+            self.test.fail(f"{self.path} holds {len(self.recorded)} observations and the test made more; re-record it")
+        self.test.assertEqual(portable, self.recorded[index], f"observation {index + 1} of {self.path}")
+
+    def _write(self) -> None:
+        if not self.observed:
+            return
+        text = json.dumps(self.observed, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+        leaks = [place for place in {os.path.realpath(tempfile.gettempdir()), str(Path.home())}
+                 if len(Path(place).parts) > 1 and re.search(f"(?<!{re.escape(ROOT_TOKEN)}){re.escape(place)}", text)]
+        if leaks:
+            raise AssertionError(f"{self.path.name} would record absolute paths outside the test root: {', '.join(sorted(leaks))}")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(text)
+
+    def _replayed(self) -> None:
+        if self.recorded is not None and len(self.observed) < len(self.recorded):
+            raise AssertionError(f"{self.path} holds {len(self.recorded)} observations and the test made {len(self.observed)}; re-record it")

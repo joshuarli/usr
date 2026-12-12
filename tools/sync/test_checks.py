@@ -25,6 +25,7 @@ PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
 SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
+REPLAYED_XSH = {"xsh-uninstall"}
 
 
 def no_shebang(_: str) -> str:
@@ -165,7 +166,7 @@ class PlannerTests(unittest.TestCase):
 
     def test_xsh_executor_and_runtime_changes_select_every_xsh_suite(self):
         for path in ("tools/sync/sync_host.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run",
-                     "bootstrap/xsh-library-run", "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh", "tools/sync/main.py"):
+                     "bootstrap/xsh-library-run", "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh"):
             with self.subTest(path=path):
                 plan = checks.plan([Change(path)], LINUX, no_shebang)
                 self.assertLessEqual(PER_PUSH_XSH | SLOW_XSH, set(ids(plan)))
@@ -186,6 +187,16 @@ class PlannerTests(unittest.TestCase):
         registered = {arg.removeprefix("tools/sync/") for check in checks.REGISTRY if check.xsh for arg in check.argv}
         present = {path.name for path in (ROOT / "tools/sync").glob("test_xsh_*.py")} - {"test_xsh_lock.py", "test_xsh_tools_journey.py"}
         self.assertLessEqual(present | {"test_json_text.py", "test_links.py", "test_integration.py"}, registered)
+
+    def test_a_replayed_module_follows_its_fixtures_and_not_the_python_oracle(self):
+        recorded = checks.plan([Change("tools/sync/fixtures/test_xsh_uninstall/XshUninstallTests.test_removes_verified_installs_and_both_records.json")],
+                               LINUX, no_shebang)
+        self.assertEqual(sorted(REPLAYED_XSH), [i for i in ids(recorded) if i.startswith("xsh-")])
+        self.assertEqual((), recorded.unmapped)
+        oracle = checks.plan([Change("tools/sync/main.py")], LINUX, no_shebang)
+        self.assertLessEqual((PER_PUSH_XSH | SLOW_XSH) - REPLAYED_XSH, set(ids(oracle)))
+        self.assertFalse(REPLAYED_XSH & set(ids(oracle)))
+        self.assertEqual((), oracle.unmapped)
 
     def test_xsh_checks_are_unrunnable_without_the_runtime_and_slow_ones_never_resolve_it(self):
         asked = []
@@ -234,7 +245,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_kache.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests SyncIntegrationTests",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests SyncIntegrationTests",
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_json_text.py',
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_capabilities.py',
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_auth.py',
@@ -412,13 +423,13 @@ class RunnerTests(unittest.TestCase):
                     Check("bad", (area,), ("sh", "-c", f"echo bad >> {log}; exit 1"), ("a.txt",)))
         (self.root / "a.txt").write_text("two\n")
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(1, checks.run_changed(self.root, (), False, registry))
-            self.assertEqual(1, checks.run_changed(self.root, (), False, registry))
+            self.assertEqual(1, checks.run_changed(self.root, (), False, registry, jobs=1))
+            self.assertEqual(1, checks.run_changed(self.root, (), False, registry, jobs=1))
         self.assertEqual(["ok", "bad", "bad"], log.read_text().split())
         self.assertIn("ok: exit 0 (passed on this tree before)", out.getvalue())
         (self.root / "a.txt").write_text("three\n")
         with contextlib.redirect_stdout(io.StringIO()):
-            checks.run_changed(self.root, (), False, registry)
+            checks.run_changed(self.root, (), False, registry, jobs=1)
         self.assertEqual(["ok", "bad", "bad", "ok", "bad"], log.read_text().split())
 
     def test_changed_runs_independent_checks_at_the_same_time(self):

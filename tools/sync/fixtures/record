@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+usage="usage: sh tools/sync/fixtures/record MODULE [CLASS.TEST ...]"
+[ "$#" -ge 1 ] || { echo "$usage" >&2; exit 2; }
+module=$1
+shift
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/../../.." && pwd)
+test -f "$repo/tools/sync/$module.py" || { echo "record: no tools/sync/$module.py; $usage" >&2; exit 2; }
+: "${TMPDIR:?record: set TMPDIR to a scratch directory, such as $repo/.work/tmp}"
+staging=$(mktemp -d "$TMPDIR/record.XXXXXX")
+trap 'rm -rf "$staging"' EXIT
+trap 'rm -rf "$staging"; trap - INT; kill -INT $$' INT
+trap 'rm -rf "$staging"; trap - TERM; kill -TERM $$' TERM
+cd "$repo"
+SYNC_RECORD_FIXTURES=$staging sh bootstrap/buildlib-run -- -P -s "tools/sync/$module.py" "$@"
+recorded=$staging/$module
+test -d "$recorded" || { echo "record: $module recorded no observation" >&2; exit 1; }
+target=tools/sync/fixtures/$module
+mkdir -p "$target"
+[ "$#" -gt 0 ] || rm -f "$target"/*.json
+cp "$recorded"/*.json "$target"/
+echo "record: wrote $target; replaying it on XSH" >&2
+sh bootstrap/buildlib-run -- -P -s "tools/sync/$module.py" "$@"
