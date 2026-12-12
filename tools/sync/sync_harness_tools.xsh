@@ -10,9 +10,8 @@ use sync_release_tools
 const MIRROR_BASE = "https://mirror.17166969.xyz/current"
 const DEVIN_BASE = "https://static.devin.ai/cli"
 const MAX_BODY = 4294967296
-const CODEX_VERSION = "0.169.0"
-const OPENCODE_VERSION = "2.3.0"
 const CLAUDE_INSTALL_SHA256 = "82bf06bb220afb73889ebbaf7e6a06ac90fd245a5ece66d962d37205513b827d"
+const VERSION_CORE = "[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}"
 
 ## The tools this module installs.
 export const TOOLS = ["claude", "codex", "devin", "opencode"]
@@ -21,6 +20,7 @@ export const TOOLS = ["claude", "codex", "devin", "opencode"]
 export error HarnessError = Crash
 
 type Captured = {code: Int, out: Str, err: Str}
+type GithubRelease = {version: Str, assets: List[Any]}
 
 pure opencode_shim() -> Str {
   f"#!/bin/sh\nexec \"${{HOME}}/.opencode/bin/opencode\" \"$@\""
@@ -35,31 +35,11 @@ pure codex_target(platform: Str, arch: Str) -> Str {
   }
 }
 
-pure codex_digest(target: Str) -> Str {
-  match target {
-    "aarch64-apple-darwin" => "c77ff50d0b360b5779d8ef707e2abf8b6fed0dd30c0fe8c4193f2c22a752536d"
-    "aarch64-unknown-linux-musl" => "a25d183d51fae2cc8367becb73d07568f339b75351783169a36c44a27ab1cefd"
-    "x86_64-unknown-linux-musl" => "929038efb8b04332822cb362f7f72fd854b666fb20c3baa1ccbd2e88de20d5f3"
-    else => ""
-  }
-}
-
 pure opencode_target(platform: Str, arch: Str) -> Str {
   match f"{platform}/{arch}" {
     "darwin/aarch64" => "darwin-arm64"
     "linux/x86_64" => "linux-x64"
     "linux/aarch64" => "linux-arm64"
-    else => ""
-  }
-}
-
-pure opencode_digest(target: Str) -> Str {
-  match target {
-    "darwin-arm64" => "e2bb644b159a76a20c1a0357fc9ca7d5b905ec97a8b6ed98330ec6582e5e4f3f"
-    "linux-arm64" => "82341539c40ddca53eea4d1499b9b20a40473ae440e4b9779c719b483d6a07fd"
-    "linux-arm64-musl" => "865b9747382234847442f4901164da53a0cdcfa906efb0a71251d96f42183d93"
-    "linux-x64" => "463accc8040c21df5b3faec859606a91213a8a9a2bdec2c5f7994dfab9b3d7cb"
-    "linux-x64-musl" => "1776a37381d1357163ccf7b002b2fa7fc8800713ca7e665acfe2ff4bad2c4d7f"
     else => ""
   }
 }
@@ -187,6 +167,71 @@ proc fetch_file(url: Str, dest: Path) -> Bool {
   }
 }
 
+proc latest_release(site: sync_locked.Site, tool: Str, repo: Str, prefix: Str) -> Result[GithubRelease, Error] {
+  let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/latest")
+  let parsed: Result[GithubRelease?, Error] = try {
+    let release = json.decode(text)?.require(Map[Any])?
+    let tag = release.get("tag_name")?.require(Str)?
+    let assets = release.get("assets")?.require(List[Any])?
+    if regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) {
+      GithubRelease(version: tag[prefix.count_chars()..], assets: assets)
+    } else { null }
+  }
+  if let release = parsed ?? null { return Ok(release) }
+  Err(sync_locked.skip(site, tool, "could not resolve the latest GitHub release"))
+}
+
+proc release_digest(site: sync_locked.Site, tool: Str, release: GithubRelease, asset: Str) -> Result[Str, Error] {
+  for item in release.assets {
+    let entry = match item.require(Map[Any]) {
+      Ok(found) => found
+      Err(_) => { continue }
+    }
+    let name = match entry.get("name") {
+      Ok(value) => value.require(Str) ?? ""
+      Err(_) => ""
+    }
+    if name != asset { continue }
+    let digest = match entry.get("digest") {
+      Ok(value) => value.require(Str) ?? ""
+      Err(_) => ""
+    }
+    if regex.compile("^sha256:[0-9a-f]{64}$")?.matches(digest) { return Ok(digest[7..]) }
+    return Err(sync_locked.skip(site, tool, f"the latest release has no usable SHA-256 for {asset}"))
+  }
+  Err(sync_locked.skip(site, tool, f"no {asset} in the latest release"))
+}
+
+proc installed_version(site: sync_locked.Site, binary: Path, prefix: Str) -> Result[Str, Error] {
+  return Ok("") when !sync_inventory.runnable(binary)
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let out = fp"{scratch.host_path()?}/version"
+  let status = process.run(process.command_argv(binary.display(), [binary.display(), "--version"],
+                                               env: {PATH: path_env(site)?}, stdin: p"/dev/null",
+                                               stdout: out, stderr: p"/dev/null", timeout: 5s))
+  let ran = match status {
+    Ok(found) => found
+    Err(_) => { return Ok("") }
+  }
+  return Ok("") when !ran.exited_with(0)
+  let line = (out.read_text() ?? "").trim()
+  if !regex.compile(f"^{prefix}{VERSION_CORE}(-[A-Za-z0-9.-]+)?$")?.matches(line) { return Ok("") }
+  Ok(line[prefix.count_chars()..])
+}
+
+proc current_version(installed: Str, latest: Str) -> Bool {
+  if installed == "" { return false }
+  let have = installed.split("-")[0].split(".")
+  let want = latest.split(".")
+  for i in [0, 1, 2] {
+    let left = have[i].parse_int() ?? 0
+    let right = want[i].parse_int() ?? 0
+    if left != right { return left > right }
+  }
+  "-" not in installed
+}
+
 pure trim_slashes(name: Str) -> Str {
   var text = name
   while text.ends_with("/") {
@@ -232,6 +277,25 @@ proc tar_member(file: Path, member: Str) -> Result[Bytes?, Error] {
   let found = fp"{tree}/{member}"
   return Ok(null) when !(sync_locked.followed_file(found) and !is_link(found))
   Ok(found.read_bytes()?)
+}
+
+proc opencode_member(file: Path, zipped: Bool) -> Result[Bytes?, Error] {
+  if !zipped { return tar_member(file, "opencode") }
+  let entries = match archive.list(file, .Zip) {
+    Ok(found) => found
+    Err(_) => { return Ok(null) }
+  }
+  if [item for item in entries |> collect() if item.path.display() == "opencode"].len() != 1 { return Ok(null) }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let tree = scratch.host_path()?
+  match archive.extract(file, tree, .Zip, members: [p"opencode"], collision: .Refuse, links: .Refuse, special: .Refuse) {
+    Ok(_) => {}
+    Err(_) => { return Ok(null) }
+  }
+  let binary = fp"{tree}/opencode"
+  if !is_file(binary) { return Ok(null) }
+  Ok(binary.read_bytes()?)
 }
 
 proc normalize_modes(root: Path) -> Result[Unit, Error] {
@@ -335,35 +399,67 @@ proc codex_legacy(site: sync_locked.Site) -> Bool {
 }
 
 proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
-  if installed(site, "codex") and !codex_legacy(site) {
-    sync_locked.current(site, "codex is installed")
-    return Ok(sync_locked.UNCHANGED)
-  }
   let arch = arch_of(site)
-  let target = codex_target(site.platform, arch)
-  return Err(sync_locked.skip(site, "codex", f"no upstream binary for {site.platform}/{arch}")) when target == ""
-  let asset = f"codex-{CODEX_VERSION}-{target}.tar.xz"
-  let url = f"{MIRROR_BASE}/{asset}"
-  let digest = codex_digest(target)
   let launcher = fp"{site.dest}/codex"
   if is_dir(launcher) and !is_link(launcher) {
     return Err(sync_locked.skip(site, "codex", f"{launcher} is a directory"))
   }
-  let releases = fp"{codex_home(site)?}/packages/standalone/releases"
+  let root = fp"{codex_home(site)?}/packages/standalone"
+  let releases = fp"{root}/releases"
+  let target = codex_target(site.platform, arch)
+  let launcher_target = if is_link(launcher) { sync_locked.link_text(launcher) } else { "" }
+  let release_prefix = releases.display() + "/"
+  let slot = if launcher_target.starts_with(release_prefix) and launcher_target.ends_with("/bin/codex") {
+    launcher_target[release_prefix.count_chars()..launcher_target.count_chars() - 10]
+  } else { "" }
+  let direct = target != "" and regex.compile(f"^{VERSION_CORE}(-[A-Za-z0-9.-]+)?-{target}$")?.matches(slot)
+  let upstream = launcher_target in [fp"{root}/current/bin/codex".display(), fp"{root}/current/codex".display()]
+  let legacy = codex_legacy(site)
+  let previous = sync_locked.state_text(site, "codex")
+  var have = ""
+  if installed(site, "codex") {
+    if direct or upstream or legacy { have = installed_version(site, launcher, "codex-cli ")? }
+    if have == "" and direct and previous == f"codex-{slot}" {
+      have = slot[0..slot.count_chars() - target.count_chars() - 1]
+    }
+    if have == "" and !legacy {
+      sync_locked.current(site, "codex is installed")
+      return Ok(sync_locked.UNCHANGED)
+    }
+  }
+  return Err(sync_locked.skip(site, "codex", f"no upstream binary for {site.platform}/{arch}")) when target == ""
   if is_link(releases) or (kind_of(releases) != "" and !is_dir(releases)) {
     return Err(sync_locked.skip(site, "codex", f"{releases} is not a directory"))
   }
-  let record = f"codex-{CODEX_VERSION}-{target}"
-  if !codex_legacy(site) and is_current(site, "codex", record) {
-    sync_locked.current(site, f"codex is current ({CODEX_VERSION})")
+  let release = latest_release(site, "codex", "openai/codex", "rust-v")?
+  if current_version(have, release.version) {
+    sync_locked.current(site, f"codex is current ({have})")
+    let record = f"codex-{have}-{target}"
+    if previous != record {
+      return Ok(sync_locked.Effect(claims: [sync_locked.write_state(site, "codex", record)?], removed: [], changed: true))
+    }
     return Ok(sync_locked.UNCHANGED)
   }
-  let release_dir = fp"{releases}/{CODEX_VERSION}-{target}"
+  let version = release.version
+  let record = f"codex-{version}-{target}"
+  let release_dir = fp"{releases}/{version}-{target}"
   if sync_locked.lexists(release_dir) {
     return Err(sync_locked.skip(site, "codex", f"{release_dir} already exists"))
   }
-  var claims = sync_locked.missing_dirs(releases)
-  releases.mkdir(parents: true)?
+  let host = fp"{site.dest}/codex-code-mode-host"
+  if site.platform == "darwin" and sync_locked.lexists(host) {
+    let expected = if upstream { fp"{root}/current/bin/codex-code-mode-host".display() } else {
+      if direct { fp"{releases}/{slot}/bin/codex-code-mode-host".display() } else {
+        if legacy { fp"{site.data}/codex/current/bin/codex-code-mode-host".display() } else { "" }
+      }
+    }
+    if !(expected != "" and is_link(host) and sync_locked.link_text(host) == expected) {
+      return Err(sync_locked.skip(site, "codex", f"{host} already exists"))
+    }
+  }
+  let asset = f"codex-package-{target}.tar.gz"
+  let digest = release_digest(site, "codex", release, asset)?
+  let url = f"https://github.com/openai/codex/releases/download/rust-v{version}/{asset}"
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let file = fp"{scratch.host_path()?}/{asset}"
@@ -376,6 +472,8 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
     Err(_) => { return Err(sync_locked.skip(site, "codex", f"{asset} contains an invalid path")) }
   }
   return Err(sync_locked.skip(site, "codex", f"{asset} contains an invalid path")) when sync_release.archive_paths_bad(names)
+  var claims = sync_locked.missing_dirs(releases)
+  releases.mkdir(parents: true)?
   let holder = fs.tempdir_in(releases)?
   let staged = holder.host_path()?
   if !extract_tree(file, staged)? {
@@ -387,12 +485,11 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
     leave_staged("codex", releases, staged)?
     return Err(sync_locked.skip(site, "codex", f"{asset} is missing required package files"))
   }
-  staged.rename(to: release_dir, overwrite: true)?
+  staged.rename(to: release_dir, overwrite: false)?
   claims = claims.push(sync_locked.owned("D", release_dir))
   sync_locked.link_symlink(launcher, fp"{release_dir}/bin/codex".display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   if site.platform == "darwin" {
-    let host = fp"{site.dest}/codex-code-mode-host"
     sync_locked.link_symlink(host, fp"{release_dir}/bin/codex-code-mode-host".display())?
     claims = claims.push(sync_locked.owned("F", host))
   }
@@ -683,7 +780,9 @@ proc musl_host(site: sync_locked.Site) -> Result[Bool, Error] {
 
 proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let retired = retire_opencode_alias(site)?
-  if installed(site, "opencode") and !opencode_legacy(site)? and !opencode_managed(site)? {
+  let legacy = opencode_legacy(site)?
+  let managed = !legacy and opencode_managed(site)?
+  if installed(site, "opencode") and !legacy and !managed {
     warn_unidentified(site, "opencode", "OpenCode")?
     sync_locked.current(site, "opencode is installed")
     return Ok(sync_locked.UNCHANGED)
@@ -692,25 +791,48 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
   var target = opencode_target(site.platform, arch)
   return Err(sync_locked.skip(site, "opencode", f"no upstream binary for {site.platform}/{arch}")) when target == ""
   if musl_host(site)? { target = target + "-musl" }
-  let asset = f"opencode-{OPENCODE_VERSION}-{target}.tar.xz"
-  let url = f"{MIRROR_BASE}/{asset}"
-  let digest = opencode_digest(target)
-  let record = f"opencode-{OPENCODE_VERSION}-{target}"
   let bin_dir = fp"{opencode_home(site)?}/bin"
-  let launcher = fp"{site.dest}/opencode"
-  if !opencode_legacy(site)? and is_current(site, "opencode", record) {
-    write_opencode_shim(launcher)?
-    sync_locked.current(site, "opencode is current")
-    return Ok(sync_locked.UNCHANGED)
-  }
   let binary = fp"{bin_dir}/opencode"
+  let launcher = fp"{site.dest}/opencode"
+  let previous = sync_locked.state_text(site, "opencode")
+  var have = if legacy { installed_version(site, launcher, "")? } else { "" }
   if sync_locked.lexists(binary) {
-    if !opencode_managed(site)? or !is_file(fp"{site.state}/opencode") {
+    if !legacy and (managed or !sync_locked.lexists(launcher)) and !is_link(binary) and is_file(binary) {
+      have = installed_version(site, binary, "")?
+      let suffix = "-" + target
+      if have == "" and managed and regex.compile(f"^opencode-{VERSION_CORE}{suffix}$")?.matches(previous) {
+        have = previous[9..previous.count_chars() - suffix.count_chars()]
+      }
+    }
+    if is_link(binary) or !is_file(binary) or (have == "" and !(managed and previous != "")) {
       return Err(sync_locked.skip(site, "opencode", f"{binary} already exists"))
     }
   }
-  var claims = sync_locked.missing_dirs(bin_dir)
-  bin_dir.mkdir(parents: true)?
+  let release = latest_release(site, "opencode", "anomalyco/opencode", "v")?
+  if current_version(have, release.version) {
+    sync_locked.current(site, "opencode is current")
+    let record = f"opencode-{have}-{target}"
+    if legacy {
+      if previous != record {
+        return Ok(sync_locked.Effect(claims: retired.claims.push(sync_locked.write_state(site, "opencode", record)?),
+                                     removed: retired.removed, changed: true))
+      }
+      return Ok(sync_locked.UNCHANGED)
+    }
+    write_opencode_shim(launcher)?
+    if previous != record or !managed {
+      let claims = [sync_locked.owned("F", launcher), sync_locked.owned("F", binary), sync_locked.write_state(site, "opencode", record)?]
+      return Ok(sync_locked.Effect(claims: retired.claims + claims, removed: retired.removed, changed: true))
+    }
+    return Ok(sync_locked.UNCHANGED)
+  }
+  let version = release.version
+  let record = f"opencode-{version}-{target}"
+  let zipped = site.platform == "darwin"
+  let extension = if zipped { "zip" } else { "tar.gz" }
+  let asset = f"opencode-{target}.{extension}"
+  let digest = release_digest(site, "opencode", release, asset)?
+  let url = f"https://github.com/anomalyco/opencode/releases/download/v{version}/{asset}"
   sync_locked.fetching(site, "Downloading opencode ...")
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -719,14 +841,14 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
     return Err(sync_locked.skip(site, "opencode", "download failed"))
   }
   return Err(sync_locked.skip(site, "opencode", "checksum mismatch")) when hash.sha256(file)?.hex() != digest
-  let staged = fs.temp_sibling(binary)?
-  staged.write("", mode: 384)?
-  let member = tar_member(file, "opencode")?
+  let member = opencode_member(file, zipped)?
   let content = if let found = member { found } else { bytes.from_text("") }
   if content.len() == 0 {
-    staged.unlink()?
     return Err(sync_locked.skip(site, "opencode", f"{asset} is missing the opencode binary"))
   }
+  var claims = sync_locked.missing_dirs(bin_dir)
+  bin_dir.mkdir(parents: true)?
+  let staged = fs.temp_sibling(binary)?
   staged.write(content, mode: 384)?
   if site.platform == "darwin" {
     run_checked(site, ["xattr", "-d", "com.apple.quarantine", staged.display()], false)?

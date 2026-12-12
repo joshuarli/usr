@@ -154,14 +154,14 @@ Next: 187
 - **Fix with:** none
 - **Effort:** M
 
-### USR-186 · P2 · sync never updates codex or opencode; their pins are stale and a self-updated install is left alone
+### USR-186 · P3 · sync plan and doctor show codex and opencode as installed, not their version
 
 - **Area:** Sync · harness tools
-- **Where:** tools/sync/sync_harness_tools.xsh:13-14 (CODEX_VERSION 0.169.0, OPENCODE_VERSION 2.3.0), install_codex and install_opencode "is installed" early returns; tools/sync/installer.py (oracle, until deleted)
-- **Problem:** codex and opencode are pinned to a version and SHA-256 in the executor, and nothing bumps the pins: on 2026-12-12 the pins were codex 0.169.0 and opencode 2.3.0 while this host ran codex 0.177.3 and opencode 2.4.4 from manual updates. An install sync did not record is reported as installed and never touched, so after one manual update sync stops managing the tool. Claude installs latest once and then self-updates (autoUpdatesChannel latest); devin reads its current manifest.
-- **Recommendation:** Track the latest upstream release for codex and opencode on each tools run, as devin does: resolve the latest GitHub release, verify the asset against the digest GitHub reports for it, and replace an older install whether or not sync recorded it; keep the record so plan and doctor report the version. Keep a pin only as an explicit override. Acceptance: a fixture test where a newer upstream release replaces an older sync-installed and an older unrecorded install, a corrupted asset is refused, and an up-to-date install makes no download.
+- **Where:** the codex and opencode plan and doctor probes (tools/sync/sync_harness_tools.xsh and the doctor checks that read it)
+- **Problem:** Since 2026-12-12 `sync tools` resolves the latest GitHub release of codex and opencode, verifies the asset against GitHub's SHA-256, replaces an older recognized install (recorded or not), and writes the installed version to the tool receipt. `sync plan` and the doctor still report both tools as `installed` without that version or whether a newer release exists, so a stale install is visible only by running `sync tools`.
+- **Recommendation:** Read the receipt's version in the plan and doctor probes and report it; have plan say when the latest release is newer. Acceptance: a fixture test in which plan reports the recorded version and an available update, and doctor reports the recorded version.
 - **Fix with:** none
-- **Effort:** M
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 

@@ -14,6 +14,7 @@ import sys
 import tarfile
 import unittest
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Callable, Literal, override
 
@@ -35,9 +36,7 @@ OPENCODE_TARGETS = {"darwin": "darwin-arm64", "linux": "linux-x64"}
 DEVIN_TARGETS = {"darwin": "aarch64-apple-darwin", "linux": "x86_64-unknown-linux"}
 PROGRAM = b"#!/bin/sh\necho harness\n"
 SHIM_TEXT = '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"'
-PIN_NAMES = {"CODEX_MIRROR_SHA256": "codex", "OPENCODE_MIRROR_SHA256": "opencode", "INSTALL_SCRIPT_MIRROR_SHA256": "claude",
-             "CODEX_VERSION": "codex_version", "OPENCODE_VERSION": "opencode_version", "MIRROR_BASE": "mirror_base",
-             "DEVIN_BASE": "devin_base", "OPENCODE_SHIM": "shim"}
+PIN_NAMES = {"INSTALL_SCRIPT_MIRROR_SHA256": "claude", "MIRROR_BASE": "mirror_base", "DEVIN_BASE": "devin_base", "OPENCODE_SHIM": "shim"}
 
 
 def constant(name: str) -> str:
@@ -48,19 +47,11 @@ def constant(name: str) -> str:
     return value
 
 
-def digests(function: str) -> dict[str, str]:
-    body = re.search(rf"^pure {function}\(.*?^}}", MODULE_TEXT, re.M | re.S)
-    assert body is not None, function
-    return dict(re.findall(r'"([^"]+)" => "([0-9a-f]{64})"', body[0]))
-
-
 MIRROR_BASE = constant("MIRROR_BASE")
 DEVIN_BASE = constant("DEVIN_BASE")
-CODEX_VERSION = constant("CODEX_VERSION")
-OPENCODE_VERSION = constant("OPENCODE_VERSION")
+CODEX_VERSION = "0.169.0"
+OPENCODE_VERSION = "2.3.0"
 CLAUDE_DIGEST = constant("CLAUDE_INSTALL_SHA256")
-CODEX_DIGESTS = digests("codex_digest")
-OPENCODE_DIGESTS = digests("opencode_digest")
 SKIPPED = (".local/share/buildlib/cache",)
 SET_GROUP_ID = "XshHarnessATests.test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python.json"
 
@@ -73,7 +64,7 @@ def content(entry: str) -> str:
     return entry.split(" ", 2)[2].removeprefix("text:")
 
 
-def pack(members: dict[str, bytes | None], mode: Literal["w:xz", "w:gz"] = "w:xz", executable: bool = True) -> bytes:
+def pack(members: Mapping[str, bytes | None], mode: Literal["w:xz", "w:gz"] = "w:xz", executable: bool = True) -> bytes:
     """A tar of regular files (`bytes`), directories (`None`), `fifo:NAME`, `link:NAME=TARGET` and `hard:NAME=TARGET` keys."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode=mode) as bundle:
@@ -240,6 +231,81 @@ class XshHarnessATests(test_integration.XshToolsFixture):
             self.fixture.check(observation)
         return observed
 
+    def github_release(self, repo: str, tag: str, asset: str, body: bytes, *, checksum: str | None, download: bool = True) -> str:
+        url = f"https://github.com/{repo}/releases/download/{tag}/{asset}"
+        entry = {"name": asset, "browser_download_url": url}
+        if checksum is not None:
+            entry["digest"] = f"sha256:{checksum}"
+        self.put(f"https://api.github.com/repos/{repo}/releases/latest", json.dumps({"tag_name": tag, "assets": [entry]}).encode())
+        if download:
+            self.put(url, body)
+        else:
+            self.refuse(url)
+        return url
+
+    def test_latest_harness_replaces_identified_older_installs(self):
+        for tool in ("codex", "opencode"):
+            for recorded in (True, False):
+                with self.subTest(tool=tool, recorded=recorded):
+                    self.check_latest_harness(tool, recorded, "upgrade")
+
+    def test_latest_harness_keeps_old_install_on_bad_digest(self):
+        for tool in ("codex", "opencode"):
+            for outcome in ("missing", "mismatch"):
+                with self.subTest(tool=tool, outcome=outcome):
+                    self.check_latest_harness(tool, True, outcome)
+
+    def test_latest_harness_does_not_download_current_asset(self):
+        for tool in ("codex", "opencode"):
+            for recorded in (True, False):
+                with self.subTest(tool=tool, recorded=recorded):
+                    self.check_latest_harness(tool, recorded, "current")
+
+    def check_latest_harness(self, tool: str, recorded: bool, outcome: str) -> None:
+        self.use("linux")
+        latest = "9.2.0"
+        installed = latest if outcome == "current" else "9.1.0"
+        target = (CODEX_TARGETS if tool == "codex" else OPENCODE_TARGETS)["linux"]
+        launcher = f".local/bin/{tool}"
+        state = f".local/state/dl/{tool}"
+        old = (f".codex/packages/standalone/releases/{installed}-{target}/bin/codex"
+               if tool == "codex" else ".opencode/bin/opencode")
+        prefix = "codex-cli " if tool == "codex" else ""
+        old_body = f"#!/bin/sh\necho {prefix}{installed}\n"
+        new_body = f"#!/bin/sh\necho {prefix}{latest}\n".encode()
+        if tool == "codex":
+            repo, tag, asset = "openai/codex", f"rust-v{latest}", f"codex-package-{target}.tar.gz"
+            members = {"codex-package.json": b"{}", "bin/codex": new_body, "bin/codex-code-mode-host": PROGRAM, "codex-path/rg": PROGRAM}
+        else:
+            repo, tag, asset = "anomalyco/opencode", f"v{latest}", f"opencode-{target}.tar.gz"
+            members = {"opencode": new_body}
+        body = pack(members, mode="w:gz")
+        checksum = {"missing": None, "mismatch": "0" * 64}.get(outcome, digest(body))
+
+        def prepare():
+            binary = self.write(old, old_body)
+            if tool == "codex" and not recorded:
+                current = self.link(".codex/packages/standalone/current", binary.parent.parent)
+                self.link(launcher, current / "bin/codex")
+            elif tool == "codex" or recorded:
+                self.link(launcher, binary)
+            if recorded:
+                self.write(state, f"{tool}-9.1.0-{target}\n", 0o644)
+            self.github_release(repo, tag, asset, body, checksum=checksum, download=outcome != "current")
+
+        status = int(outcome in ("missing", "mismatch"))
+        step, = self.trace([tool], [(prepare, status)])
+        if status:
+            self.expect_failure(step, "no usable SHA-256" if outcome == "missing" else "checksum mismatch")
+            self.assertEqual(self.home(launcher).resolve().read_text(), old_body)
+            self.assertEqual(content(step["home"][state]), f"{tool}-{installed}-{target}\n")
+        else:
+            self.assertEqual(self.home(launcher).resolve().read_text() if tool == "codex" else self.home(old).read_text(), new_body.decode())
+            self.assertTrue(self.home(launcher).is_file())
+            self.assertEqual(content(step["home"][state]), f"{tool}-{latest}-{target}\n")
+            if outcome == "current":
+                self.assertIn(f"{tool} is current", "\n".join(step["stdout"]))
+
     def states(self, step: dict[str, Any]) -> list[str]:
         return [task["state"] for task in step["report"]["tasks"]]
 
@@ -281,8 +347,7 @@ class XshHarnessATests(test_integration.XshToolsFixture):
                             name = PIN_NAMES[target.id]
                             pins[name] = value["claude-install"] if name == "claude" else value
         else:
-            pins = {"codex": CODEX_DIGESTS, "opencode": OPENCODE_DIGESTS, "claude": CLAUDE_DIGEST, "codex_version": CODEX_VERSION,
-                    "opencode_version": OPENCODE_VERSION, "mirror_base": MIRROR_BASE, "devin_base": DEVIN_BASE, "shim": SHIM_TEXT}
+            pins = {"claude": CLAUDE_DIGEST, "mirror_base": MIRROR_BASE, "devin_base": DEVIN_BASE, "shim": SHIM_TEXT}
         self.fixture.check(pins)
         self.assertEqual(pins["shim"], SHIM_TEXT)
         self.assertIn(r'f"#!/bin/sh\nexec \"${{HOME}}/.opencode/bin/opencode\" \"$@\""', MODULE_TEXT)
@@ -409,16 +474,12 @@ class XshHarnessATests(test_integration.XshToolsFixture):
             self.assertEqual(steps[0]["stdout"], [f"· {tool} is installed"])
 
     def codex(self, members: dict[str, bytes | None] | None = None, *, pinned: bool = True, body: bytes | None = None, serve: bool = True) -> str:
-        """Serve the mirror's codex archive for this platform; returns its URL."""
+        """Serve a Codex GitHub release for this platform and return its asset URL."""
         target = CODEX_TARGETS[self.platform]
         content = {"codex-package.json": b"{}", "bin/codex": PROGRAM, "bin/codex-code-mode-host": PROGRAM, "codex-path/rg": PROGRAM} if members is None else members
-        archive = pack(content if pinned else {**content, "unpinned": b"x"}) if body is None else body
-        url = f"{MIRROR_BASE}/codex-{CODEX_VERSION}-{target}.tar.xz"
-        if pinned:
-            self.pin(CODEX_DIGESTS[target], archive)
-        if serve:
-            self.put(url, archive)
-        return url
+        archive = pack(content, mode="w:gz") if body is None else body
+        return self.github_release("openai/codex", f"rust-v{CODEX_VERSION}", f"codex-package-{target}.tar.gz", archive,
+                                   checksum=digest(archive) if pinned else "0" * 64, download=serve)
 
     def test_codex_install_repeat_and_legacy_reinstall_match_python(self):
         for platform in ("darwin", "linux"):
@@ -452,7 +513,7 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         self.assertEqual(steps[3]["stdout"], [f"✓ Installed {self.root}/home/.local/bin/codex"])
         self.assertEqual(self.states(steps[0]), ["applied"])
         self.assertEqual(steps[0]["stdout"], [f"✓ Installed {self.root}/home/.local/bin/codex"])
-        self.assertEqual(steps[1]["stdout"], ["· codex is installed"])
+        self.assertEqual(steps[1]["stdout"], [f"· codex is current ({CODEX_VERSION})"])
         home = steps[0]["home"]
         self.assertEqual(home[".local/bin/codex"], f"link {self.root}/home/{release}/bin/codex")
         self.assertEqual(".local/bin/codex-code-mode-host" in home, platform == "darwin")
@@ -480,7 +541,7 @@ class XshHarnessATests(test_integration.XshToolsFixture):
             self.link(".local/bin/codex", self.home(".nowhere"))
 
         steps = self.compare(["codex"], [(installed, 0), (vanished, 1)])
-        self.assertEqual(steps[0]["stdout"], ["· codex is installed"])
+        self.assertEqual(steps[0]["stdout"], [f"· codex is current ({CODEX_VERSION})"])
         self.expect_failure(steps[1], f"{release} already exists")
 
     def linked_directory(self):
@@ -502,7 +563,7 @@ class XshHarnessATests(test_integration.XshToolsFixture):
     def codex_refusals_match_python_on(self, platform: str):
         self.use(platform)
         target = CODEX_TARGETS[platform]
-        asset = f"codex-{CODEX_VERSION}-{target}.tar.xz"
+        asset = f"codex-package-{target}.tar.gz"
         releases = self.root / "home/.codex/packages/standalone/releases"
 
         def directory():
@@ -534,8 +595,9 @@ class XshHarnessATests(test_integration.XshToolsFixture):
             "symlinked releases": (symlinked, f"{releases} is not a directory"),
             "existing release": (existing, f"{releases}/{CODEX_VERSION}-{target} already exists"),
             "dangling release": (broken_link, f"{releases}/{CODEX_VERSION}-{target} already exists"),
-            "unavailable": (lambda: None, f"{asset} download failed"),
-            "refused": (lambda: (self.codex(), self.refuse(f"{MIRROR_BASE}/{asset}", 500)), f"{asset} download failed"),
+            "metadata unavailable": (lambda: None, "could not resolve the latest GitHub release"),
+            "unavailable": (lambda: self.codex(serve=False), f"{asset} download failed"),
+            "refused": (lambda: self.refuse(self.codex(), 500), f"{asset} download failed"),
             "digest": (lambda: self.codex(pinned=False), f"{asset} checksum mismatch"),
             "traversal": (lambda: self.codex({**required, "../escape": b"x"}), f"{asset} contains an invalid path"),
             "absolute": (lambda: self.codex({**required, "/abs": b"x"}), f"{asset} contains an invalid path"),
@@ -807,14 +869,14 @@ class XshHarnessATests(test_integration.XshToolsFixture):
 
     def opencode(self, content: bytes | None = PROGRAM, *, pinned: bool = True, body: bytes | None = None, suffix: str = "", member: str = "opencode",
                  serve: bool = True) -> str:
-        """Serve the mirror's opencode archive for this platform; returns its target name."""
+        """Serve an OpenCode GitHub release for this platform and return its asset URL."""
         target = OPENCODE_TARGETS[self.platform] + suffix
-        archive = body if body is not None else pack({member: content or b"", **({} if pinned else {"unpinned": b"x"})})
-        if pinned:
-            self.pin(OPENCODE_DIGESTS[target], archive)
-        if serve:
-            self.put(f"{MIRROR_BASE}/opencode-{OPENCODE_VERSION}-{target}.tar.xz", archive)
-        return target
+        zipped = self.platform == "darwin"
+        extension = "zip" if zipped else "tar.gz"
+        members = {member: content or b""}
+        archive = body if body is not None else zip_pack(members) if zipped else pack(members, mode="w:gz")
+        return self.github_release("anomalyco/opencode", f"v{OPENCODE_VERSION}", f"opencode-{target}.{extension}", archive,
+                                   checksum=digest(archive) if pinned else "0" * 64, download=serve)
 
     def test_opencode_install_repeat_and_upgrade_match_python(self):
         for platform in ("darwin", "linux"):
@@ -988,10 +1050,12 @@ class XshHarnessATests(test_integration.XshToolsFixture):
         def promoted_current():
             alias(f"opencode2-{OPENCODE_VERSION}-{target}\n")()
             self.write(".local/bin/opencode", SHIM_TEXT + "\n")
+            self.write(".opencode/bin/opencode", PROGRAM)
 
         def unrelated_current():
             alias("something\n")()
             self.write(".local/bin/opencode", SHIM_TEXT + "\n")
+            self.write(".opencode/bin/opencode", PROGRAM)
             self.write(".local/state/dl/opencode", f"{record}\n", 0o644)
 
         scenarios = {"upgrade": alias("opencode2-9.9.9-linux-x64\n"), "unrelated record": alias("something\n"), "foreign": keeps_foreign,
@@ -1044,16 +1108,19 @@ class XshHarnessATests(test_integration.XshToolsFixture):
     def opencode_refusals_match_python_on(self, platform: str):
         self.use(platform)
         target = OPENCODE_TARGETS[platform]
-        asset = f"opencode-{OPENCODE_VERSION}-{target}.tar.xz"
+        extension = "zip" if platform == "darwin" else "tar.gz"
+        asset = f"opencode-{target}.{extension}"
         cases = {
-            "unavailable": (lambda: None, "download failed"),
-            "refused": (lambda: (self.opencode(), self.refuse(f"{MIRROR_BASE}/{asset}", 500)), "download failed"),
+            "metadata unavailable": (lambda: None, "could not resolve the latest GitHub release"),
+            "unavailable": (lambda: self.opencode(serve=False), "download failed"),
+            "refused": (lambda: self.refuse(self.opencode(), 500), "download failed"),
             "digest": (lambda: self.opencode(pinned=False), "checksum mismatch"),
             "missing member": (lambda: self.opencode(member="other"), f"{asset} is missing the opencode binary"),
             "prefixed member": (lambda: self.opencode(member="./opencode"), f"{asset} is missing the opencode binary"),
             "nested member": (lambda: self.opencode(member="bin/opencode"), f"{asset} is missing the opencode binary"),
             "empty member": (lambda: self.opencode(b""), f"{asset} is missing the opencode binary"),
-            "directory member": (lambda: self.opencode(body=pack({"opencode": None}), pinned=True), f"{asset} is missing the opencode binary"),
+            "directory member": (lambda: self.opencode(body=zip_pack({"opencode/": b""}) if platform == "darwin"
+                                                      else pack({"opencode": None}, mode="w:gz")), f"{asset} is missing the opencode binary"),
             "not an archive": (lambda: self.opencode(body=b"not an archive"), f"{asset} is missing the opencode binary"),
         }
         for name, (prepare, reason) in cases.items():

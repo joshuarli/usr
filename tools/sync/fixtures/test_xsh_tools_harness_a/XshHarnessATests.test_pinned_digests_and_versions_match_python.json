@@ -1,22 +1,8 @@
 [
  {
   "claude": "82bf06bb220afb73889ebbaf7e6a06ac90fd245a5ece66d962d37205513b827d",
-  "codex": {
-   "aarch64-apple-darwin": "c77ff50d0b360b5779d8ef707e2abf8b6fed0dd30c0fe8c4193f2c22a752536d",
-   "aarch64-unknown-linux-musl": "a25d183d51fae2cc8367becb73d07568f339b75351783169a36c44a27ab1cefd",
-   "x86_64-unknown-linux-musl": "929038efb8b04332822cb362f7f72fd854b666fb20c3baa1ccbd2e88de20d5f3"
-  },
-  "codex_version": "0.169.0",
   "devin_base": "https://static.devin.ai/cli",
   "mirror_base": "https://mirror.17166969.xyz/current",
-  "opencode": {
-   "darwin-arm64": "e2bb644b159a76a20c1a0357fc9ca7d5b905ec97a8b6ed98330ec6582e5e4f3f",
-   "linux-arm64": "82341539c40ddca53eea4d1499b9b20a40473ae440e4b9779c719b483d6a07fd",
-   "linux-arm64-musl": "865b9747382234847442f4901164da53a0cdcfa906efb0a71251d96f42183d93",
-   "linux-x64": "463accc8040c21df5b3faec859606a91213a8a9a2bdec2c5f7994dfab9b3d7cb",
-   "linux-x64-musl": "1776a37381d1357163ccf7b002b2fa7fc8800713ca7e665acfe2ff4bad2c4d7f"
-  },
-  "opencode_version": "2.3.0",
   "shim": "#!/bin/sh\nexec \"${HOME}/.opencode/bin/opencode\" \"$@\""
  }
 ]

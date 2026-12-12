@@ -85,21 +85,8 @@ NODE_MIRROR_SHA256 = {
     "linux-x64": "ee507b08ec5891df5214f038531a657c3e7ffadf1eb9fd3fafc4fd2f4e841eff",
     "linux-x64-musl": "ef5f1552b595f6d76856934f92512460cfdd62035384e4677c79f7689ae3c141",
 }
-CODEX_VERSION = "0.169.0"
-CODEX_MIRROR_SHA256 = {
-    "aarch64-apple-darwin": "c77ff50d0b360b5779d8ef707e2abf8b6fed0dd30c0fe8c4193f2c22a752536d",
-    "aarch64-unknown-linux-musl": "a25d183d51fae2cc8367becb73d07568f339b75351783169a36c44a27ab1cefd",
-    "x86_64-unknown-linux-musl": "929038efb8b04332822cb362f7f72fd854b666fb20c3baa1ccbd2e88de20d5f3",
-}
 DEVIN_BASE = "https://static.devin.ai/cli"
-OPENCODE_VERSION = "2.3.0"
-OPENCODE_MIRROR_SHA256 = {
-    "darwin-arm64": "e2bb644b159a76a20c1a0357fc9ca7d5b905ec97a8b6ed98330ec6582e5e4f3f",
-    "linux-arm64": "82341539c40ddca53eea4d1499b9b20a40473ae440e4b9779c719b483d6a07fd",
-    "linux-arm64-musl": "865b9747382234847442f4901164da53a0cdcfa906efb0a71251d96f42183d93",
-    "linux-x64": "463accc8040c21df5b3faec859606a91213a8a9a2bdec2c5f7994dfab9b3d7cb",
-    "linux-x64-musl": "1776a37381d1357163ccf7b002b2fa7fc8800713ca7e665acfe2ff4bad2c4d7f",
-}
+HARNESS_VERSION_CORE = r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}"
 INSTALL_SCRIPT_MIRROR_SHA256 = {
     "antigravity-install": "736e0e2f638f21467952c61ae2e327eb5cfd89d86474506cc10153657aed2f8b",
     "claude-install": "82bf06bb220afb73889ebbaf7e6a06ac90fd245a5ece66d962d37205513b827d",
@@ -2786,41 +2773,109 @@ class Installer:
         self.own_dir(Path(prefix) / name)
         return True
 
+    def latest_harness_release(self, tool: str, repo: str, prefix: str) -> tuple[str, list[object]]:
+        body = self.fetch_text(f"https://api.github.com/repos/{repo}/releases/latest")
+        try:
+            release: object = json.loads(body)
+        except json.JSONDecodeError:
+            self.skip(tool, "could not resolve the latest GitHub release")
+        if isinstance(release, dict):
+            tag = release.get("tag_name")
+            assets = release.get("assets")
+            if isinstance(tag, str) and re.fullmatch(prefix + HARNESS_VERSION_CORE, tag) and isinstance(assets, list):
+                return tag.removeprefix(prefix), list(assets)
+        self.skip(tool, "could not resolve the latest GitHub release")
+
+    def harness_release_digest(self, tool: str, assets: list[object], name: str) -> str:
+        for asset in assets:
+            if not isinstance(asset, dict) or asset.get("name") != name:
+                continue
+            digest = asset.get("digest")
+            if isinstance(digest, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                return digest.removeprefix("sha256:")
+            self.skip(tool, f"the latest release has no usable SHA-256 for {name}")
+        self.skip(tool, f"no {name} in the latest release")
+
+    def installed_harness_version(self, binary: Path, prefix: str) -> str:
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            return ""
+        try:
+            result = subprocess.run([str(binary), "--version"], env={**self.env, "PATH": self._path},
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    text=True, timeout=5)
+        except (OSError, UnicodeError, subprocess.TimeoutExpired):
+            return ""
+        line = result.stdout.strip()
+        if result.returncode != 0 or not re.fullmatch(prefix + HARNESS_VERSION_CORE + r"(-[A-Za-z0-9.-]+)?", line):
+            return ""
+        return line.removeprefix(prefix)
+
+    @staticmethod
+    def current_harness_version(installed: str, latest: str) -> bool:
+        if not installed:
+            return False
+        core, prerelease, _ = installed.partition("-")
+        have = tuple(map(int, core.split(".")))
+        want = tuple(map(int, latest.split(".")))
+        return have > want or (have == want and not prerelease)
+
     def install_codex(self) -> None:
-        if self.installed("codex") and not self.codex_legacy():
-            self.current("codex is installed")
-            return
         targets = {("darwin", "aarch64"): "aarch64-apple-darwin",
                    ("linux", "x86_64"): "x86_64-unknown-linux-musl", ("linux", "aarch64"): "aarch64-unknown-linux-musl"}
-        if (self.os_name, self.arch) not in targets:
-            self.skip("codex", f"no upstream binary for {self.os_name}/{self.arch}")
-        target = targets[(self.os_name, self.arch)]
-        version = CODEX_VERSION
-        asset = f"codex-{version}-{target}.tar.xz"
-        url = f"{MIRROR_BASE}/{asset}"
-        digest = CODEX_MIRROR_SHA256[target]
+        launcher = self.dest / "codex"
         codex_root = self.codex_home / "packages/standalone"
-        if (self.dest / "codex").is_dir() and not (self.dest / "codex").is_symlink():
-            self.skip("codex", f"{self.dest}/codex is a directory")
+        if launcher.is_dir() and not launcher.is_symlink():
+            self.skip("codex", f"{launcher} is a directory")
         releases = codex_root / "releases"
+        target = targets.get((self.os_name, self.arch), "")
+        launcher_target = os.readlink(launcher) if launcher.is_symlink() else ""
+        prefix = f"{releases}/"
+        slot = ""
+        if launcher_target.startswith(prefix) and launcher_target.endswith("/bin/codex"):
+            slot = launcher_target.removeprefix(prefix).removesuffix("/bin/codex")
+        direct = bool(target and re.fullmatch(rf"{HARNESS_VERSION_CORE}(-[A-Za-z0-9.-]+)?-{target}", slot))
+        upstream = launcher_target in (f"{codex_root}/current/bin/codex", f"{codex_root}/current/codex")
+        legacy = self.codex_legacy()
+        previous = self._state_text("codex")
+        have = ""
+        if self.installed("codex"):
+            if direct or upstream or legacy:
+                have = self.installed_harness_version(launcher, "codex-cli ")
+            if not have and direct and previous == f"codex-{slot}":
+                have = slot.removesuffix(f"-{target}")
+            if not have and not legacy:
+                self.current("codex is installed")
+                return
+        if not target:
+            self.skip("codex", f"no upstream binary for {self.os_name}/{self.arch}")
         if releases.is_symlink() or (releases.exists() and not releases.is_dir()):
             self.skip("codex", f"{releases} is not a directory")
-        record = f"codex-{version}-{target}"
-        if not self.codex_legacy() and self.is_current("codex", record):
-            target_path = os.readlink(self.dest / "codex") if (self.dest / "codex").is_symlink() else ""
-            if self.own_codex_release_target(target_path):
-                mode_host = self.dest / "codex-code-mode-host"
-                mode_target = os.readlink(mode_host) if mode_host.is_symlink() else ""
-                release = target_path.removesuffix("/bin/codex")
-                if mode_target == f"{release}/bin/codex-code-mode-host":
-                    self.own_file(mode_host)
-            self.current(f"codex is current ({version})")
+        version, assets = self.latest_harness_release("codex", "openai/codex", "rust-v")
+        if self.current_harness_version(have, version):
+            record = f"codex-{have}-{target}"
+            if previous != record:
+                self.write_state("codex", record)
+                self.changed = True
+            self.current(f"codex is current ({have})")
             return
+        record = f"codex-{version}-{target}"
         release_dir = releases / f"{version}-{target}"
         if release_dir.exists() or release_dir.is_symlink():
             self.skip("codex", f"{release_dir} already exists")
-        self.own_missing_dirs(releases)
-        releases.mkdir(parents=True, exist_ok=True)
+        host = self.dest / "codex-code-mode-host"
+        if self.os_name == "darwin" and (host.exists() or host.is_symlink()):
+            expected = ""
+            if upstream:
+                expected = f"{codex_root}/current/bin/codex-code-mode-host"
+            elif direct:
+                expected = f"{releases}/{slot}/bin/codex-code-mode-host"
+            elif legacy:
+                expected = f"{self.codex_legacy_root}/current/bin/codex-code-mode-host"
+            if not (expected and host.is_symlink() and os.readlink(host) == expected):
+                self.skip("codex", f"{host} already exists")
+        asset = f"codex-package-{target}.tar.gz"
+        digest = self.harness_release_digest("codex", assets, asset)
+        url = f"https://github.com/openai/codex/releases/download/rust-v{version}/{asset}"
         with tempfile.NamedTemporaryFile(delete=False) as stream:
             archive_path = Path(stream.name)
         if not self.download(url, archive_path):
@@ -2833,6 +2888,8 @@ class Installer:
         if names is None or self.archive_paths_bad(names):
             archive_path.unlink(missing_ok=True)
             self.skip("codex", f"{asset} contains an invalid path")
+        self.own_missing_dirs(releases)
+        releases.mkdir(parents=True, exist_ok=True)
         staged = self.stage_dir(releases, ".codex.")
         if not self.extract_archive(archive_path, staged):
             archive_path.unlink(missing_ok=True)
@@ -3722,7 +3779,9 @@ class Installer:
 
     def install_opencode(self) -> None:
         self.retire_opencode_alias()
-        if self.installed("opencode") and not self.opencode_legacy() and not self.opencode_managed():
+        legacy = self.opencode_legacy()
+        managed = not legacy and self.opencode_managed()
+        if self.installed("opencode") and not legacy and not managed:
             if (self.dest / "opencode").is_file() and not (self.dest / "opencode").is_symlink() \
                     and (self.state / "opencode").is_file() and not self.which("file"):
                 self.warn("Warning: file is required to identify the existing OpenCode launcher; keeping it")
@@ -3737,22 +3796,40 @@ class Installer:
         if self.os_name == "linux" and (host_path(self.env, "/etc/alpine-release").exists()
                 or (ldd_result is not None and "musl" in (ldd_result.stdout + ldd_result.stderr).lower())):
             target += "-musl"
-        asset = f"opencode-{OPENCODE_VERSION}-{target}.tar.xz"
-        url = f"{MIRROR_BASE}/{asset}"
-        digest = OPENCODE_MIRROR_SHA256[target]
-        record = f"opencode-{OPENCODE_VERSION}-{target}"
         bin_dir = self.opencode_home / "bin"
-        if not self.opencode_legacy() and self.is_current("opencode", record):
-            self.write_opencode_shim(self.dest / "opencode")
-            self.own_file(bin_dir / "opencode")
-            self.current("opencode is current")
-            return
         binary = bin_dir / "opencode"
+        launcher = self.dest / "opencode"
+        previous = self._state_text("opencode")
+        have = self.installed_harness_version(launcher, "") if legacy else ""
         if binary.exists() or binary.is_symlink():
-            if not self.opencode_managed() or not (self.state / "opencode").is_file():
+            if not legacy and (managed or not (launcher.exists() or launcher.is_symlink())) and not binary.is_symlink() and binary.is_file():
+                have = self.installed_harness_version(binary, "")
+                if not have and managed and re.fullmatch(rf"opencode-{HARNESS_VERSION_CORE}-{target}", previous):
+                    have = previous.removeprefix("opencode-").removesuffix(f"-{target}")
+            if binary.is_symlink() or not binary.is_file() or (not have and not (managed and previous)):
                 self.skip("opencode", f"{binary} already exists")
-        self.own_missing_dirs(bin_dir)
-        bin_dir.mkdir(parents=True, exist_ok=True)
+        version, assets = self.latest_harness_release("opencode", "anomalyco/opencode", "v")
+        if self.current_harness_version(have, version):
+            self.current("opencode is current")
+            record = f"opencode-{have}-{target}"
+            if legacy:
+                if previous != record:
+                    self.write_state("opencode", record)
+                    self.changed = True
+                return
+            self.write_opencode_shim(launcher)
+            if previous != record or not managed:
+                self.own_file(launcher)
+                self.own_file(binary)
+                self.write_state("opencode", record)
+                self.changed = True
+            return
+        record = f"opencode-{version}-{target}"
+        zipped = self.os_name == "darwin"
+        extension = "zip" if zipped else "tar.gz"
+        asset = f"opencode-{target}.{extension}"
+        digest = self.harness_release_digest("opencode", assets, asset)
+        url = f"https://github.com/anomalyco/opencode/releases/download/v{version}/{asset}"
         self.fetch_msg("Downloading opencode ...")
         with tempfile.NamedTemporaryFile(delete=False) as stream:
             archive_path = Path(stream.name)
@@ -3762,12 +3839,13 @@ class Installer:
         if self.sha256_file(archive_path) != digest:
             archive_path.unlink(missing_ok=True)
             self.skip("opencode", "checksum mismatch")
-        staged = self.stage_file(bin_dir, ".opencode.")
-        member = self.tar_member(archive_path, "opencode")
+        member = self.opencode_zip_member(archive_path) if zipped else self.tar_member(archive_path, "opencode")
         archive_path.unlink(missing_ok=True)
         if not member:
-            staged.unlink(missing_ok=True)
             self.skip("opencode", f"{asset} is missing the opencode binary")
+        self.own_missing_dirs(bin_dir)
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        staged = self.stage_file(bin_dir, ".opencode.")
         staged.write_bytes(member)
         if self.os_name == "darwin":
             self.run(["xattr", "-d", "com.apple.quarantine", str(staged)])
@@ -3779,6 +3857,17 @@ class Installer:
         self.write_state("opencode", record)
         self.changed = True
         self.ok(f"Installed {self.dest}/opencode")
+
+    @staticmethod
+    def opencode_zip_member(path: Path) -> bytes | None:
+        try:
+            with zipfile.ZipFile(path) as archive:
+                members = [item for item in archive.infolist() if item.filename == "opencode"]
+                if len(members) == 1 and stat.S_IFMT(members[0].external_attr >> 16) in (0, stat.S_IFREG):
+                    return archive.read(members[0])
+        except (OSError, RuntimeError, zipfile.BadZipFile):
+            return None
+        return None
 
     def replace_dir(self, tool: str, staged: Path, target: Path) -> None:
         old = None
