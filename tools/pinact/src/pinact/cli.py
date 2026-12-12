@@ -15,7 +15,7 @@ def main(argv: list[str] | None = None) -> int:
         parsers = (("pin", pinning.build_parser()), ("lint", lint_parser()), ("fix", fix_parser()), ("run", pinning.build_parser()))
         footer = pinning.build_parser(primary=True).epilog.strip()
         print("usage: pinact [run] [pin|lint|fix] [options] [files ...]\n\nPin and audit GitHub Actions workflows.\n")
-        print("Common options:\n  -h, --help: show help\n")
+        print("Common options:\n  -h, --help: show help\n  --version: print the version and maintainer\n")
         for name, parser in parsers:
             parser.prog = "pinact " + name
             print(parser.format_usage().replace(" [-h]", "").rstrip())
@@ -26,6 +26,9 @@ def main(argv: list[str] | None = None) -> int:
             print()
         print("Examples:\n  pinact pin --check\n  pinact lint --format json\n  pinact fix --diff\n  pinact run --check\n")
         print(footer)
+        return 0
+    if argv == ["--version"]:
+        print("pinact 1 (source tree)\n\n" + pinning.build_parser(primary=True).epilog.strip())
         return 0
     was_run = bool(argv and argv[0] == "run")
     if was_run:
