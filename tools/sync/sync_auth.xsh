@@ -1,4 +1,4 @@
-##! Advisory, read-only login probes for the installed harness CLIs, matching Python sync's `auth.py`.
+##! Advisory, read-only login probes for the installed harness CLIs.
 
 use sync_inventory
 use sync_report
