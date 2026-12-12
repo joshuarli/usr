@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Literal, Optional, Sequence
@@ -684,25 +685,27 @@ def passed_marker(root: Path, check: Check, argv: Sequence[str], tree: str) -> P
     return root / git(root, "rev-parse", "--git-path", "sync-check-passes").decode().strip() / identity
 
 
-def run_changed(root: Path, bases: Sequence[str], as_json: bool, registry: Sequence[Check] = REGISTRY) -> int:
+def run_one(root: Path, p: Planned, tree: str) -> dict[str, object]:
+    if p.skip:
+        return {"id": p.check.id, "argv": list(p.argv), "skipped": p.skip}
+    marker = passed_marker(root, p.check, p.argv, tree)
+    if marker.exists():
+        return {"id": p.check.id, "argv": list(p.argv), "cwd": p.check.cwd, "tree_fingerprint": tree, "exit_code": 0, "reused": True}
+    record = execute(root, p.check, p.argv)
+    if record["exit_code"] == 0 and record["tree_fingerprint"] == tree:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.touch()
+    return record
+
+
+def run_changed(root: Path, bases: Sequence[str], as_json: bool, registry: Sequence[Check] = REGISTRY,
+                jobs: int = max(1, (os.cpu_count() or 2) // 2)) -> int:
     result = plan(changed(root, bases), host_facts(registry), first_line_of(root), registry, index_differs(root))
     if any(p.check.id == "ty" and not p.skip for p in result.checks):
         unpack_buildlib(root)
     tree = fingerprint(root)
-    records: list[dict[str, object]] = []
-    for p in result.checks:
-        if p.skip:
-            records.append({"id": p.check.id, "argv": list(p.argv), "skipped": p.skip})
-            continue
-        marker = passed_marker(root, p.check, p.argv, tree)
-        if marker.exists():
-            records.append({"id": p.check.id, "argv": list(p.argv), "cwd": p.check.cwd, "tree_fingerprint": tree, "exit_code": 0, "reused": True})
-            continue
-        record = execute(root, p.check, p.argv)
-        records.append(record)
-        if record["exit_code"] == 0 and record["tree_fingerprint"] == tree:
-            marker.parent.mkdir(parents=True, exist_ok=True)
-            marker.touch()
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        records = list(pool.map(lambda p: run_one(root, p, tree), result.checks))
     if as_json:
         print(json.dumps({"results": records, "unmapped": list(result.unmapped)}, indent=2))
     else:

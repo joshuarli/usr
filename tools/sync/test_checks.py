@@ -420,6 +420,19 @@ class RunnerTests(unittest.TestCase):
             checks.run_changed(self.root, (), False, registry)
         self.assertEqual(["ok", "bad", "bad", "ok", "bad"], log.read_text().split())
 
+    def test_changed_runs_independent_checks_at_the_same_time(self):
+        meet = Path(tempfile.mkdtemp(dir=WORK, prefix="checks-meet-"))
+        self.addCleanup(shutil.rmtree, meet)
+        area = Area("fake")
+        def waits_for(mine: str, other: str) -> Check:
+            script = f"touch {meet}/{mine}; i=0; while [ ! -e {meet}/{other} ]; do i=$((i + 1)); [ $i -gt 100 ] && exit 1; sleep 0.1; done"
+            return Check(mine, (area,), ("sh", "-c", script), ("a.txt",))
+        registry = (waits_for("one", "two"), waits_for("two", "one"))
+        (self.root / "a.txt").write_text("two\n")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, checks.run_changed(self.root, (), False, registry, jobs=2))
+        self.assertEqual(["one: exit 0", "two: exit 0"], out.getvalue().splitlines())
+
     def test_cancelled_staged_change_is_planned_and_reported(self):
         path = self.root / "sample.py"
         path.write_text("original\n")
