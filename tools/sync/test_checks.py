@@ -23,8 +23,8 @@ LINUX = Host("linux", ALL, lambda: None)
 DARWIN = Host("darwin", ALL, lambda: None)
 PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
-                "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire"}
-SLOW_XSH = {"xsh-links", "xsh-integration", "xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
+                "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links"}
+SLOW_XSH = {"xsh-integration", "xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
 
 
 def no_shebang(_: str) -> str:
@@ -193,7 +193,7 @@ class PlannerTests(unittest.TestCase):
         plan = checks.plan([Change("tools/sync/sync_host.xsh")], offline, no_shebang)
         skips = {p.check.id: p.skip for p in plan.checks}
         self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-host"])
-        self.assertEqual('slow; run `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_links.py XshLinkTests` before merging', skips["xsh-links"])
+        self.assertEqual('slow; run `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_bridges.py` before merging', skips["xsh-bridges"])
         self.assertIsNone(skips["xsh-lock"])
         self.assertEqual(len(PER_PUSH_XSH), len(asked))
         self.assertEqual([], [p.check.id for p in checks.plan([Change("tools/decide/new.txt")], offline, no_shebang).checks if p.check.xsh])
@@ -253,6 +253,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_ownership.py',
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_concurrency.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_xsh_acquire.py',
+            'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_links.py XshLinkTests',
             "sh dotfiles/doctor-test.sh",
             "node dotfiles/pi-git-guard-test.mjs",
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py',
