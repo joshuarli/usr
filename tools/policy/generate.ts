@@ -9,6 +9,7 @@ import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, ca
 import { NATIVE_PARENTS, resumeCommands, resumeLocations, resumeDetails } from "./harness-context.ts"
 import { PIN_CHECK, NATIVE_SCOPE, BRIDGE_PROCEDURE, BRIDGE_FALLBACK } from "./orchestration.ts"
 import { LANE_PUSH_PERMISSION } from "../pi-subagent-bridge/src/lane-contract.ts"
+import { SHARED_RULES } from "./contract-rules.ts"
 
 export type Policy = Omit<typeof POLICY, "rootRoutes" | "tiers"> & {
   readonly tiers: readonly BridgeTier[]
@@ -22,6 +23,8 @@ export type Output = { readonly path: string; readonly content: string; readonly
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const SOURCE = "tools/pi-subagent-bridge/src/policy.ts"
 const NOTICE = `<!-- Generated from ${SOURCE}; run make generate. -->`
+const RULES_SOURCE = "tools/policy/contract-rules.ts"
+const RULES_NOTICE = `<!-- Generated from ${RULES_SOURCE}; run make generate. -->`
 const JSON_PATH = "tools/policy/policy.generated.json"
 const PROFILE = "dotfiles/base/.pi/agent"
 export const TEMPLATE_PATHS = ["tools/policy/templates/pi-settings.json"] as const
@@ -196,7 +199,7 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
       : "Free mode permits only SWE-2.1 Max for the coordinator and every native subagent. Use the built-in native profiles or the pinned usr profiles; if the model is unavailable, stop rather than substitute another model. ") +
     "Do not load `orchestrate` or call `decide` for delegation. `pi-subagent-bridge` is always banned in Devin, even when its global switch is enabled. " +
     "Review changes and verify the result. " + `Never route to ${policy.bannedModels.map(code).join(" or ")}.`
-  const parts = ["- Before delegation, read `orchestrate`."]
+  const parts = ["- Before delegation, read `orchestrate`, not earlier."]
   const claude = parent === "claude" && enabled(policy, "claude")
   if (!enabled(policy, parent)) parts.push(HARNESS_IDS.some(id => enabled(policy, id))
     ? "Delegation is blocked: this harness is disabled in harnesses.json."
@@ -237,7 +240,7 @@ const NATIVE_SCOPE_WITHOUT_BRIDGE = "**Native lanes are scoped by the parent.** 
 
 const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
-const ROUTING_ADVICE = "- Read `orchestrate` when you are about to assign work to a coding subagent, not earlier. With already-verified, safe-to-share task evidence and meaningful tier uncertainty, use `decide route --guide` and one evidence-backed `decide route` advisory call before launch. Skip for direct work, trivial delegation, missing evidence, unsafe disclosure, high-risk work, or only one eligible tier. Clef-flash cannot override the deterministic tier, pinned model/provider, owner scope, permissions, or harness-specific restrictions; unavailable advice never blocks execution."
+const ROUTING_ADVICE = "- With already-verified, safe-to-share task evidence and meaningful tier uncertainty, use `decide route --guide` and one evidence-backed `decide route` advisory call before launch. Skip for direct work, trivial delegation, missing evidence, unsafe disclosure, high-risk work, or only one eligible tier. Clef-flash cannot override the deterministic tier, pinned model/provider, owner scope, permissions, or harness-specific restrictions; unavailable advice never blocks execution."
 export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
   codex: NORMAL_SOURCE,
   claude: "dotfiles/base/.agents/instructions/normal.claude.md",
@@ -348,7 +351,7 @@ export function replaceBlocks(text: string, blocks: Blocks, yaml = false): strin
     const end = yaml ? `# policy:end ${id}` : `<!-- policy:end ${id} -->`
     const from = text.indexOf(start) + start.length
     const to = text.indexOf(end, from)
-    const notice = yaml ? `# Generated from ${SOURCE}; run make generate.` : NOTICE
+    const notice = yaml ? `# Generated from ${SOURCE}; run make generate.` : id === "shared-rules" ? RULES_NOTICE : NOTICE
     text = text.slice(0, from) + (body.trim() ? `\n${notice}\n${body.trim()}\n` : "\n") + text.slice(to)
   }
   return text
@@ -519,7 +522,8 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     emit(path, replaceBlocks(previous, blocks, format === "yaml"), previous)
   }
   function project(path: string, source: string, blocks: Blocks): void {
-    emit(path, replaceBlocks(read(source), blocks), read(path))
+    const rendered = replaceBlocks(read(source), blocks)
+    emit(path, path === source ? rendered : rendered.replace(/^<!-- policy:begin ([a-z0-9-]+) -->\n<!-- policy:end \1 -->\n/gm, ""), read(path))
   }
   function nativeAgent(path: string, fields: readonly string[], tier: string): void {
     const previous = read(path)
@@ -576,26 +580,31 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
   document("dotfiles/base/.agents/skills/orchestrate/SKILL.md", {
     "devin-entry": devinEntry(policy),
     "routing-intro": routingIntro(policy),
-    "native-parents": [...NATIVE_PARENTS.map(id => NATIVE_DESCRIPTIONS[id](policy)), nativeFallback(policy), codexNative(policy)].filter(Boolean).join("\n\n"),
     "go-boundary": goBoundary(policy),
     "expert-guidance": expertGuidance(policy),
     "devin-review": devinReview(policy),
     "nesting": nesting(policy),
-    "pin-check": bridgeSwitchEnabled(policy.harnesses) ? PIN_CHECK : "Use the native tier mappings above. Bridge model-check and worker tools are disabled.",
+    "pin-check": bridgeSwitchEnabled(policy.harnesses) ? PIN_CHECK : "Use the native tier mappings in [references/pins.md](references/pins.md). Bridge model-check and worker tools are disabled.",
     "native-scope": bridgeSwitchEnabled(policy.harnesses) ? NATIVE_SCOPE : NATIVE_SCOPE_WITHOUT_BRIDGE,
-    "bridge-procedure": bridgeSwitchEnabled(policy.harnesses) ? BRIDGE_PROCEDURE : "",
-    "bridge-fallback": bridgeSwitchEnabled(policy.harnesses) ? BRIDGE_FALLBACK : "",
+    "bridge": bridgeSwitchEnabled(policy.harnesses) ? BRIDGE_PROCEDURE + "\n\n" + BRIDGE_FALLBACK : "",
+  })
+  document("dotfiles/base/.agents/skills/orchestrate/references/pins.md", {
+    "native-parents": [...NATIVE_PARENTS.map(id => NATIVE_DESCRIPTIONS[id](policy)), nativeFallback(policy), codexNative(policy)].filter(Boolean).join("\n\n"),
   })
   document("dotfiles/base/.codex/config.toml", {
     "bridge-mcp": bridgeSwitchEnabled(policy.harnesses) && enabled(policy, "codex") ? '[mcp_servers.pi-subagent-bridge]\ncommand = "pi-subagent-bridge"\nargs = ["mcp"]' : "",
   }, "yaml")
   for (const [parent, path] of Object.entries(NORMAL_CONTRACTS) as [HarnessId, string | null][]) {
     if (path === null) continue
-    const blocks = { delegation: delegation(policy, false, parent), "routing-advice": parent === "devin" ? "" : ROUTING_ADVICE, "direct-models": parent === "antigravity" && direct ? "- " + direct : "" }
+    const blocks = {
+      delegation: delegation(policy, false, parent) + (parent === "antigravity" && direct ? "\n- " + direct : ""),
+      "routing-advice": parent === "devin" ? "" : ROUTING_ADVICE,
+      "shared-rules": SHARED_RULES,
+    }
     project(path, NORMAL_SOURCE, blocks)
   }
   for (const [parent, path] of Object.entries(LEAN_CONTRACTS) as [HarnessId, string][])
-    project(path, LEAN_SOURCE, { delegation: delegation(policy, true, parent) })
+    project(path, LEAN_SOURCE, { delegation: delegation(policy, true, parent), "shared-rules": SHARED_RULES })
   document("tools/pi-subagent-bridge/README.md", {
     "routing-summary": summary(policy) + "\n\n" + table,
     "pi-nesting": piProviderEnabled("opencode-go", policy.harnesses) ? ["| Pi parent | Allowed nested child |", "| --- | --- |", ...Object.keys(policy.nativePi.goModels).map(policyTier).map(tier =>

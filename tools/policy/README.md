@@ -23,6 +23,8 @@ or cancellation of existing work remain available for recovery.
 The Devin parent ban is stricter: it rejects every bridge CLI and MCP entry,
 including help and recovery, independently of this global switch.
 
+Rules both instruction contracts state alike (fleet stack, third-party posting, scratch and `.work`, commit format, disk pressure, shell safety) live once in [`contract-rules.ts`](contract-rules.ts) and render into the `shared-rules` block of every normal and lean contract. Native pin tables render into the orchestrate skill's `references/pins.md`, not `SKILL.md`.
+
 `make toggle-pi-subagent-bridge` flips only this boolean, regenerates policy and
 the visualization, and stages exactly those changes. It honors the policy
 claim and refuses stale projections or unstaged edits to affected files before
