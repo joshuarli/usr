@@ -14,4 +14,4 @@ TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
 XSH_PREPARED_CACHE=$TMPDIR/todo-prepared
 SYNC_XSH_CACHE=${SYNC_XSH_CACHE:-$TMPDIR/todo-runtime}
 export TMPDIR XSH_PREPARED_CACHE SYNC_XSH_CACHE
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/parity.xsh" "$root" "$root/tools/todo/run.sh"
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/parity.xsh" "$root" "$root/dotfiles/base/.local/bin/todo"
