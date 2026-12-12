@@ -1,0 +1,150 @@
+[
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: no release found",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: no release found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: no release found",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: no release found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: no release found",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: no release found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: no release found",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: no release found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/node-build": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: no release found",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: no release found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: no release found",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: no release found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: laputa-systems/node-build release-cccccccccccccccccccccccccccccccccccccccc has no x86_64-unknown-linux-musl artifact",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: laputa-systems/node-build release-cccccccccccccccccccccccccccccccccccccccc has no x86_64-unknown-linux-musl artifact"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ }
+]

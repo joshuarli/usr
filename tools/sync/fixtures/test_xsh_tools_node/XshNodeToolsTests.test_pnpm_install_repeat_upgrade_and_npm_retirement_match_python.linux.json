@@ -1,0 +1,620 @@
+[
+ {
+  "log": [
+   "pnpm --version"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· pnpm is current (10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "pnpm --version"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading pnpm 10.2.0 (pnpm-linux-x64-musl.tar.gz) ...",
+   "✓ Installed pnpm 10.2.0 (v10.2.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.2.0-846d3a6fadda/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/share/pnpm-native/releases/v10.2.0-846d3a6fadda": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.2.0-846d3a6fadda/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.2.0-846d3a6fadda/pnpm": [
+    "file",
+    493,
+    "234432e225b9d745e39eeb088567dbfd63afd80162ff8b40c2f1c2233b805e85"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "23c1aaf2eea3edc7b831a9657e9227353299e630d2e46f3ffde90fde6b5e94b8"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "pnpm --version"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
+   "✓ Removed the previous npm install at <root>/home/.local/share/pnpm-npm",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "pnpm --version"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   }
+  ],
+  "stderr": [
+   "! Warning: leaving <root>/home/.local/share/pnpm-npm; it holds files the npm install did not create"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/share/pnpm-npm": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-npm/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-npm/bin/pnpm": [
+    "link",
+    "../lib/node_modules/pnpm/bin/pnpm.js"
+   ],
+   ".local/share/pnpm-npm/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-npm/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-npm/lib/node_modules/pnpm": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-npm/stray": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

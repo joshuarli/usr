@@ -1,0 +1,102 @@
+[
+ {
+  "passed": true,
+  "quiet_stderr": [],
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "ok: doctor passed"
+  ]
+ },
+ {
+  "passed": true,
+  "quiet_stderr": null,
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "ok: doctor passed"
+  ]
+ },
+ {
+  "passed": true,
+  "quiet_stderr": null,
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "ok: doctor passed"
+  ]
+ },
+ {
+  "passed": true,
+  "quiet_stderr": null,
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "ok: doctor passed"
+  ]
+ },
+ {
+  "passed": true,
+  "quiet_stderr": null,
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "ok: doctor passed"
+  ]
+ }
+]

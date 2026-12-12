@@ -1,0 +1,3452 @@
+[
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive member: other/file",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive member: other/file"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/92a0e4735ad043be0628b804c71fce9ce431168b021f73158a31f0a76a7aba18.tar.xz": [
+    "file",
+    420,
+    "92a0e4735ad043be0628b804c71fce9ce431168b021f73158a31f0a76a7aba18"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive member: stray",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive member: stray"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/a04de10b14b26035e78376e2ce33d0520345bb9e4f787ee7cd0480a38d9b6b80.tar.xz": [
+    "file",
+    420,
+    "a04de10b14b26035e78376e2ce33d0520345bb9e4f787ee7cd0480a38d9b6b80"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive member: node_modules/dup",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive member: node_modules/dup"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/887ab4688c9f0103886aeb09cc070fce7094dcc7f877ae05e7e7fdd7d44e853f.tar.xz": [
+    "file",
+    420,
+    "887ab4688c9f0103886aeb09cc070fce7094dcc7f877ae05e7e7fdd7d44e853f"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive member: node_modules/h",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive member: node_modules/h"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/b58a40ad173aa9b717ec12640a8c5155e12fe5240175a00d269a910689308e5c.tar.xz": [
+    "file",
+    420,
+    "b58a40ad173aa9b717ec12640a8c5155e12fe5240175a00d269a910689308e5c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive member path: '../x'",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive: unsafe archive member path: '../x'"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/9403c1a34d60b295bfe634da6d9e447a0c23606204fe833d5b683d30354ab4e4.tar.xz": [
+    "file",
+    420,
+    "9403c1a34d60b295bfe634da6d9e447a0c23606204fe833d5b683d30354ab4e4"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive member path: '/etc/x'",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive: unsafe archive member path: '/etc/x'"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/a61edb0ff0bef18dce45c1ff02115cad165a2ef174bc49c0cc3cbab5623ac70f.tar.xz": [
+    "file",
+    420,
+    "a61edb0ff0bef18dce45c1ff02115cad165a2ef174bc49c0cc3cbab5623ac70f"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive member path: 'node_modules/../x'",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive: unsafe archive member path: 'node_modules/../x'"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/5ae3ded2ff681d860ec6f0d12667500d44e69c2ebd49e99b733eb847ce7b0451.tar.xz": [
+    "file",
+    420,
+    "5ae3ded2ff681d860ec6f0d12667500d44e69c2ebd49e99b733eb847ce7b0451"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive link target: '/etc/passwd'",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive: unsafe archive link target: '/etc/passwd'"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e4690ed464e8e70d5beca39542ce1655533379cd1fea83e1663273a4347d4790.tar.xz": [
+    "file",
+    420,
+    "e4690ed464e8e70d5beca39542ce1655533379cd1fea83e1663273a4347d4790"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: archive link escapes the root: '../../x'",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive: archive link escapes the root: '../../x'"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/d6462157a6597196c2950956045fc30daf902b6f01141fbb86cd0569d90582d8.tar.xz": [
+    "file",
+    420,
+    "d6462157a6597196c2950956045fc30daf902b6f01141fbb86cd0569d90582d8"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive link target: ''",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive: unsafe archive link target: ''"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/2299db7912fe31066f50655977e8891ab8d47077bb9298f9d027569d1409cc3f.tar.xz": [
+    "file",
+    420,
+    "2299db7912fe31066f50655977e8891ab8d47077bb9298f9d027569d1409cc3f"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe or chained Pi archive link: node_modules/l",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe or chained Pi archive link: node_modules/l"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/c8486d16409575ebc120a284cac35902c910a356a9ec47050c5162e3c51a8673.tar.xz": [
+    "file",
+    420,
+    "c8486d16409575ebc120a284cac35902c910a356a9ec47050c5162e3c51a8673"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe or chained Pi archive link: node_modules/l",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe or chained Pi archive link: node_modules/l"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/d07d93c504b5743c72372cd19b7c9163d15d3dc580546eb23c1133901115265f.tar.xz": [
+    "file",
+    420,
+    "d07d93c504b5743c72372cd19b7c9163d15d3dc580546eb23c1133901115265f"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe or chained Pi archive link: node_modules/a",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe or chained Pi archive link: node_modules/a"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/57fb7dac9b858cbb425d2221f6b3e7d3967a6b27c7178a72995a5eee97bc2792.tar.xz": [
+    "file",
+    420,
+    "57fb7dac9b858cbb425d2221f6b3e7d3967a6b27c7178a72995a5eee97bc2792"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi archive traverses a link: node_modules/l/x",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi archive traverses a link: node_modules/l/x"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/4b8f46683b7c2f76c8ab446d300ccc90019ec33e92c9f4a96d9a66dce60ea78e.tar.xz": [
+    "file",
+    420,
+    "4b8f46683b7c2f76c8ab446d300ccc90019ec33e92c9f4a96d9a66dce60ea78e"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi archive traverses a link: node_modules/f/g",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi archive traverses a link: node_modules/f/g"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/0a8e3952efef302080c0e8385d3f3755d7f37d7bf538f99811458f3fd40d2e68.tar.xz": [
+    "file",
+    420,
+    "0a8e3952efef302080c0e8385d3f3755d7f37d7bf538f99811458f3fd40d2e68"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: 2336bd6d461fc537b6459586a62450a4f7c9deb8bed4ec7fb14a1b2f65b67043.tar.xz: unsupported member type b'6' in 'node_modules/q'",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: unsafe Pi release archive: 2336bd6d461fc537b6459586a62450a4f7c9deb8bed4ec7fb14a1b2f65b67043.tar.xz: unsupported member type b'6' in 'node_modules/q'"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/2336bd6d461fc537b6459586a62450a4f7c9deb8bed4ec7fb14a1b2f65b67043.tar.xz": [
+    "file",
+    420,
+    "2336bd6d461fc537b6459586a62450a4f7c9deb8bed4ec7fb14a1b2f65b67043"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/e10a1425b396adc492bf385ec77f8d6ff737773b2aa6f6907360db6a336ffeff.tar.xz": [
+    "file",
+    420,
+    "e10a1425b396adc492bf385ec77f8d6ff737773b2aa6f6907360db6a336ffeff"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/59ed7a0067471ad47fcf8359d6add22511b8a8fc60a9ea70222b3fceded5f8d8.tar.xz": [
+    "file",
+    420,
+    "59ed7a0067471ad47fcf8359d6add22511b8a8fc60a9ea70222b3fceded5f8d8"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/8536dfd430777a27fe35188f22d5ec7f30f668b747e3fc10ce8dd6bd467b6d52.tar.xz": [
+    "file",
+    420,
+    "8536dfd430777a27fe35188f22d5ec7f30f668b747e3fc10ce8dd6bd467b6d52"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/6d74c1ca8683f8431e093ddc80e65ff95296982953007330d52a87c38db7178c.tar.xz": [
+    "file",
+    420,
+    "6d74c1ca8683f8431e093ddc80e65ff95296982953007330d52a87c38db7178c"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/a0f3aae1486bb9c73806be52f76c16b51ab69fdba360235b66d9d5d26ed39c9a.tar.xz": [
+    "file",
+    420,
+    "a0f3aae1486bb9c73806be52f76c16b51ab69fdba360235b66d9d5d26ed39c9a"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/fa1a36e619a170150effb4bef72df5823f3f32aef13aa163b3bf0f739685942e.tar.xz": [
+    "file",
+    420,
+    "fa1a36e619a170150effb4bef72df5823f3f32aef13aa163b3bf0f739685942e"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/d8055d57989f1477bb223ed33468f394e61e7b234ab852029f45e53bc6f82275.tar.xz": [
+    "file",
+    420,
+    "d8055d57989f1477bb223ed33468f394e61e7b234ab852029f45e53bc6f82275"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/c10317339c662eef42c429c59957d82fa0b20fbc3882c6dfc52bd7b6bfd50298.tar.xz": [
+    "file",
+    420,
+    "c10317339c662eef42c429c59957d82fa0b20fbc3882c6dfc52bd7b6bfd50298"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
+    "name": "tool:pi",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pi: Pi release missing required runtime packages"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
+  ],
+  "tree": {
+   ".cache": [
+    "dir",
+    493
+   ],
+   ".cache/usr": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases": [
+    "dir",
+    493
+   ],
+   ".cache/usr/pi-releases/ba66311a04f7f8caab7d6dacd59041f9b501de225ac72393e1b0613f08ac2084.tar.xz": [
+    "file",
+    420,
+    "ba66311a04f7f8caab7d6dacd59041f9b501de225ac72393e1b0613f08ac2084"
+   ],
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pi-runtime": [
+    "dir",
+    493
+   ],
+   ".local/share/pi-runtime.install.lock": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/.usr-pi-releases": [
+    "file",
+    420,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   ".local/share/pi-runtime/releases": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

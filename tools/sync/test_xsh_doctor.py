@@ -224,7 +224,9 @@ class XshDoctorTests(XshHomeFixture):
     def test_doctor_reports_recorded_harness_versions_without_a_release_lookup(self):
         self.environment(DL_PROFILE="desktop")
         self.stub("codex", "opencode")
-        for tool, target in (("codex", "aarch64-apple-darwin"), ("opencode", "darwin-arm64")):
+        opencode = {"aarch64-apple-darwin": "darwin-arm64", "x86_64-unknown-linux-musl": "linux-x64",
+                    "aarch64-unknown-linux-musl": "linux-arm64"}[self.triple]
+        for tool, target in (("codex", self.triple), ("opencode", opencode)):
             self.write(f"home/.local/state/dl/{tool}", f"{tool}-9.1.0-{target}\n")
         release = self.root / "tools/sync/sync_release.xsh"
         source = release.read_text()

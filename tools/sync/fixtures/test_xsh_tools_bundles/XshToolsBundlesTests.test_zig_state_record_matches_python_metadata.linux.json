@@ -1,0 +1,47 @@
+[
+ {
+  "owned": [
+   [
+    "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+    "E\t$ROOT/home/.local/share/zig",
+    "E\t$ROOT/home/.local/share/zig/releases",
+    "F\t$ROOT/home/.local/bin/zig",
+    "F\t$ROOT/home/.local/share/zig/current",
+    "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",
+    "F\t$ROOT/home/.local/state/dl/zig"
+   ],
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:zig",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
+   "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+   ".local/share/zig/releases": "dir 755",
+   ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json": "file 644 text:{\"sha256\": \"e95a4b82bf9ef26ea87cae0bdfcedd51030e6fb6d1b800213be39176c1658334\", \"fingerprint\": \"38c4e4965e635739ed791d735c4827a8a03bc38326ec18f1bc9370650133bab6\"}\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin/zig": "file 755 text:#!/bin/sh\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig/std.zig": "file 644 text:// std\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"r\\u00e9sum\\u00e9 \\\"q\\\" \\\\ \\u2603 \\ud83d\\ude00 \\ud801\\udc00 \\udbff\\udffe \\t\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"llvm-tag\"}, \"compiler_sha256\": \"bfc543a1007a087ee19f480c6e07e7036ce4d01686cb57a0daa2849d2ce1f789\"}",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-x86_64-unknown-linux-musl.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"eec6d41d8502c47e7f2167998f5d1d77f3da798b84acceb47f0a05dac86dfe27\", \"llvm_release_tag\": \"llvm-tag\", \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"e95a4b82bf9ef26ea87cae0bdfcedd51030e6fb6d1b800213be39176c1658334\", \"upstream_revision\": \"r\\u00e9sum\\u00e9 \\\"q\\\" \\\\ \\u2603 \\ud83d\\ude00 \\ud801\\udc00 \\udbff\\udffe \\t\"}\n"
+  }
+ }
+]

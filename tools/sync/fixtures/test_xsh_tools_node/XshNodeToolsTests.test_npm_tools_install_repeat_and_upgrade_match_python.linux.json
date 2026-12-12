@@ -1,0 +1,994 @@
+[
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --prefix <root>/home/.local/share/command-code.<stage> command-code@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/command-code",
+    "F\t<root>/home/.local/bin/cmd",
+    "F\t<root>/home/.local/state/dl/cmd"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/cmd": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/command-code": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/cmd": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:cmd",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Command Code ...",
+   "✓ Installed <root>/home/.local/bin/cmd"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/cmd": [
+    "link",
+    "<root>/home/.local/share/command-code/bin/cmd"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code": [
+    "dir",
+    448
+   ],
+   ".local/share/command-code/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/bin/cmd": [
+    "link",
+    "../lib/node_modules/command-code/bin/run"
+   ],
+   ".local/share/command-code/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code/bin/run": [
+    "file",
+    493,
+    "c29c6bac5a7263f3aa6cde0dd8db13cd85fa0b10750077c0fb5e583e91df2bf9"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/cmd": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/command-code",
+    "F\t<root>/home/.local/bin/cmd",
+    "F\t<root>/home/.local/state/dl/cmd"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/cmd": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/command-code": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/cmd": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:cmd",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "· cmd is current (2.0.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/cmd": [
+    "link",
+    "<root>/home/.local/share/command-code/bin/cmd"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code": [
+    "dir",
+    448
+   ],
+   ".local/share/command-code/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/bin/cmd": [
+    "link",
+    "../lib/node_modules/command-code/bin/run"
+   ],
+   ".local/share/command-code/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code/bin/run": [
+    "file",
+    493,
+    "c29c6bac5a7263f3aa6cde0dd8db13cd85fa0b10750077c0fb5e583e91df2bf9"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/cmd": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --prefix <root>/home/.local/share/command-code command-code@2.1.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/command-code",
+    "F\t<root>/home/.local/bin/cmd",
+    "F\t<root>/home/.local/state/dl/cmd"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/cmd": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/command-code": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/cmd": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:cmd",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Command Code ...",
+   "✓ Installed <root>/home/.local/bin/cmd"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/cmd": [
+    "link",
+    "<root>/home/.local/share/command-code/bin/cmd"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code": [
+    "dir",
+    448
+   ],
+   ".local/share/command-code/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/bin/cmd": [
+    "link",
+    "../lib/node_modules/command-code/bin/run"
+   ],
+   ".local/share/command-code/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/command-code/lib/node_modules/command-code/bin/run": [
+    "file",
+    493,
+    "d07c24b2a3c41890c47c110b47505f34c42e2d9dc777495a6942b2ee14abcc1c"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/cmd": [
+    "file",
+    420,
+    "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --ignore-scripts --prefix <root>/home/.local/share/cf.<stage> cf@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/cf",
+    "F\t<root>/home/.local/bin/cf",
+    "F\t<root>/home/.local/state/dl/cf"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/cf": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/cf": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/cf": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:cf",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Cloudflare cf ...",
+   "✓ Installed <root>/home/.local/bin/cf (2.0.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/cf": [
+    "link",
+    "<root>/home/.local/share/cf/bin/cf"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/cf": [
+    "dir",
+    448
+   ],
+   ".local/share/cf/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/bin/cf": [
+    "link",
+    "../lib/node_modules/cf/bin/run"
+   ],
+   ".local/share/cf/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf/bin/run": [
+    "file",
+    493,
+    "046a6f90d92cd51b7c8cb1712d802676ecefa9411942d6a37ee14227c8e43a54"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/cf": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/cf",
+    "F\t<root>/home/.local/bin/cf",
+    "F\t<root>/home/.local/state/dl/cf"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/cf": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/cf": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/cf": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:cf",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "· cf is current (2.0.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/cf": [
+    "link",
+    "<root>/home/.local/share/cf/bin/cf"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/cf": [
+    "dir",
+    448
+   ],
+   ".local/share/cf/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/bin/cf": [
+    "link",
+    "../lib/node_modules/cf/bin/run"
+   ],
+   ".local/share/cf/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf/bin/run": [
+    "file",
+    493,
+    "046a6f90d92cd51b7c8cb1712d802676ecefa9411942d6a37ee14227c8e43a54"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/cf": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --ignore-scripts --prefix <root>/home/.local/share/cf cf@2.1.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/cf",
+    "F\t<root>/home/.local/bin/cf",
+    "F\t<root>/home/.local/state/dl/cf"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/cf": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/cf": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/cf": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:cf",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Cloudflare cf ...",
+   "✓ Installed <root>/home/.local/bin/cf (2.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/cf": [
+    "link",
+    "<root>/home/.local/share/cf/bin/cf"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/cf": [
+    "dir",
+    448
+   ],
+   ".local/share/cf/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/bin/cf": [
+    "link",
+    "../lib/node_modules/cf/bin/run"
+   ],
+   ".local/share/cf/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/cf/lib/node_modules/cf/bin/run": [
+    "file",
+    493,
+    "a191f667430ff9f850f70390f5f2709b1a1726201b453a0ce316fb4dc0264d1f"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/cf": [
+    "file",
+    420,
+    "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

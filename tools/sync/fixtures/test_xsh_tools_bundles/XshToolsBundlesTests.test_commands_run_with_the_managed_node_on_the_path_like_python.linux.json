@@ -1,0 +1,224 @@
+[
+ [
+  [
+   {
+    "owned": [
+     [
+      "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+      "E\t$ROOT/home/.local/share/zig",
+      "E\t$ROOT/home/.local/share/zig/releases",
+      "F\t$ROOT/home/.local/bin/zig",
+      "F\t$ROOT/home/.local/share/zig/current",
+      "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",
+      "F\t$ROOT/home/.local/state/dl/zig"
+     ],
+     "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+    ],
+    "report": [
+     {
+      "detail": "installed",
+      "name": "tool:zig",
+      "state": "applied"
+     }
+    ],
+    "stderr": [],
+    "stdout": [
+     "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
+     "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
+    ],
+    "tree": {
+     ".local/bin": "dir 755",
+     ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+     ".local/share/zig": "dir 755",
+     ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+     ".local/share/zig/releases": "dir 755",
+     ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json": "file 644 text:{\"sha256\": \"8ade1164b884c13a4b73c5c6a290c5a3bc5c1901d1d277a8fee779aad2f51a33\", \"fingerprint\": \"f11af663cf8b05711c01046801c775545116b716091e7a00ea94c55e6849607b\"}\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl": "dir 700",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin/zig": "file 755 text:#!/bin/sh\nprintf \"%s\\n\" \"$PATH\" >> \"$HOME/../seen\"\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig/std.zig": "file 644 text:// std\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"b1a6087d02cef5da082afb8209a52b1ba050f900fe12c6280c7a30ca0d71ed57\"}",
+     ".local/state/dl": "dir 755",
+     ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-x86_64-unknown-linux-musl.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"84d8e0a0d7ce3970601cd414b65885494d5817861add63d4ca6d95a05f3c2cb9\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"8ade1164b884c13a4b73c5c6a290c5a3bc5c1901d1d277a8fee779aad2f51a33\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+    }
+   },
+   {
+    "owned": [
+     [
+      "D\t$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc",
+      "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+      "E\t$ROOT/home/.local/share/node-build",
+      "E\t$ROOT/home/.local/share/zig",
+      "E\t$ROOT/home/.local/share/zig/releases",
+      "F\t$ROOT/home/.local/bin/node-build",
+      "F\t$ROOT/home/.local/bin/zig",
+      "F\t$ROOT/home/.local/share/zig/current",
+      "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",
+      "F\t$ROOT/home/.local/state/dl/node-build",
+      "F\t$ROOT/home/.local/state/dl/zig"
+     ],
+     "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/node-build\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/node-build\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+    ],
+    "report": [
+     {
+      "detail": "installed",
+      "name": "tool:node-build",
+      "state": "applied"
+     }
+    ],
+    "stderr": [],
+    "stdout": [
+     "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
+     "✓ Installed $ROOT/home/.local/bin/node-build"
+    ],
+    "tree": {
+     ".local/bin": "dir 755",
+     ".local/bin/node-build": "link $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node",
+     ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+     ".local/share/node-build": "dir 755",
+     ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc": "dir 700",
+     ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node": "dir 755",
+     ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin": "dir 755",
+     ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node": "file 755 text:#!/bin/sh\nprintf \"%s\\n\" \"$PATH\" >> \"$HOME/../seen\"\necho v20.0.0\n",
+     ".local/share/zig": "dir 755",
+     ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+     ".local/share/zig/releases": "dir 755",
+     ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json": "file 644 text:{\"sha256\": \"8ade1164b884c13a4b73c5c6a290c5a3bc5c1901d1d277a8fee779aad2f51a33\", \"fingerprint\": \"f11af663cf8b05711c01046801c775545116b716091e7a00ea94c55e6849607b\"}\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl": "dir 700",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin/zig": "file 755 text:#!/bin/sh\nprintf \"%s\\n\" \"$PATH\" >> \"$HOME/../seen\"\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig/std.zig": "file 644 text:// std\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"b1a6087d02cef5da082afb8209a52b1ba050f900fe12c6280c7a30ca0d71ed57\"}",
+     ".local/state/dl": "dir 755",
+     ".local/state/dl/node-build": "file 644 text:8a6c1e79f906acbc0aad91717550917ffea9356b3b66d7d3059aa2fd1895c6a2\n",
+     ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-x86_64-unknown-linux-musl.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"84d8e0a0d7ce3970601cd414b65885494d5817861add63d4ca6d95a05f3c2cb9\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"8ade1164b884c13a4b73c5c6a290c5a3bc5c1901d1d277a8fee779aad2f51a33\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+    }
+   }
+  ],
+  [
+   "$ROOT/home/.local/share/nodejs/current/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+   "$ROOT/home/.local/share/nodejs/current/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+   "$ROOT/home/.local/share/nodejs/current/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+   "$ROOT/home/.local/share/nodejs/current/bin:$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  ]
+ ],
+ [
+  [
+   {
+    "owned": [
+     [
+      "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+      "E\t$ROOT/home/.local/share/zig",
+      "E\t$ROOT/home/.local/share/zig/releases",
+      "F\t$ROOT/home/.local/bin/zig",
+      "F\t$ROOT/home/.local/share/zig/current",
+      "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",
+      "F\t$ROOT/home/.local/state/dl/zig"
+     ],
+     "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+    ],
+    "report": [
+     {
+      "detail": "installed",
+      "name": "tool:zig",
+      "state": "applied"
+     }
+    ],
+    "stderr": [],
+    "stdout": [
+     "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
+     "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
+    ],
+    "tree": {
+     ".local/bin": "dir 755",
+     ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+     ".local/share/zig": "dir 755",
+     ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+     ".local/share/zig/releases": "dir 755",
+     ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json": "file 644 text:{\"sha256\": \"8ade1164b884c13a4b73c5c6a290c5a3bc5c1901d1d277a8fee779aad2f51a33\", \"fingerprint\": \"f11af663cf8b05711c01046801c775545116b716091e7a00ea94c55e6849607b\"}\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl": "dir 700",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin/zig": "file 755 text:#!/bin/sh\nprintf \"%s\\n\" \"$PATH\" >> \"$HOME/../seen\"\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig/std.zig": "file 644 text:// std\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"b1a6087d02cef5da082afb8209a52b1ba050f900fe12c6280c7a30ca0d71ed57\"}",
+     ".local/state/dl": "dir 755",
+     ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-x86_64-unknown-linux-musl.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"84d8e0a0d7ce3970601cd414b65885494d5817861add63d4ca6d95a05f3c2cb9\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"8ade1164b884c13a4b73c5c6a290c5a3bc5c1901d1d277a8fee779aad2f51a33\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+    }
+   },
+   {
+    "owned": [
+     [
+      "D\t$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc",
+      "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+      "E\t$ROOT/home/.local/share/node-build",
+      "E\t$ROOT/home/.local/share/zig",
+      "E\t$ROOT/home/.local/share/zig/releases",
+      "F\t$ROOT/home/.local/bin/node-build",
+      "F\t$ROOT/home/.local/bin/zig",
+      "F\t$ROOT/home/.local/share/zig/current",
+      "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",
+      "F\t$ROOT/home/.local/state/dl/node-build",
+      "F\t$ROOT/home/.local/state/dl/zig"
+     ],
+     "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/node-build\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/node-build\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+    ],
+    "report": [
+     {
+      "detail": "installed",
+      "name": "tool:node-build",
+      "state": "applied"
+     }
+    ],
+    "stderr": [],
+    "stdout": [
+     "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
+     "✓ Installed $ROOT/home/.local/bin/node-build"
+    ],
+    "tree": {
+     ".local/bin": "dir 755",
+     ".local/bin/node-build": "link $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node",
+     ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+     ".local/share/node-build": "dir 755",
+     ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc": "dir 700",
+     ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node": "dir 755",
+     ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin": "dir 755",
+     ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node": "file 755 text:#!/bin/sh\nprintf \"%s\\n\" \"$PATH\" >> \"$HOME/../seen\"\necho v20.0.0\n",
+     ".local/share/zig": "dir 755",
+     ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+     ".local/share/zig/releases": "dir 755",
+     ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json": "file 644 text:{\"sha256\": \"8ade1164b884c13a4b73c5c6a290c5a3bc5c1901d1d277a8fee779aad2f51a33\", \"fingerprint\": \"f11af663cf8b05711c01046801c775545116b716091e7a00ea94c55e6849607b\"}\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl": "dir 700",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/bin/zig": "file 755 text:#!/bin/sh\nprintf \"%s\\n\" \"$PATH\" >> \"$HOME/../seen\"\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/lib/zig/std.zig": "file 644 text:// std\n",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build": "dir 755",
+     ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"b1a6087d02cef5da082afb8209a52b1ba050f900fe12c6280c7a30ca0d71ed57\"}",
+     ".local/state/dl": "dir 755",
+     ".local/state/dl/node-build": "file 644 text:8a6c1e79f906acbc0aad91717550917ffea9356b3b66d7d3059aa2fd1895c6a2\n",
+     ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-x86_64-unknown-linux-musl.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"84d8e0a0d7ce3970601cd414b65885494d5817861add63d4ca6d95a05f3c2cb9\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"8ade1164b884c13a4b73c5c6a290c5a3bc5c1901d1d277a8fee779aad2f51a33\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+    }
+   }
+  ],
+  [
+   "$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+   "$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+   "$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+   "$ROOT/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  ]
+ ]
+]

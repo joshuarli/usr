@@ -22,9 +22,7 @@
    ]
   },
   "stderr": [
-   "tar: initramfs.cpio: Not found in archive",
-   "tar: data.img: Not found in archive",
-   "tar: Error exit delayed from previous errors.",
+   "<tar: guest files>",
    "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
   ],
   "stdout": [
@@ -68,7 +66,7 @@
    ]
   },
   "stderr": [
-   "tar: Error opening archive: Unrecognized archive format",
+   "<tar: guest not a tarball>",
    "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
   ],
   "stdout": [
