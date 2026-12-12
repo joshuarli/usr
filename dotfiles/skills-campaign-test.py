@@ -101,8 +101,9 @@ def score_fixture(repo: Path, baseline: str, env: dict[str, str] | None = None) 
 class SkillCampaignTests(unittest.TestCase):
     def test_changed_skills_reconcile_automatic_and_explicit_host_metadata(self):
         source = ROOT / "dotfiles" / "base" / ".agents" / "skills"
-        automatic = ("do", "architect", "review", "blast-radius")
+        automatic = ("architect", "review", "blast-radius")
         explicit = (
+            "do",
             "sleep",
             "burn-down-the-backlog",
             "campaign-plan",
