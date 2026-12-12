@@ -228,8 +228,8 @@ class LauncherCase(unittest.TestCase):
 
     def processes(self) -> dict[int, tuple[int, str]]:
         """Every process as pid -> (parent pid, argv text), so a reused pid is not mistaken for a survivor."""
-        table = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "args="], text=True, capture_output=True,
-                               check=True).stdout
+        table = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "args="], text=True, errors="replace",
+                               capture_output=True, check=True).stdout
         rows = (line.split(None, 2) for line in table.splitlines() if line.strip())
         return {int(row[0]): (int(row[1]), row[2] if len(row) > 2 else "") for row in rows}
 
