@@ -1,0 +1,5008 @@
+[
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: cannot repair the dsh-tui compatibility patch",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: cannot repair the dsh-tui compatibility patch"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    320
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "4f2147857cb2da64027721dd52e0962325870171f6df2d8dcd26f6b7470f1e3c"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/dsh-tui": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: no npm release found",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: no npm release found"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: no npm release found",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: no npm release found"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: no npm release found",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: no npm release found"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: no npm release found",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: no npm release found"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: no dsh-tui release found",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: no dsh-tui release found"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: no dsh-tui release found",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: no dsh-tui release found"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: pnpm is required by dsh-tui",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: pnpm is required by dsh-tui"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --prefix <root>/home/.local/share/dsh @deepseek-ai/dsh@1.0.0 @deepseek-harness-tui/dsh-tui@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: npm install failed",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: npm install failed"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)",
+   "↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --prefix <root>/home/.local/share/dsh @deepseek-ai/dsh@1.0.0 @deepseek-harness-tui/dsh-tui@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: npm packages did not install the dsh and dsh-tui commands",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: npm packages did not install the dsh and dsh-tui commands"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)",
+   "↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh/bin/run": [
+    "file",
+    493,
+    "6f055f9710267300582615049e61425b557d4b6d047150fba590a78d566e4e64"
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/bin/run": [
+    "file",
+    493,
+    "34841e1b3bc07a8852101e86970ce15a42715f3ed3d3874aa1afdc9d165129a7"
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "4f2147857cb2da64027721dd52e0962325870171f6df2d8dcd26f6b7470f1e3c"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --prefix <root>/home/.local/share/dsh @deepseek-ai/dsh@1.0.0 @deepseek-harness-tui/dsh-tui@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: npm packages did not install the dsh and dsh-tui commands",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: npm packages did not install the dsh and dsh-tui commands"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)",
+   "↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "link",
+    "../lib/node_modules/@deepseek-harness-tui/dsh-tui/bin/run"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh/bin/run": [
+    "file",
+    493,
+    "6f055f9710267300582615049e61425b557d4b6d047150fba590a78d566e4e64"
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/bin/run": [
+    "file",
+    493,
+    "34841e1b3bc07a8852101e86970ce15a42715f3ed3d3874aa1afdc9d165129a7"
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "4f2147857cb2da64027721dd52e0962325870171f6df2d8dcd26f6b7470f1e3c"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --prefix <root>/home/.local/share/dsh @deepseek-ai/dsh@1.0.0 @deepseek-harness-tui/dsh-tui@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: npm packages did not install the dsh and dsh-tui commands",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: npm packages did not install the dsh and dsh-tui commands"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)",
+   "↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "link",
+    "../lib/node_modules/@deepseek-ai/dsh/bin/run"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh/bin/run": [
+    "file",
+    493,
+    "6f055f9710267300582615049e61425b557d4b6d047150fba590a78d566e4e64"
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/bin/run": [
+    "file",
+    493,
+    "34841e1b3bc07a8852101e86970ce15a42715f3ed3d3874aa1afdc9d165129a7"
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "4f2147857cb2da64027721dd52e0962325870171f6df2d8dcd26f6b7470f1e3c"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: <root>/home/.local/share/dsh already exists without dl install records",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: <root>/home/.local/share/dsh already exists without dl install records"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "4f2147857cb2da64027721dd52e0962325870171f6df2d8dcd26f6b7470f1e3c"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh-tui": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin",
+   "npm install --global --prefix <root>/home/.local/share/dsh @deepseek-ai/dsh@1.0.0 @deepseek-harness-tui/dsh-tui@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: dsh-tui patch is missing or is a symlink",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: dsh-tui patch is missing or is a symlink"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)",
+   "↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "link",
+    "../lib/node_modules/@deepseek-ai/dsh/bin/run"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "link",
+    "../lib/node_modules/@deepseek-harness-tui/dsh-tui/bin/run"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-ai/dsh/bin/run": [
+    "file",
+    493,
+    "6f055f9710267300582615049e61425b557d4b6d047150fba590a78d566e4e64"
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/bin/run": [
+    "file",
+    493,
+    "34841e1b3bc07a8852101e86970ce15a42715f3ed3d3874aa1afdc9d165129a7"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: <root>/home/.local/share/dsh already exists without dl install records",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: <root>/home/.local/share/dsh already exists without dl install records"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: <root>/home/.local/share/dsh already exists without dl install records",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: <root>/home/.local/share/dsh already exists without dl install records"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "link",
+    "<root>"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: <root>/home/.local/share/dsh already exists without dl install records",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: <root>/home/.local/share/dsh already exists without dl install records"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "4f2147857cb2da64027721dd52e0962325870171f6df2d8dcd26f6b7470f1e3c"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: dsh-tui patch is missing or is a symlink",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: dsh-tui patch is missing or is a symlink"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/dsh-tui": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: dsh-tui patch is missing or is a symlink",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: dsh-tui patch is missing or is a symlink"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "link",
+    "<root>/elsewhere.yml"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/dsh-tui": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: dsh-tui patch is missing or is a symlink",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: dsh-tui patch is missing or is a symlink"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/dsh-tui": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: cannot repair the dsh-tui compatibility patch",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: cannot repair the dsh-tui compatibility patch"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "27ad2ba675c3cb1d31be1078077796577db134835a6e132188045814fdcf6cad"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/dsh-tui": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin",
+   "npm uninstall --global --prefix <root>/home/.local @deepseek-ai/dsh | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "RuntimeError: install dsh skipped: could not remove the previous global dsh installation",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping dsh: could not remove the previous global dsh installation"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)",
+   "✓ Removed dsh-tui's stale tool-ralph patch row"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "../lib/node_modules/@deepseek-ai/dsh/lib/bin.js"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/lib": [
+    "dir",
+    493
+   ],
+   ".local/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/lib/node_modules/@deepseek-ai": [
+    "dir",
+    493
+   ],
+   ".local/lib/node_modules/@deepseek-ai/dsh": [
+    "dir",
+    493
+   ],
+   ".local/lib/node_modules/@deepseek-ai/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/lib/node_modules/@deepseek-ai/dsh/lib/bin.js": [
+    "file",
+    420,
+    "777d90290a75129dbd33a5ac590f4633ec91d0eb381213761c728004961c3320"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "a8d32d4b6ba4854739f3cc9b2ed23978350c9c3c81ba38faa2035135d974cbd7"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/dsh-tui": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "missing dsh",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "! Warning: keeping installed dsh (no npm release found; will retry next run)"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "missing dsh",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "! Warning: keeping installed dsh (no npm release found; will retry next run)"
+  ],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "<root>/home/.local/share/dsh/bin/dsh"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

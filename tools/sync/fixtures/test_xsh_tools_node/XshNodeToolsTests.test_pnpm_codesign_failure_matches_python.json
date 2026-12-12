@@ -1,0 +1,50 @@
+[
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "InstallError: command failed (1): codesign -fs - <root>/home/.local/share/.pnpm.<stage>/payload/pnpm",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

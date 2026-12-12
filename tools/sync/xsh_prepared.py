@@ -23,7 +23,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
@@ -235,7 +235,8 @@ def _content(content: bytes) -> str:
     return "sha256:" + hashlib.sha256(content).hexdigest()
 
 
-def tree(home: Path, root: Path, skip: Sequence[str] = ()) -> dict[str, str]:
+def tree(home: Path, root: Path, skip: Sequence[str] = (), *,
+         read_file: Callable[[Path], bytes | None] = Path.read_bytes) -> dict[str, str]:
     """Every entry below `home` except those at or below a `skip` path relative to it, in a form that does not depend on
     the test root or the host: "dir MODE", "link TARGET", and "file MODE text:TEXT" for UTF-8 text up to TEXT_LIMIT
     bytes or "file MODE sha256:HEX" otherwise, with `root` replaced by ROOT_TOKEN in targets and contents.
@@ -244,6 +245,7 @@ def tree(home: Path, root: Path, skip: Sequence[str] = ()) -> dict[str, str]:
     Alpine `adduser` home). A verified manifest (`*.verified.json`) is compared as JSON, as the executors read it: its
     text is the manifest with sorted keys and each fingerprint replaced by "current" or "stale" against the tree as
     `fingerprint()` sees it, because a fingerprint covers absolute symlink targets and host-dependent modes.
+    A custom reader can normalize file content or return None to record an unreadable file.
     """
     inherited = home.stat().st_mode & stat.S_ISGID
     prefix = str(root).encode()
@@ -259,10 +261,10 @@ def tree(home: Path, root: Path, skip: Sequence[str] = ()) -> dict[str, str]:
         elif stat.S_ISDIR(st.st_mode):
             found[relative] = f"dir {mode & ~inherited:o}"
         elif stat.S_ISREG(st.st_mode):
-            content = path.read_bytes()
-            if path.name.endswith(".verified.json"):
+            content = read_file(path)
+            if content is not None and path.name.endswith(".verified.json"):
                 content = _verdicts(content.decode()).encode()
-            found[relative] = f"file {mode:o} " + _content(content.replace(prefix, ROOT_TOKEN.encode()))
+            found[relative] = f"file {mode:o} " + ("unreadable" if content is None else _content(content.replace(prefix, ROOT_TOKEN.encode())))
         else:
             found[relative] = f"other {mode:o}"
     return found

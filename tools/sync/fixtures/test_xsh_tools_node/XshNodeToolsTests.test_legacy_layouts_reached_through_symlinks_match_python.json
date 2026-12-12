@@ -1,0 +1,562 @@
+[
+ {
+  "log": [
+   "pnpm --version"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Removed the previous npm install at <root>/home/.local/share/pnpm-npm",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | ",
+   "agent-browser skills get core | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get webmcp-gen | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get modern-web-guidance | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "F\t<root>/home/.local/bin/agent-browser",
+    "F\t<root>/home/.local/share/agent-browser-native/current",
+    "F\t<root>/home/.local/state/dl/agent-browser"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:agent-browser",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ...",
+   "✓ Removed the previous npm install at <root>/home/.local/share/agent-browser",
+   "✓ Installed agent-browser v0.50.0 with verified skills"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/current/bin/agent-browser"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/current": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27"
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": [
+    "dir",
+    448
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin/agent-browser": [
+    "file",
+    493,
+    "9f9dcac51f27bfe49eb34656aad27e61aba665b642d95bb0d20c6f41850d5ba9"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/SKILL.md": [
+    "file",
+    420,
+    "b31686d3d58709633875e528186406d94d7c76b525f9f0c2ad83a98e38fcb233"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/SKILL.md": [
+    "file",
+    420,
+    "35688b8201166b3337b4de36273838baab4caacaf01985f603e67f29cdb0402d"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/SKILL.md": [
+    "file",
+    420,
+    "ce35f8243e217d9fbd1c17bbec27c5e8aee52958be2e3c562c0a4e714a5d95f0"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra/doc.md": [
+    "file",
+    420,
+    "65110ea3b8b62b0c09742c368bf1527f0978b06dff7a1371ef7b4c98e244d91a"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "68684dae0621277bb4a1b792667060b7805c06640dfccfeb824bf6709df958c6"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "pnpm --version",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-ai/dsh@next version | <root>/home/.local/share/nodejs/current/bin",
+   "npm view @deepseek-harness-tui/dsh-tui version | <root>/home/.local/share/nodejs/current/bin",
+   "npm uninstall --global --prefix <root>/home/.local @deepseek-ai/dsh | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/dsh",
+    "D\t<root>/home/.local/share/pnpm-native",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/dsh",
+    "F\t<root>/home/.local/state/dl/dsh-tui",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/dsh": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/dsh": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/dsh-tui": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   },
+   {
+    "detail": "missing dsh",
+    "name": "tool:dsh",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)",
+   "✓ Removed dsh-tui's stale tool-ralph patch row",
+   "· dsh and dsh-tui are current (1.0.0, 2.0.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/dsh": [
+    "link",
+    "../lib/node_modules/@deepseek-ai/dsh/lib/bin.js"
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/lib": [
+    "dir",
+    493
+   ],
+   ".local/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/lib/node_modules/@deepseek-ai": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/bin/dsh": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/bin/dsh-tui": [
+    "file",
+    493,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share/dsh/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui": [
+    "dir",
+    493
+   ],
+   ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml": [
+    "file",
+    420,
+    "a8d32d4b6ba4854739f3cc9b2ed23978350c9c3c81ba38faa2035135d974cbd7"
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/dsh": [
+    "file",
+    420,
+    "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+   ],
+   ".local/state/dl/dsh-tui": [
+    "file",
+    420,
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]
