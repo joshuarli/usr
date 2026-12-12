@@ -188,7 +188,6 @@ def environment(home: Path, backend: str) -> dict[str, str]:
 def alias_map() -> dict[str, str]:
     return {
         ".claude/skills": "../.agents/skills",
-        ".gemini/antigravity-cli/skills": "../../.agents/skills",
         ".codex/AGENTS.md": "../.agents/instructions/AGENTS.md",
         ".claude/CLAUDE.md": "../.agents/instructions/normal.claude.md",
         ".config/opencode/AGENTS.md": "../../.agents/instructions/AGENTS.md",

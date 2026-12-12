@@ -7,6 +7,7 @@ model: flash
 subagent: true
 mainAgent: false
 # policy:end native-agent
+commandExecutionPolicy: off
 tools:
   - view_file
   - grep_search
