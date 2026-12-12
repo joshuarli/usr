@@ -37,14 +37,11 @@ def ids(plan: checks.Plan) -> list[str]:
 
 
 class PlannerTests(unittest.TestCase):
-    def test_doctor_change_selects_doctor_checks_with_reasons(self):
-        plan = checks.plan([Change("dotfiles/doctor")], LINUX, no_shebang)
-        self.assertEqual(
-            ["doctor", "doctor-sh-syntax", "doctor-dash-syntax"],
-            [i for i in ids(plan) if i.startswith("doctor")])
-        doctor = next(p for p in plan.checks if p.check.id == "doctor")
-        self.assertEqual((("dotfiles/doctor", "dotfiles/doctor"),), doctor.reasons)
-        self.assertEqual((), plan.unmapped)
+    def test_doctor_change_selects_the_replay_with_a_reason(self):
+        path = "tools/sync/sync_doctor.xsh"
+        plan = checks.plan([Change(path)], LINUX, no_shebang)
+        doctor = next(p for p in plan.checks if p.check.id == "xsh-doctor")
+        self.assertEqual(((path, "tools/sync/*.xsh"),), doctor.reasons)
 
     def test_instruction_text_selects_every_test_that_pins_it(self):
         pins = {
@@ -125,7 +122,7 @@ class PlannerTests(unittest.TestCase):
         self.assertIn("decide", ids(checks.plan(changes, LINUX, no_shebang)))
 
     def test_unmapped_paths_are_reported(self):
-        plan = checks.plan([Change("LICENSE"), Change("dotfiles/doctor")], LINUX, no_shebang)
+        plan = checks.plan([Change("LICENSE"), Change("tools/sync/sync_doctor.xsh")], LINUX, no_shebang)
         self.assertEqual(("LICENSE",), plan.unmapped)
 
     def test_lint_alone_does_not_cover_a_python_file(self):
@@ -160,9 +157,6 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual("requires darwin", live.skip)
         live = next(p for p in checks.plan(change, DARWIN, no_shebang).checks if p.check.id == "sbx-live")
         self.assertIsNone(live.skip)
-        bare = Host("linux", frozenset(), lambda: None)
-        dash = next(p for p in checks.plan([Change("dotfiles/doctor")], bare, no_shebang).checks if p.check.id == "doctor-dash-syntax")
-        self.assertEqual("requires dash on PATH", dash.skip)
 
     def test_xsh_executor_and_runtime_changes_select_every_xsh_suite(self):
         for path in ("tools/sync/sync_host.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run",
@@ -188,7 +182,7 @@ class PlannerTests(unittest.TestCase):
         present = {path.name for path in (ROOT / "tools/sync").glob("test_xsh_*.py")} - {"test_xsh_lock.py", "test_xsh_tools_journey.py"}
         self.assertLessEqual(present | {"test_json_text.py", "test_links.py", "test_integration.py"}, registered)
 
-    def test_a_replayed_module_follows_its_fixtures_and_not_the_python_oracle(self):
+    def test_a_replayed_module_follows_its_fixtures(self):
         for check_id in sorted(REPLAYED_XSH):
             with self.subTest(check=check_id):
                 check = next(c for c in checks.REGISTRY if c.id == check_id)
@@ -196,10 +190,6 @@ class PlannerTests(unittest.TestCase):
                 recorded = checks.plan([Change(f"tools/sync/fixtures/{module}/Tests.test_a_case.json")], LINUX, no_shebang)
                 self.assertEqual([check_id], [i for i in ids(recorded) if i.startswith("xsh-")])
                 self.assertEqual((), recorded.unmapped)
-        oracle = checks.plan([Change("tools/sync/main.py")], LINUX, no_shebang)
-        self.assertLessEqual((PER_PUSH_XSH | SLOW_XSH) - REPLAYED_XSH, set(ids(oracle)))
-        self.assertFalse(REPLAYED_XSH & set(ids(oracle)))
-        self.assertEqual((), oracle.unmapped)
 
     def test_xsh_checks_are_unrunnable_without_the_runtime_and_slow_ones_never_resolve_it(self):
         asked = []
@@ -239,16 +229,10 @@ class SuiteAndDocsTests(unittest.TestCase):
             "python3 -I tools/sync/claude-worker-test.py",
             "python3 -I tools/sync/pi-worker-test.py",
             'TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail',
-            'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_mail_mcp.py',
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_dag.py",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_main.py",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_pi_extensions.py",
             "python3 -I tools/sync/test_links.py LinkTests",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_uninstall.py",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_kache.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py",
             "sh bootstrap/buildlib-run -- -P -s tools/sync/test_ffmpeg_runtime.py",
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests SyncIntegrationTests",
+            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests",
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_json_text.py',
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_capabilities.py',
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_auth.py',
@@ -269,7 +253,6 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_xsh_acquire.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_links.py XshLinkTests',
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py XshLinksIntegrationTests XshToolsIntegrationTests XshHomeIntegrationTests',
-            "sh dotfiles/doctor-test.sh",
             "node dotfiles/pi-git-guard-test.mjs",
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_yaml.py',
@@ -520,9 +503,9 @@ class RunnerTests(unittest.TestCase):
         self.assertNotEqual(first, checks.fingerprint(self.root))
 
     def test_plan_json_shape(self):
-        out = json.loads(json.dumps(checks.plan_json(checks.plan([Change("dotfiles/doctor"), Change("LICENSE")], LINUX, no_shebang))))
+        out = json.loads(json.dumps(checks.plan_json(checks.plan([Change("tools/sync/sync_doctor.xsh"), Change("LICENSE")], LINUX, no_shebang))))
         self.assertEqual(["LICENSE"], out["unmapped"])
-        doctor = next(c for c in out["checks"] if c["id"] == "doctor")
+        doctor = next(c for c in out["checks"] if c["id"] == "xsh-doctor")
         self.assertEqual({"id", "argv", "cwd", "why", "runnable", "skip_reason"}, set(doctor))
 
 

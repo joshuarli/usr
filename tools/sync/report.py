@@ -1,11 +1,9 @@
-"""Human and JSON rendering of sync task states, for one host or many."""
+"""Render task states for the Alpine provisioner."""
 
 from __future__ import annotations
 
-import json
 import os
-import sys
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Iterable, TextIO
 
 # Plan/doctor states come from probes; apply states from dag.Result.
@@ -54,10 +52,6 @@ def summary(tally: dict[str, int], color: bool) -> str:
     return " · ".join(parts) if parts else "nothing to do"
 
 
-def unhealthy_for(command: str) -> tuple[str, ...]:
-    return DOCTOR_UNHEALTHY if command == "doctor" else UNHEALTHY
-
-
 def healthy(tally: dict[str, int], unhealthy: tuple[str, ...] = UNHEALTHY) -> bool:
     return not any(tally.get(state, 0) for state in unhealthy)
 
@@ -75,22 +69,3 @@ def task_rows(lines: list[TaskLine], show_all: bool, color: bool, indent: str = 
         rows.append(f"{indent}{state}  {line.name:<{width}}  {head}")
         rows.extend(f"{indent}{'':<8}  {'':<{width}}  {part}" for part in details)
     return rows
-
-
-def render(command: str, host: str, lines: list[TaskLine], show_all: bool, stream: TextIO | None = None) -> None:
-    out = sys.stdout if stream is None else stream
-    color = use_color(out)
-    states = APPLY_STATES if command in ("apply", "tools", "links", "bridge") else PLAN_STATES
-    tally = counts(lines, states)
-    print(paint(f"sync {command}", "1", color) + f"  {host}", file=out)
-    for row in task_rows(lines, show_all, color):
-        print(row, file=out)
-    mark = paint("✓", "32", color) if healthy(tally, unhealthy_for(command)) else paint("✗", "31", color)
-    print(f"  {mark} {summary(tally, color)}", file=out)
-
-
-def render_json(command: str, host: str, lines: list[TaskLine], stream: TextIO | None = None) -> None:
-    out = sys.stdout if stream is None else stream
-    states = APPLY_STATES if command in ("apply", "tools", "links", "bridge") else PLAN_STATES
-    print(json.dumps({"schema": 1, "command": command, "host": host,
-                      "tasks": [asdict(line) for line in lines], "counts": counts(lines, states)}), file=out)

@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class SyncTests(unittest.TestCase):
     def test_macos_sync_does_not_apply_dns_configuration(self):
-        planner = (ROOT / "tools/sync/main.py").read_text(encoding="utf-8")
-        self.assertIn('str(ctx.root / "host/macos/setup-macos"), "brew", "packages"', planner)
+        planner = (ROOT / "tools/sync/sync_host.xsh").read_text(encoding="utf-8")
+        self.assertIn('fp"{context.root}/host/macos/setup-macos".display(), "brew", "packages"', planner)
         self.assertNotIn('"brew", "packages", "dns"', planner)
 
     def test_dns_remains_an_explicit_setup_step(self):

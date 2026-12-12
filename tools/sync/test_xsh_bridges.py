@@ -19,7 +19,6 @@ sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
 from xsh_prepared import Unchecked  # noqa: E402
 XSH, XSH_BUILDLIB = xsh_prepared.runtime()
-SCRIPTS = {"opencode": "opencode-worker.py", "mail": "mail_mcp.py", "claude": "claude-worker.py", "pi": "pi-worker.py"}
 SHIM = {"type": "local", "command": ["pi-subagent-bridge", "mcp"], "codemode": False}
 CLAUDE_ENTRY = {"type": "stdio", "command": "agent-mail", "args": ["mcp"]}
 PI_ENTRY = {"command": "agent-mail", "args": ["mcp"], "exposure": "direct"}
@@ -182,9 +181,6 @@ class BridgeTests(unittest.TestCase):
         self.fixture = xsh_prepared.Fixture(self, self.root)
         self.usr = self.root / "usr"
         (self.usr / "tools/sync").mkdir(parents=True)
-        if self.fixture.executor == "python":
-            for name in (*SCRIPTS.values(), "harnesses.py", "pi_offline.py", "pi_release.py"):
-                shutil.copy2(SOURCE / name, self.usr / "tools/sync" / name)
         (self.usr / "tools/pi-subagent-bridge/src").mkdir(parents=True)
         (self.usr / "tools/pi-subagent-bridge/src/server.ts").write_text("export {}\n")
         self.switches = json.loads((SOURCE.parents[1] / "harnesses.json").read_text())
@@ -209,12 +205,8 @@ class BridgeTests(unittest.TestCase):
 
     def execute(self, home: Path, helper: str, action: list[str], extra: Mapping[str, str], usr: Path) -> Outcome:
         env = self.environment(home, extra)
-        if self.fixture.executor == "python":
-            command = [sys.executable, "-I", str(usr / "tools/sync" / SCRIPTS[helper]), *action]
-            run_env = env
-        else:
-            command = [XSH, str(SOURCE / "test_bridges_driver.xsh"), "--", helper, *action]
-            run_env = dict(env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}", BRIDGE_ROOT=str(usr))
+        command = [XSH, str(SOURCE / "test_bridges_driver.xsh"), "--", helper, *action]
+        run_env = dict(env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}", BRIDGE_ROOT=str(usr))
         done = subprocess.run(command, env=run_env, cwd=usr, text=True, capture_output=True, timeout=120, check=False)
         return done.returncode, normalized(done.stdout, str(home), str(usr)), normalized(done.stderr, str(home), str(usr))
 
@@ -1359,7 +1351,7 @@ class BridgeTests(unittest.TestCase):
                 outcomes = self.worker(lambda home, helper=helper: home.put(WORKERS[helper][0], "{"), (helper, "frob"))
                 self.assertNotIn("usage", outcomes[0][2])
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self) -> None:
         source = xsh_prepared.FIXTURES / self.fixture.module / "BridgeTests.test_opencode_absent_configuration_is_a_noop.json"
         recorded = source.read_text()

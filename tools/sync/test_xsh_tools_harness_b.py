@@ -23,11 +23,6 @@ import test_xsh_tools_release as release  # noqa: E402
 import xsh_prepared  # noqa: E402
 
 MIRROR = "https://mirror.17166969.xyz/current"
-MAC_SHIM = '''
-_MAC = os.environ.get("SYNC_TEST_MAC_VERSION")
-if _MAC is not None:
-    platform.mac_ver = lambda *args, **kwargs: (_MAC, ("", "", ""), "arm64")
-'''
 STAGES = re.compile(r"(\.(?:agent-desktop-activate|ghostty-custom-previous|ghostty-custom|agent-desktop))\.[A-Za-z0-9_]{4,}|\.settings\.json\.\d+")
 FILE_NAMES = {"antigravity-install": "ANTIGRAVITY_SCRIPT", "muse-install": "MUSE_SCRIPT"}
 DESKTOP = "https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"
@@ -67,7 +62,7 @@ def tar_gz(members: dict[str, bytes], *, mode: int = 0o644) -> bytes:
 
 class XshAppToolsTests(release.XshReleaseToolsTests):
     """`sync tools` for the application tools over served mirrors and releases, checked against the fixtures in
-    `tools/sync/fixtures/test_xsh_tools_harness_b` (recorded with `sh tools/sync/fixtures/record test_xsh_tools_harness_b`)."""
+    `tools/sync/fixtures/test_xsh_tools_harness_b`."""
 
     maxDiff = None
 
@@ -75,8 +70,6 @@ class XshAppToolsTests(release.XshReleaseToolsTests):
     def setUp(self) -> None:
         super().setUp()
         shutil.copy2(SOURCE / "fx-settings.json", self.root / "tools/sync")
-        shim = self.root / "shim/sitecustomize.py"
-        shim.write_text(shim.read_text() + MAC_SHIM)
         self.flags = self.root / "flags"
         self.flags.mkdir()
         self.fx_tag = "v1"
@@ -90,9 +83,6 @@ class XshAppToolsTests(release.XshReleaseToolsTests):
 
     def pin(self, artifact: str, pinned: str):
         """Point the executor's copy of the sources at a mirror digest."""
-        if self.fixture.executor == "python":
-            installer = self.root / "tools/sync/installer.py"
-            installer.write_text(re.sub(rf'("{artifact}": ")[0-9a-f]{{64}}(")', rf"\g<1>{pinned}\g<2>", installer.read_text()))
         module = self.root / "tools/sync/sync_app_tools.xsh"
         module.write_text(re.sub(rf'(const {FILE_NAMES[artifact]} = ")[0-9a-f]{{64}}(")', rf"\g<1>{pinned}\g<2>", module.read_text()))
 
@@ -161,7 +151,7 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
 
     def compare(self, tools: list[str], steps) -> list[dict[str, Any]]:
         """Run the steps on a fresh home and check each observation against the recorded one."""
-        observed = self.trace(self.fixture.executor, tools, steps)
+        observed = self.trace("xsh", tools, steps)
         for observation in observed:
             self.fixture.check(observation)
         return observed
@@ -219,7 +209,7 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
         result = self.missing_bash()
         self.expect_failure(result[0], "FileNotFoundError: [Errno 2] No such file or directory: 'bash'")
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         name = "XshAppToolsTests.test_a_missing_bash_fails_like_python.json"
         recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
@@ -380,8 +370,8 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
             merged[key] = {**existing, **value} if isinstance(value, dict) and isinstance(existing, dict) else value
         return json.dumps(merged, indent=2) + "\n"
 
-    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / "test_xsh_tools_harness_b" / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's fx install: run sh tools/sync/fixtures/record test_xsh_tools_harness_b on Linux, where a set-group-ID home passes the bit down")
+    @unittest.skipIf(not (xsh_prepared.FIXTURES / "test_xsh_tools_harness_b" / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's fx install")
     def test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python(self):
         """Alpine's adduser creates homes 2755, and Python's mkdir(mode=0o700) keeps the bit Linux gives ~/.fx."""
         self.use("linux")
@@ -397,7 +387,7 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
             home.chmod(0o2755)
             self.fx_release()
 
-        self.trace(self.fixture.executor, ["fx"], [(setgid_home, 0)])
+        self.trace("xsh", ["fx"], [(setgid_home, 0)])
         folder = oct(stat.S_IMODE((home / ".fx").stat().st_mode))
         self.fixture.check(folder)
         self.assertEqual(folder, oct(0o2700))
@@ -433,7 +423,7 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
                     self.assertIn(f"! Warning: {self.settings()} is not valid JSON; fx settings left unchanged", result[0]["stderr"])
         for name, text in {"list": "[1]", "null": "null", "number": "7"}.items():
             with self.subTest(case=name):
-                result = self.trace(self.fixture.executor, ["fx"], [(with_settings(text), 1)])[0]
+                result = self.trace("xsh", ["fx"], [(with_settings(text), 1)])[0]
                 self.fixture.check({**result, "report": None})
                 self.assertEqual(self.states(result), ["failed"])
                 self.assertEqual(self.settings().read_text(), text)
@@ -709,7 +699,7 @@ fi
         self.reset_home()
         self.fixtures.clear()
         self.publish()
-        result = self.sync_with(self.fixture.executor, "tools", "ghostty", status=1)
+        result = self.sync_with("xsh", "tools", "ghostty", status=1)
         stdout = result.stdout.replace(f"sync tools  {HOST}\n", "sync tools  <host>\n", 1)
         self.fixture.check({"stdout": stdout, "stderr": [self.normalize(line) for line in result.stderr.splitlines() if not line.startswith(("sh: ", "bash: "))]})
         self.assertIn("Skipping ghostty-custom: no prerelease found", result.stderr)
@@ -966,11 +956,10 @@ fi
         self.assertEqual(data.exists(), False)
 
     def test_the_pinned_mirror_digests_match_python(self):
-        recording = self.fixture.executor == "python"
-        source = (SOURCE / ("installer.py" if recording else "sync_app_tools.xsh")).read_text()
+        source = (SOURCE / "sync_app_tools.xsh").read_text()
         pinned = {}
         for artifact, constant in FILE_NAMES.items():
-            assignment = f'"{artifact}": ' if recording else f"const {constant} = "
+            assignment = f"const {constant} = "
             found = re.search(assignment + r'"([0-9a-f]{64})"', source)
             assert found is not None, artifact
             pinned[artifact] = found[1]

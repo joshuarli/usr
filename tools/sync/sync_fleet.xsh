@@ -1,4 +1,4 @@
-##! Run `sync hosts` and map `--all` as fleet.py and main.py do: visit every policy host in parallel and print the fleet report.
+##! Run `sync hosts` and map `--all`: visit every policy host in parallel and print the fleet report.
 
 use sync_inventory
 use sync_json_text

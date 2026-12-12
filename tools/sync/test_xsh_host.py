@@ -16,27 +16,6 @@ XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 TAG = "release-" + "a" * 40
 SKIPPED = ("usr/.work", "home/.local/state/sync/dl-owned.lock")
 
-PYTHON_RUNNER = """
-import sys
-from pathlib import Path
-sys.path.insert(0, sys.argv[1])
-import os
-import main
-root, ownership, platform, task, action = Path(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
-env = dict(os.environ, DL_OWNED_FILE=ownership)
-ctx = main.Context(root, Path(env["HOME"]), platform, "desktop", env)
-calls = {"kache": (main.kache_status, main.kache_apply), "alpine": (main.alpine_status, main.alpine_apply),
-         "mac": (main.mac_packages_status, main.mac_packages_apply)}[task]
-try:
-    if action == "status":
-        probe = calls[0](ctx)
-        print(f"{str(probe.current).lower()} {probe.detail}")
-    else:
-        calls[1](ctx)
-        print("ok")
-except Exception as exc:
-    print(f"error: {type(exc).__name__}: {exc}")
-"""
 
 SETUP_KACHE = """#!/bin/sh
 set -eu
@@ -101,8 +80,7 @@ class HostTaskTests(unittest.TestCase):
 
     def env(self) -> dict[str, str]:
         extra = {key: type(value)(value.replace("<HOME>", str(self.lane / "home")).replace("<LANE>", str(self.lane))) for key, value in self.extra.items()}
-        return xsh_prepared.environment(self.lane, {"SYNC_HOST_ROOT": str(self.lane / "host"), **extra}, PATH=f"{self.lane / 'bin'}:/usr/bin:/bin",
-                                        PYTHONPATH=xsh_prepared.python_path())
+        return xsh_prepared.environment(self.lane, {"SYNC_HOST_ROOT": str(self.lane / "host"), **extra}, PATH=f"{self.lane / 'bin'}:/usr/bin:/bin")
 
     def step(self, task: str, action: str, platform: str = "linux") -> str:
         stdout, stderr = self.run_task(task, action, platform)
@@ -113,11 +91,8 @@ class HostTaskTests(unittest.TestCase):
         ownership = str(self.lane / "home/.local/state/sync/dl-owned")
         root = str(self.lane / "usr")
         env = self.env()
-        if self.fixture.executor == "python":
-            argv = [sys.executable, "-s", "-c", PYTHON_RUNNER, str(SOURCE), root, ownership, platform, task, action]
-        else:
-            env["XSH_MODULE_PATH"] = f"{XSH_BUILDLIB}:{SOURCE}"
-            argv = [XSH, str(SOURCE / "test_host_driver.xsh"), "--", root, ownership, platform, task, action]
+        env["XSH_MODULE_PATH"] = f"{XSH_BUILDLIB}:{SOURCE}"
+        argv = [XSH, str(SOURCE / "test_host_driver.xsh"), "--", root, ownership, platform, task, action]
         result = subprocess.run(argv, env=env, cwd=self.lane, capture_output=True, encoding="utf-8", timeout=60, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.replace(str(self.lane), "<LANE>"), result.stderr.replace(str(self.lane), "<LANE>")
@@ -277,7 +252,7 @@ class HostTaskTests(unittest.TestCase):
         self.fixture.check(failure)
         self.assertEqual(failure, "error: SYNC_HOST_ROOT must be an absolute path")
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self) -> None:
         source = xsh_prepared.FIXTURES / self.fixture.module / "HostTaskTests.test_kache_installs_records_and_reports_current.json"
         recorded = json.loads(source.read_text())[1]

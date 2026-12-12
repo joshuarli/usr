@@ -954,21 +954,15 @@ class XshLinkTests(LinkTests):
         return data
 
     def discover(self, root: Path, target: Path, platform: str):
-        if self.fixture.executor == "python":
-            return super().discover(root, target, platform)
         found = self.driver("discover", root, target, platform)
         return XshDiscovery(root, target, platform,
                             tuple(SimpleNamespace(source=Path(item["source"])) for item in found["desired"]))
 
     def plan_links(self, found, owned: Path):
-        if self.fixture.executor == "python":
-            return super().plan_links(found, owned)
         data = self.driver("plan", found.root, found.target, found.platform, owned)
         return XshPlan(data["plan"], tuple(data["lines"]), data["converged"])
 
     def apply(self, plan, owned: Path):
-        if self.fixture.executor == "python":
-            return super().apply(plan, owned)
         with tempfile.TemporaryDirectory(prefix="xsh-plan-", dir=self.root) as scratch:
             wire = Path(scratch) / "plan.json"
             wire.write_text(json.dumps(plan.raw))
@@ -981,13 +975,9 @@ class XshLinkTests(LinkTests):
         return durability
 
     def ordering(self, state_device: int, link_device: int) -> str:
-        if self.fixture.executor == "python":
-            return super().ordering(state_device, link_device)
         return self.durability("ordering", state_device, link_device)
 
     def ordering_for(self, state: Path, link: Path) -> str:
-        if self.fixture.executor == "python":
-            return super().ordering_for(state, link)
         return self.durability("ordering_for", state, link)
 
     def claims(self) -> list[str]:
@@ -1048,25 +1038,6 @@ class XshLinkTests(LinkTests):
         self.sync()
         self.assertTrue(destination.is_symlink())
         self.assertNotIn(str(destination), self.proofs())
-
-    def interrupt_python_apply(self, failure: str) -> None:
-        plan = self.plan()
-        error = OSError("interrupted apply")
-        if failure == "publish":
-            interruption = patch.object(os, "link", side_effect=error)
-        elif failure == "finish":
-            unlink = Path.unlink
-
-            def interrupt_journal(path, *args, **kwargs):
-                if path.parent.name == "owned.pending-links" and path.suffix == ".json":
-                    raise error
-                return unlink(path, *args, **kwargs)
-
-            interruption = patch.object(Path, "unlink", interrupt_journal)
-        else:
-            interruption = patch.object(Ownership, failure, side_effect=error)
-        with interruption, self.assertRaisesRegex(OSError, "interrupted apply"):
-            self.apply(plan, self.owned)
 
     def journal_seed(self, journal: Path) -> dict[str, object]:
         self.assertEqual(stat.S_IMODE(journal.stat().st_mode), 0o600)
@@ -1136,17 +1107,13 @@ class XshLinkTests(LinkTests):
 
         self.source(".tracked")
         journal_dir = self.owned.with_suffix(".pending-links")
-        if self.fixture.executor == "python":
-            self.interrupt_python_apply(failure)
-            journal, = journal_dir.glob("*.json")
-        else:
-            recorded = self.fixture.recorded
-            if recorded is None:
-                self.fail(f"missing journal fixture {self.fixture.path}")
-            seed = recorded[0]
-            if not isinstance(seed, dict):
-                self.fail(f"invalid journal seed in {self.fixture.path}")
-            journal = self.restore_journal_seed(cast(dict[str, Any], seed), journal_dir)
+        recorded = self.fixture.recorded
+        if recorded is None:
+            self.fail(f"missing journal fixture {self.fixture.path}")
+        seed = recorded[0]
+        if not isinstance(seed, dict):
+            self.fail(f"invalid journal seed in {self.fixture.path}")
+        journal = self.restore_journal_seed(cast(dict[str, Any], seed), journal_dir)
         self.fixture.check(self.journal_seed(journal))
         return self.home / ".tracked", journal
 
@@ -1218,7 +1185,7 @@ class XshLinkTests(LinkTests):
             self.skipTest("requires Linux set-group-ID inheritance to record this case")
         super().test_72_link_parents_keep_the_set_group_id_bit_their_home_passes_down()
 
-    @unittest.skipIf(xsh_prepared.recording(), "negative control requires a recorded journal fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "negative control requires a recorded journal fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = self.fixture.path.with_name("XshLinkTests.test_44_persistence_failure_after_symlink_is_recovered.json")
         seed, recovered = json.loads(source.read_text())
@@ -1230,7 +1197,6 @@ class XshLinkTests(LinkTests):
         with self.assertRaisesRegex(self.failureException, "observation 2"):
             self.test_44_persistence_failure_after_symlink_is_recovered()
 
-    @unittest.skipIf(xsh_prepared.recording(), "the XSH private-directory assertions do not use a fixture")
     def test_74_private_directories_refuse_a_symlink_or_a_file(self):
         """The journal folder and tool stages are narrowed after mkdir; a symlink swapped in there is refused, not followed."""
         made = self.home / "made"

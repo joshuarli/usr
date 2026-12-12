@@ -709,12 +709,12 @@ exit 2
         refused = self.compare(["bctl"], [(lambda: self.fake_gh([f"release-{SHA}"]), 1)])
         self.assertIn("no bctl release for linux/aarch64", self.details(refused[0])[0])
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = xsh_prepared.FIXTURES / self.fixture.module / "XshArchiveToolsTests.test_bctl_unsupported_hosts_are_refused_like_python.json"
         recorded = json.loads(source.read_text())
         self.host("Linux", "aarch64")
-        observation = self.recorded(self.trace(self.fixture.executor, ["bctl"], [(lambda: self.fake_gh([f"release-{SHA}"]), 1)])[0])
+        observation = self.recorded(self.trace("xsh", ["bctl"], [(lambda: self.fake_gh([f"release-{SHA}"]), 1)])[0])
         directory = self.root / "corrupted"
         directory.mkdir()
         replay = directory / self.fixture.path.name
@@ -1292,7 +1292,7 @@ esac
 
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every directory ssh, bctl, ffmpeg and player install keeps the inherited bit, so modes and fingerprints match."""
-        if not xsh_prepared.recording() and self.fixture.recorded is None:
+        if self.fixture.recorded is None:
             self.skipTest("needs a Linux recording of the Python executor with set-group-ID inheritance")
         self.player_host("linux")
         try:

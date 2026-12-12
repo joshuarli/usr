@@ -3,12 +3,9 @@
 ##
 ## Qualify the XSH sync executor on this host: identity, a Python-free exec
 ## chain, cold HTTPS installs, warm offline runs, corrupted tool payloads and
-## runtime pins, SIGKILL during install, concurrent runs, and rollback through
-## the Python executor in both directions. Every phase prints one PASS, LIMIT
-## or FAIL line with its evidence. LIMIT is a failure the Python executor shows
-## identically in the same run, under a named ticket; any other failure, and
-## any divergence between the executors, is FAIL. The exit status is the number
-## of FAIL phases (capped at 99), or 100 when the journey cannot start.
+## runtime pins, SIGKILL during install and concurrent runs. Every phase prints
+## PASS or FAIL. The exit status counts failed phases (capped at 99), or is
+## 100 when the journey cannot start.
 ##
 ## SCRATCH is an absolute directory that must be empty or absent; every home,
 ## cache and log lives under it, and the invoking user's home is never read or
@@ -41,7 +38,7 @@ if [ -e "$1" ] && [ -n "$(ls -A "$1")" ]; then fail_start "SCRATCH is not empty:
 mkdir -p "$1" || fail_start "cannot create $1"
 S=$(CDPATH='' cd -- "$1" && pwd -P)
 case $S in *[!A-Za-z0-9/._-]*) fail_start "SCRATCH may hold only letters, digits and / . _ -: $S" ;; esac
-mkdir -p "$S/tmp" "$S/log" "$S/homes" "$S/xsh-prepared" "$S/runtime-cache" "$S/py-bootstrap" "$S/bin"
+mkdir -p "$S/tmp" "$S/log" "$S/homes" "$S/xsh-prepared" "$S/runtime-cache" "$S/bin"
 
 system=$(uname -s)
 machine=$(uname -m)
@@ -90,7 +87,6 @@ stable() { awk -F '|' 'BEGIN { OFS = "|" } $2 ~ /^[Dd]irectory$/ { $5 = "-" } { 
 failures=0
 cold=''
 problems=''
-limit=''
 note() { problems="$problems${problems:+; }$*"; }
 unresolved_runs() {
   find "$S/log" -type f -newer "$S/tmp/phase-start" \( -name '*.out' -o -name '*.err' \) -exec grep -lE \
@@ -100,74 +96,56 @@ unresolved_runs() {
 verdict() {
   if [ -z "$problems" ]; then
     printf 'PASS %s: %s\n' "$1" "$2"
-  elif [ -n "$limit" ]; then
-    printf 'LIMIT %s: %s | %s | %s\n' "$1" "$problems" "$limit" "$2"
   else
     vd_infra=$(unresolved_runs)
     printf 'FAIL %s: %s | %s%s\n' "$1" "$problems" "${vd_infra:+infrastructure: name resolution failed in $vd_infra| }" "$2"
     failures=$((failures + 1))
   fi
   problems=''
-  limit=''
-  touch "$S/tmp/phase-start"
+    touch "$S/tmp/phase-start"
 }
 info() { printf '     %s\n' "$*"; }
 
 if [ "$system" = Darwin ]; then
-cat > "$S/python-online.sb" <<EOF
+cat > "$S/xsh-online.sb" <<EOF
 (version 1)
 (allow default)
-(deny process-exec (literal "/bin/launchctl") (regex #"/(ssh|tailscale)\$"))
+(deny process-exec (regex #"/[^/]*python[^/]*$") (literal "/bin/launchctl") (regex #"/(ssh|tailscale)\$"))
 (deny file-write* (require-all (require-not (subpath "$S")) (require-not (subpath "/dev")) (require-not (subpath "/private/var/folders"))))
 EOF
-{ cat "$S/python-online.sb"; printf '%s\n' '(deny process-exec (regex #"/[^/]*python[^/]*$"))'; } > "$S/xsh-online.sb"
-{ cat "$S/python-online.sb"; printf '%s\n' '(deny network*)'; } > "$S/python-offline.sb"
 { cat "$S/xsh-online.sb"; printf '%s\n' '(deny network*)'; } > "$S/xsh-offline.sb"
 fi
 
 isolate() {
-  executor=$1 network=$2
-  shift 2
+  network=$1
+  shift
   if [ "$system" = Darwin ]; then
-    exec sandbox-exec -f "$S/$executor-$network.sb" "$@"
+    exec sandbox-exec -f "$S/xsh-$network.sb" "$@"
   elif [ "$network" = offline ]; then
     exec $tracer unshare --map-current-user --net "$@"
   fi
   exec $tracer "$@"
 }
 
-cat > "$S/python-sync" <<'EOF'
-root=$1
-shift
-cd "$root" || exit 1
-exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/main.py" "$@"
-EOF
 trace_prefix=''
-invoke() {
-  inv_executor=$1 inv_network=$2 inv_home=$3 inv_label=$4
-  shift 4
-  if [ "$inv_executor" = xsh ]; then
-    set -- PATH="${trace_prefix:+$trace_prefix:}$run_path" sh "$inv_home/usr/sync" "$@"
-    if [ "$runtime" = fd ]; then
-      set -- SYNC_FD_XSH="$SYNC_FD_XSH" SYNC_FD_XSH_ENTRY="$SYNC_FD_XSH_ENTRY" "$@"
-    else
-      set -- SYNC_XSH_LOCK="$SYNC_XSH_LOCK" SYNC_XSH_BUILDLIB="$SYNC_XSH_BUILDLIB" SYNC_XSH_CACHE="$S/runtime-cache" "$@"
-      [ -z "${SYNC_XSH_ASSET:-}" ] || set -- SYNC_XSH_ASSET="$SYNC_XSH_ASSET" "$@"
-    fi
-    set -- BUILDLIB_CACHE="$S/no-python-cache" "$@"
+xsync() {
+  inv_network=$1 inv_home=$2 inv_label=$3
+  shift 3
+  set -- PATH="${trace_prefix:+$trace_prefix:}$run_path" sh "$inv_home/usr/sync" "$@"
+  if [ "$runtime" = fd ]; then
+    set -- SYNC_FD_XSH="$SYNC_FD_XSH" SYNC_FD_XSH_ENTRY="$SYNC_FD_XSH_ENTRY" "$@"
   else
-    set -- PATH="${trace_prefix:+$trace_prefix:}$run_path" sh "$S/python-sync" "$inv_home/usr" "$@"
-    set -- BUILDLIB_CACHE="$S/py-bootstrap" "$@"
+    set -- SYNC_XSH_LOCK="$SYNC_XSH_LOCK" SYNC_XSH_BUILDLIB="$SYNC_XSH_BUILDLIB" SYNC_XSH_CACHE="$S/runtime-cache" "$@"
+    [ -z "${SYNC_XSH_ASSET:-}" ] || set -- SYNC_XSH_ASSET="$SYNC_XSH_ASSET" "$@"
   fi
+  set -- BUILDLIB_CACHE="$S/no-python-cache" "$@"
   set -- env -i HOME="$inv_home" TMPDIR="$S/tmp" LANG=C.UTF-8 DL_PROFILE="$profile" XSH_PREPARED_CACHE="$S/xsh-prepared" "$@"
-  (cd "$inv_home" && isolate "$inv_executor" "$inv_network" "$@") > "$S/log/$inv_label.out" 2> "$S/log/$inv_label.err"
+  (cd "$inv_home" && isolate "$inv_network" "$@") > "$S/log/$inv_label.out" 2> "$S/log/$inv_label.err"
   inv_rc=$?
   printf '%s\n' "$inv_rc" > "$S/log/$inv_label.rc"
   return "$inv_rc"
 }
 
-xsync() { invoke xsh "$@"; }
-psync() { invoke python "$@"; }
 rc_of() { cat "$S/log/$1.rc"; }
 json_of() { tail -n 1 "$S/log/$1.out"; }
 tasks_of() {
@@ -261,17 +239,6 @@ staging_in() {
   [ -d "$1/.local" ] || return 0
   find_staging "$1" > "$S/tmp/staging" || printf 'unlistable %s\n' "$1/.local"
   head -n 5 "$S/tmp/staging"
-}
-
-staging_kinds() {
-  awk -v home="$1/" 'NF { if (index($0, home) == 1) $0 = "~/" substr($0, length(home) + 1)
-    n = split($0, part, "/"); out = ""
-    for (i = 1; i <= n; i++) {
-      if (part[i] ~ /^\.tmp|\.tmp$|\.part$|^\.xsh-run\./ || (part[i] ~ /^tmp/ && i > 3 && part[i - 2] == "cache" && part[i - 3] == "buildlib")) { out = out "/STAGING"; break }
-      out = out (i > 1 ? "/" : "") (i > 2 && part[i - 1] == "cache" && part[i - 2] == "buildlib" ? "TOOL" : part[i])
-    }
-    print out }' "$2" > "$S/tmp/kinds" || return 1
-  LC_ALL=C sort -u "$S/tmp/kinds"
 }
 
 without_staging() {
@@ -386,9 +353,9 @@ phase_exec_chain() {
 
 phase_cold() {
   online_probe=fail offline_probe=fail
-  (isolate python offline true) || note 'the offline isolation wrapper does not start'
-  (isolate python online curl -sS -o /dev/null --max-time 20 https://github.com) 2>/dev/null && online_probe=ok
-  (isolate python offline curl -sS -o /dev/null --max-time 20 https://github.com) 2>/dev/null || offline_probe=denied
+  (isolate offline true) || note 'the offline isolation wrapper does not start'
+  (isolate online curl -sS -o /dev/null --max-time 20 https://github.com) 2>/dev/null && online_probe=ok
+  (isolate offline curl -sS -o /dev/null --max-time 20 https://github.com) 2>/dev/null || offline_probe=denied
   [ "$online_probe" = ok ] || note 'the network is unreachable'
   [ "$offline_probe" = denied ] || note 'network isolation did not deny HTTPS'
   cold=$(new_home cold) || { note 'cannot create the home'; verdict '3 cold HTTPS' ''; return; }
@@ -487,7 +454,7 @@ corruption_case() {
     launcher=$cc_home/.local/bin/${name:-$tool}
     payload=$(resolved "$launcher")
     good=$(sha256 "$payload")
-    [ -n "$good" ] || { note "$cc_prefix: cannot hash $payload"; unticketed=yes; }
+    [ -n "$good" ] || { note "$cc_prefix: cannot hash $payload"; }
     for mode in flip truncate; do
       label=$cc_prefix-$tool-$mode
       corrupt "$payload" "$mode"
@@ -508,27 +475,16 @@ corruption_case() {
 
 phase_corruption() {
   home=$(new_home corrupt) || { note 'cannot create the home'; verdict '5a corrupted payloads' ''; return; }
-  unticketed=''
-  xsync online "$home" corrupt-install tools $tools --json || { note "install exited $(rc_of corrupt-install)"; unticketed=yes; }
+  xsync online "$home" corrupt-install tools $tools --json || { note "install exited $(rc_of corrupt-install)"; }
   corruption_case xsync "$home" corrupt
   while read -r case_name current exit0 left repair repaired runs; do
     [ "$current" = offline-current=no ] || note "$case_name: offline run reported corrupt bytes current"
     [ "$exit0" = offline-exit0=no ] || note "$case_name: offline run exited 0"
     [ "$left" = corrupt-after-offline=no ] || note "$case_name: launcher still resolves to corrupt bytes after the offline run"
-    [ "$repair" = repair-exit=0 ] || { note "$case_name: online repair exited ${repair#repair-exit=}"; unticketed=yes; }
+    [ "$repair" = repair-exit=0 ] || { note "$case_name: online repair exited ${repair#repair-exit=}"; }
     [ "$repaired" = repaired=yes ] || note "$case_name: online run did not restore the verified bytes"
-    [ "$runs" = runs=yes ] || { note "$case_name: repaired launcher does not run"; [ "$repaired" = repaired=no ] || unticketed=yes; }
+    [ "$runs" = runs=yes ] || { note "$case_name: repaired launcher does not run"; }
   done < "$S/log/corrupt.signature"
-  if [ -n "$problems" ] && [ -z "$unticketed" ] && pyhome=$(new_home corrupt-python); then
-    psync online "$pyhome" corrupt-python-install tools $tools --json
-    corruption_case psync "$pyhome" corrupt-python
-    if [ "$(rc_of corrupt-install)" = 0 ] && [ "$(rc_of corrupt-python-install)" = 0 ] &&
-       cmp -s "$S/log/corrupt.signature" "$S/log/corrupt-python.signature"; then
-      limit='the Python executor shows the same outcome for every case; USR-175, BLIB-12'
-    else
-      note "the Python executor differs: $(changes "$S/log/corrupt.signature" "$S/log/corrupt-python.signature")"
-    fi
-  fi
   verdict '5a corrupted payloads' "$(tr '\n' ';' < "$S/log/corrupt.signature")"
   phase_runtime_pins
 }
@@ -540,7 +496,7 @@ pin_run() {
   set -- env -i HOME="$pins_home" TMPDIR="$S/tmp" LANG=C.UTF-8 PATH="$run_path" DL_PROFILE="$profile" \
     XSH_PREPARED_CACHE="$S/xsh-prepared" BUILDLIB_CACHE="$S/no-python-cache" \
     SYNC_XSH_LOCK="$S/local.lock" SYNC_XSH_BUILDLIB="$buildlib_dir" SYNC_XSH_CACHE="$pin_cache" "$@"
-  (cd "$pins_home" && isolate xsh offline "$@") > "$S/log/$pin_label.out" 2> "$S/log/$pin_label.err"
+  (cd "$pins_home" && isolate offline "$@") > "$S/log/$pin_label.out" 2> "$S/log/$pin_label.err"
   printf '%s\n' "$?" > "$S/log/$pin_label.rc"
 }
 
@@ -734,23 +690,8 @@ phase_interrupt() {
   clean_report interrupt-rerun || note "rerun report: $(tasks_of interrupt-rerun)"
   cmp -s "$S/log/cold.unstaged" "$S/log/interrupt.unstaged" || note "home differs from the uninterrupted install outside staging: $(changes "$S/log/cold.unstaged" "$S/log/interrupt.unstaged")"
   if [ -n "$ic_leaked" ]; then
-    leak_only=$([ -z "$problems" ] && printf yes)
-    staging_kinds "$ic_home" "$S/log/interrupt.staging" > "$S/log/interrupt.kinds" && [ -s "$S/log/interrupt.kinds" ] ||
-      { note 'cannot classify the leaked staging'; leak_only=''; }
     note "staging leaked after the rerun: $(printf '%s' "$ic_leaked" | sed "s|$ic_home|~|g" | tr '\n' ' ')"
-    if [ "$leak_only" = yes ]; then
-      if ! interrupt_case psync interrupt-python; then
-        note 'the Python executor could not be killed while staging existed, so the differential is missing'
-      elif staging_kinds "$ic_home" "$S/log/interrupt-python.staging" > "$S/log/interrupt-python.kinds" &&
-           [ -s "$S/log/interrupt-python.kinds" ] &&
-           [ -z "$(LC_ALL=C comm -23 "$S/log/interrupt.kinds" "$S/log/interrupt-python.kinds")" ] &&
-           [ "$(rc_of interrupt-python-rerun)" = 0 ] && clean_report interrupt-python-rerun &&
-           cmp -s "$S/log/cold.unstaged" "$S/log/interrupt-python.unstaged"; then
-        limit="the Python executor, killed the same way, leaks staging of every kind XSH leaked ($(tr '\n' ' ' < "$S/log/interrupt-python.kinds")) and converges otherwise; USR-176, BLIB-13"
-      else
-        note "the Python executor differs: XSH leaked [$(tr '\n' ' ' < "$S/log/interrupt.kinds")], Python leaked [$(printf '%s' "$ic_leaked" | sed "s|$ic_home|~|g" | tr '\n' ' ')], rerun exit $(rc_of interrupt-python-rerun), outside staging: $(changes "$S/log/cold.unstaged" "$S/log/interrupt-python.unstaged")"
-      fi
-    fi
+
   fi
   verdict '6 interruption' "SIGKILL of the run and its descendants while staging existed ($(printf '%s' "$xsh_leftover" | sed "s|$S|SCRATCH|g" | tr '\n' ' ')); rerun exit $(rc_of interrupt-rerun): $(tasks_of interrupt-rerun)"
 }
@@ -805,46 +746,6 @@ phase_concurrency() {
   verdict '7 concurrency' "both runs of each pair exit 0 with clean reports;${concurrency_evidence} each home equals a serial install in one of the two lease orders:${matched}"
 }
 
-normalize() { sed -e "s|$2|~|g" -e 's/ in [0-9.]*m\{0,1\}s$//' "$1" | LC_ALL=C sort; }
-
-compare_reports() {
-  for cr_step in plan doctor; do
-    [ "$(rc_of "$1-$cr_step")" = "$(rc_of "$2-$cr_step")" ] || note "$cr_step exit differs: $1 $(rc_of "$1-$cr_step"), $2 $(rc_of "$2-$cr_step")"
-    normalize "$S/log/$1-$cr_step.out" "$3" > "$S/log/$1-$cr_step.norm"
-    normalize "$S/log/$2-$cr_step.out" "$3" > "$S/log/$2-$cr_step.norm"
-    cmp -s "$S/log/$1-$cr_step.norm" "$S/log/$2-$cr_step.norm" || note "$cr_step differs between $1 and $2: $(changes "$S/log/$1-$cr_step.norm" "$S/log/$2-$cr_step.norm")"
-  done
-}
-
-converged() {
-  cv_run=$1 cv_network=$2 cv_home=$3 cv_label=$4
-  stamp "$cv_home" > "$S/log/$cv_label.before"
-  "$cv_run" "$cv_network" "$cv_home" "$cv_label-links" links --json || note "$cv_label links exited $(rc_of "$cv_label-links")"
-  "$cv_run" "$cv_network" "$cv_home" "$cv_label-tools" tools $tools --json || note "$cv_label tools exited $(rc_of "$cv_label-tools")"
-  for cv_step in links tools; do clean_report "$cv_label-$cv_step" || note "$cv_label $cv_step report: $(tasks_of "$cv_label-$cv_step")"; done
-  stamp "$cv_home" > "$S/log/$cv_label.after"
-  cmp -s "$S/log/$cv_label.before" "$S/log/$cv_label.after" || note "$cv_label changed the home: $(changes "$S/log/$cv_label.before" "$S/log/$cv_label.after")"
-  rollback_evidence="$rollback_evidence $cv_label: links [$(tasks_of "$cv_label-links")] tools [$(tasks_of "$cv_label-tools")] unchanged;"
-}
-
-phase_rollback() {
-  rollback_evidence=''
-  [ -n "$cold" ] || { note 'phase 3 created no home'; verdict '8 rollback' ''; return; }
-  converged psync online "$cold" python-on-xsh
-  for step in plan doctor; do psync online "$cold" "python-$step" "$step"; xsync online "$cold" "xsh-$step" "$step"; done
-  compare_reports python xsh "$cold"
-  converged xsync offline "$cold" xsh-after-python
-  pyhome=$(new_home python) || { note 'cannot create the home'; verdict '8 rollback' ''; return; }
-  psync online "$pyhome" python-cold-links links --json || note "python links exited $(rc_of python-cold-links)"
-  psync online "$pyhome" python-cold-tools tools $tools --json || note "python tools exited $(rc_of python-cold-tools)"
-  shape "$pyhome" > "$S/log/python.shape"
-  cmp -s "$S/log/cold.shape" "$S/log/python.shape" || note "Python install differs from the XSH install: $(changes "$S/log/cold.shape" "$S/log/python.shape")"
-  converged xsync offline "$pyhome" xsh-on-python
-  for step in plan doctor; do psync online "$pyhome" "pyhome-python-$step" "$step"; xsync online "$pyhome" "pyhome-xsh-$step" "$step"; done
-  compare_reports pyhome-python pyhome-xsh "$pyhome"
-  verdict '8 rollback' "Python over the XSH home and XSH over the Python home change nothing;${rollback_evidence} plan and doctor agree as sorted lines after normalizing the home path and elapsed-time suffixes; the cold Python install has the XSH install's shape"
-}
-
 printf 'xsh-qualify: scratch %s\n' "$S"
 touch "$S/tmp/phase-start"
 phase_identity
@@ -854,7 +755,6 @@ phase_offline
 phase_corruption
 phase_interrupt
 phase_concurrency
-phase_rollback
 [ ! -e "$S/no-python-cache" ] || { printf 'FAIL final: an XSH run created %s\n' "$S/no-python-cache"; failures=$((failures + 1)); }
 printf 'xsh-qualify: %s failed phase(s); logs in %s/log\n' "$failures" "$S"
 [ "$failures" -le 99 ] || failures=99

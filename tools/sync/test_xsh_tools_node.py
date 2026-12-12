@@ -118,7 +118,7 @@ def is_run(item: Step) -> TypeIs[Run]:
 @unittest.skipUnless(test_integration.XSH, xsh_prepared.unavailable())
 class XshNodeToolsTests(test_integration.XshToolsFixture):
     """Each tool runs on reset homes and every observable effect is checked against the fixtures in
-    `tools/sync/fixtures/test_xsh_tools_node` (recorded with `sh tools/sync/fixtures/record test_xsh_tools_node`)."""
+    `tools/sync/fixtures/test_xsh_tools_node`."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -137,7 +137,7 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
             env.update(PYTHONDONTWRITEBYTECODE="1", PATH=f"{self.root / 'bin'}:/usr/bin:/bin:/usr/sbin:/sbin", FAKE_LOG=str(self.log), NPM_FIXTURES=str(self.fixtures),
                        SYNC_JOBS="1", SYNC_VERBOSE="1")
         self.pristine = {name: (self.root / "tools/sync" / name).read_text()
-                         for name in (("installer.py", "sync_node.xsh") if self.fixture.executor == "python" else ("sync_node.xsh",))}
+                         for name in ("sync_node.xsh",)}
         self.mirror_asset = f"node-v{self.node_version}-{self.target}.tar.xz"
         self.urls: dict[str, Path | int] = {}
         self.serve({})
@@ -222,7 +222,7 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
         results = []
         for item in steps:
             if is_run(item):
-                result = self.step(self.fixture.executor, *item[0], status=item[1], command=item[2] if len(item) > 2 else "tools")
+                result = self.step("xsh", *item[0], status=item[1], command=item[2] if len(item) > 2 else "tools")
                 for key in unordered:
                     result[key] = sorted(result[key])
                 self.fixture.check(result)
@@ -305,7 +305,7 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
         self.assertIn(new, upgraded["tree"])
         self.assertNotIn(self.release("old"), "\n".join(upgraded["ownership"][0]))
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         name = "XshNodeToolsTests.test_nodejs_install_repeat_heal_and_upgrade_match_python.json"
         recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
@@ -588,8 +588,8 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
             self.offer({PNPM_API: listing})
         return archive
 
-    @unittest.skipIf(not xsh_prepared.recording() and not (xsh_prepared.FIXTURES / "test_xsh_tools_node" / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's installers: run sh tools/sync/fixtures/record test_xsh_tools_node on Linux, where a set-group-ID home passes the bit down")
+    @unittest.skipIf(not (xsh_prepared.FIXTURES / "test_xsh_tools_node" / SET_GROUP_ID).is_file(),
+                     "no Linux recording of Python's installers")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every Node.js and pnpm directory keeps the inherited bit, so modes and fingerprints match."""
         self.setgid_home()
@@ -659,7 +659,6 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
         for env in (self.env, self.xsh_env):
             del env["USR_PNPM_RELEASE_METADATA"]
 
-    @unittest.skipIf(xsh_prepared.recording(), "checks XSH's offline authorization rules")
     def test_pnpm_sends_the_github_token_to_the_metadata_api_only(self):
         asset = PNPM_ASSETS[self.target]
         self.pnpm()
@@ -670,12 +669,12 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
         self.reset_home()
         (self.root / "home/.local/bin").mkdir(parents=True)
         self.xsh_env["GITHUB_TOKEN"] = "tok-a"
-        installed = self.sync_with(self.fixture.executor, "tools", "pnpm", "--json")
+        installed = self.sync_with("xsh", "tools", "pnpm", "--json")
         self.assertIn("Installed pnpm 10.1.0", installed.stdout)
         self.reset_home()
         (self.root / "home/.local/bin").mkdir(parents=True)
         del self.xsh_env["GITHUB_TOKEN"]
-        refused = self.sync_with(self.fixture.executor, "tools", "pnpm", "--json", status=1)
+        refused = self.sync_with("xsh", "tools", "pnpm", "--json", status=1)
         self.assertIn("cannot fetch pnpm release metadata: HTTP Error 401: Unauthorized", refused.stdout + refused.stderr)
 
     def test_pnpm_refusals_match_python(self):

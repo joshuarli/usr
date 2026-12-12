@@ -88,12 +88,16 @@ def check_tools() -> tuple[bool, str]:
     env = {**os.environ, "TMPDIR": os.environ.get("TMPDIR") or str(ROOT / ".work/tmp")}
     mail = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(ROOT / "tools/mail")],
                           capture_output=True, text=True, env=env, timeout=600)
-    registration = subprocess.run([sys.executable, "-I", str(ROOT / "tools/sync/test_mail_mcp.py")],
-                                  capture_output=True, text=True, env=env, timeout=600)
+    registration = subprocess.run(
+        ["sh", "bootstrap/buildlib-run", "--", "-P", "-s", "tools/sync/test_xsh_bridges.py"],
+        cwd=ROOT, capture_output=True, text=True, env=env, timeout=600,
+    )
+    registration_detail = (registration.stderr or registration.stdout).strip().splitlines()
+    registration_ok = registration.returncode == 0 and bool(registration_detail) and registration_detail[-1] == "OK"
     todo_ok, todo_detail = unittest_file(HERE / "test_tools.py")
-    ok = mail.returncode == 0 and registration.returncode == 0 and todo_ok
+    ok = mail.returncode == 0 and registration_ok and todo_ok
     return ok, (f"agent-mail MCP {mail.stderr.strip().splitlines()[-1]}; registration "
-                f"{registration.stderr.strip().splitlines()[-1]}; todo journey {todo_detail}")
+                f"{registration_detail[-1] if registration_detail else 'no result'}; todo journey {todo_detail}")
 
 
 def run_bounded(command: list[str], env: dict[str, str], seconds: float) -> subprocess.CompletedProcess[str] | None:

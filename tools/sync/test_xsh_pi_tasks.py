@@ -12,28 +12,6 @@ sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
 XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 
-PYTHON_RUNNER = """
-import os
-import sys
-from pathlib import Path
-sys.path.insert(0, sys.argv[1])
-import main
-import pi_auth
-root, task, action = Path(sys.argv[2]), sys.argv[3], sys.argv[4]
-home = Path(os.environ["HOME"])
-ctx = main.Context(root, home, "darwin", "desktop", dict(os.environ))
-try:
-    if task == "auth":
-        result = pi_auth.status(home, ctx.env) if action == "status" else pi_auth.apply(home, ctx.env)
-    else:
-        result = main.pi_extensions_status(ctx) if action == "status" else main.pi_extensions_apply(ctx)
-    if action == "status":
-        print(f"{str(result.current).lower()} {str(result.conflict).lower()} {result.detail}")
-    else:
-        print("ok")
-except Exception as exc:
-    print(f"error: {type(exc).__name__}: {exc}")
-"""
 
 PRIOR = '{\n  "zeta": {"type": "oauth", "note": "caf\\u00e9 \\u2603"},\n  "alpha": [1, 2.50, 1e400],\n  "zeta": 3\n}\n'
 
@@ -62,13 +40,10 @@ class PiTaskTests(unittest.TestCase):
 
     def step(self, task: str, action: str) -> str:
         env = xsh_prepared.environment(self.base, {key: value.replace("<LANE>", str(self.lane)) for key, value in self.extra.items()},
-                                       home=self.lane / "home", PYTHONPATH=xsh_prepared.python_path())
+                                       home=self.lane / "home")
         root = str(self.lane / "usr")
-        if self.fixture.executor == "python":
-            argv = [sys.executable, "-s", "-c", PYTHON_RUNNER, str(SOURCE), root, task, action]
-        else:
-            env["XSH_MODULE_PATH"] = f"{XSH_BUILDLIB}:{SOURCE}"
-            argv = [XSH, str(SOURCE / "test_pi_tasks_driver.xsh"), "--", root, task, action]
+        env["XSH_MODULE_PATH"] = f"{XSH_BUILDLIB}:{SOURCE}"
+        argv = [XSH, str(SOURCE / "test_pi_tasks_driver.xsh"), "--", root, task, action]
         xsh_prepared.verify(env, self.base)
         result = subprocess.run(argv, env=env, capture_output=True, encoding="utf-8", timeout=60, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -146,7 +121,7 @@ class PiTaskTests(unittest.TestCase):
             self.assertEqual(self.step("extensions", "status"), status)
             self.assertEqual(self.step("extensions", "apply"), applied)
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self) -> None:
         source = xsh_prepared.FIXTURES / self.fixture.module / "PiTaskTests.test_auth_seeds_a_missing_file_and_reports_current.json"
         recorded = json.loads(source.read_text())[0]

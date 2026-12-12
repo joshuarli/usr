@@ -1,10 +1,10 @@
 Prefix: USR
-Next: 187
+Next: 188
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
 - **Area:** Sync · ownership and uninstall
-- **Where:** tools/sync/uninstall.py:40; tools/sync/ownership.py:176; tools/sync/installer.py:3155, 3166, 1477, 3211, 3195; tools/sync/companions.py:197; tools/sync/main.py:375
+- **Where:** tools/sync/sync_uninstall.xsh; tools/sync/sync_ownership.xsh; tools/sync/test_xsh_uninstall.py
 - **Problem:** Uninstall verifies every recorded path before removing any and aborts on one unverified or changed proof. Whole-directory (D) proofs hash entire trees that normal use rewrites: the managed Python writes __pycache__ into its release tree, companions-mcp writes archives and SHA256SUMS into the shared Pi cache without re-recording its proof, and records older than the proof file never get one. A read-only replay of uninstall's check on this Mac's live dl-owned reported 9 drifted and 106 unverified paths (Pi cache, Node.js and pnpm-npm roots, two python-build releases, ish, srv, stuff, opencode); a unit reproduction with merge_claims, capture_new and _uninstall_locked raised unverified or modified managed path for the Pi cache. sync doctor reports none of it.
 - **Recommendation:** Stop proving runtime-mutated trees by whole-tree hash: verify each release payload against its own manifest, or record caches as disposable. Give companions their own cache or re-record its proof. Add a doctor row counting paths uninstall would refuse, and a supported way to record proofs for existing records. Acceptance: an integration case that installs python3, runs it once, installs pi and companions, then uninstalls removes every managed path, and doctor reports drifted and unverified counts beforehand.
 - **Fix with:** durable-state
@@ -112,7 +112,7 @@ Next: 187
 ### USR-170 · P2 · sync never moves kache to a newer release
 
 - **Area:** Sync · kache task
-- **Where:** tools/sync/main.py:289 kache_record_problem, 314 kache_status, 324 kache_apply
+- **Where:** tools/sync/sync_host.xsh (kache_record_problem, kache_status, kache_apply)
 - **Problem:** kache_status treats an installed kache as current whenever .kache-release's tag is well formed and its two digests match the installed binaries, without comparing that tag to the newest release-* tag. kache_apply therefore never runs for an installed host, so a published kache release reaches consumers through buildlib but never the machine running sync. On 2026-12-01 the host still reported release-a9c5a479f3a27426cf4ade018798a37217727829 after release-1a57ddd857c25defbd923cc5ccd3ad4e40148445 (the build-script replay fix) shipped; `sh sync plan` reported everything up to date, and the new release installed only with `setup-kache --version release-1a57ddd857c25defbd923cc5ccd3ad4e40148445 --force`.
 - **Recommendation:** Compare the record's tag with the newest release-* tag from joshuarli/kache's releases.atom in kache_status, and treat a newer release as an outdated probe so kache_apply runs setup-kache again; keep a network failure from turning the probe red. Acceptance: with .kache-release naming an older tag and the newest release reachable, `sh sync plan` lists kache as stale and `sh sync` installs the newest release and rewrites the record.
 - **Fix with:** none
@@ -121,9 +121,9 @@ Next: 187
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
 - **Area:** Sync · tools and doctor
-- **Where:** tools/sync/installer.py (locked tools through buildlib.tools.install); tools/sync/sync_locked.xsh and buildlib xsh/tool_install.xsh (XSH); tools/sync/sync_doctor.xsh and dotfiles/doctor
+- **Where:** tools/sync/sync_locked.xsh; tools/sync/sync_doctor.xsh; buildlib xsh/tool_install.xsh
 - **Problem:** Both executors treat an existing program directory in buildlib's cache as installed without rehashing it. After a byte flip or truncation of `~/.local/share/buildlib/cache/rg/<digest>/rg`, `sync tools rg` reports `rg … is current` with exit 0, offline and online, the launcher keeps resolving to the corrupt bytes, and nothing repairs them. The XS-5 journey (tools/sync/xsh-qualify, phase 5a) reproduces it for rg, fd, jaq and ctrs on macOS arm64, Alpine x86-64 and Alpine arm64, with identical Python and XSH outcomes. Rehashing every installed tree on every run is not an acceptable cost, so this is an accepted limit for the XSH campaign, not a cutover blocker.
-- **Recommendation:** Once buildlib has a verify and repair mode for an installed cache entry (BLIB-12), have `sync doctor` report entries that fail it and repair them on request, in both executors. Acceptance: the journey's phase 5a corruption is reported by doctor and repaired by the repair command, and phase 5a passes.
+- **Recommendation:** Once buildlib has a verify and repair mode for an installed cache entry (BLIB-12), have sync doctor report entries that fail it and repair them on request. Acceptance: the journey's phase 5a corruption is reported and repaired, and phase 5a passes.
 - **Fix with:** durable-state
 - **Effort:** M
 
@@ -132,7 +132,7 @@ Next: 187
 - **Area:** Sync · tools
 - **Where:** buildlib tools.install (`tempfile.mkdtemp(dir=cache)`) and xsh/tool_install.xsh (`fs.tempdir_in`); the ctrs archive installer's `~/.local/share/ctrs/.tmpXXXX` staging; launcher writes in `~/.local/bin/.NAME.XXXX.tmp`
 - **Problem:** Killing a `tools` run while it stages leaves `~/.local/share/buildlib/cache/<tool>/.tmpXXXX` (XSH) or `tmpXXXX` (Python) directories, holding partial archives and extracted trees. Depending on where the kill lands, it also leaves ctrs' staging with its 1 TiB sparse `data.img` and a launcher temporary. The rerun converges but never removes them. Reproduction: the XS-5 journey's phase 6, or in a scratch home run `sh sync tools rg fd jaq`, SIGKILL the run and its children once `find ~/.local -name '.tmp*'` prints, then rerun and list the cache. Reproduced on macOS arm64, Alpine x86-64 and Alpine arm64.
-- **Recommendation:** Reclaim stale staging at the start of the next run, under the writer lease, in both executors: buildlib's cache staging (BLIB-13) and sync's own installer staging. The next install of a launcher, `current` link or single-binary release tool already removes that path's stale `.NAME.` stages, and ffmpeg prunes its `.ffmpeg.*` stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
+- **Recommendation:** Reclaim stale staging under the writer lease at the start of the next XSH run: buildlib's cache staging (BLIB-13) and sync's installer staging. The next install already removes stale stages for a launcher, current link or single-binary release tool, and ffmpeg prunes its .ffmpeg.* stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
 - **Fix with:** durable-state
 - **Effort:** M
 
@@ -141,7 +141,7 @@ Next: 187
 - **Area:** Sync · ownership
 - **Where:** tools/sync/installer.py and tools/sync/sync_tools.xsh claims; tools/sync/ownership.py merge_claims; tools/sync/sync_ownership.xsh merge
 - **Problem:** When `tools` creates a missing parent such as `~/.local/share` or `~/.local/bin`, neither executor records it in the ownership record. The record after a fresh home therefore depends on which command takes the writer lease first: `tools` then `links` records different directory entries from `links` then `tools`. The XS-5 journey's phase 7 accepts either serial order for this reason.
-- **Recommendation:** Claim the directories `tools` creates, in both executors. Acceptance: phase 7 compares every concurrent home with one serial reference.
+- **Recommendation:** Claim the directories XSH sync tools creates. Acceptance: qualification phase 7 compares every concurrent home with one serial reference.
 - **Fix with:** durable-state
 - **Effort:** S
 
@@ -150,18 +150,18 @@ Next: 187
 - **Area:** Sync · XSH qualification
 - **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.py (live, locked tools only)
 - **Problem:** The XS-5 journey runs `list`, `layers`, `launchers`, `plan`, `doctor`, `links` and `tools` for `XSH_QUALIFY_TOOLS` (default rg fd jaq ctrs) against the live network. `apply`, `bridge`, `uninstall`, `hosts` and the rest of each platform's default tools (the npm tools, harness CLIs, Pi, archive bundles, macOS apps) run under the XSH executor only in offline differentials against fixture releases. No XSH run has installed them from their real releases, and no XSH `apply` has run real Homebrew or Alpine host setup. Since the 2026-12-12 flip, every host's `sh sync` runs exactly that path.
-- **Recommendation:** Run `sh sync apply` (and `bridge`, then `uninstall`) on a disposable host per platform with the pinned runtime, compare the home and ownership record with the Python oracle (`sh bootstrap/buildlib-run -- -P -s tools/sync/main.py`) at the same revision while that oracle exists, and either extend xsh-qualify with such a phase or record the runs as dated evidence. Acceptance: a recorded XSH `apply` of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl that matches the oracle's home, followed by a clean XSH `uninstall`.
+- **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
 - **Fix with:** none
 - **Effort:** M
 
-### USR-186 · P3 · sync plan and doctor show codex and opencode as installed, not their version
+### USR-187 · P2 · Move remaining sync Python consumers to XSH
 
-- **Area:** Sync · harness tools
-- **Where:** the codex and opencode plan and doctor probes (tools/sync/sync_harness_tools.xsh and the doctor checks that read it)
-- **Problem:** Since 2026-12-12 `sync tools` resolves the latest GitHub release of codex and opencode, verifies the asset against GitHub's SHA-256, replaces an older recognized install (recorded or not), and writes the installed version to the tool receipt. `sync plan` and the doctor still report both tools as `installed` without that version or whether a newer release exists, so a stale install is visible only by running `sync tools`.
-- **Recommendation:** Read the receipt's version in the plan and doctor probes and report it; have plan say when the latest release is newer. Acceptance: a fixture test in which plan reports the recorded version and an available update, and doctor reports the recorded version.
+- **Area:** Sync · Python retirement
+- **Where:** tools/pi/test_sync_bridge_offline.py; dotfiles/pi-test.py; host/alpine/provision.py
+- **Problem:** Pi SDK offline verification imports the installer Node pin, the Pi profile test invokes the Python installer, and Alpine provisioning checks for the Python link module. These consumers keep installer.py, ffmpeg_runtime.py, host_files.py, links.py, link_plan.py, link_apply.py, link_recovery.py, and ownership.py in the tree.
+- **Recommendation:** Repoint Pi SDK verification, the Pi profile test, and Alpine provisioning to the XSH tool inventory, installation, and checkout contract. Delete the eight Python modules and their checks once every remaining caller is migrated, then verify the Pi offline and Alpine provisioning journeys.
 - **Fix with:** none
-- **Effort:** S
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -436,19 +436,19 @@ Next: 187
 ### USR-162 · P3 · sync hosts plan previews a behind host's old checkout as up to date
 
 - **Area:** sync
-- **Where:** tools/sync/fleet.py visit(): plan and doctor fetch but run sync plan at the host's current HEAD
+- **Where:** tools/sync/sync_fleet.xsh (plan and doctor fetch but run sync at the host's current HEAD)
 - **Problem:** On 2026-11-30 `sync hosts plan --all` reported m1-max 19 behind and '✓ 52 up to date' and threadripper 17 behind and '✓ 25 up to date'. The preview ran the old checkout, so it showed none of the pending changes (the darwin docker link, the ctrs install, the agent-mail registration); the following `apply` then applied 41 tasks on m1-max and failed one. A reader sees a green fleet that is not current.
 - **Recommendation:** When a host is behind, mark its sync cell as a preview of the old revision (or preview origin/main in a temporary worktree), and never print ✓ for a behind host.
-- **Fix with:** fleet.py and test_fleet.py
+- **Fix with:** tools/sync/sync_fleet.xsh and tools/sync/test_xsh_fleet.py
 - **Effort:** S
 
 ### USR-163 · P3 · sync apply reports every tool task as applied even when its installer changed nothing
 
 - **Area:** sync
-- **Where:** tools/sync/main.py tool:* tasks; sh sync apply and sync hosts apply summaries
+- **Where:** tools/sync/sync_tools.xsh; sh sync apply and sync hosts apply summaries
 - **Problem:** Repeated `sh sync apply` runs on a converged Mac report about 40 'applied' tool tasks (ctrs, gh, rg, ...) while the installer prints that each is current and `sync plan` shows them up to date. A real install cannot be told from a no-op in the per-host summary, which hides what a fleet apply actually changed.
 - **Recommendation:** Have the installer report whether it changed the tool (state file or exit status) and label unchanged tool tasks current.
-- **Fix with:** main.py tool task status
+- **Fix with:** tool task status
 - **Effort:** S
 
 ### USR-171 · P3 · buildlib 0.10.0 release PR is unmerged and v0.10.0 is untagged
@@ -480,10 +480,10 @@ Next: 187
 
 ### USR-178 · P3 · What a killed or failed tool install created stays unrecorded
 
-- **Area:** Sync · ownership records (both executors)
-- **Where:** tools/sync/installer.py:405 own_missing_dirs; tools/sync/main.py:195 apply_tool merges only `if leaf.changed`; tools/sync/sync_locked.xsh:242 missing_dirs; tools/sync/sync_tools.xsh:101 apply merges only `if effect.changed`
+- **Area:** Sync · ownership records
+- **Where:** tools/sync/sync_locked.xsh (missing_dirs); tools/sync/sync_tools.xsh (claim merge when effect.changed)
 - **Problem:** An install records what it created only through the claims merged after it succeeds. A run killed or failed after creating `~/.local/share/<tool>` or its `releases` directory never records those `E` claims, and the next run finds the directories existing and does not claim them. A run killed after a finished activation but before its claims were published (the record write) leaves the tool current, so the next run reports no change and records nothing. Either way uninstall leaves what sync created. Recording the claims of any current, unrecorded install is not a fix: it adopts installs sync never performed, such as an existing devin or opencode, which the harness differentials in test_xsh_tools_harness_a.py reject. test_xsh_recovery.py proves the gap for bctl, ffmpeg and git (directories) and fd (the record write) under SIGKILL with either executor recovering; its `unclaimed` arguments list the claims.
-- **Recommendation:** Record each claim as an intent before creating or activating the path, under the writer lease the run already holds, and prove it after activation; a later run then proves only intents sync recorded, and an `E` intent for an absent directory is harmless to uninstall. That needs the ownership path in `Installer` and in XSH's `Site` so `own_missing_dirs`, `missing_dirs` and the launcher writes can merge eagerly. Acceptance: drop the `unclaimed` arguments from test_xsh_recovery.py and it still passes, and the harness differentials still pass. USR-177 covers the parents a successful run creates.
+- **Recommendation:** Record each claim as an intent before creating or activating the path, under the writer lease the run already holds, and prove it after activation. A later run then proves only intents sync recorded, and an E intent for an absent directory is harmless to uninstall. Acceptance: drop the unclaimed arguments from test_xsh_recovery.py and keep the recovery and harness replays passing. USR-177 covers the parents a successful run creates.
 - **Fix with:** durable-state
 - **Effort:** M
 
@@ -495,6 +495,15 @@ Next: 187
 - **Recommendation:** First decide how a user-facing XSH command is launched from dotfiles/*/.local/bin (a POSIX sh entry over bootstrap/xsh-run, as tools/python-allowlist/check.sh does). Then add four commands: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-186 · P3 · sync plan and doctor show codex and opencode as installed, not their version
+
+- **Area:** Sync · harness tools
+- **Where:** the codex and opencode plan and doctor probes (tools/sync/sync_harness_tools.xsh and the doctor checks that read it)
+- **Problem:** Since 2026-12-12 `sync tools` resolves the latest GitHub release of codex and opencode, verifies the asset against GitHub's SHA-256, replaces an older recognized install (recorded or not), and writes the installed version to the tool receipt. `sync plan` and the doctor still report both tools as `installed` without that version or whether a newer release exists, so a stale install is visible only by running `sync tools`.
+- **Recommendation:** Read the receipt's version in the plan and doctor probes and report it; have plan say when the latest release is newer. Acceptance: a fixture test in which plan reports the recorded version and an available update, and doctor reports the recorded version.
+- **Fix with:** none
+- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
@@ -580,7 +589,7 @@ Next: 187
 ### USR-124 · P4 · Doctor mislabels the bridge and its Codex check only greps the config
 
 - **Area:** Dotfiles · doctor and Codex config
-- **Where:** dotfiles/doctor:81, 88, 109; dotfiles/base/.codex/config.toml:392
+- **Where:** tools/sync/sync_doctor.xsh; dotfiles/base/.codex/config.toml
 - **Problem:** doctor reports Claude/Codex/Pi DeepSeek bridge is configured for pi-subagent-bridge, which is not DeepSeek-specific; the Codex check greps for the section header in the repo's own linked file, so it passes when the bridge launcher is missing. The shared base layer enables node_repl with a hard-coded /Applications/ChatGPT.app path, unproven to fail on Linux.
 - **Recommendation:** Correct the labels, have the Codex check verify that pi-subagent-bridge resolves, and move node_repl to the darwin layer. Acceptance: doctor fails when the bridge launcher is absent.
 - **Fix with:** none
@@ -589,7 +598,7 @@ Next: 187
 ### USR-125 · P4 · check-parallel is a second full runner with different coverage
 
 - **Area:** Tests · tier shape
-- **Where:** tools/sync/main.py:455; docs/development.md:5
+- **Where:** sync (check-parallel); docs/development.md
 - **Problem:** sh sync check-parallel runs pytest over tools, dotfiles and host/macos through uvx with a pinned plugin and Python 3.15; it covers Python only but picks up suites the registry omits, and no Makefile target or CI job uses it, so the repository has two disagreeing definitions of the full suite. Unproven: not run.
 - **Recommendation:** Decide whether check-parallel becomes the documented full tier or is removed once the registry covers every suite. Acceptance: one documented full-suite entrypoint.
 - **Fix with:** simplify
@@ -598,7 +607,7 @@ Next: 187
 ### USR-126 · P4 · sync links --json mixes LINK lines into its JSON output
 
 - **Area:** Sync · CLI output
-- **Where:** tools/sync/main.py (links --json)
+- **Where:** tools/sync/sync.xsh and tools/sync/sync_links.xsh (links --json)
 - **Problem:** sh sync links --json prints LINK: progress lines on stdout before the JSON object, so stdout is not one JSON document; tools/bench/bench.py reads only the last line to work around it.
 - **Recommendation:** Send progress lines to stderr, or suppress them under --json. Acceptance: stdout of sh sync links --json into a scratch TARGET parses as one JSON value.
 - **Fix with:** design-cli
@@ -634,9 +643,9 @@ Next: 187
 ### USR-179 · P4 · sync plan creates ~/.local/bin and ~/.local/state/dl
 
 - **Area:** Sync · plan and doctor
-- **Where:** docs/sync.md:552; tools/sync/installer.py:283 Installer.__init__ (main.py:142 builds one per probe); tools/sync/sync_tools.xsh:33 probe
+- **Where:** docs/sync.md; tools/sync/sync_tools.xsh (probe)
 - **Problem:** docs/sync.md says plans and doctor remain read-only, but `sh sync plan` on an empty home leaves `~/.local/bin` and `~/.local/state/dl` behind with either executor; test_xsh_recovery.py has to run `plan` in its reference homes so they compare equal.
-- **Recommendation:** Make the tool probes treat a missing directory as an absent install instead of creating it, in both executors, or document the directories as plan's only writes. Acceptance: `sh sync plan` on an empty home leaves it empty. Related: USR-177, since a directory `plan` created is never claimed by a later `tools`.
+- **Recommendation:** Have the XSH tool probes treat a missing directory as an absent install without creating it, or document the directories as plan's only writes. Acceptance: sh sync plan on an empty home leaves it empty. Related: USR-177, since a directory plan created is never claimed by a later tools.
 - **Fix with:** none
 - **Effort:** S
 

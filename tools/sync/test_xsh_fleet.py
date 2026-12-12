@@ -119,14 +119,12 @@ class FleetFixture(test_integration.SyncFixture):
 
     def setUp(self):
         super().setUp()
-        for source in [SOURCE / "fleet.py", *SOURCE.glob("*.xsh")]:
+        for source in SOURCE.glob("*.xsh"):
             shutil.copy2(source, self.root / "tools/sync" / source.name)
         self._script("bin/uname", '#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) echo Linux ;; esac\n')
-        self._script("bootstrap/buildlib-run", f'#!/bin/sh\n[ -z "$SYNC_FD_XSH" ] || {{ echo python-attempted >&2; exit 99; }}\n'
-                                               f'[ "$1" != -- ] || shift\nexec "{sys.executable}" "$@"\n')
         self._script("bin/ssh", FAKE_SSH)
         self._script("bin/tailscale", FAKE_TAILSCALE)
-        self._script("hosts-sync", test_integration.SYNC_SHIM)
+        shutil.copy2(self.root / "sync", self.root / "hosts-sync")
         self.fake = self.root / "fake"
         (self.fake / "log").mkdir(parents=True)
         (self.root / "tailscale").mkdir()
@@ -201,12 +199,11 @@ class FleetFixture(test_integration.SyncFixture):
     def lane(self, executor: str, *args: str, launcher: str = "hosts-sync", driver: list[str] | None = None):
         shutil.rmtree(self.fake / "log")
         (self.fake / "log").mkdir()
-        env = self.xsh_env if executor == "xsh" else self.env
+        env = self.xsh_env
         argv = ["sh", str(self.root / launcher), *args]
         if driver is not None:
             env = dict(env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
-            argv = [XSH, str(SOURCE / "test_fleet_driver.xsh"), "--", str(self.root), *driver, *args] if executor == "xsh" else [
-                sys.executable, "-s", "-c", PATCHED, str(self.root / "tools/sync"), *driver, *args]
+            argv = [XSH, str(SOURCE / "test_fleet_driver.xsh"), "--", str(self.root), *driver, *args]
         xsh_prepared.verify(env, self.root)
         progress = self.fake / "stderr"
         with progress.open("w") as stderr:
@@ -224,7 +221,7 @@ class FleetFixture(test_integration.SyncFixture):
     def compare(self, *args: str, status: int | None = None, prepare=None, strict_order: bool = False, **options):
         if prepare is not None:
             prepare()
-        result, logs = self.lane(self.fixture.executor, *args, **options)
+        result, logs = self.lane("xsh", *args, **options)
         stderr = self.scrub(re.sub(r"done in \d+s", "done in Ns", result.stderr)).splitlines()
         self.fixture.check({"stdout": self.scrub(result.stdout), "exit": result.returncode,
                             "stderr": stderr if strict_order else {"first": stderr[:1], "rest": sorted(stderr[1:])},
@@ -237,13 +234,6 @@ class FleetFixture(test_integration.SyncFixture):
         return self.compare("hosts", *args, **options)
 
 
-PATCHED = """
-import sys
-sys.path.insert(0, sys.argv[1])
-import fleet
-fleet.TIMEOUTS.update(pull=int(sys.argv[2]), plan=int(sys.argv[3]), doctor=int(sys.argv[3]), apply=int(sys.argv[3]))
-sys.exit(fleet.main(sys.argv[4:]))
-"""
 
 
 class FleetReportTests(FleetFixture):
@@ -288,10 +278,10 @@ class FleetReportTests(FleetFixture):
         self.assertRegex(out, r"(?m)^  fetchfail +abc1234 +fetch failed$")
         self.assertRegex(out, r"(?m)^  diverged +abc1234 +diverged \(3 ahead, 1 behind\)$")
         self.assertRegex(out, r"(?m)^  feature +abc1234 +on feature, not main$")
-        self.assertFalse(any(name.endswith(".sync.argv") for name in self.lane(self.fixture.executor, "hosts", "pull")[1]))
+        self.assertFalse(any(name.endswith(".sync.argv") for name in self.lane("xsh", "hosts", "pull")[1]))
 
     def test_apply_syncs_only_hosts_whose_checkout_is_usable(self):
-        _, logs = self.lane(self.fixture.executor, "hosts", "apply")
+        _, logs = self.lane("xsh", "hosts", "apply")
         syncs = sorted(name.split(".")[0] for name in logs if name.endswith(".sync.argv"))
         self.assertEqual(syncs, sorted(["work", "ok", "busy", "conflict", "nojson", "doc", "multi", "badschema", "broken", "ahead", "longerr", "silent"]))
         out = self.hosts("apply", status=1).stdout
@@ -384,7 +374,7 @@ class FleetPolicyTests(FleetFixture):
         found = self.hosts("plan", status=0)
         self.assertNotIn("this machine", found.stdout)
         self.assertLess(found.stdout.index("\n  b "), found.stdout.index("\n  a "))
-        self.assertEqual(self.lane(self.fixture.executor, "hosts", "plan", "b")[1]["b.repo.argv"].splitlines()[4], "b")
+        self.assertEqual(self.lane("xsh", "hosts", "plan", "b")[1]["b.repo.argv"].splitlines()[4], "b")
 
     def test_a_missing_tailscale_leaves_every_host_remote(self):
         (self.root / "bin/tailscale").unlink()
@@ -451,7 +441,7 @@ class FleetLocalHostTests(FleetFixture):
         found = self.hosts("plan", prepare=self.reset(), status=0)
         self.assertRegex(found.stdout, r"(?m)^  work\* +[0-9a-f]{7} +1 behind +✓ 1 to apply · 1 up to date$")
         self.assertIn("\n  * this machine\n", found.stdout)
-        _, logs = self.lane(self.fixture.executor, "hosts", "plan")
+        _, logs = self.lane("xsh", "hosts", "plan")
         self.assertEqual(logs["local.sync.argv"], "plan\n--json\n")
         self.assertNotIn("work.repo.argv", logs)
         self.assertIn("ok.repo.argv", logs)
@@ -464,7 +454,7 @@ class FleetLocalHostTests(FleetFixture):
     def test_local_blocked_pull_never_applies(self):
         found = self.hosts("apply", prepare=self.reset(dirty=True), status=1)
         self.assertIn("pull blocked by local changes", found.stdout)
-        self.assertNotIn("local.sync.argv", self.lane(self.fixture.executor, "hosts", "apply")[1])
+        self.assertNotIn("local.sync.argv", self.lane("xsh", "hosts", "apply")[1])
 
     def test_pull_and_doctor_on_the_local_host(self):
         self.hosts("pull", prepare=self.reset(), status=0)
@@ -472,7 +462,7 @@ class FleetLocalHostTests(FleetFixture):
 
 
 class FleetTimeoutTests(FleetFixture):
-    """Short limits observe the timeout classes; the Python lane patches `fleet.TIMEOUTS`, the XSH lane passes the limits in."""
+    """Pass short timeouts to the driver so it exercises both timeout classes."""
 
     def setUp(self):
         super().setUp()
@@ -496,7 +486,7 @@ class FleetReplayTests(FleetFixture):
         super().setUp()
         self.matrix()
 
-    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         source = xsh_prepared.FIXTURES / self.fixture.module / "FleetReportTests.test_default_command_is_plan_and_show_all_lists_quiet_tasks.json"
         recorded = json.loads(source.read_text())[0]

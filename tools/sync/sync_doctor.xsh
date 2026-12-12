@@ -1,4 +1,4 @@
-##! Inspect the home and report problems in the lines `dotfiles/doctor` prints, without starting Python.
+##! Inspect the home and report configuration problems.
 
 use sync_bridges
 use sync_capabilities
@@ -242,7 +242,7 @@ proc codex_section(ctx: Context, log: Log) -> Result[Log, Error] {
 
 proc mail_section(ctx: Context, log: Log) -> Result[Log, Error] {
   let any = enabled(ctx, "codex") or enabled(ctx, "claude") or enabled(ctx, "opencode") or enabled(ctx, "pi")
-  return Ok(log) when !any or !is_file(fp"{ctx.root}/tools/sync/mail_mcp.py")
+  return Ok(log) when !any
   match sync_bridges.mail_check(ctx.mail) {
     Ok(_) => Ok(ok(log, "agent-mail is registered and Intercom is retired"))
     Err(failure) => Ok(dump(problem(log, "agent-mail is unregistered or the old Intercom installation remains"), failure.message))
@@ -250,7 +250,7 @@ proc mail_section(ctx: Context, log: Log) -> Result[Log, Error] {
 }
 
 proc opencode_section(ctx: Context, log: Log) -> Result[Log, Error] {
-  return Ok(log) when !is_file(fp"{ctx.root}/tools/sync/opencode-worker.py") or !bridge_wanted(ctx, "opencode")
+  return Ok(log) when !bridge_wanted(ctx, "opencode")
   match sync_bridges.opencode_verify_absent(ctx.opencode) {
     Ok(_) => Ok(ok(log, "OpenCode bridge is not registered"))
     Err(failure) => Ok(dump(problem(log, "OpenCode MCP bridge is registered"), failure.message))
@@ -370,7 +370,7 @@ proc tail(log: Log) {
   }
 }
 
-## Print the findings of `dotfiles/doctor` as it does, or with `quiet`, only the last 20 lines (each clipped to 200 characters) of a failing run; returns 0 when nothing is wrong and 1 otherwise.
+## Print the home configuration findings, or with `quiet`, only the last 20 lines (each clipped to 200 characters) of a failing run; returns 0 when nothing is wrong and 1 otherwise.
 export proc doctor(ctx: Context, quiet: Bool) -> Result[Int, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }

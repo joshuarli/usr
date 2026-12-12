@@ -3,7 +3,7 @@
 This module is the Python successor of the former install.sh. Python owns
 scheduling and ownership; each function here installs exactly one tool into
 its disjoint prefix, launcher, and state file, and reports the paths it owns
-as claims for main.py to merge under the ownership lease.
+as claims for the caller to merge under the ownership lease.
 
 A skip is a failed install for this tool (SkipInstall); an unchecked
 discovery failure keeps an already-installed tool and only warns, matching
