@@ -403,7 +403,7 @@ test("a provider retry hint inside the job bound does not count as exhaustion", 
 const FX_LADDER: FxFallbackPlan = {
   kind: "fx-fallback",
   fx: selection,
-  codex: { model: "gpt-6.1-terra", effort: "high" },
+  codex: { model: "gpt-6.2-sol", effort: "medium" },
   command: { model: "deepseek/deepseek-v4.1-flash", effort: "high" },
   pi: [{ providerID: "opencode-go", id: "muse-spark-1.3-contributor", variant: "high" }],
 }

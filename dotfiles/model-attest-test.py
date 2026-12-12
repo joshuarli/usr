@@ -37,7 +37,8 @@ class AttestationTests(unittest.TestCase):
     def test_banned_families(self):
         for model in ("fable", "fable-5-2", "claude-fable-5-2",
                       "anthropic/claude-fable-5-2", "gemini-4-carbon-high",
-                      "gpt-6-astra", "openai/gpt-6.1-astra-high"):
+                      "gpt-6-astra", "openai/gpt-6.1-astra-high",
+                      "gpt-6.2-astra-low", "openai/gpt-6.1-terra-high"):
             with self.subTest(model=model):
                 self.assertTrue(module.prohibited(model))
 

@@ -58,8 +58,8 @@ test("a stale lock left by a dead process does not wedge the store", async () =>
     mkdirSync(lock)
     writeFileSync(join(lock, "pid"), "2147483647")
     const store = new ExhaustionStore(dir)
-    await store.record({ executor: "codex", model: "gpt-6.1-terra" }, "429 quota, resets in 1h")
-    assert.ok(store.active(routeKey({ executor: "codex", model: "gpt-6.1-terra" })))
+    await store.record({ executor: "codex", model: "gpt-6.2-sol" }, "429 quota, resets in 1h")
+    assert.ok(store.active(routeKey({ executor: "codex", model: "gpt-6.2-sol" })))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -72,7 +72,7 @@ test("credit and billing errors without a reset hint are recorded for 24 hours, 
         route: { executor: "command-code" as const, model: "meta/muse-ember" },
         message: "Error: Insufficient credits for Command Code.\nBuy extra usage (pay-as-you-go at API cost, zero markup) or upgrade: https://commandcode.ai/billing",
       },
-      { route: { executor: "codex" as const, model: "gpt-6.1-terra" }, message: "credits exhausted" },
+      { route: { executor: "codex" as const, model: "gpt-6.2-sol" }, message: "credits exhausted" },
       {
         route: { executor: "pi" as const, providerID: "opencode-go", id: "deepseek-v4.1-flash" },
         message: "account billing limit reached; add a payment method",
@@ -101,7 +101,7 @@ test("credit exhaustion on one Command Code model exhausts every Command Code mo
     assert.equal(store.activeRoute(deepseek)?.until, NOW + ACCOUNT_EXHAUSTION_MS)
     assert.equal(store.activeRoute({ executor: "command-code" as const, model: "tencent/hy4" })?.until, NOW + ACCOUNT_EXHAUSTION_MS)
     // The account key must never block another executor or a Pi provider.
-    assert.equal(store.activeRoute({ executor: "codex" as const, model: "gpt-6.1-terra" }), null)
+    assert.equal(store.activeRoute({ executor: "codex" as const, model: "gpt-6.2-sol" }), null)
     assert.equal(store.activeRoute({ executor: "pi" as const, providerID: "opencode-go", id: "deepseek-v4.1-flash" }), null)
     // The per-model key alone does not report the account exhaustion; the dual-key lookup does.
     assert.equal(store.active(routeKey(deepseek)), null)
@@ -135,7 +135,7 @@ test("a rate-limit 429 with a reset hint keeps the hinted duration and stays per
     assert.equal(store.activeRoute(go)?.until, NOW + 5 * DAY)
     assert.equal(store.activeRoute({ executor: "pi" as const, providerID: "opencode-go", id: "muse-spark-1.3-contributor" }), null)
     // A hintless rate limit keeps the 1-hour default and stays per model.
-    const codex = { executor: "codex" as const, model: "gpt-6.1-terra" }
+    const codex = { executor: "codex" as const, model: "gpt-6.2-sol" }
     await store.record(codex, "429 too many requests")
     assert.equal(store.activeRoute(codex)?.until, NOW + DEFAULT_EXHAUSTION_MS)
     assert.equal(store.activeRoute({ executor: "codex" as const, model: "gpt-6-luna" }), null)
@@ -147,8 +147,8 @@ test("a malformed or unknown-version exhaustion store fails loudly", () => {
   try {
     const store = new ExhaustionStore(dir)
     writeFileSync(join(dir, "exhaustion.json"), JSON.stringify({ schema_version: 2, routes: {} }))
-    assert.throws(() => store.active(routeKey({ executor: "codex", model: "gpt-6.1-terra" })), /Invalid provider exhaustion store/)
+    assert.throws(() => store.active(routeKey({ executor: "codex", model: "gpt-6.2-sol" })), /Invalid provider exhaustion store/)
     writeFileSync(join(dir, "exhaustion.json"), "{not json")
-    assert.throws(() => store.active(routeKey({ executor: "codex", model: "gpt-6.1-terra" })))
+    assert.throws(() => store.active(routeKey({ executor: "codex", model: "gpt-6.2-sol" })))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

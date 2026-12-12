@@ -356,6 +356,8 @@ const dimensions: Dimension[] = [
     } },
   ]),
   { name: "Codex native banned model", mutate: p => { p.codexNative.god.model = "gpt-6.1-astra-high" }, rejects: /Prohibited model in active policy/ },
+  { name: "Codex native banned retired Astra 6.2", mutate: p => { p.codexNative.god.model = "gpt-6.2-astra-high" }, rejects: /Prohibited model in active policy/ },
+  { name: "Codex native banned Terra 6.1", mutate: p => { p.codexNative.worker.model = "gpt-6.1-terra-high" }, rejects: /Prohibited model in active policy/ },
 
   ...(["scout", "mechanic", "worker", "expert"] as const).flatMap(tier => [
     { name: "Copilot " + tier + " model", mutate: (p: MutablePolicy) => { p.copilotNative[tier].model = FIXTURE_MODEL } },

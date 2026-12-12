@@ -19,7 +19,7 @@ const cwd = "/tmp/usr-session-fixture"
 const id = "usrw_01234567-89ab-cdef-0123-456789abcdef"
 const run = { pid: 12345, output: "/tmp/worker.ndjson", errors: "/tmp/worker.stderr", started_at: "2026-11-14T03:13:57Z", proc_start: "fixture-start" }
 const scope = { base_revision: "a".repeat(40), writable_paths: ["README"], acceptance_proof: "Check the output", attempt_limit: 2, stop_on: "Scope expansion" }
-const CODEX = { model: "gpt-6.1-terra", effort: "medium" } as const
+const CODEX = { model: "gpt-6.2-sol", effort: "medium" } as const
 const COMMAND = { model: "deepseek/deepseek-v4.1-flash", effort: "high" } as const
 const DEVIN_WORKER = { providerID: "devin", id: "swe-2.1", variant: "high" } as const
 const GO = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" } as const
@@ -192,14 +192,16 @@ function current(overrides: Record<string, unknown> = {}): Record<string, unknow
 test("v2 records are checked against their admitted plan", () => {
   const plan = { kind: "fallback", codex: CODEX, command: COMMAND, pi: [DEVIN_WORKER, GO] }
   assert.equal(decode(current()).plan.kind, "fallback")
-  for (const pin of [{ model: "gpt-6.2-sol", effort: "xhigh" }, { model: "gpt-6.2-astra", effort: "high" }, { model: "gpt-6.3-astra", effort: "high" }]) {
+  for (const pin of [{ model: "gpt-6.2-sol", effort: "xhigh" }, { model: "gpt-6.3-astra", effort: "high" }]) {
     const admitted = decode(current({ plan: { ...plan, codex: pin } })).plan
     assert.deepEqual(admitted, { ...plan, codex: pin })
   }
-  assert.throws(
-    () => decode(current({ plan: { ...plan, codex: { ...CODEX, model: "openai/gpt-6.1-astra-xhigh" } } })),
-    /Prohibited persisted model; manual reconciliation required/,
-  )
+  for (const banned of ["openai/gpt-6.1-astra-xhigh", "gpt-6.2-astra", "openai/gpt-6.1-terra-high"]) {
+    assert.throws(
+      () => decode(current({ plan: { ...plan, codex: { ...CODEX, model: banned } } })),
+      /Prohibited persisted model; manual reconciliation required/,
+    )
+  }
   for (const malformed of [
     { plan: { kind: "fallback", codex: CODEX, command: COMMAND, pi: [] } },
     { plan: { ...plan, pi: [{ providerID: "opencode-go", id: "deepseek-v4.1-flash" }] } },
@@ -247,7 +249,7 @@ function realShape(repo: Repo, n: number, backend: "codex" | "command-code", pid
   writeLog(processRecord.output, lines)
   return writeSession(repo, n, {
     schema_version: undefined, tier: "worker", backend, attempts: 1, execution_order: "codex-first",
-    codex_model: "gpt-6.1-terra", codex_effort: "medium", remaining_pi: ["muse", "go"], pi_candidates: undefined,
+    codex_model: "gpt-6.2-sol", codex_effort: "medium", remaining_pi: ["muse", "go"], pi_candidates: undefined,
     command_model: "deepseek/deepseek-v4.1-flash", command_effort: "high", command_run: processRecord,
   })
 }
@@ -269,7 +271,7 @@ test("a real in-flight codex-first record with only symbolic Pi destinations is 
   const snapshot = await inspectStored(repo.directory, ended, realDeps())
   assert.equal(snapshot.execution_state, "succeeded")
   assert.equal(snapshot.backend, "codex")
-  assert.deepEqual(snapshot.model, "gpt-6.1-terra")
+  assert.deepEqual(snapshot.model, "gpt-6.2-sol")
   assert.equal(snapshot.reason, null)
 
   const starts: string[] = []

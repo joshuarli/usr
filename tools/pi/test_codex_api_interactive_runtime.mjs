@@ -35,11 +35,11 @@ globalThis.fetch = async (input, init) => {
     assert.equal(process.env.PI_CODEX_API_KEY_FD, undefined);
     const scenario = process.env.FIXTURE_SCENARIO;
     const childPins = {
-        "delegated": ["gpt-6.1-terra", "high"],
+        "delegated": ["gpt-6.2-sol", "medium"],
         "delegated-scout": ["gpt-6-luna", "medium"],
         "delegated-mechanic": ["gpt-6-luna", "medium"],
         "delegated-expert": ["gpt-6.2-sol", "medium"],
-        "child-error": ["gpt-6.1-terra", "high"],
+        "child-error": ["gpt-6.2-sol", "medium"],
     };
     const pin = requests === 1 && childPins[scenario] || ["gpt-6.2-sol", "medium"];
     assert.equal(body.model, pin[0]);
@@ -147,7 +147,7 @@ try {
     const pins = {
         "pi-codex-api-scout": ["gpt-6-luna", "medium"],
         "pi-codex-api-mechanic": ["gpt-6-luna", "medium"],
-        "pi-codex-api-worker": ["gpt-6.1-terra", "high"],
+        "pi-codex-api-worker": ["gpt-6.2-sol", "medium"],
         "pi-codex-api-expert": ["gpt-6.2-sol", "medium"],
     };
     const model = id => ({ provider: "openai", api: "openai-responses", baseUrl: "https://api.openai.com/v1", id });
@@ -156,7 +156,7 @@ try {
     assert.equal(scope.strict, true);
     assert.deepEqual(scope.agents, Object.fromEntries(Object.entries(pins).map(([name, [id]]) =>
         [name, { allow: ["openai/" + id] }])));
-    assert.deepEqual(scope.allow, ["openai/gpt-6-luna", "openai/gpt-6.1-terra", "openai/gpt-6.2-sol"]);
+    assert.deepEqual(scope.allow, ["openai/gpt-6-luna", "openai/gpt-6.2-sol"]);
     const catalog = scope.allow.map(id => model(id.slice("openai/".length)));
     assertLaneCatalog(catalog);
     for (const missing of catalog) {

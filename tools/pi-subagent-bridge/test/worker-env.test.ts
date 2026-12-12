@@ -51,7 +51,7 @@ test("every CLI worker launcher actually strips coordinator authority before exe
         `require("node:fs").writeFileSync(process.env.USR_ENV_REPORT, JSON.stringify(Object.fromEntries(Object.entries(process.env).filter(([key]) => key === ${JSON.stringify(ADMITTING_PARENT_ENV)} || key === "USR_SCOPED_WORKER"))))\n`, { mode: 0o700 })
     }
     const cases = [
-      { launch: startCodex, model: "gpt-6.1-terra" },
+      { launch: startCodex, model: "gpt-6.2-sol" },
       { launch: startCommand, model: "deepseek/deepseek-v4.1-flash" },
     ]
     for (const [index, { launch, model }] of cases.entries()) {

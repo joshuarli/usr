@@ -84,7 +84,7 @@ export function writeSession(repo: Repo, n: number, fields: Record<string, unkno
     schema_version: 1, id, cwd: repo.cwd, title: "Lane " + n, task: "Do the task", tier: "worker",
     scope: { base_revision: repo.base, writable_paths: ["README"], acceptance_proof: "Run the check", attempt_limit: 2, stop_on: "Scope change" },
     attempts: 1, backend: "command-code", command_model: "deepseek/deepseek-v4.1-flash", command_effort: "high",
-    codex_model: "gpt-6.1-terra", codex_effort: "medium", execution_order: "codex-first", pi_candidates: [PI_MODEL],
+    codex_model: "gpt-6.2-sol", codex_effort: "medium", execution_order: "codex-first", pi_candidates: [PI_MODEL],
     ...fields,
   }
   writeFileSync(join(repo.directory, id + ".json"), JSON.stringify(record))

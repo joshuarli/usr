@@ -39,7 +39,7 @@ max_concurrent_threads_per_session = 8
 
 [memories]
 extract_model = "gpt-6-luna"
-consolidation_model = "gpt-6.1-terra"
+consolidation_model = "gpt-6.2-sol"
 min_rollout_idle_hours = 12
 min_rate_limit_remaining_percent = 50
 

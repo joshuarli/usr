@@ -59,7 +59,7 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
   - Model pins, capability ceilings and the depth limit hold.
   - In the parent, scripts cannot spawn a child: `subagent` is model-only, and `subagent_launch` only records an approval and starts nothing. `bg_wait` only waits on existing work.
   - Script model admission: the pinned pi-build runtime lets a `codemode` script run only classifier and image models listed in `codemode.admittedModels` of the global agent settings, and usr lists none. In every lane, `models.classify` is refused before any request, and no classifier request reaches the fixture provider. `modelScope` governs only subagent chat models, so this setting is the control for script inference.
-  - `pi-codex-api-interactive` offers hybrid tools to Sol medium and Terra high. The Luna lanes use direct tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Qualified child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
+  - `pi-codex-api-interactive` offers hybrid tools to Sol medium. The Luna lanes use direct tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Qualified child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
 
 - `test_bench_pi.mjs` (PCM-4) checks the benchmark below.
   - Every workload passes its oracle in each arm, and the arms do the same underlying operations.

@@ -38,7 +38,7 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `gpt-6.1-terra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Harness lifecycle capabilities
@@ -187,7 +187,7 @@ The tracked skills live in `dotfiles/base/.agents/skills/`. Directory links and 
 
 [`SKILLS.md`](../SKILLS.md) explains skill selection and the `/do` and `/yea` workflows. To invoke `/do` directly, use `$do <task>` in Codex or fx, `/do <task>` in Claude Code, Muse Code, or OpenCode. Codex also provides `/skills`. Antigravity uses `/<skill-name>`. DeepSeek Harness loads matching skills through its skill tool. In interactive Muse Code, invoke an explicit skill with a leading `/<skill-name>` (for example `/standardize`, not `/skill <name>`); `/skills` lists skills and `/skills reload` refreshes after changes. A mid-sentence mention does not inject the body. Muse Code API, `muse serve` raw text, and headless (`muse exec`) sessions have no slash injection: when the user explicitly names an explicit-only skill and the skill tool rejects it as disabled, read the skill body directly (`~/.agents/skills/<name>/SKILL.md`, project skills under `.agents/skills/`) and work under it within existing scope and authority.
 
-Codex native memories are enabled for advisory cross-session hints. Native extraction uses Luna, consolidation uses Terra, and background work waits at least 12 hours after activity with at least 50% rate-limit headroom.
+Codex native memories are enabled for advisory cross-session hints. Native extraction uses Luna, consolidation uses Sol, and background work waits at least 12 hours after activity with at least 50% rate-limit headroom.
 
 Antigravity CLI reads skill descriptions and may activate eligible skills automatically, and its skill frontmatter allows only `name` and `description`. Keep explicit-only workflows out of its automatic selection; the user requests one in plain language or with `/<skill-name>`.
 
@@ -305,8 +305,8 @@ Neither check proves API key validity, model access, or live billing.
 For Pi's full terminal UI and resumable sessions, use
 [`pi-codex-api-interactive`](pi.md#interactive-api-credit-sessions). It defaults to
 Sol/medium, offers an OpenAI-only model picker without Astra, and uses guarded
-native Pi lanes: Luna/medium scout and mechanic, Terra/high worker, and
-Sol/medium expert, with no god tier or automatic escalation. The batch helper
+native Pi lanes: Luna/medium scout and mechanic and Sol/medium worker and
+expert, with no god tier or automatic escalation. The batch helper
 below remains useful for one-shot jobs and retains its Sol/medium pins.
 
 `pi-codex-api` runs a Pi SDK coding job on OpenAI's ordinary Responses API. It

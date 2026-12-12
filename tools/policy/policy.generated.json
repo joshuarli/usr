@@ -268,11 +268,11 @@
       "effort": "high"
     },
     "worker": {
-      "model": "gpt-6.1-terra",
-      "effort": "high"
+      "model": "gpt-6.2-sol",
+      "effort": "medium"
     },
     "expert": {
-      "model": "gpt-6.2-sol",
+      "model": "gpt-6.3-astra",
       "effort": "medium"
     },
     "god": {
@@ -294,12 +294,12 @@
     "codexModels": {
       "scout": "gpt-6-luna",
       "mechanic": "gpt-6-luna",
-      "worker": "gpt-6.1-terra"
+      "worker": "gpt-6.2-sol"
     },
     "codexEfforts": {
       "scout": "medium",
       "mechanic": "high",
-      "worker": "high"
+      "worker": "medium"
     }
   },
   "antigravityDirect": {
@@ -349,6 +349,8 @@
     "gemini-4-carbon",
     "gpt-6-astra",
     "gpt-6.1-astra",
+    "gpt-6.2-astra",
+    "gpt-6.1-terra",
     "claude-fable",
     "fable"
   ],

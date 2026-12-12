@@ -304,7 +304,7 @@ const apiKey = "sk-fixture-only";
 const apiRoles = {
   "pi-codex-api-scout": { model: "gpt-6-luna", tools: ["find", "grep", "ls", "read"] },
   "pi-codex-api-mechanic": { model: "gpt-6-luna", tools: ["bash", "edit", "find", "grep", "ls", "read", "write"] },
-  "pi-codex-api-worker": { model: "gpt-6.1-terra", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
+  "pi-codex-api-worker": { model: "gpt-6.2-sol", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
   "pi-codex-api-expert": { model: "gpt-6.2-sol", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
 };
 const apiFixture = join(root, "api-fixture.mjs");
@@ -399,7 +399,7 @@ const apiOutputs = body => body.input.filter(item => item.type === "function_cal
     { call: "subagent", args: { agent: "pi-codex-api-worker", task: "Probe rollback.", async: false } },
     { text: "child done" }, { text: "parent done" }], { codemodeOff: true });
   assert.equal(disabled.status, 0, disabled.stderr);
-  assert.deepEqual(disabled.bodies.map(body => body.model), ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.2-sol"]);
+  assert.deepEqual(disabled.bodies.map(body => body.model), ["gpt-6.2-sol", "gpt-6.2-sol", "gpt-6.2-sol"]);
   assert.deepEqual(apiTools(disabled.bodies[0]), apiTools(parent.bodies[0]).filter(name => name !== "codemode"));
   assert.deepEqual(apiTools(disabled.bodies[1]), apiRoles["pi-codex-api-worker"].tools.filter(name => name !== "codemode"));
   results.interactive.roles = {};
