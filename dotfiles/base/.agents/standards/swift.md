@@ -1,6 +1,6 @@
 +++
 name = "swift"
-summary = "Swift follows the Swift API Design Guidelines for clear, fluent names and labels, documents every declaration, and keeps Swift 6 data-race safety without unchecked escapes."
+summary = "Swift follows the Swift API Design Guidelines for clear, fluent names and labels, documents public declarations, and keeps Swift 6 data-race safety without unchecked escapes."
 
 [[trigger]]
 paths = ["*.swift"]
@@ -19,7 +19,7 @@ Rules for naming, labels, and documentation come from the [Swift API Design Guid
 ### Fundamentals
 
 - Clarity at the point of use matters most; judge a declaration by how its call site reads. Clarity beats brevity.
-- Write a doc comment for every declaration. Start with a one-sentence summary fragment ending in a period: what a function does and returns, what a subscript accesses, what an initializer creates, what anything else is. Use symbol markup (`- Parameter`, `- Returns`, `- Throws`). If an API is hard to describe simply, reconsider its design.
+- Write a doc comment for every public declaration. Start with a one-sentence summary fragment ending in a period: what a function does and returns, what a subscript accesses, what an initializer creates, what anything else is. Use symbol markup (`- Parameter`, `- Returns`, `- Throws`). If an API is hard to describe simply, reconsider its design.
 - Document the complexity of a computed property that is not O(1).
 
 ### Names
