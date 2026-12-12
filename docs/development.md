@@ -61,8 +61,7 @@ The `xsh-fs-lint` check (`tools/xsh-fs-lint/check.xsh`, run by `sh tools/xsh-fs-
 | `sync doctor` and default tool inventory | `python3 -I tools/sync/test_capabilities.py` |
 | `orchestrate` skill | `python3 -I dotfiles/orchestrate-test.py` |
 | instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py` |
-| git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `python3 -I dotfiles/worktree-prepare-test.py`, `python3 -I dotfiles/disk-pressure-test.py`, and `node dotfiles/pi-disk-pressure-test.mjs` |
-| `codex-campaign-closeout` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh` checks the XSH command against the recorded cases |
+| git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `python3 -I dotfiles/worktree-prepare-test.py`, `python3 -I dotfiles/disk-pressure-test.py`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh` |
 | the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
 | a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
 | an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`) | `sh tools/xsh-fs-lint/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh` |
@@ -90,6 +89,8 @@ The `xsh-fs-lint` check (`tools/xsh-fs-lint/check.xsh`, run by `sh tools/xsh-fs-
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/macos-test.py`, `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/lean-test.py`, and `uvx ruff check host/macos/macos host/macos/macos-test.py host/macos/lean.py host/macos/lean-test.py` |
 <!-- checks:end -->
+
+The campaign closeout check runs `codex-campaign-closeout` against recorded parity cases. Pass a case name such as `retention-and-hook` to `sh dotfiles/codex-campaign-closeout-test.sh` to run it on its own.
 
 `sh sync check` and `./lint` cover several repository areas. Use them for changes that cross areas; they do not replace checks omitted from `sync`.
 
