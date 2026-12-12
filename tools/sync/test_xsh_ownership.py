@@ -13,7 +13,7 @@ import time
 import unittest
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import xsh_prepared
@@ -279,10 +279,11 @@ class XshOwnershipTests(XshHomeFixture):
         recorded = self.fixture.recorded
         index = len(self.fixture.observed)
         if recorded is None or index >= len(recorded):
-            self.fixture.check({})
-        self.restore(recorded[index]["left"])
-        self.fixture.check(recorded[index])
-        return recorded[index]["finished"]
+            self.fail(f"{self.fixture.path} holds no state for step {step}; re-record it")
+        left = cast(dict[str, Any], recorded[index])
+        self.restore(left["left"])
+        self.fixture.check(left)
+        return bool(left["finished"])
 
     def test_every_interrupted_fold_completes_the_same_way(self):
         """Each state a fold killed between two writes leaves, made by Python's fold, is finished the same way by the executor."""
