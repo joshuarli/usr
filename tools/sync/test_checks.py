@@ -214,6 +214,8 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh',
             "sh tools/python-allowlist/check.sh",
             'TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh',
+            "sh tools/xsh-fs-lint/check.sh",
+            'TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh',
             "(cd dotfiles && sh worktree-remove-test.sh)",
             "python3 -I dotfiles/worktree-retire-test.py",
             "python3 -I dotfiles/disk-pressure-test.py",
