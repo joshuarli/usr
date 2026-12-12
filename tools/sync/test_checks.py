@@ -411,13 +411,13 @@ class RunnerTests(unittest.TestCase):
                     Check("bad", (area,), ("sh", "-c", f"echo bad >> {log}; exit 1"), ("a.txt",)))
         (self.root / "a.txt").write_text("two\n")
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(1, checks.run_changed(self.root, (), False, registry))
-            self.assertEqual(1, checks.run_changed(self.root, (), False, registry))
+            self.assertEqual(1, checks.run_changed(self.root, (), False, registry, jobs=1))
+            self.assertEqual(1, checks.run_changed(self.root, (), False, registry, jobs=1))
         self.assertEqual(["ok", "bad", "bad"], log.read_text().split())
         self.assertIn("ok: exit 0 (passed on this tree before)", out.getvalue())
         (self.root / "a.txt").write_text("three\n")
         with contextlib.redirect_stdout(io.StringIO()):
-            checks.run_changed(self.root, (), False, registry)
+            checks.run_changed(self.root, (), False, registry, jobs=1)
         self.assertEqual(["ok", "bad", "bad", "ok", "bad"], log.read_text().split())
 
     def test_changed_runs_independent_checks_at_the_same_time(self):
