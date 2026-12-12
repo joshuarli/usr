@@ -36,7 +36,7 @@ A name without a skill directory is a standard: read `~/.agents/standards/<name>
 | --- | --- | --- |
 | Boundaries and public API | `api-surface-and-module-boundaries` | Is the surface wider than the contract? Do dependencies run one way? |
 | Domain model | `make-invalid-states-unrepresentable`, `typing-audit` | Do the core types admit states the domain forbids, and do declared types match runtime behavior? |
-| Duplicated facts, config | `single-source-of-truth`, `deduplicate` | Which facts, defaults, limits, and repeated logic live in several places? |
+| Duplicated facts, config | `single-source-of-truth` | Which facts, defaults, limits, and repeated logic live in several places? |
 | Effects and testability | `isolate-effects` | Is decision logic tangled with I/O, clocks, and environment? |
 | Errors | `error-model` | Are failures typed, propagated, and mapped consistently, or swallowed? |
 | Concurrency, lifecycle | `lifecycle-concurrency` | Leaked tasks or processes, unbounded queues, retries, shutdown? |

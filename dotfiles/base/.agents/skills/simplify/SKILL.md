@@ -24,8 +24,7 @@ Reduce what a maintainer must understand, remember, or coordinate to change the 
   | Mechanism | Skill |
   | --- | --- |
   | Unused paths and their consumers | [dead-code-archaeology](../dead-code-archaeology/SKILL.md) |
-  | Repeated logic that must evolve together | [deduplicate](../deduplicate/SKILL.md) |
-  | Repeated facts, defaults, or closed sets | [single-source-of-truth](../single-source-of-truth/SKILL.md) |
+  | Repeated facts, defaults, closed sets, or logic that must evolve together | [single-source-of-truth](../single-source-of-truth/SKILL.md) |
   | Representations admitting forbidden states | [make-invalid-states-unrepresentable](../make-invalid-states-unrepresentable/SKILL.md) |
   | Consequential uncertainty between whole designs | [architect](../architect/SKILL.md) |
   | Redundant or implementation-coupled tests | [test-audit](../test-audit/SKILL.md) |
