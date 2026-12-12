@@ -1,8 +1,4 @@
-//! The ancestor walk of `session_name()` in tools/mail/mail.py, without spawning `ps`.
-//!
-//! Only macOS has a proven equivalent of `ps -axo pid=,ppid=,lstart=,comm=` (the
-//! start time `ps` prints is rounded by the platform's own `ps`, so a derived
-//! identity could differ on other systems); elsewhere the reference derives it.
+//! The ancestor walk of `session_name()` in tools/mail/mail.py.
 
 use sha2::{Digest, Sha256};
 
@@ -18,7 +14,7 @@ pub struct Process {
 
 /// The identity of the nearest agent ancestor, or None when the reference would
 /// fail or this platform cannot read the table.
-pub fn derive(parent: u32, inspect: impl Fn(u32) -> Option<Process>) -> Option<String> {
+pub fn derive(parent: u32, mut inspect: impl FnMut(u32) -> Option<Process>) -> Option<String> {
     let mut pid = parent;
     while pid > 1 {
         let process = inspect(pid)?;
@@ -33,8 +29,36 @@ pub fn derive(parent: u32, inspect: impl Fn(u32) -> Option<Process>) -> Option<S
     None
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn lookup(parent: u32) -> Option<String> {
     derive(parent, platform::inspect)
+}
+
+#[cfg(target_os = "linux")]
+pub fn lookup(parent: u32) -> Option<String> {
+    let output = std::process::Command::new("ps")
+        .args(["-axo", "pid=,ppid=,lstart=,comm="])
+        .env("LC_ALL", "C")
+        .output().ok()?;
+    if !output.status.success() || !output.stderr.is_empty() {
+        return None;
+    }
+    linux_lookup(parent, std::str::from_utf8(&output.stdout).ok()?)
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn linux_lookup(parent: u32, listing: &str) -> Option<String> {
+    let row = regex::Regex::new(r"^ *([0-9]+) +([0-9]+) +([^ ]+ +[^ ]+ +[0-9]+ +[^ ]+ +[0-9]+) +(.+?) *$").expect("ps pattern");
+    let mut processes = std::collections::HashMap::new();
+    for fields in listing.lines().filter_map(|line| row.captures(line)) {
+        let pid: u32 = fields[1].parse().ok()?;
+        processes.insert(pid, Process {
+            parent: fields[2].parse().ok()?,
+            started: fields[3].to_owned(),
+            command: fields[4].trim().to_owned(),
+        });
+    }
+    derive(parent, |pid| processes.remove(&pid))
 }
 
 #[cfg(target_os = "macos")]
@@ -168,7 +192,7 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod platform {
     use super::Process;
 
@@ -185,6 +209,18 @@ mod tests {
         move |pid| {
             rows.iter().find(|row| row.0 == pid).map(|row| Process { parent: row.1, started: row.2.to_string(), command: row.3.to_string() })
         }
+    }
+
+    #[test]
+    fn linux_table_preserves_start_padding_and_nearest_comm() {
+        let rows = " 80  40 Fri Dec  4 10:00:00 2026 sh (worker)\n\
+                    40 30 Fri Dec  4 09:00:00 2026 /opt/bin/codex  \n\
+                    30 1 Thu Dec  3 10:00:00 2026 claude\n";
+        assert_eq!(linux_lookup(80, rows), derive(40, table(&[(40, 1, "Fri Dec  4 09:00:00 2026", "codex")])));
+        assert_eq!(linux_lookup(80, &rows.replace("codex", "codex helper")), linux_lookup(30, rows));
+        assert_eq!(linux_lookup(80, &rows.replace("40 30", "bad")), None);
+        assert_eq!(linux_lookup(80, &rows.replace("80  40", "80  80")), None);
+        assert_eq!(linux_lookup(1, rows), None);
     }
 
     #[test]
