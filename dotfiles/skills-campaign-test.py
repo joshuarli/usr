@@ -404,8 +404,8 @@ class SkillCampaignTests(unittest.TestCase):
             self.assertTrue(evidence.is_file())
             content = evidence.read_text(encoding="utf-8")
             self.assertIn("observed: link target and contents match the fixture", content)
-            self.assertIn("observed: repeat run produced no changes or output", content)
-            self.assertIn("observed: Python linker reported the conflict and preserved both destination and source", content)
+            self.assertIn("observed: repeat run reported links current and preserved target and contents", content)
+            self.assertIn("observed: sync links reported the conflict and preserved both destination and source", content)
             artifacts.append(evidence)
         fake_bin = Path(tempfile.mkdtemp(prefix="verify-usr-failure-", dir=work))
         try:
