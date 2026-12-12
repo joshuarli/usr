@@ -212,10 +212,6 @@
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -239,7 +235,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz download failed",
+     "detail": "RuntimeError: install codex skipped: could not resolve the latest GitHub release",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -247,17 +243,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz download failed"
+   "✗ Skipping codex: could not resolve the latest GitHub release"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -281,7 +273,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz download failed",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz download failed",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -289,17 +281,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz download failed"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz download failed"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -323,7 +311,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz download failed",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -331,17 +319,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz download failed"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -365,7 +349,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz checksum mismatch",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -373,17 +357,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz checksum mismatch"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -407,7 +387,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz contains an invalid path",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -415,17 +395,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz contains an invalid path"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -449,7 +425,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz contains an invalid path",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -457,18 +433,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz contains an invalid path"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz contains an invalid path"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
-   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -492,7 +463,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz contains an invalid path",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -500,7 +471,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz contains an invalid path"
   ],
   "stdout": []
  },
@@ -535,7 +506,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz could not be extracted",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -543,7 +514,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz could not be extracted"
   ],
   "stdout": []
  },
@@ -578,7 +549,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz could not be extracted",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -586,7 +557,50 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz could not be extracted"
   ],
   "stdout": []
  },
@@ -626,7 +640,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -634,7 +648,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -674,7 +688,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -682,7 +696,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -722,7 +736,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -730,7 +744,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -769,7 +783,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -777,7 +791,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -818,7 +832,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -826,7 +840,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -861,7 +875,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted",
+     "detail": "RuntimeError: install codex skipped: codex-package-aarch64-apple-darwin.tar.gz could not be extracted",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -869,7 +883,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-aarch64-apple-darwin.tar.xz could not be extracted"
+   "✗ Skipping codex: codex-package-aarch64-apple-darwin.tar.gz could not be extracted"
   ],
   "stdout": []
  },
@@ -1086,10 +1100,6 @@
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -1113,7 +1123,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz download failed",
+     "detail": "RuntimeError: install codex skipped: could not resolve the latest GitHub release",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1121,17 +1131,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz download failed"
+   "✗ Skipping codex: could not resolve the latest GitHub release"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -1155,7 +1161,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz download failed",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz download failed",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1163,17 +1169,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz download failed"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz download failed"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -1197,7 +1199,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz download failed",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1205,17 +1207,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz download failed"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -1239,7 +1237,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz checksum mismatch",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1247,17 +1245,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz checksum mismatch"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -1281,7 +1275,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz contains an invalid path",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1289,17 +1283,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz contains an invalid path"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -1323,7 +1313,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz contains an invalid path",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1331,18 +1321,13 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz contains an invalid path"
   ],
   "stdout": []
  },
  {
   "commands": [],
   "home": {
-   ".codex": "dir 755",
-   ".codex/packages": "dir 755",
-   ".codex/packages/standalone": "dir 755",
-   ".codex/packages/standalone/releases": "dir 755",
-   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/share": "dir 755",
@@ -1366,7 +1351,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz contains an invalid path",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1374,7 +1359,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz contains an invalid path"
   ],
   "stdout": []
  },
@@ -1409,7 +1394,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz could not be extracted",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1417,7 +1402,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz could not be extracted"
   ],
   "stdout": []
  },
@@ -1452,7 +1437,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz could not be extracted",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1460,7 +1445,50 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz could not be extracted"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".codex": "dir 755",
+   ".codex/packages": "dir 755",
+   ".codex/packages/standalone": "dir 755",
+   ".codex/packages/standalone/releases": "dir 755",
+   ".codex/packages/standalone/releases/.codex.<stage>": "dir 700",
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz could not be extracted",
+     "name": "tool:codex",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz could not be extracted"
   ],
   "stdout": []
  },
@@ -1500,7 +1528,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1508,7 +1536,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -1548,7 +1576,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1556,7 +1584,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -1596,7 +1624,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1604,7 +1632,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -1643,7 +1671,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1651,7 +1679,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -1692,7 +1720,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1700,7 +1728,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz is missing required package files"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz is missing required package files"
   ],
   "stdout": []
  },
@@ -1735,7 +1763,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install codex skipped: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted",
+     "detail": "RuntimeError: install codex skipped: codex-package-x86_64-unknown-linux-musl.tar.gz could not be extracted",
      "name": "tool:codex",
      "state": "failed"
     }
@@ -1743,7 +1771,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping codex: codex-0.169.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
+   "✗ Skipping codex: codex-package-x86_64-unknown-linux-musl.tar.gz could not be extracted"
   ],
   "stdout": []
  }

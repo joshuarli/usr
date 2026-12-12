@@ -207,7 +207,7 @@ The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitH
   - `zig`, `node-build` and `uv` from their verified release manifests (`sync_bundles.xsh`);
   - `nodejs`, `pnpm`, `cmd`, `cf`, `agent-browser` and `dsh` (`sync_node.xsh`);
   - the archive bundles `ssh`, `oxish`, `bctl`, `ctrs`, `ffmpeg` and `player` (`sync_archive_tools.xsh`), with staged extraction, the `current` and `releases` layout checks and Python's `gh`, `codesign`, `xattr`, `install_name_tool` and `ldd` commands;
-  - the harness CLIs `claude`, `codex`, `devin` and `opencode` (`sync_harness_tools.xsh`);
+  - the harness CLIs `claude`, `codex`, `devin` and `opencode` (`sync_harness_tools.xsh`). Codex and OpenCode resolve the latest stable release through GitHub on each reconciliation. Sync updates recognized standalone installs, including manual installs, and leaves unidentified launchers alone. It skips the archive download when the installed version is current or newer. A missing or mismatched GitHub SHA-256 blocks replacement. Successful reconciliation records the installed version in the existing tool receipt under `$XDG_STATE_HOME/dl` (default `~/.local/state/dl`);
   - `antigravity` (`agy`), `muse`, `fx`, `agent-desktop` and `ghostty-custom` (`sync_app_tools.xsh`). `ghostty-custom` installs into `GHOSTTY_APPLICATIONS_DIR`, default `/Applications`;
   - the pinned Pi release (`sync_pi.xsh`), with pin, provenance and `SHA256SUMS` checks, layout-checked extraction, the receipt, the launcher and the generation selection.
   

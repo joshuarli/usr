@@ -1783,17 +1783,14 @@ sys.exit(1)
         self.assertEqual(unavailable.call_args.args, ("dsh", "no npm release found"))
 
     def test_codex_install_and_checksum(self):
-        import hashlib
         target = "x86_64-unknown-linux-musl"
-        asset = f"codex-{installer.CODEX_VERSION}-{target}.tar.xz"
-        url = f"{installer.MIRROR_BASE}/{asset}"
-        payload = make_tar({"codex-package.json": b"{}", "bin/codex": b"c", "bin/codex-code-mode-host": b"m", "codex-path/rg": b"r"},
-                           mode="w:xz")
-        digest = hashlib.sha256(payload).hexdigest()
-        routes = {url: payload}
-        with patch.dict(installer.CODEX_MIRROR_SHA256, {target: digest}):
-            inst = self.make(routes)
-            inst.install_codex()
+        asset = f"codex-package-{target}.tar.gz"
+        url, routes = self.harness_release_routes(
+            "openai/codex", "rust-v0.169.0", asset,
+            make_tar({"codex-package.json": b"{}", "bin/codex": b"c", "bin/codex-code-mode-host": b"m", "codex-path/rg": b"r"}),
+        )
+        inst = self.make(routes)
+        inst.install_codex()
         self.assertTrue(self.dest_path("codex").is_symlink())
         bad = dict(routes)
         bad[url] = b"tampered"
@@ -1802,9 +1799,14 @@ sys.exit(1)
         (self.home / ".local/state/dl/codex").unlink(missing_ok=True)
         import shutil as _shutil
         _shutil.rmtree(self.home / ".codex/packages/standalone/releases", ignore_errors=True)
-        with patch.dict(installer.CODEX_MIRROR_SHA256, {target: digest}):
-            with self.assertRaises(SkipInstall):
-                inst.install_codex()
+        with self.assertRaisesRegex(SkipInstall, "checksum mismatch"):
+            inst.install_codex()
+
+    def harness_release_routes(self, repo: str, tag: str, asset: str, payload: bytes) -> tuple[str, dict[str, bytes]]:
+        url = f"https://github.com/{repo}/releases/download/{tag}/{asset}"
+        metadata = {"tag_name": tag, "assets": [{"name": asset, "browser_download_url": url,
+                                                "digest": f"sha256:{hashlib.sha256(payload).hexdigest()}"}]}
+        return url, {url: payload, f"https://api.github.com/repos/{repo}/releases/latest": json.dumps(metadata).encode()}
 
     def test_devin_install_current_and_checksum(self):
         import hashlib
@@ -2370,42 +2372,33 @@ esac
                 self.assertIn(expected, installer.ctrs_pin_problem(broken))
 
     def test_opencode_archive_shim_and_current(self):
-        import hashlib
-        target = "linux-x64"
-        asset = f"opencode-{installer.OPENCODE_VERSION}-{target}.tar.xz"
-        url = f"{installer.MIRROR_BASE}/{asset}"
-        payload = make_tar({"opencode": b"binary"}, mode="w:xz")
-        digest = hashlib.sha256(payload).hexdigest()
-        with patch.dict(installer.OPENCODE_MIRROR_SHA256, {target: digest}):
-            inst = self.make({url: payload})
-            inst.install_opencode()
-            self.assertEqual((self.home / ".opencode/bin/opencode").read_bytes(), b"binary")
-            self.assertFalse(self.dest_path("opencode2").exists())
-            self.assertFalse((self.home / ".opencode/bin/opencode2").exists())
-            self.assertEqual(self.dest_path("opencode").read_text(), '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"\n')
-            inst = self.make({url: payload})
-            inst.install_opencode()
-            self.assertFalse(inst.changed)
+        url, routes = self.harness_release_routes("anomalyco/opencode", "v2.3.0", "opencode-linux-x64.tar.gz",
+                                                  make_tar({"opencode": b"binary"}))
+        inst = self.make(routes)
+        inst.install_opencode()
+        self.assertEqual((self.home / ".opencode/bin/opencode").read_bytes(), b"binary")
+        self.assertFalse(self.dest_path("opencode2").exists())
+        self.assertFalse((self.home / ".opencode/bin/opencode2").exists())
+        self.assertEqual(self.dest_path("opencode").read_text(), '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"\n')
+        del routes[url]
+        inst = self.make(routes)
+        inst.install_opencode()
+        self.assertFalse(inst.changed)
+        self.assertNotIn(url, inst.fetched)
 
     def test_opencode_keeps_foreign_file(self):
-        import hashlib
-        target = "linux-x64"
-        asset = f"opencode-{installer.OPENCODE_VERSION}-{target}.tar.xz"
-        url = f"{installer.MIRROR_BASE}/{asset}"
-        payload = make_tar({"opencode": b"binary"}, mode="w:xz")
-        digest = hashlib.sha256(payload).hexdigest()
-        inst = self.make({url: payload})
+        inst = self.make({})
         foreign = self.dest_path("opencode")
         foreign.write_text("#!/bin/sh\necho foreign\n")
         foreign.chmod(0o755)
-        with patch.dict(installer.OPENCODE_MIRROR_SHA256, {target: digest}):
-            inst.install_opencode()
+        inst.install_opencode()
         self.assertEqual(foreign.read_text(), "#!/bin/sh\necho foreign\n")
+        self.assertEqual(inst.fetched, [])
 
     def test_opencode_retires_legacy_launchers(self):
         state = self.home / ".local/state/dl"
         state.mkdir(parents=True, exist_ok=True)
-        old_record = f"opencode2-{installer.OPENCODE_VERSION}-linux-x64\n"
+        old_record = "opencode2-2.3.0-linux-x64\n"
         (state / "opencode2").write_text(old_record)
         shim = '#!/bin/sh\nexec "${HOME}/.opencode/bin/opencode" "$@"\n'
         for old in (self.dest_path("opencode2"), self.home / ".opencode/bin/opencode2"):
@@ -2423,7 +2416,7 @@ esac
     def test_opencode_upgrades_legacy_install_without_redownload(self):
         state = self.home / ".local/state/dl"
         state.mkdir(parents=True, exist_ok=True)
-        (state / "opencode2").write_text(f"opencode2-{installer.OPENCODE_VERSION}-linux-x64\n")
+        (state / "opencode2").write_text("opencode2-2.3.0-linux-x64\n")
         binary = self.home / ".opencode/bin/opencode"
         binary.parent.mkdir(parents=True, exist_ok=True)
         binary.write_bytes(b"binary")
@@ -2433,11 +2426,14 @@ esac
             launcher.parent.mkdir(parents=True, exist_ok=True)
             launcher.write_text(shim)
             launcher.chmod(0o755)
-        inst = self.make({})
+        url, routes = self.harness_release_routes("anomalyco/opencode", "v2.3.0", "opencode-linux-x64.tar.gz", b"")
+        del routes[url]
+        inst = self.make(routes)
         inst.install_opencode()
         self.assertFalse(inst.changed)
         self.assertEqual(binary.read_bytes(), b"binary")
-        self.assertEqual(self.state("opencode"), f"opencode-{installer.OPENCODE_VERSION}-linux-x64")
+        self.assertEqual(self.state("opencode"), "opencode-2.3.0-linux-x64")
+        self.assertNotIn(url, inst.fetched)
         self.assertFalse(self.dest_path("opencode2").exists())
         self.assertFalse((self.home / ".opencode/bin/opencode2").exists())
 

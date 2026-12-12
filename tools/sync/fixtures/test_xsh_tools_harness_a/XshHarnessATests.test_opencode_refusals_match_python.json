@@ -9,9 +9,45 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install opencode skipped: could not resolve the latest GitHub release",
+     "name": "tool:opencode",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping opencode: could not resolve the latest GitHub release"
+  ],
+  "stdout": []
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -51,9 +87,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -93,9 +127,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -135,9 +167,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -153,7 +183,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-darwin-arm64.zip is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -161,7 +191,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -177,9 +207,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -195,7 +223,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-darwin-arm64.zip is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -203,7 +231,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -219,9 +247,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -237,7 +263,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-darwin-arm64.zip is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -245,7 +271,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -261,9 +287,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -279,7 +303,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-darwin-arm64.zip is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -287,7 +311,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -303,9 +327,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -321,7 +343,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-darwin-arm64.zip is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -329,7 +351,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -345,9 +367,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -363,7 +383,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-darwin-arm64.zip is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -371,7 +391,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-darwin-arm64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -387,9 +407,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -405,7 +423,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: download failed",
+     "detail": "RuntimeError: install opencode skipped: could not resolve the latest GitHub release",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -413,11 +431,9 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: download failed"
+   "✗ Skipping opencode: could not resolve the latest GitHub release"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -429,9 +445,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -471,9 +485,47 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "<host>",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install opencode skipped: download failed",
+     "name": "tool:opencode",
+     "state": "failed"
+    }
+   ]
+  },
+  "status": 1,
+  "stderr": [
+   "✗ Skipping opencode: download failed"
+  ],
+  "stdout": [
+   "↓ Downloading opencode ..."
+  ]
+ },
+ {
+  "commands": [],
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -513,9 +565,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -531,7 +581,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-linux-x64.tar.gz is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -539,7 +589,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -555,9 +605,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -573,7 +621,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-linux-x64.tar.gz is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -581,7 +629,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -597,9 +645,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -615,7 +661,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-linux-x64.tar.gz is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -623,7 +669,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -639,9 +685,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -657,7 +701,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-linux-x64.tar.gz is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -665,7 +709,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -681,9 +725,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -699,7 +741,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-linux-x64.tar.gz is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -707,7 +749,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."
@@ -723,9 +765,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
    "command": "tools",
@@ -741,7 +781,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install opencode skipped: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary",
+     "detail": "RuntimeError: install opencode skipped: opencode-linux-x64.tar.gz is missing the opencode binary",
      "name": "tool:opencode",
      "state": "failed"
     }
@@ -749,7 +789,7 @@
   },
   "status": 1,
   "stderr": [
-   "✗ Skipping opencode: opencode-2.3.0-linux-x64.tar.xz is missing the opencode binary"
+   "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
   "stdout": [
    "↓ Downloading opencode ..."

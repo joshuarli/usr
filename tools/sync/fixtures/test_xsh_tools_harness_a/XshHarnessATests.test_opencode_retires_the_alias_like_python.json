@@ -155,7 +155,8 @@
    ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/opencode2\nF\t$ROOT/home/.local/state/dl/opencode2\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".opencode/bin": "dir 755",
+   ".opencode/bin/opencode": "file 755 text:#!/bin/sh\necho harness\n"
   },
   "report": {
    "command": "tools",
@@ -198,7 +199,8 @@
    ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/opencode2\nF\t$ROOT/home/.local/state/dl/opencode2\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".opencode/bin": "dir 755",
+   ".opencode/bin/opencode": "file 755 text:#!/bin/sh\necho harness\n"
   },
   "report": {
    "command": "tools",
@@ -241,7 +243,8 @@
    ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/opencode2\nF\t$ROOT/home/.local/state/dl/opencode2\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".opencode": "dir 755",
-   ".opencode/bin": "dir 755"
+   ".opencode/bin": "dir 755",
+   ".opencode/bin/opencode": "file 755 text:#!/bin/sh\necho harness\n"
   },
   "report": {
    "command": "tools",
