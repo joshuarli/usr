@@ -148,7 +148,6 @@ class PlannerTests(unittest.TestCase):
 
     def test_python_sources_and_tests_select_their_behavior_suites(self):
         pins = {
-            "tools/todo/src/todo.py": "todo",
             "tools/usage/src/usage": "usage",
             "tools/usage/tests/test_usage.py": "usage",
             "dotfiles/base/.local/bin/usage": "usage",
@@ -157,7 +156,6 @@ class PlannerTests(unittest.TestCase):
             "dotfiles/base/.local/bin/close-stale-prs.py": "close-stale-prs",
             "tools/sync/checks.py": "sync-checks",
             "tools/sync/test_checks.py": "sync-checks",
-            "tools/todo/tests/test_todo.py": "todo",
             "tools/sync/test_kache_archive.py": "kache-archive",
             "dotfiles/setup-kache-test.py": "kache-archive",
             "tools/pi/test_runtime_profiles.py": "pi-runtime-profiles",
@@ -168,10 +166,11 @@ class PlannerTests(unittest.TestCase):
             self.assertEqual((), plan.unmapped, path)
 
     def test_todo_parity_covers_xsh_tool_and_runtime(self):
-        for path in ("tools/todo/src/todo.xsh", "tools/todo/tests/fixtures/replay.json",
+        for path in ("dotfiles/base/.local/bin/todo", "tools/todo/src/todo.xsh",
+                     "tools/todo/tests/fixtures/replay.json", "bootstrap/xsh-run",
                      "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"):
             plan = checks.plan([Change(path)], LINUX, no_shebang)
-            parity = next(entry for entry in plan.checks if entry.check.id == "todo-parity")
+            parity = next(entry for entry in plan.checks if entry.check.id == "todo")
             self.assertEqual(("sh", "tools/todo/tests/parity.sh"), parity.argv)
 
     def test_platform_and_command_requirements_mark_checks_unrunnable(self):

@@ -12635,6 +12635,85 @@
       "exit": 0,
       "stdout": "",
       "stderr": ""
+    },
+    {
+      "argv": [
+        "tree",
+        "ABC-1"
+      ],
+      "cwd": ".",
+      "env": {
+        "REPOMOD_ROOT": "<root>/repos",
+        "GIT_CEILING_DIRECTORIES": "<tmp>"
+      },
+      "stdin": "",
+      "before": {
+        ".todo.lock": {
+          "dir": null,
+          "text": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "link": null
+        },
+        "TODO.md": {
+          "dir": null,
+          "text": "ff7906cdde51fb403c41ecfbf6154028f84c726642a0ce7c45ab076748b2c8d5",
+          "link": null
+        }
+      },
+      "after": {
+        ".todo.lock": {
+          "dir": null,
+          "text": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "link": null
+        },
+        "TODO.md": {
+          "dir": null,
+          "text": "ff7906cdde51fb403c41ecfbf6154028f84c726642a0ce7c45ab076748b2c8d5",
+          "link": null
+        }
+      },
+      "exit": 0,
+      "stdout": "ABC-1 · P2 · One\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "unblock",
+        "ABC-2",
+        "ABC-1"
+      ],
+      "cwd": ".",
+      "env": {
+        "REPOMOD_ROOT": "<root>/repos",
+        "GIT_CEILING_DIRECTORIES": "<tmp>"
+      },
+      "stdin": "",
+      "before": {
+        ".todo.lock": {
+          "dir": null,
+          "text": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "link": null
+        },
+        "TODO.md": {
+          "dir": null,
+          "text": "ff7906cdde51fb403c41ecfbf6154028f84c726642a0ce7c45ab076748b2c8d5",
+          "link": null
+        }
+      },
+      "after": {
+        ".todo.lock": {
+          "dir": null,
+          "text": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "link": null
+        },
+        "TODO.md": {
+          "dir": null,
+          "text": "a02cbf93b06c3f154bf13d696e1899eb9c5c1efff2e5941654dfb09ffe954fc2",
+          "link": null
+        }
+      },
+      "exit": 0,
+      "stdout": "{\n  \"id\": \"ABC-2\",\n  \"priority\": \"P2\",\n  \"title\": \"Two\",\n  \"area\": \"Delegation\",\n  \"where\": \"`a:1`\",\n  \"problem\": \"Broken\",\n  \"recommendation\": \"Fix it\",\n  \"fix_with\": \"none\",\n  \"effort\": \"S\"\n}\n",
+      "stderr": ""
     }
   ],
   "files": {
