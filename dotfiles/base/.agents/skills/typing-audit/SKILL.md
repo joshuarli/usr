@@ -59,4 +59,6 @@ Run the project's type checker on the affected contract and consumers. The check
 - **`assert_type`:** only where a precise type could decay to `Any` unnoticed.
 - **Don't add:** tests of dependency behavior, smoke tests, or a type assertion for every annotation.
 
+**The test:** each change rejects a program the checker accepted before or deletes trust, and its witness fails without the change.
+
 **Report:** each finding with its class, the old claim and actual behavior, the corrected contract, the witnesses now rejected and the trust deleted, each escape hatch kept with its justification, any runtime or public API change, the deferred leads in rank order, and the checks run or not run. For review-only work, give each finding a witness and separate uncertainty from demonstrated defects.
