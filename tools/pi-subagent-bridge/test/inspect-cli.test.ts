@@ -2,11 +2,13 @@ import test, { after, before } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
+import { bridgeFixture } from "./bridge-fixture.ts"
+import { ALL_HARNESSES } from "./harness-fixtures.ts"
 import { Scratch, commandLane, commandResultLine, toolQueued, type Repo } from "./worker-fixtures.ts"
 
-const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
+const enabled = bridgeFixture(ALL_HARNESSES)
+const disabled = bridgeFixture({ ...ALL_HARNESSES, "pi-subagent-bridge": false })
 const scratch = new Scratch()
 let repo: Repo, finished: string, crashed: string, running: string
 before(async () => {
@@ -16,9 +18,13 @@ before(async () => {
   crashed = commandLane(repo, 2, gone, [toolQueued("Download kernel")], { title: "Crashed lane" })
   running = commandLane(repo, 3, alive, [toolQueued("Waiting")], { title: "Running lane" })
 })
-after(() => scratch.close())
+after(() => { scratch.close(); enabled.close(); disabled.close() })
 
 function run(...args: string[]) {
+  return runWith(enabled.cli, ...args)
+}
+
+function runWith(cli: string, ...args: string[]) {
   return spawnSync(process.execPath, ["--experimental-strip-types", cli, ...args], {
     encoding: "utf8", timeout: 30000, cwd: scratch.path,
     env: { ...process.env, XDG_STATE_HOME: join(scratch.path, "state"), WORKER_CAMPAIGN_ROOTS: "" },
@@ -101,6 +107,17 @@ test("inspect and watch settle a terminal lease but keep a running one", async (
   const holderInspected = run("inspect", shared.root, holder)
   assert.equal(holderInspected.status, 0, holderInspected.stderr)
   assert.equal(activeWorktreeOwner(shared.directory, shared.cwd), null)
+})
+
+test("campaign is refused while the bridge switch is off but inspect and watch still read records", () => {
+  const refused = runWith(disabled.cli, "campaign", "list", repo.root)
+  assert.equal(refused.status, 1)
+  assert.match(refused.stderr, /pi-subagent-bridge is disabled in harnesses\.json/)
+  assert.equal(refused.stdout, "")
+  const inspected = runWith(disabled.cli, "inspect", repo.root, finished)
+  assert.equal(inspected.status, 0, inspected.stderr)
+  assert.equal(JSON.parse(inspected.stdout).execution_state, "succeeded")
+  assert.equal(runWith(disabled.cli, "watch", "--state", repo.root, running).stdout, "running\n")
 })
 
 test("campaign lists, reports, acknowledges and times out", () => {
