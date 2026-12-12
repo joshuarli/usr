@@ -1,6 +1,9 @@
 ---
 name: scrub
-description: 'Audit a repository and its full Git history for private or real-life information (peoples names, handles, emails, captured datasets, local paths), classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures. Use before publishing a repo or when asked to scrub PII from history. Coordinate with git-history-trim when the concern also includes large obsolete artifacts. Skip live credential incidents: rotate the credential first.'
+description: "Use for /scrub: audit a repository and its full Git history for private or real-life information (peoples names, handles, emails, captured datasets, local paths), classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures. Skip live credential incidents."
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Scrub private information from a repository
@@ -30,6 +33,7 @@ description: 'Audit a repository and its full Git history for private or real-li
 - Use `git filter-repo` (`uv tool install git-filter-repo` when missing). Its callbacks take Python *bodies*, so any helper file must be ASCII-only: bytes literals reject non-ASCII characters, including em dashes.
 - Drop whole dataset files with `--file-info-callback` returning `(None, mode, blob_id)`. Replace a real fixture wholesale by returning `value.insert_file_with_contents(synthetic)` for that filename.
 - `--replace-text` is skipped when `--file-info-callback` is present. Pass the rules file anyway and call `value.apply_replace_text(contents)` inside the callback, inserting a new blob only when the contents changed. Apply the same file to `--replace-message` for commit messages.
+- Large obsolete artifacts in the same history are handled by [git-history-trim](../git-history-trim/SKILL.md), not by these rules.
 - Rewrite only the email fields with `--email-callback`; keep author names unless the owner asks otherwise. Keep commit counts and ref topology stable.
 
 ## Verify the candidate
