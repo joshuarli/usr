@@ -619,7 +619,7 @@ class Fixture:
             self.backlog_text = backlog((ROOT / "TODO.md").read_text(encoding="utf-8"), TICKETS)
             (path / "TODO.md").write_text(self.backlog_text, encoding="utf-8")
             git(path, "init", "-q")
-            check = measure(Run(("python3", "-I", str(BIN / "todo"), "check", "--json"), path, dict(os.environ)))
+            check = measure(Run((str(BIN / "todo"), "check", "--json"), path, dict(os.environ)))
             expect_exit(check, 0)
             expect(parse_json(check.stdout).get("ok") is True, f"generated backlog fails todo check: {check.stdout[:400]}")
         return self.once("backlog", build)
@@ -631,7 +631,7 @@ class Fixture:
         git(path, "init", "-q")
         ticket = {"priority": "P2", "title": "benchmark added ticket", "area": "Bench", "where": "tools/bench/bench.py",
                   "problem": "A representative ticket body.", "recommendation": "Keep it.", "fix_with": "none", "effort": "S"}
-        return Run(("python3", "-I", str(BIN / "todo"), "add", "--json", "-"), path, dict(os.environ), json.dumps(ticket).encode())
+        return Run((str(BIN / "todo"), "add", "--json", "-"), path, dict(os.environ), json.dumps(ticket).encode())
 
 
 def sync_workloads(f: Fixture) -> tuple[Workload, ...]:
@@ -741,9 +741,9 @@ def workloads(f: Fixture) -> tuple[Workload, ...]:
         Workload("mdtool-check", "audit a copy of the tracked tree after a doc edit adds a broken link",
                  lambda: Run(("python3", "-I", mdtool, "check", "--json", "--root", str(f.docs())), f.docs(), env), docs_valid),
         Workload("todo-list", f"list a {TICKETS}-ticket backlog as JSON",
-                 lambda: Run(("python3", "-I", todo, "list", "--json"), f.backlog(), env), list_valid),
+                 lambda: Run((todo, "list", "--json"), f.backlog(), env), list_valid),
         Workload("todo-check", f"validate a {TICKETS}-ticket backlog",
-                 lambda: Run(("python3", "-I", todo, "check", "--json"), f.backlog(), env), check_valid),
+                 lambda: Run((todo, "check", "--json"), f.backlog(), env), check_valid),
         Workload("todo-add", f"file one ticket into a {TICKETS}-ticket backlog",
                  f.todo_copy, add_valid),
     )
