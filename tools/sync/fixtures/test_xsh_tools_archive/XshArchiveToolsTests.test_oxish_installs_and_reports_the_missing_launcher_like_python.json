@@ -1,0 +1,204 @@
+[
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "missing oxish",
+     "name": "tool:oxish",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading oxish-1.2.3-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/oxish-server"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/oxish-server": "link $ROOT/home/.local/share/oxish/current/bin/oxish-server",
+   ".local/bin/oxish-session": "link $ROOT/home/.local/share/oxish/current/bin/oxish-session",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/oxish": "dir 755",
+   ".local/share/oxish/current": "link $ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin",
+   ".local/share/oxish/releases": "dir 755",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin": "dir 700",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin/oxish-server": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'oxish-server 1.2.3'\n",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin/oxish-session": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'oxish-session 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/oxish-server": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/state/dl/oxish-server\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/oxish-session\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "missing oxish",
+     "name": "tool:oxish",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· oxish is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/oxish-server": "link $ROOT/home/.local/share/oxish/current/bin/oxish-server",
+   ".local/bin/oxish-session": "link $ROOT/home/.local/share/oxish/current/bin/oxish-session",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/oxish": "dir 755",
+   ".local/share/oxish/current": "link $ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin",
+   ".local/share/oxish/releases": "dir 755",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin": "dir 700",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin/oxish-server": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'oxish-server 1.2.3'\n",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin/oxish-session": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'oxish-session 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/oxish-server": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/state/dl/oxish-server\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/oxish-session\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "missing oxish",
+     "name": "tool:oxish",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading oxish-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/oxish-server"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/oxish-server": "link $ROOT/home/.local/share/oxish/current/bin/oxish-server",
+   ".local/bin/oxish-session": "link $ROOT/home/.local/share/oxish/current/bin/oxish-session",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/oxish": "dir 755",
+   ".local/share/oxish/current": "link $ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/oxish/releases": "dir 755",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin": "dir 755",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin/oxish-server": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'oxish-server 1.2.3'\n",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin/oxish-session": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'oxish-session 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/oxish-server": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/state/dl/oxish-server\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/oxish-session\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "missing oxish",
+     "name": "tool:oxish",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· oxish is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/oxish-server": "link $ROOT/home/.local/share/oxish/current/bin/oxish-server",
+   ".local/bin/oxish-session": "link $ROOT/home/.local/share/oxish/current/bin/oxish-session",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/oxish": "dir 755",
+   ".local/share/oxish/current": "link $ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/oxish/releases": "dir 755",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin": "dir 755",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin/oxish-server": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'oxish-server 1.2.3'\n",
+   ".local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin/oxish-session": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'oxish-session 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/oxish-server": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/state/dl/oxish-server\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/oxish-session\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ }
+]

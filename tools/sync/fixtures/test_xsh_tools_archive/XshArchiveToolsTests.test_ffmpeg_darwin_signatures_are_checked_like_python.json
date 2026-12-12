@@ -1,0 +1,144 @@
+[
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/bin/ffmpeg",
+   "4167588837 70 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/bin/ffmpeg"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ffmpeg skipped: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: code signature check failed for bin/ffmpeg",
+     "name": "tool:ffmpeg",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: code signature check failed for bin/ffmpeg"
+  ],
+  "stdout": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ffmpeg": "dir 755",
+   ".local/share/ffmpeg/releases": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/bin/ffmpeg",
+   "4167588837 70 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/bin/ffmpeg",
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/bin/ffprobe",
+   "1306982155 71 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/bin/ffprobe",
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavcodec.63.1.102.dylib",
+   "628233030 88 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavcodec.63.1.102.dylib",
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavdevice.63.1.102.dylib",
+   "4043027469 88 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavdevice.63.1.102.dylib",
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavfilter.12.1.102.dylib",
+   "1011298967 88 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavfilter.12.1.102.dylib",
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavformat.63.1.102.dylib",
+   "1694636313 88 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavformat.63.1.102.dylib",
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavutil.61.1.102.dylib",
+   "4133302527 88 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libavutil.61.1.102.dylib",
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libswresample.7.1.102.dylib",
+   "3954122421 88 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libswresample.7.1.102.dylib",
+   "codesign --verify --strict $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libswscale.10.1.102.dylib",
+   "3180505710 88 $ROOT/home/.local/share/ffmpeg/releases/.<stage>/lib/libswscale.10.1.102.dylib",
+   "ffmpeg -version",
+   "ffprobe -version"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ffmpeg",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ffmpeg": "link $ROOT/home/.local/share/ffmpeg/current/bin/ffmpeg",
+   ".local/bin/ffprobe": "link $ROOT/home/.local/share/ffmpeg/current/bin/ffprobe",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ffmpeg": "dir 755",
+   ".local/share/ffmpeg/current": "link $ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime",
+   ".local/share/ffmpeg/releases": "dir 755",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime": "dir 755",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/bin": "dir 755",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/bin/ffmpeg": "file 755 text:#!/bin/sh\nprintf 'ffmpeg %s\\n' \"$*\" >> \"$HOME/../commands.log\"\nexit 0\n",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/bin/ffprobe": "file 755 text:#!/bin/sh\nprintf 'ffprobe %s\\n' \"$*\" >> \"$HOME/../commands.log\"\nexit 0\n",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib": "dir 755",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavcodec.63.1.102.dylib": "file 755 sha256:9982843e0819298f570e73fbd20f0e3409487c4d0a50a0d49cced8838971357f",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavcodec.63.dylib": "link libavcodec.63.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavcodec.dylib": "link libavcodec.63.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavdevice.63.1.102.dylib": "file 755 sha256:4d2b437df807d2c374b31b54abd36f03d8c2f7e062ea8438efb4854071694605",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavdevice.63.dylib": "link libavdevice.63.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavdevice.dylib": "link libavdevice.63.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavfilter.12.1.102.dylib": "file 755 sha256:4c1d0cfcc630759a981d58652e56491fbb840aafef48414e8b3e5c290a6728f1",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavfilter.12.dylib": "link libavfilter.12.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavfilter.dylib": "link libavfilter.12.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavformat.63.1.102.dylib": "file 755 sha256:7016ba44df9149ebee6acea577fda946f780f2a792e0942c40c6b60be49a51cf",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavformat.63.dylib": "link libavformat.63.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavformat.dylib": "link libavformat.63.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavutil.61.1.102.dylib": "file 755 sha256:7ceea19354f76a47e580ea61af9aa868eac740b56047062a98c023e505697b7b",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavutil.61.dylib": "link libavutil.61.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libavutil.dylib": "link libavutil.61.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libswresample.7.1.102.dylib": "file 755 sha256:e58d5889eaec25209cef4f7eba060ab855cebcbf0c8143aac9d8ba4bb945294b",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libswresample.7.dylib": "link libswresample.7.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libswresample.dylib": "link libswresample.7.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libswscale.10.1.102.dylib": "file 755 sha256:d9515d7d496dc2fe65a39548f8055f74bf40b3800c8dd3d858233a8c356dca9f",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libswscale.10.dylib": "link libswscale.10.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/lib/libswscale.dylib": "link libswscale.10.1.102.dylib",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/share": "dir 755",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/share/ffmpeg-build": "dir 755",
+   ".local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime/share/ffmpeg-build/manifest.json": "file 755 text:{\"libraries\": {\"libavcodec\": {\"file\": \"lib/libavcodec.63.1.102.dylib\", \"links\": [\"lib/libavcodec.63.dylib\", \"lib/libavcodec.dylib\"], \"install_name\": \"@rpath/libavcodec.63.dylib\", \"sha256\": \"9982843e0819298f570e73fbd20f0e3409487c4d0a50a0d49cced8838971357f\"}, \"libavdevice\": {\"file\": \"lib/libavdevice.63.1.102.dylib\", \"links\": [\"lib/libavdevice.63.dylib\", \"lib/libavdevice.dylib\"], \"install_name\": \"@rpath/libavdevice.63.dylib\", \"sha256\": \"4d2b437df807d2c374b31b54abd36f03d8c2f7e062ea8438efb4854071694605\"}, \"libavfilter\": {\"file\": \"lib/libavfilter.12.1.102.dylib\", \"links\": [\"lib/libavfilter.12.dylib\", \"lib/libavfilter.dylib\"], \"install_name\": \"@rpath/libavfilter.12.dylib\", \"sha256\": \"4c1d0cfcc630759a981d58652e56491fbb840aafef48414e8b3e5c290a6728f1\"}, \"libavformat\": {\"file\": \"lib/libavformat.63.1.102.dylib\", \"links\": [\"lib/libavformat.63.dylib\", \"lib/libavformat.dylib\"], \"install_name\": \"@rpath/libavformat.63.dylib\", \"sha256\": \"7016ba44df9149ebee6acea577fda946f780f2a792e0942c40c6b60be49a51cf\"}, \"libavutil\": {\"file\": \"lib/libavutil.61.1.102.dylib\", \"links\": [\"lib/libavutil.61.dylib\", \"lib/libavutil.dylib\"], \"install_name\": \"@rpath/libavutil.61.dylib\", \"sha256\": \"7ceea19354f76a47e580ea61af9aa868eac740b56047062a98c023e505697b7b\"}, \"libswresample\": {\"file\": \"lib/libswresample.7.1.102.dylib\", \"links\": [\"lib/libswresample.7.dylib\", \"lib/libswresample.dylib\"], \"install_name\": \"@rpath/libswresample.7.dylib\", \"sha256\": \"e58d5889eaec25209cef4f7eba060ab855cebcbf0c8143aac9d8ba4bb945294b\"}, \"libswscale\": {\"file\": \"lib/libswscale.10.1.102.dylib\", \"links\": [\"lib/libswscale.10.dylib\", \"lib/libswscale.dylib\"], \"install_name\": \"@rpath/libswscale.10.dylib\", \"sha256\": \"d9515d7d496dc2fe65a39548f8055f74bf40b3800c8dd3d858233a8c356dca9f\"}}, \"profile\": \"runtime\", \"target\": \"aarch64-apple-darwin\", \"sources\": {\"ffmpeg\": {\"version\": \"9.0.2\"}}, \"producer\": {\"commit\": \"1111111111111111111111111111111111111111\", \"repository\": \"laputa-systems/ffmpeg-build\"}, \"release\": {\"archive\": \"ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz\"}}",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ffmpeg": "file 644 text:release-1111111111111111111111111111111111111111\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ffprobe\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-apple-darwin-runtime\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ }
+]

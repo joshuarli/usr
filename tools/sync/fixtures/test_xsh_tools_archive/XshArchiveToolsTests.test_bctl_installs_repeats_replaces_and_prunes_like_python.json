@@ -1,0 +1,482 @@
+[
+ {
+  "commands": [
+   "gh release list -R joshuarli/bctl --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq .[].tagName",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p SHA256SUMS-aarch64-apple-darwin -D <tmp>",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p bctl-1.0.0-aarch64-apple-darwin.tar.xz -D <tmp>",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p SHA256SUMS-aarch64-apple-darwin -D <tmp>",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p base-image-aarch64-apple-darwin.zip -D <tmp>",
+   "bctl image pull base-image --archive $ROOT/home/.local/share/bctl/releases/.base-image-aarch64-apple-darwin.zip",
+   "3864037639 5 $ROOT/home/.local/share/bctl/releases/.base-image-aarch64-apple-darwin.zip",
+   "bctl doctor"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bctl",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading bctl-1.0.0-aarch64-apple-darwin.tar.xz ...",
+   "↓ Downloading base-image-aarch64-apple-darwin.zip ...",
+   "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bctl": "link $ROOT/home/.local/share/bctl/current/bin/bctl",
+   ".local/share": "dir 755",
+   ".local/share/bctl": "dir 755",
+   ".local/share/bctl/current": "link $ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin",
+   ".local/share/bctl/releases": "dir 755",
+   ".local/share/bctl/releases/notes": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin": "dir 700",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin/bctl": "file 755 text:#!/bin/sh\nprintf 'bctl %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ \"$1 $2\" != 'image pull' ] || { cksum \"$5\" >> '$ROOT/commands.log'; [ ! -f '$ROOT/image-fail' ] || exit 3; }\n[ \"$1\" != doctor ] || [ ! -f '$ROOT/doctor-fail' ] || exit 4\n",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/share": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/share/note": "file 644 text:note",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-aarch64-apple-darwin.tar.xz\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "gh release list -R joshuarli/bctl --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq .[].tagName",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p SHA256SUMS-aarch64-apple-darwin -D <tmp>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bctl",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· bctl is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bctl": "link $ROOT/home/.local/share/bctl/current/bin/bctl",
+   ".local/share": "dir 755",
+   ".local/share/bctl": "dir 755",
+   ".local/share/bctl/current": "link $ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin",
+   ".local/share/bctl/releases": "dir 755",
+   ".local/share/bctl/releases/notes": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin": "dir 700",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/bin/bctl": "file 755 text:#!/bin/sh\nprintf 'bctl %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ \"$1 $2\" != 'image pull' ] || { cksum \"$5\" >> '$ROOT/commands.log'; [ ! -f '$ROOT/image-fail' ] || exit 3; }\n[ \"$1\" != doctor ] || [ ! -f '$ROOT/doctor-fail' ] || exit 4\n",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/share": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin/share/note": "file 644 text:note",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-aarch64-apple-darwin.tar.xz\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "gh release list -R joshuarli/bctl --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq .[].tagName",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p SHA256SUMS-aarch64-apple-darwin -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p bctl-2.0.0-aarch64-apple-darwin.tar.xz -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p SHA256SUMS-aarch64-apple-darwin -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p base-image-aarch64-apple-darwin.zip -D <tmp>",
+   "bctl image pull base-image --archive $ROOT/home/.local/share/bctl/releases/.base-image-aarch64-apple-darwin.zip",
+   "3864037639 5 $ROOT/home/.local/share/bctl/releases/.base-image-aarch64-apple-darwin.zip",
+   "bctl doctor"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bctl",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading bctl-2.0.0-aarch64-apple-darwin.tar.xz ...",
+   "↓ Downloading base-image-aarch64-apple-darwin.zip ...",
+   "✓ Installed $ROOT/home/.local/bin/bctl (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bctl": "link $ROOT/home/.local/share/bctl/current/bin/bctl",
+   ".local/share": "dir 755",
+   ".local/share/bctl": "dir 755",
+   ".local/share/bctl/current": "link $ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin",
+   ".local/share/bctl/releases": "dir 755",
+   ".local/share/bctl/releases/notes": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin": "dir 700",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin/bin/bctl": "file 755 text:#!/bin/sh\nprintf 'bctl %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ \"$1 $2\" != 'image pull' ] || { cksum \"$5\" >> '$ROOT/commands.log'; [ ! -f '$ROOT/image-fail' ] || exit 3; }\n[ \"$1\" != doctor ] || [ ! -f '$ROOT/doctor-fail' ] || exit 4\n",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin/share": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin/share/note": "file 644 text:note",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bctl": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bctl-2.0.0-aarch64-apple-darwin.tar.xz\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "gh release list -R joshuarli/bctl --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq .[].tagName",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p SHA256SUMS-aarch64-apple-darwin -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p bctl-2.0.0-aarch64-apple-darwin.tar.xz -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p SHA256SUMS-aarch64-apple-darwin -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p base-image-aarch64-apple-darwin.zip -D <tmp>",
+   "bctl image pull base-image --archive $ROOT/home/.local/share/bctl/releases/.base-image-aarch64-apple-darwin.zip",
+   "3864037639 5 $ROOT/home/.local/share/bctl/releases/.base-image-aarch64-apple-darwin.zip",
+   "bctl doctor"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bctl",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading bctl-2.0.0-aarch64-apple-darwin.tar.xz ...",
+   "↓ Downloading base-image-aarch64-apple-darwin.zip ...",
+   "✓ Installed $ROOT/home/.local/bin/bctl (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bctl": "link $ROOT/home/.local/share/bctl/current/bin/bctl",
+   ".local/share": "dir 755",
+   ".local/share/bctl": "dir 755",
+   ".local/share/bctl/current": "link $ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin",
+   ".local/share/bctl/releases": "dir 755",
+   ".local/share/bctl/releases/notes": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin": "dir 700",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin/bin/bctl": "file 755 text:#!/bin/sh\nprintf 'bctl %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ \"$1 $2\" != 'image pull' ] || { cksum \"$5\" >> '$ROOT/commands.log'; [ ! -f '$ROOT/image-fail' ] || exit 3; }\n[ \"$1\" != doctor ] || [ ! -f '$ROOT/doctor-fail' ] || exit 4\n",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin/share": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin/share/note": "file 644 text:note",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bctl": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bctl-2.0.0-aarch64-apple-darwin.tar.xz\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "gh release list -R joshuarli/bctl --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq .[].tagName",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p SHA256SUMS-x86_64-unknown-linux-musl -D <tmp>",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz -D <tmp>",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p SHA256SUMS-x86_64-unknown-linux-musl -D <tmp>",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p base-image-x86_64-unknown-linux-musl.zip -D <tmp>",
+   "bctl image pull base-image --archive $ROOT/home/.local/share/bctl/releases/.base-image-x86_64-unknown-linux-musl.zip",
+   "3864037639 5 $ROOT/home/.local/share/bctl/releases/.base-image-x86_64-unknown-linux-musl.zip",
+   "bctl doctor"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bctl",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
+   "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bctl": "link $ROOT/home/.local/share/bctl/current/bin/bctl",
+   ".local/share": "dir 755",
+   ".local/share/bctl": "dir 755",
+   ".local/share/bctl/current": "link $ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/bctl/releases": "dir 755",
+   ".local/share/bctl/releases/notes": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin/bctl": "file 755 text:#!/bin/sh\nprintf 'bctl %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ \"$1 $2\" != 'image pull' ] || { cksum \"$5\" >> '$ROOT/commands.log'; [ ! -f '$ROOT/image-fail' ] || exit 3; }\n[ \"$1\" != doctor ] || [ ! -f '$ROOT/doctor-fail' ] || exit 4\n",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/share": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/share/note": "file 644 text:note",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "gh release list -R joshuarli/bctl --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq .[].tagName",
+   "gh release download release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -R joshuarli/bctl -p SHA256SUMS-x86_64-unknown-linux-musl -D <tmp>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bctl",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· bctl is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bctl": "link $ROOT/home/.local/share/bctl/current/bin/bctl",
+   ".local/share": "dir 755",
+   ".local/share/bctl": "dir 755",
+   ".local/share/bctl/current": "link $ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/bctl/releases": "dir 755",
+   ".local/share/bctl/releases/notes": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/bin/bctl": "file 755 text:#!/bin/sh\nprintf 'bctl %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ \"$1 $2\" != 'image pull' ] || { cksum \"$5\" >> '$ROOT/commands.log'; [ ! -f '$ROOT/image-fail' ] || exit 3; }\n[ \"$1\" != doctor ] || [ ! -f '$ROOT/doctor-fail' ] || exit 4\n",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/share": "dir 755",
+   ".local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/share/note": "file 644 text:note",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "gh release list -R joshuarli/bctl --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq .[].tagName",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p SHA256SUMS-x86_64-unknown-linux-musl -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p bctl-2.0.0-x86_64-unknown-linux-musl.tar.xz -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p SHA256SUMS-x86_64-unknown-linux-musl -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p base-image-x86_64-unknown-linux-musl.zip -D <tmp>",
+   "bctl image pull base-image --archive $ROOT/home/.local/share/bctl/releases/.base-image-x86_64-unknown-linux-musl.zip",
+   "3864037639 5 $ROOT/home/.local/share/bctl/releases/.base-image-x86_64-unknown-linux-musl.zip",
+   "bctl doctor"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bctl",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading bctl-2.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
+   "✓ Installed $ROOT/home/.local/bin/bctl (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bctl": "link $ROOT/home/.local/share/bctl/current/bin/bctl",
+   ".local/share": "dir 755",
+   ".local/share/bctl": "dir 755",
+   ".local/share/bctl/current": "link $ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl",
+   ".local/share/bctl/releases": "dir 755",
+   ".local/share/bctl/releases/notes": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl/bin": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl/bin/bctl": "file 755 text:#!/bin/sh\nprintf 'bctl %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ \"$1 $2\" != 'image pull' ] || { cksum \"$5\" >> '$ROOT/commands.log'; [ ! -f '$ROOT/image-fail' ] || exit 3; }\n[ \"$1\" != doctor ] || [ ! -f '$ROOT/doctor-fail' ] || exit 4\n",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl/share": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl/share/note": "file 644 text:note",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bctl": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bctl-2.0.0-x86_64-unknown-linux-musl.tar.xz\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "gh release list -R joshuarli/bctl --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq .[].tagName",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p SHA256SUMS-x86_64-unknown-linux-musl -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p bctl-2.0.0-x86_64-unknown-linux-musl.tar.xz -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p SHA256SUMS-x86_64-unknown-linux-musl -D <tmp>",
+   "gh release download release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -R joshuarli/bctl -p base-image-x86_64-unknown-linux-musl.zip -D <tmp>",
+   "bctl image pull base-image --archive $ROOT/home/.local/share/bctl/releases/.base-image-x86_64-unknown-linux-musl.zip",
+   "3864037639 5 $ROOT/home/.local/share/bctl/releases/.base-image-x86_64-unknown-linux-musl.zip",
+   "bctl doctor"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bctl",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading bctl-2.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
+   "✓ Installed $ROOT/home/.local/bin/bctl (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bctl": "link $ROOT/home/.local/share/bctl/current/bin/bctl",
+   ".local/share": "dir 755",
+   ".local/share/bctl": "dir 755",
+   ".local/share/bctl/current": "link $ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl",
+   ".local/share/bctl/releases": "dir 755",
+   ".local/share/bctl/releases/notes": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl/bin": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl/bin/bctl": "file 755 text:#!/bin/sh\nprintf 'bctl %s\\n' \"$*\" >> '$ROOT/commands.log'\n[ \"$1 $2\" != 'image pull' ] || { cksum \"$5\" >> '$ROOT/commands.log'; [ ! -f '$ROOT/image-fail' ] || exit 3; }\n[ \"$1\" != doctor ] || [ ! -f '$ROOT/doctor-fail' ] || exit 4\n",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl/share": "dir 755",
+   ".local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl/share/note": "file 644 text:note",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bctl": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bctl-2.0.0-x86_64-unknown-linux-musl.tar.xz\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/bctl/releases/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ }
+]

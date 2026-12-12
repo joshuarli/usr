@@ -1,4 +1,4 @@
-"""Compare Python sync's archive-bundle installers with the XSH executor over served GitHub releases and fake commands."""
+"""`sync tools` for archive-bundle tools through the XSH executor over served GitHub releases and fake commands, replayed against fixtures recorded from the Python executor."""
 
 from __future__ import annotations
 
@@ -10,19 +10,22 @@ import plistlib
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
 import unittest
 import zipfile
+from collections.abc import Mapping
 from unittest import mock
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
-import test_ffmpeg_runtime as runtime  # noqa: E402
 import test_xsh_tools_release as release  # noqa: E402
+import xsh_prepared  # noqa: E402
+from test_xsh_uninstall import corruptions  # noqa: E402
 
 SHA = "a" * 40
 OTHER = "b" * 40
@@ -31,6 +34,125 @@ OXISH_COMMANDS = ["oxish-server", "oxish-session"]
 BUILD = "laputa-systems/ssh-build"
 FFMPEG = "laputa-systems/ffmpeg-build"
 R1, R2, R3 = (f"release-{digit * 40}" for digit in "123")
+MAJORS = {"libavcodec": 63, "libavdevice": 63, "libavfilter": 12, "libavformat": 63, "libavutil": 61,
+          "libswresample": 7, "libswscale": 10}
+TRIPLES = {"linux": "x86_64-unknown-linux-musl", "darwin": "aarch64-apple-darwin"}
+type ArchiveMember = bytes | tuple[bytes | None, int] | None
+type RuntimeMember = (tuple[str, Literal["file", "raw"], bytes] | tuple[str, Literal["link", "hardlink"], str]
+                      | tuple[str, Literal["fifo"], None])
+
+
+def elf_library(soname: str) -> bytes:
+    strtab = b"\0" + soname.encode() + b"\0"
+    dynamic_offset = 64 + 2 * 56
+    strtab_offset = dynamic_offset + 64
+    total = strtab_offset + len(strtab)
+    header = b"\x7fELF" + bytes([2, 1, 1, 0]) + bytes(8)
+    header += struct.pack("<HHIQQQIHHHHHH", 3, 0xB7, 1, 0, 64, 0, 0, 64, 56, 2, 0, 0, 0)
+    load = struct.pack("<IIQQQQQQ", 1, 5, 0, 0, 0, total, total, 0x1000)
+    dyn = struct.pack("<IIQQQQQQ", 2, 6, dynamic_offset, dynamic_offset, dynamic_offset, 64, 64, 8)
+    entries = struct.pack("<qQqQqQqQ", 5, strtab_offset, 10, len(strtab), 14, 1, 0, 0)
+    return header + load + dyn + entries + strtab
+
+
+def macho_library(install_name: str) -> bytes:
+    name = install_name.encode() + b"\0"
+    name += bytes(-len(name) % 8)
+    command = struct.pack("<IIIIII", 0xD, 24 + len(name), 24, 0, 0, 0) + name
+    return struct.pack("<IIIIIIII", 0xFEEDFACF, 0x0100000C, 0, 6, 1, len(command), 0, 0) + command
+
+
+class RuntimeSpec:
+    def __init__(self, os_name: str, tag: str, upstream: str):
+        self.os_name, self.tag, self.upstream = os_name, tag, upstream
+        self.triple = TRIPLES[os_name]
+        self.build_tag = tag.startswith("release-")
+        if self.build_tag:
+            self.top = f"ffmpeg-runtime-{upstream}-{self.triple}"
+            self.asset = self.top + ".tar.xz"
+        else:
+            self.top = f"ffmpeg-{upstream}+{tag}-{self.triple}-runtime"
+            self.asset = self.top + ".tar.gz"
+        self.manifest_overrides: dict[str, object] = {}
+        self.release_manifest = {"schema_version": 1, "product": "ffmpeg-runtime", "version": upstream,
+                                 "target": self.triple, "source_revision": tag.removeprefix("release-")}
+        self.programs = {name: f"#!/bin/sh\nprintf '{name} %s\\n' \"$*\" >> \"$HOME/../commands.log\"\nexit 0\n".encode()
+                         for name in ("ffmpeg", "ffprobe")}
+        self.identity: dict[str, str] = {}
+        self.manifest_sha: dict[str, str] = {}
+        self.omit: set[str] = set()
+        self.extra: list[RuntimeMember] = []
+        self.bundled: tuple[str, ...] = ()
+        self.corrupt_after_manifest: set[str] = set()
+
+    def library_files(self, name: str) -> tuple[str, list[str], str]:
+        major = MAJORS[name]
+        if self.os_name == "darwin":
+            return (f"lib/{name}.{major}.1.102.dylib",
+                    [f"lib/{name}.{major}.dylib", f"lib/{name}.dylib"], f"@rpath/{name}.{major}.dylib")
+        return (f"lib/{name}.so.{major}.1.102",
+                [f"lib/{name}.so.{major}", f"lib/{name}.so"], f"{name}.so.{major}")
+
+    def build(self) -> bytes:
+        key = "install_name" if self.os_name == "darwin" else "soname"
+        entries: list[RuntimeMember] = []
+        libraries: dict[str, dict[str, str | list[str]]] = {}
+        for name in MAJORS:
+            file, links, expected = self.library_files(name)
+            identity = self.identity.get(name, expected)
+            data = macho_library(identity) if self.os_name == "darwin" else elf_library(identity)
+            libraries[name] = {"file": file, "links": links, key: expected,
+                               "sha256": self.manifest_sha.get(name, hashlib.sha256(data).hexdigest())}
+            if name in self.omit:
+                continue
+            entries.append((file, "file", data + (b"x" if name in self.corrupt_after_manifest else b"")))
+            entries += [(link, "link", Path(file).name) for link in links]
+        for name in self.bundled:
+            file = f"lib/{name}.so.2"
+            data = elf_library(f"{name}.so.2")
+            libraries[name] = {"file": file, "links": [], key: f"{name}.so.2", "sha256": digest(data)}
+            entries.append((file, "file", data))
+        manifest: dict[str, object] = {
+            "libraries": libraries, "profile": "runtime", "target": self.triple,
+            "sources": {"ffmpeg": {"version": self.upstream}},
+            "producer": {"commit": self.tag.removeprefix("release-"), "repository": FFMPEG},
+            "release": {"archive": self.asset},
+        }
+        manifest.update(self.manifest_overrides)
+        entries.append(("share/ffmpeg-build/manifest.json", "file", json.dumps(manifest).encode()))
+        entries += [(f"bin/{name}", "file", data) for name, data in self.programs.items()]
+        entries += self.extra
+        return runtime_archive(self.top, entries, self.build_tag)
+
+    def manifest_name(self) -> str:
+        return f"ffmpeg-runtime-{self.upstream}-{self.triple}.manifest.json"
+
+
+def runtime_archive(top: str, entries: list[RuntimeMember], compress_xz: bool) -> bytes:
+    buffer = io.BytesIO()
+    archive = tarfile.open(fileobj=buffer, mode="w:xz") if compress_xz else tarfile.open(fileobj=buffer, mode="w")
+    with archive as tar:
+        root = tarfile.TarInfo(top)
+        root.type = tarfile.DIRTYPE
+        root.mode = 0o755
+        tar.addfile(root)
+        for name, kind, payload in entries:
+            full = name if name.startswith(("/", "..")) or kind == "raw" else f"{top}/{name}"
+            info = tarfile.TarInfo(full)
+            info.mode = 0o755
+            if kind in ("file", "raw"):
+                assert isinstance(payload, bytes)
+                info.size = len(payload)
+                tar.addfile(info, io.BytesIO(payload))
+            elif kind in ("link", "hardlink"):
+                assert isinstance(payload, str)
+                info.type = tarfile.SYMTYPE if kind == "link" else tarfile.LNKTYPE
+                info.linkname = payload
+                tar.addfile(info)
+            elif kind == "fifo":
+                info.type = tarfile.FIFOTYPE
+                tar.addfile(info)
+    return buffer.getvalue() if compress_xz else gzip.compress(buffer.getvalue(), mtime=0)
 
 
 def digest(body: bytes) -> str:
@@ -48,7 +170,7 @@ def gzipped(members: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-def archived(members: dict[str, Any], extension: str = "tar.xz") -> bytes:
+def archived(members: Mapping[str, ArchiveMember], extension: str = "tar.xz") -> bytes:
     """A tar.xz or zip whose values are file bytes (mode 755), `(bytes, mode)`, or `None` for a directory.
 
     A `fifo:` name makes a FIFO, `link:NAME=TARGET` a symlink and `hard:NAME=TARGET` a hard link.
@@ -82,12 +204,15 @@ def archived(members: dict[str, Any], extension: str = "tar.xz") -> bytes:
                 info.name, info.type, info.mode = name, tarfile.DIRTYPE, mode if value is not None else 0o755
             else:
                 info.size = len(data)
-            bundle.addfile(info, io.BytesIO(data) if info.size else None)
+            bundle.addfile(info, io.BytesIO(data) if data is not None and info.size else None)
     return buffer.getvalue()
 
 
 class XshArchiveToolsTests(release.XshReleaseToolsTests):
-    """`sync tools` for archive-bundle tools, compared with the Python executor over a served fixture."""
+    """`sync tools` for archive-bundle tools over a served fixture, checked against the recorded fixtures in `tools/sync/fixtures/test_xsh_tools_archive`."""
+
+    def replays(self) -> bool:
+        return type(self) is XshArchiveToolsTests or super().replays()
 
     def normalize(self, text: str) -> str:
         text = re.sub(r"(/releases/\.)(?:(?:ssh|oxish|bctl|ffmpeg)\.\w+(?:\.tmp)?|tmp\w+)", r"\1<stage>", text)
@@ -112,25 +237,9 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
             (self.root / flag).unlink(missing_ok=True)
         return super().trace(executor, tools, steps)
 
-    def compare(self, tools: list[str], steps) -> list[dict[str, Any]]:
-        """Run the steps under each executor and name every observation that differs, with only the differing entries."""
-        outcomes = [self.trace(executor, tools, steps) for executor in ("python", "xsh")]
-        for index, (python, xsh) in enumerate(zip(*outcomes)):
-            differences = []
-            for key in python:
-                if python[key] == xsh[key]:
-                    continue
-                if isinstance(python[key], dict):
-                    differences += [f"{key}[{name}]: python {python[key].get(name)!r} xsh {xsh[key].get(name)!r}"
-                                    for name in sorted(set(python[key]) | set(xsh[key])) if python[key].get(name) != xsh[key].get(name)]
-                else:
-                    differences.append(f"{key}: python {python[key]!r} xsh {xsh[key]!r}")
-            self.assertEqual(differences, [], f"step {index}")
-        return outcomes[0]
-
     def build(self, product: str = "ssh", *, tag: str = f"release-{SHA}", version: str = "1.2.3", etag: str = '"one"',
-              members: dict[str, bytes] | None = None, extension: str = "tar.xz", listed: bool = True, sums_digest: str = "",
-              manifest: dict[str, Any] | bytes | None = None, feed: bool = True, tags: list[tuple[str, str]] | None = None,
+              members: Mapping[str, ArchiveMember] | None = None, extension: str = "tar.xz", listed: bool = True, sums_digest: str = "",
+              manifest: dict[str, Any] | bytes | Literal[False] | None = None, feed: bool = True, tags: list[tuple[str, str]] | None = None,
               body: bytes | None = None, extra_sums: dict[str, str] | None = None, **extra: object) -> str:
         """Serve a release of the ssh-build repository with its archive, manifest and SHA256SUMS; returns the archive name."""
         if feed:
@@ -160,7 +269,11 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
     def merge_sums(self, base: str, lines: dict[str, str]):
         """Add lines to the served SHA256SUMS of a release, keeping what it already lists."""
         served = self.fixtures.get(f"{base}/SHA256SUMS")
-        known = dict(reversed(line.split("  ", 1)) for line in Path(served["path"]).read_text().splitlines()) if served else {}
+        known: dict[str, str] = {}
+        if served:
+            for line in Path(served["path"]).read_text().splitlines():
+                checksum, name = line.split("  ", 1)
+                known[name] = checksum
         self.sums(base, known | lines)
 
     def test_ssh_installs_repeats_and_replaces_like_python(self):
@@ -596,6 +709,27 @@ exit 2
         refused = self.compare(["bctl"], [(lambda: self.fake_gh([f"release-{SHA}"]), 1)])
         self.assertIn("no bctl release for linux/aarch64", self.details(refused[0])[0])
 
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        source = xsh_prepared.FIXTURES / self.fixture.module / "XshArchiveToolsTests.test_bctl_unsupported_hosts_are_refused_like_python.json"
+        recorded = json.loads(source.read_text())
+        self.host("Linux", "aarch64")
+        observation = self.recorded(self.trace(self.fixture.executor, ["bctl"], [(lambda: self.fake_gh([f"release-{SHA}"]), 1)])[0])
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        replay = directory / self.fixture.path.name
+
+        def replays(fixture: list[object]) -> None:
+            replay.write_text(json.dumps(fixture))
+            xsh_prepared.Fixture(self, self.root, directory).check(observation)
+
+        replays(recorded)
+        corrupted = list(corruptions(recorded[0]))
+        self.assertGreater(len(corrupted), 20)
+        for where, value in corrupted:
+            with self.subTest(corrupted=where), self.assertRaises(self.failureException):
+                replays([value])
+
     def test_bctl_without_gh_is_unchecked_like_python(self):
         self.use("linux")
         tools = self.root / "minimal-bin"
@@ -650,7 +784,7 @@ exit 2
         self.setenv("USR_CTRS_RELEASE_PIN", str(location))
         if serve:
             for name, body in bodies.items():
-                if name in (status or {}):
+                if status is not None and name in status:
                     self.refuse(f"{base}{name}", status[name])
                 else:
                     self.put(f"{base}{name}", body)
@@ -856,11 +990,9 @@ esac
 
     def ffmpeg_release(self, tag: str = R1, *, configure=None, tags: list[tuple[str, str]] | None = None, feed: bool = True, body: bytes | None = None,
                        sums_digest: str = "", sums: bool = True, status: int = 0, version: str = "9.0.2", listed: bool = True, manifest: bytes | None = None,
-                       etag: str = '"one"', extra_sums: dict[str, str] | None = None) -> runtime.Spec:
+                       etag: str = '"one"', extra_sums: dict[str, str] | None = None) -> RuntimeSpec:
         """Serve an ffmpeg-build runtime release: feed, archive, SHA256SUMS and release manifest; `configure` edits the archive spec first."""
-        spec = runtime.Spec(self.platform, tag, version)
-        for name in spec.programs:
-            spec.programs[name] = f"#!/bin/sh\nprintf '{name} %s\\n' \"$*\" >> '{self.commands}'\nexit 0\n".encode()
+        spec = RuntimeSpec(self.platform, tag, version)
         if configure:
             configure(spec)
         base = f"https://github.com/{FFMPEG}/releases/download/{tag}"
@@ -1093,7 +1225,7 @@ esac
         repository = "joshuarli/play"
         if feed:
             self.feed(repository, tags or [(tag, "2026-01-02T00:00:00Z")])
-        script = program or f"#!/bin/sh\nprintf 'player %s\\n' \"$*\" >> '{self.commands}'\nexit 0\n".encode()
+        script = program or b"#!/bin/sh\nprintf 'player %s\\n' \"$*\" >> \"$HOME/../commands.log\"\nexit 0\n"
         if self.platform == "darwin":
             info = plist if plist is not None else plistlib.dumps({"CFBundleName": "Player", **({} if pin is None else {"PlayerFFmpegRuntime": pin})})
             content = members if members is not None else {"Player.app/Contents/MacOS/player": script, "Player.app/Contents/Info.plist": (info, 0o644)}
@@ -1160,8 +1292,13 @@ esac
 
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every directory ssh, bctl, ffmpeg and player install keeps the inherited bit, so modes and fingerprints match."""
+        if not xsh_prepared.recording() and self.fixture.recorded is None:
+            self.skipTest("needs a Linux recording of the Python executor with set-group-ID inheritance")
         self.player_host("linux")
-        self.setgid_home()
+        try:
+            self.setgid_home()
+        except unittest.SkipTest as error:
+            self.skipTest(f"needs a Linux recording of the Python executor: {error}")
 
         def fresh():
             self.build(members={**{name: release.program(name, "1.2.3") for name in SSH_COMMANDS}, "share/doc/": (None, 0o700),
@@ -1421,7 +1558,7 @@ esac
             self.ffmpeg_release()
             self.player_release()
 
-        with mock.patch.dict(runtime.TRIPLES, {"linux": triple}):
+        with mock.patch.dict(TRIPLES, {"linux": triple}):
             refused = self.compare(["player"], [(served, 1)])
         self.assertIn("no Player release for linux/aarch64", "\n".join(self.details(refused[0])))
 
