@@ -1,1 +1,1 @@
-export const LANE_PUSH_PERMISSION = "may push that branch after the acceptance proof passes, but never force-push or push another ref"
+export const LANE_PUSH_PERMISSION = "must push the reviewed lane branch before terminal handoff, including blocked work (a push is not acceptance), but never force-push or push another ref"

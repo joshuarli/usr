@@ -56,7 +56,7 @@ test("writer lane publication renders in native and bridge worker contracts", ()
       const skill = renderOutputs(f.root, policy).find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
       const block = (name: string) => skill.split(`<!-- policy:begin ${name} -->`)[1]!.split(`<!-- policy:end ${name} -->`)[0]!
       for (const name of bridge ? ["native-scope", "bridge-procedure"] : ["native-scope"]) {
-        assert.match(block(name), /may push that branch after the acceptance proof passes/, name)
+        assert.match(block(name), /must push the reviewed lane branch before terminal handoff/, name)
         assert.match(block(name), /force-push/, name)
         assert.doesNotMatch(block(name), /switch branches or push/, name)
       }

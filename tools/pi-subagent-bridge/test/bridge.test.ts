@@ -105,7 +105,7 @@ test("worker session is admitted, observable, resumable, interruptible; model an
     assert.equal(started.session_id, "ses_fixture")
     assert.match(JSON.stringify(mock.calls), /Do not spawn subagents/)
     const admission = mock.calls.find((c) => c.op === "prompt")?.input as { text?: string }
-    assert.match(String(admission?.text), /may push that branch after the acceptance proof passes/)
+    assert.match(String(admission?.text), /must push the reviewed lane branch before terminal handoff/)
     assert.doesNotMatch(String(admission?.text), /switch branches, push/)
     assert.deepEqual((mock.calls.find((c) => c.op === "create")?.input as { model: unknown }).model, DEFAULT_MODEL)
     const status = await bridge.status(f.cwd, "ses_fixture")

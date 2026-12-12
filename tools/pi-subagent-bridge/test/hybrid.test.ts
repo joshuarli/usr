@@ -223,7 +223,7 @@ test("writer prompts permit publishing only the assigned lane branch", async () 
     await bridge.start(f.cwd, "publish-contract", "worker", f.scope, "Edit README")
     const launches = commandCalls(m.calls)
     assert.equal(launches.length, 1)
-    assert.match(launches[0].prompt, /may push that branch after the acceptance proof passes/)
+    assert.match(launches[0].prompt, /must push the reviewed lane branch before terminal handoff/)
     assert.doesNotMatch(launches[0].prompt, /switch branches, push/)
   } finally { f.close() }
 })
