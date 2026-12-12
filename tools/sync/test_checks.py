@@ -23,8 +23,8 @@ LINUX = Host("linux", ALL, lambda: None)
 DARWIN = Host("darwin", ALL, lambda: None)
 PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
-                "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links"}
-SLOW_XSH = {"xsh-integration", "xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
+                "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
+SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
 
 
 def no_shebang(_: str) -> str:
@@ -254,6 +254,7 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_concurrency.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_xsh_acquire.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_links.py XshLinkTests',
+            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py XshLinksIntegrationTests XshToolsIntegrationTests XshHomeIntegrationTests',
             "sh dotfiles/doctor-test.sh",
             "node dotfiles/pi-git-guard-test.mjs",
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py',
