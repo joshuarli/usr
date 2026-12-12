@@ -1,0 +1,101 @@
+[
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/bin/.ctrs.<stage>",
+   "codesign -d --entitlements :- $ROOT/home/.local/bin/.ctrs.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ctrs",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.tar.xz ...",
+   "↓ Downloading ctrs-guest.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ctrs (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ctrs": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ctrs release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/ctrs-client": "link ctrs",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ctrs": "dir 755",
+   ".local/share/ctrs/guest": "dir 755",
+   ".local/share/ctrs/guest/Image": "file 755 text:image",
+   ".local/share/ctrs/guest/data.img": "file 755 text:data",
+   ".local/share/ctrs/guest/initramfs.cpio": "file 755 text:cpio",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ctrs": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:aarch64-apple-darwin:ctrs-aarch64-apple-darwin.tar.xz=852661de3cceab9f2d984d6fa5cb3a0982217e6d222ea90cbf42cc385951ecf8,ctrs-guest.tar.xz=2b2db479244aa75d00ab05d3353a0aa8bb2e8354cfa6b33a85cc72118aaeba50\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nF\t$ROOT/home/.local/state/dl/ctrs\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/Image\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/data.img\": {\"fingerprint\": \"current\", \"kind\": \"S\"}, \"$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ctrs",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ctrs (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ctrs": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ctrs release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/ctrs-client": "link ctrs",
+   ".local/bin/ctrs-init": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ctrs-init release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ctrs": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x86_64-unknown-linux-musl:ctrs-x86_64-unknown-linux-musl.tar.xz=a7df7d88206ae6778870d56a26efaa60d9d5243c1c60e52927bf73a290c871be,ctrs-init-x86_64-unknown-linux-musl.tar.xz=d71696ff52784b9c1140a3a8082714d958b6d2d2508b0925c2c382e6a0cded33\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/bin/ctrs-init\nF\t$ROOT/home/.local/state/dl/ctrs\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-init\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ }
+]

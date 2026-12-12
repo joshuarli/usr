@@ -1,0 +1,47 @@
+[
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.fastermod.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.fastermod.<stage>",
+   "786732297 39 $ROOT/home/.local/bin/.fastermod.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "InstallError: command failed (7): codesign -fs - $ROOT/home/.local/bin/.fastermod.<stage>",
+     "name": "tool:fastermod",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/.fastermod.<stage>": "file 600 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ }
+]

@@ -1,0 +1,1112 @@
+[
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   [
+    "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+    "E\t$ROOT/home/.local/share/zig",
+    "E\t$ROOT/home/.local/share/zig/releases",
+    "F\t$ROOT/home/.local/bin/zig",
+    "F\t$ROOT/home/.local/share/zig/current",
+    "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json",
+    "F\t$ROOT/home/.local/state/dl/zig"
+   ],
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:zig",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ...",
+   "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+   ".local/share/zig/releases": "dir 755",
+   ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json": "file 644 text:{\"sha256\": \"a952a1a5c99c02452559d9dc9d35cb0eb1ab3c35bc14efbf7e9b43f510104d91\", \"fingerprint\": \"c01d77ca5738930268b374b98dcc71e7c5fdec13f8e3b269d5b899ac90dd822d\"}\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin": "dir 700",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin/zig": "file 755 text:#!/bin/sh\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig/std.zig": "file 644 text:// std\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build/identity.json": "file 644 text:{\"schema_version\": true, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"bfc543a1007a087ee19f480c6e07e7036ce4d01686cb57a0daa2849d2ce1f789\"}",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-aarch64-apple-darwin.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"074884f8370b1f16681b277262b080cfd76e3e72aaad2eae916e3bb2046c6925\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"a952a1a5c99c02452559d9dc9d35cb0eb1ab3c35bc14efbf7e9b43f510104d91\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+  }
+ },
+ {
+  "owned": [
+   [
+    "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+    "E\t$ROOT/home/.local/share/zig",
+    "E\t$ROOT/home/.local/share/zig/releases",
+    "F\t$ROOT/home/.local/bin/zig",
+    "F\t$ROOT/home/.local/share/zig/current",
+    "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json",
+    "F\t$ROOT/home/.local/state/dl/zig"
+   ],
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:zig",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ...",
+   "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+   ".local/share/zig/releases": "dir 755",
+   ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json": "file 644 text:{\"sha256\": \"8982b4692eed21d580fc092455633a069236d274246f78fc2c141cc6e6d3598c\", \"fingerprint\": \"c6a9b0f648dab57d9c0b11bcb5ae0ac7e61798f47ba7ec83feac028415273c4c\"}\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin": "dir 700",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin/zig": "file 755 text:#!/bin/sh\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig/std.zig": "file 644 text:// std\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1.0, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"bfc543a1007a087ee19f480c6e07e7036ce4d01686cb57a0daa2849d2ce1f789\"}",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-aarch64-apple-darwin.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"8409a1974b464249fc4e7abb3ff402fa8aa4ba2cb0890c95516ff25e1e3f5484\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"8982b4692eed21d580fc092455633a069236d274246f78fc2c141cc6e6d3598c\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid identity.json or toolchain",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid identity.json or toolchain"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: staged version or help smoke failed",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: staged version or help smoke failed"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: staged version or help smoke failed",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: staged version or help smoke failed"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: staged version or help smoke failed",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: staged version or help smoke failed"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: staged version or help smoke failed",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: staged version or help smoke failed"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: staged compile/run smoke failed",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: staged compile/run smoke failed"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: staged compile/run smoke failed",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: staged compile/run smoke failed"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: staged smoke failed: [Errno 8] Exec format error: '$ROOT/home/.local/share/zig/releases/<stage>/bin/zig'",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: staged smoke failed: [Errno 8] Exec format error: '$ROOT/home/.local/share/zig/releases/<stage>/bin/zig'"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: staged smoke failed: [Errno 2] No such file or directory: '$ROOT/home/.local/share/zig/releases/<stage>/bin/zig'",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: staged smoke failed: [Errno 2] No such file or directory: '$ROOT/home/.local/share/zig/releases/<stage>/bin/zig'"
+  ],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   [
+    "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+    "E\t$ROOT/home/.local/share/zig",
+    "E\t$ROOT/home/.local/share/zig/releases",
+    "F\t$ROOT/home/.local/bin/zig",
+    "F\t$ROOT/home/.local/share/zig/current",
+    "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json",
+    "F\t$ROOT/home/.local/state/dl/zig"
+   ],
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:zig",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ...",
+   "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+   ".local/share/zig/releases": "dir 755",
+   ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json": "file 644 text:{\"sha256\": \"aef72eefdd8d2fc62aaad77bdc0abf30581d4b1d53a1a08b7eeb1dfa669f71a4\", \"fingerprint\": \"f1b9dd22fb735ddd5b50eb3dfd875bcc85e86dabb4ee915888f3418c24e34034\"}\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin": "dir 700",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin/zig": "file 755 text:#!/bin/sh\ncase \"$1\" in version) echo 0.17.1;; --help) echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\";; run) printf zig-smoke-ok >&2;; esac\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig/std.zig": "file 644 text:// std\n",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"b4f3de5873a0caeda995538c1df02c07e1da80e5a29a9ba00269fa20a4369c05\"}",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-aarch64-apple-darwin.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"42e3acc5bfdf0d87a5896b71d6f31a1592b84b8251e8d86c1b27d6c07c78a647\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"aef72eefdd8d2fc62aaad77bdc0abf30581d4b1d53a1a08b7eeb1dfa669f71a4\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+  }
+ }
+]

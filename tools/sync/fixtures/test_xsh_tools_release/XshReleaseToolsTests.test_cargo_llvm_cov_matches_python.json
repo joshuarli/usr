@@ -1,0 +1,256 @@
+[
+ [
+  [
+   "aarch64-apple-darwin",
+   "5cd0bf7da3ccedd8cfbd7bf4eaad9083d3f1d47e6633e0c5fab2aeae3d1b2d2e"
+  ],
+  [
+   "aarch64-unknown-linux-musl",
+   "dab1bfd1f25f7fcd3d6fc6abf9d71b40217a7a103e1da88c1a23111960aa4a40"
+  ],
+  [
+   "x86_64-unknown-linux-musl",
+   "8d863ab2df1fb53d4f41052b3fa4627ac003d00c46a6388ce037d17472c504ef"
+  ]
+ ],
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:cargo-llvm-cov",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· cargo-llvm-cov is current (0.9.2)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/cargo-llvm-cov": "file 755 text:#!/bin/sh\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/cargo-llvm-cov": "file 644 text:0.9.2\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install cargo-llvm-cov skipped: cargo-llvm-cov-aarch64-apple-darwin.tar.gz checksum mismatch",
+     "name": "tool:cargo-llvm-cov",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping cargo-llvm-cov: cargo-llvm-cov-aarch64-apple-darwin.tar.gz checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading cargo-llvm-cov-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install cargo-llvm-cov skipped: cargo-llvm-cov-aarch64-apple-darwin.tar.gz download failed",
+     "name": "tool:cargo-llvm-cov",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping cargo-llvm-cov: cargo-llvm-cov-aarch64-apple-darwin.tar.gz download failed"
+  ],
+  "stdout": [
+   "↓ Downloading cargo-llvm-cov-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:cargo-llvm-cov",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· cargo-llvm-cov is current (0.9.2)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/cargo-llvm-cov": "file 755 text:#!/bin/sh\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/cargo-llvm-cov": "file 644 text:0.9.2\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install cargo-llvm-cov skipped: cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz checksum mismatch",
+     "name": "tool:cargo-llvm-cov",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping cargo-llvm-cov: cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install cargo-llvm-cov skipped: cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz download failed",
+     "name": "tool:cargo-llvm-cov",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping cargo-llvm-cov: cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz download failed"
+  ],
+  "stdout": [
+   "↓ Downloading cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ }
+]

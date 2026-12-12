@@ -1,0 +1,434 @@
+[
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: release-cccccccccccccccccccccccccccccccccccccccc node-20.1.0-aarch64-apple-darwin.manifest.json is missing or does not match SHA256SUMS",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: release-cccccccccccccccccccccccccccccccccccccccc node-20.1.0-aarch64-apple-darwin.manifest.json is missing or does not match SHA256SUMS"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: release-cccccccccccccccccccccccccccccccccccccccc node-20.1.0-aarch64-apple-darwin.manifest.json is missing or does not match SHA256SUMS",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: release-cccccccccccccccccccccccccccccccccccccccc node-20.1.0-aarch64-apple-darwin.manifest.json is missing or does not match SHA256SUMS"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: release-cccccccccccccccccccccccccccccccccccccccc node-20.1.0-aarch64-apple-darwin.manifest.json does not describe node-20.1.0-aarch64-apple-darwin.tar.xz",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: release-cccccccccccccccccccccccccccccccccccccccc node-20.1.0-aarch64-apple-darwin.manifest.json does not describe node-20.1.0-aarch64-apple-darwin.tar.xz"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: release-cccccccccccccccccccccccccccccccccccccccc node-20.1.0-aarch64-apple-darwin.manifest.json does not describe node-20.1.0-aarch64-apple-darwin.tar.xz",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: release-cccccccccccccccccccccccccccccccccccccccc node-20.1.0-aarch64-apple-darwin.manifest.json does not describe node-20.1.0-aarch64-apple-darwin.tar.xz"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: download failed: node-20.1.0-aarch64-apple-darwin.tar.xz: no URL served the pinned bytes: node-20.1.0-aarch64-apple-darwin.tar.xz: https://github.com/laputa-systems/node-build/releases/download/release-cccccccccccccccccccccccccccccccccccccccc/node-20.1.0-aarch64-apple-darwin.tar.xz served sha256 f4ff42e64eb435f9ca26a45229ddbfea4bea9c5a17339e588140eb4078d06856, pinned eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: download failed: node-20.1.0-aarch64-apple-darwin.tar.xz: no URL served the pinned bytes: node-20.1.0-aarch64-apple-darwin.tar.xz: https://github.com/laputa-systems/node-build/releases/download/release-cccccccccccccccccccccccccccccccccccccccc/node-20.1.0-aarch64-apple-darwin.tar.xz served sha256 f4ff42e64eb435f9ca26a45229ddbfea4bea9c5a17339e588140eb4078d06856, pinned eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: download failed: node-20.1.0-aarch64-apple-darwin.tar.xz: no URL served the pinned bytes: node-20.1.0-aarch64-apple-darwin.tar.xz: https://github.com/laputa-systems/node-build/releases/download/release-cccccccccccccccccccccccccccccccccccccccc/node-20.1.0-aarch64-apple-darwin.tar.xz served sha256 60055ecac162db8b40c8af3fb2a21ee582a3b3230e43e5b3267abc7b62555d9b, pinned f4ff42e64eb435f9ca26a45229ddbfea4bea9c5a17339e588140eb4078d06856",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: download failed: node-20.1.0-aarch64-apple-darwin.tar.xz: no URL served the pinned bytes: node-20.1.0-aarch64-apple-darwin.tar.xz: https://github.com/laputa-systems/node-build/releases/download/release-cccccccccccccccccccccccccccccccccccccccc/node-20.1.0-aarch64-apple-darwin.tar.xz served sha256 60055ecac162db8b40c8af3fb2a21ee582a3b3230e43e5b3267abc7b62555d9b, pinned f4ff42e64eb435f9ca26a45229ddbfea4bea9c5a17339e588140eb4078d06856"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: download failed: node-20.1.0-aarch64-apple-darwin.tar.xz: no URL served the pinned bytes: node-20.1.0-aarch64-apple-darwin.tar.xz: https://github.com/laputa-systems/node-build/releases/download/release-cccccccccccccccccccccccccccccccccccccccc/node-20.1.0-aarch64-apple-darwin.tar.xz: HTTP <status>",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: download failed: node-20.1.0-aarch64-apple-darwin.tar.xz: no URL served the pinned bytes: node-20.1.0-aarch64-apple-darwin.tar.xz: https://github.com/laputa-systems/node-build/releases/download/release-cccccccccccccccccccccccccccccccccccccccc/node-20.1.0-aarch64-apple-darwin.tar.xz: HTTP <status>"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: download failed: node-20.1.0-aarch64-apple-darwin.tar.xz: no URL served the pinned bytes: node-20.1.0-aarch64-apple-darwin.tar.xz: https://github.com/laputa-systems/node-build/releases/download/release-cccccccccccccccccccccccccccccccccccccccc/node-20.1.0-aarch64-apple-darwin.tar.xz served sha256 6bbf954ab0045bc546f16a6db16c95afef820dccd807348411ea924dabb972e9, pinned f4ff42e64eb435f9ca26a45229ddbfea4bea9c5a17339e588140eb4078d06856",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: download failed: node-20.1.0-aarch64-apple-darwin.tar.xz: no URL served the pinned bytes: node-20.1.0-aarch64-apple-darwin.tar.xz: https://github.com/laputa-systems/node-build/releases/download/release-cccccccccccccccccccccccccccccccccccccccc/node-20.1.0-aarch64-apple-darwin.tar.xz served sha256 6bbf954ab0045bc546f16a6db16c95afef820dccd807348411ea924dabb972e9, pinned f4ff42e64eb435f9ca26a45229ddbfea4bea9c5a17339e588140eb4078d06856"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: archive contains an invalid path",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: archive contains an invalid path"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: archive contains an invalid path",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: archive contains an invalid path"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: archive contains an invalid path",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: archive contains an invalid path"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: archive is missing node/bin/node",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: archive is missing node/bin/node"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/node-build": "dir 755",
+   ".local/share/node-build/<stage>": "dir 700",
+   ".local/share/node-build/<stage>/node": "dir 755",
+   ".local/share/node-build/<stage>/node/bin": "dir 755",
+   ".local/share/node-build/<stage>/node/bin/node": "file 644 text:#!/bin/sh\necho v20.0.0\n",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: archive is missing node/bin/node",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: archive is missing node/bin/node"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/node-build": "dir 755",
+   ".local/share/node-build/<stage>": "dir 700",
+   ".local/share/node-build/<stage>/node": "dir 755",
+   ".local/share/node-build/<stage>/node/LICENSE": "file 644 text:x",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: archive is missing node/bin/node",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: archive is missing node/bin/node"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/node-build": "dir 755",
+   ".local/share/node-build/<stage>": "dir 700",
+   ".local/share/node-build/<stage>/node": "dir 755",
+   ".local/share/node-build/<stage>/node/bin": "dir 755",
+   ".local/share/node-build/<stage>/node/bin/node": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: staged node binary does not run",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: staged node binary does not run"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/node-build": "dir 755",
+   ".local/share/node-build/<stage>": "dir 700",
+   ".local/share/node-build/<stage>/node": "dir 755",
+   ".local/share/node-build/<stage>/node/bin": "dir 755",
+   ".local/share/node-build/<stage>/node/bin/node": "file 755 text:#!/bin/sh\nexit 1\n",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "OSError: [Errno 8] Exec format error: '$ROOT/home/.local/share/node-build/<stage>/node/bin/node'",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/node-build": "dir 755",
+   ".local/share/node-build/<stage>": "dir 700",
+   ".local/share/node-build/<stage>/node": "dir 755",
+   ".local/share/node-build/<stage>/node/bin": "dir 755",
+   ".local/share/node-build/<stage>/node/bin/node": "file 755 text:not a program\n",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "FileNotFoundError: [Errno 2] No such file or directory: '$ROOT/home/.local/share/node-build/<stage>/node/bin/node'",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/node-build": "dir 755",
+   ".local/share/node-build/<stage>": "dir 700",
+   ".local/share/node-build/<stage>/node": "dir 755",
+   ".local/share/node-build/<stage>/node/bin": "dir 755",
+   ".local/share/node-build/<stage>/node/bin/node": "file 755 text:#!/nonexistent/interpreter\n",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install node-build skipped: archive could not be extracted",
+    "name": "tool:node-build",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping node-build: archive could not be extracted"
+  ],
+  "stdout": [
+   "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/node-build": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ }
+]

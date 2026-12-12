@@ -222,7 +222,10 @@ def fingerprint(path: Path, kind: str) -> str | None:
 
 
 def _verdicts(text: str) -> str:
-    manifest = json.loads(text)
+    try:
+        manifest = json.loads(text)
+    except ValueError:
+        return text
     for name, entry in manifest.get("entries", {}).items():
         entry["fingerprint"] = "current" if entry.get("fingerprint") == fingerprint(Path(name), entry.get("kind", "")) else "stale"
     return json.dumps(manifest, sort_keys=True)
@@ -259,8 +262,9 @@ def tree(home: Path, root: Path, skip: Sequence[str] = (), *,
     A directory's set-group-ID bit is left out when `home` has it, since every directory below inherits it there (an
     Alpine `adduser` home). A verified manifest (`*.verified.json`) is compared as JSON, as the executors read it: its
     text is the manifest with sorted keys and each fingerprint replaced by "current" or "stale" against the tree as
-    `fingerprint()` sees it, because a fingerprint covers absolute symlink targets and host-dependent modes.
-    A custom reader can normalize file content or return None to record an unreadable file.
+    `fingerprint()` sees it, because a fingerprint covers absolute symlink targets and host-dependent modes. A
+    manifest that is not JSON is listed as its text. A custom reader can normalize file content or return None to
+    record an unreadable file.
     """
     inherited = home.stat().st_mode & stat.S_ISGID
     prefix = str(root).encode()

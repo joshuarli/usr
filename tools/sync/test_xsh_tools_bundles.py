@@ -15,16 +15,24 @@ import tarfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable
+from typing import Any, Callable, Literal
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_integration as base  # noqa: E402
+import xsh_prepared  # noqa: E402
+from test_xsh_uninstall import corruptions  # noqa: E402
 
 TAG = "release-" + "c" * 40
 OTHER_TAG = "release-" + "d" * 40
 STAGE = re.compile(r"\.(?:node-build|zig|uvx?)\.[A-Za-z0-9_]+|\.tmp[A-Za-z0-9_]+")
 TRANSPORT = re.compile(r"HTTP Error (\d+): fixture status|HTTP status (\d+)")
 NOISE = re.compile(r"^(sh: |xattr: |.*replacing existing signature)")
+RECORDED_TRIPLE = "aarch64-apple-darwin"
+WATCHED = (".local/bin", ".local/share/zig", ".local/share/node-build", ".local/state/dl")
+WATCHED_BELOW = tuple(f"{name}/" for name in WATCHED)
+OWNED = ".local/state/sync/dl-owned"
+SKIPPED = (".local/share/buildlib/cache",)
 HELP_LINE = "Maintained by Joshua Li: https://github.com/laputa-systems/zig-build"
 ZIG = f"""#!/bin/sh
 case "$1" in
@@ -47,9 +55,10 @@ def entry(name: str, data: bytes = b"", mode: int = 0o644, kind: str = "file", l
     return {"name": name, "data": data, "mode": mode, "kind": kind, "link": link}
 
 
-def tar_bytes(members: list[dict[str, Any]], mode: str = "w:xz") -> bytes:
+def tar_bytes(members: list[dict[str, Any]], mode: Literal["w:xz", "w:gz"] = "w:xz") -> bytes:
     stream = io.BytesIO()
-    with tarfile.open(fileobj=stream, mode=mode) as bundle:
+    archive = tarfile.open(fileobj=stream, mode="w:xz") if mode == "w:xz" else tarfile.open(fileobj=stream, mode="w:gz")
+    with archive as bundle:
         for item in members:
             info = tarfile.TarInfo(item["name"])
             info.mode = item["mode"]
@@ -75,12 +84,21 @@ def atom(repository: str, tags: list[str]) -> bytes:
 
 
 class XshToolsBundlesTests(base.XshToolsIntegrationTests):
-    """`sync tools` for zig, node-build and uv through the public launcher, compared with the Python executor."""
+    """`sync tools` for zig, node-build and uv through the public launcher, checked against the recorded fixtures in `tools/sync/fixtures/test_xsh_tools_bundles`."""
 
     maxDiff = None
+    native_tests = {
+        "test_probe_reads_a_bounded_body_and_falls_back_to_head_past_it",
+        "test_unrecorded_host_skips_replay",
+        "test_uv_partial_install_with_unusable_second_member",
+        "test_uv_refuses_a_bad_gzip_trailer_despite_matching_release_digest",
+    }
 
     def setUp(self):
         super().setUp()
+        if self.triple != RECORDED_TRIPLE and self.id().rsplit(".", 1)[-1] not in self.native_tests:
+            self.skipTest(f"needs a Linux recording of the Python executor for {self.triple}")
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         self.urls: dict[str, dict[str, Any]] = {}
         self.served = self.root / "served"
         self.served.mkdir()
@@ -181,62 +199,40 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
     def mask(self, text: str) -> str:
         return TRANSPORT.sub("HTTP <status>", STAGE.sub("<stage>", text))
 
-    def tree(self) -> dict[str, Any]:
-        home = self.root / "home"
-        found: dict[str, Any] = {}
-        for relative in (".local/bin", ".local/share/zig", ".local/share/node-build", ".local/state/dl"):
-            top = home / relative
-            if not top.exists():
-                continue
-            for path in [top, *sorted(top.rglob("*"))]:
-                key = self.mask(str(path.relative_to(home)))
-                status = path.lstat()
-                mode = status.st_mode & 0o777
-                if path.is_symlink():
-                    found[key] = ("link", os.readlink(path))
-                elif path.is_dir():
-                    found[key] = ("dir", mode)
-                else:
-                    found[key] = ("file", mode, digest(path.read_bytes()))
-        return found
+    def listing(self) -> dict[str, str]:
+        return xsh_prepared.tree(self.root / "home", self.root, SKIPPED)
 
-    @staticmethod
-    def manifest_text(manifest: Path) -> Any:
-        if not manifest.exists():
-            return None
-        try:
-            return json.loads(manifest.read_text())
-        except ValueError:
-            return manifest.read_text()
+    def tree(self, listing: dict[str, str]) -> dict[str, str]:
+        return {self.mask(name): entry for name, entry in listing.items() if name in WATCHED or name.startswith(WATCHED_BELOW)}
 
-    def ownership(self) -> Any:
-        owned = self.root / "home/.local/state/sync/dl-owned"
-        manifest = Path(str(owned) + ".verified.json")
+    def ownership(self, listing: dict[str, str]) -> Any:
+        owned = self.root / "home" / OWNED
         return (sorted(self.mask(line) for line in owned.read_text().splitlines()) if owned.exists() else None,
-                self.manifest_text(manifest))
+                listing.get(OWNED + ".verified.json"))
 
     def run_tool(self, executor: str, tool: str, status: int = 0) -> dict[str, Any]:
         result = self.sync_with(executor, "tools", tool, "--json", status=status)
         lines = result.stdout.splitlines()
+        listing = self.listing()
         return {"report": json.loads(self.mask(lines[-1]))["tasks"], "stdout": [self.mask(line) for line in lines[:-1]],
                 "stderr": [self.mask(line) for line in result.stderr.splitlines() if not NOISE.match(line)],
-                "tree": self.tree(), "owned": self.ownership()}
+                "tree": self.tree(listing), "owned": self.ownership(listing)}
 
-    def parity(self, steps: Callable[[str], Any], prepare: Callable[[], None] | None = None) -> Any:
-        outcomes = []
-        for executor in ("python", "xsh"):
-            self.reset_home()
-            if prepare is not None:
-                prepare()
-            outcomes.append(steps(executor))
-        self.assertEqual(outcomes[1], outcomes[0])
-        return outcomes[0]
+    def parity(self, steps: Callable[[str], Any], prepare: Callable[[], object] | None = None) -> Any:
+        self.reset_home()
+        if prepare is not None:
+            prepare()
+        outcome = steps(self.fixture.executor)
+        self.fixture.check(outcome)
+        return outcome
 
-    def single(self, tool: str, status: int, *, prepare: Callable[[], None] | None = None) -> dict[str, Any]:
+    def single(self, tool: str, status: int, *, prepare: Callable[[], object] | None = None) -> dict[str, Any]:
         return self.parity(lambda executor: self.run_tool(executor, tool, status), prepare)
 
     def detail(self, outcome: dict[str, Any]) -> str:
-        return outcome["report"][0]["detail"]
+        detail = outcome["report"][0]["detail"]
+        assert isinstance(detail, str)
+        return detail
 
     def home(self, *parts: str) -> Path:
         return self.root.joinpath("home", *parts)
@@ -441,7 +437,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
                 self.assertEqual(outcome["report"][0]["state"], "applied", label)
 
     def test_zig_identity_and_smoke_failures_match_python(self):
-        def identity(change: Callable[[dict[str, Any]], None]) -> bytes:
+        def identity(change: Callable[[dict[str, Any]], object]) -> bytes:
             document = self.zig_identity()
             change(document)
             return json.dumps(document).encode()
@@ -888,7 +884,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
                 change(self.node())
             return prepare
 
-        def with_members(members: list[dict[str, Any]]) -> Callable[[], None]:
+        def with_members(members: list[dict[str, Any]]) -> Callable[[], SimpleNamespace]:
             return lambda: self.node(members)
 
         nodes = self.home(".local/share/node-build")
@@ -970,8 +966,8 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.assertEqual([line for line in fresh["stdout"] if line.startswith("✓ Installed ")],
                          [f"✓ Installed {self.home('.local/bin', name)}" for name in ("uv", "uvx")])
         for name, body in (("uv", UV), ("uvx", uvx)):
-            self.assertEqual(fresh["tree"][f".local/bin/{name}"], ("file", 0o711, digest(body)))
-            self.assertEqual(fresh["tree"][f".local/state/dl/{name}"][2], digest(b'"abc123"\n'))
+            self.assertEqual(fresh["tree"][f".local/bin/{name}"], f"file 711 text:{body.decode()}")
+            self.assertEqual(fresh["tree"][f".local/state/dl/{name}"], 'file 644 text:"abc123"\n')
         self.assertEqual(restored["stdout"][0], f"↓ Downloading uv-{self.uv_target()}.tar.gz ...")
         self.assertEqual(refreshed["stdout"][0], f"↓ Downloading uv-{self.uv_target()}.tar.gz ...")
         self.assertEqual(repeat["stdout"], ["· uv is current (0.9.0)"])
@@ -979,6 +975,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"abc123"\n')
         self.assertEqual(self.home(".local/bin/uv").stat().st_mode & 0o777, 0o711)
 
+    @unittest.skipIf(xsh_prepared.recording(), "checks XSH's partial install")
     def test_uv_partial_install_with_unusable_second_member(self):
         asset = f"uv-{self.uv_target()}"
         first = entry(f"{asset}/uv", UV, 0o755)
@@ -992,7 +989,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             with self.subTest(case=case):
                 self.reset_home()
                 self.uv([first, *extra])
-                outcome = self.run_tool("xsh", "uv", 1)
+                outcome = self.run_tool(self.fixture.executor, "uv", 1)
                 self.assertIn("does not contain uvx", self.detail(outcome))
                 self.assertEqual(outcome["stdout"][-1], f"✓ Installed {self.home('.local/bin/uv')}")
                 self.assertEqual(self.home(".local/bin/uv").read_bytes(), UV)
@@ -1007,13 +1004,14 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.single("uv", 0)
         self.assertEqual(self.home(".local/bin/uv").read_bytes(), UV)
 
+    @unittest.skipIf(xsh_prepared.recording(), "checks XSH's gzip validation")
     def test_uv_refuses_a_bad_gzip_trailer_despite_matching_release_digest(self):
         asset = f"uv-{self.uv_target()}"
         archive = bytearray(tar_bytes([entry(f"{asset}/uv", UV, 0o755), entry(f"{asset}/uvx", UV, 0o755)], "w:gz"))
         archive[-8] ^= 1
         corrupt = bytes(archive)
         self.uv(served=corrupt, sums=f"{digest(corrupt)}  {asset}.tar.gz\n")
-        outcome = self.run_tool("xsh", "uv", 1)
+        outcome = self.run_tool(self.fixture.executor, "uv", 1)
         self.assertIn("does not contain uv", self.detail(outcome))
         self.assertNotIn(".local/bin/uv", outcome["tree"])
         self.assertNotIn(".local/state/dl/uv", outcome["tree"])
@@ -1059,7 +1057,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
     def test_commands_run_with_the_managed_node_on_the_path_like_python(self):
         self.require_triple("aarch64-apple-darwin", "x86_64-unknown-linux-musl")
         seen = self.root / "seen"
-        recorder = b'#!/bin/sh\nprintf "%s\\n" "$PATH" >> "' + str(seen).encode() + b'"\n'
+        recorder = b'#!/bin/sh\nprintf "%s\\n" "$PATH" >> "$HOME/../seen"\n'
         zig = ZIG.replace(b"#!/bin/sh\n", recorder, 1)
         self.zig(self.zig_members(script=zig))
         self.node([entry("node/bin/node", NODE.replace(b"#!/bin/sh\n", recorder, 1), 0o755)])
@@ -1089,6 +1087,38 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.uv(etag='  "padded"  ')
         self.single("uv", 0)
         self.assertEqual(self.home(".local/state/dl/uv").read_text(), '"padded"\n')
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        source = xsh_prepared.FIXTURES / self.fixture.module / "XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python.json"
+        recorded = json.loads(source.read_text())
+        self.uv(etag='  "padded"  ')
+        self.reset_home()
+        observation = self.run_tool(self.fixture.executor, "uv")
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        replay = directory / self.fixture.path.name
+
+        def replays(fixture: list[object]) -> None:
+            replay.write_text(json.dumps(fixture))
+            xsh_prepared.Fixture(self, self.root, directory).check(observation)
+
+        replays(recorded)
+        corrupted = list(corruptions(recorded[0]))
+        self.assertGreater(len(corrupted), 20)
+        for where, value in corrupted:
+            with self.subTest(corrupted=where), self.assertRaises(self.failureException):
+                replays([value])
+
+    @unittest.skipIf(xsh_prepared.recording(), "checks skipping a recorded fixture")
+    def test_unrecorded_host_skips_replay(self):
+        result = unittest.TestResult()
+        test = XshToolsBundlesTests("test_uv_record_is_the_stripped_etag_like_python")
+        with mock.patch(f"{__name__}.RECORDED_TRIPLE", "unavailable"):
+            test.run(result)
+        self.assertEqual(result.failures, [])
+        self.assertEqual(result.errors, [])
+        self.assertEqual(result.skipped, [(test, f"needs a Linux recording of the Python executor for {self.triple}")])
 
     def test_uv_identity_ignores_the_body_of_a_server_that_ignores_range(self):
         release = self.uv()

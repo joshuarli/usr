@@ -1,0 +1,1420 @@
+[
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: cannot read the ctrs release pin $ROOT/ctrs.pin.json",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: cannot read the ctrs release pin $ROOT/ctrs.pin.json"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: cannot read the ctrs release pin $ROOT/ctrs.pin.json",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: cannot read the ctrs release pin $ROOT/ctrs.pin.json"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: the pin needs exactly schema, repo, tag, release_url, targets and guest",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: the pin needs exactly schema, repo, tag, release_url, targets and guest"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: the pin needs exactly schema, repo, tag, release_url, targets and guest",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: the pin needs exactly schema, repo, tag, release_url, targets and guest"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: the pin needs exactly schema, repo, tag, release_url, targets and guest",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: the pin needs exactly schema, repo, tag, release_url, targets and guest"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: unsupported schema",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: unsupported schema"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: repo must be joshuarli/ctrs",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: repo must be joshuarli/ctrs"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: tag must be a release-<commit> prerelease",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: tag must be a release-<commit> prerelease"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: tag must be a release-<commit> prerelease",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: tag must be a release-<commit> prerelease"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: release_url must be an http(s) URL ending in /",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: release_url must be an http(s) URL ending in /"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: release_url must be an http(s) URL ending in /",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: release_url must be an http(s) URL ending in /"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: targets must be a non-empty object",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: targets must be a non-empty object"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: targets must be a non-empty object",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: targets must be a non-empty object"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl needs a binary and at most an init asset",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl needs a binary and at most an init asset"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl needs a binary and at most an init asset",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl needs a binary and at most an init asset"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl needs a binary and at most an init asset",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl needs a binary and at most an init asset"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: each asset needs exactly an archive and a sha256",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: each asset needs exactly an archive and a sha256"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: each asset needs exactly an archive and a sha256",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: each asset needs exactly an archive and a sha256"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name 5 is not a plain release file name",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name 5 is not a plain release file name"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name None is not a plain release file name",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name None is not a plain release file name"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name 'a/b' is not a plain release file name",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name 'a/b' is not a plain release file name"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name '.x' is not a plain release file name",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name '.x' is not a plain release file name"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name '' is not a plain release file name",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset name '' is not a plain release file name"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset ctrs-x86_64-unknown-linux-musl.zip has no SHA256SUMS sha256",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl binary: asset ctrs-x86_64-unknown-linux-musl.zip has no SHA256SUMS sha256"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl init: each asset needs exactly an archive and a sha256",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: target x86_64-unknown-linux-musl init: each asset needs exactly an archive and a sha256"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: $ROOT/ctrs.pin.json: guest: each asset needs exactly an archive and a sha256",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: $ROOT/ctrs.pin.json: guest: each asset needs exactly an archive and a sha256"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa publishes no ctrs release for linux/x86_64",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa publishes no ctrs release for linux/x86_64"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa pins no x86_64-unknown-linux-musl engine or agent asset",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa pins no x86_64-unknown-linux-musl engine or agent asset"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: cannot download https://github.com/joshuarli/ctrs/releases/download/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/SHA256SUMS",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: cannot download https://github.com/joshuarli/ctrs/releases/download/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/SHA256SUMS"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/SHA256SUMS does not list ctrs-x86_64-unknown-linux-musl.zip with the pinned digest",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/SHA256SUMS does not list ctrs-x86_64-unknown-linux-musl.zip with the pinned digest"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-x86_64-unknown-linux-musl.zip download failed",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip download failed"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-x86_64-unknown-linux-musl.zip download failed",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip download failed"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-x86_64-unknown-linux-musl.zip does not match the digest in the ctrs release pin",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip does not match the digest in the ctrs release pin"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-x86_64-unknown-linux-musl.zip does not contain ctrs-x86_64-unknown-linux-musl",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip does not contain ctrs-x86_64-unknown-linux-musl"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
+   "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-x86_64-unknown-linux-musl.zip does not contain ctrs-x86_64-unknown-linux-musl",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip does not contain ctrs-x86_64-unknown-linux-musl"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
+   "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: USR_CTRS_RELEASE_PIN must be an absolute path",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: USR_CTRS_RELEASE_PIN must be an absolute path"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: cannot read the ctrs release pin $ROOT/tools/sync/ctrs.pin.json",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: cannot read the ctrs release pin $ROOT/tools/sync/ctrs.pin.json"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ }
+]

@@ -1,0 +1,356 @@
+[
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "tar: initramfs.cpio: Not found in archive",
+   "tar: data.img: Not found in archive",
+   "tar: Error exit delayed from previous errors.",
+   "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ctrs": "dir 755",
+   ".local/share/ctrs/guest": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "tar: Error opening archive: Unrecognized archive format",
+   "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ctrs": "dir 755",
+   ".local/share/ctrs/guest": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/bin/.ctrs.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: the release binary's signature does not verify",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: the release binary's signature does not verify"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ctrs": "dir 755",
+   ".local/share/ctrs/guest": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/bin/.ctrs.<stage>",
+   "codesign -d --entitlements :- $ROOT/home/.local/bin/.ctrs.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: the release binary lacks the com.apple.security.virtualization entitlement",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: the release binary lacks the com.apple.security.virtualization entitlement"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ctrs": "dir 755",
+   ".local/share/ctrs/guest": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [
+   "codesign --verify --strict $ROOT/home/.local/bin/.ctrs.<stage>",
+   "codesign -d --entitlements :- $ROOT/home/.local/bin/.ctrs.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: the release binary lacks the com.apple.security.virtualization entitlement",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: the release binary lacks the com.apple.security.virtualization entitlement"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ctrs": "dir 755",
+   ".local/share/ctrs/guest": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-aarch64-apple-darwin.zip does not contain ctrs-aarch64-apple-darwin",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: ctrs-aarch64-apple-darwin.zip does not contain ctrs-aarch64-apple-darwin"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: codesign is required to verify the signed release binary",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: codesign is required to verify the signed release binary"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ctrs": "dir 755",
+   ".local/share/ctrs/guest": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ctrs skipped: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img",
+     "name": "tool:ctrs",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
+  ],
+  "stdout": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ctrs": "dir 755",
+   ".local/share/ctrs/guest": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ }
+]

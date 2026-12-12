@@ -1,0 +1,979 @@
+[
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.bylaws.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.bylaws.<stage>",
+   "3301539266 36 $ROOT/home/.local/bin/.bylaws.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.e.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.e.<stage>",
+   "766110467 31 $ROOT/home/.local/bin/.e.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.fastermod.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.fastermod.<stage>",
+   "786732297 39 $ROOT/home/.local/bin/.fastermod.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.fz.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.fz.<stage>",
+   "415105954 32 $ROOT/home/.local/bin/.fz.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.gh.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.gh.<stage>",
+   "1002698886 32 $ROOT/home/.local/bin/.gh.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.ish.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.ish.<stage>",
+   "130352606 33 $ROOT/home/.local/bin/.ish.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.rage.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.rage.<stage>",
+   "327540708 34 $ROOT/home/.local/bin/.rage.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.shellcheck.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.shellcheck.<stage>",
+   "2686712462 42 $ROOT/home/.local/bin/.shellcheck.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.tm.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.tm.<stage>",
+   "204664817 32 $ROOT/home/.local/bin/.tm.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.vault.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.vault.<stage>",
+   "2582692025 42 $ROOT/home/.local/bin/.vault.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 10,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bylaws",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:e",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fz",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gh",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:ish",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:rage",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:shuck",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:tm",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:vault",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "↓ Downloading bylaws-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/bylaws",
+   "↓ Downloading e-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/e",
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fastermod",
+   "↓ Downloading fz-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fz",
+   "↓ Downloading gh-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/gh",
+   "↓ Downloading ish-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ish",
+   "↓ Downloading rage-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/rage",
+   "↓ Downloading shuck-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/shellcheck",
+   "↓ Downloading tm-aarch64-apple-darwin.zip ...",
+   "✓ Installed $ROOT/home/.local/bin/tm",
+   "↓ Downloading vault-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/vault"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bylaws": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'bylaws v1'\n",
+   ".local/bin/e": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'e v1'\n",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v1'\n",
+   ".local/bin/fz": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fz v1'\n",
+   ".local/bin/gh": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gh v1'\n",
+   ".local/bin/ish": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'ish v1'\n",
+   ".local/bin/rage": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'rage v1'\n",
+   ".local/bin/rage-keygen": "link rage",
+   ".local/bin/shellcheck": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'shuck release-7'\n",
+   ".local/bin/tm": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'tm v1'\n",
+   ".local/bin/vault": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'vault release-3'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bylaws": "file 644 text:\"one\"\n",
+   ".local/state/dl/e": "file 644 text:\"one\"\n",
+   ".local/state/dl/fastermod": "file 644 text:\"one\"\n",
+   ".local/state/dl/fz": "file 644 text:\"one\"\n",
+   ".local/state/dl/gh": "file 644 text:\"one\"\n",
+   ".local/state/dl/ish": "file 644 text:\"one\"\n",
+   ".local/state/dl/rage": "file 644 text:\"one\"\n",
+   ".local/state/dl/shellcheck": "file 644 text:\"one\"\n",
+   ".local/state/dl/tm": "file 644 text:\"one\"\n",
+   ".local/state/dl/vault": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 10,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bylaws",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:e",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fz",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gh",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:ish",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:rage",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:shuck",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:tm",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:vault",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· bylaws is current (v1)",
+   "· e is current (v1)",
+   "· fastermod is current (v1)",
+   "· fz is current (v1)",
+   "· gh is current (v1)",
+   "· ish is current (v1)",
+   "· rage is current (v1)",
+   "· shellcheck is current (release-7)",
+   "· tm is current (v1)",
+   "· vault is current (release-3)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bylaws": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'bylaws v1'\n",
+   ".local/bin/e": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'e v1'\n",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v1'\n",
+   ".local/bin/fz": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fz v1'\n",
+   ".local/bin/gh": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gh v1'\n",
+   ".local/bin/ish": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'ish v1'\n",
+   ".local/bin/rage": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'rage v1'\n",
+   ".local/bin/rage-keygen": "link rage",
+   ".local/bin/shellcheck": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'shuck release-7'\n",
+   ".local/bin/tm": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'tm v1'\n",
+   ".local/bin/vault": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'vault release-3'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bylaws": "file 644 text:\"one\"\n",
+   ".local/state/dl/e": "file 644 text:\"one\"\n",
+   ".local/state/dl/fastermod": "file 644 text:\"one\"\n",
+   ".local/state/dl/fz": "file 644 text:\"one\"\n",
+   ".local/state/dl/gh": "file 644 text:\"one\"\n",
+   ".local/state/dl/ish": "file 644 text:\"one\"\n",
+   ".local/state/dl/rage": "file 644 text:\"one\"\n",
+   ".local/state/dl/shellcheck": "file 644 text:\"one\"\n",
+   ".local/state/dl/tm": "file 644 text:\"one\"\n",
+   ".local/state/dl/vault": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.fastermod.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.fastermod.<stage>",
+   "1318266727 39 $ROOT/home/.local/bin/.fastermod.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.ish.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.ish.<stage>",
+   "1739765680 33 $ROOT/home/.local/bin/.ish.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.rage.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.rage.<stage>",
+   "1945267594 34 $ROOT/home/.local/bin/.rage.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 10,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bylaws",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:e",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fz",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gh",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:ish",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:rage",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:shuck",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:tm",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:vault",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "· bylaws is current (v1)",
+   "· e is current (v1)",
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fastermod",
+   "· fz is current (v1)",
+   "· gh is current (v1)",
+   "↓ Downloading ish-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ish",
+   "↓ Downloading rage-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/rage",
+   "· shellcheck is current (release-7)",
+   "· tm is current (v1)",
+   "· vault is current (release-3)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bylaws": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'bylaws v1'\n",
+   ".local/bin/e": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'e v1'\n",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v2'\n",
+   ".local/bin/fz": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fz v1'\n",
+   ".local/bin/gh": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gh v1'\n",
+   ".local/bin/ish": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'ish v2'\n",
+   ".local/bin/rage": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'rage v2'\n",
+   ".local/bin/rage-keygen": "link rage",
+   ".local/bin/shellcheck": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'shuck release-7'\n",
+   ".local/bin/tm": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'tm v1'\n",
+   ".local/bin/vault": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'vault release-3'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bylaws": "file 644 text:\"one\"\n",
+   ".local/state/dl/e": "file 644 text:\"one\"\n",
+   ".local/state/dl/fastermod": "file 644 text:\"two\"\n",
+   ".local/state/dl/fz": "file 644 text:\"one\"\n",
+   ".local/state/dl/gh": "file 644 text:\"one\"\n",
+   ".local/state/dl/ish": "file 644 text:\"two\"\n",
+   ".local/state/dl/rage": "file 644 text:\"two\"\n",
+   ".local/state/dl/shellcheck": "file 644 text:\"one\"\n",
+   ".local/state/dl/tm": "file 644 text:\"one\"\n",
+   ".local/state/dl/vault": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.fz.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.fz.<stage>",
+   "415105954 32 $ROOT/home/.local/bin/.fz.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 10,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:bylaws",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:e",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fz",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gh",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:ish",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:rage",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:shuck",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:tm",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:vault",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "· bylaws is current (v1)",
+   "· e is current (v1)",
+   "· fastermod is current (v2)",
+   "↓ Downloading fz-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fz",
+   "· gh is current (v1)",
+   "· ish is current (v2)",
+   "· rage is current (v2)",
+   "· shellcheck is current (release-7)",
+   "· tm is current (v1)",
+   "· vault is current (release-3)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/bylaws": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'bylaws v1'\n",
+   ".local/bin/e": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'e v1'\n",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v2'\n",
+   ".local/bin/fz": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fz v1'\n",
+   ".local/bin/gh": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gh v1'\n",
+   ".local/bin/ish": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'ish v2'\n",
+   ".local/bin/rage": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'rage v2'\n",
+   ".local/bin/rage-keygen": "link rage",
+   ".local/bin/shellcheck": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'shuck release-7'\n",
+   ".local/bin/tm": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'tm v1'\n",
+   ".local/bin/vault": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'vault release-3'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/bylaws": "file 644 text:\"one\"\n",
+   ".local/state/dl/e": "file 644 text:\"one\"\n",
+   ".local/state/dl/fastermod": "file 644 text:\"two\"\n",
+   ".local/state/dl/fz": "file 644 text:\"one\"\n",
+   ".local/state/dl/gh": "file 644 text:\"one\"\n",
+   ".local/state/dl/ish": "file 644 text:\"two\"\n",
+   ".local/state/dl/rage": "file 644 text:\"two\"\n",
+   ".local/state/dl/shellcheck": "file 644 text:\"one\"\n",
+   ".local/state/dl/tm": "file 644 text:\"one\"\n",
+   ".local/state/dl/vault": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 9,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:e",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fz",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gh",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:ish",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:rage",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:shuck",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:tm",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:vault",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading e-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/e",
+   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fastermod",
+   "↓ Downloading fz-x86_64-unknown-linux-musl-static.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fz",
+   "↓ Downloading gh-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/gh",
+   "↓ Downloading ish-x86_64-unknown-linux-musl-static.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ish",
+   "↓ Downloading rage-x86_64-unknown-linux-musl-static.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/rage",
+   "↓ Downloading shuck-x86_64-unknown-linux-musl-static.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/shellcheck",
+   "↓ Downloading tm-x86_64-unknown-linux-musl.zip ...",
+   "✓ Installed $ROOT/home/.local/bin/tm",
+   "↓ Downloading vault-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/vault"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/e": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'e v1'\n",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v1'\n",
+   ".local/bin/fz": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fz v1'\n",
+   ".local/bin/gh": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gh v1'\n",
+   ".local/bin/ish": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'ish v1'\n",
+   ".local/bin/rage": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'rage v1'\n",
+   ".local/bin/rage-keygen": "link rage",
+   ".local/bin/shellcheck": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'shuck release-7'\n",
+   ".local/bin/tm": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'tm v1'\n",
+   ".local/bin/vault": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'vault release-3'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/e": "file 644 text:\"one\"\n",
+   ".local/state/dl/fastermod": "file 644 text:\"one\"\n",
+   ".local/state/dl/fz": "file 644 text:\"one\"\n",
+   ".local/state/dl/gh": "file 644 text:\"one\"\n",
+   ".local/state/dl/ish": "file 644 text:\"one\"\n",
+   ".local/state/dl/rage": "file 644 text:\"one\"\n",
+   ".local/state/dl/shellcheck": "file 644 text:\"one\"\n",
+   ".local/state/dl/tm": "file 644 text:\"one\"\n",
+   ".local/state/dl/vault": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 9,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:e",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fz",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gh",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:ish",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:rage",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:shuck",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:tm",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:vault",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· e is current (v1)",
+   "· fastermod is current (v1)",
+   "· fz is current (v1)",
+   "· gh is current (v1)",
+   "· ish is current (v1)",
+   "· rage is current (v1)",
+   "· shellcheck is current (release-7)",
+   "· tm is current (v1)",
+   "· vault is current (release-3)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/e": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'e v1'\n",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v1'\n",
+   ".local/bin/fz": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fz v1'\n",
+   ".local/bin/gh": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gh v1'\n",
+   ".local/bin/ish": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'ish v1'\n",
+   ".local/bin/rage": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'rage v1'\n",
+   ".local/bin/rage-keygen": "link rage",
+   ".local/bin/shellcheck": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'shuck release-7'\n",
+   ".local/bin/tm": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'tm v1'\n",
+   ".local/bin/vault": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'vault release-3'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/e": "file 644 text:\"one\"\n",
+   ".local/state/dl/fastermod": "file 644 text:\"one\"\n",
+   ".local/state/dl/fz": "file 644 text:\"one\"\n",
+   ".local/state/dl/gh": "file 644 text:\"one\"\n",
+   ".local/state/dl/ish": "file 644 text:\"one\"\n",
+   ".local/state/dl/rage": "file 644 text:\"one\"\n",
+   ".local/state/dl/shellcheck": "file 644 text:\"one\"\n",
+   ".local/state/dl/tm": "file 644 text:\"one\"\n",
+   ".local/state/dl/vault": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 9,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:e",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fz",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gh",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:ish",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:rage",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:shuck",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:tm",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:vault",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· e is current (v1)",
+   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fastermod",
+   "· fz is current (v1)",
+   "· gh is current (v1)",
+   "↓ Downloading ish-x86_64-unknown-linux-musl-static.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ish",
+   "↓ Downloading rage-x86_64-unknown-linux-musl-static.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/rage",
+   "· shellcheck is current (release-7)",
+   "· tm is current (v1)",
+   "· vault is current (release-3)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/e": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'e v1'\n",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v2'\n",
+   ".local/bin/fz": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fz v1'\n",
+   ".local/bin/gh": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gh v1'\n",
+   ".local/bin/ish": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'ish v2'\n",
+   ".local/bin/rage": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'rage v2'\n",
+   ".local/bin/rage-keygen": "link rage",
+   ".local/bin/shellcheck": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'shuck release-7'\n",
+   ".local/bin/tm": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'tm v1'\n",
+   ".local/bin/vault": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'vault release-3'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/e": "file 644 text:\"one\"\n",
+   ".local/state/dl/fastermod": "file 644 text:\"two\"\n",
+   ".local/state/dl/fz": "file 644 text:\"one\"\n",
+   ".local/state/dl/gh": "file 644 text:\"one\"\n",
+   ".local/state/dl/ish": "file 644 text:\"two\"\n",
+   ".local/state/dl/rage": "file 644 text:\"two\"\n",
+   ".local/state/dl/shellcheck": "file 644 text:\"one\"\n",
+   ".local/state/dl/tm": "file 644 text:\"one\"\n",
+   ".local/state/dl/vault": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 9,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:e",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fastermod",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:fz",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gh",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:ish",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:rage",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:shuck",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:tm",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:vault",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "· e is current (v1)",
+   "· fastermod is current (v2)",
+   "↓ Downloading fz-x86_64-unknown-linux-musl-static.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/fz",
+   "· gh is current (v1)",
+   "· ish is current (v2)",
+   "· rage is current (v2)",
+   "· shellcheck is current (release-7)",
+   "· tm is current (v1)",
+   "· vault is current (release-3)"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/e": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'e v1'\n",
+   ".local/bin/fastermod": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fastermod v2'\n",
+   ".local/bin/fz": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fz v1'\n",
+   ".local/bin/gh": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gh v1'\n",
+   ".local/bin/ish": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'ish v2'\n",
+   ".local/bin/rage": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'rage v2'\n",
+   ".local/bin/rage-keygen": "link rage",
+   ".local/bin/shellcheck": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'shuck release-7'\n",
+   ".local/bin/tm": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'tm v1'\n",
+   ".local/bin/vault": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'vault release-3'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/e": "file 644 text:\"one\"\n",
+   ".local/state/dl/fastermod": "file 644 text:\"two\"\n",
+   ".local/state/dl/fz": "file 644 text:\"one\"\n",
+   ".local/state/dl/gh": "file 644 text:\"one\"\n",
+   ".local/state/dl/ish": "file 644 text:\"two\"\n",
+   ".local/state/dl/rage": "file 644 text:\"two\"\n",
+   ".local/state/dl/shellcheck": "file 644 text:\"one\"\n",
+   ".local/state/dl/tm": "file 644 text:\"one\"\n",
+   ".local/state/dl/vault": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ }
+]

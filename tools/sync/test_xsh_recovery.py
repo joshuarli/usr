@@ -65,7 +65,6 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
 
     def setUp(self):
         super().setUp()
-        self.fixture = xsh_prepared.Fixture(self, self.root)
         for relative in ("host/alpine/tools-server.txt", "host/macos/Brewfile"):
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(SOURCE.parents[1] / relative, self.root / relative)

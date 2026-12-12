@@ -1,0 +1,320 @@
+[
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: no release found",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: no release found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: no release found",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: no release found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: uv-aarch64-apple-darwin.tar.gz is not available in 0.9.0",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz is not available in 0.9.0"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: uv-aarch64-apple-darwin.tar.gz is not available in 0.9.0",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz is not available in 0.9.0"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: uv-aarch64-apple-darwin.tar.gz is not available in 0.9.0",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz is not available in 0.9.0"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: checksum download failed",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: checksum download failed"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: checksum mismatch",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: checksum mismatch",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: checksum mismatch",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: checksum mismatch",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: uv-aarch64-apple-darwin.tar.gz does not contain uv",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz does not contain uv"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: uv-aarch64-apple-darwin.tar.gz does not contain uvx",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz does not contain uvx"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
+   "✓ Installed $ROOT/home/.local/bin/uv"
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/uv": "file 644 text:\"abc123\"\n"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: uv-aarch64-apple-darwin.tar.gz does not contain uvx",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz does not contain uvx"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
+   "✓ Installed $ROOT/home/.local/bin/uv"
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/uv": "file 644 text:\"abc123\"\n"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install uv skipped: uv-aarch64-apple-darwin.tar.gz does not contain uv",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz does not contain uv"
+  ],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ }
+]

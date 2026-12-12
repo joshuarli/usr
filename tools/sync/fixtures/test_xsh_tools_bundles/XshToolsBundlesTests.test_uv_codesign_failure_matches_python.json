@@ -1,0 +1,24 @@
+[
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "InstallError: command failed (1): codesign -fs - $ROOT/home/.local/bin/<stage>",
+    "name": "tool:uv",
+    "state": "failed"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/<stage>": "file 600 sha256:2f99c4d4063af3fb7196d57fa78f99987874389683e5b0528d865b8ac44424ba",
+   ".local/state/dl": "dir 755"
+  }
+ }
+]

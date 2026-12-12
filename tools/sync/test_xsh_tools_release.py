@@ -1,4 +1,4 @@
-"""Compare Python sync's release installers with the XSH executor over served GitHub feeds, sums and assets."""
+"""`sync tools` for single-binary release tools through the XSH executor over served GitHub feeds, sums and assets, replayed against fixtures recorded from the Python executor."""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ from typing import Any
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 import test_integration  # noqa: E402
+import xsh_prepared  # noqa: E402
+from test_xsh_uninstall import corruptions  # noqa: E402
 
 SHIM = '''"""Serve Python sync's urllib requests from `SYNC_XSH_OFFLINE_URLS` with ETags, ranged-only statuses and an emulated host."""
 
@@ -91,6 +93,7 @@ MUSL = ("e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "syncthing"
 PREFIXED = ("vault", "syncthing", "shuck")
 INSTALL_NAMES = {"shuck": "shellcheck", "lz": "less"}
 SHA = "a" * 40
+SEEDED = tuple(f".local/share/buildlib/cache/{tool}" for tool in test_integration.XshToolsFixture.BUNDLES)
 
 
 def tar_xz(members: dict[str, bytes]) -> bytes:
@@ -139,12 +142,13 @@ def program(tool: str, version: str) -> bytes:
 
 
 class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
-    """`sync tools` for single-binary release tools, compared with the Python executor over a served fixture."""
+    """`sync tools` for single-binary release tools over a served fixture, checked against the recorded fixtures in `tools/sync/fixtures/test_xsh_tools_release`."""
 
     maxDiff = None
 
     def setUp(self):
         super().setUp()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         self.fixtures: dict[str, dict[str, Any]] = {}
         self.files = self.root / "served"
         self.files.mkdir()
@@ -167,7 +171,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         self.env[name] = self.xsh_env[name] = value
 
     def use(self, platform: str):
-        """Make both executors see this host: `uname` for the launcher and `platform` for Python's installer."""
+        """Make the executor see this host: `uname` for the launcher and `platform` for Python's installer."""
         self.platform = platform
         system, machine, self.arch = PLATFORMS[platform]
         self._script("bin/uname", f"#!/bin/sh\ncase \"$1\" in -s) echo {system} ;; -m) echo {machine} ;; *) exec /usr/bin/uname \"$@\" ;; esac\n")
@@ -260,12 +264,29 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
                 found[relative] = ("file", path.stat().st_mode & 0o777, hashlib.sha256(path.read_bytes()).hexdigest())
         return found
 
+    def replays(self) -> bool:
+        return (type(self) is XshReleaseToolsTests or xsh_prepared.recording()
+                or (xsh_prepared.FIXTURES / self.fixture.module).is_dir())
+
+    def tree(self) -> dict[str, str]:
+        return {self.normalize(name): entry for name, entry in xsh_prepared.tree(self.root / "home", self.root, SEEDED).items()}
+
     def observe(self, result) -> dict[str, Any]:
         commands = self.commands.read_text().splitlines() if self.commands.exists() else []
         self.commands.unlink(missing_ok=True)
         lines = result.stdout.splitlines()
-        return {"stdout": [self.normalize(line) for line in lines[:-1]], "stderr": [self.normalize(line) for line in result.stderr.splitlines() if not line.startswith("sh: ")],
-                "report": json.loads(self.normalize(lines[-1])), "home": self.snapshot(), "commands": [self.normalize(line) for line in commands]}
+        observed = {"stdout": [self.normalize(line) for line in lines[:-1]], "stderr": [self.normalize(line) for line in result.stderr.splitlines() if not line.startswith("sh: ")],
+                    "report": json.loads(self.normalize(lines[-1])), "home": self.snapshot(), "commands": [self.normalize(line) for line in commands]}
+        if self.replays():
+            observed["tree"] = self.tree()
+        return observed
+
+    def recorded(self, step: dict[str, Any]) -> dict[str, Any]:
+        """The step as a fixture holds it: the home as its tree, and the host name and the invoking user's id masked."""
+        kept = {key: value for key, value in step.items() if key != "home"}
+        self.assertEqual(kept["report"]["host"], os.uname().nodename.split(".")[0])
+        kept["report"] = {**kept["report"], "host": "$HOST"}
+        return json.loads(json.dumps(kept).replace(f"gui/{os.getuid()}", "gui/$UID"))
 
     def trace(self, executor: str, tools: list[str], steps) -> list[dict[str, Any]]:
         self.reset_home()
@@ -280,11 +301,16 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         return observed
 
     def compare(self, tools: list[str], steps) -> list[dict[str, Any]]:
-        """Run the steps on fresh homes under each executor and require every observation to match."""
-        outcomes = [self.trace(executor, tools, steps) for executor in ("python", "xsh")]
-        for index, (python, xsh) in enumerate(zip(outcomes[0], outcomes[1])):
-            self.assertEqual(xsh, python, f"step {index}")
-        return outcomes[0]
+        """Run the steps on a fresh home and check each observation against the recorded one; returns what the run observed."""
+        if not self.replays():
+            outcomes = [self.trace(executor, tools, steps) for executor in ("python", "xsh")]
+            for index, (python, xsh) in enumerate(zip(outcomes[0], outcomes[1])):
+                self.assertEqual(xsh, python, f"step {index}")
+            return outcomes[0]
+        outcome = self.trace(self.fixture.executor, tools, steps)
+        for step in outcome:
+            self.fixture.check(self.recorded(step))
+        return outcome
 
     def states(self, step: dict[str, Any]) -> list[str]:
         return [task["state"] for task in step["report"]["tasks"]]
@@ -396,12 +422,32 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
                 self.assertIn("! Warning: keeping installed fastermod (", "\n".join(result[1]["stderr"]))
                 self.assertEqual(result[1]["home"][".local/bin/fastermod"], result[0]["home"][".local/bin/fastermod"])
 
-    def test_a_directory_at_the_launcher_is_not_an_install(self):
-        def directory():
-            (self.root / "home/.local/bin/fastermod").mkdir(parents=True)
+    def directory_at_the_launcher(self):
+        (self.root / "home/.local/bin/fastermod").mkdir(parents=True)
 
-        result = self.compare(["fastermod"], [(directory, 1)])
+    def test_a_directory_at_the_launcher_is_not_an_install(self):
+        result = self.compare(["fastermod"], [(self.directory_at_the_launcher, 1)])
         self.expect_failure(result[0], "install fastermod skipped: no release found")
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        source = xsh_prepared.FIXTURES / self.fixture.module / "XshReleaseToolsTests.test_a_directory_at_the_launcher_is_not_an_install.json"
+        recorded = json.loads(source.read_text())
+        observation = self.recorded(self.trace(self.fixture.executor, ["fastermod"], [(self.directory_at_the_launcher, 1)])[0])
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        replay = directory / self.fixture.path.name
+
+        def replays(fixture: list[object]) -> None:
+            replay.write_text(json.dumps(fixture))
+            xsh_prepared.Fixture(self, self.root, directory).check(observation)
+
+        replays(recorded)
+        corrupted = list(corruptions(recorded[0]))
+        self.assertGreater(len(corrupted), 20)
+        for where, value in corrupted:
+            with self.subTest(corrupted=where), self.assertRaises(self.failureException):
+                replays([value])
 
     def test_a_missing_quarantine_tool_fails_like_python(self):
         self.use("darwin")
@@ -584,10 +630,10 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         self.assertIn("! Warning: keeping installed zzz (", "\n".join(unavailable[1]["stderr"]))
 
     def test_cargo_llvm_cov_matches_python(self):
-        digests = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "installer.py").read_text())
         mirrored = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "sync_release_tools.xsh").read_text())
         self.assertEqual(sorted(triple for triple, _ in mirrored), ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"])
-        self.assertEqual(mirrored, [pair for pair in digests if pair in mirrored])
+        pinned = re.findall(r'"([\w-]+)", "([0-9a-f]{64})"', (SOURCE / "installer.py").read_text()) if xsh_prepared.recording() else mirrored
+        self.fixture.check([pair for pair in pinned if pair in mirrored])
         for platform in ("darwin", "linux"):
             with self.subTest(platform=platform):
                 self.cargo_llvm_cov_matches_python_on(platform)
@@ -945,20 +991,15 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
         subprocess.run(["chmod", "-R", "u+w", str(self.root / "home")], check=False, capture_output=True)
 
     def compare_frozen(self, tools: list[str], steps) -> list[list[dict[str, Any]]]:
-        """Run both executors on steps that leave immutable or unwritable files, thaw them, and require equal observations apart from error text."""
+        """Run steps that leave immutable or unwritable files, thaw them, and check each observation apart from error text."""
         self.addCleanup(self.thaw)
-        outcomes = []
-        for executor in ("python", "xsh"):
-            outcomes.append(self.trace(executor, tools, steps))
-            self.thaw()
-
-        def loose(step: dict[str, Any]) -> dict[str, Any]:
-            report = {**step["report"], "tasks": [{key: value for key, value in task.items() if key != "detail"} for task in step["report"]["tasks"]]}
-            return {**step, "report": report, "stderr": []}
-
-        for index, (python, xsh) in enumerate(zip(*outcomes)):
-            self.assertEqual(loose(xsh), loose(python), f"step {index}")
-        return outcomes
+        outcome = self.trace(self.fixture.executor, tools, steps)
+        self.thaw()
+        for step in outcome:
+            kept = self.recorded(step)
+            report = {**kept["report"], "tasks": [{key: value for key, value in task.items() if key != "detail"} for task in kept["report"]["tasks"]]}
+            self.fixture.check({**kept, "report": report, "stderr": []})
+        return [outcome]
 
     @unittest.skipUnless(sys.platform == "darwin", "only macOS lets an unprivileged user fail a same-directory rename: chflags uchg; "
                          "Linux chattr +i needs CAP_LINUX_IMMUTABLE")

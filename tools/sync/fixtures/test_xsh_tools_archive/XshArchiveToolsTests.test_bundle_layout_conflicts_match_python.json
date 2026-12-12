@@ -1,0 +1,961 @@
+[
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/bin/ssh is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/bin/ssh is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ssh": "file 644 text:x",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/bin/ssh-add is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/bin/ssh-add is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ssh-add": "link $ROOT/elsewhere",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/bin/scp is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/bin/scp is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/releases/x/y/scp",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/bin/scp is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/bin/scp is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/current/scp",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/bin/sftp is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/bin/sftp is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/current/scp",
+   ".local/bin/sftp": "link $ROOT/home/.local/share/ssh/current/sftp",
+   ".local/bin/ssh": "link $ROOT/home/.local/share/ssh/releases/old/ssh",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "link $ROOT/home/.local/share/ssh/releases/old",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/gone": "dir 755",
+   ".local/share/ssh/releases/gone/ssh": "file 644 text:old",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/bin/ssh is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/bin/ssh is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/ssh": "link $ROOT/home/.local/share/ssh/current/ssh",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/bin/scp is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/bin/scp is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/releases/x/other",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/bin/scp is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/bin/scp is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/releases/../scp",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/share/ssh/releases is not a directory",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/share/ssh/releases is not a directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/releases": "file 644 text:x",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/share/ssh/releases is not a directory",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/share/ssh/releases is not a directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/releases": "link $ROOT/elsewhere",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/share/ssh/current is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/share/ssh/current is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/share/ssh/current is not a dl-managed symlink",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/share/ssh/current is not a dl-managed symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "file 644 text:x",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists"
+  ],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh": "file 644 text:other",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists"
+  ],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "file 644 text:x",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install ssh skipped: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists",
+     "name": "tool:ssh",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping ssh: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists"
+  ],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "link $ROOT/elsewhere",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ssh",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ssh"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/current/scp",
+   ".local/bin/sftp": "link $ROOT/home/.local/share/ssh/current/sftp",
+   ".local/bin/ssh": "link $ROOT/home/.local/share/ssh/current/ssh",
+   ".local/bin/ssh-add": "link $ROOT/home/.local/share/ssh/current/ssh-add",
+   ".local/bin/ssh-agent": "link $ROOT/home/.local/share/ssh/current/ssh-agent",
+   ".local/bin/ssh-keygen": "link $ROOT/home/.local/share/ssh/current/ssh-keygen",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "link $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/old": "dir 755",
+   ".local/share/ssh/releases/old/ssh": "file 644 text:old",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/scp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'scp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/sftp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'sftp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-add": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-add 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-agent": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-agent 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-keygen": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-keygen 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ssh": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/ssh/releases/old\nD\t$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/scp\nF\t$ROOT/home/.local/bin/sftp\nF\t$ROOT/home/.local/bin/ssh\nF\t$ROOT/home/.local/bin/ssh-add\nF\t$ROOT/home/.local/bin/ssh-agent\nF\t$ROOT/home/.local/bin/ssh-keygen\nF\t$ROOT/home/.local/share/ssh/current\nF\t$ROOT/home/.local/state/dl/ssh\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/scp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/sftp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-add\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/releases/old\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ssh",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ssh"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/current/scp",
+   ".local/bin/sftp": "link $ROOT/home/.local/share/ssh/current/sftp",
+   ".local/bin/ssh": "link $ROOT/home/.local/share/ssh/current/ssh",
+   ".local/bin/ssh-add": "link $ROOT/home/.local/share/ssh/current/ssh-add",
+   ".local/bin/ssh-agent": "link $ROOT/home/.local/share/ssh/current/ssh-agent",
+   ".local/bin/ssh-keygen": "link $ROOT/home/.local/share/ssh/current/ssh-keygen",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "link $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/scp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'scp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/sftp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'sftp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-add": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-add 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-agent": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-agent 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-keygen": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-keygen 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ssh": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/share/ssh/releases\nF\t$ROOT/home/.local/bin/scp\nF\t$ROOT/home/.local/bin/sftp\nF\t$ROOT/home/.local/bin/ssh\nF\t$ROOT/home/.local/bin/ssh-add\nF\t$ROOT/home/.local/bin/ssh-agent\nF\t$ROOT/home/.local/bin/ssh-keygen\nF\t$ROOT/home/.local/share/ssh/current\nF\t$ROOT/home/.local/state/dl/ssh\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/scp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/sftp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-add\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ssh",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ssh"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/current/scp",
+   ".local/bin/sftp": "link $ROOT/home/.local/share/ssh/current/sftp",
+   ".local/bin/ssh": "link $ROOT/home/.local/share/ssh/current/ssh",
+   ".local/bin/ssh-add": "link $ROOT/home/.local/share/ssh/current/ssh-add",
+   ".local/bin/ssh-agent": "link $ROOT/home/.local/share/ssh/current/ssh-agent",
+   ".local/bin/ssh-keygen": "link $ROOT/home/.local/share/ssh/current/ssh-keygen",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "link $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/scp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'scp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/sftp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'sftp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-add": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-add 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-agent": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-agent 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-keygen": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-keygen 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ssh": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/share/ssh\nE\t$ROOT/home/.local/share/ssh/releases\nF\t$ROOT/home/.local/bin/scp\nF\t$ROOT/home/.local/bin/sftp\nF\t$ROOT/home/.local/bin/ssh\nF\t$ROOT/home/.local/bin/ssh-add\nF\t$ROOT/home/.local/bin/ssh-agent\nF\t$ROOT/home/.local/bin/ssh-keygen\nF\t$ROOT/home/.local/share/ssh/current\nF\t$ROOT/home/.local/state/dl/ssh\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/scp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/sftp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-add\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ssh",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ssh"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/current/scp",
+   ".local/bin/sftp": "link $ROOT/home/.local/share/ssh/current/sftp",
+   ".local/bin/ssh": "link $ROOT/home/.local/share/ssh/current/ssh",
+   ".local/bin/ssh-add": "link $ROOT/home/.local/share/ssh/current/ssh-add",
+   ".local/bin/ssh-agent": "link $ROOT/home/.local/share/ssh/current/ssh-agent",
+   ".local/bin/ssh-keygen": "link $ROOT/home/.local/share/ssh/current/ssh-keygen",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "link $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/scp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'scp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/sftp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'sftp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-add": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-add 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-agent": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-agent 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-keygen": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-keygen 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ssh": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/share/ssh\nE\t$ROOT/home/.local/share/ssh/releases\nF\t$ROOT/home/.local/bin/scp\nF\t$ROOT/home/.local/bin/sftp\nF\t$ROOT/home/.local/bin/ssh\nF\t$ROOT/home/.local/bin/ssh-add\nF\t$ROOT/home/.local/bin/ssh-agent\nF\t$ROOT/home/.local/bin/ssh-keygen\nF\t$ROOT/home/.local/share/ssh/current\nF\t$ROOT/home/.local/state/dl/ssh\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/scp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/sftp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-add\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ssh",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ssh"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/current/scp",
+   ".local/bin/sftp": "link $ROOT/home/.local/share/ssh/current/sftp",
+   ".local/bin/ssh": "link $ROOT/home/.local/share/ssh/current/ssh",
+   ".local/bin/ssh-add": "link $ROOT/home/.local/share/ssh/current/ssh-add",
+   ".local/bin/ssh-agent": "link $ROOT/home/.local/share/ssh/current/ssh-agent",
+   ".local/bin/ssh-keygen": "link $ROOT/home/.local/share/ssh/current/ssh-keygen",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "link $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/scp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'scp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/sftp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'sftp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-add": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-add 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-agent": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-agent 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-keygen": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-keygen 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ssh": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/share/ssh\nE\t$ROOT/home/.local/share/ssh/releases\nF\t$ROOT/home/.local/bin/scp\nF\t$ROOT/home/.local/bin/sftp\nF\t$ROOT/home/.local/bin/ssh\nF\t$ROOT/home/.local/bin/ssh-add\nF\t$ROOT/home/.local/bin/ssh-agent\nF\t$ROOT/home/.local/bin/ssh-keygen\nF\t$ROOT/home/.local/share/ssh/current\nF\t$ROOT/home/.local/state/dl/ssh\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/scp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/sftp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-add\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:ssh",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ssh"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/scp": "link $ROOT/home/.local/share/ssh/current/scp",
+   ".local/bin/sftp": "link $ROOT/home/.local/share/ssh/current/sftp",
+   ".local/bin/ssh": "link $ROOT/home/.local/share/ssh/current/ssh",
+   ".local/bin/ssh-add": "link $ROOT/home/.local/share/ssh/current/ssh-add",
+   ".local/bin/ssh-agent": "link $ROOT/home/.local/share/ssh/current/ssh-agent",
+   ".local/bin/ssh-keygen": "link $ROOT/home/.local/share/ssh/current/ssh-keygen",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/share/ssh": "dir 755",
+   ".local/share/ssh/current": "link $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl",
+   ".local/share/ssh/releases": "dir 755",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl": "dir 700",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/scp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'scp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/sftp": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'sftp 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-add": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-add 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-agent": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-agent 1.2.3'\n",
+   ".local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl/ssh-keygen": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'ssh-keygen 1.2.3'\n",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/ssh": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/share/ssh\nE\t$ROOT/home/.local/share/ssh/releases\nF\t$ROOT/home/.local/bin/scp\nF\t$ROOT/home/.local/bin/sftp\nF\t$ROOT/home/.local/bin/ssh\nF\t$ROOT/home/.local/bin/ssh-add\nF\t$ROOT/home/.local/bin/ssh-agent\nF\t$ROOT/home/.local/bin/ssh-keygen\nF\t$ROOT/home/.local/share/ssh/current\nF\t$ROOT/home/.local/state/dl/ssh\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/scp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/sftp\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-add\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-agent\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ssh-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ssh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  }
+ }
+]

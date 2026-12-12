@@ -1,0 +1,179 @@
+[
+ [
+  {
+   "owned": [
+    [
+     "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+     "E\t$ROOT/home/.local/share/zig",
+     "E\t$ROOT/home/.local/share/zig/releases",
+     "F\t$ROOT/home/.local/bin/zig",
+     "F\t$ROOT/home/.local/share/zig/current",
+     "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json",
+     "F\t$ROOT/home/.local/state/dl/zig"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "installed",
+     "name": "tool:zig",
+     "state": "applied"
+    }
+   ],
+   "stderr": [],
+   "stdout": [
+    "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (aarch64-apple-darwin) ...",
+    "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
+   ],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+    ".local/share/zig": "dir 755",
+    ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+    ".local/share/zig/releases": "dir 755",
+    ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json": "file 644 text:{\"sha256\": \"20fe737a099d8532cb5b4f2e865cc84d1393ea151bfd65fbf9b5eff9bad22d09\", \"fingerprint\": \"722c725fa4f4c0c385fcd41f27c954b064b93a4fbbea3cb99dcdb0fea269a91e\"}\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin": "dir 700",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin/zig": "file 755 text:#!/bin/sh\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig/std.zig": "file 644 text:// std\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"bfc543a1007a087ee19f480c6e07e7036ce4d01686cb57a0daa2849d2ce1f789\"}",
+    ".local/state/dl": "dir 755",
+    ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-aarch64-apple-darwin.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"c0164ede1481de22d30a0208e1cdc6acfb694e537bc7bb770f56c05ecd23aec4\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"20fe737a099d8532cb5b4f2e865cc84d1393ea151bfd65fbf9b5eff9bad22d09\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+   }
+  },
+  {
+   "owned": [
+    [
+     "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+     "E\t$ROOT/home/.local/share/zig",
+     "E\t$ROOT/home/.local/share/zig/releases",
+     "F\t$ROOT/home/.local/bin/zig",
+     "F\t$ROOT/home/.local/share/zig/current",
+     "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json",
+     "F\t$ROOT/home/.local/state/dl/zig"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "installed",
+     "name": "tool:zig",
+     "state": "applied"
+    }
+   ],
+   "stderr": [],
+   "stdout": [
+    "· zig is current (release-cccccccccccccccccccccccccccccccccccccccc)"
+   ],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+    ".local/share/zig": "dir 755",
+    ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+    ".local/share/zig/releases": "dir 755",
+    ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json": "file 644 text:{\"sha256\": \"20fe737a099d8532cb5b4f2e865cc84d1393ea151bfd65fbf9b5eff9bad22d09\", \"fingerprint\": \"722c725fa4f4c0c385fcd41f27c954b064b93a4fbbea3cb99dcdb0fea269a91e\"}\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin": "dir 700",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin/zig": "file 755 text:#!/bin/sh\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig/std.zig": "file 644 text:// std\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"bfc543a1007a087ee19f480c6e07e7036ce4d01686cb57a0daa2849d2ce1f789\"}",
+    ".local/state/dl": "dir 755",
+    ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-aarch64-apple-darwin.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"c0164ede1481de22d30a0208e1cdc6acfb694e537bc7bb770f56c05ecd23aec4\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"20fe737a099d8532cb5b4f2e865cc84d1393ea151bfd65fbf9b5eff9bad22d09\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+   }
+  },
+  {
+   "owned": [
+    [
+     "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+     "E\t$ROOT/home/.local/share/zig",
+     "E\t$ROOT/home/.local/share/zig/releases",
+     "F\t$ROOT/home/.local/bin/zig",
+     "F\t$ROOT/home/.local/share/zig/current",
+     "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json",
+     "F\t$ROOT/home/.local/state/dl/zig"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "installed",
+     "name": "tool:zig",
+     "state": "applied"
+    }
+   ],
+   "stderr": [],
+   "stdout": [
+    "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
+   ],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+    ".local/share/zig": "dir 755",
+    ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+    ".local/share/zig/releases": "dir 755",
+    ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json": "file 644 text:{\"sha256\": \"20fe737a099d8532cb5b4f2e865cc84d1393ea151bfd65fbf9b5eff9bad22d09\", \"fingerprint\": \"722c725fa4f4c0c385fcd41f27c954b064b93a4fbbea3cb99dcdb0fea269a91e\"}\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin": "dir 700",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin/zig": "file 755 text:#!/bin/sh\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig/std.zig": "file 644 text:// std\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"bfc543a1007a087ee19f480c6e07e7036ce4d01686cb57a0daa2849d2ce1f789\"}",
+    ".local/state/dl": "dir 755",
+    ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-aarch64-apple-darwin.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"c0164ede1481de22d30a0208e1cdc6acfb694e537bc7bb770f56c05ecd23aec4\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"20fe737a099d8532cb5b4f2e865cc84d1393ea151bfd65fbf9b5eff9bad22d09\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
+   }
+  },
+  {
+   "owned": [
+    [
+     "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+     "E\t$ROOT/home/.local/share/zig",
+     "E\t$ROOT/home/.local/share/zig/releases",
+     "F\t$ROOT/home/.local/bin/zig",
+     "F\t$ROOT/home/.local/share/zig/current",
+     "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json",
+     "F\t$ROOT/home/.local/state/dl/zig"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zig\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/current\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/zig\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin is not a verified cached release",
+     "name": "tool:zig",
+     "state": "failed"
+    }
+   ],
+   "stderr": [
+    "✗ Skipping zig: $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin is not a verified cached release"
+   ],
+   "stdout": [],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/share/zig": "dir 755",
+    ".local/share/zig/releases": "dir 755",
+    ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json": "file 644 text:{\"sha256\": \"20fe737a099d8532cb5b4f2e865cc84d1393ea151bfd65fbf9b5eff9bad22d09\", \"fingerprint\": \"722c725fa4f4c0c385fcd41f27c954b064b93a4fbbea3cb99dcdb0fea269a91e\"}\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin": "dir 700",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/bin/zig": "file 755 text:#!/bin/sh\ncase \"$1\" in\nversion) echo 0.17.1 ;;\n--help) echo \"usage: zig\"; echo \"Maintained by Joshua Li: https://github.com/laputa-systems/zig-build\" ;;\nrun) [ -f \"$2\" ] && printf zig-smoke-ok ;;\n*) exit 2 ;;\nesac\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/extra": "file 644 text:tampered\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/lib/zig/std.zig": "file 644 text:// std\n",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build": "dir 755",
+    ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin/share/zig-build/identity.json": "file 644 text:{\"schema_version\": 1, \"upstream\": {\"version\": \"0.17.1\", \"revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}, \"downstream\": {\"dirty\": false, \"revision\": \"dddddddddddddddddddddddddddddddddddddddd\"}, \"llvm\": {\"repository\": \"laputa-systems/llvm-prebuilt-musl\", \"source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": null}, \"compiler_sha256\": \"bfc543a1007a087ee19f480c6e07e7036ce4d01686cb57a0daa2849d2ce1f789\"}",
+    ".local/state/dl": "dir 755"
+   }
+  }
+ ]
+]

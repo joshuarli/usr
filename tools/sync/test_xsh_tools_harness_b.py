@@ -84,7 +84,6 @@ class XshAppToolsTests(release.XshReleaseToolsTests):
         self.setenv("PYTHONDONTWRITEBYTECODE", "1")
         self._script("bin/sw_vers", "#!/bin/sh\nprintf '%s\\n' \"$SYNC_TEST_MAC_VERSION\"\n")
         self.setenv("SYNC_TEST_LOG", str(self.commands))
-        self.fixture = xsh_prepared.Fixture(self, self.root)
 
     def flag(self, name: str):
         (self.flags / name).write_text("")

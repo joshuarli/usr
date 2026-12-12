@@ -1,0 +1,425 @@
+[
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.mactop.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.mactop.<stage>",
+   "codesign --force --sign - $ROOT/home/Applications/.mactop.<stage>",
+   "4013750569 697 ./Contents/Info.plist",
+   "2206379772 36 ./Contents/MacOS/mactop",
+   "xattr -dr com.apple.quarantine $ROOT/home/Applications/.mactop.<stage>",
+   "launchctl bootout gui/$UID $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "launchctl bootstrap gui/$UID $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "launchctl kickstart -k gui/$UID/com.mactop",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.view.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.view.<stage>",
+   "codesign --force --sign - $ROOT/home/Applications/.view.<stage>",
+   "3695291854 861 ./Contents/Info.plist",
+   "1503197273 34 ./Contents/MacOS/view",
+   "xattr -dr com.apple.quarantine $ROOT/home/Applications/.view.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 2,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:mactop",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:view",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/mactop",
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✓ Installed $ROOT/home/Applications/mactop.app",
+   "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "↓ Downloading view-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/view",
+   "↓ Installing $ROOT/home/Applications/View.app ...",
+   "✓ Installed $ROOT/home/Applications/View.app"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   ".local/bin/view": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'view v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/mactop": "file 644 text:\"one\"\n",
+   ".local/state/dl/view": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/mactop.app\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/.local/state/dl/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\nD\t$ROOT/home/Applications/View.app\nF\t$ROOT/home/.local/bin/view\nF\t$ROOT/home/.local/state/dl/view\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/view\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/view\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/View.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/Applications/mactop.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/Library/LaunchAgents/com.mactop.plist\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/View.app": "dir 700",
+   "Applications/View.app/Contents": "dir 755",
+   "Applications/View.app/Contents/Info.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key><string>View</string>\n\t<key>CFBundleDisplayName</key><string>View</string>\n\t<key>CFBundleIdentifier</key><string>com.view</string>\n\t<key>CFBundleExecutable</key><string>view</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSMinimumSystemVersion</key><string>27.0</string>\n\t<key>NSPrincipalClass</key><string>NSApplication</string>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSQuitAlwaysKeepsWindows</key><false/>\n\t<key>NSSupportsAutomaticTermination</key><false/>\n\t<key>NSSupportsSuddenTermination</key><false/>\n</dict>\n</plist>\n",
+   "Applications/View.app/Contents/MacOS": "dir 755",
+   "Applications/View.app/Contents/MacOS/view": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'view v1'\n",
+   "Applications/mactop.app": "dir 700",
+   "Applications/mactop.app/Contents": "dir 755",
+   "Applications/mactop.app/Contents/Info.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key><string>mactop</string>\n\t<key>CFBundleDisplayName</key><string>mactop</string>\n\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n\t<key>CFBundleExecutable</key><string>mactop</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSUIElement</key><true/>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n</dict>\n</plist>\n",
+   "Applications/mactop.app/Contents/MacOS": "dir 755",
+   "Applications/mactop.app/Contents/MacOS/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   "Library": "dir 755",
+   "Library/LaunchAgents": "dir 755",
+   "Library/LaunchAgents/com.mactop.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n  <key>ProgramArguments</key><array>\n    <string>$ROOT/home/.local/bin/mactop</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.mactop.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.mactop.<stage>",
+   "codesign --force --sign - $ROOT/home/Applications/.mactop.<stage>",
+   "4013750569 697 ./Contents/Info.plist",
+   "3824491666 36 ./Contents/MacOS/mactop",
+   "xattr -dr com.apple.quarantine $ROOT/home/Applications/.mactop.<stage>",
+   "launchctl bootout gui/$UID $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "launchctl bootstrap gui/$UID $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "launchctl kickstart -k gui/$UID/com.mactop",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.view.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.view.<stage>",
+   "codesign --force --sign - $ROOT/home/Applications/.view.<stage>",
+   "3695291854 861 ./Contents/Info.plist",
+   "971983415 34 ./Contents/MacOS/view",
+   "xattr -dr com.apple.quarantine $ROOT/home/Applications/.view.<stage>"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 2,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:mactop",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:view",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/mactop",
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✓ Installed $ROOT/home/Applications/mactop.app",
+   "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "↓ Downloading view-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/view",
+   "↓ Installing $ROOT/home/Applications/View.app ...",
+   "✓ Installed $ROOT/home/Applications/View.app"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v2'\n",
+   ".local/bin/view": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'view v2'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/mactop": "file 644 text:\"two\"\n",
+   ".local/state/dl/view": "file 644 text:\"two\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/mactop.app\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/.local/state/dl/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\nD\t$ROOT/home/Applications/View.app\nF\t$ROOT/home/.local/bin/view\nF\t$ROOT/home/.local/state/dl/view\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/view\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/view\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/View.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/Applications/mactop.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/Library/LaunchAgents/com.mactop.plist\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/View.app": "dir 700",
+   "Applications/View.app/Contents": "dir 755",
+   "Applications/View.app/Contents/Info.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key><string>View</string>\n\t<key>CFBundleDisplayName</key><string>View</string>\n\t<key>CFBundleIdentifier</key><string>com.view</string>\n\t<key>CFBundleExecutable</key><string>view</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSMinimumSystemVersion</key><string>27.0</string>\n\t<key>NSPrincipalClass</key><string>NSApplication</string>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSQuitAlwaysKeepsWindows</key><false/>\n\t<key>NSSupportsAutomaticTermination</key><false/>\n\t<key>NSSupportsSuddenTermination</key><false/>\n</dict>\n</plist>\n",
+   "Applications/View.app/Contents/MacOS": "dir 755",
+   "Applications/View.app/Contents/MacOS/view": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'view v2'\n",
+   "Applications/mactop.app": "dir 700",
+   "Applications/mactop.app/Contents": "dir 755",
+   "Applications/mactop.app/Contents/Info.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key><string>mactop</string>\n\t<key>CFBundleDisplayName</key><string>mactop</string>\n\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n\t<key>CFBundleExecutable</key><string>mactop</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSUIElement</key><true/>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n</dict>\n</plist>\n",
+   "Applications/mactop.app/Contents/MacOS": "dir 755",
+   "Applications/mactop.app/Contents/MacOS/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v2'\n",
+   "Library": "dir 755",
+   "Library/LaunchAgents": "dir 755",
+   "Library/LaunchAgents/com.mactop.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n  <key>ProgramArguments</key><array>\n    <string>$ROOT/home/.local/bin/mactop</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.mactop.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.mactop.<stage>",
+   "codesign --force --sign - $ROOT/home/Applications/.mactop.<stage>",
+   "4013750569 697 ./Contents/Info.plist",
+   "2206379772 36 ./Contents/MacOS/mactop",
+   "xattr -dr com.apple.quarantine $ROOT/home/Applications/.mactop.<stage>",
+   "launchctl bootout gui/$UID $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "launchctl bootstrap gui/$UID $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "launchctl kickstart -k gui/$UID/com.mactop"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:mactop",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/mactop",
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✓ Installed $ROOT/home/Applications/mactop.app",
+   "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/mactop": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/mactop.app\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/.local/state/dl/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/mactop.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/Library/LaunchAgents/com.mactop.plist\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/mactop.app": "dir 700",
+   "Applications/mactop.app/Contents": "dir 755",
+   "Applications/mactop.app/Contents/Info.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key><string>mactop</string>\n\t<key>CFBundleDisplayName</key><string>mactop</string>\n\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n\t<key>CFBundleExecutable</key><string>mactop</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSUIElement</key><true/>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n</dict>\n</plist>\n",
+   "Applications/mactop.app/Contents/MacOS": "dir 755",
+   "Applications/mactop.app/Contents/MacOS/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   "Library": "dir 755",
+   "Library/LaunchAgents": "dir 755",
+   "Library/LaunchAgents/com.mactop.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n  <key>ProgramArguments</key><array>\n    <string>$ROOT/home/.local/bin/mactop</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install mactop skipped: existing $ROOT/home/Applications/mactop.app is not managed by sync",
+     "name": "tool:mactop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/mactop": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/mactop.app\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/.local/state/dl/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/mactop.app\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/Library/LaunchAgents/com.mactop.plist\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/mactop.app": "dir 700",
+   "Applications/mactop.app/Contents": "dir 755",
+   "Applications/mactop.app/Contents/Info.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key><string>mactop</string>\n\t<key>CFBundleDisplayName</key><string>mactop</string>\n\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n\t<key>CFBundleExecutable</key><string>mactop</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSUIElement</key><true/>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n</dict>\n</plist>\n",
+   "Applications/mactop.app/Contents/MacOS": "dir 755",
+   "Applications/mactop.app/Contents/MacOS/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   "Applications/mactop.app/Contents/mine": "file 644 text:mine",
+   "Library": "dir 755",
+   "Library/LaunchAgents": "dir 755",
+   "Library/LaunchAgents/com.mactop.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n  <key>ProgramArguments</key><array>\n    <string>$ROOT/home/.local/bin/mactop</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
+  }
+ },
+ {
+  "commands": [
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.mactop.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.mactop.<stage>",
+   "codesign --force --sign - $ROOT/home/Applications/.mactop.<stage>",
+   "4013750569 697 ./Contents/Info.plist",
+   "2206379772 36 ./Contents/MacOS/mactop",
+   "xattr -dr com.apple.quarantine $ROOT/home/Applications/.mactop.<stage>",
+   "launchctl bootout gui/$UID $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "launchctl bootstrap gui/$UID $ROOT/home/Library/LaunchAgents/com.mactop.plist",
+   "launchctl kickstart -k gui/$UID/com.mactop"
+  ],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 1,
+    "blocked": 0,
+    "current": 0,
+    "failed": 0,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "installed",
+     "name": "tool:mactop",
+     "state": "applied"
+    }
+   ]
+  },
+  "stderr": [
+   "xattr: No such xattr: com.apple.quarantine",
+   "xattr: No such xattr: com.apple.quarantine"
+  ],
+  "stdout": [
+   "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/mactop",
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✓ Installed $ROOT/home/Applications/mactop.app",
+   "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist"
+  ],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/mactop": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/mactop.app\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/.local/state/dl/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/mactop.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/Library/LaunchAgents/com.mactop.plist\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/mactop.app": "dir 700",
+   "Applications/mactop.app/Contents": "dir 755",
+   "Applications/mactop.app/Contents/Info.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key><string>mactop</string>\n\t<key>CFBundleDisplayName</key><string>mactop</string>\n\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n\t<key>CFBundleExecutable</key><string>mactop</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSUIElement</key><true/>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n</dict>\n</plist>\n",
+   "Applications/mactop.app/Contents/MacOS": "dir 755",
+   "Applications/mactop.app/Contents/MacOS/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   "Library": "dir 755",
+   "Library/LaunchAgents": "dir 755",
+   "Library/LaunchAgents/com.mactop.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\"\n  \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.mactop</string>\n  <key>ProgramArguments</key><array>\n    <string>$ROOT/home/.local/bin/mactop</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n</dict>\n</plist>\n"
+  }
+ },
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 1,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install mactop skipped: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync",
+     "name": "tool:mactop",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping mactop: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/bin/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/mactop": "file 644 text:\"one\"\n",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/Applications/mactop.app\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/.local/state/dl/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/mactop.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/Library/LaunchAgents/com.mactop.plist\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}",
+   "Applications": "dir 755",
+   "Applications/mactop.app": "dir 700",
+   "Applications/mactop.app/Contents": "dir 755",
+   "Applications/mactop.app/Contents/Info.plist": "file 644 text:<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key><string>mactop</string>\n\t<key>CFBundleDisplayName</key><string>mactop</string>\n\t<key>CFBundleIdentifier</key><string>com.mactop</string>\n\t<key>CFBundleExecutable</key><string>mactop</string>\n\t<key>CFBundlePackageType</key><string>APPL</string>\n\t<key>CFBundleVersion</key><string>0.1.0</string>\n\t<key>CFBundleShortVersionString</key><string>0.1.0</string>\n\t<key>LSUIElement</key><true/>\n\t<key>NSHighResolutionCapable</key><true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key><true/>\n</dict>\n</plist>\n",
+   "Applications/mactop.app/Contents/MacOS": "dir 755",
+   "Applications/mactop.app/Contents/MacOS/mactop": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'mactop v1'\n",
+   "Library": "dir 755",
+   "Library/LaunchAgents": "dir 755",
+   "Library/LaunchAgents/com.mactop.plist": "file 644 text:mine"
+  }
+ }
+]

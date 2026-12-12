@@ -660,18 +660,18 @@ class XshToolsIntegrationTests(XshToolsFixture):
         if type(self) is XshToolsIntegrationTests:
             self.fixture = xsh_prepared.Fixture(self, self.root)
 
-    def snapshot(self) -> dict[str, str]:
+    def home_tree(self) -> dict[str, str]:
         return xsh_prepared.tree(self.root / "home", self.root, (".local/share/buildlib/cache",),
                                  read_file=xsh_prepared.sorted_ownership)
 
     def test_locked_layouts(self):
         tools = ["python3", "git", "gluon", "fd"]
         tasks = self.report(self.fixture.executor, *tools)
-        state = self.snapshot()
+        state = self.home_tree()
         self.fixture.check((tasks, state))
         self.assertEqual([task["state"] for task in tasks], ["applied"] * 4)
         self.assertEqual(self.report(self.fixture.executor, *tools), tasks)
-        self.assertEqual(self.snapshot(), state)
+        self.assertEqual(self.home_tree(), state)
 
     def test_a_killed_run_leaves_no_claims_lease_behind(self):
         """A claims lease left by a killed run is removed by the next writer, since no live run can own it."""
@@ -697,7 +697,7 @@ class XshToolsIntegrationTests(XshToolsFixture):
             owned.parent.mkdir(parents=True)
             owned.write_text(f"D\t{home}/.local/share/git/releases\nF\t{home}/.bashrc\n")
         legacy()
-        self.fixture.check((self.report(self.fixture.executor, "git"), self.snapshot()))
+        self.fixture.check((self.report(self.fixture.executor, "git"), self.home_tree()))
         home = self.root / "home"
         self.assertFalse((home / ".local/share/git/releases").exists())
         self.assertFalse((home / ".local/bin/git-sh-setup").is_symlink())
@@ -724,10 +724,10 @@ class XshToolsIntegrationTests(XshToolsFixture):
         executor = self.fixture.executor
         tampered = self.pin_usr_hook(b"one")
         installed = self.report(executor, "usr-hook")
-        state = self.snapshot()
+        state = self.home_tree()
         (self.root / "home/.local/state/dl/usr-hook").unlink()
         repeat = self.report(executor, "usr-hook")
-        restored = self.snapshot()
+        restored = self.home_tree()
         claimed = self.pin_usr_hook(b"two")
         self.report(executor, "usr-hook")
         active = self.pin_usr_hook(b"three")
@@ -737,7 +737,7 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(self.root / "absent.pin.json")
         retired = self.report(executor, "usr-hook")
         kept = [path.exists() for path in (tampered, claimed, active, stray)]
-        after = self.snapshot()
+        after = self.home_tree()
         self.fixture.check((installed, state, repeat, restored, retired, after, kept))
         self.assertEqual([task["state"] for task in installed + repeat + retired], ["applied"] * 3)
         self.assertRegex(repeat[0]["detail"], r"^usr-hook [0-9a-f]{12} is current$")

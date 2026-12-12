@@ -1,0 +1,52 @@
+[
+ {
+  "commands": [],
+  "report": {
+   "command": "tools",
+   "counts": {
+    "applied": 0,
+    "blocked": 0,
+    "current": 0,
+    "failed": 3,
+    "login": 0,
+    "tolerated": 0
+   },
+   "host": "$HOST",
+   "schema": 1,
+   "tasks": [
+    {
+     "detail": "RuntimeError: install bylaws skipped: no linux musl release is published",
+     "name": "tool:bylaws",
+     "state": "failed"
+    },
+    {
+     "detail": "RuntimeError: install mactop skipped: no linux musl release is published",
+     "name": "tool:mactop",
+     "state": "failed"
+    },
+    {
+     "detail": "RuntimeError: install view skipped: no linux musl release is published",
+     "name": "tool:view",
+     "state": "failed"
+    }
+   ]
+  },
+  "stderr": [
+   "✗ Skipping bylaws: no linux musl release is published",
+   "✗ Skipping mactop: no linux musl release is published",
+   "✗ Skipping view: no linux musl release is published"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/share/buildlib/cache": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  }
+ }
+]
