@@ -1,0 +1,50 @@
+[
+ [
+  [
+   {
+    "detail": "$ROOT/home/.local/state/sync/dl-owned is not folded into $ROOT/home/.xdg-state/sync/dl-owned; run apply to migrate",
+    "name": "ownership",
+    "state": "apply"
+   }
+  ],
+  [
+   {
+    "detail": "$ROOT/home/.local/state/sync/dl-owned is not folded into $ROOT/home/.xdg-state/sync/dl-owned; run apply to migrate",
+    "name": "ownership",
+    "state": "apply"
+   }
+  ]
+ ],
+ [
+  [
+   {
+    "detail": "$ROOT/home/.xdg-state/make/dl-owned is not adopted as $ROOT/home/.xdg-state/sync/dl-owned; run apply to migrate",
+    "name": "ownership",
+    "state": "apply"
+   }
+  ],
+  [
+   {
+    "detail": "$ROOT/home/.xdg-state/make/dl-owned is not adopted as $ROOT/home/.xdg-state/sync/dl-owned; run apply to migrate",
+    "name": "ownership",
+    "state": "apply"
+   }
+  ]
+ ],
+ [
+  [
+   {
+    "detail": "ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on /outside/x; reconcile them by hand or set DL_OWNED_FILE to one record",
+    "name": "ownership",
+    "state": "conflict"
+   }
+  ],
+  [
+   {
+    "detail": "ownership records conflict: $ROOT/home/.local/state/sync/dl-owned and $ROOT/home/.xdg-state/sync/dl-owned disagree on /outside/x; reconcile them by hand or set DL_OWNED_FILE to one record",
+    "name": "ownership",
+    "state": "conflict"
+   }
+  ]
+ ]
+]

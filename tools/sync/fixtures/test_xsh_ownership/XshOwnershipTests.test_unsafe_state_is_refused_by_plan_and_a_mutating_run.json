@@ -1,0 +1,54 @@
+[
+ {
+  "plan": [
+   {
+    "detail": "symlinked legacy ownership record: $ROOT/home/.xdg-state/make/dl-owned",
+    "name": "ownership",
+    "state": "conflict"
+   }
+  ],
+  "stderr": [
+   "sync: symlinked legacy ownership record: $ROOT/home/.xdg-state/make/dl-owned"
+  ],
+  "stdout": ""
+ },
+ {
+  "plan": [
+   {
+    "detail": "invalid ownership state: $ROOT/home/.local/state/sync/dl-owned",
+    "name": "ownership",
+    "state": "conflict"
+   }
+  ],
+  "stderr": [
+   "sync: invalid ownership state: $ROOT/home/.local/state/sync/dl-owned"
+  ],
+  "stdout": ""
+ },
+ {
+  "plan": [
+   {
+    "detail": "refusing symlinked ownership state: $ROOT/home/.xdg-state/sync/dl-owned",
+    "name": "ownership",
+    "state": "conflict"
+   }
+  ],
+  "stderr": [
+   "sync: refusing symlinked ownership state: $ROOT/home/.xdg-state/sync/dl-owned"
+  ],
+  "stdout": ""
+ },
+ {
+  "plan": [
+   {
+    "detail": "unrecognized ownership manifest: $ROOT/home/.local/state/sync/dl-owned.verified.json",
+    "name": "ownership",
+    "state": "conflict"
+   }
+  ],
+  "stderr": [
+   "sync: unrecognized ownership manifest: $ROOT/home/.local/state/sync/dl-owned.verified.json"
+  ],
+  "stdout": ""
+ }
+]
