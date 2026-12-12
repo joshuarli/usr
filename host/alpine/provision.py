@@ -1202,7 +1202,7 @@ def preflight(mode: str, user_name: str) -> Context:
         raise Refusal(f"user {user.name} has no usable password; set one with: passwd {user.name}")
     if mode == "server" and not list_file("tools-server.txt"):
         raise Refusal("tools-server.txt is missing or empty; the server tool profile cannot be selected")
-    if not (USR / "sync").is_file() or not (USR / "tools/sync/links.py").is_file():
+    if not (USR / "sync").is_file() or not (USR / "tools/sync/sync.xsh").is_file():
         raise Refusal(f"{USR} is not the usr checkout; clone {USR_URL} and run usr/host/alpine/install.sh from it")
     origin = as_user(user, f"git -C '{USR}' remote get-url origin", check=False)
     if origin.returncode != 0:
