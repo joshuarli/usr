@@ -3,12 +3,10 @@ dotfiles/base/.agents/skills/docs-refresh/scripts/docs-refresh-audit.py
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
 dotfiles/base/.local/bin/agent-instructions.py
 dotfiles/base/.local/bin/close-stale-prs.py
-dotfiles/base/.local/bin/codex-campaign-closeout.py
 dotfiles/base/.local/bin/shift_srt.py
 dotfiles/cleanup-sessions-test.py
 dotfiles/cli-status-test.py
 dotfiles/codex-api-test.py
-dotfiles/codex-campaign-closeout-test.py
 dotfiles/cpu-guard-test.py
 dotfiles/cpu-slot-test.py
 dotfiles/ctrs-docker-test.py

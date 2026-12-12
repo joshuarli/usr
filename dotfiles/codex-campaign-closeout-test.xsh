@@ -6,7 +6,7 @@ type Allowed = {allowed: Map[Allowance]}
 type Run = {code: Int, out: Str, err: Str}
 
 let source = p".".resolve()?
-let executable = if args.len() > 0 { Path(args[0]).resolve()? } else { fp"{source}/dotfiles/base/.local/bin/codex-campaign-closeout" }
+let executable = fp"{source}/dotfiles/base/.local/bin/codex-campaign-closeout"
 let name = executable.basename()
 let scratch = fs.tempdir()?
 defer { scratch.close()? }
@@ -354,7 +354,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   }
 }
 
-let cases = if args.len() > 1 { args[1..] } else { [
+let cases = if args.len() > 0 { args } else { [
   "help-and-usage", "local-exclude", "scope-and-state", "retention-and-hook",
   "publication", "remote-verification", "retirement", "bad-markers-and-events", "lock-and-concurrent-allow",
 ] }
