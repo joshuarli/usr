@@ -1,0 +1,129 @@
+[
+ [
+  {
+   "owned": [
+    [
+     "D\t$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc",
+     "E\t$ROOT/home/.local/share/node-build",
+     "F\t$ROOT/home/.local/bin/node-build",
+     "F\t$ROOT/home/.local/state/dl/node-build"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/node-build\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/node-build\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "RuntimeError: install node-build skipped: $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc already exists",
+     "name": "tool:node-build",
+     "state": "failed"
+    }
+   ],
+   "stderr": [
+    "✗ Skipping node-build: $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc already exists"
+   ],
+   "stdout": [],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/share/node-build": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc": "dir 700",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/LICENSE": "file 644 text:license\n",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node": "file 755 text:#!/bin/sh\nexit 1\n",
+    ".local/state/dl": "dir 755"
+   }
+  },
+  {
+   "owned": [
+    [
+     "D\t$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc",
+     "E\t$ROOT/home/.local/share/node-build",
+     "F\t$ROOT/home/.local/bin/node-build",
+     "F\t$ROOT/home/.local/state/dl/node-build"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/node-build\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/node-build\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "RuntimeError: install node-build skipped: $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc already exists",
+     "name": "tool:node-build",
+     "state": "failed"
+    }
+   ],
+   "stderr": [
+    "✗ Skipping node-build: $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc already exists"
+   ],
+   "stdout": [],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/share/node-build": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc": "dir 700",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/LICENSE": "file 644 text:license\n",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node": "file 644 text:#!/bin/sh\nexit 1\n",
+    ".local/state/dl": "dir 755"
+   }
+  },
+  {
+   "owned": [
+    [
+     "D\t$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc",
+     "E\t$ROOT/home/.local/share/node-build",
+     "F\t$ROOT/home/.local/bin/node-build",
+     "F\t$ROOT/home/.local/state/dl/node-build"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/node-build\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/node-build\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "RuntimeError: install node-build skipped: $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc already exists",
+     "name": "tool:node-build",
+     "state": "failed"
+    }
+   ],
+   "stderr": [
+    "✗ Skipping node-build: $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc already exists"
+   ],
+   "stdout": [],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/share/node-build": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc": "dir 700",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/LICENSE": "file 644 text:license\n",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin": "dir 755",
+    ".local/state/dl": "dir 755"
+   }
+  },
+  {
+   "owned": [
+    [
+     "D\t$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc",
+     "E\t$ROOT/home/.local/share/node-build",
+     "F\t$ROOT/home/.local/bin/node-build",
+     "F\t$ROOT/home/.local/state/dl/node-build"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/node-build\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/node-build\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "OSError: [Errno 8] Exec format error: '$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node'",
+     "name": "tool:node-build",
+     "state": "failed"
+    }
+   ],
+   "stderr": [],
+   "stdout": [],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/share/node-build": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc": "dir 700",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/LICENSE": "file 644 text:license\n",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin": "dir 755",
+    ".local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node": "file 755 text:not a program\n",
+    ".local/state/dl": "dir 755"
+   }
+  }
+ ]
+]
