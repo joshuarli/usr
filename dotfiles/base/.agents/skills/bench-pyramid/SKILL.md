@@ -30,12 +30,7 @@ Rank findings by the risk of a missed or false regression, then by wasted iterat
 
 ## 2. Assign each workload a tier
 
-| Tier | Benchmark evidence | Typical cost |
-| --- | --- | --- |
-| **Edit** | The harness's own tests: parsing, accounting, gates, cleanup. Deterministic counters where a contract exists | Seconds |
-| **Change** | One short round of each real workload a change touches, plus lifecycle and resource checks on production paths | Minutes |
-| **Scenario** | Multi-round real workloads with interleaved reference comparison and the project's host gate | Tens of minutes |
-| **Full** | Everything: sustained, density, external-target and matrix workloads | Manual request only |
+Use the tiers in [test-pyramid's table](../test-pyramid/SKILL.md#2-define-ceilings-and-ownership). For benchmarks, **Edit** is the harness's own tests (parsing, accounting, gates, cleanup, deterministic counters), **Change** is one short round of each real workload the change touches plus lifecycle and resource checks, **Scenario** is multi-round real workloads with interleaved reference comparison and the host gate, and **Full** adds sustained, density, external-target and matrix workloads.
 
 Record each workload's name, tier, area, purpose (the outcome it serves), estimated cost labelled as estimated or observed, requirements, command and output location. Reuse the harnesses' own round, sample and gate options instead of reimplementing them.
 
