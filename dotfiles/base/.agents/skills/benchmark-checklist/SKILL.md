@@ -25,6 +25,8 @@ A ballpark the user asked for needs one run: still answer questions 4 and 7, and
 6. **Does it matter?** Put the micro result beside the end-to-end path a user waits on, with realistic sizes and concurrency, and report it as a share of the whole.
 7. **Did the work happen?** Confirm it ran inside the timed region: the rows were written, the bytes were read, the result was used. Lazy iterators, unawaited futures, and discarded results produce numbers for work that never ran.
 
+**The test:** the number you report names its limiter, ran tuned and error-free on every side, reproduces across alternating runs, and is a measured share of the end-to-end path.
+
 **Report:**
 
 Lead with the verdict: faster, slower, no measurable difference, or inconclusive. Give the number with unit, statistic, run count, spread, and limiter ("median 41 ms to 33 ms across 7 runs per side, range 32 to 35 ms, bound by JSON parsing on one core"). Do not present a minimum as typical performance. Call it inconclusive when you cannot name the limiter, a side ran untuned, or you could not answer 4 and 7, and name the gap.

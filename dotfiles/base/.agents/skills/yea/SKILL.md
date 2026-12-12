@@ -20,7 +20,7 @@ metadata:
 - **Push back when the check disagrees.** A recommendation or decision that proves wrong or unsafe once you look at the code is skipped and reported with the evidence, not carried out.
 - **Verify each change** with the narrowest check that covers it, and report any wider check before running it.
 
-Number the items from your last reply, carry them out in dependency order with one logical change each, and close any `TODO.md` ticket a change finishes, per the `todo` skill. A bug gets a failing test first, a contract change keeps the `!` or `BREAKING CHANGE:` footer the global contract requires, and no formatter runs. If the reply proposed none of this, say so and stop; do not invent work.
+Number the items from your last reply, carry them out in dependency order with one logical change each, and close any `TODO.md` ticket a change finishes, per the `todo` skill. If the reply proposed none of this, say so and stop; do not invent work.
 
 **The test:** every recommendation, open question, pending approval, and named next step in the last reply is done or decided, or skipped with a stated reason, and nothing outside that list changed.
 

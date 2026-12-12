@@ -58,6 +58,19 @@ class TodoTests(unittest.TestCase):
                 self.assertNotIn('Expecting value', result.stderr)
         self.assertEqual(self.path.read_text(), 'Prefix: ABC\nNext: 1\n\nIntroduction stays.\n\n')
 
+    def test_invalid_input_names_the_field_and_allowed_values(self):
+        cases = [
+            ({**ITEM, 'effort': 'XL'}, ['effort', "'XL'", 'S, M, L']),
+            ({**ITEM, 'priority': 'P0'}, ['priority', "'P0'", 'P1, P2, P3, P4']),
+            ({**ITEM, 'owner': 'me'}, ['unknown field', 'owner']),
+            ({k: v for k, v in ITEM.items() if k != 'area'}, ['missing field', 'area']),
+        ]
+        for data, expected in cases:
+            stderr = self.cli('add', '--json', '-', data=data, ok=False).stderr
+            for text in expected:
+                self.assertIn(text, stderr)
+        self.assertEqual(self.path.read_text(), 'Prefix: ABC\nNext: 1\n\nIntroduction stays.\n\n')
+
     def test_validation_and_round_trip(self):
         self.cli('add', '--json', '-', data=ITEM)
         original = self.path.read_text()

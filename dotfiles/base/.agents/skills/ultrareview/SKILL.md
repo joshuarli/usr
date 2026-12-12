@@ -36,7 +36,7 @@ A name without a skill directory is a standard: read `~/.agents/standards/<name>
 | --- | --- | --- |
 | Boundaries and public API | `api-surface-and-module-boundaries` | Is the surface wider than the contract? Do dependencies run one way? |
 | Domain model | `make-invalid-states-unrepresentable`, `typing-audit` | Do the core types admit states the domain forbids, and do declared types match runtime behavior? |
-| Duplicated facts, config | `single-source-of-truth`, `deduplicate` | Which facts, defaults, limits, and repeated logic live in several places? |
+| Duplicated facts, config | `single-source-of-truth` | Which facts, defaults, limits, and repeated logic live in several places? |
 | Effects and testability | `isolate-effects` | Is decision logic tangled with I/O, clocks, and environment? |
 | Errors | `error-model` | Are failures typed, propagated, and mapped consistently, or swallowed? |
 | Concurrency, lifecycle | `lifecycle-concurrency` | Leaked tasks or processes, unbounded queues, retries, shutdown? |
@@ -63,7 +63,7 @@ Run `docs-refresh` over the whole repo, with one writer. Where it finds the code
 
 The docs lane follows [docs-refresh's verification procedure](../docs-refresh/SKILL.md#rules), including its scoped Markdown checks and fallback when `mdtool` is unavailable.
 
-Then roll up campaigns. For each campaign section of `docs/roadmap.md` whose state says it is complete, and whose deliverables you confirm in the code, move what a future reader needs (the design rationale, invariants, constraints, and decisions still in force) into the durable docs (README, AGENTS.md, or `docs/` topic files), stated in domain terms with no campaign names or IDs. Then delete the campaign's section and **Sequence** items, update **Status**, and delete any `DECISIONS.md` entries it owned. A legacy `docs/CAMPAIGN-*.md` is rolled up the same way when complete, and otherwise moved into the roadmap and deleted. Do not keep logs of what was completed or per-item histories; git history is the record. Leave campaigns that are active, paused, or winding down untouched, and file a finding for a "complete" one whose deliverables are not in the code.
+Then roll up campaigns as [Close or pause](../orchestrate/references/campaigns.md#close-or-pause) describes, for each section of `docs/roadmap.md` whose state says it is complete and whose deliverables you confirm in the code. Write the durable docs in domain terms with no campaign names or IDs, and delete any `DECISIONS.md` entries the campaign owned. A complete legacy `docs/CAMPAIGN-*.md` is rolled up the same way, and otherwise moved into the roadmap and deleted. Leave campaigns that are active, paused, or winding down untouched, and file a finding for a "complete" one whose deliverables are not in the code.
 
 Delete a completed RFC the same way. `todo` says when an RFC is done. An accepted RFC whose design is already in the code does not stay.
 

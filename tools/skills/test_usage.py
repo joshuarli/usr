@@ -211,6 +211,13 @@ class UsageTest(unittest.TestCase):
         self.assertIn("whether I should keep going", stop["stop"])
         self.assertTrue(stop["path"].endswith("a.jsonl"))
 
+    def test_context_reset_summary_is_not_a_stop_after_authority(self) -> None:
+        summary = "This session is being continued from a previous conversation that ran out of context. The user said: don't stop until the campaign is done."
+        jsonl(self.home / ".claude/projects/p/reset.jsonl", user("Keep going until the campaign is done."), assistant("Working; lanes are running."), user(summary), assistant("Resuming the campaign."))
+        report = self.run_tool("stalls")
+        self.assertEqual(report["authority_granted"], 2)
+        self.assertEqual([stop["path"] for stop in report["stops"] if stop["path"].endswith("reset.jsonl")], [])
+
     def test_tools_counts_invocations_ignores_mentions_and_collects_flags(self) -> None:
         result = subprocess.run([sys.executable, "-I", str(TOOL), "tools", "fastermod", "sed", "--json"],
                                 env={**os.environ, "HOME": str(self.home)}, capture_output=True, text=True, check=True)

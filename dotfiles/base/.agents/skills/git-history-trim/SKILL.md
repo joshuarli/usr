@@ -1,6 +1,9 @@
 ---
 name: git-history-trim
-description: Audit large Git objects and prepare a backed-up history rewrite that removes obsolete or reproducible artifacts. Use when asked to shrink Git history or clean large historical files. Skip ordinary file deletion, routine Git maintenance, and secret incident response.
+description: "Use for /git-history-trim: audit large Git objects and prepare a backed-up history rewrite that removes obsolete or reproducible artifacts. Skip ordinary file deletion, routine Git maintenance, and secret incident response."
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Trim Git history

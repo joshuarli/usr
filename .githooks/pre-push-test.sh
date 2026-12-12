@@ -16,7 +16,7 @@ git init -q -b main "$repo"
 cd "$repo"
 cat > sync <<'EOF'
 #!/bin/sh
-echo "$*" >> "$SYNC_LOG"
+echo "$*${GIT_DIR+ GIT_DIR=$GIT_DIR}" >> "$SYNC_LOG"
 exit "$SYNC_EXIT"
 EOF
 git_t add sync
@@ -52,6 +52,10 @@ run 'a push of a ref that is not checked out fails without a check' 1 '' 0 "refs
 run 'every pushed ref is checked' 0 "check --changed --base $first
 check --changed --base $second" 0 "refs/heads/topic $third refs/heads/a $first
 refs/heads/topic $third refs/heads/b $second"
+
+GIT_DIR=$(git rev-parse --absolute-git-dir) GIT_WORK_TREE=$repo; export GIT_DIR GIT_WORK_TREE
+run 'checks run without the git environment a linked worktree hook inherits' 0 "check --changed --base $second" 0 "refs/heads/topic $third refs/heads/topic $second"
+unset GIT_DIR GIT_WORK_TREE
 
 git update-ref -d refs/remotes/origin/main
 run 'a new branch with no origin/main fails without a check' 1 '' 0 "refs/heads/topic $third refs/heads/topic $zero"

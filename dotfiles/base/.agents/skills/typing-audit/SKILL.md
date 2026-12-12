@@ -36,17 +36,12 @@ Rank leads by how much unchecked trust reaches decisions. Untrusted or persisted
 
 ## Escape hatches
 
-- **Cast:** effectively banned. Restructure with stable local bindings, early returns, branch-local variables, typed accumulators, `isinstance`, or typed constructors. Keep one only for an invariant that is true, cannot be expressed, and no restructuring preserves, and state it. A helper that returns a caller-chosen type is a cast.
-- **Generics that reshape:** `f(x: T) -> T` is false when `f` renames keys or changes shape. A `default: T` fallback that picks the claimed type of `Any` data is also false.
-- **`Any`:** never for first-party data shapes: payloads, responses, validated data, known `**kwargs`, our own return types. Allow it only where a dependency's types fix it as `Any` and we cannot reshape it, or where a test double is the value. Use `object` for unknown data and parse it.
-- **Ignore comments:** only for a wrong third-party stub we do not own, scoped to the error code, with a one-line reason. Fix owned stubs instead.
-- **Non-null assertions:** only for an internal invariant already established, never on a value the model, field, or API allows to be null.
-- **Banned:** fixed-name `getattr`/`setattr` around a known attribute, blanket stub `__getattr__`, disabling checks for a function, and weaker checker settings.
+Each cast, `Any` or `any`, ignore directive, non-null assertion, fixed-name `getattr`/`setattr`, blanket stub `__getattr__`, disabled check, or weaker checker setting is a lead, not a verdict. Judge it against the rules of the [python](../../standards/python.md) or [typescript](../../standards/typescript.md) standard (`~/.agents/standards/`). Two audit points those standards leave out: a helper that returns a caller-chosen type is a cast, and `f(x: T) -> T` or a `default: T` fallback over `Any` data is false when it reshapes or picks the claimed type.
 
 ## Follow the values
 
 1. Read the producer, its callers and consumers, the tests, and dependency implementations or stubs when their behavior matters. Compare the declared types with the actual branches, mutations, and exceptions. Check receivers as well as results.
-2. Parse, don't validate. At HTTP, RPC, JSON, config, queue, database-JSON, and untyped-dependency boundaries, parse `object` into a precise record or discriminated union and pass the parsed value on. Validators return what they established. Keep raw input, validated data, in-memory values, and wire JSON as separate types. Keep missing vs null, create vs partial update, empty vs absent, and unsaved vs complete distinct.
+2. Parse, don't validate, as the standards require at untrusted boundaries. Validators return what they established. Keep raw input, validated data, in-memory values, and wire JSON as separate types, and create vs partial update, empty vs absent, and unsaved vs complete distinct.
 3. Fix the producer, not the consumer. Don't reparse a value that already has a precise type. Known keyword arguments become explicit parameters or a typed options record.
 4. Preserve runtime behavior: coercions, error types, mutation, and aliasing. Never turn `None` into `""`, `0`, `{}`, `"None"`, or a fake timestamp to satisfy a type. Copying a mapping is a behavior change. A runtime change that a truthful type needs ships separately when possible, called out, with a test that fails before it.
 5. When `None` vs `[]` or a similar question decides the type, read the consumers and test it. If the values behave differently, keep both states. If you cannot settle it cheaply, keep the runtime value, type it honestly, and record the question.
@@ -63,5 +58,7 @@ Run the project's type checker on the affected contract and consumers. The check
 - **Mutation check:** break the guarded line and confirm the test fails, then revert. Delete a test that still passes.
 - **`assert_type`:** only where a precise type could decay to `Any` unnoticed.
 - **Don't add:** tests of dependency behavior, smoke tests, or a type assertion for every annotation.
+
+**The test:** each change rejects a program the checker accepted before or deletes trust, and its witness fails without the change.
 
 **Report:** each finding with its class, the old claim and actual behavior, the corrected contract, the witnesses now rejected and the trust deleted, each escape hatch kept with its justification, any runtime or public API change, the deferred leads in rank order, and the checks run or not run. For review-only work, give each finding a witness and separate uncertainty from demonstrated defects.

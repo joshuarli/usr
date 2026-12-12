@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import importlib
 import importlib.machinery
 import importlib.util
 import io
@@ -19,8 +20,8 @@ from pathlib import Path
 PINACT = Path(__file__).resolve().parents[2] / "dotfiles/base/.local/bin/pinact"
 MIGRATE = PINACT.parents[3] / "migrate-pinact.sh"
 LOADER = importlib.machinery.SourceFileLoader("bundled_pinact", str(PINACT))
-SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
-assert SPEC is not None
+SPEC = importlib.machinery.ModuleSpec(LOADER.name, LOADER, origin=str(PINACT))
+SPEC.has_location = True
 PINACT_MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = PINACT_MODULE
 LOADER.exec_module(PINACT_MODULE)
@@ -86,7 +87,7 @@ class PinactTests(unittest.TestCase):
                     try:
                         status = PINACT_MODULE.main(list(args))
                     except SystemExit as exc:
-                        status = int(exc.code)
+                        status = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
         finally:
             os.chdir(old_cwd)
         return SimpleNamespace(returncode=status, stdout=stdout.getvalue(), stderr=stderr.getvalue())
@@ -311,7 +312,7 @@ class OwnedHelpTests(unittest.TestCase):
         import shlex
         sys.path.insert(0, PINACT_MODULE._source_root())
         self.addCleanup(sys.path.remove, PINACT_MODULE._source_root())
-        from pinact import pinning, lint, fixes
+        pinning, lint, fixes = (importlib.import_module(f"pinact.{name}") for name in ("pinning", "lint", "fixes"))
         parsers = {"pin": pinning.build_parser, "lint": lint.build_parser, "fix": fixes.build_parser, "run": pinning.build_parser}
         result = subprocess.run([str(PINACT), "-h"], capture_output=True, text=True)
         for line in result.stdout.split("\nExamples:\n", 1)[1].splitlines():

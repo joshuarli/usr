@@ -84,8 +84,9 @@ test("an older run without admission identity reports no questions", () => {
 test("a live descendant is reported as a running tool with its age", async () => {
   const child = spawn("sh", ["-c", "sleep 30 & wait; :"], { stdio: "ignore" })
   children.push(child)
-  await new Promise(resolve => setTimeout(resolve, 100))
-  const activity = processActivity(child.pid)
+  let activity = processActivity(child.pid)
+  for (const deadline = Date.now() + 5000; !activity && Date.now() < deadline; activity = processActivity(child.pid))
+    await new Promise(resolve => setTimeout(resolve, 20))
   assert.ok(activity)
   assert.match(activity.command, /sleep 30/)
   assert.ok(activity.running_ms >= 0)

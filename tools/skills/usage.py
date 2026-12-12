@@ -35,6 +35,7 @@ SLASH = re.compile(r"<command-name>/([a-z0-9:-]+)</command-name>")
 MENTION = re.compile(r"(?:^|\s)@([a-z0-9-]+)(?![\w./-])")
 DOLLAR = re.compile(r"(?:^|\s)\$([a-z0-9-]+)\b")
 AUTHORITY = re.compile(r"(?i)\b(?:don'?t|do not|never) stop\b|\bkeep going until\b|\buntil (?:the )?(?:campaign|it|everything) is (?:done|complete)|\bi'?m going to sleep\b|\byou have (?:full )?(?:autonomy|decision power)\b|\bbe unattended\b")
+CONTEXT_RESET = re.compile(r"\s*This session is being continued from a previous conversation")
 NUDGE = re.compile(r"(?i)^\s*(?:continue|keep going|go(?: on| ahead)?|proceed|yes|yep|do it|carry on|all approved,? proceed|please (?:continue|don'?t stop)(?: lol)?|don'?t stop)\b[\s.!]*$")
 REPL_SKILL = re.compile(r"""\bSkill\(\s*\{\s*["']?skill["']?\s*:\s*["'`]([^"'`]+)["'`]""")
 SCRIPT_COMMAND = re.compile(r'\b(?:cmd|command)\s*:\s*("(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|\$\s*\(?\s*(`(?:[^`\\]|\\.)*`)')
@@ -445,6 +446,10 @@ def stalls(session: Session) -> tuple[bool, list[Stall], int]:
     for role, text in session.turns:
         if role == "assistant": last = text; continue
         if role == "empty_continuation":
+            last = ""
+            continue
+        if CONTEXT_RESET.match(text):
+            granted = granted or bool(AUTHORITY.search(text))
             last = ""
             continue
         is_nudge = "<command-name>/yea" in text or bool(NUDGE.match(text))

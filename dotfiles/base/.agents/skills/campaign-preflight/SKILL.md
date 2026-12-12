@@ -17,7 +17,7 @@ The roadmap, `docs/roadmap.md`, is the only thing the executing agent has once t
 - **Autonomy with a floor.** The executor makes the judgment calls and records only those a later slice depends on. It also fixes anything egregiously slow or plainly broken that it meets, to thresholds the doc states in numbers.
 - **Checkable.** Every deliverable has a proof an agent can run, and "done" never waits on the owner.
 - **Delivered in slices.** Each item is a slice with one local acceptance command that runs in minutes. Slices that own disjoint files run in parallel by default; slices that share files run serially. The doc invokes the [parent steering checkpoint](../orchestrate/references/campaigns.md#parent-steering-checkpoint) after each accepted slice.
-- **Organized, not padded.** Put the executable core first. Depth is allowed where it removes a runtime decision or supplies proof; never cut a decision, scenario, or acceptance check to hit a length target, and never pad with repetition, rationale the code or linked references already carry, or history. **Status** stays a short at-a-glance block. Git history is the log; a doc that needs history to be read correctly is not ready.
+- **Organized, not padded.** Length follows the work, per [the final doc shape](references/procedure.md#shape-of-the-final-doc). Depth is allowed where it removes a runtime decision or supplies proof. A doc that needs history to be read correctly is not ready.
 
 ## Rules
 
@@ -25,9 +25,8 @@ The roadmap, `docs/roadmap.md`, is the only thing the executing agent has once t
 - **The code is the truth.** Read it at the current commit. Verify every claim the draft makes about what exists and fix the ones that disagree.
 - **The owner owns intent.** Preflight prescribes anything the code, the evidence, or sound practice settles. It asks the owner only for choices that change the product, the contract, or carry real risk, in one batch with a recommendation each, and records the answers as owner decisions with the date.
 - **Pre-answer every place the global instructions say ask:** contract changes and anything destructive. For dependencies, name the performance gates they must stay within. The executor cannot ask, so the doc permits it, forbids it, or says exactly how to proceed.
-- **No `/tmp`.** Move any worktree, scratch, or state path the draft puts in `/tmp` or `$TMPDIR` to `.work/` in the repo.
 - **Cut repetition, not requirements.** Put the executable core (charter, decisions, sequence, acceptance) first; rationale and research follow as reference. Map every deliverable, criterion, scenario, boundary, and constraint to work and proof, a recorded decision, a non-goal with reason, or an explicit supersession. Keep measurable qualifiers (one authorization per invocation must not become a generic authentication-context test). Delete history, superseded handoffs, checkpoints, and logs.
-- **Follow the repo's instructions,** including its verification limits. Time the loop commands; report before running anything expensive. No formatters.
+- **Follow the repo's instructions,** including its scratch-path and verification limits. Time the loop commands; report before running anything expensive.
 
 Read the [procedure, sequencing rules, and final document shape](references/procedure.md) before editing the draft.
 
