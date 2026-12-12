@@ -522,8 +522,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     emit(path, replaceBlocks(previous, blocks, format === "yaml"), previous)
   }
   function project(path: string, source: string, blocks: Blocks): void {
-    const rendered = replaceBlocks(read(source), blocks)
-    emit(path, path === source ? rendered : rendered.replace(/^<!-- policy:begin ([a-z0-9-]+) -->\n<!-- policy:end \1 -->\n/gm, ""), read(path))
+    emit(path, replaceBlocks(read(source), blocks), read(path))
   }
   function nativeAgent(path: string, fields: readonly string[], tier: string): void {
     const previous = read(path)

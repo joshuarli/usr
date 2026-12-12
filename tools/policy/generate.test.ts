@@ -658,7 +658,7 @@ test("Devin free and Fusion modes stay native independently of the global bridge
   } finally { f.close() }
 })
 
-test("normal and lean contracts render the shared rules from one source and drop empty blocks from projections", () => {
+test("normal and lean contracts render the shared rules from one source and carry no direct-models block", () => {
   const outputs = renderOutputs(ROOT, ENABLED_POLICY)
   const content = (path: string) => outputs.find(output => output.path === path)!.content
   const paths = [...Object.values(NORMAL_CONTRACTS), ...Object.values(LEAN_CONTRACTS)].filter((path): path is string => path !== null)
@@ -667,8 +667,6 @@ test("normal and lean contracts render the shared rules from one source and drop
     assert.equal(text.split(SHARED_RULES).length, 2, path)
     assert.doesNotMatch(text, /policy:begin direct-models/, path)
   }
-  const devin = content(NORMAL_CONTRACTS.devin!)
-  assert.doesNotMatch(devin, /policy:begin routing-advice/)
   assert.match(content(NORMAL_CONTRACTS.antigravity!), /Antigravity main:/)
   assert.doesNotMatch(content(NORMAL_CONTRACTS.codex!), /Antigravity main:/)
 })

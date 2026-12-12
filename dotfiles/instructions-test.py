@@ -27,7 +27,6 @@ WORK = ROOT / ".work/tmp"
 EVENTS = {"claude": ("SessionStart",), "codex": ("SessionStart", "SubagentStart")}
 MODELS = {"claude": "claude-opus-5-5", "codex": "gpt-6.3-astra"}
 LEAN_BUDGET_BYTES = 9500
-EMPTY_BLOCK = "<!-- policy:begin routing-advice --><!-- policy:end routing-advice -->\n"
 
 
 def run_hook(harness: str, payload: object, script: Path = HOOK,
@@ -255,7 +254,7 @@ class InstructionTests(unittest.TestCase):
             with self.subTest(harness=harness):
                 path = BASE / relative
                 self.assertFalse(path.is_symlink())
-                self.assertEqual(blocks_removed(path.read_text()), source.replace(EMPTY_BLOCK, "") if harness == "devin" else source)
+                self.assertEqual(blocks_removed(path.read_text()), source)
                 text = path.read_text()
                 if not switches[harness]:
                     self.assertIn("Delegation is blocked: this harness is disabled in harnesses.json", text)
