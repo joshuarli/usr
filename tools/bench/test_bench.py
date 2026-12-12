@@ -83,10 +83,10 @@ class BenchTests(unittest.TestCase):
             self.assertEqual([], os.listdir(copy / ".work/bench"))
 
     def test_valid_runs_report_interleaved_wall_cpu_and_rss(self):
-        result = run(BENCH, "--only", "pinact-check,todo-list", "--rounds", "2", "--json")
+        result = run(BENCH, "--only", "todo-check,todo-list", "--rounds", "2", "--json")
         self.assertEqual(0, result.returncode, result.stderr)
         rows = {row["name"]: row for row in json.loads(result.stdout)["workloads"]}
-        self.assertEqual({"pinact-check", "todo-list"}, set(rows))
+        self.assertEqual({"todo-check", "todo-list"}, set(rows))
         for row in rows.values():
             self.assertEqual(2, row["rounds"])
             self.assertLessEqual(row["wall_min_ms"], row["wall_median_ms"])
