@@ -96,7 +96,7 @@ mod platform {
         ))
     }
 
-    /// argv[0] from the kernel's argument block, which is what `ps comm=` prints.
+    /// `argv[0]` from the kernel's argument block, which is what `ps comm=` prints.
     fn argv0(pid: u32) -> Option<String> {
         let mut mib = [libc::CTL_KERN, libc::KERN_PROCARGS2, libc::c_int::try_from(pid).ok()?];
         let mut size: libc::size_t = 0;
