@@ -298,6 +298,8 @@ python3.15 tools/sync/test_xsh_tools_journey.py /absolute/xsh /absolute/buildlib
 
 Keep `TMPDIR` free of group and world write: agent-desktop refuses a directory with a group- or world-writable ancestor in both executors, so its differentials fail under a 2775 `TMPDIR`. A 2755 `TMPDIR` on Linux reproduces an `adduser` home and runs the set-group-ID cases throughout.
 
+Modules move off the Python oracle one at a time: a replayed module runs only XSH and compares it with fixtures recorded from Python under `tools/sync/fixtures/` (see [development checks](development.md#run-checks)); `test_xsh_uninstall.py` is the first.
+
 `test_links.py` runs every applicable link case through `test_links_driver.xsh`, including recovery of journals Python's apply left. `test_integration.py` compares `links`, `layers`, `plan`, `doctor`, `bridge` and `tools` reports, home contents and ownership records with Python through the public launcher, and checks rollback in both directions. The `test_xsh_*.py` modules hold the per-area differentials. `test_xsh_tools_journey.py` installs the locked tools from their live releases and checks repeat and rollback; it uses a cached Python and wheel only for the oracle and the rollback.
 
 Download tests set `SYNC_XSH_OFFLINE_URLS` to a JSON map from URL to `{"path": FILE}`, `{"status": CODE}` or `{"location": URL}`. XSH installers then serve only that map through `sync_fetch.xsh` and refuse every other URL; the Python oracle gets the same behaviour from `tools/sync/offline/sitecustomize.py` on `PYTHONPATH`. Neither executor reaches the network in these tests. Fixtures serve a `path` larger than 64 KiB as a server that ignores `Range`.

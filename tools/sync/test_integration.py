@@ -91,6 +91,58 @@ class HermeticEnvironmentTests(unittest.TestCase):
                                  PYTHONPATH=xsh_prepared.python_path(SOURCE / "offline", self.root / "shim"))
 
 
+class FixtureTreeTests(unittest.TestCase):
+    """xsh_prepared.tree lists a home without the test root, an inherited set-group-ID bit or a raw fingerprint."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+
+    def home(self, setgid: bool) -> Path:
+        home = self.root / ("setgid" if setgid else "plain")
+        (home / "bin").mkdir(parents=True)
+        (home / "cache/payload").mkdir(parents=True)
+        tool = home / "bin/tool"
+        tool.write_text(f"#!/bin/sh\nexec {self.root}/elsewhere\n")
+        tool.chmod(0o755)
+        (home / "link").symlink_to(tool)
+        (home / "blob").write_bytes(b"\xff\x00")
+        (home / "big").write_text("x" * (xsh_prepared.TEXT_LIMIT + 1))
+        manifest = home / "dl-owned.verified.json"
+        manifest.write_text(json.dumps({"schema": 1, "entries": {
+            str(tool): {"kind": "F", "fingerprint": xsh_prepared.fingerprint(tool, "F")}, str(home / "link"): {"kind": "F", "fingerprint": "0" * 64}}}))
+        for path in (home / "blob", home / "big", manifest):
+            path.chmod(0o644)
+        for path in (home / "bin", home):
+            path.chmod(0o2755 if setgid else 0o755)
+        if setgid and not home.stat().st_mode & stat.S_ISGID:
+            self.skipTest("this user cannot set the set-group-ID bit on a directory here")
+        return home
+
+    def test_a_home_lists_without_the_test_root_or_host_bits(self):
+        for setgid in (False, True):
+            with self.subTest(setgid=setgid):
+                home = self.home(setgid)
+                name = home.name
+                self.assertEqual(xsh_prepared.tree(home, self.root, ("cache",)), {
+                    "big": "file 644 sha256:" + hashlib.sha256(b"x" * (xsh_prepared.TEXT_LIMIT + 1)).hexdigest(),
+                    "bin": "dir 755",
+                    "bin/tool": "file 755 text:#!/bin/sh\nexec $ROOT/elsewhere\n",
+                    "blob": "file 644 sha256:" + hashlib.sha256(b"\xff\x00").hexdigest(),
+                    "dl-owned.verified.json": 'file 644 text:{"entries": {"$ROOT/%s/bin/tool": {"fingerprint": "current", "kind": "F"}, '
+                                              '"$ROOT/%s/link": {"fingerprint": "stale", "kind": "F"}}, "schema": 1}' % (name, name),
+                    "link": f"link $ROOT/{name}/bin/tool",
+                })
+
+    def test_a_set_group_id_bit_the_home_lacks_is_listed(self):
+        home = self.home(False)
+        (home / "bin").chmod(0o2755)
+        if not (home / "bin").stat().st_mode & stat.S_ISGID:
+            self.skipTest("this user cannot set the set-group-ID bit on a directory here")
+        self.assertEqual(xsh_prepared.tree(home, self.root)["bin"], "dir 2755")
+
+
 class SyncFixture(unittest.TestCase):
     """A disposable checkout and home with fake leaf installers."""
 

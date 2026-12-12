@@ -165,9 +165,11 @@ ARCHIVE_FIXTURE = (*RELEASE_FIXTURE, "tools/sync/test_xsh_tools_archive.py", "to
 RECOVERY_FIXTURE = (*ARCHIVE_FIXTURE, "tools/sync/test_xsh_recovery.py")
 
 
-def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] = (), slow: bool = False, run: Callable[..., tuple[str, ...]] = bl) -> Check:
+def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] = (), slow: bool = False, run: Callable[..., tuple[str, ...]] = bl,
+              replayed: bool = False) -> Check:
     path = f"tools/sync/{module}"
-    return Check(check_id, (XSH,), run(path, *tests), (*XSH_SUITE, *fixture, path), tmpdir=True, xsh=True, slow=slow)
+    suite = (*XSH_RUNTIME, "tools/sync/*.xsh", f"tools/sync/fixtures/{Path(module).stem}/") if replayed else XSH_SUITE
+    return Check(check_id, (XSH,), run(path, *tests), (*suite, *fixture, path), tmpdir=True, xsh=True, slow=slow)
 
 REGISTRY: tuple[Check, ...] = (
     Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py"), tmpdir=True),
@@ -175,7 +177,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sbx-live", (SBX,), py("dotfiles/sbx-test.py", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
     Check("sync-links", (LINKS,), py("tools/sync/test_links.py", "LinkTests"), (*LINK_CODE, "tools/sync/test_links.py")),
     Check("sync-main", (LINKS, DAG), bl("tools/sync/test_main.py"), (*LINK_CODE, *SYNC_CORE, "tools/sync/test_main.py")),
-    Check("sync-integration", (LINKS, DAG), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "SyncIntegrationTests"),
+    Check("sync-integration", (LINKS, DAG), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "FixtureTreeTests", "SyncIntegrationTests"),
           (*LINK_CODE, *SYNC_CORE, "tools/sync/test_integration.py", "tools/sync/xsh_prepared.py")),
     Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
     Check("decide-ruff", (DECIDE,), ("uvx", "ruff", "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
@@ -228,7 +230,7 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.py"),
     xsh_check("xsh-host", "test_xsh_host.py"),
     xsh_check("xsh-fleet", "test_xsh_fleet.py", fixture=FIXTURE),
-    xsh_check("xsh-uninstall", "test_xsh_uninstall.py", fixture=FIXTURE),
+    xsh_check("xsh-uninstall", "test_xsh_uninstall.py", fixture=FIXTURE, replayed=True),
     xsh_check("xsh-recovery", "test_xsh_recovery.py", fixture=ARCHIVE_FIXTURE),
     xsh_check("xsh-rollback", "test_xsh_rollback.py", fixture=RECOVERY_FIXTURE),
     xsh_check("xsh-tools-bundles", "test_xsh_tools_bundles.py", fixture=FIXTURE),

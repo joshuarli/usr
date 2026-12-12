@@ -377,8 +377,8 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 1. Flip the default and remove the rollback (landed with the 2026-12-12 decision).
 2. Register the XSH suites in `sh sync check` (landed).
 3. One hermetic test environment: an environment allowlist, a fixed `PATH` of fakes plus system directories, every redirect variable inside the test root and asserted, and an empty offline URL map; it lives in `tools/sync/xsh_prepared.py` (landed).
-4. A fixture recorder.
-5. Retire the Python oracles per test module, in parallel lanes.
+4. A fixture recorder (landed): `sh tools/sync/fixtures/record MODULE` records a differential's Python observations under `tools/sync/fixtures/`, and `xsh_prepared.Fixture` replays them against XSH; `test_xsh_uninstall.py` replays its fixtures ([development checks](development.md#run-checks)).
+5. Retire the Python oracles per test module, in parallel lanes: record each module, switch it to `xsh_prepared.Fixture`, and register it with `replayed=True` in `tools/sync/checks.py`.
 6. Delete the Python executor, `dotfiles/doctor`, `mail_mcp.py` and `opencode-worker.py`.
 7. A file-system lint ratchet over `tools/sync/*.xsh` (landed as `tools/xsh-fs-lint`): bare file predicates only in `sync_locked.xsh`, `chmod` only in `sync_ownership.xsh`, and per-file baseline counts that may not rise. Routing the baselined calls through those modules is open work; each routed call lowers a count.
 8. XSH-only bench rows (landed): `tools/bench/bench.py` times only XSH sync rows, resolving the runtime from the locks.

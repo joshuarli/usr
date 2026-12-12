@@ -1,43 +1,56 @@
-"""`sync uninstall` through the XSH executor, compared with Python on a disposable home."""
+"""`sync uninstall` through the XSH executor, replayed against fixtures recorded from the Python executor."""
 
 import json
+import subprocess
 import sys
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ownership import fingerprint, manifest_path, read_manifest
 import xsh_prepared
 from test_integration import XSH, XshHomeFixture
+
+SKIPPED = (".local/share/buildlib/cache", "Library")
 
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshUninstallTests(XshHomeFixture):
-    """Each case installs with Python, then uninstalls with each executor from the same starting home."""
+    """Each case installs fd, prepares the home, uninstalls, and checks what it observed against the recorded fixture
+    (`tools/sync/fixtures/test_xsh_uninstall`, recorded with `sh tools/sync/fixtures/record test_xsh_uninstall`)."""
+
+    def setUp(self):
+        super().setUp()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
 
     def owned(self) -> Path:
         return self.root / "home/.local/state/sync/dl-owned"
 
+    def home(self) -> dict[str, str]:
+        return xsh_prepared.tree(self.root / "home", self.root, SKIPPED)
+
     def installed(self, prepare: Callable[[], None] | None = None) -> dict[str, str]:
         self.reset_home()
-        self.sync_with("python", "tools", "fd")
+        self.sync_with(self.fixture.executor, "tools", "fd")
         if prepare:
             prepare()
-        return self.home_files()
+        return self.home()
 
-    def compare(self, status: int = 0, prepare: Callable[[], None] | None = None):
-        results = []
-        for executor in ("python", "xsh"):
-            before = self.installed(prepare)
-            result = self.sync_with(executor, "uninstall", status=status)
-            results.append((before, self.home_files(), result))
-        (python_before, python_after, python), (xsh_before, xsh_after, xsh) = results
-        self.assertEqual(xsh_before, python_before)
-        self.assertEqual(xsh_after, python_after)
-        self.assertEqual(xsh.stdout, python.stdout)
-        self.assertEqual(xsh.stderr.splitlines()[-1:], python.stderr.splitlines()[-1:])
-        return python_before, xsh_after, xsh
+    def observe(self, status: int = 0, prepare: Callable[[], None] | None = None, target: Path | None = None
+                ) -> tuple[dict[str, object], dict[str, str], dict[str, str], subprocess.CompletedProcess[str]]:
+        before = self.installed(prepare)
+        if target:
+            self.env["TARGET"] = self.xsh_env["TARGET"] = str(target)
+        result = self.sync_with(self.fixture.executor, "uninstall", status=status)
+        after = self.home()
+        observation = {"before": before, "after": after, "stdout": result.stdout, "stderr": result.stderr.splitlines()[-1:],
+                       "exit": result.returncode}
+        return observation, before, after, result
+
+    def compare(self, status: int = 0, prepare: Callable[[], None] | None = None, target: Path | None = None):
+        observation, before, after, result = self.observe(status, prepare, target)
+        self.fixture.check(observation)
+        return before, after, result
 
     def record(self, line: str) -> None:
         with self.owned().open("a") as stream:
@@ -56,10 +69,10 @@ class XshUninstallTests(XshHomeFixture):
             target = binary.resolve()
             target.chmod(0o755)
             target.write_text("#!/bin/sh\nexit 3\n")
-        before, after, xsh = self.compare(status=1, prepare=modify)
+        before, after, result = self.compare(status=1, prepare=modify)
         self.assertEqual(after, before)
-        self.assertIn("unverified or modified managed path", xsh.stderr)
-        self.assertIn("preserving all files", xsh.stderr)
+        self.assertIn("unverified or modified managed path", result.stderr)
+        self.assertIn("preserving all files", result.stderr)
 
     def test_unrecorded_foreign_file_survives(self):
         def foreign():
@@ -86,9 +99,9 @@ class XshUninstallTests(XshHomeFixture):
                     (self.root / "home/escape").symlink_to(outside)
                     (self.root / "home/dangling").symlink_to(outside / "missing")
                     self.record(line)
-                before, after, xsh = self.compare(status=1, prepare=unsafe)
+                before, after, result = self.compare(status=1, prepare=unsafe)
                 self.assertEqual(after, before)
-                self.assertIn(message, xsh.stderr)
+                self.assertIn(message, result.stderr)
                 self.assertEqual((outside / "victim").read_text(), "keep")
 
     def test_removes_verified_directories_and_empty_owned_directories(self):
@@ -119,9 +132,9 @@ class XshUninstallTests(XshHomeFixture):
             self.record(f"D\t{owned}")
             self.seal()
             (owned / "added").write_text("y")
-        before, after, xsh = self.compare(status=1, prepare=tree)
+        before, after, result = self.compare(status=1, prepare=tree)
         self.assertEqual(after, before)
-        self.assertIn("unverified or modified managed path", xsh.stderr)
+        self.assertIn("unverified or modified managed path", result.stderr)
 
     def test_removes_a_verified_kache_through_its_uninstaller(self):
         (self.root / "dotfiles/base/.local/bin").mkdir(parents=True)
@@ -134,31 +147,64 @@ class XshUninstallTests(XshHomeFixture):
             binary.chmod(0o755)
             self.record(f"K\t{binary}")
             self.seal()
-        before, after, xsh = self.compare(prepare=kache)
+        before, after, result = self.compare(prepare=kache)
         self.assertIn(".cargo/bin/kache", before)
         self.assertNotIn(".cargo/bin/kache", after)
-        self.assertIn("purged", xsh.stdout)
+        self.assertIn("purged", result.stdout)
 
     def test_refuses_a_target_other_than_home(self):
         other = self.root / "other"
         other.mkdir()
-        before = self.installed()
-        self.env["TARGET"] = self.xsh_env["TARGET"] = str(other)
-        python = self.sync_with("python", "uninstall", status=1)
-        xsh = self.sync_with("xsh", "uninstall", status=1)
-        self.assertEqual(self.home_files(), before)
-        self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
-        self.assertIn("TARGET different from HOME", xsh.stderr)
+        before, after, result = self.compare(status=1, target=other)
+        self.assertEqual(after, before)
+        self.assertIn("TARGET different from HOME", result.stderr)
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        source = xsh_prepared.FIXTURES / self.fixture.module / "XshUninstallTests.test_removes_verified_installs_and_both_records.json"
+        recorded = json.loads(source.read_text())
+        observation, *_ = self.observe()
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        replay = directory / self.fixture.path.name
+
+        def replays(fixture: list[object]) -> None:
+            replay.write_text(json.dumps(fixture))
+            xsh_prepared.Fixture(self, self.root, directory).check(observation)
+
+        replays(recorded)
+        corrupted = list(corruptions(recorded[0]))
+        self.assertGreater(len(corrupted), 40)
+        for where, value in corrupted:
+            with self.subTest(corrupted=where), self.assertRaises(self.failureException):
+                replays([value])
 
     def seal(self) -> None:
-        manifest = manifest_path(self.owned())
-        entries: dict[str, dict[str, str | None]] = {path: {key: value for key, value in entry.items()}
-                                                     for path, entry in read_manifest(self.owned()).items()}
+        manifest = Path(f"{self.owned()}.verified.json")
+        entries = json.loads(manifest.read_text())["entries"]
         for line in self.owned().read_text().splitlines():
             kind, _, raw = line.partition("\t")
             if kind in ("D", "K"):
-                entries[raw] = {"kind": kind, "fingerprint": fingerprint(Path(raw), kind)}
+                entries[raw] = {"kind": kind, "fingerprint": xsh_prepared.fingerprint(Path(raw), kind)}
         manifest.write_text(json.dumps({"schema": 1, "entries": entries}))
+
+
+def corruptions(value: object, where: str = "") -> Iterator[tuple[str, object]]:
+    """Each copy of `value` with one leaf changed or one key dropped, named by where the change is."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield f"{where}/{key} dropped", {name: entry for name, entry in value.items() if name != key}
+            for inner, changed in corruptions(item, f"{where}/{key}"):
+                yield inner, {**value, key: changed}
+    elif isinstance(value, list):
+        yield f"{where}[+]", [*value, "extra"]
+        for index, item in enumerate(value):
+            for inner, changed in corruptions(item, f"{where}[{index}]"):
+                yield inner, [*value[:index], changed, *value[index + 1:]]
+    elif isinstance(value, str):
+        yield where, value + "x"
+    elif isinstance(value, int):
+        yield where, value + 1
 
 
 if __name__ == "__main__":
