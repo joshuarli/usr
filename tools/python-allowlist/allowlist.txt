@@ -19,7 +19,6 @@ dotfiles/disk-pressure-test.py
 dotfiles/export-cookies-test.py
 dotfiles/harness-lean-test.py
 dotfiles/instructions-test.py
-dotfiles/linux/.local/bin/uninstall-asahi.py
 dotfiles/model-attest-test.py
 dotfiles/orchestrate-test.py
 dotfiles/pi-codex-api-interactive-test.py
