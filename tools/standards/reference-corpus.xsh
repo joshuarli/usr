@@ -1,0 +1,160 @@
+const BASE = "a12914ec9a47b04aa0236191ebf562b29b19b017"
+const GATE_HEAD = "50cd9f82629ab3464ce9358784164257fbffc0f5"
+const LAUNCHER = "dotfiles/base/.local/bin/standards"
+const EXPECTED_ERRORS: Map[Int] = {
+  "check-invalid-frontmatter": 1,
+  "select-conflicting-arguments": 2,
+  "select-invalid-base": 2,
+  "explain-missing": 2,
+  "manifest-absent": 1,
+  "gate-clean": 2,
+}
+
+type Observation = {name: Str, status: Int, stdout: Str, stderr: Str, files: Map[Str]}
+type Case = {name: Str, argv: List[Str], stdin: Str, outputs: List[Path]}
+
+proc observe(scratch: Path, repo: Path, launcher: Path, case: Case) -> Result[Observation, Error] {
+  let input = fp"{scratch}/stdin"
+  let stdout = fp"{scratch}/stdout"
+  let stderr = fp"{scratch}/stderr"
+  input.write(case.stdin)?
+  let result = process.run(process.command_argv("python3", ["python3", launcher.display()] + case.argv, cwd: repo,
+                                                stdin: input, stdout: stdout, stderr: stderr, timeout: 30s))?
+  let prefix = scratch.display()
+  var files: Map[Str] = {}
+  for directory in case.outputs {
+    if !directory.exists()? { continue }
+    for entry in fs.walk(directory, gitignore: false, hidden: true)? {
+      if entry.kind == "file" {
+        let name = entry.path.display().replace(prefix, with: "$SCRATCH")
+        files = files.set(name, entry.path.read_text()?.replace(prefix, with: "$SCRATCH"))
+      }
+    }
+  }
+  let status = if result.signaled() { 0 - result.signal_number()? } else { result.exit_code()? }
+  let stderr_text = stderr.read_text()?.replace(prefix, with: "$SCRATCH")
+  let expected = EXPECTED_ERRORS.get(case.name) ?? 0
+  assert status == expected, f"{case.name}: expected exit {expected}, got {status}: {stderr_text}"
+  Ok(Observation(name: case.name, status: status, stdout: stdout.read_text()?.replace(prefix, with: "$SCRATCH"),
+                 stderr: stderr_text, files: files))
+}
+
+proc measure(repo: Path, launcher: Path) -> Result[Unit, Error] {
+  let warm = cd (repo) { run.text --timeout=30s python3 $launcher select --base $BASE }?
+  var samples: List[Int] = []
+  for _ in range(20) {
+    let started = time.monotonic()?
+    let actual = cd (repo) { run.text --timeout=30s python3 $launcher select --base $BASE }?
+    samples = samples + [time.monotonic()? - started]
+    assert actual == warm, "select output changed during measurement"
+  }
+  let ordered = samples |> sort()
+  print f"select --base {BASE}: median {(ordered[9] + ordered[10]) / 2} ns (20 runs)"
+  Ok()
+}
+
+proc corpus(scratch: Path, repo: Path, launcher: Path) -> Result[List[Observation], Error] {
+  let outputs = fp"{scratch}/outputs"
+  outputs.mkdir()?
+  let cache = fp"{scratch}/cache"
+  let broken = fp"{scratch}/invalid"
+  broken.mkdir()?
+  fp"{broken}/invalid.md".write("# Invalid standard\n")?
+  let hook = json.encode({hook_event_name: "PostToolUse", session_id: "corpus", tool_input: {file_path: "tools/standards/standards.py"}})?
+  let unset_session = json.encode({hook_event_name: "PostToolUse", tool_input: {file_path: "tools/standards/standards.py"}})?
+  let absent_manifest = fp"{outputs}/manifest.json"
+  let cases = [
+    Case(name: "bare", argv: [], stdin: "", outputs: []),
+    Case(name: "list-text", argv: ["list"], stdin: "", outputs: []),
+    Case(name: "list-json", argv: ["list", "--json"], stdin: "", outputs: []),
+    Case(name: "check-all-examples", argv: ["check"], stdin: "", outputs: []),
+    Case(name: "check-invalid-frontmatter", argv: ["--dir", broken.display(), "check"], stdin: "", outputs: []),
+    Case(name: "select-clean", argv: ["select"], stdin: "", outputs: []),
+    Case(name: "select-clean-json", argv: ["select", "--json"], stdin: "", outputs: []),
+    Case(name: "select-tree", argv: ["select", "--tree"], stdin: "", outputs: []),
+    Case(name: "select-file-json", argv: ["select", "--json", "tools/standards/standards.py", "README.md"], stdin: "", outputs: []),
+    Case(name: "select-conflicting-arguments", argv: ["select", "--tree", "README.md"], stdin: "", outputs: []),
+    Case(name: "select-invalid-base", argv: ["select", "--base", "missing-standards-ref"], stdin: "", outputs: []),
+    Case(name: "explain-real", argv: ["explain", "tools/standards/standards.py", "README.md"], stdin: "", outputs: []),
+    Case(name: "explain-missing", argv: ["explain", "missing.fixture"], stdin: "", outputs: []),
+    Case(name: "hook-malformed", argv: ["hook"], stdin: "{", outputs: [cache]),
+    Case(name: "hook-no-session", argv: ["hook"], stdin: unset_session, outputs: [cache]),
+    Case(name: "hook-first", argv: ["hook"], stdin: hook, outputs: [cache]),
+    Case(name: "hook-repeat", argv: ["hook"], stdin: hook, outputs: [cache]),
+    Case(name: "manifest-current", argv: ["manifest", "--check"], stdin: "", outputs: []),
+    Case(name: "manifest-absent", argv: ["manifest", "--check", "--out", absent_manifest.display()], stdin: "", outputs: [outputs]),
+    Case(name: "manifest-write", argv: ["manifest", "--out", absent_manifest.display()], stdin: "", outputs: [outputs]),
+    Case(name: "manifest-written", argv: ["manifest", "--check", "--out", absent_manifest.display()], stdin: "", outputs: [outputs]),
+    Case(name: "gate-clean", argv: ["gate", "--base", BASE, "--json"], stdin: "", outputs: []),
+  ]
+  var observations: List[Observation] = []
+  for command in ["select", "explain", "gate", "list", "check", "manifest", "hook"] {
+    let case = Case(name: f"help-{command}", argv: [command, "--help"], stdin: "", outputs: [])
+    observations = observations + [observe(scratch, repo, launcher, case)?]
+  }
+  for case in cases {
+    observations = observations + [observe(scratch, repo, launcher, case)?]
+  }
+  let revisions = cd (repo) { run.text git rev-list --first-parent --skip=1 --max-count=20 $BASE }?
+  for revision in revisions.trim().split("\n") {
+    let case = Case(name: f"select-base-{revision}", argv: ["select", "--base", revision], stdin: "", outputs: [])
+    observations = observations + [observe(scratch, repo, launcher, case)?]
+  }
+  cd (repo) {
+    run git update-ref HEAD $GATE_HEAD
+    run git read-tree --reset -u $GATE_HEAD
+  }?
+  let brief = fp"{repo}/.work/wt/standards-gate-50cd9f82629a/.work/tmp/standards-gate"
+  let review = Case(name: "gate-review", argv: ["gate", "--base", "HEAD^", "--json"], stdin: "", outputs: [brief])
+  Ok(observations + [observe(scratch, repo, launcher, review)?])
+}
+
+proc main() -> Result[Unit, Error] {
+  assert args in [["record"], ["check"], ["measure"]], "usage: reference-corpus.sh record|check|measure"
+  let top = run.text git rev-parse --show-toplevel
+  let source = Path(top.trim())
+  let scratch_root = fs.tempdir_in(Path(env.get("TMPDIR")?))?
+  defer { let _ = scratch_root.close() }
+  let scratch = scratch_root.host_path()?
+  let repo = fp"{scratch}/usr"
+  let home = fp"{scratch}/home"
+  let launcher = fp"{repo}/{LAUNCHER}"
+  home.mkdir()?
+  env ({
+    HOME: home.display(),
+    XDG_CACHE_HOME: fp"{scratch}/cache".display(),
+    PYTHONDONTWRITEBYTECODE: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+    COLUMNS: "1024",
+    LC_ALL: "C",
+    PYTHON_COLORS: "0",
+  }) {
+    run git clone --quiet --shared --no-checkout -- $source $repo
+    cd (repo) {
+      run git update-ref HEAD $BASE
+      run git read-tree --reset -u $BASE
+    }
+    if args == ["measure"] {
+      measure(repo, launcher)?
+    } else {
+      let observations = corpus(scratch, repo, launcher)?
+      let fixture = fp"{source}/tools/standards/reference-corpus.jsonl"
+      let lines = [json.encode(observation)? for observation in observations]
+      assert observations.len() == 50, "expected 30 CLI cases and 20 history ranges"
+      if args == ["record"] {
+        fixture.write(lines.join(separator: "\n") + "\n")?
+      } else {
+        let expected = fixture.read_lines()?
+        assert expected.len() == lines.len(), "reference corpus length changed"
+        for index in range(lines.len()) {
+          assert lines[index] == expected[index], f"reference mismatch: {observations[index].name}"
+        }
+      }
+      print f"standards reference corpus: {observations.len()} cases (20 real history ranges)"
+    }
+  }?
+  Ok()
+}
+
+main()?

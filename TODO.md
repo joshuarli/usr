@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 188
+Next: 189
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -161,6 +161,15 @@ Next: 188
 - **Problem:** The verify-usr links journey imports the Python discovery, planning and apply modules, which also require Python recovery and ownership. The FX Alpine experiment reads Node mirror pins from the Python installer, which still imports ffmpeg_runtime, host_files and ownership.
 - **Recommendation:** Drive the verification journey through XSH in its scratch fixture and make the FX Alpine experiment read Node pins from sync's XSH source of truth. Remove the eight Python modules and their Python-only tests and check registrations once both consumers move. Preserve the XSH replay tests.
 - **Fix with:** none
+- **Effort:** M
+
+### USR-188 · P2 · Decouple the standards CLI from the usr-hook release before switching to XSH
+
+- **Area:** Coding standards and native hooks
+- **Where:** tools/sync/usr_hook_release.py RELEASE_INPUTS; tools/usr-hook/src/fallback.rs; tools/usr-hook/src/standards.rs locate; tools/hook-fastpath/replay.py; dotfiles/base/.codex/config.toml; dotfiles/base/.claude/settings.json
+- **Problem:** The pinned usr-hook release covers both standards.py and the installed standards launcher. The Rust fallback, harness fallbacks, and reference replay pass the launcher to python3 -I -S. Replacing the launcher with a shell entry point would fail both the release drift check and Python's fallback execution even with standards.py retained.
+- **Recommendation:** Keep the frozen Python hook reference callable independently of the CLI and update the native and harness fallbacks, release input list, native path resolver, and replay to use that reference. Publish usr-hook and bump tools/sync/usr-hook.pin.json as described in docs/sync.md. Qualify the XSH CLI against the recorded corpus before switching the launcher. Remove the frozen Python source and tests in a coordinated hook release once the remaining fallback and replay consumers have migrated.
+- **Fix with:** reference-parity
 - **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
