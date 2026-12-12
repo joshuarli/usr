@@ -77,8 +77,8 @@ cd <worktree> && agy -p "<brief>" --model gemini-4-neon-medium --output-format s
 - **Observed speed (2026-12-12 spike):** a small fix-test-commit task finished in 28 s on Neon High; a read-only security review finished in 212 s on Neon Medium.
 - **Known gaps and brief requirements:**
   - **Model attestation:** the `init` event only echoes the requested model, and there is no per-step served-model field. Record headless `agy` lanes as `"requested <model>"` unless a stronger check exists.
-  - **Auto-approved tool surface:** with `--dangerously-skip-permissions`, the tool surface includes browser control, web search, image generation, scheduling, and messaging, all auto-approved. Briefs must explicitly forbid any tools or network use the lane must not touch.
-  - **Sandbox flag:** `--sandbox` exists in the CLI but is untested.
+  - **Auto-approved tool surface:** with `--dangerously-skip-permissions`, the tool surface includes browser control, web search, image generation, scheduling, and messaging, all auto-approved. Briefs name the tools a lane has no reason to use, such as messaging and scheduling.
+  - **No sandbox:** the owner trusts Codex and `agy` lanes (2026-12-12), so lanes run unsandboxed with `--dangerously-skip-permissions`; `--sandbox` is not used.
 
 ### Codex CLI (`codex exec`) for comparison
 
