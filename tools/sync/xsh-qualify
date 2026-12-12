@@ -136,12 +136,18 @@ isolate() {
   exec $tracer "$@"
 }
 
+cat > "$S/python-sync" <<'EOF'
+root=$1
+shift
+cd "$root" || exit 1
+exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/main.py" "$@"
+EOF
 trace_prefix=''
 invoke() {
   inv_executor=$1 inv_network=$2 inv_home=$3 inv_label=$4
   shift 4
-  set -- PATH="${trace_prefix:+$trace_prefix:}$run_path" sh "$inv_home/usr/sync" "$@"
   if [ "$inv_executor" = xsh ]; then
+    set -- PATH="${trace_prefix:+$trace_prefix:}$run_path" sh "$inv_home/usr/sync" "$@"
     if [ "$runtime" = fd ]; then
       set -- SYNC_FD_XSH="$SYNC_FD_XSH" SYNC_FD_XSH_ENTRY="$SYNC_FD_XSH_ENTRY" "$@"
     else
@@ -150,6 +156,7 @@ invoke() {
     fi
     set -- BUILDLIB_CACHE="$S/no-python-cache" "$@"
   else
+    set -- PATH="${trace_prefix:+$trace_prefix:}$run_path" sh "$S/python-sync" "$inv_home/usr" "$@"
     set -- BUILDLIB_CACHE="$S/py-bootstrap" "$@"
   fi
   set -- env -i HOME="$inv_home" TMPDIR="$S/tmp" LANG=C.UTF-8 DL_PROFILE="$profile" XSH_PREPARED_CACHE="$S/xsh-prepared" "$@"
