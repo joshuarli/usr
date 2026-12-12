@@ -243,7 +243,7 @@ done
 host="$1"
 shift
 printf 'SSH_HOST=%s\n' "$host" >> "${FAKE_SSH_LOG:?}"
-exec "$@"
+exec sh -c "$*"
 """
   write_exec(fp"{fake_bin}/ssh", ssh_script)
 }

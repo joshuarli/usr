@@ -188,7 +188,7 @@ proc ssh_run(host: Str, script: Str, stdin_path: Path, timeout_seconds: Int) -> 
   let dir = scratch.host_path()?
   let out = fp"{dir}/stdout"
   let err = fp"{dir}/stderr"
-  let argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "sh", "-c", script]
+  let argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "sh -c " + sh_quote(script)]
   let plan = process.command_argv("ssh", argv, stdin: stdin_path, stdout: out, stderr: err, timeout: time.seconds(timeout_seconds))
   let status = match process.run(plan) {
     Ok(found) => found
