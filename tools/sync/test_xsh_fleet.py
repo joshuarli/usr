@@ -19,6 +19,7 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 import test_integration  # noqa: E402
+import xsh_prepared  # noqa: E402
 from report import APPLY_STATES, PLAN_STATES, TaskLine, counts  # noqa: E402
 
 XSH = test_integration.XSH
@@ -106,7 +107,7 @@ def report(command: str, *tasks: tuple[str, str, str]) -> str:
 CURRENT = (("links", "current", "links match"), ("tool:fd", "check", "installed"))
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class FleetFixture(test_integration.SyncFixture):
     """A scratch checkout whose policy, `ssh` and `tailscale` are fakes, run through both executors."""
 
@@ -189,7 +190,7 @@ class FleetFixture(test_integration.SyncFixture):
 
     def git(self, cwd: Path, *args: str) -> str:
         return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True,
-                              env={**os.environ, **GIT_ENV}).stdout.strip()
+                              env={**self.env, **GIT_ENV}).stdout.strip()
 
     def lane(self, executor: str, *args: str, launcher: str = "hosts-sync", driver: list[str] | None = None):
         shutil.rmtree(self.fake / "log")
@@ -200,6 +201,7 @@ class FleetFixture(test_integration.SyncFixture):
             env = dict(env, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
             argv = [XSH, str(SOURCE / "test_fleet_driver.xsh"), "--", str(self.root), *driver, *args] if executor == "xsh" else [
                 sys.executable, "-s", "-c", PATCHED, str(self.root / "tools/sync"), *driver, *args]
+        xsh_prepared.verify(env, self.root)
         progress = self.fake / "stderr"
         with progress.open("w") as stderr:
             result = subprocess.run(argv, env=env, text=True, stdout=subprocess.PIPE, stderr=stderr, timeout=120, cwd=self.root)
@@ -418,9 +420,9 @@ class FleetLocalHostTests(FleetFixture):
         self.behave("ok", "sync", out=report("plan", *CURRENT))
         self._script("sync", STUB_SYNC)
         (self.fake / "local.sync.out").write_text(report("plan", ("links", "current", "links match"), ("tool:fd", "apply", "missing fd")))
-        (self.root / ".gitignore").write_text("fake/\n__pycache__/\n")
+        (self.root / ".gitignore").write_text("fake/\n__pycache__/\ntmp/\n")
         origin = self.side / "origin.git"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, capture_output=True, env={**self.env, **GIT_ENV})
         self.git(self.root, "init", "-q", "-b", "main")
         (self.root / "note.txt").write_text("base\n")
         self.git(self.root, "add", ".")

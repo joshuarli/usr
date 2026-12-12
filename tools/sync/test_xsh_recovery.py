@@ -21,10 +21,8 @@ SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 import ownership  # noqa: E402
 import test_xsh_tools_archive as archive  # noqa: E402
-from test_integration import XSH, XSH_BUILDLIB  # noqa: E402
+from test_integration import XSH  # noqa: E402
 import xsh_prepared  # noqa: E402
-
-xsh_prepared.pin()
 
 EXECUTORS = ("python", "xsh")
 DEADLINE = 600.0
@@ -53,7 +51,7 @@ class Running:
         return self.stdout.read_text() + self.stderr.read_text()
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshRecoveryFixture(archive.XshArchiveToolsTests):
     """Disposable homes, served releases, layer links and one-shot gates at which a real sync process blocks until released or killed."""
 
@@ -70,16 +68,14 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
             path = self.root / "dotfiles" / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], check=True)
+        subprocess.run(["git", "init", "-q", str(self.root)], env=self.env, check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
         self.gates = self.root / "gates"
         self.gates.mkdir()
         self._script("bin/gate", GATE.format(gates=self.gates))
         self.logs = self.root / "logs"
         self.logs.mkdir()
-        self.scratch = self.root / "tmp"
-        self.scratch.mkdir()
-        self.setenv("TMPDIR", str(self.scratch))
+        self.scratch = Path(self.env["TMPDIR"])
         self.originals: dict[Path, str] = {}
         self.running: list[Running] = []
         self.addCleanup(self.reap)
@@ -132,6 +128,7 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         env = self.xsh_env if executor == "xsh" else self.env
         index = len(self.running)
         stdout, stderr = self.logs / f"{index}.out", self.logs / f"{index}.err"
+        xsh_prepared.verify(env, self.root)
         with stdout.open("wb") as out, stderr.open("wb") as err:
             process = subprocess.Popen(["sh", str(self.root / "sync"), *args], env=env, stdout=out, stderr=err,
                                        stdin=subprocess.DEVNULL, start_new_session=True)

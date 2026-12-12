@@ -248,7 +248,7 @@ python3 tools/sync/xsh_lock.py runtime release-<40-hex XSH revision>
 python3 tools/sync/xsh_lock.py library <laputa-buildlib version>
 ```
 
-Both refuse a download or redirect that leaves HTTPS and replace the lock only whole. `runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to match the release's `.sha256` sidecar. `library` downloads the wheel from the stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh` against the wheel's `RECORD`, and fails unless the wheel holds every buildlib module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.py` covers both offline. `tools/sync/test_xsh_acquire.py` runs the selector through `sh sync list` on disposable homes, with `SYNC_LINKS_XSH` and `SYNC_LINKS_XSH_BUILDLIB` naming the runtime and modules it pins. It covers cold and warm launches, wrong sizes and digests, truncated and oversized wheels, malformed locks, lock changes, symlinked, corrupted and foreign-writable entries, published modes, escaping members, signals during both fetches, concurrent first launches, selector conflicts and unsupported hosts. With `openssl` available it also serves the wheel from an HTTPS loopback server to cover redirects, a refused downgrade to HTTP, error statuses and oversized and stalled bodies. It checks that no Python runs: with `strace` on Linux it traces every `execve`, and elsewhere recording shims sit on `PATH`.
+Both refuse a download or redirect that leaves HTTPS and replace the lock only whole. `runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to match the release's `.sha256` sidecar. `library` downloads the wheel from the stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh` against the wheel's `RECORD`, and fails unless the wheel holds every buildlib module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.py` covers both offline. `tools/sync/test_xsh_acquire.py` runs the selector through `sh sync list` on disposable homes, pinning the runtime and modules the tests run (see [Differential tests](#differential-tests)). It covers cold and warm launches, wrong sizes and digests, truncated and oversized wheels, malformed locks, lock changes, symlinked, corrupted and foreign-writable entries, published modes, escaping members, signals during both fetches, concurrent first launches, selector conflicts and unsupported hosts. With `openssl` available it also serves the wheel from an HTTPS loopback server to cover redirects, a refused downgrade to HTTP, error statuses and oversized and stalled bodies. It checks that no Python runs: with `strace` on Linux it traces every `execve`, and elsewhere recording shims sit on `PATH`.
 
 The module sets `SYNC_HOST_ROOT` to an empty scratch directory, so the real host's `/etc/home/install-mode` does not choose its profile; one case writes `server` there and checks the server profile. Its test CA is signed with SHA-256 by whichever `openssl` is first on `PATH`, including macOS's LibreSSL. For Linux arm64 on a macOS host, run it in Alpine as an unprivileged user, with `openssl` installed so the HTTPS classes run:
 
@@ -287,10 +287,10 @@ Known limits, in both executors unless named:
 
 #### Differential tests
 
-`docs/development.md` lists the suites. Point `SYNC_LINKS_XSH` at an `xsh` executable and `SYNC_LINKS_XSH_BUILDLIB` at a buildlib XSH module directory to enable the XSH classes; without them those classes are skipped:
+`docs/development.md` lists the suites, and `sh sync check --changed` runs the ones a change touches. Their XSH classes run on the runtime and buildlib modules `sh sync` runs, from the runtime cache, and skip with the reason when those cannot be obtained. To run them on another runtime, point `SYNC_LINKS_XSH` at an absolute `xsh` executable and `SYNC_LINKS_XSH_BUILDLIB` at a buildlib XSH module directory; set both or neither:
 
 ```sh
-SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh python3 -I tools/sync/test_links.py
+python3 -I tools/sync/test_links.py
 SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh \
   sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py
 python3.15 tools/sync/test_xsh_tools_journey.py /absolute/xsh /absolute/buildlib/src/buildlib/xsh/install.xsh

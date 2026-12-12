@@ -8,10 +8,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ownership import fingerprint, manifest_path, read_manifest
-from test_integration import XSH, XSH_BUILDLIB, XshHomeFixture
+import xsh_prepared
+from test_integration import XSH, XshHomeFixture
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshUninstallTests(XshHomeFixture):
     """Each case installs with Python, then uninstalls with each executor from the same starting home."""
 
@@ -151,7 +152,8 @@ class XshUninstallTests(XshHomeFixture):
 
     def seal(self) -> None:
         manifest = manifest_path(self.owned())
-        entries = read_manifest(self.owned())
+        entries: dict[str, dict[str, str | None]] = {path: {key: value for key, value in entry.items()}
+                                                     for path, entry in read_manifest(self.owned()).items()}
         for line in self.owned().read_text().splitlines():
             kind, _, raw = line.partition("\t")
             if kind in ("D", "K"):

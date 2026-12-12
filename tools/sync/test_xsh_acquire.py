@@ -1,7 +1,7 @@
 """Check how the `sync` launcher acquires and verifies its pinned XSH runtime and buildlib library.
 
-Every case runs `sh sync` from a scratch checkout on a disposable home. The runtime is preseeded from `SYNC_LINKS_XSH`;
-the library is a wheel built from the modules in `SYNC_LINKS_XSH_BUILDLIB`, served through the `SYNC_XSH_OFFLINE_URLS`
+Every case runs `sh sync` from a scratch checkout on a disposable home. The runtime is preseeded from the one
+`xsh_prepared.runtime()` selects; the library is a wheel built from its modules, served through the `SYNC_XSH_OFFLINE_URLS`
 fixture map, preseeded with `SYNC_XSH_LIBRARY_ASSET`, or served over HTTPS by a loopback server whose test CA
 `SSL_CERT_FILE` names. A `curl` shim records any runtime download; nothing reaches the network.
 """
@@ -33,13 +33,9 @@ ROOT = SOURCE.parents[1]
 sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
 
-xsh_prepared.pin()
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 WHEEL_URL = "https://pypi.invalid/wheels/laputa_buildlib-0-py3-none-any.whl"
 OPT_IN = ("SYNC_XSH_LOCK", "SYNC_XSH_BUILDLIB", "SYNC_FD_XSH", "SYNC_FD_XSH_ENTRY")
-TRIPLES = {("Darwin", "arm64"): "aarch64-apple-darwin", ("Linux", "x86_64"): "x86_64-unknown-linux-musl",
-           ("Linux", "aarch64"): "aarch64-unknown-linux-musl"}
 BUSYBOX_SH = os.path.realpath(shutil.which("sh") or "sh").endswith("busybox")
 SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGTERM)
 
@@ -123,7 +119,7 @@ class LauncherCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        triple = TRIPLES.get((os.uname().sysname, os.uname().machine))
+        triple = xsh_prepared.TRIPLES.get((os.uname().sysname, os.uname().machine))
         if triple is None:
             raise unittest.SkipTest("no XSH target for this host")
         cls.triple = triple
@@ -165,12 +161,8 @@ class LauncherCase(unittest.TestCase):
             self.script(self.bin / name, f'#!/bin/sh\nprintf "%s\\n" "{name} $*" >> "{self.calls}"\nexit 97\n')
         self.script(checkout / "bootstrap/buildlib-run", f'#!/bin/sh\nprintf "%s\\n" "buildlib-run" >> "{self.calls}"\nexit 97\n')
         (self.root / "home").mkdir()
-        self.env = {name: value for name, value in os.environ.items()
-                    if not name.startswith("SYNC_") and name not in ("XSH_MODULE_PATH", "PYTHONPATH", "DL_PROFILE")}
-        self.env.update(HOME=str(self.root / "home"), XDG_CACHE_HOME=str(self.root / "home/.cache"),
-                        PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-                        SYNC_XSH_ASSET=XSH, SYNC_XSH_OFFLINE_URLS=str(self.urls),
-                        SYNC_HOST_ROOT=str(self.host))
+        self.env = xsh_prepared.environment(self.root, path=[self.bin], SYNC_XSH_ASSET=XSH, SYNC_XSH_OFFLINE_URLS=str(self.urls),
+                                            SYNC_HOST_ROOT=str(self.host))
         self.pin(self.runtime_row, library_lock(self.wheel, self.modules))
 
     def script(self, path: Path, text: str) -> None:
@@ -195,7 +187,9 @@ class LauncherCase(unittest.TestCase):
         self.env["SYNC_XSH_CACHE"] = str(self.cache)
 
     def launch(self, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["sh", str(self.checkout / "sync"), *args], env={**self.env, **env}, text=True,
+        environment = {**self.env, **env}
+        xsh_prepared.verify(environment, self.root)
+        return subprocess.run(["sh", str(self.checkout / "sync"), *args], env=environment, text=True,
                               capture_output=True, timeout=300, umask=0o022)
 
     def sync(self, *args: str, status: int = 0, **env: str) -> subprocess.CompletedProcess[str]:
@@ -270,7 +264,7 @@ class LauncherCase(unittest.TestCase):
             os.killpg(launch.pid, signal.SIGKILL)
             self.fail(f"the launcher outlived SIG{signal.Signals(signum).name}; still running {left}: {launch.communicate()}")
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test XSH acquisition")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class PinnedXshAcquisitionTests(LauncherCase):
     def test_cold_fetch_then_warm_offline_launch_match_the_local_runtime(self):
         cold = self.sync("list")
@@ -521,9 +515,9 @@ class PinnedXshAcquisitionTests(LauncherCase):
         for name in OPT_IN:
             for selector in ("xsh", "python", "fast"):
                 with self.subTest(name, selector=selector):
-                    result = self.sync("list", status=2, SYNC_EXECUTOR=selector, **{name: "/opt/in"})
+                    result = self.sync("list", status=2, SYNC_EXECUTOR=selector, **{name: xsh_prepared.Unchecked("/opt/in")})
                     self.assertIn("XSH is the only sync executor", result.stderr)
-        incomplete = self.sync("list", status=2, SYNC_FD_XSH="/opt/in")
+        incomplete = self.sync("list", status=2, SYNC_FD_XSH=xsh_prepared.Unchecked("/opt/in"))
         self.assertEqual(incomplete.stderr.splitlines()[-1], "sync: set both SYNC_FD_XSH and SYNC_FD_XSH_ENTRY to absolute paths")
         self.assertFalse(self.cache.exists())
         self.assertFalse(self.calls.exists())
@@ -532,7 +526,7 @@ class PinnedXshAcquisitionTests(LauncherCase):
         self.assertEqual(usage.returncode, 2, usage.stderr)
 
     def test_unpinned_or_unsupported_hosts_fail_closed(self):
-        other = next(triple for triple in TRIPLES.values() if triple != self.triple)
+        other = next(triple for triple in xsh_prepared.TRIPLES.values() if triple != self.triple)
         self.pin(self.runtime_row.replace(self.triple, other, 1), library_lock(self.wheel, self.modules))
         result = self.sync("list", status=1)
         self.assertIn(f"no runtime pinned for {self.triple} in {self.checkout}/bootstrap/xsh-runtime.lock", result.stderr)
@@ -560,7 +554,7 @@ class PinnedXshAcquisitionTests(LauncherCase):
             self.assertIn(str(self.cache / self.runtime_digest), executed)
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test XSH acquisition")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 @unittest.skipUnless(shutil.which("openssl"), "openssl creates the loopback server's test CA")
 class HttpsLibraryFetchTests(LauncherCase):
     """Fetch the wheel over HTTPS from a loopback server through XSH's `net.download`, with no fixture map."""

@@ -16,14 +16,13 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
 SYNC = SOURCE.parents[1] / "sync"
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 import xsh_prepared  # noqa: E402
-xsh_prepared.pin()
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 
 
 SYNC_SHIM = """#!/bin/sh
@@ -36,6 +35,60 @@ fi
 : "${HOME:?HOME is required}"
 exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/main.py" "$@"
 """
+
+
+class HermeticEnvironmentTests(unittest.TestCase):
+    """xsh_prepared builds every test environment from nothing and refuses one that reaches outside its test root."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+
+    def test_an_environment_inherits_nothing_and_points_inside_its_root(self):
+        inherited = {"SYNC_EXECUTOR": "xsh", "SYNC_TOLERATE": "links", "SYNC_XSH_CACHE": str(Path.home() / ".cache/usr-xsh"),
+                     "XSH_PREPARED_CACHE": str(Path.home() / "Library/Caches/xsh/prepared"), "GITHUB_TOKEN": "secret",
+                     "PYTHONPATH": "/inherited", "XDG_CONFIG_HOME": str(Path.home() / ".config")}
+        with mock.patch.dict(os.environ, inherited):
+            env = xsh_prepared.environment(self.root, path=[self.root / "bin"], DL_PROFILE="server")
+        home = self.root / "home"
+        self.assertEqual(env, {
+            "LC_ALL": "C.UTF-8", "HOME": str(home), "XDG_CONFIG_HOME": f"{home}/.config", "XDG_CACHE_HOME": f"{home}/.cache",
+            "XDG_DATA_HOME": f"{home}/.local/share", "XDG_STATE_HOME": f"{home}/.local/state", "TMPDIR": str(self.root / "tmp"),
+            "XSH_PREPARED_CACHE": xsh_prepared.prepared_cache(), "SYNC_HOST_ROOT": str(self.root / "host-root"),
+            "SYNC_APPLICATIONS_DIR": f"{home}/Applications", "GHOSTTY_APPLICATIONS_DIR": f"{home}/Applications",
+            "SYNC_XSH_OFFLINE_URLS": str(self.root / "offline-urls.json"), "DL_PROFILE": "server",
+            "PATH": os.pathsep.join([str(self.root / "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"])})
+        self.assertEqual(json.loads(Path(env["SYNC_XSH_OFFLINE_URLS"]).read_text()), {})
+        self.assertNotEqual(xsh_prepared.prepared_cache(), inherited["XSH_PREPARED_CACHE"])
+
+    def test_a_leaked_variable_is_refused(self):
+        env = xsh_prepared.environment(self.root)
+        real = str(Path.home())
+        leaks = {"HOME": real, "TMPDIR": "/tmp", "XDG_STATE_HOME": f"{real}/.local/state", "SYNC_HOST_ROOT": "/",
+                 "SYNC_XSH_CACHE": f"{real}/.cache/usr-xsh", "SYNC_APPLICATIONS_DIR": "/Applications",
+                 "XSH_PREPARED_CACHE": f"{real}/Library/Caches/xsh/prepared", "BUILDLIB_CACHE": f"{real}/.cache/laputa-buildlib",
+                 "PATH": os.pathsep.join(["/opt/homebrew/bin", env["PATH"]]), "PYTHONPATH": f"{real}/site-packages",
+                 "XSH_MODULE_PATH": f"{real}/buildlib/src/buildlib/xsh", "SYNC_FD_XSH": f"{real}/.local/bin/xsh"}
+        for name, value in leaks.items():
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(xsh_prepared.LeakedEnvironment, f"{name}={value.split(os.pathsep)[0]}"):
+                    xsh_prepared.verify(dict(env, **{name: value}), self.root)
+        for name in ("HOME", "SYNC_HOST_ROOT", "GHOSTTY_APPLICATIONS_DIR"):
+            with self.subTest(unset=name), self.assertRaisesRegex(xsh_prepared.LeakedEnvironment, f"{name} is unset"):
+                xsh_prepared.verify({key: value for key, value in env.items() if key != name}, self.root)
+        parent = {"PATH": "/opt/homebrew/bin:/usr/bin:/bin", "SHELL": "/bin/zsh", "SYNC_JOBS": "2"}
+        copied = dict(parent, **{name: env[name] for name in xsh_prepared.REDIRECTS})
+        with self.assertRaisesRegex(xsh_prepared.LeakedEnvironment, "PATH=/opt/homebrew/bin, SHELL=/bin/zsh$"):
+            xsh_prepared.verify(copied, self.root)
+        with self.assertRaises(xsh_prepared.LeakedEnvironment):
+            xsh_prepared.environment(self.root, HOME=real)
+
+    @unittest.skipUnless(XSH, xsh_prepared.unavailable())
+    def test_the_runtime_and_oracle_inputs_are_accepted(self):
+        xsh_prepared.environment(self.root, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"),
+                                 XSH_MODULE_PATH=os.pathsep.join([XSH_BUILDLIB, str(SOURCE)]),
+                                 PYTHONPATH=xsh_prepared.python_path(SOURCE / "offline", self.root / "shim"))
 
 
 class SyncFixture(unittest.TestCase):
@@ -128,14 +181,8 @@ class Installer:
         for name in (["node", "npm"] if tool == "nodejs" else [tool]):
             self._write(name)
 ''')
-        opt_in = {"SYNC_EXECUTOR", "SYNC_XSH_LOCK", "SYNC_XSH_BUILDLIB", "SYNC_XSH_ASSET", "SYNC_XSH_LIBRARY_ASSET", "SYNC_FD_XSH", "SYNC_FD_XSH_ENTRY"}
-        self.env = dict({name: value for name, value in os.environ.items() if name not in opt_in}, HOME=str(self.root / "home"),
-                        XDG_CONFIG_HOME=str(self.root / "home/.config"),
-                        XDG_CACHE_HOME=str(self.root / "home/.cache"),
-                        XDG_DATA_HOME=str(self.root / "home/.local/share"),
-                        XDG_STATE_HOME=str(self.root / "home/.local/state"),
-                        PATH=str(self.root / "bin") + os.pathsep + os.environ.get("PATH", ""),
-                        DL_PROFILE="server", TARGET=str(self.root / "home"), SYNC_HOST_ROOT=str(self.host_root))
+        self.env = xsh_prepared.environment(self.root, path=[self.root / "bin"], PYTHONPATH=xsh_prepared.python_path(),
+                                            DL_PROFILE="server", TARGET=str(self.root / "home"), SYNC_HOST_ROOT=str(self.host_root))
 
     def _script(self, path: str, content: str) -> None:
         file = self.root / path
@@ -143,6 +190,7 @@ class Installer:
         file.chmod(0o755)
 
     def run_sync(self, *args: str, success: bool = True):
+        xsh_prepared.verify(self.env, self.root)
         result = subprocess.run(["sh", str(self.root / "sync"), *args], env=self.env,
                                 text=True, capture_output=True, timeout=20)
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
@@ -302,8 +350,10 @@ class SyncIntegrationTests(SyncFixture):
         config.write_text("server:\n")
         self._script("bin/unbound-checkconf", f'#!/bin/sh\n[ "$1" = "{config}" ]\n')
         self.assertEqual(alpine(), ("check", "Unbound config valid"))
-        self.env["SYNC_HOST_ROOT"] = "host-root"
-        self.assertIn("sync: SYNC_HOST_ROOT must be an absolute path", self.run_sync("plan", success=False).stderr)
+        relative = subprocess.run(["sh", str(self.root / "sync"), "plan"], env=dict(self.env, SYNC_HOST_ROOT="host-root"),
+                                  text=True, capture_output=True, timeout=20)
+        self.assertNotEqual(relative.returncode, 0)
+        self.assertIn("sync: SYNC_HOST_ROOT must be an absolute path", relative.stderr)
 
     def test_fleet_doctor_matches_real_probe_exit_codes(self):
         import io
@@ -313,7 +363,7 @@ class SyncIntegrationTests(SyncFixture):
 
         def git(*args, cwd=None):
             subprocess.run(["git", "-C", str(cwd or self.root), *args], check=True,
-                           capture_output=True, text=True, env={**os.environ, **git_env})
+                           capture_output=True, text=True, env={**self.env, **git_env})
 
         def fleet_doctor():
             def runner(host, script, timeout):
@@ -335,7 +385,7 @@ class SyncIntegrationTests(SyncFixture):
         (shared / "config.sh").write_text("# fixture stub\n")
         (self.root / ".gitignore").write_text("origin.git/\n")
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True,
-                       capture_output=True, env={**os.environ, **git_env})
+                       capture_output=True, env={**self.env, **git_env})
         git("init", "-q", "-b", "main")
         git("add", ".")
         git("commit", "-q", "-m", "fixture")
@@ -360,7 +410,7 @@ class SyncIntegrationTests(SyncFixture):
         self.assertNotIn("✓", text)
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshLinksIntegrationTests(SyncFixture):
     """`sync links` and `sync layers` through the public launcher, compared with the Python executor."""
 
@@ -379,12 +429,13 @@ class XshLinksIntegrationTests(SyncFixture):
             path.write_text(text)
         (self.root / "dotfiles/base/.claude").mkdir()
         (self.root / "dotfiles/base/.claude/AGENTS.md").symlink_to("../.codex/AGENTS.md")
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], check=True)
+        subprocess.run(["git", "init", "-q", str(self.root)], env=self.env, check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
         self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
 
-    def sync_with(self, executor: str, *args: str, status: int = 0):
+    def sync_with(self, executor: str, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
         env = self.xsh_env if executor == "xsh" else self.env
+        xsh_prepared.verify(env, self.root)
         result = subprocess.run(["sh", str(self.root / "sync"), *args], env=env, text=True, capture_output=True, timeout=120)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         self.assertNotIn("python-attempted", result.stderr)
@@ -466,7 +517,7 @@ class XshLinksIntegrationTests(SyncFixture):
     def test_layers_matches_python(self):
         self.sync_with("xsh", "layers")
         (self.root / "dotfiles/linux/.bashrc").write_text("duplicate")
-        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
         python = self.sync_with("python", "layers", status=1)
         xsh = self.sync_with("xsh", "layers", status=1)
         self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
@@ -479,7 +530,7 @@ class XshLinksIntegrationTests(SyncFixture):
 
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshToolsFixture(SyncFixture):
     """A disposable checkout with the real sync sources, a seeded tool cache, and both executors behind the public launcher, offline."""
 
@@ -511,11 +562,7 @@ class XshToolsFixture(SyncFixture):
             entries[tool] = {"repository": self.REPOSITORIES[tool], "tag": "release-test", "product": tool,
                              "version": version, "assets": {self.triple: {"name": name, "size": 1, "sha256": digest}}}
         self.lock.write_text(json.dumps({"schema": 1, "tools": entries}))
-        offline = os.pathsep.join(filter(None, [str(SOURCE / "offline"), os.environ.get("PYTHONPATH", "")]))
-        unserved = self.root / "unserved.json"
-        unserved.write_text("{}")
-        self.env.update(USR_BUILDLIB_LOCK=str(self.lock), SYNC_JOBS="4", PYTHONPATH=offline,
-                        SYNC_XSH_OFFLINE_URLS=str(unserved))
+        self.env.update(USR_BUILDLIB_LOCK=str(self.lock), SYNC_JOBS="4", PYTHONPATH=xsh_prepared.python_path(SOURCE / "offline"))
         for name in ("launchctl", "codesign", "xattr"):
             self._script(f"bin/{name}", "#!/bin/sh\nexit 0\n")
         self.env.update(SYNC_APPLICATIONS_DIR=str(self.root / "home/Applications"), GHOSTTY_APPLICATIONS_DIR=str(self.root / "home/Applications"))
@@ -549,8 +596,9 @@ class XshToolsFixture(SyncFixture):
         (self.root / "home").mkdir()
         self.seed()
 
-    def sync_with(self, executor: str, *args: str, status: int = 0):
+    def sync_with(self, executor: str, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
         env = self.xsh_env if executor == "xsh" else self.env
+        xsh_prepared.verify(env, self.root)
         result = subprocess.run(["sh", str(self.root / "sync"), *args], env=env, text=True, capture_output=True, timeout=120)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         self.assertNotIn("python-attempted", result.stderr)
@@ -569,7 +617,7 @@ class XshToolsFixture(SyncFixture):
         return json.loads(self.sync_with(executor, "tools", *args, "--json", status=status).stdout.splitlines()[-1])["tasks"]
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshToolsIntegrationTests(XshToolsFixture):
     """`sync tools` for locked layouts through the public launcher, offline, compared with the Python executor."""
 
@@ -795,7 +843,7 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.assertFalse((self.root / "home/Applications").exists())
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshHomeFixture(XshToolsFixture):
     """The tools fixture plus the host files and comparisons the home graph commands need."""
 
@@ -840,7 +888,7 @@ class XshHomeFixture(XshToolsFixture):
         self.assertEqual(json.loads(xsh.stdout.splitlines()[-1]), json.loads(python.stdout.splitlines()[-1]))
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshHomeIntegrationTests(XshHomeFixture):
     """`sync plan`, `doctor`, `apply` and `bridge` through the public launcher, compared with the Python executor."""
 

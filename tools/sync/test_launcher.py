@@ -6,13 +6,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-XSH_CACHE = os.environ.get("SYNC_XSH_CACHE") or str(
-    Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "usr-xsh")
+sys.path.insert(0, str(ROOT / "tools/sync"))
+import xsh_prepared  # noqa: E402
+
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 
 
 class LauncherTests(unittest.TestCase):
@@ -53,6 +56,8 @@ class LauncherTests(unittest.TestCase):
                 self.assertIn(option, documented)
         self.assertEqual(list(home.iterdir()), [])
 
+    @unittest.skipUnless(XSH, xsh_prepared.unavailable())
+    @unittest.skipIf(any(map(os.environ.get, xsh_prepared.OVERRIDE)), "the launcher runs the pinned runtime, not SYNC_LINKS_XSH")
     def test_default_runs_xsh_and_spawns_no_python(self):
         home = self.tmp / "home"
         log = self.tmp / "host-python.log"
@@ -63,8 +68,12 @@ class LauncherTests(unittest.TestCase):
             for name in ("python3", "python"):
                 (directory / name).write_text(decoy)
                 (directory / name).chmod(0o755)
-        env = {"HOME": str(home), "PATH": f"{path_dir}:/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": str(self.tmp),
-               "SYNC_XSH_CACHE": XSH_CACHE, "BUILDLIB_CACHE": str(self.tmp / "forbidden-python-cache")}
+        cache = self.tmp / "xsh-cache"
+        cache.mkdir()
+        shutil.copy2(XSH, cache / Path(XSH).name)
+        shutil.copytree(XSH_BUILDLIB, cache / Path(XSH_BUILDLIB).name)
+        env = xsh_prepared.environment(self.tmp, home=home, path=[path_dir], SYNC_XSH_CACHE=str(cache),
+                                       BUILDLIB_CACHE=str(self.tmp / "forbidden-python-cache"))
 
         result = subprocess.run(["sh", str(ROOT / "sync"), "list"], cwd=ROOT, env=env,
                                 capture_output=True, text=True)

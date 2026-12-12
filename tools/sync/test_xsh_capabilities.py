@@ -1,7 +1,6 @@
 """sync_capabilities.xsh against `capabilities.py --doctor` on synthetic inventories."""
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -9,30 +8,29 @@ import unittest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
-XSH = os.environ.get("SYNC_LINKS_XSH", "")
-XSH_BUILDLIB = os.environ.get("SYNC_LINKS_XSH_BUILDLIB", "")
 sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
-xsh_prepared.pin()
+XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 HARNESSES = ("zeta", "codex", "alpha", "pi-subagent-bridge", "devin-free")
 
 
-@unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test the XSH executor")
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class CapabilityTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = Path(self.temp.name).resolve()
+        self.env = xsh_prepared.environment(self.root, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}")
 
     def both(self, policy, switches):
         (self.root / "policy.json").write_text(json.dumps(policy) if not isinstance(policy, str) else policy)
         (self.root / "harnesses.json").write_text(json.dumps(switches))
         arguments = [str(self.root / "policy.json"), str(self.root / "harnesses.json")]
         python = subprocess.run([sys.executable, "-I", str(SOURCE / "capabilities.py"), "--doctor",
-                                 "--policy", arguments[0], "--switches", arguments[1]],
+                                 "--policy", arguments[0], "--switches", arguments[1]], env=self.env,
                                 text=True, capture_output=True, timeout=60, check=False)
         xsh = subprocess.run([XSH, str(SOURCE / "test_capabilities_driver.xsh"), "--", *arguments],
-                             env=dict(os.environ, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}"),
+                             env=self.env,
                              text=True, capture_output=True, timeout=60, check=False)
         self.assertEqual(xsh.returncode != 0, python.returncode != 0, (python.stderr, xsh.stderr))
         if python.returncode:
