@@ -1,0 +1,16 @@
+[
+ [
+  {
+   "detail": "RuntimeError: install usr-hook skipped: $ROOT/home/.local/bin/usr-hook is not a sync-managed symlink",
+   "name": "tool:usr-hook",
+   "state": "failed"
+  }
+ ],
+ [
+  {
+   "detail": "RuntimeError: install usr-hook skipped: $ROOT/usr-hook.pin.json: unsupported schema",
+   "name": "tool:usr-hook",
+   "state": "failed"
+  }
+ ]
+]

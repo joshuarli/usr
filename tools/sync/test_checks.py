@@ -25,7 +25,7 @@ PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
 SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
-REPLAYED_XSH = {"xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-ownership", "xsh-pi-tasks", "xsh-recovery", "xsh-rollback", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-uninstall"}
+REPLAYED_XSH = {"xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-recovery", "xsh-rollback", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-uninstall"}
 
 
 def no_shebang(_: str) -> str:
@@ -191,7 +191,8 @@ class PlannerTests(unittest.TestCase):
     def test_a_replayed_module_follows_its_fixtures_and_not_the_python_oracle(self):
         for check_id in sorted(REPLAYED_XSH):
             with self.subTest(check=check_id):
-                module = "test_" + check_id.replace("-", "_")
+                check = next(c for c in checks.REGISTRY if c.id == check_id)
+                module = next(Path(arg).stem for arg in check.argv if arg.endswith(".py") and "/test_" in arg)
                 recorded = checks.plan([Change(f"tools/sync/fixtures/{module}/Tests.test_a_case.json")], LINUX, no_shebang)
                 self.assertEqual([check_id], [i for i in ids(recorded) if i.startswith("xsh-")])
                 self.assertEqual((), recorded.unmapped)

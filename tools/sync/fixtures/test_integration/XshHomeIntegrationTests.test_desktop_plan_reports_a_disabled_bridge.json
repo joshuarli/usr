@@ -1,0 +1,295 @@
+[
+ {
+  "home": {
+   ".local": "dir 755",
+   ".local/bin": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/dl": "dir 755"
+  },
+  "stdout": [
+   [],
+   {
+    "command": "plan",
+    "counts": {
+     "apply": 50,
+     "check": 0,
+     "conflict": 0,
+     "current": 3,
+     "login": 0,
+     "warn": 0
+    },
+    "host": "<host>",
+    "schema": 1,
+    "tasks": [
+     {
+      "detail": "LINK: $ROOT/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
+      "name": "links",
+      "state": "apply"
+     },
+     {
+      "detail": "Brewfile packages missing",
+      "name": "host:mac-packages",
+      "state": "apply"
+     },
+     {
+      "detail": "missing agent-browser",
+      "name": "tool:agent-browser",
+      "state": "apply"
+     },
+     {
+      "detail": "missing agent-desktop",
+      "name": "tool:agent-desktop",
+      "state": "apply"
+     },
+     {
+      "detail": "missing agy",
+      "name": "tool:agy",
+      "state": "apply"
+     },
+     {
+      "detail": "tools.lock.json has no ast-grep asset for aarch64-apple-darwin",
+      "name": "tool:ast-grep",
+      "state": "apply"
+     },
+     {
+      "detail": "tools.lock.json has no bun asset for aarch64-apple-darwin",
+      "name": "tool:bun",
+      "state": "apply"
+     },
+     {
+      "detail": "missing cargo-llvm-cov",
+      "name": "tool:cargo-llvm-cov",
+      "state": "apply"
+     },
+     {
+      "detail": "missing cargo-mutants",
+      "name": "tool:cargo-mutants",
+      "state": "apply"
+     },
+     {
+      "detail": "missing claude",
+      "name": "tool:claude",
+      "state": "apply"
+     },
+     {
+      "detail": "missing codex",
+      "name": "tool:codex",
+      "state": "apply"
+     },
+     {
+      "detail": "missing ctrs",
+      "name": "tool:ctrs",
+      "state": "apply"
+     },
+     {
+      "detail": "missing devin",
+      "name": "tool:devin",
+      "state": "apply"
+     },
+     {
+      "detail": "missing e",
+      "name": "tool:e",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fastermod",
+      "name": "tool:fastermod",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fd",
+      "name": "tool:fd",
+      "state": "apply"
+     },
+     {
+      "detail": "missing ffmpeg, ffprobe",
+      "name": "tool:ffmpeg",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fz",
+      "name": "tool:fz",
+      "state": "apply"
+     },
+     {
+      "detail": "missing gh",
+      "name": "tool:gh",
+      "state": "apply"
+     },
+     {
+      "detail": "missing ghostty-custom",
+      "name": "tool:ghostty-custom",
+      "state": "apply"
+     },
+     {
+      "detail": "missing git, git-shell, git-upload-archive, git-upload-pack, git-receive-pack",
+      "name": "tool:git",
+      "state": "apply"
+     },
+     {
+      "detail": "missing meson, ninja, gluon-build",
+      "name": "tool:gluon",
+      "state": "apply"
+     },
+     {
+      "detail": "missing img",
+      "name": "tool:img",
+      "state": "apply"
+     },
+     {
+      "detail": "missing ish",
+      "name": "tool:ish",
+      "state": "apply"
+     },
+     {
+      "detail": "tools.lock.json has no jaq asset for aarch64-apple-darwin",
+      "name": "tool:jaq",
+      "state": "apply"
+     },
+     {
+      "detail": "missing less",
+      "name": "tool:lz",
+      "state": "apply"
+     },
+     {
+      "detail": "missing mactop",
+      "name": "tool:mactop",
+      "state": "apply"
+     },
+     {
+      "detail": "missing muse",
+      "name": "tool:muse",
+      "state": "apply"
+     },
+     {
+      "detail": "missing node, npm",
+      "name": "tool:nodejs",
+      "state": "apply"
+     },
+     {
+      "detail": "missing opencode",
+      "name": "tool:opencode",
+      "state": "apply"
+     },
+     {
+      "detail": "missing pnpm",
+      "name": "tool:pnpm",
+      "state": "apply"
+     },
+     {
+      "detail": "missing python3, python3.15",
+      "name": "tool:python3",
+      "state": "apply"
+     },
+     {
+      "detail": "missing rage",
+      "name": "tool:rage",
+      "state": "apply"
+     },
+     {
+      "detail": "tools.lock.json has no rg asset for aarch64-apple-darwin",
+      "name": "tool:rg",
+      "state": "apply"
+     },
+     {
+      "detail": "missing shellcheck",
+      "name": "tool:shuck",
+      "state": "apply"
+     },
+     {
+      "detail": "missing srv",
+      "name": "tool:srv",
+      "state": "apply"
+     },
+     {
+      "detail": "missing stuff",
+      "name": "tool:stuff",
+      "state": "apply"
+     },
+     {
+      "detail": "missing syncthing",
+      "name": "tool:syncthing",
+      "state": "apply"
+     },
+     {
+      "detail": "missing tm",
+      "name": "tool:tm",
+      "state": "apply"
+     },
+     {
+      "detail": "missing usr-hook",
+      "name": "tool:usr-hook",
+      "state": "apply"
+     },
+     {
+      "detail": "missing uv",
+      "name": "tool:uv",
+      "state": "apply"
+     },
+     {
+      "detail": "missing vault",
+      "name": "tool:vault",
+      "state": "apply"
+     },
+     {
+      "detail": "missing view",
+      "name": "tool:view",
+      "state": "apply"
+     },
+     {
+      "detail": "missing zig",
+      "name": "tool:zig",
+      "state": "apply"
+     },
+     {
+      "detail": "bridge absent (disabled)",
+      "name": "claude-mcp",
+      "state": "current"
+     },
+     {
+      "detail": "bridge absent (disabled)",
+      "name": "pi-mcp",
+      "state": "current"
+     },
+     {
+      "detail": "bridge absent",
+      "name": "opencode-mcp",
+      "state": "current"
+     },
+     {
+      "detail": "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
+      "name": "mail-mcp",
+      "state": "apply"
+     },
+     {
+      "detail": "kache missing",
+      "name": "kache",
+      "state": "apply"
+     },
+     {
+      "detail": "missing cf",
+      "name": "tool:cf",
+      "state": "apply"
+     },
+     {
+      "detail": "missing cmd",
+      "name": "tool:cmd",
+      "state": "apply"
+     },
+     {
+      "detail": "missing pi",
+      "name": "tool:pi",
+      "state": "apply"
+     },
+     {
+      "detail": "Pi credential file missing the opencode-go provider",
+      "name": "pi-auth",
+      "state": "apply"
+     }
+    ]
+   }
+  ]
+ }
+]

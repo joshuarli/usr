@@ -1,0 +1,56 @@
+[
+ {
+  "home": {
+   ".local": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "stdout": [
+   [],
+   {
+    "command": "bridge",
+    "counts": {
+     "applied": 0,
+     "blocked": 0,
+     "current": 3,
+     "failed": 0,
+     "login": 0,
+     "tolerated": 0
+    },
+    "host": "<host>",
+    "schema": 1,
+    "tasks": [
+     {
+      "detail": "links match",
+      "name": "links",
+      "state": "current"
+     },
+     {
+      "detail": "bridge absent",
+      "name": "opencode-mcp",
+      "state": "current"
+     },
+     {
+      "detail": "agent-mail registered",
+      "name": "mail-mcp",
+      "state": "current"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "home": {
+   ".local": "dir 755",
+   ".local/share": "dir 755",
+   ".local/share/buildlib": "dir 755",
+   ".local/state": "dir 755",
+   ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned.lock": "file 600 text:"
+  },
+  "stdout": "sync bridge  <host>\n  current   links         links match\n  current   opencode-mcp  bridge absent\n  current   mail-mcp      agent-mail registered\n  ✓ 3 up to date\n"
+ }
+]

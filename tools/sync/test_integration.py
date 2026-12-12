@@ -464,10 +464,11 @@ class SyncIntegrationTests(SyncFixture):
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshLinksIntegrationTests(SyncFixture):
-    """`sync links` and `sync layers` through the public launcher, compared with the Python executor."""
+    """`sync links` and `sync layers` through the public launcher, checked against recorded observations."""
 
     def setUp(self):
         super().setUp()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         for source in SOURCE.glob("*.xsh"):
             shutil.copy2(source, self.root / "tools/sync" / source.name)
         self._script("bin/uname", '#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) echo Linux ;; esac\n')
@@ -485,101 +486,91 @@ class XshLinksIntegrationTests(SyncFixture):
         subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
         self.xsh_env = dict(self.env, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
 
-    def sync_with(self, executor: str, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
-        env = self.xsh_env if executor == "xsh" else self.env
+    def invoke(self, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
+        env = self.xsh_env if self.fixture.executor == "xsh" else self.env
         xsh_prepared.verify(env, self.root)
         result = subprocess.run(["sh", str(self.root / "sync"), *args], env=env, text=True, capture_output=True, timeout=120)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         self.assertNotIn("python-attempted", result.stderr)
         return result
 
-    def home_state(self):
-        home = self.root / "home"
-        links = {str(path.relative_to(home)): os.readlink(path) for path in sorted(home.rglob("*")) if path.is_symlink()}
-        owned = home / ".local/state/sync/dl-owned"
-        manifest = Path(str(owned) + ".verified.json")
-        lease = Path(str(owned) + ".lock").stat().st_mode & 0o777
-        return links, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text()), lease
+    def home_state(self) -> dict[str, str]:
+        return xsh_prepared.tree(self.root / "home", self.root, read_file=xsh_prepared.sorted_ownership)
 
-    def reset_home(self):
-        shutil.rmtree(self.root / "home")
-        (self.root / "home").mkdir()
-
-    def test_links_report_and_state_match_python(self):
-        python = self.sync_with("python", "links", "--json").stdout.splitlines()
-        python_state = self.home_state()
-        self.reset_home()
-        xsh = self.sync_with("xsh", "links", "--json").stdout.splitlines()
-        self.assertEqual(xsh[:-1], python[:-1])
-        self.assertEqual(json.loads(xsh[-1]), json.loads(python[-1]))
-        self.assertEqual(self.home_state(), python_state)
+    def test_links_report_and_state(self):
+        lines = xsh_prepared.host_text(self.invoke("links", "--json").stdout).splitlines()
+        self.fixture.check((lines[:-1], json.loads(lines[-1]), self.home_state()))
         lease = (self.root / "home/.local/state/sync/dl-owned.lock").stat()
-        repeat = json.loads(self.sync_with("xsh", "links", "--json").stdout)
+        repeat = json.loads(self.invoke("links", "--json").stdout)
         self.assertEqual([(task["name"], task["state"]) for task in repeat["tasks"]], [("links", "current")])
         repeated = (self.root / "home/.local/state/sync/dl-owned.lock").stat()
         self.assertEqual((repeated.st_ino, repeated.st_mtime_ns), (lease.st_ino, lease.st_mtime_ns))
-        self.assertEqual(self.sync_with("xsh", "links", "--show-all").stdout,
-                         self.sync_with("python", "links", "--show-all").stdout)
+        self.fixture.check(xsh_prepared.host_text(self.invoke("links", "--show-all").stdout))
 
+    @unittest.skipIf(xsh_prepared.recording(), "the lease mode assertion is specific to XSH")
     def test_a_world_readable_writer_lease_is_narrowed_in_place(self):
         lease = self.root / "home/.local/state/sync/dl-owned.lock"
         lease.parent.mkdir(parents=True)
         lease.write_text("")
         lease.chmod(0o644)
         before = lease.stat()
-        self.sync_with("xsh", "links")
+        self.invoke("links")
         after = lease.stat()
         self.assertEqual((stat.S_IMODE(after.st_mode), after.st_ino), (0o600, before.st_ino))
 
-    def test_rollback_between_executors_converges_without_changes(self):
-        self.sync_with("xsh", "links")
+    def test_links_converge_before_and_after_source_removal(self):
+        self.invoke("links")
         produced = self.home_state()
-        rollback = json.loads(self.sync_with("python", "links", "--json").stdout)
-        self.assertEqual(rollback["tasks"][0]["state"], "current")
+        repeat = json.loads(self.invoke("links", "--json").stdout)
+        self.assertEqual(repeat["tasks"][0]["state"], "current")
         self.assertEqual(self.home_state(), produced)
+        self.fixture.check(produced)
         (self.root / "dotfiles/base/.bashrc").unlink()
-        self.sync_with("python", "links")
-        forward = json.loads(self.sync_with("xsh", "links", "--json").stdout)
-        self.assertEqual(forward["tasks"][0]["state"], "current")
-        self.assertNotIn(".bashrc", self.home_state()[0])
+        self.invoke("links")
+        repeat = json.loads(self.invoke("links", "--json").stdout)
+        self.assertEqual(repeat["tasks"][0]["state"], "current")
+        self.assertNotIn(".bashrc", self.home_state())
+        self.fixture.check(self.home_state())
 
-    def test_conflict_and_tolerance_match_python(self):
+    def test_conflict_and_tolerance(self):
         (self.root / "home/.bashrc").write_text("custom")
         for env in ({}, {"SYNC_TOLERATE": "links"}):
             self.env.update(env)
             self.xsh_env.update(env)
             status = 0 if env else 1
-            python = self.sync_with("python", "links", status=status)
-            xsh = self.sync_with("xsh", "links", status=status)
-            self.assertEqual(xsh.stdout, python.stdout)
+            self.fixture.check(xsh_prepared.host_text(self.invoke("links", status=status).stdout))
         self.assertEqual((self.root / "home/.bashrc").read_text(), "custom")
 
-    def test_links_create_parent_directories_with_python_modes(self):
-        modes = []
-        for executor in ("python", "xsh"):
-            self.reset_home()
-            self.sync_with(executor, "links")
-            home = self.root / "home"
-            modes.append({str(path.relative_to(home)): path.stat().st_mode & 0o7777
-                          for path in sorted(home.rglob("*")) if path.is_dir() and not path.is_symlink()})
-        self.assertEqual(modes[1], modes[0])
-        self.assertTrue(modes[0])
-        self.assertFalse({name: mode for name, mode in modes[1].items() if mode & 0o022})
+    def test_links_create_parent_directories_with_private_write_access(self):
+        self.invoke("links")
+        directories = {path: mode for path, mode in self.home_state().items() if mode.startswith("dir ")}
+        self.fixture.check(directories)
+        self.assertTrue(directories)
+        self.assertFalse({name: mode for name, mode in directories.items() if int(mode.split()[1], 8) & 0o022})
 
-    def test_layers_matches_python(self):
-        self.sync_with("xsh", "layers")
+    def test_layers_reject_duplicate_owners(self):
+        self.invoke("layers")
         (self.root / "dotfiles/linux/.bashrc").write_text("duplicate")
         subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
-        python = self.sync_with("python", "layers", status=1)
-        xsh = self.sync_with("xsh", "layers", status=1)
-        self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
-        self.assertEqual(xsh.stderr.splitlines()[-1], "sync: duplicate link owner: .bashrc")
+        detail = self.invoke("layers", status=1).stderr.splitlines()[-1]
+        self.fixture.check(detail)
+        self.assertEqual(detail, "sync: duplicate link owner: .bashrc")
 
-    def test_all_refusal_matches_python(self):
-        refusal = self.sync_with("xsh", "links", "--all", status=1)
-        self.assertEqual(refusal.stderr.splitlines()[-1], self.sync_with("python", "links", "--all", status=1).stderr.splitlines()[-1])
+    def test_links_refuse_all(self):
+        refusal = self.invoke("links", "--all", status=1)
+        self.fixture.check(refusal.stderr.splitlines()[-1])
         self.assertIn("links --all: --all selects all machines", refusal.stderr)
 
+    @unittest.skipIf(xsh_prepared.recording(), "negative control requires a recorded fixture")
+    def test_a_corrupted_fixture_fails_the_replay(self):
+        source = self.fixture.path.with_name("XshLinksIntegrationTests.test_links_refuse_all.json")
+        recorded, = json.loads(source.read_text())
+        directory = self.root / "corrupted"
+        directory.mkdir()
+        (directory / self.fixture.path.name).write_text(json.dumps([recorded + " changed"]))
+        self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+        with self.assertRaisesRegex(self.failureException, "observation 1"):
+            self.test_links_refuse_all()
 
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
@@ -656,36 +647,31 @@ class XshToolsFixture(SyncFixture):
         self.assertNotIn("python-attempted", result.stderr)
         return result
 
-    def home_state(self):
-        home = self.root / "home"
-        links = {str(path.relative_to(home)): os.readlink(path) for path in sorted(home.rglob("*")) if path.is_symlink()}
-        states = {path.name: path.read_text() for path in sorted((home / ".local/state/dl").iterdir())}
-        owned = home / ".local/state/sync/dl-owned"
-        manifest = Path(str(owned) + ".verified.json")
-        lease = Path(str(owned) + ".lock").stat().st_mode & 0o777
-        return links, states, sorted(owned.read_text().splitlines()), json.loads(manifest.read_text()), lease
-
     def report(self, executor: str, *args: str, status: int = 0):
         return json.loads(self.sync_with(executor, "tools", *args, "--json", status=status).stdout.splitlines()[-1])["tasks"]
 
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshToolsIntegrationTests(XshToolsFixture):
-    """`sync tools` for locked layouts through the public launcher, offline, compared with the Python executor."""
+    """`sync tools` for locked layouts through the public launcher, checked against recorded observations."""
 
-    def test_locked_layouts_match_python(self):
+    def setUp(self):
+        super().setUp()
+        if type(self) is XshToolsIntegrationTests:
+            self.fixture = xsh_prepared.Fixture(self, self.root)
+
+    def snapshot(self) -> dict[str, str]:
+        return xsh_prepared.tree(self.root / "home", self.root, (".local/share/buildlib/cache",),
+                                 read_file=xsh_prepared.sorted_ownership)
+
+    def test_locked_layouts(self):
         tools = ["python3", "git", "gluon", "fd"]
-        python = self.report("python", *tools)
-        python_state = self.home_state()
-        self.reset_home()
-        xsh = self.report("xsh", *tools)
-        self.assertEqual(xsh, python)
-        self.assertEqual([task["state"] for task in xsh], ["applied"] * 4)
-        self.assertEqual(self.home_state(), python_state)
-        self.assertEqual(self.report("xsh", *tools), python)
-        self.assertEqual(self.home_state(), python_state)
-        self.assertEqual(self.report("python", *tools), python)
-        self.assertEqual(self.home_state(), python_state)
+        tasks = self.report(self.fixture.executor, *tools)
+        state = self.snapshot()
+        self.fixture.check((tasks, state))
+        self.assertEqual([task["state"] for task in tasks], ["applied"] * 4)
+        self.assertEqual(self.report(self.fixture.executor, *tools), tasks)
+        self.assertEqual(self.snapshot(), state)
 
     def test_a_killed_run_leaves_no_claims_lease_behind(self):
         """A claims lease left by a killed run is removed by the next writer, since no live run can own it."""
@@ -695,10 +681,10 @@ class XshToolsIntegrationTests(XshToolsFixture):
         stale.write_text("")
         unrelated = state / "dl-owned.notes"
         unrelated.write_text("kept")
-        self.report("xsh", "fd")
+        self.report(self.fixture.executor, "fd")
         self.assertEqual(sorted(path.name for path in state.iterdir()), ["dl-owned", "dl-owned.lock", "dl-owned.notes", "dl-owned.verified.json"])
 
-    def test_retired_git_layout_and_legacy_releases_match_python(self):
+    def test_retired_git_layout_and_legacy_releases(self):
         def legacy():
             home = self.root / "home"
             (home / ".local/share/git/releases/old").mkdir(parents=True)
@@ -711,18 +697,14 @@ class XshToolsIntegrationTests(XshToolsFixture):
             owned.parent.mkdir(parents=True)
             owned.write_text(f"D\t{home}/.local/share/git/releases\nF\t{home}/.bashrc\n")
         legacy()
-        python = self.report("python", "git")
-        python_state = self.home_state()
-        self.reset_home()
-        legacy()
-        self.assertEqual(self.report("xsh", "git"), python)
-        self.assertEqual(self.home_state(), python_state)
+        self.fixture.check((self.report(self.fixture.executor, "git"), self.snapshot()))
         home = self.root / "home"
         self.assertFalse((home / ".local/share/git/releases").exists())
         self.assertFalse((home / ".local/bin/git-sh-setup").is_symlink())
         self.assertFalse((home / ".local/share/git-core").exists())
-        self.assertIn(f"F\t{home}/.bashrc", python_state[2])
-        self.assertNotIn(f"D\t{home}/.local/share/git/releases", python_state[2])
+        owned = (home / ".local/state/sync/dl-owned").read_text().splitlines()
+        self.assertIn(f"F\t{home}/.bashrc", owned)
+        self.assertNotIn(f"D\t{home}/.local/share/git/releases", owned)
 
     def pin_usr_hook(self, seed: bytes = b"usr-hook"):
         digest = hashlib.sha256(seed).hexdigest()
@@ -738,49 +720,45 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(pin)
         return payload
 
-    def test_usr_hook_install_and_retirement_match_python(self):
-        outcomes = []
-        for executor in ("python", "xsh"):
-            self.reset_home()
-            tampered = self.pin_usr_hook(b"one")
-            installed = self.report(executor, "usr-hook")
-            installed_state = self.home_state()
-            (self.root / "home/.local/state/dl/usr-hook").unlink()
-            repeat = self.report(executor, "usr-hook")
-            restored = self.home_state()
-            claimed = self.pin_usr_hook(b"two")
-            self.report(executor, "usr-hook")
-            active = self.pin_usr_hook(b"three")
-            self.report(executor, "usr-hook")
-            stray = self.pin_usr_hook(b"stray")
-            (tampered / "THIRD-PARTY-NOTICES.txt").write_text("changed\n")
-            self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(self.root / "absent.pin.json")
-            retired = self.report(executor, "usr-hook")
-            kept = [path.exists() for path in (tampered, claimed, active, stray)]
-            outcomes.append((installed, installed_state, repeat, restored, retired, self.home_state(), kept))
-        self.assertEqual(outcomes[1], outcomes[0])
-        installed, state, repeat, restored, retired, after, kept = outcomes[0]
+    def test_usr_hook_install_and_retirement(self):
+        executor = self.fixture.executor
+        tampered = self.pin_usr_hook(b"one")
+        installed = self.report(executor, "usr-hook")
+        state = self.snapshot()
+        (self.root / "home/.local/state/dl/usr-hook").unlink()
+        repeat = self.report(executor, "usr-hook")
+        restored = self.snapshot()
+        claimed = self.pin_usr_hook(b"two")
+        self.report(executor, "usr-hook")
+        active = self.pin_usr_hook(b"three")
+        self.report(executor, "usr-hook")
+        stray = self.pin_usr_hook(b"stray")
+        (tampered / "THIRD-PARTY-NOTICES.txt").write_text("changed\n")
+        self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(self.root / "absent.pin.json")
+        retired = self.report(executor, "usr-hook")
+        kept = [path.exists() for path in (tampered, claimed, active, stray)]
+        after = self.snapshot()
+        self.fixture.check((installed, state, repeat, restored, retired, after, kept))
         self.assertEqual([task["state"] for task in installed + repeat + retired], ["applied"] * 3)
         self.assertRegex(repeat[0]["detail"], r"^usr-hook [0-9a-f]{12} is current$")
         self.assertEqual(restored, state)
-        self.assertTrue(state[0][".local/bin/usr-hook"].endswith("/usr-hook"))
-        self.assertNotIn(".local/bin/usr-hook", after[0])
-        self.assertNotIn("usr-hook", after[1])
+        self.assertTrue(state[".local/bin/usr-hook"].endswith("/usr-hook"))
+        self.assertNotIn(".local/bin/usr-hook", after)
+        self.assertNotIn(".local/state/dl/usr-hook", after)
         self.assertEqual(kept, [True, False, False, True])
 
-    def test_usr_hook_retirement_keeps_an_unexpected_payload_like_python(self):
-        outcomes = []
-        for executor in ("python", "xsh"):
-            self.reset_home()
-            payload = self.pin_usr_hook()
-            (payload / "extra").write_text("unexpected\n")
-            state = self.root / "home/.local/state/dl/usr-hook"
-            state.parent.mkdir(parents=True)
-            state.write_text(payload.name + "\n")
-            self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(self.root / "absent.pin.json")
-            outcomes.append((self.report(executor, "usr-hook"), state.exists(), sorted(path.name for path in payload.iterdir())))
-        self.assertEqual(outcomes[1], outcomes[0])
-        self.assertEqual(outcomes[0][1:], (False, ["THIRD-PARTY-NOTICES.txt", "extra", "usr-hook"]))
+    def test_usr_hook_retirement_keeps_an_unexpected_payload(self):
+        payload = self.pin_usr_hook()
+        (payload / "extra").write_text("unexpected\n")
+        state = self.root / "home/.local/state/dl/usr-hook"
+        state.parent.mkdir(parents=True)
+        state.write_text(payload.name + "\n")
+        self.env["USR_HOOK_PIN"] = self.xsh_env["USR_HOOK_PIN"] = str(self.root / "absent.pin.json")
+        tasks = self.report(self.fixture.executor, "usr-hook")
+        kept = sorted(path.name for path in payload.iterdir())
+        self.fixture.check((tasks, state.exists(), kept))
+        self.assertFalse(state.exists())
+        self.assertEqual(kept, ["THIRD-PARTY-NOTICES.txt", "extra", "usr-hook"])
 
     def serve(self, urls: dict[str, Path | int]):
         """Answer the listed URLs from files or with an HTTP status; both executors refuse every other URL."""
@@ -806,7 +784,7 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.serve({f"https://github.com/joshuarli/usr/releases/download/{tag}/{archive.name}": archive})
         return archive
 
-    def test_usr_hook_download_and_staging_match_python(self):
+    def test_usr_hook_download_and_staging(self):
         program = b"#!/bin/sh\nprintf 'usr-hook 0.2.0\\n'\n"
         stem = f"usr-hook-{self.triple}"
         cases = (({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 0, "is current"),
@@ -816,31 +794,40 @@ class XshToolsIntegrationTests(XshToolsFixture):
                  ({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 1, "bytes, pinned"),
                  ({stem: program, "THIRD-PARTY-NOTICES.txt": b"notices\n"}, 1, "served more than the pinned"))
         for members, status, detail in cases:
-            outcomes = []
-            for executor in ("python", "xsh"):
-                self.reset_home()
-                archive = self.usr_hook_release(members)
-                if detail == "served sha256":
-                    archive.write_bytes(archive.read_bytes()[:-1] + b"\0")
-                if detail == "bytes, pinned":
-                    archive.write_bytes(archive.read_bytes()[:-1])
-                if detail == "served more than the pinned":
-                    archive.write_bytes(archive.read_bytes() + b"\0")
-                if status == 0:
-                    broken = self.root / "home/.local/share/buildlib/cache/usr-hook" / hashlib.sha256(archive.read_bytes()).hexdigest()
-                    broken.mkdir(parents=True)
-                    (broken / "usr-hook").write_text("#!/bin/sh\nexit 3\n")
-                    (broken / "usr-hook").chmod(0o755)
-                    (broken / "stale").write_text("stale\n")
-                result = self.sync_with(executor, "tools", "usr-hook", "--json", status=status)
-                cache = self.root / "home/.local/share/buildlib/cache/usr-hook"
-                tree = sorted((str(path.relative_to(cache)), path.stat().st_mode & 0o777) for path in cache.rglob("*"))
-                report = re.sub(r"/usr-hook/\.[^/]+/", "/usr-hook/<stage>/", result.stdout.splitlines()[-1])
-                outcomes.append((json.loads(report)["tasks"], result.stdout.splitlines()[:-1], tree))
-            self.assertEqual(outcomes[1], outcomes[0], detail)
-            self.assertIn(detail, outcomes[0][0][0]["detail"])
+            self.reset_home()
+            archive = self.usr_hook_release(members)
+            pinned = archive.read_bytes()
+            checksum = hashlib.sha256(pinned).hexdigest()
+            if detail == "served sha256":
+                archive.write_bytes(pinned[:-1] + b"\0")
+            if detail == "bytes, pinned":
+                archive.write_bytes(pinned[:-1])
+            if detail == "served more than the pinned":
+                archive.write_bytes(pinned + b"\0")
+            if status == 0:
+                broken = self.root / "home/.local/share/buildlib/cache/usr-hook" / checksum
+                broken.mkdir(parents=True)
+                (broken / "usr-hook").write_text("#!/bin/sh\nexit 3\n")
+                (broken / "usr-hook").chmod(0o755)
+                (broken / "stale").write_text("stale\n")
+            result = self.sync_with(self.fixture.executor, "tools", "usr-hook", "--json", status=status)
+            cache = self.root / "home/.local/share/buildlib/cache/usr-hook"
+            tree = xsh_prepared.tree(cache, self.root)
+            report = re.sub(r"/usr-hook/\.[^/]+/", "/usr-hook/<stage>/", result.stdout.splitlines()[-1])
+            tasks = json.loads(report)["tasks"]
+            self.assertIn(detail, tasks[0]["detail"])
+            served = archive.read_bytes()
+            tasks[0]["detail"] = (
+                tasks[0]["detail"].replace(self.triple, "<target>").replace(checksum, "<pinned-sha256>")
+                .replace(checksum[:12], "<pinned-short-sha256>")
+                .replace(hashlib.sha256(served).hexdigest(), "<served-sha256>")
+                .replace(f"served {len(served)} bytes", "served <served-size> bytes")
+                .replace(f"pinned {len(pinned)}", "pinned <pinned-size>")
+            )
+            progress = [line.replace(self.triple, "<target>") for line in result.stdout.splitlines()[:-1]]
+            self.fixture.check((tasks, progress, {path.replace(checksum, "<pinned-sha256>"): state for path, state in tree.items()}))
 
-    def test_usr_hook_refusals_match_python(self):
+    def test_usr_hook_refusals(self):
         def foreign():
             self.pin_usr_hook()
             launcher = self.root / "home/.local/bin/usr-hook"
@@ -853,16 +840,14 @@ class XshToolsIntegrationTests(XshToolsFixture):
             pin.write_text(json.dumps(dict(json.loads(pin.read_text()), schema=2)))
 
         for prepare, detail in ((foreign, "is not a sync-managed symlink"), (invalid, "unsupported schema")):
-            reports = []
-            for executor in ("python", "xsh"):
-                self.reset_home()
-                prepare()
-                reports.append(self.report(executor, "usr-hook", status=1))
-            self.assertEqual(reports[1], reports[0])
-            self.assertEqual(reports[0][0]["state"], "failed")
-            self.assertIn(detail, reports[0][0]["detail"])
+            self.reset_home()
+            prepare()
+            tasks = self.report(self.fixture.executor, "usr-hook", status=1)
+            self.fixture.check(tasks)
+            self.assertEqual(tasks[0]["state"], "failed")
+            self.assertIn(detail, tasks[0]["detail"])
 
-    def test_missing_asset_failure_and_tolerance_match_python(self):
+    def test_missing_asset_failure_and_tolerance(self):
         document = json.loads(self.lock.read_text())
         del document["tools"]["fd"]["assets"][self.triple]
         other = "x86_64-unknown-linux-musl" if "darwin" in self.triple else "aarch64-apple-darwin"
@@ -870,28 +855,30 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.lock.write_text(json.dumps(document))
         for tolerate, status, state in (("", 1, "failed"), ("tool:fd", 0, "tolerated")):
             self.env["SYNC_TOLERATE"] = self.xsh_env["SYNC_TOLERATE"] = tolerate
-            python = self.report("python", "fd", "gluon", status=status)
             self.reset_home()
-            self.assertEqual(self.report("xsh", "fd", "gluon", status=status), python)
-            self.reset_home()
-            self.assertEqual([task["state"] for task in python], [state, "applied"])
-            self.assertIn("tools.lock.json has no fd asset", python[0]["detail"])
+            tasks = self.report(self.fixture.executor, "fd", "gluon", status=status)
+            tasks[0]["detail"] = tasks[0]["detail"].replace(other, "<other-target>").replace(self.triple, "<target>")
+            self.fixture.check(tasks)
+            self.assertEqual([task["state"] for task in tasks], [state, "applied"])
+            self.assertIn("tools.lock.json has no fd asset", tasks[0]["detail"])
 
     def test_disabled_and_unported_tools_fail_without_python(self):
         switches = json.loads((self.root / "harnesses.json").read_text())
         (self.root / "harnesses.json").write_text(json.dumps(dict(switches, codex=False)))
-        python = self.sync_with("python", "tools", "codex", status=1)
-        xsh = self.sync_with("xsh", "tools", "codex", status=1)
-        self.assertEqual(xsh.stderr.splitlines()[-1], python.stderr.splitlines()[-1])
-        self.assertEqual(xsh.stderr.splitlines()[-1], "sync: disabled in harnesses.json: codex")
-        self.assertIn("does not support tool:unported-example", self.sync_with("xsh", "tools", "unported-example", status=2).stderr)
+        result = self.sync_with(self.fixture.executor, "tools", "codex", status=1)
+        detail = result.stderr.splitlines()[-1]
+        self.fixture.check(detail)
+        self.assertEqual(detail, "sync: disabled in harnesses.json: codex")
+        if self.fixture.executor == "xsh":
+            refusal = self.sync_with(self.fixture.executor, "tools", "unported-example", status=2)
+            self.assertIn("does not support tool:unported-example", refusal.stderr)
         self.assertFalse((self.root / "home/.local/bin").exists())
 
     @unittest.skipUnless(sys.platform == "darwin", "mactop installs its app only on macOS")
     def test_bare_tools_attempts_the_macos_app_tools(self):
         (self.root / "host/alpine").mkdir(parents=True)
         (self.root / "host/alpine/tools-server.txt").write_text("fd\nmactop\n")
-        self.assertEqual(sorted(task["name"] for task in self.report("xsh", status=1)), ["tool:fd", "tool:mactop"])
+        self.assertEqual(sorted(task["name"] for task in self.report(self.fixture.executor, status=1)), ["tool:fd", "tool:mactop"])
         self.assertFalse((self.root / "home/Applications").exists())
 
 
@@ -914,103 +901,104 @@ class XshHomeFixture(XshToolsFixture):
         switches.update({name.replace("_", "-"): value for name, value in changes.items()})
         path.write_text(json.dumps(switches))
 
-    def home_files(self) -> dict[str, str]:
-        home = self.root / "home"
-        found = {}
-        for path in sorted(home.rglob("*")):
-            relative = str(path.relative_to(home))
-            if relative.startswith((".local/share/buildlib/cache", "Library/")):
-                continue
-            if path.is_symlink():
-                found[relative] = "-> " + os.readlink(path)
-            elif path.is_file():
-                found[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
-        return found
-
-    def both(self, *args: str, status: int = 0):
-        python = self.sync_with("python", *args, status=status)
-        python_home = self.home_files()
-        self.reset_home()
-        xsh = self.sync_with("xsh", *args, status=status)
-        self.assertEqual(self.home_files(), python_home)
-        return python, xsh
-
-    def same_report(self, xsh: subprocess.CompletedProcess[str], python: subprocess.CompletedProcess[str]) -> None:
-        self.assertEqual(xsh.stdout.splitlines()[:-1], python.stdout.splitlines()[:-1])
-        self.assertEqual(json.loads(xsh.stdout.splitlines()[-1]), json.loads(python.stdout.splitlines()[-1]))
-
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
 class XshHomeIntegrationTests(XshHomeFixture):
-    """`sync plan`, `doctor`, `apply` and `bridge` through the public launcher, compared with the Python executor."""
+    """`sync plan`, `doctor`, `apply` and `bridge` through the public launcher, checked against recorded observations."""
 
-    def test_plan_report_matches_python(self):
-        python, xsh = self.both("plan", "--json")
-        self.same_report(xsh, python)
-        python, xsh = self.both("plan", "--show-all")
-        self.assertEqual(xsh.stdout, python.stdout)
-        report = json.loads(self.sync_with("xsh", "plan", "--json").stdout.splitlines()[-1])
-        self.assertIn("links", [task["name"] for task in report["tasks"]])
+    PLAN_TARGET = "aarch64-apple-darwin"
+
+    def setUp(self):
+        super().setUp()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
+        self._script("bin/uname", '#!/bin/sh\ncase "$1" in -m) echo arm64 ;; *) echo Darwin ;; esac\n')
+        if self.triple != self.PLAN_TARGET:
+            lock = json.loads(self.lock.read_text())
+            for tool in lock["tools"].values():
+                asset = tool["assets"][self.triple]
+                tool["assets"][self.PLAN_TARGET] = {**asset, "name": asset["name"].replace(self.triple, self.PLAN_TARGET)}
+            self.lock.write_text(json.dumps(lock))
+
+    def observe(self, *args: str, status: int = 0, with_home: bool = True,
+                with_stderr: bool = False) -> list[dict[str, str]]:
+        from typing import cast
+
+        result = self.sync_with(self.fixture.executor, *args, status=status)
+        output = xsh_prepared.host_text(result.stdout)
+        if (self.root / "bin/uname").exists():
+            output = output.replace(self.triple, self.PLAN_TARGET)
+        tasks: list[dict[str, str]] = []
+        if "--json" in args:
+            lines = output.splitlines()
+            report = json.loads(lines[-1])
+            stdout = (lines[:-1], report)
+            tasks = cast(list[dict[str, str]], report["tasks"])
+        else:
+            stdout = output
+        observation: dict[str, object] = {"stdout": stdout}
+        if with_home:
+            observation["home"] = xsh_prepared.tree(self.root / "home", self.root, (".local/share/buildlib/cache", "Library"))
+        if with_stderr:
+            observation["stderr"] = result.stderr.splitlines()[-1:]
+        self.fixture.check(observation)
+        return tasks
+
+    def test_plan_report(self):
+        tasks = self.observe("plan", "--json")
+        self.assertIn("links", [task["name"] for task in tasks])
+        self.observe("plan", "--show-all")
 
     def test_plan_checks_a_current_reconciled_task(self):
-        reports = []
-        for executor in ("python", "xsh"):
-            self.reset_home()
-            self.sync_with("python", "tools", "fd")
-            reports.append(self.sync_with(executor, "plan", "--json"))
-        self.same_report(reports[1], reports[0])
-        states = {task["name"]: task["state"] for task in json.loads(reports[1].stdout.splitlines()[-1])["tasks"]}
+        self.sync_with(self.fixture.executor, "tools", "fd")
+        tasks = self.observe("plan", "--json", with_home=False)
+        states = {task["name"]: task["state"] for task in tasks}
         self.assertEqual(states["tool:fd"], "check")
 
     def test_doctor_fails_on_unapplied_tasks_after_a_passing_legacy_doctor(self):
         self._script("dotfiles/doctor", "#!/bin/sh\nexit 0\n")
-        python, xsh = self.both("doctor", "--json", status=1)
-        self.same_report(xsh, python)
+        self.observe("doctor", "--json", status=1)
 
     def test_plan_inspects_an_existing_zig_state(self):
         (self.root / "home/.local/state/dl/zig").mkdir(parents=True)
-        python = self.sync_with("python", "plan", "--json")
-        xsh = self.sync_with("xsh", "plan", "--json")
-        self.same_report(xsh, python)
-        self.assertIn("tool:zig", xsh.stdout)
+        tasks = self.observe("plan", "--json", with_home=False)
+        self.assertIn("tool:zig", [task["name"] for task in tasks])
 
-    @unittest.skipUnless(sys.platform == "linux", "only a Linux host declares host:alpine")
-    def test_alpine_host_setup_from_the_host_root_matches_python(self):
-        def alpine(result: subprocess.CompletedProcess[str]):
-            report = json.loads(result.stdout.splitlines()[-1])
-            return {task["name"]: (task["state"], task["detail"]) for task in report["tasks"]}.get("host:alpine")
+    def test_alpine_host_setup_from_the_host_root(self):
+        if sys.platform != "linux" or (self.fixture.executor == "xsh" and self.fixture.recorded is None):
+            self.skipTest("requires a Linux recording of host:alpine")
+        (self.root / "bin/uname").unlink()
 
-        python, xsh = self.both("plan", "--json")
-        self.assertIsNone(alpine(xsh))
-        self.assertIsNone(alpine(python))
+        def alpine(tasks: list[dict[str, str]]) -> tuple[str, str] | None:
+            return {task["name"]: (task["state"], task["detail"]) for task in tasks}.get("host:alpine")
+
+        self.assertIsNone(alpine(self.observe("plan", "--json")))
         (self.host_root / "etc/unbound").mkdir(parents=True)
         (self.host_root / "etc/os-release").write_text("ID=alpine\n")
         config = self.host_root / "etc/unbound/unbound.conf"
         config.write_text("server:\n")
         self._script("bin/unbound-checkconf", f'#!/bin/sh\n[ "$1" = "{config}" ]\n')
-        python, xsh = self.both("plan", "--json")
-        self.same_report(xsh, python)
-        self.assertEqual(alpine(xsh), ("check", "Unbound config valid"))
+        self.assertEqual(alpine(self.observe("plan", "--json")), ("check", "Unbound config valid"))
 
-    def test_bridge_matches_python(self):
+    def test_bridge_report(self):
         self.switch(pi=False, claude=False)
-        python, xsh = self.both("bridge", "--json")
-        self.same_report(xsh, python)
-        python, xsh = self.both("bridge", "--show-all")
-        self.assertEqual(xsh.stdout, python.stdout)
+        self.observe("bridge", "--json")
+        self.observe("bridge", "--show-all")
 
-    def test_bridge_applies_mail_registration_like_python(self):
+    def test_bridge_applies_mail_registration(self):
         self.switch(pi=False, codex=False, command_code=False, claude=True)
-        python, xsh = self.both("bridge", "--json")
-        self.same_report(xsh, python)
-        self.assertEqual([task["state"] for task in json.loads(xsh.stdout.splitlines()[-1])["tasks"]], ["current", "current", "applied"])
+        tasks = self.observe("bridge", "--json")
+        self.assertEqual([task["state"] for task in tasks], ["current", "current", "applied"])
         self.assertTrue((self.root / "home/.claude.json").is_file())
 
-    def test_doctor_matches_python(self):
+    def test_doctor_report(self):
         self._script("dotfiles/doctor", (SOURCE.parents[1] / "dotfiles/doctor").read_text())
-        python, xsh = self.both("doctor", "--json", status=1)
-        self.same_report(xsh, python)
-        self.assertEqual(xsh.stderr.splitlines()[-1:], python.stderr.splitlines()[-1:])
+        self._script("bin/readlink", '#!/bin/sh\n'
+                     'if [ "$#" -eq 1 ] && [ "$1" = /private/var/select/sh ]; then\n'
+                     '    printf "%s\\n" /bin/bash\n'
+                     'else\n'
+                     '    PATH=/usr/bin:/bin:/usr/sbin:/sbin exec readlink "$@"\n'
+                     'fi\n')
+        self.observe("doctor", "--json", status=1, with_stderr=True)
 
     def desktop(self) -> None:
         self.env["DL_PROFILE"] = self.xsh_env["DL_PROFILE"] = "desktop"
@@ -1019,28 +1007,26 @@ class XshHomeIntegrationTests(XshHomeFixture):
         settings.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SOURCE.parents[1] / "dotfiles/base/.pi/agent/settings.json", settings)
 
-    def test_desktop_plan_with_every_switch_on_matches_python(self):
+    def test_desktop_plan_with_every_switch_on(self):
         self.desktop()
-        python, xsh = self.both("plan", "--json")
-        self.same_report(xsh, python)
-        states = {task["name"]: task["detail"] for task in json.loads(xsh.stdout.splitlines()[-1])["tasks"]}
+        tasks = self.observe("plan", "--json")
+        states = {task["name"]: task["detail"] for task in tasks}
         self.assertEqual(states["claude-mcp"], "sync: Claude worker bridge: Pi SDK worker dependency is not installed")
         self.assertEqual(states["pi-mcp"], "sync: Pi worker bridge: Pi SDK worker dependency is not installed")
-        python, xsh = self.both("plan", "--show-all")
-        self.assertEqual(xsh.stdout, python.stdout)
+        self.observe("plan", "--show-all")
 
-    def test_desktop_plan_reports_a_disabled_bridge_like_python(self):
+    def test_desktop_plan_reports_a_disabled_bridge(self):
         self.desktop()
         self.switch(pi_subagent_bridge=False)
-        python, xsh = self.both("plan", "--json")
-        self.same_report(xsh, python)
-        details = {task["name"]: task["detail"] for task in json.loads(xsh.stdout.splitlines()[-1])["tasks"]}
+        tasks = self.observe("plan", "--json")
+        details = {task["name"]: task["detail"] for task in tasks}
         self.assertEqual((details["claude-mcp"], details["pi-mcp"]), ("bridge absent (disabled)", "bridge absent (disabled)"))
 
+    @unittest.skipIf(xsh_prepared.recording(), "the XSH desktop inventory assertion does not use a fixture")
     @unittest.skipUnless(sys.platform == "darwin", "the desktop profile installs the macOS app tools on macOS")
     def test_desktop_apply_attempts_every_default_tool_on_macos(self):
         self.desktop()
-        result = self.sync_with("xsh", "apply", status=1)
+        result = self.sync_with(self.fixture.executor, "apply", status=1)
         self.assertNotIn("does not support", result.stderr)
         tasks = {line.split()[1]: line.split(None, 2)[2] for line in result.stdout.splitlines() if line.startswith(("  failed ", "  applied ", "  blocked "))}
         for tool in ("mactop", "view", "ghostty-custom"):

@@ -1,0 +1,17 @@
+[
+ [
+  [
+   {
+    "detail": "no usr-hook release is pinned; hooks run the Python reference",
+    "name": "tool:usr-hook",
+    "state": "applied"
+   }
+  ],
+  false,
+  [
+   "THIRD-PARTY-NOTICES.txt",
+   "extra",
+   "usr-hook"
+  ]
+ ]
+]
