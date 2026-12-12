@@ -192,13 +192,13 @@ Examples: `sh sync tools cmd` resolves Node.js first; `sh sync tools python3` in
 
 The macOS fresh-home CI job resolves the public pnpm release in a dedicated GitHub Actions step. `USR_PNPM_RELEASE_METADATA` supplies the release tag and asset digests to sync so it can verify the standalone archive without an unauthenticated API lookup. The GitHub token lives in the metadata step.
 
-### Experimental XSH executor
+### XSH executor
 
-`SYNC_EXECUTOR=xsh sh sync COMMAND` runs sync through a second executor written in XSH, with no Python on its operational path. The Python executor stays the default and the rollback. The XSH executor never falls back to Python: a command or tool it cannot run fails with exit 2 before anything changes. Both executors read and write the same files in the same formats, so either one can repeat, recover or roll back the other's work.
+`sh sync COMMAND` runs sync through an executor written in XSH, with no Python on its operational path. XSH is the default and only executor by owner decision (2026-12-12). `SYNC_EXECUTOR` is retired: a nonempty value exits 2. The flip accepts the open qualification gaps (USR-183, the Linux arm64 public fetch) and the cost gaps recorded in the [roadmap](roadmap.md#campaign-xsh-sync-executor). The Python executor files stay only as test oracles until they are deleted, and there is no runtime selector for them: reverting the flip commit is the only rollback until that deletion lands. The XSH executor never falls back to Python: a command or tool it cannot run fails with exit 2 before anything changes. Both executors read and write the same files in the same formats, so a reverted Python run reads an XSH home, and XSH keeps reading the state Python wrote.
 
 #### Commands and tasks
 
-`tools/sync/sync.xsh` dispatches these commands: `list`, `launchers`, `links`, `layers`, `tools`, `plan`, `doctor`, `apply`, `bridge`, `uninstall`, `hosts`, and `plan`, `doctor` or `apply` with `--all`. It refuses `check`, `check docs` and `check-parallel` with exit 2. Those are developer test runners and stay Python.
+`tools/sync/sync.xsh` dispatches these commands: `list`, `launchers`, `links`, `layers`, `tools`, `plan`, `doctor`, `apply`, `bridge`, `uninstall`, `hosts`, and `plan`, `doctor` or `apply` with `--all`. The launcher sends the developer test runners elsewhere before XSH starts: `check` and `check docs` run `tools/sync/checks.py` on the buildlib Python (`bootstrap/buildlib-run`), and `check-parallel` runs `uvx` with pytest. `sync.xsh` itself refuses all three with exit 2.
 
 - **`links` and `layers`** (`sync_links.xsh`) keep Python's discovery, plan, report, ownership record and pending-link journal. Apply works through a descriptor rooted at the physical home: each mutation uses the resolved, symlink-free parent, and a component swapped for a symlink after planning makes the operation fail. A new link is staged and moved into place with a no-replace rename, so an existing entry is never overwritten. Python publishes with a hard link instead, and recovery accepts both.
 - **`tools`** (`sync_tools.xsh`) selects the same inventory and prerequisite closure as Python (`sync_inventory.xsh`) and reconciles it with buildlib's graph library under `SYNC_JOBS` and `SYNC_TOLERATE`. Every tool in each platform's default set is ported. A named tool outside the inventory exits 2 before anything changes. The installers, each compared with Python's in an offline differential:
@@ -224,9 +224,9 @@ These Python behaviours are not reproduced:
 - A corrupt Player tarball whose checksum still matches aborts the process in `archive.list` on XSH runtimes without the XSH-226 fix.
 - A Pi release that loses only its compression stream footer after a complete archive installs under Python and is refused under XSH. No test pins this case. A stream that ends inside the archive fails with Python's `EOFError` message in both executors.
 
-#### Selecting the pinned XSH executor
+#### The pinned XSH runtime
 
-`SYNC_EXECUTOR=xsh` runs the XSH executor from two checked-in locks, with no Python, buildlib checkout or path variable. `SYNC_EXECUTOR=python` runs the Python executor, and so does an unset or empty value unless a [local-runtime pair](#local-runtimes-and-the-verification-stamp) is set. Any other value exits 2, and so does a nonempty `SYNC_EXECUTOR`, `python` included, together with `SYNC_XSH_LOCK`, `SYNC_XSH_BUILDLIB`, `SYNC_FD_XSH` or `SYNC_FD_XSH_ENTRY`.
+Without a local-runtime pair, `sh sync` runs the XSH executor from two checked-in locks, with no Python, buildlib checkout or path variable. A nonempty `SYNC_EXECUTOR` exits 2 with "XSH is the only sync executor", whatever its value and whether or not a [local-runtime pair](#local-runtimes-and-the-verification-stamp) is set.
 
 - `bootstrap/xsh-runtime.lock` pins one raw `xsh` executable per target: `TARGET HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`.
 - `bootstrap/xsh-library.lock` pins buildlib's XSH modules: one `wheel HTTPS_URL BYTE_COUNT SHA256` row for the laputa-buildlib wheel, which ships them under `buildlib/xsh/`, and one `module NAME SHA256` row per module. It pins laputa-buildlib 0.13.0.
@@ -262,7 +262,7 @@ docker run --rm --platform linux/arm64 --cap-add SYS_PTRACE -v "$PWD:/src:ro" \
 
 #### Local runtimes and the verification stamp
 
-Two variable pairs run the XSH executor from a local runtime instead of the checked-in locks. Set exactly one pair; unset both to use Python.
+Two variable pairs run the XSH executor from a local runtime instead of the checked-in locks. Set exactly one pair; unset both to use the checked-in locks.
 
 - `SYNC_XSH_LOCK` names an absolute runtime lock in the format above and `SYNC_XSH_BUILDLIB` an absolute buildlib XSH module directory (`src/buildlib/xsh` in a buildlib checkout). `SYNC_XSH_ASSET` preseeds the raw executable.
 - `SYNC_FD_XSH` names an absolute `xsh` executable and `SYNC_FD_XSH_ENTRY` buildlib's `install.xsh` in that module directory.

@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNNER_CACHE = os.environ.get("BUILDLIB_CACHE") or str(
-    Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "laputa-buildlib")
+XSH_CACHE = os.environ.get("SYNC_XSH_CACHE") or str(
+    Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "usr-xsh")
 
 
 class LauncherTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class LauncherTests(unittest.TestCase):
                 self.assertIn(option, documented)
         self.assertEqual(list(home.iterdir()), [])
 
-    def test_executor_runs_on_the_pinned_buildlib_python(self):
+    def test_default_runs_xsh_and_spawns_no_python(self):
         home = self.tmp / "home"
         log = self.tmp / "host-python.log"
         decoy = f"#!/bin/sh\necho \"$0\" >> {log}\nexit 1\n"
@@ -63,15 +63,58 @@ class LauncherTests(unittest.TestCase):
             for name in ("python3", "python"):
                 (directory / name).write_text(decoy)
                 (directory / name).chmod(0o755)
-        env = {"HOME": str(home), "PATH": f"{path_dir}:/usr/bin:/bin", "TMPDIR": str(self.tmp),
-               "BUILDLIB_CACHE": RUNNER_CACHE}
+        env = {"HOME": str(home), "PATH": f"{path_dir}:/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": str(self.tmp),
+               "SYNC_XSH_CACHE": XSH_CACHE, "BUILDLIB_CACHE": str(self.tmp / "forbidden-python-cache")}
 
         result = subprocess.run(["sh", str(ROOT / "sync"), "list"], cwd=ROOT, env=env,
                                 capture_output=True, text=True)
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("fd", result.stdout.split())
-        self.assertFalse(log.exists(), "sync ran a host python3 instead of the pinned runner")
+        self.assertFalse(log.exists(), "sync ran a host python3")
+        self.assertFalse((self.tmp / "forbidden-python-cache").exists(), "sync bootstrapped the buildlib Python")
+
+    def test_a_nonempty_executor_selector_exits_2(self):
+        home = self.tmp / "home"
+        home.mkdir()
+        for selector in ("python", "xsh", "fast"):
+            with self.subTest(selector):
+                result = subprocess.run(["sh", str(ROOT / "sync"), "list"], cwd=ROOT, capture_output=True, text=True,
+                                        env={"HOME": str(home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "SYNC_EXECUTOR": selector})
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(result.stderr, "sync: SYNC_EXECUTOR is retired: XSH is the only sync executor\n")
+        self.assertEqual(list(home.iterdir()), [])
+
+    def test_a_relative_host_root_exits_2_before_any_executor_starts(self):
+        home = self.tmp / "home"
+        home.mkdir()
+        result = subprocess.run(["sh", str(ROOT / "sync"), "plan"], cwd=ROOT, capture_output=True, text=True,
+                                env={"HOME": str(home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "SYNC_HOST_ROOT": "host-root"})
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (2, "", "sync: set SYNC_HOST_ROOT to an absolute path\n"))
+        self.assertEqual(list(home.iterdir()), [])
+
+    def test_developer_runners_stay_on_the_buildlib_python(self):
+        checkout = self.tmp / "checkout"
+        (checkout / "bootstrap").mkdir(parents=True)
+        (self.tmp / "bin").mkdir()
+        shutil.copy2(ROOT / "sync", checkout / "sync")
+        log = self.tmp / "calls.log"
+        for path in (checkout / "bootstrap/buildlib-run", self.tmp / "bin/uvx"):
+            path.write_text(f'#!/bin/sh\nprintf "%s\\n" "{path.name} $*" >> {log}\nexit 0\n')
+            path.chmod(0o755)
+        env = {"HOME": str(self.tmp), "PATH": f"{self.tmp / 'bin'}:/usr/bin:/bin:/usr/sbin:/sbin"}
+        for args in (["check"], ["check", "docs", "--check"], ["check", "--plan", "--base", "HEAD"], ["check-parallel"]):
+            with self.subTest(args=args):
+                result = subprocess.run(["sh", str(checkout / "sync"), *args], cwd=ROOT, env=env, capture_output=True, text=True)
+                self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(log.read_text().splitlines(), [
+            f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py",
+            f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py docs --check",
+            f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py --plan --base HEAD",
+            "uvx --python 3.15 --with joshuarli-pytest-parallel==0.4.0 pytest tools dotfiles host/macos",
+        ])
 
 
 if __name__ == "__main__":

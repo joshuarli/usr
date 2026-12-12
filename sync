@@ -73,8 +73,9 @@ Environment:
                   files: /etc/os-release, /etc/alpine-release, the Unbound
                   configuration and validator, and /etc/home/install-mode.
   SYNC_JOBS       Maximum concurrent tasks; defaults to the CPU count.
-  SYNC_EXECUTOR   python (default) or xsh: the XSH runtime and buildlib modules
-                  pinned in bootstrap/xsh-runtime.lock and xsh-library.lock.
+  SYNC_EXECUTOR   Retired: a nonempty value exits 2. XSH is the only executor;
+                  it runs the runtime and buildlib modules pinned in
+                  bootstrap/xsh-runtime.lock and xsh-library.lock.
   NO_COLOR        Disable terminal color.
 
 Examples:
@@ -126,20 +127,29 @@ xsh_triple() {
   esac
 }
 
-if [ -n "${SYNC_EXECUTOR:-}" ] && [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ]; then
-  printf '%s\n' 'sync: SYNC_EXECUTOR cannot be combined with SYNC_XSH_LOCK, SYNC_XSH_BUILDLIB, SYNC_FD_XSH or SYNC_FD_XSH_ENTRY' >&2
+if [ -n "${SYNC_EXECUTOR:-}" ]; then
+  printf '%s\n' 'sync: SYNC_EXECUTOR is retired: XSH is the only sync executor' >&2
   exit 2
 fi
-case ${SYNC_EXECUTOR:-python} in
-  python) ;;
-  xsh)
-    xsh_triple
-    exec sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" \
-      "$root/tools/sync/sync.xsh" -- "$root" "$root/tools/sync/tools.lock.json" "$triple" "$@"
+
+runner=
+case ${1:-} in check|check-parallel) runner=$1 ;; esac
+for arg do
+  [ "$arg" != --all ] || runner=
+done
+case $runner in
+  check)
+    : "${HOME:?HOME is required}"
+    shift
+    exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/checks.py" "$@"
     ;;
-  *) printf 'sync: unknown SYNC_EXECUTOR %s: use xsh or python\n' "$SYNC_EXECUTOR" >&2; exit 2 ;;
+  check-parallel)
+    : "${HOME:?HOME is required}"
+    exec uvx --python 3.15 --with joshuarli-pytest-parallel==0.4.0 pytest tools dotfiles host/macos
+    ;;
 esac
 
+xsh_triple
 if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ]; then
   if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}" ]; then
     case "${SYNC_XSH_LOCK:-}:${SYNC_XSH_BUILDLIB:-}" in
@@ -162,7 +172,6 @@ if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_E
     fi
     XSH_MODULE_PATH=$(dirname -- "$SYNC_FD_XSH_ENTRY")
   fi
-  xsh_triple
   export XSH_MODULE_PATH
   set -- "$root/tools/sync/sync.xsh" -- "$root" "$root/tools/sync/tools.lock.json" "$triple" "$@"
   if [ -n "${SYNC_XSH_LOCK:-}" ]; then
@@ -171,6 +180,5 @@ if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_E
   exec "$SYNC_FD_XSH" "$@"
 fi
 
-: "${HOME:?HOME is required}"
-
-exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/main.py" "$@"
+exec sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" \
+  "$root/tools/sync/sync.xsh" -- "$root" "$root/tools/sync/tools.lock.json" "$triple" "$@"
