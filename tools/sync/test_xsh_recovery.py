@@ -1,8 +1,13 @@
-"""Kill the real sync process at fixed points and recover with each executor through the public launcher, offline."""
+"""Kill the real sync process at fixed points and recover with each executor through the public launcher, offline.
+
+A replay never runs Python: each home a Python run hands to XSH is restored from the fixture recorded from that run, and
+each home XSH hands to Python is checked against the recorded one (`XshRecoveryFixture.relay`).
+"""
 
 from __future__ import annotations
 
 import errno
+import functools
 import json
 import os
 import re
@@ -12,19 +17,20 @@ import subprocess
 import sys
 import time
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE))
-import ownership  # noqa: E402
 import test_xsh_tools_archive as archive  # noqa: E402
 from test_integration import XSH  # noqa: E402
 import xsh_prepared  # noqa: E402
 
 EXECUTORS = ("python", "xsh")
+TaskReport = dict[str, dict[str, str]]
+CLAIM_KINDS = ("F", "D", "E", "K", "S")
 DEADLINE = 600.0
 LAYERS = {"base/.bashrc": "bash", "base/.config/mpv/mpv.conf": "mpv", "base/agent/.sym-dir": "", "base/agent/keep": "keep",
           "base/.codex/AGENTS.md": "agents", "base/.profile": "profile"}
@@ -34,7 +40,7 @@ gates='{gates}'
 mkdir "$gates/$1.taken" 2>/dev/null || exit 0
 printf '%s\\n' "$$" > "$gates/$1.pid"
 mv "$gates/$1.pid" "$gates/$1.reached"
-exec cat "$gates/$1.fifo" > /dev/null
+exec dd if="$gates/$1.fifo" of=/dev/null bs=1 count=1 2>/dev/null
 """
 
 
@@ -59,6 +65,7 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
 
     def setUp(self):
         super().setUp()
+        self.fixture = xsh_prepared.Fixture(self, self.root)
         for relative in ("host/alpine/tools-server.txt", "host/macos/Brewfile"):
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(SOURCE.parents[1] / relative, self.root / relative)
@@ -150,17 +157,38 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         self.until((self.gates / f"{name}.reached").exists, running, f"gate {name}")
 
     def release_gate(self, name: str):
-        """Let the process blocked at gate `name` continue: it reads end of file from the FIFO and exits."""
+        """Let the process blocked at gate `name` continue: it reads one byte from the FIFO and exits.
+
+        The FIFO stays open for writing until the gate has exited: on macOS a gate reader whose writer opened and closed the
+        FIFO around the reader's own open was seen blocked in its read with neither data nor end of file.
+        """
+        reached = self.gates / f"{name}.reached"
+        gate = int(reached.read_text())
         deadline = time.monotonic() + DEADLINE
         while True:
             try:
-                os.close(os.open(self.gates / f"{name}.fifo", os.O_WRONLY | os.O_NONBLOCK))
-                (self.gates / f"{name}.reached").unlink()
-                return
+                writer = os.open(self.gates / f"{name}.fifo", os.O_WRONLY | os.O_NONBLOCK)
+                break
             except OSError as error:
                 if error.errno != errno.ENXIO or time.monotonic() > deadline:
                     raise
             time.sleep(0.02)
+        try:
+            os.write(writer, b"\n")
+            while self.alive(gate):
+                if time.monotonic() > deadline:
+                    self.fail(f"gate {name} did not pass")
+                time.sleep(0.02)
+        finally:
+            os.close(writer)
+        reached.unlink()
+
+    def alive(self, pid: int) -> bool:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
 
     def kill(self, running: Running):
         """SIGKILL the executor, then the gate it is blocked at and whatever else is left in its session."""
@@ -195,8 +223,11 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
     def inject(self, module: str, anchor: str, name: str, *, before: bool = False, when: str = "", within: str = ""):
         """Make the copied executor source pass gate `name` beside the line containing `anchor`; `when` guards it.
 
-        The anchor must be unique, or unique after the first line containing `within`, up to the next match.
+        The anchor must be unique, or unique after the first line containing `within`, up to the next match. A replay runs
+        no Python, so it leaves a Python source alone.
         """
+        if module.endswith(".py") and not xsh_prepared.recording():
+            return
         path = self.root / "tools/sync" / module
         text = self.originals.setdefault(path, path.read_text())
         lines = text.splitlines(keepends=True)
@@ -237,14 +268,16 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         return sorted(path.name for path in self.scratch.iterdir())
 
     def unverified(self) -> list[str]:
-        """What Python's uninstall would refuse: a recorded path that exists without a matching verified fingerprint."""
+        """What uninstall would refuse: a recorded path that exists without a verified fingerprint matching the test's reference."""
         found = []
         for owned in sorted((self.root / "home").rglob("dl-owned")):
-            proofs = ownership.read_manifest(owned)
-            for kind, path in sorted(ownership.records(owned), key=lambda item: (item[0], str(item[1]))):
-                identity = ownership.fingerprint(path, kind) if kind != "E" else None
-                if identity is not None and proofs.get(str(path)) != {"kind": kind, "fingerprint": identity}:
-                    found.append(f"{kind} {path}")
+            manifest = Path(f"{owned}.verified.json")
+            proofs = json.loads(manifest.read_text())["entries"] if manifest.exists() else {}
+            lines = (line.partition("\t") for line in owned.read_text().splitlines())
+            for kind, raw in sorted({(kind, raw) for kind, tab, raw in lines if tab and kind in CLAIM_KINDS and raw}):
+                identity = xsh_prepared.fingerprint(Path(raw), kind) if kind != "E" else None
+                if identity is not None and proofs.get(raw) != {"kind": kind, "fingerprint": identity}:
+                    found.append(f"{kind} {raw}")
         return found
 
     def waiting_on_lease(self, running: Running) -> bool:
@@ -281,6 +314,40 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
             self.assertEqual([name for name, task in tasks.items() if task["state"] == "conflict"], [], command)
             self.assertEqual([goal for goal in goals if goal in tasks and tasks[goal]["state"] not in ("current", "check")], [], command)
 
+    def runnable(self) -> tuple[str, ...]:
+        """The executors this run starts: a replay starts no Python."""
+        return EXECUTORS if xsh_prepared.recording() else ("xsh",)
+
+    def capture(self) -> xsh_prepared.HomeSnapshot:
+        return xsh_prepared.capture(self.root / "home", self.root)
+
+    def relay(self, steps: Sequence[tuple[str, Callable[[], TaskReport | None]]]) -> list[TaskReport | None]:
+        """Run each step, by its executor, on the home the step before it left, and return what each returned.
+
+        A Python step runs only while recording and returns None on replay. Where Python hands the home to XSH, it is
+        restored from the fixture recorded from that Python run; where XSH hands it to Python, the home XSH left is checked
+        against the recorded one, which the recorded Python step took over.
+        """
+        results: list[TaskReport | None] = []
+        previous = ""
+        for executor, step in steps:
+            if (previous, executor) == ("python", "xsh"):
+                xsh_prepared.restore(xsh_prepared.given(self.fixture, self.capture), self.root / "home", self.root)
+            elif (previous, executor) == ("xsh", "python"):
+                self.fixture.check(self.capture())
+            results.append(step() if executor in self.runnable() else None)
+            previous = executor
+        return results
+
+    def interrupt(self, executor: str, command: list[str], arm: Callable[[], str]):
+        """SIGKILL a run by `executor` at the gate `arm()` arms, and put the sources back."""
+        name = arm()
+        running = self.start(executor, *command)
+        self.reached(name, running)
+        self.kill(running)
+        self.disarm(name)
+        self.restore_sources()
+
 
 class XshRecoveryTests(XshRecoveryFixture):
     """Kill each executor at one gate, then recover the home with each executor."""
@@ -290,31 +357,37 @@ class XshRecoveryTests(XshRecoveryFixture):
                     unclaimed: tuple[tuple[str, str], ...] = ()):
         """After the kill nothing partial is current; one rerun by either executor converges to an uninterrupted run's home.
 
-        `unclaimed` lists the claims, as kind and home-relative path, of what the killed run created and no later run records (USR-178).
+        The killed run, the recovering run and the other executor's rerun, which changes nothing, hand the home on through
+        `relay()`. `unclaimed` lists the claims, as kind and home-relative path, of what the killed run created and no later
+        run records (USR-178).
         """
         references = {executor: self.without_claims(self.reference(executor, prepare, ["plan"], command), unclaimed)
-                      for executor in EXECUTORS}
+                      for executor in self.runnable()}
         for killed in EXECUTORS:
             for recovering in EXECUTORS:
                 with self.subTest(killed=killed, recovering=recovering):
                     self.reset_home()
                     prepare()
-                    name = arm()
-                    running = self.start(killed, *command)
-                    self.reached(name, running)
-                    self.kill(running)
-                    self.disarm(name)
-                    self.restore_sources()
-                    stranded(self.snapshot(), self.tasks(recovering, "plan"))
-                    abandoned = self.scratch_files()
-                    self.assertEqual(self.tasks(recovering, *command)[task]["state"], "applied")
-                    self.assertEqual(self.leftovers(), [])
-                    self.assertEqual(self.scratch_files(), abandoned)
-                    self.assertEqual(self.snapshot(), references[recovering])
-                    self.assertIn(self.tasks(self.other(recovering), *command)[task]["state"], ("current", "applied"))
-                    self.assertEqual(self.snapshot(), references[recovering])
-                    self.assertEqual(self.unverified(), [])
-                    self.settled(recovering, [task])
+                    self.relay([(killed, functools.partial(self.interrupt, killed, command, arm)),
+                                (recovering, functools.partial(self.recover, recovering, command, task, stranded, references)),
+                                (self.other(recovering), functools.partial(self.rerun, self.other(recovering), command, task))])
+
+    def recover(self, executor: str, command: list[str], task: str,
+                stranded: Callable[[dict[str, tuple[Any, ...]], dict[str, dict[str, str]]], None],
+                references: dict[str, dict[str, tuple[Any, ...]]]):
+        stranded(self.snapshot(), self.tasks(executor, "plan"))
+        abandoned = self.scratch_files()
+        self.assertEqual(self.tasks(executor, *command)[task]["state"], "applied")
+        self.assertEqual(self.leftovers(), [])
+        self.assertEqual(self.scratch_files(), abandoned)
+        self.assertEqual(self.snapshot(), references[executor])
+        self.assertEqual(self.unverified(), [])
+        self.settled(executor, [task])
+
+    def rerun(self, executor: str, command: list[str], task: str):
+        recovered = self.snapshot()
+        self.assertIn(self.tasks(executor, *command)[task]["state"], ("current", "applied"))
+        self.assertEqual(self.snapshot(), recovered)
 
     def without_claims(self, home: dict[str, tuple[Any, ...]], claims: tuple[tuple[str, str], ...]) -> dict[str, tuple[Any, ...]]:
         """The snapshot with these claims, or any of the same kind beneath their path, dropped from the record and its proofs, and without a record or proof file left empty."""
@@ -446,6 +519,41 @@ class XshRecoveryTests(XshRecoveryFixture):
             return "journal"
 
         self.interrupted(["links"], "links", lambda: None, arm, self.not_current("links"))
+
+    def test_malformed_snapshot_keeps_the_existing_home(self):
+        self.reset_home()
+        home = self.root / "home"
+        marker = home / "keep"
+        marker.write_text("original")
+        with self.assertRaisesRegex(ValueError, "home snapshot"):
+            xsh_prepared.restore({"entries": {"keep": None}, "hardlinks": []}, home, self.root)
+        self.assertEqual(marker.read_text(), "original")
+
+    @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
+    def test_a_corrupted_recording_fails_the_replay(self):
+        """The home a killed Python `links` left is recovered as recorded, and not once its journal stops identifying the stage."""
+        recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / "XshRecoveryTests.test_links_mid_apply.json").read_text())
+        stranded = next(home for home in recorded if home["hardlinks"])
+        journal, = (name for name in stranded["entries"] if ".pending-links/" in name)
+        corrupted = json.loads(json.dumps(stranded))
+        corrupted["entries"][journal] = corrupted["entries"][journal].replace('"$STAGE"', f'"{xsh_prepared.GONE}"')
+        self.assertNotEqual(corrupted, stranded)
+        directory = self.root / "corrupted"
+        directory.mkdir()
+
+        def recover():
+            self.assertEqual(self.tasks("xsh", "links")["links"]["state"], "applied")
+            self.assertEqual(self.leftovers(), [])
+
+        for home in (stranded, corrupted):
+            (directory / self.fixture.path.name).write_text(json.dumps([home]))
+            self.fixture = xsh_prepared.Fixture(self, self.root, directory)
+            self.reset_home()
+            if home is stranded:
+                self.relay([("python", lambda: None), ("xsh", recover)])
+            else:
+                with self.assertRaises(self.failureException):
+                    self.relay([("python", lambda: None), ("xsh", recover)])
 
     def test_tools_sweeps_beside_records_under_state_home(self):
         """XSH `tools` takes its lease and keeps its records under `XDG_STATE_HOME`: a killed run's debris there is removed when it takes that lease."""

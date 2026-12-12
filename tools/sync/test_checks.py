@@ -25,7 +25,7 @@ PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
 SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
-REPLAYED_XSH = {"xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-ownership", "xsh-pi-tasks", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-uninstall"}
+REPLAYED_XSH = {"xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-ownership", "xsh-pi-tasks", "xsh-recovery", "xsh-rollback", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-uninstall"}
 
 
 def no_shebang(_: str) -> str:
@@ -189,11 +189,12 @@ class PlannerTests(unittest.TestCase):
         self.assertLessEqual(present | {"test_json_text.py", "test_links.py", "test_integration.py"}, registered)
 
     def test_a_replayed_module_follows_its_fixtures_and_not_the_python_oracle(self):
-        fixtures = sorted((ROOT / "tools/sync/fixtures").glob("*/*.json"))
-        recorded = checks.plan([Change(str(next(path for path in fixtures if path.parent == directory).relative_to(ROOT)))
-                                for directory in sorted({path.parent for path in fixtures})], LINUX, no_shebang)
-        self.assertEqual(sorted(REPLAYED_XSH), sorted(i for i in ids(recorded) if i.startswith("xsh-")))
-        self.assertEqual((), recorded.unmapped)
+        for check_id in sorted(REPLAYED_XSH):
+            with self.subTest(check=check_id):
+                module = "test_" + check_id.replace("-", "_")
+                recorded = checks.plan([Change(f"tools/sync/fixtures/{module}/Tests.test_a_case.json")], LINUX, no_shebang)
+                self.assertEqual([check_id], [i for i in ids(recorded) if i.startswith("xsh-")])
+                self.assertEqual((), recorded.unmapped)
         oracle = checks.plan([Change("tools/sync/main.py")], LINUX, no_shebang)
         self.assertLessEqual((PER_PUSH_XSH | SLOW_XSH) - REPLAYED_XSH, set(ids(oracle)))
         self.assertFalse(REPLAYED_XSH & set(ids(oracle)))
