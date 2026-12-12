@@ -14,7 +14,7 @@ Scope is the caller's files or diff; otherwise the current change. Read each com
 
 ## What survives
 
-Permanent keeps follow the comment rule in the global `AGENTS.md`. Verify them against live code. Preserve an existing warning about an unresolved constraint until its replacement is proven; uncertainty is not evidence that deleting it is safe. Report that temporary keep and what would permit removal.
+Permanent keeps follow the comment rule in the active working contract. Verify them against live code. Preserve an existing warning about an unresolved constraint until its replacement is proven; uncertainty is not evidence that deleting it is safe. Report that temporary keep and what would permit removal.
 
 ## Each comment
 

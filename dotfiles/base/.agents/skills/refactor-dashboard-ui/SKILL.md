@@ -1,6 +1,9 @@
 ---
 name: refactor-dashboard-ui
-description: "Apply when a dashboard or admin UI is overwhelming, hard to act on, or not yet built on @laputa-systems/ui-dashboard. Rebuild it around the reader's next action, using ~/repos/stats as the conceptual benchmark. Skip single-component tweaks, chart-only work, and new dashboards with no existing UI to measure."
+description: "Use for /refactor-dashboard-ui: rebuild a dashboard or admin UI on @laputa-systems/ui-dashboard around the reader's next action, using ~/repos/stats as the conceptual benchmark. Skip single-component tweaks, chart-only work, and new dashboards with no existing UI to measure."
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Refactor Dashboard UI

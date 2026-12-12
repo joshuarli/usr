@@ -14,10 +14,12 @@ The one entry point for improving how agents work here. Instructions drift, skil
 ## Invocation
 
 - `/audit-jstack`: the whole loop over the agent system in `~/usr`.
-- `/audit-jstack past 2h` (any window): stages 2 and 3 over sessions in that window only, across harnesses and repos, including delegation, qualification, and custom-tool adoption and friction.
+- `/audit-jstack past 2h` (any window): stages 2 and 3 over sessions in that window only, across hosts, harnesses and repos, including delegation, qualification, and custom-tool adoption and friction.
 - `/audit-jstack <repo>`: stages 3, 4 and 6 for that repository, from its history, reviews and sessions, plus its `AGENTS.md` chain and repo-local skills. A window may be combined with it.
 
-Before stage 1, ask the owner whether to run `cleanup-sessions` (default: data older than 7 days; `cleanup-sessions --dry-run` previews) so stale sessions do not dominate the sample; run it only on their yes.
+Sessions live on every fleet host, not only this one. Stages 2 and 3 cover each host in the `hosts` map of `~/usr/tailscale/policy.json`, reached read-only over `ssh`; [sessions](references/sessions.md#fleet-hosts) says how. Name any host that was unreachable or had no sessions in the window.
+
+Before stage 1, ask the owner whether to run `cleanup-sessions` (default: data older than 7 days; `cleanup-sessions --dry-run` previews) so stale sessions do not dominate the sample, and on which hosts; run it only on their yes, and only on the hosts they named.
 
 Audit and report first. Apply only what the owner approves, unless the invocation explicitly authorizes an unattended repair run (for example `/audit-jstack apply`). Even then, park owner decisions: a behavior choice between conflicting rules, removing a slash command the owner types, and model or effort settings.
 
@@ -42,4 +44,4 @@ Keep transcripts private: counts, dates and one-line paraphrases, never prompts 
 
 **The test:** every finding cites evidence that survived verification and ends at the strongest level that works; no two files give conflicting orders; each shared rule has one owner; every applied guard was shown to fail on a real past mistake; no skill decision treats a higher invocation rate as success; and no tool finding treats more invocations as success without an outcome.
 
-**Report:** the target, window and session counts; findings ranked with evidence and chosen level; owner decisions listed separately; skills with too little data; after applying, the commits, guards and tools added with the instructions they replaced, bytes before and after for the contract, descriptions and total, removed tokens, checks run, and what to re-measure and when.
+**Report:** the target, window, and session counts per host with each host's `usr` revision; findings ranked with evidence and chosen level; owner decisions listed separately; skills with too little data; after applying, the commits, guards and tools added with the instructions they replaced, bytes before and after for the contract, descriptions and total, removed tokens, checks run, and what to re-measure and when.

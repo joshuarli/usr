@@ -12,6 +12,10 @@ The audit reads these stores and never deletes from them; `cleanup-sessions AGE`
 - Bridge state: `<repo>/.work/worker-bridge/usrw_*.json` (`tier`, `attempts`, `execution.selection`, `cancel_requested`) with sibling `*.codex.ndjson` / `*.codex.stderr`. Live qualification writes `.work/tmp/bridge-live-run*.log`.
 - Filed friction: `rg -n 'USR-[0-9]+ ' TODO.md` and `git log --grep` in the owning repo.
 
+## Fleet hosts
+
+Each host keeps its own session stores, and a host whose agents run in other repositories or harnesses can change a verdict. Run the same commands on every host in the `hosts` map of `~/usr/tailscale/policy.json`, for example `ssh -o BatchMode=yes <host> 'cd ~/usr && python3 -I tools/skills/usage.py loads --days 14 --json'`, and merge the rows. Hosts can run an older `usr`, so record each host's revision; a counting fix on this host does not reach a host that has not pulled it. Sample sessions on the host that holds them; keep the same privacy rules, and never write or prune on a remote host during the audit.
+
 Use recorded parent identifiers where the harness supplies them. Codex native children can share the parent's cwd. Worktree paths identify older workers when lineage is absent. The window uses each event's timestamp where available. Events without timestamps use their session's recency. Earlier user turns can establish run-until-done authority without contributing loads, commands, or nudges to the window.
 
 ## Skill usage

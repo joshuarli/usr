@@ -1,6 +1,9 @@
 ---
 name: baskingspot-resync
-description: Resync big-pile-of-zig with Baskingspot upstream. Compare pinned imports with current default branches, adopt relevant new repositories, and refresh upstream draft pull requests when requested. Skip donor snapshots from other owners and routine dependency bumps unrelated to Baskingspot.
+description: "Use for /baskingspot-resync: resync big-pile-of-zig with Baskingspot upstream by comparing pinned imports with current default branches, adopting relevant new repositories, and refreshing upstream draft pull requests when requested. Skip donor snapshots from other owners and routine dependency bumps unrelated to Baskingspot."
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Resync Baskingspot imports

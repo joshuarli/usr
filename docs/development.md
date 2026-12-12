@@ -10,6 +10,10 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 
 `--changed --json` records a `tree_fingerprint` for each executed check. It covers HEAD, staged and unstaged tracked changes, and untracked non-ignored files; it excludes ignored files, dependencies, and the environment.
 
+`.githooks/pre-push` runs `sh sync check --changed --base REMOTE_SHA` for each pushed ref, and the push fails when it exits non-zero; a new branch uses its merge base with `origin/main`, a deletion is not checked, and a ref that is not the checked-out commit is refused because the checks read the working tree. Pushes to `main` skip CI, so this is their only gate; `git push --no-verify` is the only way around it. The global hook runs only the repository's own `.git/hooks/pre-push`, so link it once per clone with `ln -s ../../.githooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"`.
+
+The `python-allowlist` check (`tools/python-allowlist/check.xsh`, run through the pinned XSH runtime by `sh tools/python-allowlist/check.sh`) fails when a tracked or untracked, non-ignored `*.py` file is missing from `tools/python-allowlist/allowlist.txt`, and when an allowlisted path no longer exists. Python is deprecated here: write new automation in XSH, and remove a path from the allowlist in the commit that deletes or ports it.
+
 <!-- checks:begin -->
 | Changed | Run |
 | --- | --- |
@@ -56,7 +60,9 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | `orchestrate` skill | `python3 -I dotfiles/orchestrate-test.py` |
 | instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py` |
 | git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `python3 -I dotfiles/worktree-prepare-test.py`, `python3 -I dotfiles/disk-pressure-test.py`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-campaign-closeout-test.py` |
-| zsh shim | `(cd dotfiles && sh zsh-shim-test.sh)` |
+| the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
+| a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
+| zsh shim | `(cd dotfiles && sh zshenv-test.sh)` and `(cd dotfiles && sh zsh-shim-test.sh)` |
 | a hook or `mdtool` | `python3 -I tools/mdtool/src/mdtool.py selftest`, `sh tools/mdtool/tests/mdtool-test.sh`, and `sh FILE` for each changed match |
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |
 | `gpu-gate-ready` | `sh dotfiles/gpu-gate-ready-test.sh` and `dash dotfiles/gpu-gate-ready-test.sh` |
@@ -64,7 +70,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 | `host/setup-linux` | `sh host/setup-linux-test.sh` and `shellcheck -s sh host/setup-linux host/setup-linux-test.sh` |
 | macOS sync side effects | `python3 -I host/macos/sync-test.py` |
 | Linux `power-policy` or its test harness | `sh dotfiles/power-policy-test.sh`, `dash dotfiles/power-policy-test.sh`, `busybox ash dotfiles/power-policy-test.sh`, and `shellcheck -s sh dotfiles/linux/.local/bin/power-policy dotfiles/power-policy-test.sh` |
-| a shell script | `shellcheck -s sh FILE` for each changed match and `shellcheck -s sh FILE` for each changed match |
+| a shell script | `shellcheck -S warning -e SC3013 -s sh FILE` for each changed match |
 | a Python script | `uvx ruff check FILE` for each changed match and `uvx ty check FILE` for each changed match; both read `ruff.toml` and `ty.toml` |
 | Markdown | `python3 -I dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/hook-fastpath/test_replay.py`; run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run |

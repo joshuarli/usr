@@ -17,6 +17,8 @@ HEADER = re.compile(r'\APrefix: ([A-Z]{3,4})\nNext: ([1-9][0-9]*)\n')
 TICKET = re.compile(rf'^### ({TICKET_ID}) · (P[1-4]) · (.+)\n', re.M)
 NAMES = {'Area': 'area', 'Where': 'where', 'Problem': 'problem', 'Recommendation': 'recommendation', 'Fix with': 'fix_with', 'Effort': 'effort', 'Design': 'design', 'Blocked by': 'blocked_by'}
 REQUIRED = set(NAMES.values()) - {'design', 'blocked_by'}
+PRIORITIES = ('P1', 'P2', 'P3', 'P4')
+EFFORTS = ('S', 'M', 'L')
 FIELD = re.compile(r'^- \*\*(' + '|'.join(NAMES) + r'):\*\* (.+)\n', re.M)
 BLANK_RUN = re.compile(r'\n[ \t]*(?:\n[ \t]*)+')
 Kind = Literal['ticket', 'issue', 'owner', 'hardware', 'external']
@@ -173,7 +175,7 @@ def parse(text, line_offset=0):
         seen.add(identifier)
         if int(identifier.split('-')[1]) >= next_number:
             raise ValueError(f'{identifier}: Next must exceed all ticket IDs')
-        if not REQUIRED <= values.keys() or values.get('effort') not in ('S', 'M', 'L'):
+        if not REQUIRED <= values.keys() or values.get('effort') not in EFFORTS:
             raise ValueError(f'{identifier}: missing fields or invalid effort')
         if 'blocked_by' in values:
             try:
@@ -439,18 +441,20 @@ def validate_input(data, partial=False):
         raise ValueError('input must be a JSON object')
     if 'blocked_by' in data:
         raise ValueError('blocked_by: change blockers with todo block and todo unblock')
-    allowed = REQUIRED | {'design', 'title', 'priority'}
-    if set(data) - allowed or (not partial and not (REQUIRED | {'title', 'priority'}) <= data.keys()):
-        raise ValueError('unknown or missing fields')
+    unknown = [str(name) for name in data if name not in REQUIRED | {'design', 'title', 'priority'}]
+    if unknown:
+        raise ValueError(f"unknown field: {', '.join(unknown)}")
+    missing = [] if partial else sorted((REQUIRED | {'title', 'priority'}) - data.keys())
+    if missing:
+        raise ValueError(f"missing field: {', '.join(missing)}")
     for name, value in data.items():
         if name == 'design' and value is None and partial:
             continue
         if not isinstance(value, str) or not value.strip() or '\n' in value or '\r' in value:
             raise ValueError(f'{name}: expected a nonempty single-line string')
-    if 'priority' in data and data['priority'] not in ('P1', 'P2', 'P3', 'P4'):
-        raise ValueError('invalid priority')
-    if 'effort' in data and data['effort'] not in ('S', 'M', 'L'):
-        raise ValueError('invalid effort')
+    for name, choices in (('priority', PRIORITIES), ('effort', EFFORTS)):
+        if name in data and data[name] not in choices:
+            raise ValueError(f"{name}: {data[name]!r} is not one of {', '.join(choices)}")
 
 
 def ordered(records):
@@ -519,8 +523,8 @@ def run(args, path):
             raise SystemExit(1)
         return
     if args.command in ('list', 'ready'):
-        priorities = args.priority.split(',') if args.command == 'list' and args.priority else ['P1', 'P2', 'P3', 'P4']
-        if any(p not in ('P1', 'P2', 'P3', 'P4') for p in priorities):
+        priorities = args.priority.split(',') if args.command == 'list' and args.priority else list(PRIORITIES)
+        if any(p not in PRIORITIES for p in priorities):
             raise ValueError('invalid priority filter')
         selected = [r for r in records if r['priority'] in priorities]
         if args.command == 'ready':
@@ -694,7 +698,10 @@ def main(argv=None):
             show_ticket(args.id, args.file)
             return 0
         if args.command in ('add', 'edit'):
-            args.data = json.load(sys.stdin)
+            text = sys.stdin.read()
+            if not text.strip():
+                raise ValueError(f'no JSON on stdin: pipe a ticket object, for example todo {args.command} --json - < ticket.json; see todo {args.command} --help')
+            args.data = json.loads(text)
         path = locate(args.file or 'TODO.md')
         if args.command in ('add', 'edit', 'close', 'block', 'unblock') or (args.command == 'fmt' and not args.check):
             with lock(path):

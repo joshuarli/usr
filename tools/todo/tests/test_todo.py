@@ -48,6 +48,29 @@ class TodoTests(unittest.TestCase):
         self.cli('check')
         self.cli('fmt', '--check')
 
+    def test_empty_stdin_names_the_missing_ticket_and_points_at_help(self):
+        for command in (('add', '--json', '-'), ('edit', 'ABC-1', '--json', '-')):
+            for stdin in ('', ' \n'):
+                result = subprocess.run([sys.executable, str(CLI), *command], cwd=self.root, env=self.env, input=stdin, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('no JSON on stdin', result.stderr)
+                self.assertIn(f'todo {command[0]} --help', result.stderr)
+                self.assertNotIn('Expecting value', result.stderr)
+        self.assertEqual(self.path.read_text(), 'Prefix: ABC\nNext: 1\n\nIntroduction stays.\n\n')
+
+    def test_invalid_input_names_the_field_and_allowed_values(self):
+        cases = [
+            ({**ITEM, 'effort': 'XL'}, ['effort', "'XL'", 'S, M, L']),
+            ({**ITEM, 'priority': 'P0'}, ['priority', "'P0'", 'P1, P2, P3, P4']),
+            ({**ITEM, 'owner': 'me'}, ['unknown field', 'owner']),
+            ({k: v for k, v in ITEM.items() if k != 'area'}, ['missing field', 'area']),
+        ]
+        for data, expected in cases:
+            stderr = self.cli('add', '--json', '-', data=data, ok=False).stderr
+            for text in expected:
+                self.assertIn(text, stderr)
+        self.assertEqual(self.path.read_text(), 'Prefix: ABC\nNext: 1\n\nIntroduction stays.\n\n')
+
     def test_validation_and_round_trip(self):
         self.cli('add', '--json', '-', data=ITEM)
         original = self.path.read_text()

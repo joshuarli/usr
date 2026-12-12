@@ -82,3 +82,17 @@ test('explicit skills cannot describe a situational trigger', () => fixture((roo
   writeFileSync(file, readFileSync(file, 'utf8').replace('Use when the user says', 'Use for /alpha when the user says'))
   assert.equal(run('check', '--root', root).status, 0)
 }))
+test('a skill without **The test:** warns without failing', () => fixture((root, skill) => {
+  const file = join(skill, 'SKILL.md'), original = readFileSync(file, 'utf8')
+  const bare = run('check', '--root', root); assert.equal(bare.status, 0); assert.match(bare.stdout, /warning: alpha has no closing \*\*The test:\*\*/)
+  writeFileSync(file, original.replace('**Report:**', '**The test:** It works.\n\n**Report:**'))
+  const covered = run('check', '--root', root); assert.equal(covered.status, 0); assert.doesNotMatch(covered.stdout, /The test/)
+}))
+test('a skip pointer must name an existing skill', () => fixture((root, skill) => {
+  const file = join(skill, 'SKILL.md'), original = readFileSync(file, 'utf8')
+  writeFileSync(file, original.replace('Skip other work."', 'Skip other work (use beta), single-use code, and one-off scripts; use gamma."'))
+  const bad = run('check', '--root', root); assert.equal(bad.status, 1)
+  assert.match(bad.stderr, /alpha: skip pointer names unknown skill: beta/); assert.match(bad.stderr, /alpha: skip pointer names unknown skill: gamma/); assert.doesNotMatch(bad.stderr, /unknown skill: code/)
+  for (const id of ['beta', 'gamma']) { mkdirSync(join(root, id)); writeFileSync(join(root, id, 'SKILL.md'), `---\nname: ${id}\ndescription: "Use it. Skip other work."\n---\n\n**Report:** Done.\n`) }
+  assert.equal(run('check', '--root', root).status, 0)
+}))

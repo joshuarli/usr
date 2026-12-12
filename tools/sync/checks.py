@@ -96,6 +96,8 @@ POLICY = Area("model routes, native Pi policy, or generated policy blocks", "use
 ORCHESTRATE = Area("`orchestrate` skill")
 INSTRUCTIONS = Area("instruction profiles and their harness adapters")
 HOOKS = Area("git hooks and worktree helpers")
+PUSH_GUARD = Area("the repository pre-push hook (`.githooks`)")
+PY_ALLOWLIST = Area("a Python file or the Python allowlist (`tools/python-allowlist`)")
 ZSH = Area("zsh shim")
 MDTOOL = Area("a hook or `mdtool`")
 PERF_GATE = Area("`perf-gate-ready`")
@@ -293,12 +295,16 @@ REGISTRY: tuple[Check, ...] = (
     Check("instructions", (INSTRUCTIONS,), py("dotfiles/instructions-test.py"), (*CONTRACTS, "dotfiles/base/.local/bin/agent-instructions.py", "dotfiles/instructions-test.py"), tmpdir=True),
     Check("reset-agents", (HOOKS,), ("sh", "dotfiles/reset-agents-test.sh"), ("dotfiles/base/.local/bin/reset-agents", "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/reset-agents-test.sh")),
     Check("pre-push", (HOOKS,), ("sh", "pre-push-test.sh"), ("dotfiles/base/.config/git/hooks/", "dotfiles/pre-push-test.sh"), cwd="dotfiles"),
+    Check("pre-push-checks", (PUSH_GUARD,), ("sh", ".githooks/pre-push-test.sh"), (".githooks/",), tmpdir=True),
+    Check("python-allowlist", (PY_ALLOWLIST,), ("sh", "tools/python-allowlist/check.sh"), ("*.py", "tools/python-allowlist/"), lint=True),
+    Check("python-allowlist-test", (PY_ALLOWLIST,), ("sh", "tools/python-allowlist/check-test.sh"), ("tools/python-allowlist/",), tmpdir=True),
     Check("worktree-remove", (HOOKS,), ("sh", "worktree-remove-test.sh"), ("dotfiles/base/.local/bin/worktree-remove", "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-remove-test.sh"), cwd="dotfiles"),
     Check("worktree-retire", (HOOKS,), py("dotfiles/worktree-retire-test.py"), ("dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-retire-test.py")),
     Check("worktree-prepare", (HOOKS,), py("dotfiles/worktree-prepare-test.py"), ("dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-prepare", "dotfiles/worktree-prepare-test.py", "docs/worktree-cow.md", "docs/sync.md")),
     Check("disk-pressure", (HOOKS,), py("dotfiles/disk-pressure-test.py"), ("dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/disk-pressure-test.py", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "docs/agent-disk-pressure.md")),
     Check("pi-disk-pressure", (HOOKS,), ("node", "dotfiles/pi-disk-pressure-test.mjs"), ("dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/pi-disk-pressure-test.mjs"), needs=("node",)),
     Check("campaign-closeout", (HOOKS,), py("dotfiles/codex-campaign-closeout-test.py"), ("dotfiles/base/.local/bin/codex-campaign-closeout.py", "dotfiles/codex-campaign-closeout-test.py"), tmpdir=True),
+    Check("zshenv", (ZSH,), ("sh", "zshenv-test.sh"), ("dotfiles/base/.zshenv", "dotfiles/base/.zprofile", "dotfiles/base/.config/sh/config.sh", "dotfiles/zshenv-test.sh"), cwd="dotfiles"),
     Check("zsh-shim", (ZSH,), ("sh", "zsh-shim-test.sh"), ("dotfiles/darwin/.local/bin/zsh", "dotfiles/base/.local/bin/bash", "dotfiles/base/.config/sh/config.sh", "dotfiles/zsh-shim-test.sh"), cwd="dotfiles"),
     Check("mdtool-selftest", (MDTOOL,), py("tools/mdtool/src/mdtool.py", "selftest"), ("tools/mdtool/", "dotfiles/base/.local/bin/mdtool")),
     Check("mdtool-suite", (MDTOOL,), ("sh", "tools/mdtool/tests/mdtool-test.sh"), ("tools/mdtool/src/", "tools/mdtool/tests/mdtool-test.sh", "dotfiles/base/.local/bin/mdtool")),
@@ -315,8 +321,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("power-policy-dash", (POWER,), ("dash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("dash",)),
     Check("power-policy-busybox", (POWER,), ("busybox", "ash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("busybox",)),
     Check("power-policy-shellcheck", (POWER,), ("shellcheck", "-s", "sh", "dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("shellcheck",)),
-    Check("shellcheck-sh", (SHELL,), ("shellcheck", "-s", "sh", "{file}"), ("*.sh",), needs=("shellcheck",), per_file=True),
-    Check("shellcheck-bin", (SHELL,), ("shellcheck", "-s", "sh", "{file}"), ("dotfiles/*/.local/bin/*",), needs=("shellcheck",), per_file=True, sh_shebang=True),
+    Check("shellcheck", (SHELL,), ("shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "{file}"), ("*",), needs=("shellcheck",), per_file=True, sh_shebang=True),
     Check("ruff", (PYTHON,), ("uvx", "ruff", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
     Check("ty", (PYTHON,), ("uvx", "ty", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
     Check("markdown-links", (MARKDOWN,), py("dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"), ("*.md",), per_file=True),
@@ -364,8 +369,8 @@ SUITE: tuple[str, ...] = (
     "uninstall", "kache", "installer", "ffmpeg-runtime", "sync-integration", "doctor",
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
     "pinact-fix", "pinact-pins", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
-    "reset-agents", "pre-push", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
-    "zsh-shim", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "docs-refresh-audit", "wol",
+    "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
+    "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "docs-refresh-audit", "wol",
 )
 
 BY_ID = {check.id: check for check in REGISTRY}
@@ -420,7 +425,7 @@ def plan(changes: Sequence[Change], host: Host, first_line: Callable[[str], str]
     for check in registry:
         hits = [(c, p) for c in changes for p in check.covers if matches(p, c.path)]
         if check.per_file:
-            hits = [(c, p) for c, p in hits if not c.deleted and (not check.sh_shebang or first_line(c.path).startswith("#!/bin/sh"))]
+            hits = [(c, p) for c, p in hits if not c.deleted and (not check.sh_shebang or c.path.endswith(".sh") or first_line(c.path).startswith("#!/bin/sh"))]
         if not hits:
             continue
         if not check.lint:

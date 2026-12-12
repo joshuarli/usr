@@ -1,13 +1,15 @@
 ---
 name: do
-description: "Route substantial work with meaningful uncertainty, dependent steps, consequential changes, or nontrivial acceptance through a proportionate workflow; preserve scope and authority through execution, then verify the outcome. Skip straightforward small edits and one-step information requests."
+description: "Use for /do <task>: route substantial work through a proportionate workflow, preserving scope and authority through execution, then verify the outcome. Skip straightforward small edits and one-step information requests."
+disable-model-invocation: true
 metadata:
+  opencode/autoinvoke: "false"
   opencode/slash: "true"
 ---
 
 # Do
 
-`/do` owns task interpretation, workflow selection, scope continuity, and completion. Existing skills own their engineering methods. Sharpen the work internally, as the global working contract describes; print no rewritten request, announce no phase, and create no process artifact for routine work. Consult [the playbooks](references/playbooks.md) when a route needs a distinct procedure or execution or acceptance is uncertain; otherwise work directly under the standing contract and repository instructions.
+`/do` owns task interpretation, workflow selection, scope continuity, and completion. Existing skills own their engineering methods. Sharpen the work internally; print no rewritten request, announce no phase, and create no process artifact for routine work. Consult [the playbooks](references/playbooks.md) when a route needs a distinct procedure or execution or acceptance is uncertain; otherwise work directly under the standing contract and repository instructions.
 
 ## Rules
 

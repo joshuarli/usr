@@ -138,14 +138,19 @@ function main(args: string[]): number {
   }
   let bad = false; const error = (message: string) => { console.error(message); bad = true }
   const commands = new Set(execFileSync('python3', ['-I', join(repo,'dotfiles/base/.local/bin/mdtool'), 'commands'], { encoding: 'utf8' }).trim().split(/\s+/))
+  const known = new Set(skills.map(s => s.record.id))
+  if (root !== globalRoot) for (const s of parse(globalRoot)) known.add(s.record.id)
   for (const s of skills) {
     const r = s.record
+    const skip = r.description.indexOf('Skip')
+    if (skip >= 0) for (const m of r.description.slice(skip).matchAll(/(?:\(|;\s)use ([a-z][a-z0-9-]*)/g)) if (!known.has(m[1])) error(`${r.id}: skip pointer names unknown skill: ${m[1]}`)
     if (r.invocation === 'auto' && !r.description.includes('Skip')) error(`${r.id}: auto skill has no Skip clause`)
     if (r.invocation === 'explicit' && /^(Use|Apply) when\b/.test(r.description)) error(`${r.id}: explicit skill description names a situation the gate never lets it load for; start with "Use for /${r.id}"`)
     for (const id of s.missing) error(`${r.id}: unknown referenced skill: ${id}`)
     for (const m of s.text.matchAll(/`mdtool ([a-z][a-z-]*)/g)) if (!commands.has(m[1])) error(`${r.id}: unknown mdtool command: ${m[1]}`)
     if (!sizeExempt.has(r.id) && Buffer.byteLength(s.text) > 8000) console.log(`warning: ${r.id} is over 8000 bytes`)
     if (!/^\*\*Report:\*\*/m.test(s.text)) console.log(`warning: ${r.id} has no closing **Report:**`)
+    if (!/^\*\*The test:\*\*/m.test(s.text)) console.log(`warning: ${r.id} has no closing **The test:**`)
   }
   for (const o of changed) error(`stale adapter: ${rel(o.file)}`)
   if (root === globalRoot) {

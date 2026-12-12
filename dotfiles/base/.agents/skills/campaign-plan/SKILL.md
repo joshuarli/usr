@@ -18,7 +18,7 @@ Planning only: it turns a goal into a draft campaign in `docs/roadmap.md` worth 
 - **Every deliverable has runnable proof** with an explicit threshold. Build the minimum missing gate for the first edit class and schedule one real end-to-end pilot before expanding the harness. Give each infrastructure item an exit test and the delivery it must unblock.
 - **Read the roadmap** (`docs/roadmap.md`), its **Later** entries, the git history of its past campaigns, and `DECISIONS.md`. Reuse their house style, sequence the new items against the ones already planned, and design out why the weak ones fell short (a goal judged by words, not artifacts).
 - **Settle what the evidence settles.** Technical blockers go in the plan as parent work. Do not ask the owner about them; preflight asks the one batch of owner decisions, so do not run a second round.
-- **No code and no formatters.** Write the roadmap and the files it needs to be executable, nothing else. Commit only the roadmap.
+- **No code.** Write the roadmap and the files it needs to be executable, nothing else. Commit only the roadmap.
 
 ## Steps
 
@@ -31,7 +31,7 @@ Planning only: it turns a goal into a draft campaign in `docs/roadmap.md` worth 
    - *Behavior parity:* `reference-parity`. *Storage, wire formats:* the `durable-state` standard.
 5. **Decompose and phase** per preflight's Sequence rules. Build foundations that every lane needs (shared stylesheet, harness, types) first, by the coordinator or one lane, never in parallel. Name each slice's acceptance command and the milestones that run the full suite.
 6. **Execution authority.** State which effects execution needs the owner to authorize and forbid the rest. Proof that needs unavailable hardware or hosts goes on **Needs environment**.
-7. **Write** the campaign into `docs/roadmap.md` in preflight's shape: create the roadmap with its header if absent and link it from `AGENTS.md`, add the campaign's section, interleave its items into **Sequence**, remove its **Later** entry, and commit. Never create a separate campaign file.
+7. **Write** the campaign into `docs/roadmap.md` under the [one-roadmap rule](../orchestrate/references/campaigns.md#prepare) and in [the final doc shape](../campaign-preflight/references/procedure.md#shape-of-the-final-doc), remove its **Later** entry, and commit.
 8. **Preflight it.** Apply `campaign-preflight` to the draft, including the `blast-radius` proof of the foundation. Do not stop at a draft.
 
 **The test:** the draft names a measured baseline and a runnable proof for every deliverable, and preflight can take it to a verdict without redoing the survey.
