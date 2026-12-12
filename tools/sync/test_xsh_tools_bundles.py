@@ -16,6 +16,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Literal
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_integration as base  # noqa: E402
@@ -86,9 +87,17 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
     """`sync tools` for zig, node-build and uv through the public launcher, checked against the recorded fixtures in `tools/sync/fixtures/test_xsh_tools_bundles`."""
 
     maxDiff = None
+    native_tests = {
+        "test_probe_reads_a_bounded_body_and_falls_back_to_head_past_it",
+        "test_unrecorded_host_skips_replay",
+        "test_uv_partial_install_with_unusable_second_member",
+        "test_uv_refuses_a_bad_gzip_trailer_despite_matching_release_digest",
+    }
 
     def setUp(self):
         super().setUp()
+        if self.triple != RECORDED_TRIPLE and self.id().rsplit(".", 1)[-1] not in self.native_tests:
+            self.skipTest(f"needs a Linux recording of the Python executor for {self.triple}")
         self.fixture = xsh_prepared.Fixture(self, self.root)
         self.urls: dict[str, dict[str, Any]] = {}
         self.served = self.root / "served"
@@ -210,7 +219,6 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
                 "tree": self.tree(listing), "owned": self.ownership(listing)}
 
     def parity(self, steps: Callable[[str], Any], prepare: Callable[[], object] | None = None) -> Any:
-        self.require_recorded_triple()
         self.reset_home()
         if prepare is not None:
             prepare()
@@ -232,10 +240,6 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
     def require_triple(self, *triples: str) -> None:
         if self.triple not in triples:
             self.skipTest(f"no release for {self.triple}")
-
-    def require_recorded_triple(self) -> None:
-        if self.triple != RECORDED_TRIPLE:
-            self.skipTest(f"needs a Linux recording of the Python executor for {self.triple}")
 
     def test_zig_install_cached_reuse_and_unverified_refusal_match_python(self):
         self.zig()
@@ -1086,7 +1090,6 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
 
     @unittest.skipIf(xsh_prepared.recording(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
-        self.require_recorded_triple()
         source = xsh_prepared.FIXTURES / self.fixture.module / "XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python.json"
         recorded = json.loads(source.read_text())
         self.uv(etag='  "padded"  ')
@@ -1106,6 +1109,16 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         for where, value in corrupted:
             with self.subTest(corrupted=where), self.assertRaises(self.failureException):
                 replays([value])
+
+    @unittest.skipIf(xsh_prepared.recording(), "checks skipping a recorded fixture")
+    def test_unrecorded_host_skips_replay(self):
+        result = unittest.TestResult()
+        test = XshToolsBundlesTests("test_uv_record_is_the_stripped_etag_like_python")
+        with mock.patch(f"{__name__}.RECORDED_TRIPLE", "unavailable"):
+            test.run(result)
+        self.assertEqual(result.failures, [])
+        self.assertEqual(result.errors, [])
+        self.assertEqual(result.skipped, [(test, f"needs a Linux recording of the Python executor for {self.triple}")])
 
     def test_uv_identity_ignores_the_body_of_a_server_that_ignores_range(self):
         release = self.uv()
