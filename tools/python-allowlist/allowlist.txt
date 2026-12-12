@@ -1,5 +1,3 @@
-dotfiles/base/.agents/skills/docs-refresh/scripts/docs-refresh-audit-test.py
-dotfiles/base/.agents/skills/docs-refresh/scripts/docs-refresh-audit.py
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
 dotfiles/base/.local/bin/agent-instructions.py
 dotfiles/base/.local/bin/close-stale-prs.py
@@ -19,7 +17,6 @@ dotfiles/disk-pressure-test.py
 dotfiles/export-cookies-test.py
 dotfiles/harness-lean-test.py
 dotfiles/instructions-test.py
-dotfiles/linux/.local/bin/uninstall-asahi.py
 dotfiles/model-attest-test.py
 dotfiles/orchestrate-test.py
 dotfiles/pi-codex-api-interactive-test.py
@@ -35,9 +32,6 @@ dotfiles/spkill-test.py
 dotfiles/sweep-test.py
 dotfiles/worktree-prepare-test.py
 dotfiles/worktree-retire-test.py
-experiments/img-codec/evaluate.py
-experiments/img-codec/host.py
-experiments/img-codec/pipeline.py
 host/alpine/provision.py
 host/alpine/tests/test_provision.py
 host/alpine/tests/test_tuning.py

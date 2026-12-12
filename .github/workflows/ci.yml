@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -39,7 +39,7 @@ jobs:
             test -e "$loader"
           fi
 
-      - uses: laputa-systems/buildlib/setup@93bc21bee5531eab4793e7a66649767d8bdd4337 # v0.13.0
+      - uses: laputa-systems/buildlib/setup@v0.13.0
         with:
           tools: node
           lock: tools/sync/tools.lock.json
@@ -54,6 +54,11 @@ jobs:
 
       - name: Put the synced tools first on PATH
         run: printf '%s\n' "$GITHUB_WORKSPACE/.work/ci-home/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Verify workflow dependency lockfile
+        run: gh actions-lock --verify --fail-on-warning
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Run repository tests
         env:
@@ -80,7 +85,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Remove preinstalled Brewfile packages
         run: |
@@ -100,7 +107,7 @@ jobs:
 
       - name: Resolve pnpm release metadata
         id: pnpm
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        uses: actions/github-script@v9.0.0
         with:
           script: return await (await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pnpm-release.mts`)).pnpmRelease({ github });
 

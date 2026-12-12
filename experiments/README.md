@@ -11,19 +11,10 @@ source (`TODO.md`) and the definition itself; the todo implementation remains th
 candidate. The objective is the absolute 512 MiB peak-memory budget enforced by
 the constraint.
 
-`img-codec.json` is the noisy external-codec consumer. It pins `img` 0.14.0, a
-frozen four-photo corpus, WebP `--score 95 --effort fast`, per-image fidelity
-and size gates, and a bounded worker count. See
-[`img-codec/README.md`](img-codec/README.md).
-
 ```sh
 experiment init experiments/usr-todo-list.json
 experiment run --definition experiments/usr-todo-list.json --hypothesis "avoid a second parse"
 experiment context --definition experiments/usr-todo-list.json
-
-experiment init experiments/img-codec.json
-experiment run --definition experiments/img-codec.json --hypothesis "batch the corpus with bounded workers"
-experiment context --definition experiments/img-codec.json
 ```
 
 State, evidence and retained patches live under the repository's shared Git

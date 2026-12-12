@@ -1,6 +1,6 @@
 +++
 name = "github-actions"
-summary = "GitHub Actions steps put logic in github-script modules or stdlib Python, pin every action with pinact, and pass pinact lint with least privilege."
+summary = "GitHub Actions steps put logic in github-script modules or stdlib Python, pin action dependencies, and pass pinact lint with least privilege."
 
 [[trigger]]
 paths = ["/.github/workflows/**", "/.github/actions/**", "action.yml", "action.yaml"]
@@ -32,10 +32,8 @@ Apply this when a change adds or changes a step in `.github/workflows/` or `.git
 
 ### Pinning
 
-- Write the version tag in `uses:` and run `pinact`. It resolves every external action to a full commit SHA with a version comment, without a token or the GitHub API. Do not hand-write SHAs.
-- Rerun `pinact` after changing any `uses:`, and commit the pinned workflow. `pinact --refresh` re-resolves existing pins from their version comments; choosing a newer version is an explicit edit.
-- Branch refs fail unless you pass `--allow-branches`. Do not pass it for a workflow you are adding; pin a tag.
-- A pin proves a SHA shape, not provenance. Where the repo keeps an approved catalog, also run `pinact lint --catalog CATALOG` and pin with `pinact fix --catalog CATALOG`.
+- For workflows onboarded to `.github/workflows/actions.lock`, use exact release tags where available and run `gh actions-lock` after editing `uses:`. Review the locked commits and commit the generated lockfile with the workflows.
+- Use full commit SHAs for external reusable workflows and for actions in workflows without lockfile coverage. Where inline pins use an approved catalog, also run `pinact lint --catalog CATALOG` and pin with `pinact fix --catalog CATALOG`.
 
 ### `actions/github-script`
 
@@ -58,7 +56,7 @@ Anti-pattern:
     [ -n "$PR" ] || gh pr create --head bot/update --title "chore: update" --body "..."
 ```
 
-Fix (`pinact` then replaces the tag with its SHA and a version comment):
+Fix (run `gh actions-lock` to record the tag's commit for an onboarded workflow):
 
 ```yaml
 - uses: actions/github-script@v9.0.0
@@ -85,7 +83,7 @@ Fix (`pinact` then replaces the tag with its SHA and a version comment):
 
 ### Least privilege
 
-Every touched workflow and action passes `pinact lint` (the `default` profile) with no findings. Fix a finding in the change instead of working around it. Also run `--profile=strict` on touched files and resolve its permission findings for the jobs you touched.
+Every touched workflow and action passes `pinact lint` (the `default` profile) with no findings except the lockfile-covered pins described below. Fix a finding in the change instead of working around it. Also run `--profile=strict` on touched files and resolve its permission findings for the jobs you touched.
 
 | Rule | Source | Requirement |
 |---|---|---|
@@ -94,7 +92,7 @@ Every touched workflow and action passes `pinact lint` (the `default` profile) w
 | No template injection | `pinact` `template-injection` | Never put `${{ }}` in `run:` or `script:`. Pass it through `env:` |
 | Safe triggers | `pinact` `dangerous-trigger` | A `pull_request_target`, `workflow_run`, or `issue_comment` workflow never checks out or runs PR code |
 | No secret leaks | `pinact` `credential-exposure` | A secret or token never reaches logs, outputs, artifacts, or untrusted steps |
-| Pinned actions | `pinact` `unpinned-uses` | Every external action is pinned, as above |
+| Pinned actions | `gh actions-lock --verify` or `pinact` `unpinned-uses` | Every external action is pinned, as above. For onboarded workflows the lock verification owns this rule. The legacy linter still reports covered tags as `unpinned-uses`. |
 | Scoped app tokens | review | Scope every `actions/create-github-app-token` with `permission-*` inputs, so the token does not get every permission the app has |
 | Named secrets | review | Name each secret. A computed lookup such as `secrets[matrix.name]` loads every repository secret into the runner |
 
@@ -106,13 +104,14 @@ Every touched workflow and action passes `pinact lint` (the `default` profile) w
 ### Verify
 
 - Run the module's tests with `node --test` or the repo's Python test runner.
-- Run `pinact --check` (offline) and `pinact lint` on every touched workflow and action, plus any other workflow linters the repo has, such as actionlint.
+- Run `gh actions-lock --verify-local --fail-on-warning` offline for onboarded workflows and `gh actions-lock --verify` in CI. Run `pinact --check` for workflows that use inline pins.
+- Run `pinact lint` on every touched workflow and action, plus any other workflow linters the repo has, such as actionlint.
 - Import the module the way `script:` does, with the same Node major version, to catch syntax that cannot be stripped.
 
 ## Adoption
 
 Apply these only when bringing a whole repository up to this standard with `/standardize`, not at the completion gate.
 
-- Run `pinact` over every workflow and action, and add `pinact --check` and `pinact lint` to a workflow the repository already runs.
+- Run `gh actions-lock` to onboard workflows and add a verification step to CI. Keep `pinact lint` for workflow linting.
 - Move each shell step's logic into `actions/github-script` modules or stdlib Python scripts, one workflow per change.
 - Narrow permissions one workflow per PR, so each can be reverted alone.

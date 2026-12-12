@@ -70,7 +70,8 @@ Run with `TMPDIR="$PWD/.work/tmp"`; interpreter and Node requirements are in [de
 - `sync` CLI, links and ownership formats: `tools/sync/test_links.py`, `test_integration.py`, `test_xsh_ownership.py`, `test_xsh_uninstall.py`.
 - Tool-call hook conformance and baseline: `tools/hook-fastpath/test_replay.py`; `python3 -I tools/hook-fastpath/replay.py check --reference` (offline) and `bench --reference` (timed, separate from tests).
 - `sync` installers and archives: `tools/sync/test_xsh_tools_*.py`; agent-mail MCP registration and Intercom retirement: `tools/sync/test_xsh_bridges.py`.
-- `pinact` CLI, workflow YAML and action pins: `tools/pinact/test_pinact.py`, `tools/pinact/tests/`.
+- GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline and `gh actions-lock --verify` with GitHub authentication.
+- `pinact` CLI and workflow YAML lint fixtures: `tools/pinact/test_pinact.py`, `tools/pinact/tests/`.
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh`; `decide` CLI and JSON: `tools/decide/tests/test_decide.py`.
 - Many registered checks, including `tools/todo/tests/test_todo.py`, run through `sh sync check --changed` rather than `make test`.
 - Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/`; full suite requires its documented development install.

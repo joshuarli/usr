@@ -31,15 +31,14 @@ Build the following conditions on the common baseline:
 
 Define the exact file and prompt-field sets, root text, and generated projections for each condition. Keep executable skill helpers installed identically on all sides; ablating a skill's implementation would change the experiment. Human-facing docs and legally required text can remain as repository artifacts, but must be inaccessible as extra agent text in C. If a file is a runtime input, fixture, embedded resource, or executable example, hold its bytes fixed. Record any unavoidable shared text and narrow the hypothesis; do not claim strict C isolation when extra text remains exposed.
 
-Check every condition against the baseline using the bundled [helper](../scripts/docs-refresh-audit.py):
+Check every condition against the common baseline from the repository root.
 
 ```sh
-python3 /path/to/docs-refresh/scripts/docs-refresh-audit.py compare \
-  --root /path/to/repo --base BASE --candidate CONDITION \
-  --allow AGENTS.md --allow .agents/skills/example/SKILL.md
+git diff --raw --no-renames BASE CONDITION
+git diff --no-ext-diff --no-textconv --no-renames BASE CONDITION
 ```
 
-Supply exact paths, not directory wildcards. The helper compares complete recursive Git trees and rejects differences outside the allowlist, executable or symlink entries, non-text blobs, and mode changes. Check A, B, and C, including additions and deletions. Inspect every allowlisted path for code consumers first: UTF-8 text is not necessarily non-executable. The helper establishes a file-level boundary, not semantic purity or runtime isolation. For inline configuration prompts, prove parsed non-text configuration is identical with a targeted check, or keep the file fixed and declare that limitation.
+Compare the full trees for A, B, and C, including additions and deletions. Require every changed path to match an exact allowlist entry and every present side to be a regular non-executable file (mode `100644`) containing UTF-8 text without NUL bytes. Inspect the allowed changes for code consumers. For inline configuration prompts, prove the parsed configuration outside the prompt fields is identical with a targeted check, or keep the file fixed and declare that limitation.
 
 Capture the effective harness configuration, mounted tools, external/global instructions, environment inputs, and injected prompts too. Tree equality alone does not freeze these. Verify the executed snapshots match the checked commits, and record dirty/untracked files and generator output before each run.
 
