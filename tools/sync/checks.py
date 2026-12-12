@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Literal, Optional, Sequence
@@ -704,14 +704,35 @@ def run_one(root: Path, p: Planned, tree: str) -> dict[str, object]:
     return record
 
 
+def progress_of(check_id: str, record: dict[str, object], elapsed: float) -> str:
+    if "skipped" in record:
+        return f"{check_id}: skipped"
+    if record.get("reused"):
+        return f"{check_id}: exit 0 (reused)"
+    return f"{check_id}: exit {record['exit_code']} ({elapsed:.0f}s)"
+
+
 def run_changed(root: Path, bases: Sequence[str], as_json: bool, registry: Sequence[Check] = REGISTRY,
                 jobs: int = max(1, (os.cpu_count() or 2) // 2)) -> int:
     result = plan(changed(root, bases), host_facts(registry), first_line_of(root), registry, index_differs(root))
     if any(p.check.id == "ty" and not p.skip for p in result.checks):
         unpack_buildlib(root)
     tree = fingerprint(root)
+    total = len(result.checks)
+    runnable = sum(1 for p in result.checks if not p.skip)
+    print(f"checks: running {runnable} of {total} checks with {jobs} workers", file=sys.stderr)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        records = list(pool.map(lambda p: run_one(root, p, tree), result.checks))
+        pending = {pool.submit(run_one, root, planned, tree): (number, time.monotonic())
+                   for number, planned in enumerate(result.checks)}
+        finished: dict[int, dict[str, object]] = {}
+        done = 0
+        for future in as_completed(pending):
+            number, started = pending[future]
+            finished[number] = future.result()
+            done += 1
+            print(f"checks: [{done}/{total}] {progress_of(result.checks[number].check.id, finished[number], time.monotonic() - started)}",
+                  file=sys.stderr)
+        records = [finished[number] for number in range(total)]
     if as_json:
         print(json.dumps({"results": records, "unmapped": list(result.unmapped)}, indent=2))
     else:

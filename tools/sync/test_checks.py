@@ -448,6 +448,23 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(0, checks.run_changed(self.root, (), False, registry, jobs=2))
         self.assertEqual(["one: exit 0", "two: exit 0"], out.getvalue().splitlines())
 
+    def test_changed_reports_progress_on_stderr_as_checks_finish(self):
+        area = Area("fake")
+        registry = (Check("one", (area,), ("true",), ("a.txt",)),
+                    Check("two", (area,), ("true",), ("a.txt",)))
+        (self.root / "a.txt").write_text("two\n")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(err):
+            self.assertEqual(0, checks.run_changed(self.root, (), False, registry, jobs=2))
+        self.assertEqual(["one: exit 0", "two: exit 0"], out.getvalue().splitlines())
+        lines = err.getvalue().splitlines()
+        self.assertEqual("checks: running 2 of 2 checks with 2 workers", lines[0])
+        progress = [line for line in lines[1:] if line.startswith("checks: [")]
+        self.assertEqual(2, len(progress))
+        self.assertEqual([1, 2], sorted(int(line.split("[", 1)[1].split("/", 1)[0]) for line in progress))
+        self.assertTrue(any("one: exit 0" in line for line in progress))
+        self.assertTrue(any("two: exit 0" in line for line in progress))
+
     def test_cancelled_staged_change_is_planned_and_reported(self):
         path = self.root / "sample.py"
         path.write_text("original\n")

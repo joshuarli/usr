@@ -32,6 +32,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         status=1
         continue
     fi
+    printf 'pre-push: running changed checks for %s; each suite reports as it finishes\n' "$local_ref" >&2
     sh sync check --changed "$@" || status=1
 done
 exit "$status"
