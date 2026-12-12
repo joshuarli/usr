@@ -159,14 +159,21 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual("requires dash on PATH", dash.skip)
 
     def test_per_file_checks_expand_once_per_changed_script(self):
-        heads = {"dotfiles/base/.local/bin/pk": "#!/bin/sh\n", "dotfiles/base/.local/bin/decide": "#!/usr/bin/env python3\n"}
-        changes = [Change("a/one.sh"), Change("b/two.sh"), *(Change(p) for p in heads)]
+        heads = {
+            "dotfiles/base/.local/bin/pk": "#!/bin/sh\n",
+            "dotfiles/base/.local/bin/decide": "#!/usr/bin/env python3\n",
+            ".githooks/pre-push": "#!/bin/sh\n",
+            "b/two.sh": "#!/bin/sh\n",
+            "tools/x/notes": "plain text\n",
+        }
+        changes = [Change("a/one.sh"), *(Change(p) for p in heads)]
         plan = checks.plan(changes, LINUX, lambda p: heads.get(p, ""))
-        shellcheck = sorted(p.argv for p in plan.checks if p.check.id in ("shellcheck-sh", "shellcheck-bin"))
+        shellcheck = sorted(p.argv for p in plan.checks if p.check.id == "shellcheck")
         self.assertEqual([
-            ("shellcheck", "-s", "sh", "a/one.sh"),
-            ("shellcheck", "-s", "sh", "b/two.sh"),
-            ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/pk"),
+            ("shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", ".githooks/pre-push"),
+            ("shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "a/one.sh"),
+            ("shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "b/two.sh"),
+            ("shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "dotfiles/base/.local/bin/pk"),
         ], shellcheck)
 
 

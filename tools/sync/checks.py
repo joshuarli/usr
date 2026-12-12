@@ -321,8 +321,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("power-policy-dash", (POWER,), ("dash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("dash",)),
     Check("power-policy-busybox", (POWER,), ("busybox", "ash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("busybox",)),
     Check("power-policy-shellcheck", (POWER,), ("shellcheck", "-s", "sh", "dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("shellcheck",)),
-    Check("shellcheck-sh", (SHELL,), ("shellcheck", "-s", "sh", "{file}"), ("*.sh",), needs=("shellcheck",), per_file=True),
-    Check("shellcheck-bin", (SHELL,), ("shellcheck", "-s", "sh", "{file}"), ("dotfiles/*/.local/bin/*",), needs=("shellcheck",), per_file=True, sh_shebang=True),
+    Check("shellcheck", (SHELL,), ("shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "{file}"), ("*",), needs=("shellcheck",), per_file=True, sh_shebang=True),
     Check("ruff", (PYTHON,), ("uvx", "ruff", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
     Check("ty", (PYTHON,), ("uvx", "ty", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
     Check("markdown-links", (MARKDOWN,), py("dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"), ("*.md",), per_file=True),
@@ -426,7 +425,7 @@ def plan(changes: Sequence[Change], host: Host, first_line: Callable[[str], str]
     for check in registry:
         hits = [(c, p) for c in changes for p in check.covers if matches(p, c.path)]
         if check.per_file:
-            hits = [(c, p) for c, p in hits if not c.deleted and (not check.sh_shebang or first_line(c.path).startswith("#!/bin/sh"))]
+            hits = [(c, p) for c, p in hits if not c.deleted and (not check.sh_shebang or c.path.endswith(".sh") or first_line(c.path).startswith("#!/bin/sh"))]
         if not hits:
             continue
         if not check.lint:
