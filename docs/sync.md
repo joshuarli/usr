@@ -308,6 +308,7 @@ Download tests set `SYNC_XSH_OFFLINE_URLS` to a JSON map from URL to `{"path": F
 - `/etc/alpine-release`, whose presence selects musl release assets without asking `ldd`.
 - `/etc/unbound/unbound.conf`, and `unbound-checkconf` in `/usr/sbin`, `/sbin` and `/usr/local/sbin`. The executors try `PATH` first; doctor puts the prefixed `sbin` and `bin` directories ahead of `PATH`, so one `sync doctor` run can consult two different validators.
 - `/etc/home/install-mode`, the profile when `DL_PROFILE` is unset.
+- `/opt/homebrew/bin/brew` and `/usr/local/bin/brew`, which `host:mac-packages` tries in that order before `brew` on `PATH`.
 
 Nothing else moves. `host/setup-linux`, which `host:alpine` runs to apply, still reads and writes the real `/etc`, so with the variable set the status probe and doctor judge a fixture while setup changes the real host. A relative value is refused before anything reads it: the launcher and `dotfiles/doctor` exit 2, and both executors fail when entered without the launcher. The variable grants nothing that control of the same user's environment does not: whoever sets it chooses those files and the validator that runs, as the same user's `PATH` already chooses `uname`, `ldd` and `unbound-checkconf`. The provisioner and `host/setup-linux` neither run sync as root nor read the variable. Test fixtures point it at an empty scratch directory, and a test that needs an Alpine host writes those files there.
 

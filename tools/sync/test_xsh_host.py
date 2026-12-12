@@ -271,6 +271,34 @@ class HostTaskTests(unittest.TestCase):
         del self.extra["FAKE_STATUS"]
         self.assertEqual(self.step("alpine", "status"), "true Unbound config valid")
 
+    def fake_brew(self, location: str, tag: str) -> None:
+        for lane in self.lanes.values():
+            program = lane / location
+            program.parent.mkdir(parents=True, exist_ok=True)
+            program.write_text(f'#!/bin/sh\necho {tag} "$1 $2" >> "$HOME/brew-calls"\nexit "${{FAKE_STATUS:-0}}"\n')
+            program.chmod(0o755)
+
+    def brew_calls(self) -> list[str]:
+        calls = {name: (lane / "home/brew-calls").read_text().splitlines() for name, lane in self.lanes.items()}
+        self.assertEqual(calls["python"], calls["xsh"])
+        return calls["xsh"]
+
+    def test_homebrew_is_looked_up_beneath_the_host_root_then_on_path(self) -> None:
+        self.fake_brew("bin/brew", "path")
+        self.assertEqual(self.step("mac", "status", "darwin"), "true Brewfile packages installed")
+        self.assertEqual(self.brew_calls(), ["path bundle check"])
+        self.fake_brew("host/usr/local/bin/brew", "usr-local")
+        self.assertEqual(self.step("mac", "status", "darwin"), "true Brewfile packages installed")
+        self.fake_brew("host/opt/homebrew/bin/brew", "opt")
+        self.extra["FAKE_STATUS"] = "1"
+        self.assertEqual(self.step("mac", "status", "darwin"), "false Brewfile packages missing")
+        self.assertEqual(self.brew_calls(), ["path bundle check", "usr-local bundle check", "opt bundle check"])
+        for lane in self.lanes.values():
+            (lane / "host/opt/homebrew/bin/brew").unlink()
+            (lane / "host/usr/local/bin/brew").unlink()
+            (lane / "bin/brew").unlink()
+        self.assertEqual(self.step("mac", "status", "darwin"), "false Homebrew absent")
+
     def test_relative_host_root_is_refused_without_the_launcher(self) -> None:
         self.extra["SYNC_HOST_ROOT"] = xsh_prepared.Unchecked("host")
         python, xsh = (stdout.splitlines()[-1] for stdout, _ in self.run_lanes("alpine", "status"))
