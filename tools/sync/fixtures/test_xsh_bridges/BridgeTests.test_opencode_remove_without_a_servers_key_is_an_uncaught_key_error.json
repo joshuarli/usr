@@ -1,0 +1,80 @@
+[
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {}\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+  },
+  {
+   "exit": 1,
+   "last stderr line": "KeyError: 'servers'",
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {}\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"other\": 1\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+  },
+  {
+   "exit": 1,
+   "last stderr line": "KeyError: 'servers'",
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"other\": 1\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"x\": 1,\n  \"mcp\": {\n    \"a\": {}\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "",
+   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+  },
+  {
+   "exit": 1,
+   "last stderr line": "KeyError: 'servers'",
+   "state": {
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"x\": 1,\n  \"mcp\": {\n    \"a\": {}\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stdout": ""
+  }
+ ]
+]

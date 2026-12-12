@@ -1,0 +1,88 @@
+[
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".local": "dir 755",
+    ".local/bin": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/agent-intercom": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex/dist": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex/dist/claude-server.mjs": "file 644 text:// companion\n",
+    ".local/share/agent-intercom/agent-intercom-codex/package.json": "file 644 text:{not json",
+    ".local/share/agent-intercom/agent-intercom-opencode": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-opencode/package.json": "file 644 text:{\"name\": \"@dataforxyz/other\"}",
+    ".local/share/agent-intercom/loose.txt": "file 644 text:loose\n",
+    ".local/share/agent-intercom/notes": "dir 755",
+    ".local/share/agent-intercom/notes/keep.txt": "file 644 text:keep\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-codex\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-opencode\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-codex\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-opencode\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/loose.txt\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/notes\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
+   "stdout": "sync: registered agent-mail MCP server for Claude Code\nsync: registered agent-mail MCP server for Pi\nsync: removed retired Intercom launcher <HOME>/.local/bin/claude-intercom-hook\nsync: removed retired Intercom launcher <HOME>/.local/bin/claude-intercom-mcp\nsync: removed retired Intercom launcher <HOME>/.local/bin/ccim\nsync: removed retired OpenCode Intercom plugin registration\n"
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".local": "dir 755",
+    ".local/bin": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/agent-intercom": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex/dist": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex/dist/claude-server.mjs": "file 644 text:// companion\n",
+    ".local/share/agent-intercom/agent-intercom-codex/package.json": "file 644 text:{not json",
+    ".local/share/agent-intercom/agent-intercom-opencode": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-opencode/package.json": "file 644 text:{\"name\": \"@dataforxyz/other\"}",
+    ".local/share/agent-intercom/loose.txt": "file 644 text:loose\n",
+    ".local/share/agent-intercom/notes": "dir 755",
+    ".local/share/agent-intercom/notes/keep.txt": "file 644 text:keep\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: agent-mail: retired Intercom install root is still present: <HOME>/.local/share/agent-intercom\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"type\": \"stdio\",\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+    ".config": "dir 755",
+    ".config/opencode": "dir 755",
+    ".local": "dir 755",
+    ".local/bin": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/agent-intercom": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex/dist": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-codex/dist/claude-server.mjs": "file 644 text:// companion\n",
+    ".local/share/agent-intercom/agent-intercom-codex/package.json": "file 644 text:{not json",
+    ".local/share/agent-intercom/agent-intercom-opencode": "dir 755",
+    ".local/share/agent-intercom/agent-intercom-opencode/package.json": "file 644 text:{\"name\": \"@dataforxyz/other\"}",
+    ".local/share/agent-intercom/loose.txt": "file 644 text:loose\n",
+    ".local/share/agent-intercom/notes": "dir 755",
+    ".local/share/agent-intercom/notes/keep.txt": "file 644 text:keep\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"agent-mail\": {\n      \"command\": \"agent-mail\",\n      \"args\": [\n        \"mcp\"\n      ],\n      \"exposure\": \"direct\"\n    }\n  }\n}\n",
+    "bin": "dir 755",
+    "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
+   },
+   "stderr": "sync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-codex\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-opencode\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-codex\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/agent-intercom-opencode\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/loose.txt\nsync: keeping unrecognized install tree <HOME>/.local/share/agent-intercom/notes\nsync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)\n",
+   "stdout": ""
+  }
+ ]
+]

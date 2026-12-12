@@ -244,7 +244,7 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-acquire", "test_xsh_acquire.py", fixture=("sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"), run=py),
     xsh_check("xsh-links", "test_links.py", "XshLinkTests", run=py),
     xsh_check("xsh-integration", "test_integration.py", "XshLinksIntegrationTests", "XshToolsIntegrationTests", "XshHomeIntegrationTests"),
-    xsh_check("xsh-bridges", "test_xsh_bridges.py", slow=True),
+    xsh_check("xsh-bridges", "test_xsh_bridges.py", slow=True, replayed=True),
     xsh_check("xsh-doctor", "test_xsh_doctor.py", fixture=(*FIXTURE, "dotfiles/doctor"), slow=True, replayed=True),
     xsh_check("xsh-tools-archive", "test_xsh_tools_archive.py", fixture=ARCHIVE_FIXTURE, slow=True),
     Check("installer", (INSTALLER,), bl("tools/sync/test_installer.py"), (*HARNESS_SWITCHES, "tools/sync/installer.py", "tools/sync/host_files.py", "tools/sync/test_installer.py", "tools/sync/tools.json", "tools/sync/fx-settings.json", "tools/sync/tools.lock.json", "tools/sync/ctrs.pin.json", "tools/sync/ctrs_release.py", "tools/sync/usr_hook_release.py", "tools/sync/usr-hook.pin.json", "host/alpine/tools-server.txt")),

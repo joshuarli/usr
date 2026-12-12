@@ -1,0 +1,1984 @@
+[
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:   \n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 2 column 1 (char 4)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:   \n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 2 column 1 (char 4)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:   \n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 2 column 1 (char 4)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:   \n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 2 column 1 (char 4)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:[1, 2",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting ',' delimiter: line 1 column 6 (char 5)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:[1, 2",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting ',' delimiter: line 1 column 6 (char 5)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:[1, 2",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting ',' delimiter: line 1 column 6 (char 5)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:[1, 2",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting ',' delimiter: line 1 column 6 (char 5)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{'a': 1}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{'a': 1}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{'a': 1}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{'a': 1}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 1,}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 1,}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 1,}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 1,}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:nope",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:nope",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:nope",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:nope",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 1} x",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Extra data: line 1 column 10 (char 9)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 1} x",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Extra data: line 1 column 10 (char 9)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 1} x",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Extra data: line 1 column 10 (char 9)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 1} x",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Extra data: line 1 column 10 (char 9)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 01}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting ',' delimiter: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 01}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting ',' delimiter: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 01}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting ',' delimiter: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": 01}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting ',' delimiter: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": tru}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": tru}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": tru}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"a\": tru}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:[]",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:[]",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:[]",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:[]",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:3",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:3",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:3",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:3",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:null",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:null",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:null",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:null",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:\"text\"",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:\"text\"",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:\"text\"",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:\"text\"",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude configuration must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": []}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": []}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": []}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": []}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": null}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": null}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": null}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": null}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": \"x\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": \"x\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": \"x\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": \"x\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": 3}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": 3}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": 3}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": 3}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Claude mcpServers must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"é\": nul}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"é\": nul}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"é\": nul}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"é\": nul}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: cannot parse <HOME>/.claude.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "dir 755",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: [Errno 21] Is a directory: '<HOME>/.claude.json'\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "dir 755",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: [Errno 21] Is a directory: '<HOME>/.claude.json'\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "link <HOME>/elsewhere.json",
+    "elsewhere.json": "file 644 text:{}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: refusing symlinked Claude configuration: <HOME>/.claude.json\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "link <HOME>/elsewhere.json",
+    "elsewhere.json": "file 644 text:{}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: refusing symlinked Claude configuration: <HOME>/.claude.json\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "link <HOME>/elsewhere.json",
+    "elsewhere.json": "file 644 text:{}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: refusing symlinked Claude configuration: <HOME>/.claude.json\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:﻿{\n  \"keep\": 1\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Node.js is missing\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:﻿{\n  \"keep\": 1\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:﻿{\n  \"keep\": 1\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:   \n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 2 column 1 (char 4)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:   \n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 2 column 1 (char 4)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:   \n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 2 column 1 (char 4)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:   \n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 2 column 1 (char 4)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:[1, 2",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting ',' delimiter: line 1 column 6 (char 5)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:[1, 2",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting ',' delimiter: line 1 column 6 (char 5)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:[1, 2",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting ',' delimiter: line 1 column 6 (char 5)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:[1, 2",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting ',' delimiter: line 1 column 6 (char 5)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{'a': 1}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{'a': 1}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{'a': 1}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{'a': 1}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 1,}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 1,}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 1,}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 1,}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Illegal trailing comma before end of object: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:nope",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:nope",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:nope",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:nope",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 1 (char 0)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 1} x",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Extra data: line 1 column 10 (char 9)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 1} x",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Extra data: line 1 column 10 (char 9)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 1} x",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Extra data: line 1 column 10 (char 9)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 1} x",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Extra data: line 1 column 10 (char 9)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 01}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting ',' delimiter: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 01}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting ',' delimiter: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 01}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting ',' delimiter: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": 01}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting ',' delimiter: line 1 column 8 (char 7)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": tru}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": tru}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": tru}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"a\": tru}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:[]",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:[]",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:[]",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:[]",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:3",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:3",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:3",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:3",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:null",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:null",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:null",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:null",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:\"text\"",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:\"text\"",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:\"text\"",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:\"text\"",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi configuration must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": []}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": []}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": []}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": []}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": null}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": null}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": null}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": null}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": \"x\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": \"x\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": \"x\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": \"x\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": 3}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": 3}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": 3}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": 3}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Pi mcpServers must be an object\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"é\": nul}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"é\": nul}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"é\": nul}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"é\": nul}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: cannot parse <HOME>/.pi/agent/mcp.json: Expecting value: line 1 column 7 (char 6)\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "dir 755",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: [Errno 21] Is a directory: '<HOME>/.pi/agent/mcp.json'\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "dir 755",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: [Errno 21] Is a directory: '<HOME>/.pi/agent/mcp.json'\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "link <HOME>/elsewhere.json",
+    "elsewhere.json": "file 644 text:{}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: refusing symlinked Pi configuration: <HOME>/.pi/agent/mcp.json\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "link <HOME>/elsewhere.json",
+    "elsewhere.json": "file 644 text:{}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: refusing symlinked Pi configuration: <HOME>/.pi/agent/mcp.json\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "link <HOME>/elsewhere.json",
+    "elsewhere.json": "file 644 text:{}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: refusing symlinked Pi configuration: <HOME>/.pi/agent/mcp.json\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:﻿{\n  \"keep\": 1\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: Node.js is missing\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:﻿{\n  \"keep\": 1\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:﻿{\n  \"keep\": 1\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stdout": ""
+  }
+ ]
+]
