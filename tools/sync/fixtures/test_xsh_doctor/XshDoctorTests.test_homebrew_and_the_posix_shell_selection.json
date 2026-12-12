@@ -1,0 +1,130 @@
+[
+ {
+  "passed": false,
+  "quiet_stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "problem: Brewfile packages missing or check failed",
+   "bundle check: bundle check --file=$ROOT/host/macos/Brewfile",
+   "missing: wget",
+   "macOS shell:",
+   "ok: /bin/sh runs dash"
+  ]
+ },
+ {
+  "passed": true,
+  "quiet_stderr": null,
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "ok: Brewfile packages are installed",
+   "macOS shell:",
+   "ok: /bin/sh runs dash",
+   "ok: doctor passed"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "problem: Homebrew is missing",
+   "macOS shell:",
+   "ok: /bin/sh runs dash"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 2 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "problem: Homebrew is missing",
+   "macOS shell:",
+   "problem: /bin/sh runs /bin/bash, not dash; run: sh host/macos/setup-macos posix-sh"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 2 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "macOS packages:",
+   "problem: Homebrew is missing",
+   "macOS shell:",
+   "problem: /bin/sh runs , not dash; run: sh host/macos/setup-macos posix-sh"
+  ]
+ }
+]
