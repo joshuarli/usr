@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "tools/bench/bench.py"
 WORK = ROOT / ".work/tmp"
 _spec = importlib.util.spec_from_file_location("bench_under_test", BENCH)
+assert _spec is not None and _spec.loader is not None
 bench = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = bench
 _spec.loader.exec_module(bench)
@@ -24,7 +25,7 @@ SENTINELS = {bench.HOME_SENTINEL: bench.SENTINEL_DATA}
 TOOL_SENTINELS = {bench.BIN_SENTINEL: bench.SENTINEL_DATA}
 
 
-def materialize(home: Path, files: dict, records: dict) -> None:
+def materialize(home: Path, files: dict[str, bench.Entry], records: dict[str, str]) -> None:
     for rel, entry in sorted(files.items()):
         path = home / rel
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -41,7 +42,7 @@ def materialize(home: Path, files: dict, records: dict) -> None:
     (home / (bench.OWNED + ".verified.json")).write_text(json.dumps({"schema": 1, "entries": proven}), encoding="utf-8")
 
 
-def links_home(home: Path, texts: dict) -> Path:
+def links_home(home: Path, texts: dict[str, str]) -> Path:
     home = Path(os.path.realpath(home))
     materialize(home, *bench.links_layout(texts, SENTINELS))
     return home
@@ -105,7 +106,7 @@ class BenchTests(unittest.TestCase):
             self.assertEqual(0, removed.returncode, removed.stderr)
             self.assertEqual([], os.listdir(work))
 
-    def test_executor_rows_need_a_complete_xsh_runtime(self):
+    def test_the_xsh_override_needs_a_complete_runtime(self):
         WORK.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=WORK) as tmp:
             runtime = Path(tmp)
@@ -118,13 +119,54 @@ class BenchTests(unittest.TestCase):
             listed = run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime))
             self.assertEqual(0, listed.returncode, listed.stderr)
             names = [line.split()[0] for line in listed.stdout.splitlines()]
-            self.assertIn("sync-links-fresh.python", names)
             self.assertIn("sync-links-fresh.xsh", names)
+            self.assertFalse([name for name in names if name.endswith(".python")])
             self.assertEqual(2, run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime), "--xsh-prepared", "warm").returncode)
             for state in ("off", "miss", "hit"):
                 self.assertEqual(0, run(BENCH, "--list", "--xsh", str(xsh), "--xsh-buildlib", str(runtime), "--xsh-prepared", state).returncode)
-            plain = [line.split()[0] for line in run(BENCH, "--list").stdout.splitlines()]
-            self.assertFalse([name for name in plain if name.endswith((".python", ".xsh"))])
+
+    def test_the_sync_rows_exist_without_runtime_flags_and_none_is_python(self):
+        listed = run(BENCH, "--list")
+        self.assertEqual(0, listed.returncode, listed.stderr)
+        names = [line.split()[0] for line in listed.stdout.splitlines()]
+        for row in ("sync-list", "sync-links-fresh", "sync-links-converged", "sync-tools-warm", "sync-tools-mixed", "sync-plan"):
+            self.assertIn(f"{row}.xsh", names)
+        self.assertEqual([], [name for name in names if name.endswith(".python")])
+
+    def test_every_row_named_for_an_executor_launches_that_executor(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+            root = Path(tmp)
+            calls = root / "calls"
+            runtime = root / "runtime"
+            fakebin = root / "fakebin"
+            runtime.mkdir()
+            fakebin.mkdir()
+            xsh = runtime / "xsh"
+            xsh.write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\n', encoding="utf-8")
+            (runtime / "install.xsh").write_text("", encoding="utf-8")
+            curl = fakebin / "curl"
+            curl.write_text("#!/bin/sh\nexit 22\n", encoding="utf-8")
+            for script in (xsh, curl):
+                script.chmod(0o755)
+            fixture = bench.Fixture(root / "fixture", (xsh, runtime))
+            fixture.scratch.mkdir()
+            linked = fixture.scratch / "linked"
+            linked.mkdir()
+            fixture.linked_home = lambda: linked
+            fixture.seeded_home = lambda name, installed: fixture.fresh(name)
+            rows = [row for row in bench.workloads(fixture) if "." in row.name]
+            self.assertGreaterEqual(len(rows), 6)
+            for row in rows:
+                with self.subTest(row=row.name):
+                    self.assertEqual("xsh", row.name.rpartition(".")[2], "no executor but xsh exists")
+                    calls.write_text("", encoding="utf-8")
+                    prepared = row.prepare()
+                    env = dict(prepared.env, PATH=f"{fakebin}:/usr/bin:/bin")
+                    subprocess.run(prepared.argv, cwd=prepared.cwd, env=env, capture_output=True, timeout=60)
+                    launched = calls.read_text(encoding="utf-8").splitlines()
+                    self.assertEqual(1, len(launched), f"{row.name} launched {launched}")
+                    self.assertIn("tools/sync/sync.xsh", launched[0])
 
 
 class OracleTests(unittest.TestCase):
