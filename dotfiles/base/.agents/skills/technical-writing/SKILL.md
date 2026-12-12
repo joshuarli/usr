@@ -1,11 +1,11 @@
 ---
 name: technical-writing
-description: "Apply when writing or substantially rewriting a doc, README, design doc, or PR description, or reviewing one: one reader mode per document, one reading per sentence. Skip few-line edits to an existing doc, code comments, product copy, and chat replies."
+description: "Apply when writing or substantially rewriting a doc, README, design doc, or non-bug PR description, or reviewing one: one reader mode per document, one reading per sentence. Skip few-line edits to an existing doc, code comments, product copy, and chat replies."
 ---
 
 # Technical Writing
 
-Write so a tired engineer understands on the first read. The codebase is the word list: use the real symbol, file, flag, or command name, never a synonym. Cut every word that does no work, and when a rule makes a sentence worse, fix the sentence another way. When asked to unslop, `unslop` owns word choice, sentence-case headings, and keeping articles.
+Write so a tired engineer understands on the first read. The codebase is the word list: use the real symbol, file, flag, or command name, never a synonym. Cut every word that does no work, and when a rule makes a sentence worse, fix the sentence another way. `unslop` owns word choice, voice, sentence length, sentence-case headings, and keeping articles.
 
 ## Pick the mode first
 
@@ -22,19 +22,16 @@ Never mix modes. Split and link.
 
 - Address the reader as "you", in the present tense. Write instructions as commands: "Click Submit."
 - Put the condition before the instruction and the common case before the exception.
-- One instruction per sentence. Split an instruction past about 20 words and any other sentence past about 25.
-- Say who acts. Passive only when the actor is unknown or beside the point.
 - Give each thing one name everywhere. Call an action by one verb throughout.
 - Keep "only" and "not" next to the word they change. Break long noun strings into a phrase with a verb.
 - Make every "it", "this", and "they" point to one obvious noun. Never use "this" or "which" for a whole clause.
 - Use periods, not semicolons. No slashes ("a, b, or both", not "and/or"), no "(s)", no idioms or Latin abbreviations.
 - Headings carry the point. A task heading is a verb phrase. Numbered lists for sequences, bullets for the rest, each introduced by a full sentence.
 - Link with words that say where it goes. Never "click here". Never "simply" or "easy" in a procedure.
-- Vary sentence length on purpose and be specific: not "schema changes can cause issues" but "a column rename fails the build".
 
 ## PR descriptions
 
-A PR body is a briefing a reviewer reads in under a minute: what changed, why, how it was verified, what the reviewer must decide. Do not paste logs, SHA lists, or metric tables; link them. Every number or file-tree claim must match the code at the commit that lands the PR.
+A bug-fix PR description follows [bug-report](../bug-report/SKILL.md). Any other PR body is a briefing a reviewer reads in under a minute: what changed, why, how it was verified, what the reviewer must decide. Do not paste logs, SHA lists, or metric tables; link them. Every number or file-tree claim must match the code at the commit that lands the PR.
 
 Before: "Configuration of the budget script is performed via budget.json. Note that it's important to remember that running with --write should only be done when lowering it."
 

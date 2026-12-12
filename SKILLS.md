@@ -8,11 +8,11 @@ With no slash injection (Muse Code API, `muse serve`, `muse exec`), after an exp
 
 ## Default
 
-You rarely need to name a skill. `do` loads on its own for work with real uncertainty, dependent steps, or consequential changes, and routes to the others.
+You rarely need to name a skill. Auto skills load from an ordinary request. Name `/do` to route substantial work with real uncertainty, dependent steps, or consequential changes through a proportionate workflow that calls the others.
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
-| `do` | Auto | Run a substantial task end to end, keeping scope and authority fixed and checking the outcome with evidence. `/do <task>` forces it. |
+| `do` | Explicit | Run a substantial task end to end, keeping scope and authority fixed and checking the outcome with evidence: `/do <task>`. |
 | `orchestrate` | Auto | Split work across subagents to cut cost, isolate context, or parallelize. `do` calls it when delegation pays. |
 | `architect` | Auto | Compare structurally different designs before a consequential, uncertain change. Skipped for routine edits. |
 | `agent-first-cli` | Auto | Design or change a CLI an agent must drive: audit capability parity, keep a machine-readable contract with observable durable state, make selection lossless, and ship agent instructions with the tool. |
@@ -62,7 +62,7 @@ Use `brainstorm` to find candidate work, `ultrareview` to find defects, `ultratr
 
 ## Maintenance
 
-For this repository's agent setup, use the repo-local [`refresh`](.agents/skills/refresh/SKILL.md) explicitly (`$refresh` in Codex or `/refresh` in a slash-command harness). It reviews current models, system cards, prompting guidance, harness compatibility, effective tier pins, and subscription economics, then implements changes already authorized in the request. A bare refresh reports recommendations. The detailed audit procedure remains [`agent-config-refresh`](.agents/skills/agent-config-refresh/SKILL.md).
+For this repository's agent setup, use the repo-local [`agent-config-refresh`](.agents/skills/agent-config-refresh/SKILL.md) explicitly (`$agent-config-refresh` in Codex or `/agent-config-refresh` in a slash-command harness). It reviews current harness releases, models, system cards, prompting guidance, effective tier pins, and subscription economics, then implements changes already authorized in the request. A bare invocation reports recommendations.
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ For this repository's agent setup, use the repo-local [`refresh`](.agents/skills
 | `test-pyramid` | Explicit | Audit and improve a project's testing layers, smallest relevant correctness/performance/memory gates, host-aware measurements and concise reports. Also supports audit-only and campaign-planning requests. Full stays manual-only. |
 | `bench-pyramid` | Explicit | Audit a project's benchmarks and profiling for representative workloads, metric coverage and observability, then add one full-suite entrypoint with a preflight and tiered selective runs. Full stays manual-only. |
 | `refactor-benchmarks` | Auto | Restructure benchmarks around representative user workflows, realistic multi-tier fixtures, macro user journeys, and allocation tracking instead of synthetic micro-loops. |
-| `optimize-ci` | Auto | Cut CI wall time without dropping coverage: measure step and job durations, find serialized or cold work, parallelize or cache it, and verify in the real pipeline. |
+| `optimize-ci` | Explicit | Cut CI wall time without dropping coverage: measure step and job durations, find serialized or cold work, parallelize or cache it, and verify in the real pipeline. |
 
 ## Campaigns
 
@@ -102,11 +102,10 @@ Repo upkeep and getting work merged.
 | `green` | Explicit | Get CI green for where you stand, with unattended execution: on a feature branch, bring its open PR to merge-ready (conflicts, bot comments, required CI); on the default branch, fix its CI. It never merges. |
 | `upgrade` | Explicit | Bump dependencies and pins to the newest stable versions, then run focused checks. |
 | `standardize [standard...] [path...]` | Explicit | Bring a repo or paths up to every applicable coding standard in `~/.agents/standards/`; a whole-repo run also does each standard's adoption work (tool pins, floors, stack migrations). |
-| `gardening` | Auto | Clear small mechanical chores around paused or future campaign work: green automated PRs, easy P3/P4 tickets, lint chores, and tiny simplifications. It never resumes a campaign or touches load-bearing work. |
-| `stabilize` | Auto | Repair existing defects and unreliable gates before feature or performance work resumes, including consequential campaign prerequisites. Finish at a verified repair checkpoint with explicit blockers. |
+| `gardening` | Auto | Clear small mechanical chores around paused or future campaign work: green automated PRs, easy P3/P4 tickets, lint chores, and tiny simplifications. Its stabilize mode instead repairs existing defects and unreliable gates before feature or performance work resumes, finishing at a verified repair checkpoint with explicit blockers. It never resumes a campaign or touches load-bearing work. |
 | `docs-refresh` | Explicit | Refresh and shorten docs, replace enforceable agent prose with code or checks, and run a preregistered blinded ablation of remaining instructions. Honors a caller's narrower docs-only scope. |
-| `git-history-trim` | Auto | Audit Git storage, verify a restorable backup, and preview a measured history rewrite before asking to publish it. |
-| `scrub` | Auto | Audit a repo and its full history for private information, classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures before publication. |
+| `git-history-trim` | Explicit | Audit Git storage, verify a restorable backup, and preview a measured history rewrite before asking to publish it. |
+| `scrub` | Explicit | Audit a repo and its full history for private information, classify what must go, and prepare a backed-up rewrite that replaces it with synthetic fixtures before publication. |
 | `vacation` | Explicit | Leave a repo so its `.work/` can be deleted with nothing lost: pause any campaign, ship unique lanes, branches and scratch to the default branch, pushed branches or an archive branch, record the rebuild order in **Status**, then reclaim local scratch automatically once valuable in-flight results are safe. |
 | `linux-capsule` | Explicit | Prove a fresh Linux host can set up the repo from scratch: run its bootstrap and full checks in a pristine container from a clean clone, and fix what breaks. |
 

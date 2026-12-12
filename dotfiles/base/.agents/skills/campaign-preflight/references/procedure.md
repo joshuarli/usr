@@ -48,7 +48,7 @@ A repository with no current or planned work keeps only the header; the sections
    - Hard stops are few, and each one parks the item: an irreversible or outside-the-repo action, a boundary the roadmap forbids, or a loop that cannot check anything.
    - Fix egregious problems met on the way, in their own commit, to thresholds stated in numbers. Record anything else and leave it.
    - Parity before optimization.
-   - Parallel lanes for the disjoint sets named in **Sequence**, serial otherwise, each in a worktree at `.work/wt/<lane>`, never `/tmp`, following [`orchestrate`'s worktree lifecycle](../../orchestrate/SKILL.md#worktree-lifecycle).
+   - Parallel lanes for the disjoint sets named in **Sequence**, serial otherwise, each in a worktree at `.work/wt/<lane>`, following [`orchestrate`'s worktree lifecycle](../../orchestrate/SKILL.md#worktree-lifecycle).
    - Every commit is a Conventional Commit with the workstream as its scope. The item ID belongs in the body. Code comments never cite the roadmap.
 3. **Sequence:** every ready item across campaigns, in execution order, each with ID, campaign, owned files, prerequisites, and acceptance command. State which ownership sets are disjoint.
 4. **One section per campaign**, in the order its items first appear in **Sequence**:

@@ -27,16 +27,11 @@ Run each check and fix what fails:
 1. `git worktree prune && git worktree list`: only the main checkout remains, plus any tree named in **Status** with a current consumer and allowed with `codex-campaign-closeout.py allow`.
 2. `git branch --no-merged`: every branch is named in **Status** or is empty and deleted per `orchestrate`'s worktree lifecycle.
 3. No campaign process, cron, or wakeup remains. The roadmap does not reference `/tmp` or `$TMPDIR`.
-4. The main checkout is clean, and `docs/roadmap.md` is committed there. No other plan, status, or handoff file exists. Deleting `.work/` would not remove the handoff or anything required to resume. Link this durable path in the final reply, never a scratch-worktree path.
+4. The main checkout is clean, and `docs/roadmap.md` is committed there. No other plan, status, or handoff file exists ([one roadmap](../orchestrate/references/campaigns.md#prepare)). Deleting `.work/` would not remove the handoff or anything required to resume. Link this durable path in the final reply, never a scratch-worktree path.
 
 ## The handoff
 
-The handoff is the roadmap's **Status** block, never a separate file or section. Rewrite it in place, under 20 lines, and do not keep the previous handoff.
-
-- `paused <date>`, the campaign and slice where work stopped, and the first command. The resume prompt is always "resume the roadmap".
-- The last accepted revision, and whether the integration branch is green.
-- Each parked branch with its item, cause, and retry condition. A parked item is a branch; name no checkout as retained unless a process still uses it, and never record retention without a cause.
-- The next slice, which may belong to a different campaign in **Sequence**.
+The handoff is the roadmap's **Status** block in [its final shape](../campaign-preflight/references/procedure.md#shape-of-the-final-doc), never a separate file or section. Rewrite it in place, under 20 lines, as `paused <date>`, and do not keep the previous handoff. Record each parked branch with its item, cause, and retry condition. A parked item is a branch; name no checkout as retained unless a process still uses it, and never record retention without a cause. The next slice may belong to a different campaign in **Sequence**.
 
 Commit the roadmap alone as `docs(roadmap): pause ...`, complete the publication rule, and stop.
 
