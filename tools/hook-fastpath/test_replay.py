@@ -57,6 +57,15 @@ class ReplayTests(unittest.TestCase):
         self.assertTrue(replay.regressions(baseline, delayed))
         self.assertFalse(replay.regressions(baseline, baseline))
 
+    def test_shell_rule_fires_and_stays_silent_natively(self):
+        self.assertEqual(failed(replay.run_check(components=("shellrule",))), set())
+
+    def test_noop_in_place_of_shell_rule_fails_only_denials(self):
+        report = replay.run_check(only("shellrule", lambda command: "true"), components=("shellrule",))
+        denied = {f"{case.name} [native]" for case in replay.shellrule_cases() if case.output is not replay.silent}
+        self.assertGreater(len(denied), 10)
+        self.assertEqual(failed(report), denied | {"shellrule/grep [corrupt-binary]"})
+
     def test_codex_trust_matches_hook_definitions(self):
         self.assertEqual(replay.codex_trust_drift(), [])
         # Codex 0.173 hooks/list reported this hash for the unchanged campaign-closeout Stop hook.

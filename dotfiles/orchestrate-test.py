@@ -384,7 +384,8 @@ class OrchestrateTests(unittest.TestCase):
                 self.assertIn("without bridge probes, fallback or lane registration", generated, path)
                 self.assertNotIn("USR_DELEGATION", generated, path)
         settings = json.loads(read("dotfiles/base/.claude/settings.json"))
-        self.assertNotIn("PreToolUse", settings.get("hooks", {}))
+        pre_tool = [hook.get("command", "") for group in settings.get("hooks", {}).get("PreToolUse", []) for hook in group.get("hooks", [])]
+        self.assertFalse([command for command in pre_tool if "tier-gate" in command], pre_tool)
         self.assertFalse((ROOT / "dotfiles/base/.local/bin/agent-tier-gate").exists())
 
     def test_native_subagents_cover_codex(self):

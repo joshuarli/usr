@@ -10,6 +10,7 @@ mod input;
 mod mail;
 mod pyjson;
 mod reference;
+mod shellrule;
 mod standards;
 
 use std::io::Write;
@@ -38,13 +39,16 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let mut input = Input::stdin();
+    if matches!(args.as_slice(), [component] if component == "shellrule") {
+        return emit(&shellrule::hook(&mut input), 0);
+    }
     let reference = match args.as_slice() {
         [component] if component == "disk" => Reference::Disk,
         [component] if component == "standards" => Reference::Standards,
         [component] if component == "guard" => Reference::Guard,
         [component, event] if component == "mail" && MAIL_EVENTS.contains(&event.as_str()) => Reference::Mail(event.clone()),
         _ => {
-            eprintln!("usage: usr-hook disk|standards|guard|mail EVENT < event.json");
+            eprintln!("usage: usr-hook disk|standards|guard|shellrule|mail EVENT < event.json");
             return ExitCode::from(2);
         }
     };
@@ -58,15 +62,15 @@ fn main() -> ExitCode {
         Reference::Mail(event) => mail::hook(&mut input, event),
     };
     match outcome {
-        Outcome::Exit { stdout, code } => {
-            if !stdout.is_empty() {
-                let mut out = std::io::stdout().lock();
-                if out.write_all(&stdout).and_then(|()| out.flush()).is_err() {
-                    return ExitCode::from(code);
-                }
-            }
-            ExitCode::from(code)
-        }
+        Outcome::Exit { stdout, code } => emit(&stdout, code),
         Outcome::Fallback => fallback::run(reference, &mut input),
     }
+}
+
+fn emit(stdout: &[u8], code: u8) -> ExitCode {
+    if !stdout.is_empty() {
+        let mut out = std::io::stdout().lock();
+        let _ = out.write_all(stdout).and_then(|()| out.flush());
+    }
+    ExitCode::from(code)
 }

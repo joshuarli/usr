@@ -50,6 +50,20 @@ fn option_takes_value(wrapper: &str, option: &str) -> bool {
 /// Python raised ValueError ("No closing quotation" or "No escaped character").
 pub struct LexError;
 
+/// Which commands a walk visits. `Reference` is the Python `check()` walk; `Invocations` visits only
+/// commands the shell would run on their own: not pipe filters, `command -v` lookups or here-document bodies.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Scope {
+    Reference,
+    Invocations,
+}
+
+/// What a command walk looks for: `hit` judges each command word (after wrappers, assignments and keywords).
+pub struct Rule<'a, T> {
+    pub hit: &'a dyn Fn(&str) -> Option<T>,
+    pub scope: Scope,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum State {
     Space,
@@ -185,12 +199,12 @@ impl Lexer {
     }
 }
 
-fn basename(word: &str) -> &str {
+pub fn basename(word: &str) -> &str {
     word.rsplit_once('/').map_or(word, |(_, base)| base)
 }
 
-fn is_invocation(word: &str) -> bool {
-    basename(word) == "pi-subagent-bridge"
+fn is_invocation(word: &str) -> Option<()> {
+    (basename(word) == "pi-subagent-bridge").then_some(())
 }
 
 fn is_assignment(word: &str) -> bool {
@@ -225,7 +239,11 @@ fn quote(word: &str) -> String {
     format!("'{}'", word.replace('\'', "'\"'\"'"))
 }
 
-fn check_words(words: &[String], depth: u32) -> Result<bool, LexError> {
+fn is_lookup_flag(option: &str) -> bool {
+    option.strip_prefix('-').is_some_and(|rest| !rest.starts_with('-') && rest.contains(['v', 'V']))
+}
+
+fn check_words<T>(words: &[String], depth: u32, rule: &Rule<T>) -> Result<Option<T>, LexError> {
     let mut i = 0;
     while i < words.len() {
         let word = words[i].as_str();
@@ -234,26 +252,26 @@ fn check_words(words: &[String], depth: u32) -> Result<bool, LexError> {
             i += 1;
             continue;
         }
-        if is_invocation(word) {
-            return Ok(true);
+        if let Some(found) = (rule.hit)(word) {
+            return Ok(Some(found));
         }
         if base == "eval" {
-            return check(&words[i + 1..].join(" "), depth + 1);
+            return scan(&words[i + 1..].join(" "), depth + 1, rule);
         }
         if SHELLS.contains(&base) {
             for j in i + 1..words.len() {
                 let argument = words[j].as_str();
                 if is_command_flag(argument) {
-                    return Ok(j + 1 < words.len() && check(&words[j + 1], depth + 1)?);
+                    return if j + 1 < words.len() { scan(&words[j + 1], depth + 1, rule) } else { Ok(None) };
                 }
                 if !argument.starts_with('-') {
-                    return Ok(is_invocation(argument));
+                    return Ok((rule.hit)(argument));
                 }
             }
-            return Ok(false);
+            return Ok(None);
         }
         if !WRAPPERS.contains(&base) {
-            return Ok(false);
+            return Ok(None);
         }
         i += 1;
         while i < words.len() && words[i].starts_with('-') {
@@ -262,11 +280,14 @@ fn check_words(words: &[String], depth: u32) -> Result<bool, LexError> {
             if option == "--" {
                 break;
             }
+            if rule.scope == Scope::Invocations && base == "command" && is_lookup_flag(option) {
+                return Ok(None);
+            }
             let exact_split = option == "-S" || option == "--split-string";
             if base == "env" && (exact_split || option.starts_with("-S") || option.starts_with("--split-string=")) {
                 let split = if exact_split {
                     if i >= words.len() {
-                        return Ok(false);
+                        return Ok(None);
                     }
                     i += 1;
                     words[i - 1].clone()
@@ -276,34 +297,148 @@ fn check_words(words: &[String], depth: u32) -> Result<bool, LexError> {
                     option.split_once('=').map_or("", |(_, value)| value).to_string()
                 };
                 let rest: Vec<String> = words[i..].iter().map(|w| quote(w)).collect();
-                return check(&format!("env {split} {}", rest.join(" ")), depth + 1);
+                return scan(&format!("env {split} {}", rest.join(" ")), depth + 1, rule);
             }
             if option_takes_value(base, option) {
                 i += 1;
             }
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
-/// The reference `check(command, depth)`: true when any simple command invokes the bridge.
-pub fn check(command: &str, depth: u32) -> Result<bool, LexError> {
-    if depth > 4 {
-        return Ok(false);
+/// Whether the command after this separator token is the right side of a pipe, given whether the
+/// previous command was and whether any words came since it began.
+fn follows_pipe(separator: &str, previous: bool, had_words: bool) -> bool {
+    let core: String = separator.chars().filter(|c| !"()`".contains(*c)).collect();
+    if core.is_empty() {
+        return previous;
     }
+    let core = core.replace('\n', "");
+    if core.is_empty() {
+        return previous && !had_words;
+    }
+    core == "|" || core == "|&"
+}
+
+/// Removes here-document bodies and their delimiter lines, which the lexer would read as commands.
+fn strip_heredoc_bodies(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut pending: Vec<(String, bool)> = Vec::new();
+    let (mut single, mut double) = (false, false);
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if single {
+            out.push(c);
+            single = c != '\'';
+            i += 1;
+        } else if c == '\\' {
+            out.push(c);
+            out.extend(chars.get(i + 1));
+            i += 2;
+        } else if double {
+            out.push(c);
+            double = c != '"';
+            i += 1;
+        } else if c == '\'' || c == '"' {
+            out.push(c);
+            single = c == '\'';
+            double = c == '"';
+            i += 1;
+        } else if c == '#' && out.chars().next_back().is_none_or(|p| p.is_whitespace() || SEPARATORS.contains(p)) {
+            while i < chars.len() && chars[i] != '\n' {
+                out.push(chars[i]);
+                i += 1;
+            }
+        } else if c == '<' && chars.get(i + 1) == Some(&'<') && chars.get(i + 2) != Some(&'<') && i.checked_sub(1).map(|p| chars[p]) != Some('<') {
+            let start = i;
+            i += 2;
+            let strip_tabs = chars.get(i) == Some(&'-');
+            i += usize::from(strip_tabs);
+            while chars.get(i).is_some_and(|c| *c == ' ' || *c == '\t') {
+                i += 1;
+            }
+            let mut delimiter = String::new();
+            let mut quote = None;
+            while let Some(&d) = chars.get(i) {
+                match quote {
+                    Some(q) if d == q => quote = None,
+                    Some(_) => delimiter.push(d),
+                    None if d == '\'' || d == '"' => quote = Some(d),
+                    None if d == '\\' => {
+                        i += 1;
+                        delimiter.extend(chars.get(i));
+                    }
+                    None if d.is_whitespace() || ";|&()<>".contains(d) => break,
+                    None => delimiter.push(d),
+                }
+                i += 1;
+            }
+            out.extend(&chars[start..i.min(chars.len())]);
+            if !delimiter.is_empty() {
+                pending.push((delimiter, strip_tabs));
+            }
+        } else if c == '\n' && !pending.is_empty() {
+            out.push('\n');
+            i += 1;
+            for (delimiter, strip_tabs) in pending.drain(..) {
+                while i < chars.len() {
+                    let end = chars[i..].iter().position(|c| *c == '\n').map_or(chars.len(), |n| i + n);
+                    let line: String = chars[i..end].iter().collect();
+                    i = (end + 1).min(chars.len());
+                    if (if strip_tabs { line.trim_start_matches('\t') } else { line.as_str() }) == delimiter {
+                        break;
+                    }
+                }
+            }
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Walks every simple command of `command` the way the reference `check` does, returning what `rule.hit` found.
+pub fn scan<T>(command: &str, depth: u32, rule: &Rule<T>) -> Result<Option<T>, LexError> {
+    if depth > 4 {
+        return Ok(None);
+    }
+    let stripped;
+    let command = if rule.scope == Scope::Invocations {
+        stripped = strip_heredoc_bodies(command);
+        stripped.as_str()
+    } else {
+        command
+    };
     let mut lexer = Lexer::new(command);
     let mut words: Vec<String> = Vec::new();
+    let mut piped = false;
     while let Some(word) = lexer.next_token()? {
         if word.chars().all(|c| SEPARATORS.contains(c)) {
-            if check_words(&words, depth)? {
-                return Ok(true);
+            if !(rule.scope == Scope::Invocations && piped) {
+                if let Some(found) = check_words(&words, depth, rule)? {
+                    return Ok(Some(found));
+                }
             }
+            piped = follows_pipe(&word, piped, !words.is_empty());
             words.clear();
         } else {
             words.push(word);
         }
     }
-    check_words(&words, depth)
+    if rule.scope == Scope::Invocations && piped {
+        return Ok(None);
+    }
+    check_words(&words, depth, rule)
+}
+
+/// The reference `check(command, depth)`: true when any simple command invokes the bridge.
+pub fn check(command: &str, depth: u32) -> Result<bool, LexError> {
+    let rule = Rule { hit: &is_invocation, scope: Scope::Reference };
+    Ok(scan(command, depth, &rule)?.is_some())
 }
 
 fn block() -> Outcome {
