@@ -1,5 +1,3 @@
-dotfiles/base/.agents/skills/docs-refresh/scripts/docs-refresh-audit-test.py
-dotfiles/base/.agents/skills/docs-refresh/scripts/docs-refresh-audit.py
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
 dotfiles/base/.local/bin/agent-instructions.py
 dotfiles/base/.local/bin/close-stale-prs.py
