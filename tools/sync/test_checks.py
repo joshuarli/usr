@@ -305,12 +305,29 @@ class RunnerTests(unittest.TestCase):
         subprocess.run(["git", "add", "c.txt"], cwd=self.root, check=True)
         (self.root / "d.txt").write_text("untracked\n")
         subprocess.run(["git", "mv", "b.txt", "e.txt"], cwd=self.root, check=True)
-        working = sorted(checks.changed(self.root, None), key=lambda c: c.path)
+        working = sorted(checks.changed(self.root, ()), key=lambda c: c.path)
         self.assertEqual([
             Change("a.txt"), Change("b.txt", deleted=True), Change("c.txt"), Change("d.txt"), Change("e.txt"),
         ], working)
-        since = {c.path for c in checks.changed(self.root, "HEAD~1")}
+        since = {c.path for c in checks.changed(self.root, ("HEAD~1",))}
         self.assertEqual({"a.txt", "b.txt", "c.txt", "d.txt", "e.txt"}, since)
+
+    def test_changed_from_several_bases_keeps_paths_that_differ_from_all(self):
+        def commit(name: str, text: str) -> str:
+            (self.root / name).write_text(text)
+            subprocess.run(["git", "add", name], cwd=self.root, check=True)
+            subprocess.run(["git", "commit", "-qm", name], cwd=self.root, check=True)
+            return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
+        subprocess.run(["git", "checkout", "-qb", "lane"], cwd=self.root, check=True)
+        lane = commit("l.txt", "lane\n")
+        subprocess.run(["git", "checkout", "-q", "-"], cwd=self.root, check=True)
+        main = commit("m.txt", "main\n")
+        subprocess.run(["git", "checkout", "-q", "lane"], cwd=self.root, check=True)
+        subprocess.run(["git", "merge", "-q", "--no-edit", main], cwd=self.root, check=True)
+        self.assertEqual([], checks.changed(self.root, (lane, main)))
+        commit("a.txt", "lane edit\n")
+        self.assertEqual([Change("a.txt")], checks.changed(self.root, (lane, main)))
+        self.assertEqual({"a.txt", "m.txt"}, {c.path for c in checks.changed(self.root, (lane,))})
 
     def test_cancelled_staged_change_is_planned_and_reported(self):
         path = self.root / "sample.py"
@@ -320,14 +337,14 @@ class RunnerTests(unittest.TestCase):
         path.write_text("staged\n")
         subprocess.run(["git", "add", "sample.py"], cwd=self.root, check=True)
         path.write_text("original\n")
-        self.assertIn(Change("sample.py"), checks.changed(self.root, None))
+        self.assertIn(Change("sample.py"), checks.changed(self.root, ()))
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            checks.show_plan(self.root, None, True)
+            checks.show_plan(self.root, (), True)
         self.assertEqual(["sample.py"], json.loads(output.getvalue())["index_differs"])
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            checks.show_plan(self.root, None, False)
+            checks.show_plan(self.root, (), False)
         self.assertIn("index differs from working tree: sample.py", output.getvalue())
 
     def test_staged_rename_and_cancelled_unstaged_edit_are_selected(self):
@@ -340,7 +357,7 @@ class RunnerTests(unittest.TestCase):
         subprocess.run(["git", "add", "edit.py"], cwd=self.root, check=True)
         (self.root / "edit.py").write_text("original\n")
         self.assertEqual({Change("renamed.txt", deleted=True), Change("new.txt"), Change("edit.py")},
-                         set(checks.changed(self.root, None)))
+                         set(checks.changed(self.root, ())))
 
     def test_fingerprint_tracks_untracked_bytes_but_not_ignored_bytes(self):
         (self.root / ".gitignore").write_text("ignored.txt\n")

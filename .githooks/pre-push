@@ -17,15 +17,16 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         status=1
         continue
     fi
-    if [ "$remote_sha" = "$zero" ]; then
-        if ! base=$(git merge-base "$head" refs/remotes/origin/main); then
-            printf 'pre-push: no merge base with origin/main for new ref %s; fetch origin or pass --no-verify\n' "$remote_ref" >&2
-            status=1
-            continue
-        fi
+    main=$(git merge-base "$head" refs/remotes/origin/main 2>/dev/null) || main=
+    if [ "$remote_sha" != "$zero" ]; then
+        set -- --base "$remote_sha" ${main:+--base "$main"}
+    elif [ -n "$main" ]; then
+        set -- --base "$main"
     else
-        base=$remote_sha
+        printf 'pre-push: no merge base with origin/main for new ref %s; fetch origin or pass --no-verify\n' "$remote_ref" >&2
+        status=1
+        continue
     fi
-    sh sync check --changed --base "$base" || status=1
+    sh sync check --changed "$@" || status=1
 done
 exit "$status"

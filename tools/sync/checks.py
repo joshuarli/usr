@@ -465,15 +465,16 @@ def parse_name_status(diff: bytes, untracked: bytes) -> list[Change]:
     return result
 
 
-def changed(root: Path, base: Optional[str]) -> list[Change]:
+def changed(root: Path, bases: Sequence[str]) -> list[Change]:
     sources = [
         git(root, "diff", "--cached", "-M", "--name-status", "-z", "HEAD"),
         git(root, "diff", "-M", "--name-status", "-z"),
     ]
-    if base:
-        sources.append(git(root, "diff", "-M", "--name-status", "-z", base, "HEAD"))
     untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z")
     paths = {change.path for source in sources for change in parse_name_status(source, b"")}
+    committed = [{change.path for change in parse_name_status(git(root, "diff", "-M", "--name-status", "-z", base, "HEAD"), b"")} for base in bases]
+    if committed:
+        paths.update(set.intersection(*committed))
     paths.update(change.path for change in parse_name_status(b"", untracked))
     return [Change(path, deleted=not os.path.lexists(root / path)) for path in sorted(paths)]
 
@@ -610,8 +611,8 @@ def run_suite(root: Path) -> int:
     return 0
 
 
-def run_changed(root: Path, base: Optional[str], as_json: bool) -> int:
-    result = plan(changed(root, base), host_facts(), first_line_of(root), index_differs=index_differs(root))
+def run_changed(root: Path, bases: Sequence[str], as_json: bool) -> int:
+    result = plan(changed(root, bases), host_facts(), first_line_of(root), index_differs=index_differs(root))
     if any(p.check.id == "ty" and not p.skip for p in result.checks):
         unpack_buildlib(root)
     records: list[dict[str, object]] = []
@@ -635,8 +636,8 @@ def run_changed(root: Path, base: Optional[str], as_json: bool) -> int:
     return 1 if any(r.get("exit_code") for r in records) else 0
 
 
-def show_plan(root: Path, base: Optional[str], as_json: bool) -> int:
-    result = plan(changed(root, base), host_facts(), first_line_of(root), index_differs=index_differs(root))
+def show_plan(root: Path, bases: Sequence[str], as_json: bool) -> int:
+    result = plan(changed(root, bases), host_facts(), first_line_of(root), index_differs=index_differs(root))
     if as_json:
         print(json.dumps(plan_json(result), indent=2))
         return 0
@@ -716,7 +717,7 @@ def docs(root: Path, check_only: bool) -> int:
     return 0
 
 
-USAGE = "usage: sync check [--plan|--changed] [--json] [--base REV]"
+USAGE = "usage: sync check [--plan|--changed] [--json] [--base REV]..."
 
 
 def main(argv: list[str], root: Path = ROOT) -> int:
@@ -725,7 +726,7 @@ def main(argv: list[str], root: Path = ROOT) -> int:
         if rest not in ([], ["--check"]):
             raise SystemExit("usage: checks.py docs [--check]")
         return docs(root, bool(rest))
-    mode, as_json, base = "suite", False, None
+    mode, as_json, bases = "suite", False, []
     args = list(argv)
     while args:
         arg = args.pop(0)
@@ -734,16 +735,16 @@ def main(argv: list[str], root: Path = ROOT) -> int:
         elif arg == "--json":
             as_json = True
         elif arg == "--base" and args:
-            base = args.pop(0)
+            bases.append(args.pop(0))
         else:
             raise SystemExit(USAGE)
     if mode == "suite":
-        if as_json or base:
+        if as_json or bases:
             raise SystemExit(USAGE)
         return run_suite(root)
     if mode == "plan":
-        return show_plan(root, base, as_json)
-    return run_changed(root, base, as_json)
+        return show_plan(root, bases, as_json)
+    return run_changed(root, bases, as_json)
 
 
 if __name__ == "__main__":
