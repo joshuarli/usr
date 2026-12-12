@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -37,12 +38,13 @@ def journey(runtime: Path, entry: Path, triple: str, seed: Path, tools: list[str
     print(f"fd journey: {work}", file=sys.stderr)
     bootstrap, temp = work / "bootstrap", work / "tmp"
     temp.mkdir()
-    # The opt-in checkout has the real launcher and XSH sources, but no Python runner.
     fixture = work / "python-free"
     (fixture / "tools/sync").mkdir(parents=True)
     (fixture / "bootstrap").mkdir()
     marker = work / "python-attempted"
     (fixture / "bootstrap/buildlib-run").write_text('printf "%s\\n" attempted > "$FD_PYTHON_MARKER"\nexit 99\n')
+    oracle = work / "python-sync"
+    oracle.write_text(f'#!/bin/sh\ncd {shlex.quote(str(ROOT))}\nexec sh {shlex.quote(str(ROOT / "bootstrap/buildlib-run"))} -- -P -s {shlex.quote(str(ROOT / "tools/sync/main.py"))} "$@"\n')
     for relative in ("sync", "bootstrap/xsh-run", "tools/sync/tools.lock.json", "harnesses.json",
                      *(path.relative_to(ROOT) for path in (ROOT / "tools/sync").glob("*.xsh"))):
         shutil.copyfile(ROOT / relative, fixture / relative)
@@ -75,7 +77,7 @@ def journey(runtime: Path, entry: Path, triple: str, seed: Path, tools: list[str
         output = work / f"{phase}.json"
         names = [partial] if partial else list(reversed(tools))
         with output.open("w") as stream:
-            result = subprocess.run(["sh", str((fixture if xsh else ROOT) / "sync"), "tools", *names,
+            result = subprocess.run(["sh", str(fixture / "sync" if xsh else oracle), "tools", *names,
                                      "--json", "--show-all"], stdout=stream, env=env, timeout=90)
         if result.returncode != int(bool(partial)) or marker.exists() or (work / "forbidden-cache").exists():
             raise ValueError(f"{phase}: status {result.returncode}, receipt {output}")

@@ -6,7 +6,7 @@ This is the single plan for this repository: all current and future work, and th
 
 - **Git-native work tracking (2026-12-11):** [the shared design](https://github.com/laputa-systems/stuff/blob/main/docs/work-tracking.md) starts with a read-only XSH fixture pilot for deterministic ready and show packets. Reuse todo parsing and dependency semantics during migration; fail closed on missing prerequisites and stale evidence. Keep current todo and roadmap writers until a compatible shadow run proves the replacement. Do not put operational leases in Git.
 
-- **Wheel-free XSH bootstrap (2026-12-11):** the [review branch](https://github.com/joshuarli/usr/tree/feat/standalone-xsh-library) at `1327936b` ran a cold HTTPS `sync plan` on clean Alpine x86-64 and reused it offline with byte-identical output. All 23 records matched explicit Python rollback, and a corrupt same-size module archive was refused before publication. The standalone Buildlib archive still needs an immutable published URL and an exact lock; Linux arm64 and the required native desktop and real-service gates are open. Do not change the default or remove rollback yet. After archive adoption and its rollback window, retire the wheel acquisition branches and wheel-specific lock generator first; the Python sync dispatcher and shared bootstrap have separate caller and rollout gates.
+- **Wheel-free XSH bootstrap (2026-12-11):** the [review branch](https://github.com/joshuarli/usr/tree/feat/standalone-xsh-library) at `1327936b` ran a cold HTTPS `sync plan` on clean Alpine x86-64 and reused it offline with byte-identical output. All 23 records matched explicit Python rollback, and a corrupt same-size module archive was refused before publication. The standalone Buildlib archive still needs an immutable published URL and an exact lock; Linux arm64 and the required native desktop and real-service gates are open. The default changed to XSH on 2026-12-12 and the rollback selector is gone; reverting the flip commit is the only rollback until the Python executor is deleted. After archive adoption, retire the wheel acquisition branches and wheel-specific lock generator first; the shared bootstrap has separate caller and rollout gates.
 
 - **Pi API credits (2026-12-04):** `pi-codex-api` is implemented and reviewed with
   Sol 6.2 / medium for the parent and native worker, private credential-pipe
@@ -19,7 +19,7 @@ This is the single plan for this repository: all current and future work, and th
 - **Code Mode Qualification (closed 2026-12-05):** Claude native interactive keeps the qualified Opus pilot. For Pi, hybrid is limited to the interactive OpenAI API profile on Sol medium and Terra high, including the corresponding native writer lanes. [Closeout and parked evidence](#campaign-code-mode-qualification).
 - **Pi build:** released and cut over; remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
 - **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
-- **XSH sync executor:** `SYNC_EXECUTOR=xsh` runs every `sh sync` command except the developer runners. The [runtime lock](../bootstrap/xsh-runtime.lock) pins published XSH `5cafd2c0b` assets for macOS arm64, Linux arm64 musl, and Linux x86-64 musl. Native x86-64 Alpine scratch-home qualification is recorded; desktop, full-home, and real-service qualification remain open. Python stays the default. See the [campaign](#campaign-xsh-sync-executor).
+- **XSH sync executor (2026-12-12):** XSH is the default and only `sh sync` executor by owner decision, and every command except the developer runners runs on it. The [runtime lock](../bootstrap/xsh-runtime.lock) pins published XSH `5cafd2c0b` assets for macOS arm64, Linux arm64 musl, and Linux x86-64 musl. The qualification gaps (USR-183, the Linux arm64 public fetch) and cost gaps are accepted and open. Reverting the flip commit is the only rollback until the Python executor is deleted. See the [campaign](#campaign-xsh-sync-executor).
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
 
 ## Charter
@@ -319,19 +319,19 @@ Freeze workload and thresholds at CM-0; no post-hoc exclusion of failed tasks. A
 
 ### Goal and constraints
 
-- **Goal:** a second executor for the whole `sh sync` command surface whose operational path (launcher, task policy, callbacks, installers, reporting and child commands) runs no Python, ready for the owner to make it the default. It is selected with `SYNC_EXECUTOR=xsh`; [sync.md](sync.md#experimental-xsh-executor) is its reference.
-- **Default:** Python stays the default executor, the behavioural reference and the rollback (`SYNC_EXECUTOR=python`). Making XSH the default is the owner's decision and has not been made. The change itself is one line in `sync` (`${SYNC_EXECUTOR:-python}`).
-- **No fallback:** a command or tool the XSH executor cannot run fails with exit 2 before anything changes; it never falls back to Python.
-- **Reference, not specification:** where both executors share a defect, fix it in both and keep the differential tests on the improved contract.
-- **Out of scope:** removing the Python bootstrap (`bootstrap/buildlib-run`), the Python developer and test utilities (they stay as oracles), the developer runners `check`, `check docs` and `check-parallel` (the XSH executor refuses them), and the Alpine provisioner, a separate entry point that would need its own closure audit.
+- **Goal:** XSH is the only `sh sync` executor; delete the Python executor, its dispatcher branch and `SYNC_EXECUTOR`, and anchor every sync test on XSH behaviour and recorded fixtures instead of a Python run. [sync.md](sync.md#xsh-executor) is the reference.
+- **Default:** by owner decision (2026-12-12) sync runs XSH from `bootstrap/xsh-runtime.lock` and `bootstrap/xsh-library.lock`; a nonempty `SYNC_EXECUTOR` exits 2. The open qualification gaps (USR-183, Linux arm64 public fetch) and cost gaps (fresh `links` 9.5 to 14 times Python wall time before the durability change; 89 to 132 MiB peak RSS) are accepted. Until the executor deletion lands, reverting the flip commit is the only rollback; formats are unchanged, so a reverted Python reads an XSH home.
+- **No fallback:** a command XSH cannot run exits 2 before anything changes; it never falls back to Python.
+- **Compatibility:** XSH keeps reading Python-era state (records, proofs, `.dl-owned-*` temporaries, hard-link-published links, link journals); tests pin it as recorded input.
+- **Out of scope:** the developer runners (`check`, `check docs`, `check-parallel`) on `bootstrap/buildlib-run`; `buildlib-run` and `python.lock`; bridge workers, `harnesses.py`, `pi_release.py`, `pi_offline.py`, `ctrs_release.py`, `report.py`; other allowlisted Python tools; the standalone Buildlib archive.
 - **Performance acceptance:** the usr executor shootout (`tools/bench/bench.py --xsh`) is XSH's performance workload. Measure it only after correctness, on a quiet host, in the cold, warm and edited prepared-cache states, with exact runtime and source identities.
 
 ### State
 
-- **Commands:** every `sh sync` command except the developer runners runs under the XSH executor: `list`, `launchers`, `links`, `layers`, `tools`, `plan`, `doctor`, `apply`, `bridge`, `uninstall`, `hosts` and `--all`. Every tool in each platform's default set is ported, so bare `tools` and `apply` select no unported task.
-- **Selection:** `SYNC_EXECUTOR=xsh` uses the [published XSH release `5cafd2c0b`](https://github.com/laputa-systems/xsh/releases/tag/release-5cafd2c0ba162a51e526c248c71a4af969303784) and laputa-buildlib 0.13.0. `bootstrap/xsh-runtime.lock` pins the size and SHA-256 of each raw executable for macOS arm64, Linux arm64 musl, and Linux x86-64 musl. Python remains the default.
+- **Commands:** every `sh sync` command except the developer runners runs under the XSH executor: `list`, `launchers`, `links`, `layers`, `tools`, `plan`, `doctor`, `apply`, `bridge`, `uninstall`, `hosts` and `--all`. Every tool in each platform's default set is ported, so bare `tools` and `apply` select no unported task. The launcher runs `check` and `check docs` on `tools/sync/checks.py` and `check-parallel` through `uvx`, before XSH starts.
+- **Selection:** the default is the [published XSH release `5cafd2c0b`](https://github.com/laputa-systems/xsh/releases/tag/release-5cafd2c0ba162a51e526c248c71a4af969303784) and laputa-buildlib 0.13.0. `bootstrap/xsh-runtime.lock` pins the size and SHA-256 of each raw executable for macOS arm64, Linux arm64 musl, and Linux x86-64 musl. The Python executor files stay as test oracles until step 6 of the sequence deletes them; the sync fixtures route their Python runs straight to `tools/sync/main.py`, so a differential never compares XSH with XSH.
 - **Runtime:** the pinned release descends from XSH `d1479e4c0`, which contains the XSH-226 stream-error fix, the XSH-228 durability choice, the XSH-230 umask fix and the `fs.lock` symlink refusal. It does not provide `xsh --version` or the streaming APIs needed by USR-173.
-- **Contracts in place on both executors:** one ownership record under `XDG_STATE_HOME` with the fold of the old `$HOME/.local/state/sync` record and an `ownership` task in `plan` and `doctor`; serialization of every writer on `dl-owned.lock`, with the next lease holder removing what a killed writer left; the `SYNC_HOST_ROOT` test seam; and the hardened library and runtime launchers. [sync.md](sync.md#experimental-xsh-executor) states each contract.
+- **Contracts in place on both executors:** one ownership record under `XDG_STATE_HOME` with the fold of the old `$HOME/.local/state/sync` record and an `ownership` task in `plan` and `doctor`; serialization of every writer on `dl-owned.lock`, with the next lease holder removing what a killed writer left; the `SYNC_HOST_ROOT` test seam; and the hardened library and runtime launchers. [sync.md](sync.md#xsh-executor) states each contract.
 
 ### Evidence
 
@@ -361,7 +361,7 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 - The crash, contention and hand-over suites (`test_xsh_recovery.py`, `test_xsh_concurrency.py`, `test_xsh_rollback.py`) passed on macOS arm64 under emulated Linux with an XSH build of the `4c98de932` line. No native Linux run of them is recorded.
 - Shootout at XSH `4c98de932` (usr `4a2ec885`, buildlib `1d2ff4d`, macOS arm64 on m1-max at load 4 to 5 and an 18-core host at load 37 to 53, 5 rounds, median paired CPU ratio XSH/Python): with a warm prepared-program cache (`hit`), 0.71 to 1.08 on `list`, converged `links`, warm and mixed `tools` and `plan`, and 1.55 to 1.60 on fresh `links`; with no usable cache (`off`, `miss`), 1.6 to 2.7 on those workloads and about 1 on `plan`. Fresh `links` took 8.5 to 16.6 s wall on m1-max, 9.5 to 14.1 times Python, because every XSH durable write issued `F_FULLFSYNC`. Peak RSS on m1-max was about 89 MiB with a warm cache and 127 to 132 MiB without, against 37 to 38 MiB for Python. The edited-module cache state was not measured.
 
-### Open before a default change
+### Gaps accepted by the default decision
 
 - **Ownership gaps, both executors:** `tools` does not claim the parent directories it creates (USR-177); what a killed or failed install created stays unrecorded (USR-178); `plan` creates `~/.local/bin` and `~/.local/state/dl` (USR-179).
 - **Staging and cache, both executors:** staging a killed `tools` run leaves in buildlib's cache and the ctrs installer is never reclaimed (USR-176, BLIB-13). A corrupted installed payload is reported current and never repaired (USR-175, BLIB-12); USR-175 records it as an accepted limit, not a cutover blocker.
@@ -371,13 +371,22 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 - **XSH:** XSH-253 (a pipeline returns a stream failure under the wrong error type), XSH-256 (breaking out of a `run.stream` loop can hang on Linux arm64), XSH-257 (`xsh --version` reports no source revision), XSH-259 (`fs.children` fails when an entry is renamed mid-listing; sync lists with `FsRoot.children` instead), XSH-263 (a second SIGTERM about 1 ms after the first can hang a stalled `net.download`; the library launcher sends HUP first), and the rest of XSH's `TODO.md`.
 - **Cost:** rerun the shootout at the pinned release after the durability change, including the edited-module state, and measure peak memory of the streamed downloads (archives, bundles, apps and release tools).
 
-### Remaining sequence
+### Sequence
 
-1. With the pinned runtime, run the sync suites with the XSH classes enabled ([development.md](development.md)) on macOS arm64 and Linux arm64 musl, including the crash, contention and rollback modules. Finish the remaining sync differentials on Linux x86-64 musl.
-2. Run `tools/sync/xsh-qualify` on macOS arm64 and Linux arm64 musl with `SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock"` and no `SYNC_XSH_ASSET`, so phase 3 fetches the public asset.
-3. Run a live XSH `apply`, `bridge` and Python `uninstall` per platform (USR-183).
-4. Rerun the shootout and record it.
-5. Close or explicitly accept each open ticket above, then write the cutover-readiness report for the owner's decision on the default.
+1. Flip the default and remove the rollback (landed with the 2026-12-12 decision).
+2. Register the XSH suites in `sh sync check`.
+3. One hermetic test environment: an environment allowlist, a fixed `PATH` of fakes plus system directories, every redirect variable inside the test root and asserted, and an empty offline URL map; it lives in `tools/sync/xsh_prepared.py`.
+4. A fixture recorder.
+5. Retire the Python oracles per test module, in parallel lanes.
+6. Delete the Python executor, `dotfiles/doctor`, `mail_mcp.py` and `opencode-worker.py`.
+7. A file-system lint ratchet over `tools/sync/*.xsh`: one file-predicate module, directory `chmod` only through `sync_ownership.xsh`, and per-file counts may not rise.
+8. XSH-only bench rows.
+
+The `.py` allowlist ratchet already landed (`tools/python-allowlist`).
+
+### Needs environment
+
+CI on the pull request (`ci.yml` does a full XSH apply on Ubuntu); warming the XSH cache on every fleet host before it pulls the flip; recording fixtures on Linux musl.
 
 ## Campaign: Pi build
 

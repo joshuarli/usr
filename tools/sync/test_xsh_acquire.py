@@ -1,4 +1,4 @@
-"""Select the pinned XSH executor with `SYNC_EXECUTOR=xsh` and check how the launcher acquires and verifies its runtime and buildlib library.
+"""Check how the `sync` launcher acquires and verifies its pinned XSH runtime and buildlib library.
 
 Every case runs `sh sync` from a scratch checkout on a disposable home. The runtime is preseeded from `SYNC_LINKS_XSH`;
 the library is a wheel built from the modules in `SYNC_LINKS_XSH_BUILDLIB`, served through the `SYNC_XSH_OFFLINE_URLS`
@@ -169,7 +169,7 @@ class LauncherCase(unittest.TestCase):
                     if not name.startswith("SYNC_") and name not in ("XSH_MODULE_PATH", "PYTHONPATH", "DL_PROFILE")}
         self.env.update(HOME=str(self.root / "home"), XDG_CACHE_HOME=str(self.root / "home/.cache"),
                         PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-                        SYNC_EXECUTOR="xsh", SYNC_XSH_ASSET=XSH, SYNC_XSH_OFFLINE_URLS=str(self.urls),
+                        SYNC_XSH_ASSET=XSH, SYNC_XSH_OFFLINE_URLS=str(self.urls),
                         SYNC_HOST_ROOT=str(self.host))
         self.pin(self.runtime_row, library_lock(self.wheel, self.modules))
 
@@ -219,7 +219,7 @@ class LauncherCase(unittest.TestCase):
         self.assertEqual(self.stages(), [])
 
     def reference_list(self) -> str:
-        env = {name: value for name, value in self.env.items() if name not in ("SYNC_EXECUTOR", "SYNC_XSH_ASSET")}
+        env = {name: value for name, value in self.env.items() if name != "SYNC_XSH_ASSET"}
         env.update(SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"))
         result = subprocess.run(["sh", str(self.checkout / "sync"), "list"], env=env, text=True, capture_output=True,
                                 timeout=300)
@@ -272,7 +272,7 @@ class LauncherCase(unittest.TestCase):
 
 @unittest.skipUnless(XSH and XSH_BUILDLIB, "set SYNC_LINKS_XSH and SYNC_LINKS_XSH_BUILDLIB to test XSH acquisition")
 class PinnedXshAcquisitionTests(LauncherCase):
-    def test_cold_fetch_then_warm_offline_launch_match_the_existing_opt_in(self):
+    def test_cold_fetch_then_warm_offline_launch_match_the_local_runtime(self):
         cold = self.sync("list")
         self.assert_library()
         self.assertEqual(cold.stdout, self.reference_list())
@@ -517,19 +517,16 @@ class PinnedXshAcquisitionTests(LauncherCase):
         self.assertEqual(results[0][1], results[1][1])
         self.assert_library()
 
-    def test_selector_rejects_opt_in_variables_and_unknown_values(self):
+    def test_retired_selector_and_incomplete_overrides_fail_before_any_fetch(self):
         for name in OPT_IN:
-            for selector in ("xsh", "python"):
+            for selector in ("xsh", "python", "fast"):
                 with self.subTest(name, selector=selector):
                     result = self.sync("list", status=2, SYNC_EXECUTOR=selector, **{name: "/opt/in"})
-                    self.assertIn("SYNC_EXECUTOR cannot be combined with", result.stderr)
-        unset = self.sync("list", status=2, SYNC_EXECUTOR="", SYNC_FD_XSH="/opt/in")
-        self.assertEqual(unset.stderr.splitlines()[-1], "sync: set both SYNC_FD_XSH and SYNC_FD_XSH_ENTRY to absolute paths")
-        self.assertIn("unknown SYNC_EXECUTOR fast", self.sync("list", status=2, SYNC_EXECUTOR="fast").stderr)
+                    self.assertIn("XSH is the only sync executor", result.stderr)
+        incomplete = self.sync("list", status=2, SYNC_FD_XSH="/opt/in")
+        self.assertEqual(incomplete.stderr.splitlines()[-1], "sync: set both SYNC_FD_XSH and SYNC_FD_XSH_ENTRY to absolute paths")
         self.assertFalse(self.cache.exists())
         self.assertFalse(self.calls.exists())
-        self.sync("list", status=97, SYNC_EXECUTOR="python")
-        self.assertEqual(self.calls.read_text(), "buildlib-run\n")
         usage = subprocess.run(["sh", str(self.checkout / "bootstrap/xsh-library-run"), "only", "three", "args"],
                                env=self.env, text=True, capture_output=True, timeout=60)
         self.assertEqual(usage.returncode, 2, usage.stderr)

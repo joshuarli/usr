@@ -2,7 +2,7 @@
 set -eu
 
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-sh "$repo/sync" list | grep -qx rg
+sh "$repo/bootstrap/buildlib-run" -- -P -s "$repo/tools/sync/main.py" list | grep -qx rg
 runner_python=$(sh "$repo/bootstrap/buildlib-run" -- -c 'import sys; print(sys.executable)')
 runner_path=$(sh "$repo/bootstrap/buildlib-run" -- -c 'import os; print(os.environ["PYTHONPATH"])')
 mkdir -p "$repo/.work/tmp"
@@ -13,7 +13,12 @@ trap 'exit 130' HUP INT TERM
 mkdir -p "$fixture/dotfiles/base/.config" "$fixture/dotfiles/base/.agents/instructions" \
     "$fixture/dotfiles/base/.agents/skills/example" "$fixture/dotfiles/linux/.config" \
     "$fixture/dotfiles" "$fixture/home/.local/bin" "$fixture/tmp" "$fixture/mock" "$fixture/tools/sync"
-cp "$repo/sync" "$fixture/sync"
+cat > "$fixture/sync" <<'EOF'
+#!/bin/sh
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+cd "$root"
+exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/main.py" "$@"
+EOF
 mkdir -p "$fixture/bootstrap"
 cat > "$fixture/bootstrap/buildlib-run" <<EOF
 #!/bin/sh

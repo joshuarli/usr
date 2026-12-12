@@ -611,16 +611,30 @@ def run_suite(root: Path) -> int:
     return 0
 
 
-def run_changed(root: Path, bases: Sequence[str], as_json: bool) -> int:
-    result = plan(changed(root, bases), host_facts(), first_line_of(root), index_differs=index_differs(root))
+def passed_marker(root: Path, check: Check, argv: Sequence[str], tree: str) -> Path:
+    identity = hashlib.sha256(json.dumps([check.id, list(argv), check.cwd, tree]).encode()).hexdigest()
+    return root / git(root, "rev-parse", "--git-path", "sync-check-passes").decode().strip() / identity
+
+
+def run_changed(root: Path, bases: Sequence[str], as_json: bool, registry: Sequence[Check] = REGISTRY) -> int:
+    result = plan(changed(root, bases), host_facts(registry), first_line_of(root), registry, index_differs(root))
     if any(p.check.id == "ty" and not p.skip for p in result.checks):
         unpack_buildlib(root)
+    tree = fingerprint(root)
     records: list[dict[str, object]] = []
     for p in result.checks:
         if p.skip:
             records.append({"id": p.check.id, "argv": list(p.argv), "skipped": p.skip})
             continue
-        records.append(execute(root, p.check, p.argv))
+        marker = passed_marker(root, p.check, p.argv, tree)
+        if marker.exists():
+            records.append({"id": p.check.id, "argv": list(p.argv), "cwd": p.check.cwd, "tree_fingerprint": tree, "exit_code": 0, "reused": True})
+            continue
+        record = execute(root, p.check, p.argv)
+        records.append(record)
+        if record["exit_code"] == 0 and record["tree_fingerprint"] == tree:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.touch()
     if as_json:
         print(json.dumps({"results": records, "unmapped": list(result.unmapped)}, indent=2))
     else:
@@ -628,7 +642,7 @@ def run_changed(root: Path, bases: Sequence[str], as_json: bool) -> int:
             if "skipped" in r:
                 print(f"skipped {r['id']}: {r['skipped']}")
             else:
-                print(f"{r['id']}: exit {r['exit_code']}")
+                print(f"{r['id']}: exit {r['exit_code']}{' (passed on this tree before)' if r.get('reused') else ''}")
                 if r["exit_code"]:
                     print(r["output_tail"])
         for path in result.unmapped:

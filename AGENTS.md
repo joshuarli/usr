@@ -9,13 +9,13 @@ Use the [README](README.md) to install.
 ## Owned automation: XSH first
 
 Use XSH for new or substantially reworked usr automation. Keep POSIX sh at the minimal
-bootstrap boundary or where the consumer requires a shell entry point. Python is deprecated;
-do not add a new Python path by default. Keep current Python paths only until the equivalent
-XSH slice passes its documented parity, cold/warm bootstrap and supported-host checks.
-Promote the proved slice, then remove the old entry point, legacy dispatch and dependencies
-once no caller needs them. This does not change today's sync default or waive a required
-native host gate. Do not declare the standalone bootstrap Python-free while it needs a wheel,
-uv, or a Python launcher.
+bootstrap boundary or where the consumer requires a shell entry point. XSH is the only sync
+executor (owner decision 2026-12-12): there is no Python executor rollback, and sync tests move
+from comparing with a Python run to XSH behaviour and recorded fixtures. Python is deprecated:
+add no `.py` file (`tools/python-allowlist` enforces it). Existing Python stays on that
+shrinking allowlist until ported; when you rework one, port it and remove the Python entry
+point once no caller needs it. The sync operational path runs no Python, but do not call the
+bootstrap packaging-free while it fetches the buildlib wheel.
 
 Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or `rg` binaries in `~/.local/bin`; use `git ls-files dotfiles/*/.local/bin` to list repository scripts.
 
