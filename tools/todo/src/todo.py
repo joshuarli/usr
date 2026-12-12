@@ -694,7 +694,10 @@ def main(argv=None):
             show_ticket(args.id, args.file)
             return 0
         if args.command in ('add', 'edit'):
-            args.data = json.load(sys.stdin)
+            text = sys.stdin.read()
+            if not text.strip():
+                raise ValueError(f'no JSON on stdin: pipe a ticket object, for example todo {args.command} --json - < ticket.json; see todo {args.command} --help')
+            args.data = json.loads(text)
         path = locate(args.file or 'TODO.md')
         if args.command in ('add', 'edit', 'close', 'block', 'unblock') or (args.command == 'fmt' and not args.check):
             with lock(path):

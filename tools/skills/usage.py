@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Measure skill use, tool use, and approval stalls from local harness sessions.
 
-usage.py loads [--days N] [--json]          per-skill sessions that loaded or invoked each skill
+usage.py loads [--days N] [--include-children] [--json]  per-skill sessions that loaded or invoked each skill
 usage.py stalls [--days N] [--json]         approval nudges and stops after run-until-done authority
 usage.py tools NAME... [--days N] [--json]  CLI invocations and flags per named tool
 
-Load and stall reports count parent sessions. The window uses event timestamps
-when present. Tool counts include child activity and read only command strings
-from tool calls.
+Load and stall reports count parent sessions; loads --include-children adds subagent
+and lane sessions. The window uses event timestamps when present. Tool counts include
+child activity and read only command strings from tool calls, including cmd/command
+literals and $`...` templates inside REPL and Codex exec scripts.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import time
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import closing
+from itertools import chain
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -34,6 +36,9 @@ MENTION = re.compile(r"(?:^|\s)@([a-z0-9-]+)(?![\w./-])")
 DOLLAR = re.compile(r"(?:^|\s)\$([a-z0-9-]+)\b")
 AUTHORITY = re.compile(r"(?i)\b(?:don'?t|do not|never) stop\b|\bkeep going until\b|\buntil (?:the )?(?:campaign|it|everything) is (?:done|complete)|\bi'?m going to sleep\b|\byou have (?:full )?(?:autonomy|decision power)\b|\bbe unattended\b")
 NUDGE = re.compile(r"(?i)^\s*(?:continue|keep going|go(?: on| ahead)?|proceed|yes|yep|do it|carry on|all approved,? proceed|please (?:continue|don'?t stop)(?: lol)?|don'?t stop)\b[\s.!]*$")
+REPL_SKILL = re.compile(r"""\bSkill\(\s*\{\s*["']?skill["']?\s*:\s*["'`]([^"'`]+)["'`]""")
+SCRIPT_COMMAND = re.compile(r'\b(?:cmd|command)\s*:\s*("(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|\$\s*\(?\s*(`(?:[^`\\]|\\.)*`)')
+ESCAPES = {"n": "\n", "t": "\t", "r": "\r"}
 CODEX_TOOL_CALLS = frozenset({"function_call", "custom_tool_call", "local_shell_call"})
 
 
@@ -99,8 +104,35 @@ def text_of(content: object) -> str:
     return ""
 
 
-def claude_sessions(home: Path, cutoff: float) -> Iterator[Session]:
-    for path in recent((home / ".claude/projects").glob("*/*.jsonl"), cutoff):
+def js_string(literal: str) -> str:
+    if literal[0] == '"':
+        try: decoded = json.loads(literal)
+        except json.JSONDecodeError: decoded = None
+        if isinstance(decoded, str): return decoded
+    return re.sub(r"\\(.)", lambda m: ESCAPES.get(m[1], m[1]), literal[1:-1])
+
+
+def script_commands(script: str) -> list[str]:
+    return [js_string(match[1] or match[2]) for match in SCRIPT_COMMAND.finditer(script)]
+
+
+def claude_tool_use(session: Session, block: dict[str, Any]) -> None:
+    tool_input = block.get("input")
+    if not isinstance(tool_input, dict): tool_input = {}
+    if block.get("name") == "Skill":
+        session.loads.add(str(tool_input.get("skill", "")))
+    command = tool_input.get("command")
+    if isinstance(command, str): session.commands.append(command)
+    code = tool_input.get("code")
+    if block.get("name") == "REPL" and isinstance(code, str):
+        session.loads.update(REPL_SKILL.findall(code))
+        session.commands.extend(script_commands(code))
+
+
+def claude_sessions(home: Path, cutoff: float, include_children: bool = False) -> Iterator[Session]:
+    projects = home / ".claude/projects"
+    paths = chain(projects.glob("*/*.jsonl"), projects.glob("*/*/subagents/*.jsonl")) if include_children else projects.glob("*/*.jsonl")
+    for path in recent(paths, cutoff):
         session = Session("claude", path)
         for record in records(path):
             message = record.get("message") or {}
@@ -113,11 +145,7 @@ def claude_sessions(home: Path, cutoff: float) -> Iterator[Session]:
                 session.active = True
                 for c in content:
                     if not isinstance(c, dict) or c.get("type") != "tool_use": continue
-                    if c.get("name") == "Skill":
-                        session.loads.add(str((c.get("input") or {}).get("skill", "")))
-                    tool_input = c.get("input")
-                    command = tool_input.get("command") if isinstance(tool_input, dict) else None
-                    if isinstance(command, str): session.commands.append(command)
+                    claude_tool_use(session, c)
                 if text := text_of(content).strip(): session.turns.append(("assistant", text))
             elif kind == "user" and record.get("toolUseResult") is None:
                 text = text_of(content)
@@ -144,11 +172,7 @@ def command_strings(payload: dict[str, Any]) -> list[str]:
             elif isinstance(value, list): found.extend(x for x in value if isinstance(x, str))
     raw = payload.get("input")
     if isinstance(raw, str):
-        for match in re.finditer(r'\bcmd\s*:\s*("(?:[^"\\]|\\.)*")', raw):
-            try:
-                found.append(json.loads(match[1]))
-            except json.JSONDecodeError:
-                continue
+        found.extend(script_commands(raw))
     return found
 
 
@@ -355,7 +379,7 @@ def antigravity_sessions(home: Path, cutoff: float, include_children: bool = Fal
 
 def sessions(home: Path, days: float, include_children: bool = False) -> list[Session]:
     cutoff = time.time() - days * 86400
-    return [*claude_sessions(home, cutoff), *codex_sessions(home, cutoff, include_children), *opencode_sessions(home, cutoff, include_children), *devin_sessions(home, cutoff, include_children), *pi_sessions(home, cutoff, include_children), *antigravity_sessions(home, cutoff, include_children)]
+    return [*claude_sessions(home, cutoff, include_children), *codex_sessions(home, cutoff, include_children), *opencode_sessions(home, cutoff, include_children), *devin_sessions(home, cutoff, include_children), *pi_sessions(home, cutoff, include_children), *antigravity_sessions(home, cutoff, include_children)]
 
 
 def loads_report(all_sessions: list[Session], modes: dict[str, str]) -> dict[str, Any]:
@@ -453,9 +477,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("names", nargs="*")
     parser.add_argument("--days", type=float, default=14)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--include-children", action="store_true", help="loads: also count subagent and lane sessions")
     args = parser.parse_args(argv)
     if args.command == "tools" and not args.names: parser.error("tools needs at least one tool name")
-    found = sessions(Path(os.environ.get("HOME", "~")).expanduser(), args.days, args.command == "tools")
+    if args.include_children and args.command != "loads": parser.error("--include-children applies to loads only; tools always includes child sessions")
+    found = sessions(Path(os.environ.get("HOME", "~")).expanduser(), args.days, args.command == "tools" or args.include_children)
     if args.command == "loads": report = loads_report(found, skill_modes())
     elif args.command == "stalls": report = stalls_report(found)
     else: report = tools_report(found, args.names)
