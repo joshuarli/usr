@@ -26,7 +26,6 @@ impl Home {
 
     fn env(&self, session: &str) -> Env {
         Env {
-            boundary: None,
             home: Some(self.root.clone().into_os_string()),
             config_home: None,
             state_home: None,
@@ -62,36 +61,6 @@ fn ready() -> Option<String> {
 
 fn empty() -> Option<String> {
     reply("200 OK", "{\"result\": []}")
-}
-
-#[test]
-fn inbox_requires_a_live_writer_matching_config_cursor_and_order() {
-    use std::os::unix::fs::OpenOptionsExt;
-    let home = Home::new("inbox");
-    let path = home.root.join("snapshot");
-    let mut config = Config { host: "fx".into(), token: "tok".into(), url: "http://hub".into() };
-    let lookup = |config: &Config, after| inbox::read(&path, 1, config, "fx/work", after);
-    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path).unwrap();
-    file.lock().unwrap();
-    let owner = Sha256::digest(b"fx/work\0http://hub\0tok");
-    file.write_all(&owner).unwrap();
-    file.write_all(b"[2,0,[]]").unwrap();
-    assert_eq!(lookup(&config, 0), Some(Value::Array(vec![])));
-    assert!(lookup(&config, 1).is_none());
-    config.token = "other".into();
-    assert!(lookup(&config, 0).is_none());
-    config.token = "tok".into();
-    file.unlock().unwrap();
-    assert!(lookup(&config, 0).is_none());
-    file.lock().unwrap();
-    for data in [
-        r#"[2,0,[{"to":"fx/work","from":"fx/a","type":"send","id":"a","text":"x","sequence":2}]]"#,
-        "[2,0,[{}]]",
-        "[2,0,",
-    ] {
-        std::fs::write(&path, [owner.as_slice(), data.as_bytes()].concat()).unwrap();
-        assert!(lookup(&config, 0).is_none());
-    }
 }
 
 #[test]

@@ -16,7 +16,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -333,9 +332,7 @@ class MailServer(ThreadingHTTPServer):
 
     def server_bind(self):
         socketserver.TCPServer.server_bind(self)
-        host, self.server_port = self.server_address[:2]
-        assert isinstance(host, str)
-        self.server_name = host
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -538,49 +535,6 @@ def tool_arguments(tool: str, arguments: object) -> dict[str, object]:
     return checked
 
 
-@contextmanager
-def poll_inbox(client: Client, started: int | None, after: int, messages: list[object]) -> Generator[None, None, None]:
-    if started is None:
-        yield
-        return
-    stream = None
-    path = None
-    try:
-        state = client_state()
-        private_dir(state)
-        key = hashlib.sha256(client.identity.encode()).hexdigest()
-        owner = '\0'.join((client.identity, client.config['url'], client.config['token'])).encode()
-        payload = bytearray(hashlib.sha256(owner).digest())
-        for chunk in json.JSONEncoder(separators=(',', ':')).iterencode([started, after, messages]):
-            if len(chunk) + len(payload) > 1 << 20:
-                break
-            payload.extend(chunk.encode())
-        else:
-            path = state / (key + '.inbox.' + secrets.token_hex(8))
-            stream = os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb')
-            fcntl.flock(stream, fcntl.LOCK_EX)
-            stream.write(payload)
-            stream.flush()
-            target = state / (key + '.inbox')
-            os.replace(path, target)
-            path = target
-    except (OSError, ValueError) as exc:
-        print(f'agent-mail: inbox unavailable: {exc}', file=sys.stderr, flush=True)
-    try:
-        yield
-    finally:
-        if stream is not None:
-            try:
-                if path is not None and os.path.samestat(path.lstat(), os.fstat(stream.fileno())):
-                    path.unlink()
-            except FileNotFoundError:
-                pass
-            except OSError as exc:
-                print(f'agent-mail: inbox cleanup failed: {exc}', file=sys.stderr, flush=True)
-            finally:
-                stream.close()
-
-
 def mcp(client):
     output_lock = threading.Lock()
     stopped = threading.Event()
@@ -592,21 +546,16 @@ def mcp(client):
 
     def poll():
         after = 0
-        inbox = os.environ.get('AGENT_MAIL_INBOX') == '1'
         while not stopped.is_set() and not initialized.wait(0.1):
             pass
         while not stopped.is_set():
             try:
-                started = time.clock_gettime_ns(time.CLOCK_MONOTONIC) if inbox else None
-                messages = client.call('pending', after=after)
-                with poll_inbox(client, started, after, messages):
-                    for message in messages:
-                        emit({'jsonrpc': '2.0', 'method': 'notifications/claude/channel', 'params': {'content': json.dumps(message)}})
-                        after = message['sequence']
-                    stopped.wait(3)
+                for message in client.call('pending', after=after):
+                    emit({'jsonrpc': '2.0', 'method': 'notifications/claude/channel', 'params': {'content': json.dumps(message)}})
+                    after = message['sequence']
             except (OSError, ValueError) as exc:
                 print(f'agent-mail: {exc}', file=sys.stderr, flush=True)
-                stopped.wait(3)
+            stopped.wait(3)
 
     thread = threading.Thread(target=poll, daemon=True)
     thread.start()

@@ -30,10 +30,9 @@ listener or its bearer tokens to an untrusted network.
 
 ## Identity and trust
 
-An identity has the form `HOST/SESSION`. The client finds its nearest agent
-ancestor and derives the session name from its command, PID, and process
-start time. On Linux the native hook reads the same C-locale `ps` table as
-the client, including the spaces in the start time. Set `AGENT_MAIL_SESSION` to choose an
+An identity has the form `HOST/SESSION`. The client finds its nearest ancestor
+named `claude`, `codex`, `pi`, or `opencode` and derives the session name from
+its command, PID, and process start time. Set `AGENT_MAIL_SESSION` to choose an
 explicit session name when no agent ancestor exists or to select another session.
 Names contain ASCII letters, digits, dots, underscores, or hyphens and start with
 an alphanumeric character. Session aliases are unique within a host:
@@ -153,30 +152,3 @@ Ask, reply, and cancel updates use a recoverable transaction across their
 mailbox and ask state. A request interrupted after the hub commits may have
 taken effect even if the client does not receive a response.
 The hub and client state contain message text and should stay private.
-
-## Experimental poll reuse
-
-The default hook makes a synchronous read for each enrolled event. The
-scratch experiment sets `AGENT_MAIL_INBOX=1` on both the MCP server and
-`usr-hook mail PostToolUse`. Remove the flag and restart MCP to turn it off.
-No harness configuration enables it. Prompt and Stop still query the hub.
-
-The existing poller publishes at most 1 MiB per poll under the private
-client state directory as `<identity hash>.inbox`. This temporary file
-contains mail text. The poller atomically replaces it with a locked mode
-0600 file and removes its own snapshot when the poll interval ends. A crash
-can leave an unlocked file, which the hook ignores.
-
-The hook accepts only a poll started **after the hook boundary** on the same
-monotonic clock. It checks the live writer lock, file ownership, identity,
-hub URL and credential fingerprint, exact starting cursor and consecutive
-message numbers under the hook lock. Any uncertainty costs the usual
-synchronous read. The hook never waits for the next poll. A previous empty
-result cannot satisfy a later tool call. Output still precedes the hook
-cursor update. MCP notifications and explicit `pending --ack` remain separate.
-
-Run `python3 -I tools/hook-fastpath/replay.py check --slice mail` to compare
-the two arms in the `inbox` rows. Only the fixture binary accepts a boundary
-timestamp captured before starting MCP to force overlap. Hook timings exclude
-poller setup and the poll itself. The rows measure conditional reuse and
-leave the frequency of real overlap unknown.
