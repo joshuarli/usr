@@ -310,6 +310,14 @@ command = 'python3 -I -S "$HOME/.local/bin/agent-instructions.py" codex'
 timeout = 5
 additionalContextLimit = 0
 
+[[hooks.PreToolUse]]
+matcher = "Bash"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" shellrule; exec true'
+timeout = 5
+
 [[hooks.PostToolUse]]
 matcher = "Bash|Edit|Write|apply_patch"
 
@@ -353,6 +361,12 @@ trusted_hash = "sha256:e13431ec5620453e249bcf29e1026309402021a340655e7faac513672
 
 [hooks.state."/Users/josh/.codex/config.toml:session_start:1:0"]
 trusted_hash = "sha256:dfbf6ca696f412402ee1feba7135806b8f341cacc6eb3760e6a19172c6495ed1"
+
+[hooks.state."/Users/josh/.codex/config.toml:pre_tool_use:0:0"]
+trusted_hash = "sha256:6963ed3ea7541138387933242d8a8f4eaf528607adddc205d5651226b505acaa"
+
+[hooks.state."/home/josh/.codex/config.toml:pre_tool_use:0:0"]
+trusted_hash = "sha256:6963ed3ea7541138387933242d8a8f4eaf528607adddc205d5651226b505acaa"
 
 [hooks.state."/Users/josh/.codex/config.toml:post_tool_use:1:0"]
 trusted_hash = "sha256:8e81aa5134e3d71488f75ca170217c3b5c84e8cdd18b1faebfa67ef9edee3b22"

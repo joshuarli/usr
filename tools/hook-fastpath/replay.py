@@ -80,9 +80,10 @@ REFERENCE_COMMANDS = {
     "disk": 'python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook',
     "standards": 'python3 -I -S "$HOME/.local/bin/standards" hook',
     "guard": 'python3 "$HOME/.config/devin/hooks/pi-bridge-guard.py"',
+    "shellrule": "true",
 }
 MAIL_EVENTS = ("PostToolUse", "UserPromptSubmit", "Stop")
-COMPONENTS = ("disk", "standards", "mail", "guard")
+COMPONENTS = ("disk", "standards", "mail", "guard", "shellrule")
 
 
 def reference_command(component: str, event: str) -> str:
@@ -566,6 +567,26 @@ def blocked(reason_prefix: str, *needles: str) -> OutputRule:
     return rule
 
 
+SHELLRULE_REPLACEMENTS = {"grep": "rg", "egrep": "rg", "fgrep": "rg", "find": "fd", "jq": "jaq"}
+
+
+def shellrule_denied(name: str) -> OutputRule:
+    instead = SHELLRULE_REPLACEMENTS[name]
+
+    def rule(stdout: bytes) -> None:
+        data = hook_json(stdout)
+        if set(data) != {"hookSpecificOutput"}:
+            raise Invalid(f"unexpected hook output keys: {sorted(data)}")
+        output = as_object(data["hookSpecificOutput"], "hookSpecificOutput")
+        if set(output) != {"hookEventName", "permissionDecision", "permissionDecisionReason"}:
+            raise Invalid(f"unexpected hookSpecificOutput keys: {sorted(output)}")
+        if output["hookEventName"] != "PreToolUse" or output["permissionDecision"] != "deny":
+            raise Invalid("shell rule did not deny the PreToolUse call")
+        if not text_field(output, "permissionDecisionReason").startswith(f"Use {instead} instead of {name}:"):
+            raise Invalid(f"deny reason does not name {instead} for {name}")
+    return rule
+
+
 def guard_block(stdout: bytes) -> None:
     if hook_json(stdout) != {"decision": "block", "reason": GUARD_REASON}:
         raise Invalid("guard output is not the policy block decision")
@@ -589,6 +610,7 @@ class Case:
     mailbox: Literal["none", "hub", "unreachable"] = "none"
     session: str = ""
     fallback: bool = False
+    native_only: bool = False
 
     def command(self, variant: Variant = "reference") -> str:
         if variant == "reference":
@@ -1336,8 +1358,63 @@ def guard_cases() -> list[Case]:
              env={"TMPDIR": "/nonexistent/tmp"})]
 
 
+def shellrule_cases() -> list[Case]:
+    def bash(command: str, **extra: object) -> Callable[[World], bytes]:
+        return event("PreToolUse", tool_name="Bash", tool_input={"command": command, **extra})
+
+    allow = silent
+    table: list[tuple[str, Callable[[World], bytes], OutputRule]] = [
+        ("grep", bash("grep -rn TODO src"), shellrule_denied("grep")),
+        ("egrep", bash("egrep 'a|b' file"), shellrule_denied("egrep")),
+        ("fgrep", bash("fgrep -x line file"), shellrule_denied("fgrep")),
+        ("find", bash("find . -name '*.rs'", description="list sources"), shellrule_denied("find")),
+        ("jq", bash("jq .name package.json"), shellrule_denied("jq")),
+        ("absolute-path", bash("/usr/bin/grep foo file"), shellrule_denied("grep")),
+        ("after-cd", bash("cd tools && grep foo file"), shellrule_denied("grep")),
+        ("after-semicolon", bash("make test; find . -newer stamp"), shellrule_denied("find")),
+        ("after-newline", bash("ls\njq . file.json"), shellrule_denied("jq")),
+        ("after-pipeline-end", bash("ls | wc -l && grep foo file"), shellrule_denied("grep")),
+        ("env-assignment", bash("LC_ALL=C grep foo file"), shellrule_denied("grep")),
+        ("sudo", bash("sudo -u root find /etc"), shellrule_denied("find")),
+        ("env-wrapper", bash("env -i grep foo file"), shellrule_denied("grep")),
+        ("sh-c", bash("sh -c 'grep foo file'"), shellrule_denied("grep")),
+        ("bash-lc-chain", bash('bash -lc "cd x && find ."'), shellrule_denied("find")),
+        ("eval", bash("eval jq . file.json"), shellrule_denied("jq")),
+        ("if-condition", bash("if grep -q foo file; then echo yes; fi"), shellrule_denied("grep")),
+        ("subshell", bash("(cd x && grep foo file)"), shellrule_denied("grep")),
+        ("grep-feeding-pipe", bash("grep foo file | wc -l"), shellrule_denied("grep")),
+        ("grep-before-unclosed-quote", bash("grep foo file; echo 'x"), shellrule_denied("grep")),
+        ("pipe-filter-grep", bash("git log --oneline | grep -c fix"), allow),
+        ("pipe-filter-jq", bash("curl -s https://example.test | jq ."), allow),
+        ("pipe-filter-find", bash("cd x && ls | find . -name a"), allow),
+        ("pipe-filter-stderr", bash("make 2>&1 |& grep error"), allow),
+        ("pipe-filter-chain", bash("cat file | head -3 | grep x | wc -l"), allow),
+        ("pipe-filter-newline", bash("cat file |\n  grep x"), allow),
+        ("rg-argument", bash("rg grep docs"), allow),
+        ("rg-pattern", bash("rg -n 'find|jq' docs"), allow),
+        ("git-grep", bash("git grep -n foo"), allow),
+        ("git-c-grep", bash("git -C repo grep foo"), allow),
+        ("subcommand-find", bash("docker run --rm busybox find /"), allow),
+        ("subcommand-find-gh", bash("gh extension find"), allow),
+        ("echo-mention", bash('echo "find . -name a"'), allow),
+        ("quoted-pattern", bash("printf '%s\\n' 'grep foo'"), allow),
+        ("heredoc-body", bash("cat <<EOF > notes.txt\ngrep foo\nfind .\nEOF"), allow),
+        ("commit-message", bash("git commit -m \"$(cat <<'EOF'\nfix: find the grep\nEOF\n)\""), allow),
+        ("command-lookup", bash("command -v grep"), allow),
+        ("comment", bash("ls # grep foo"), allow),
+        ("unclosed-quote", bash("echo 'grep foo"), allow),
+        ("ordinary", bash("ls -la"), allow),
+        ("non-bash-tool", event("PreToolUse", tool_name="Edit", tool_input={"command": "grep foo"}), allow),
+        ("non-string-command", event("PreToolUse", tool_name="Bash", tool_input={"command": ["grep", "foo"]}), allow),
+        ("string-tool-input", event("PreToolUse", tool_name="Bash", tool_input="grep foo"), allow),
+        ("malformed", raw(b"{not json"), allow),
+    ]
+    return [Case(f"shellrule/{name}", "shellrule", "PreToolUse", payload, rule, none, native_only=True)
+            for name, payload, rule in table]
+
+
 def cases() -> list[Case]:
-    return disk_cases() + standards_cases() + mail_cases() + guard_cases()
+    return disk_cases() + standards_cases() + mail_cases() + guard_cases() + shellrule_cases()
 
 
 @contextmanager
@@ -1421,6 +1498,8 @@ def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: 
         stale_reference(world, case.component)
     if variant in ("native", "stale-reference"):
         world.count_python()
+    if case.native_only and variant != "native":
+        case = replace(case, output=silent)
     command = case.command(variant)
     if mutate:
         command = mutate(case, command)
@@ -1562,7 +1641,7 @@ def run_check(mutate: Mutation | None = None, components: tuple[str, ...] = (), 
     """Reference mode when no components are named; otherwise judge their production commands natively and by fallback."""
     started = time.perf_counter()
     failures: list[Failure] = []
-    selected = [c for c in cases() if not components or c.component in components]
+    selected = [c for c in cases() if (c.component in components if components else not c.native_only)]
     variants: tuple[Variant, ...] = NATIVE_VARIANTS if components else ("reference",)
     rows: list[HarnessHooks] = []
     try:
@@ -1661,6 +1740,8 @@ def bench_arms() -> list[Arm]:
         reference("guard/ordinary"),
         reference("guard/wrapped-shell"),
         import_arm("guard", "dotfiles/base/.config/devin/hooks/pi-bridge-guard.py"),
+        *(Arm(f"shellrule/{label}", "native", lambda world, c=by_name[f"shellrule/{name}"]: shell(c.command("native")), by_name[f"shellrule/{name}"])
+          for label, name in (("allow", "ordinary"), ("deny", "grep"))),
     ]
 
 
@@ -1887,6 +1968,8 @@ def apportion(rows: list[ArmSummary]) -> list[Part]:
         ("mail session lookup when AGENT_MAIL_SESSION is unset", "mail/session-lookup-ps", ""),
         ("guard module import", "guard/import-only", "floor/python"),
         ("guard body", "guard/wrapped-shell", "guard/import-only"),
+        ("shellrule hook over the shell wrapper, allowed call (usr-hook exec, parse)", "shellrule/allow", "floor/sh-c-true"),
+        ("shellrule hook over the shell wrapper, denied call", "shellrule/deny", "floor/sh-c-true"),
     ]
     found = [Part(part, round(p50[arm] - (p50[base] if base else 0), 3))
              for part, arm, base in parts if arm in p50 and (not base or base in p50)]
@@ -2136,7 +2219,9 @@ def main(argv: list[str] | None = None) -> int:
                 report = replace(report, lanes=lane_throughput(candidates, native, lanes, options.lane_calls))
             report = replace(report, gate=gate(report))
         else:
-            report = run_bench(options.rounds, options.per_round, options.seed, only=only)
+            chosen = [a for a in candidates if not only or a.name in only]
+            native = build_native(fixture=False) if any(a.kind == "native" for a in chosen) else None
+            report = run_bench(options.rounds, options.per_round, options.seed, only=only, native=native)
     except (Invalid, subprocess.SubprocessError, OSError) as error:
         print(f"bench: {error}", file=sys.stderr)
         return 1
