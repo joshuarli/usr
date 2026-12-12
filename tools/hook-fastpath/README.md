@@ -17,7 +17,7 @@ python3 -I tools/hook-fastpath/test_replay.py                # reference passes;
 - **Cases.** Each case runs the exact production command string through `/bin/sh -c` with a scratch `HOME`, using the links that `sync` installs. The oracle checks the exit status, the parsed output, stderr, the exact set of files the hook leaves under the scratch home's state, cache and config directories, and the content of those files. For mail cases it also counts hub requests. Disk cases use controlled `statvfs` counters: a prelude replaces `os.statvfs`, then runs the unmodified tool. Mail cases talk to the real `agent-mail hub` on loopback through a counting relay.
 - **Journey.** A Claude-shaped and a Codex-shaped lifecycle each run an ordinary Bash command, an edit and a failed command, then dispatch the hooks the checked-in matchers select. The dispatch is **emulated**: hooks run sequentially, whereas Claude runs matching hooks in parallel.
 
-`--reference` runs the original Python commands (`reference_command()`). `--slice COMPONENT` and `--all` first require every registration of that component to use `native_command()`, then judge each case three ways: `native` (fixture build of [usr-hook](../usr-hook/README.md) linked, zero `python3` starts unless the case sets `fallback`), `missing-binary` (the command's own Python fallback), once `corrupt-binary` (a loud failure: nonzero exit, a diagnostic, no output or state change), and once `stale-reference` for disk, guard and mail (the installed reference is a behaviorally identical edit, so the binary must run it: one `python3` start and the reference's result). The journey runs with the native binary linked.
+`--reference` runs the original Python commands (`reference_command()`). Components with no Python reference (`shellrule`) have native-only cases (`Case.native_only`): the cases fixture the expected decisions, so `--reference` does not run them, `--slice shellrule` runs them against the fixture build, and the `missing-binary` variant expects silence. `--slice COMPONENT` and `--all` first require every registration of that component to use `native_command()`, then judge each case three ways: `native` (fixture build of [usr-hook](../usr-hook/README.md) linked, zero `python3` starts unless the case sets `fallback`), `missing-binary` (the command's own Python fallback), once `corrupt-binary` (a loud failure: nonzero exit, a diagnostic, no output or state change), and once `stale-reference` for disk, guard and mail (the installed reference is a behaviorally identical edit, so the binary must run it: one `python3` start and the reference's result). The journey runs with the native binary linked.
 
 ## Codex hook trust
 
@@ -49,6 +49,8 @@ Mail cases run against a real loopback hub. A mailbox outlives its case, so case
 ## bench
 
 Each arm runs `--rounds` interleaved rounds of `--per-round` samples, so the defaults give 200 samples per arm. Arm order is shuffled with a fixed seed. Every reference sample is validated with the same oracle as `check`, so a hook that skips its work cannot be timed as a pass.
+
+The `shellrule/allow` and `shellrule/deny` arms time the native hook through the production command, so `bench --reference` builds the release binary once for them.
 
 Floor arms measure the spawn floor, the shell wrapper and Python startup. Import-only arms load each hook module without running it. The `apportionment` section reports median differences between arms.
 
