@@ -111,7 +111,6 @@ def js_string(literal: str) -> str:
 
 
 def script_commands(script: str) -> list[str]:
-    """Shell commands a tool script passes as cmd/command string literals or as a $`...` template."""
     return [js_string(match[1] or match[2]) for match in SCRIPT_COMMAND.finditer(script)]
 
 
