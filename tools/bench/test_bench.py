@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "tools/bench/bench.py"
@@ -82,10 +83,10 @@ class BenchTests(unittest.TestCase):
             self.assertEqual([], os.listdir(copy / ".work/bench"))
 
     def test_valid_runs_report_interleaved_wall_cpu_and_rss(self):
-        result = run(BENCH, "--only", "pinact-check,todo-list", "--rounds", "2", "--json")
+        result = run(BENCH, "--only", "todo-check,todo-list", "--rounds", "2", "--json")
         self.assertEqual(0, result.returncode, result.stderr)
         rows = {row["name"]: row for row in json.loads(result.stdout)["workloads"]}
-        self.assertEqual({"pinact-check", "todo-list"}, set(rows))
+        self.assertEqual({"todo-check", "todo-list"}, set(rows))
         for row in rows.values():
             self.assertEqual(2, row["rounds"])
             self.assertLessEqual(row["wall_min_ms"], row["wall_median_ms"])
@@ -132,6 +133,24 @@ class BenchTests(unittest.TestCase):
         for row in ("sync-list", "sync-links-fresh", "sync-links-converged", "sync-tools-warm", "sync-tools-mixed", "sync-plan"):
             self.assertIn(f"{row}.xsh", names)
         self.assertEqual([], [name for name in names if name.endswith(".python")])
+
+    def test_todo_journeys_launch_todo_directly(self):
+        with tempfile.TemporaryDirectory(dir=WORK) as tmp:
+            fixture = bench.Fixture(Path(tmp))
+            launcher = str(bench.BIN / "todo")
+            rows = {row.name: row for row in bench.workloads(fixture) if row.name.startswith("todo-")}
+            self.assertEqual({"todo-list", "todo-check", "todo-add"}, set(rows))
+            with patch.object(bench, "measure", wraps=bench.measure) as measure:
+                for name, args in (
+                    ("todo-list", ("list", "--json")),
+                    ("todo-check", ("check", "--json")),
+                    ("todo-add", ("add", "--json", "-")),
+                ):
+                    with self.subTest(row=name):
+                        invocation = rows[name].prepare()
+                        self.assertEqual((launcher, *args), invocation.argv)
+                        rows[name].validate(bench.measure(invocation))
+                self.assertEqual((launcher, "check", "--json"), measure.call_args_list[0].args[0].argv)
 
     def test_every_row_named_for_an_executor_launches_that_executor(self):
         WORK.mkdir(parents=True, exist_ok=True)

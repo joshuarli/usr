@@ -183,8 +183,6 @@ tools/sync/test_xsh_uninstall.py
 tools/sync/usr_hook_release.py
 tools/sync/xsh_lock.py
 tools/sync/xsh_prepared.py
-tools/todo/src/todo.py
-tools/todo/tests/test_todo.py
 tools/usage/tests/test_usage.py
 tools/usr-hook/notices.py
 tools/usr-hook/test_notices.py

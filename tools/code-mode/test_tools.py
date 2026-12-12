@@ -22,7 +22,7 @@ class TodoJourneyTests(unittest.TestCase):
         self.env = {**os.environ, "REPOMOD_ROOT": str(self.root)}
 
     def todo(self, *args: str, data: object = None) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["python3", "-I", str(TODO), *args], cwd=self.root, env=self.env, capture_output=True,
+        return subprocess.run([str(TODO), *args], cwd=self.root, env=self.env, capture_output=True,
                               text=True, input=None if data is None else json.dumps(data), timeout=60)
 
     def test_ids_flow_from_one_call_into_the_next(self) -> None:
