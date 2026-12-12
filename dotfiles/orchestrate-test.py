@@ -416,6 +416,8 @@ class OrchestrateTests(unittest.TestCase):
             self.assertIn("Use tier-matched native subagents directly", codex)
             self.assertNotIn("USR_DELEGATION", codex)
         self.assertIn("If a configured pin is unavailable, report that lane unavailable", codex)
+        self.assertIn("cybersecurity content filter stops a lane", codex)
+        self.assertIn("fresh session on `gpt-6.3-astra`", codex)
         self.assertIn('`fork_turns="none"` with a self-contained brief', codex)
         self.assertIn("unspecified-child defaults", codex)
         self.assertIn("No hook gates native subagents", codex)
