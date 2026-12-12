@@ -62,7 +62,7 @@ Use `brainstorm` to find candidate work, `ultrareview` to find defects, `ultratr
 
 ## Maintenance
 
-For this repository's agent setup, use the repo-local [`refresh`](.agents/skills/refresh/SKILL.md) explicitly (`$refresh` in Codex or `/refresh` in a slash-command harness). It reviews current models, system cards, prompting guidance, harness compatibility, effective tier pins, and subscription economics, then implements changes already authorized in the request. A bare refresh reports recommendations. The detailed audit procedure remains [`agent-config-refresh`](.agents/skills/agent-config-refresh/SKILL.md).
+For this repository's agent setup, use the repo-local [`agent-config-refresh`](.agents/skills/agent-config-refresh/SKILL.md) explicitly (`$agent-config-refresh` in Codex or `/agent-config-refresh` in a slash-command harness). It reviews current harness releases, models, system cards, prompting guidance, effective tier pins, and subscription economics, then implements changes already authorized in the request. A bare invocation reports recommendations.
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
