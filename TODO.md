@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 188
+Next: 189
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -495,6 +495,15 @@ Next: 188
 - **Recommendation:** First decide how a user-facing XSH command is launched from dotfiles/*/.local/bin (a POSIX sh entry over bootstrap/xsh-run, as tools/python-allowlist/check.sh does). Then add four commands: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-188 · P3 · The benchmark pins todo to the Python interpreter
+
+- **Area:** Benchmarks · todo cutover
+- **Where:** `tools/bench/bench.py:622`, `tools/bench/bench.py:634`, `tools/bench/bench.py:744`, `tools/bench/bench.py:746`
+- **Problem:** The benchmark invokes the todo launcher with python3 -I in backlog setup and the list, check, and add workloads. Switching the launcher to the XSH entry point would break those workloads. The benchmark source is outside the todo port lane's writable scope.
+- **Recommendation:** Invoke the todo launcher directly in all four benchmark call sites. Run the three todo workloads, switch the synced launcher to XSH, and retire the Python implementation and suite after the registered parity check passes.
+- **Fix with:** none
+- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 

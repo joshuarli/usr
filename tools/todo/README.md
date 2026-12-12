@@ -53,3 +53,7 @@ Closing a ticket also removes it from the Blocked by fields of this backlog. Whe
 Check also fails on a malformed Blocked by field, a closed or unknown blocker, and a cycle through this backlog, including one that passes through another repository's backlog. It reads other checkouts only for `OWNER/REPO:ID` blockers.
 
 Changes use a lock covering the read–modify–write transaction and an atomic replacement in the backlog directory. Git checkouts keep the lock in their worktree-specific Git directory; other directories use `.todo.lock`. The lock serializes cooperating processes in one checkout, not different worktrees. A single integrator owns cross-worktree changes. The tool preserves text outside ticket fields and retains unchanged ticket text; every write collapses runs of blank lines to one, and formatting orders tickets by priority and ID. It does not commit changes or determine whether work is complete.
+
+## XSH candidate
+
+[tools/todo/run.sh](run.sh) runs the XSH implementation with the dotfiles checkout’s pinned runtime. The synced Python launcher is still used by the benchmark workloads tracked in [USR-188](../../TODO.md).

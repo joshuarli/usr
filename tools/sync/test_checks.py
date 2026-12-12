@@ -151,6 +151,13 @@ class PlannerTests(unittest.TestCase):
             self.assertIn(check_id, ids(plan), path)
             self.assertEqual((), plan.unmapped, path)
 
+    def test_todo_parity_covers_xsh_tool_and_runtime(self):
+        for path in ("tools/todo/src/todo.xsh", "tools/todo/tests/fixtures/replay.json",
+                     "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"):
+            plan = checks.plan([Change(path)], LINUX, no_shebang)
+            parity = next(entry for entry in plan.checks if entry.check.id == "todo-parity")
+            self.assertEqual(("sh", "tools/todo/tests/parity.sh"), parity.argv)
+
     def test_platform_and_command_requirements_mark_checks_unrunnable(self):
         change = [Change("dotfiles/sbx-test.py")]
         live = next(p for p in checks.plan(change, LINUX, no_shebang).checks if p.check.id == "sbx-live")
