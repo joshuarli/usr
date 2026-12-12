@@ -226,7 +226,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), (*SYNC_CORE, *XSH_RUNTIME, "tools/sync/installer.py", "tools/sync/pi_release.py", "tools/sync/test_launcher.py")),
     xsh_check("xsh-json-text", "test_json_text.py"),
     xsh_check("xsh-capabilities", "test_xsh_capabilities.py", replayed=True),
-    xsh_check("xsh-auth", "test_xsh_auth.py"),
+    xsh_check("xsh-auth", "test_xsh_auth.py", replayed=True),
     xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.py"),
     xsh_check("xsh-host", "test_xsh_host.py"),
     xsh_check("xsh-fleet", "test_xsh_fleet.py", fixture=FIXTURE),

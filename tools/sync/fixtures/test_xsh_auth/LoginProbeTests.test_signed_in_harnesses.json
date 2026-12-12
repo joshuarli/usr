@@ -1,0 +1,49 @@
+[
+ [
+  [
+   "auth:agy",
+   "current",
+   "signed in"
+  ],
+  [
+   "auth:claude",
+   "current",
+   "signed in"
+  ],
+  [
+   "auth:cmd",
+   "current",
+   "signed in"
+  ],
+  [
+   "auth:codex",
+   "current",
+   "signed in"
+  ],
+  [
+   "auth:devin",
+   "current",
+   "signed in"
+  ],
+  [
+   "auth:fx",
+   "current",
+   "signed in (oauth)"
+  ],
+  [
+   "auth:muse",
+   "current",
+   "signed in"
+  ],
+  [
+   "auth:opencode",
+   "current",
+   "signed in"
+  ],
+  [
+   "auth:pi",
+   "current",
+   "signed in"
+  ]
+ ]
+]
