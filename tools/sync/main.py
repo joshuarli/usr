@@ -266,7 +266,7 @@ def mail_apply(ctx: Context) -> None:
 
 
 def mac_packages_status(ctx: Context) -> Probe:
-    brew = next((str(path) for path in (Path("/opt/homebrew/bin/brew"), Path("/usr/local/bin/brew")) if path.is_file()), None) or shutil.which("brew")
+    brew = next((str(path) for path in (host_path(ctx.env, "/opt/homebrew/bin/brew"), host_path(ctx.env, "/usr/local/bin/brew")) if path.is_file()), None) or shutil.which("brew")
     if brew is None:
         return Probe(False, "Homebrew absent")
     r = command(ctx, brew, "bundle", "check", "--file=" + str(ctx.root / "host/macos/Brewfile"), capture=True)

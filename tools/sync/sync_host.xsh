@@ -51,7 +51,8 @@ proc regular(location: Path) -> Bool {
 ## Whether the Homebrew bundle in `host/macos/Brewfile` is installed.
 export proc mac_packages_status(context: Context) -> Result[check_graph.Probe, Error] {
   var brew: Path? = null
-  for candidate in [p"/opt/homebrew/bin/brew", p"/usr/local/bin/brew"] {
+  for location in ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"] {
+    let candidate = sync_inventory.host_path(location)?
     if brew == null and regular(candidate) { brew = candidate }
   }
   if brew == null { brew = on_path("brew")? }
