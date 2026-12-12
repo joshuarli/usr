@@ -10,7 +10,7 @@ const DOLLAR = r"$"
 const LEGACY_STAMP = ".usr-pi-runtime.json"
 const RECEIPT = ".usr-pi-release.json"
 const PACKAGE_NAMES = ["@earendil-works/pi-coding-agent", "pi-subagents", "pi-muse-subscription", "pi-devin-local"]
-const PACKAGE_VERSIONS = ["1.8.0", "0.87.0", "0.1.0", "0.4.2"]
+const PACKAGE_VERSIONS = ["1.10.0", "0.90.0", "0.1.0", "0.4.2"]
 const PROVENANCE_LIMIT = 8388608
 const SUMS_LIMIT = 1048576
 

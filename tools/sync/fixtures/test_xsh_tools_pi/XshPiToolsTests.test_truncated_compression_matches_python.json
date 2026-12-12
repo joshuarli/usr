@@ -24,7 +24,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
   "tree": {
    ".cache": [
@@ -39,10 +39,10 @@
     "dir",
     493
    ],
-   ".cache/usr/pi-releases/ec996948ea03c06985e2f45f5b48d168c4e3927135dc4f1438d91caa4b78656a.tar.xz": [
+   ".cache/usr/pi-releases/c9d4d807be4897c313b82fa567f2db8b151d2a1cb17512fc94b26d4e0fe1bccc.tar.xz": [
     "file",
     420,
-    "ec996948ea03c06985e2f45f5b48d168c4e3927135dc4f1438d91caa4b78656a"
+    "c9d4d807be4897c313b82fa567f2db8b151d2a1cb17512fc94b26d4e0fe1bccc"
    ],
    ".local": [
     "dir",

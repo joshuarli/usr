@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_xsh_tools_node as node_tests  # noqa: E402
 import xsh_prepared  # noqa: E402
 
-PACKAGES = {"@earendil-works/pi-coding-agent": "1.8.0", "pi-subagents": "0.87.0", "pi-muse-subscription": "0.1.0",
+PACKAGES = {"@earendil-works/pi-coding-agent": "1.10.0", "pi-subagents": "0.90.0", "pi-muse-subscription": "0.1.0",
             "pi-devin-local": "0.4.2"}
 KEYS = {("darwin", "arm64"): "darwin-arm64", ("linux", "x86_64"): "linux-x64", ("linux", "aarch64"): "linux-arm64"}
 TRIPLES = {"darwin-arm64": "aarch64-apple-darwin", "linux-x64": "x86_64-unknown-linux-musl", "linux-arm64": "aarch64-unknown-linux-musl"}
@@ -167,7 +167,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         text = super().normalize(text).replace("(fixture status)", "(Not Found)")
         return re.sub(r"\.(download|stage|receipt)-[0-9a-z_]{6,}", r".\1-<stage>", text)
 
-    def pin_release(self, members: dict[str, bytes | None] | None = None, *, profile: str = "headless-usr", version: str = "1.8.0",
+    def pin_release(self, members: dict[str, bytes | None] | None = None, *, profile: str = "headless-usr", version: str = "1.10.0",
                     revision: str = REVISION, url: str = URL, raw: bytes | None = None, modes: dict[str, int] | None = None,
                     pin: dict[str, object] | None = None, provenance: dict[str, object] | None = None, sums: str | None = None,
                     provenance_entry: dict[str, object] | None = None, provenance_raw: bytes | None = None,
@@ -531,7 +531,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
 
         wrong_sha = "0" * 64
         def name() -> str:
-            return f"pi-headless-usr-1.8.0-{TRIPLES[self.key]}.tar.xz"
+            return f"pi-headless-usr-1.10.0-{TRIPLES[self.key]}.tar.xz"
         cases = (
             ("no provenance", unlisted("provenance.json"), "offline fixture has no https://pi.example.test/release/provenance.json"),
             ("provenance 404", status("provenance.json", 404), "cannot download the pinned Pi release from https://pi.example.test/release/ (Not Found); the existing Pi installation is unchanged"),

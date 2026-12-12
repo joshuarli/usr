@@ -51,7 +51,7 @@
   "stderr": [],
   "stdout": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-full-1.8.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ...",
+   "↓ Installing Pi runtime pi-full-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
   ],
   "tree": {
@@ -67,10 +67,10 @@
     "dir",
     493
    ],
-   ".cache/usr/pi-releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08.tar.xz": [
+   ".cache/usr/pi-releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88.tar.xz": [
     "file",
     420,
-    "0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08"
+    "c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88"
    ],
    ".local": [
     "dir",
@@ -151,126 +151,126 @@
    ],
    ".local/share/pi-runtime/current": [
     "link",
-    "releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08"
+    "releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88"
    ],
    ".local/share/pi-runtime/releases": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/.usr-pi-release.json": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/.usr-pi-release.json": [
     "file",
     420,
-    "fe843e6de7a5391c921b32d43f38662f2026db03d35ae8fbce159b6cb83c5b58"
+    "bbb7eb81b88d908c260304c66d7cf8dd2c0fb96b05308f66e00fa834400c6a82"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/bin": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/bin": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/bin/pi": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/bin/pi": [
     "file",
     493,
-    "eba1785bcb355dfa2bfd1f8015a73951ddc4c2a1bc505a8a43c9138d81262222"
+    "9939de7c5777b166eb7351404b9eb7db99234f291ec231f9e5794a88b2891923"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/.bin": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/.bin": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/.bin/pi": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/.bin/pi": [
     "file",
     420,
     "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/@earendil-works": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/@earendil-works": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/@earendil-works/pi-coding-agent": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/@earendil-works/pi-coding-agent": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/@earendil-works/pi-coding-agent/dist": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/@earendil-works/pi-coding-agent/dist": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/@earendil-works/pi-coding-agent/dist/bundle": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js": [
     "file",
     420,
     "d88986f75ee86951e59b49cff68244f90ae0b3e7eafdf19681b6b61f57fc7e91"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/@earendil-works/pi-coding-agent/package.json": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/@earendil-works/pi-coding-agent/package.json": [
     "file",
     420,
-    "4fe79e5ef156d712d1f2562cd042609ff850364fd63e5806a15a300132d3e3ab"
+    "1b67b3c20e3e5c1171cf18dd93b2f555bfcb55cfe68cd5d474a014501921227c"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/emptydir": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/emptydir": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-devin-local": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-devin-local": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-devin-local/extensions": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-devin-local/extensions": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-devin-local/extensions/index.js": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-devin-local/extensions/index.js": [
     "file",
     493,
     "32e379fd1b481c5aa606236f8a448439fff30e3c6bc0ccb3ad5b56dad9ede2e3"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-devin-local/package.json": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-devin-local/package.json": [
     "file",
     420,
     "47e33552cc14841c11d543635c5841588ae6929c77a6749dbf75549ec5ec48aa"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-muse-subscription": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-muse-subscription": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-muse-subscription/package.json": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-muse-subscription/package.json": [
     "file",
     420,
     "05a596ba3aafa33144600e4beb74359c748450bd8e834430d81a33021bb94821"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-muse-subscription/src": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-muse-subscription/src": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-muse-subscription/src/index.js": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-muse-subscription/src/index.js": [
     "file",
     384,
     "363e6ec3f0b01a8fc571f81173d2719a650e7cf47a019e0043af290480b004d1"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-subagents": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-subagents": [
     "dir",
     493
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-subagents/alias.ts": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-subagents/alias.ts": [
     "link",
     "index.ts"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-subagents/index.ts": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-subagents/index.ts": [
     "file",
     420,
     "5e0509a4f9dbb718dd575480571bcdfb8698c6885b470e8a588e5717d1a44f59"
    ],
-   ".local/share/pi-runtime/releases/0a9a0851cad4a3f8a0d8fadf304cb89547e353006209c3f8c5e91d9685014d08/node_modules/pi-subagents/package.json": [
+   ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules/pi-subagents/package.json": [
     "file",
     420,
-    "c1a788a79bdca5bb632c671f0a87d86e00eb85a2ab4ea70f2530ebd2bb2abfdb"
+    "7f7c0001ec3aa76123a83b880bcacdb5a03cbb844c6666507e37b28f724f65e8"
    ],
    ".local/state": [
     "dir",
@@ -283,7 +283,7 @@
    ".local/state/dl/pi": [
     "file",
     420,
-    "76d2bbf006e6aa77104c98bbc6912729410c46a5431af3c2d21e5ee6a8f1361a"
+    "f63ef4bdc32295f7cc66ccc06f623f7f722ac2607ec029488f5371da4d3c5f06"
    ],
    ".local/state/sync": [
     "dir",

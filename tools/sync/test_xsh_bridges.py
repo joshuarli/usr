@@ -71,8 +71,8 @@ def install_runtime(home: "Home", data: str = ".local/share", pin_change: Callab
     key, triple = host_platform()
     sha = "b" * 64
     pin = {"schema": 1, "release_url": "https://pi.example.test/release/", "builder_revision": "8" * 40, "profile": "headless-usr",
-           "version": "1.8.0", "provenance_sha256": "a" * 64,
-           "targets": {key: {"archive": f"pi-headless-usr-1.8.0-{triple}.tar.xz", "sha256": sha, "bytes": 10}}}
+           "version": "1.10.0", "provenance_sha256": "a" * 64,
+           "targets": {key: {"archive": f"pi-headless-usr-1.10.0-{triple}.tar.xz", "sha256": sha, "bytes": 10}}}
     if pin_change:
         pin_change(pin)
     receipt = {"pin": pin, "target": key, "files": {}}
@@ -1124,7 +1124,7 @@ class BridgeTests(unittest.TestCase):
     def test_workers_link_only_layouts_they_own(self):
         def real_modules(home, versions=None, pnpm=False, muse="0.1.0"):
             install_runtime(home)
-            versions = versions or {"@earendil-works/pi-coding-agent": "1.8.0", "pi-subagents": "0.87.0"}
+            versions = versions or {"@earendil-works/pi-coding-agent": "1.10.0", "pi-subagents": "0.90.0"}
             if muse:
                 versions = {**versions, "pi-muse-subscription": muse}
             for name, version in versions.items():
@@ -1142,8 +1142,8 @@ class BridgeTests(unittest.TestCase):
             yield "real modules", lambda home: real_modules(home)
             yield "no muse", lambda home: real_modules(home, muse=None)
             yield "old muse", lambda home: real_modules(home, muse="0.0.1")
-            yield "old sdk", lambda home: real_modules(home, {"@earendil-works/pi-coding-agent": "1.7.0", "pi-subagents": "0.87.0"})
-            yield "no subagents", lambda home: real_modules(home, {"@earendil-works/pi-coding-agent": "1.8.0"})
+            yield "old sdk", lambda home: real_modules(home, {"@earendil-works/pi-coding-agent": "1.9.0", "pi-subagents": "0.90.0"})
+            yield "no subagents", lambda home: real_modules(home, {"@earendil-works/pi-coding-agent": "1.10.0"})
             yield "pnpm", lambda home: real_modules(home, pnpm=True)
 
             def bad_manifest(home):

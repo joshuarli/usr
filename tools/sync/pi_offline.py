@@ -15,8 +15,8 @@ import shlex
 
 LEGACY_STAMP = ".usr-pi-runtime.json"
 PACKAGES = {
-    "@earendil-works/pi-coding-agent": "1.8.0",
-    "pi-subagents": "0.87.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "pi-subagents": "0.90.0",
     "pi-muse-subscription": "0.1.0",
     "pi-devin-local": "0.4.2",
 }
