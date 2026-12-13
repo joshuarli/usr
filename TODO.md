@@ -40,7 +40,7 @@ Next: 213
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
 - **Area:** Sync · XSH qualification
-- **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.py (live, locked tools only)
+- **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.xsh (live, locked tools only)
 - **Problem:** The XS-5 journey runs `list`, `layers`, `launchers`, `plan`, `doctor`, `links` and `tools` for `XSH_QUALIFY_TOOLS` (default rg fd jaq ctrs) against the live network. `apply`, `bridge`, `uninstall`, `hosts` and the rest of each platform's default tools (the npm tools, harness CLIs, Pi, archive bundles, macOS apps) run under the XSH executor only in offline differentials against fixture releases. No XSH run has installed them from their real releases, and no XSH `apply` has run real Homebrew or Alpine host setup. Since the 2026-12-12 flip, every host's `sh sync` runs exactly that path.
 - **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
 - **Fix with:** none
@@ -346,7 +346,7 @@ Next: 213
 
 - **Area:** Tests · registry
 - **Where:** tools/hook-fastpath/test_shell.py; tools/sync/checks.py
-- **Problem:** One test file passes when run directly (2 tests) but no check in tools/sync/checks.py runs it, so changes to its subject are never tested. tools/sync/test_xsh_tools_journey.py is excluded deliberately as a live check and also fails to import xsh_prepared when run directly.
+- **Problem:** One test file passes when run directly (2 tests) but no check in tools/sync/checks.py runs it, so changes to its subject are never tested. tools/sync/test_xsh_tools_journey.xsh is excluded deliberately as a live check.
 - **Recommendation:** Register it with covers for its subject, and add a test_checks invariant that every tracked *-test.py and test_*.py is registered or listed as deliberately excluded. Acceptance: the invariant passes and fails when a new unregistered test file is added.
 - **Fix with:** single-source-of-truth
 - **Effort:** S

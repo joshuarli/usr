@@ -85,7 +85,6 @@ tools/sync/test_xsh_tools_archive.py
 tools/sync/test_xsh_tools_bundles.py
 tools/sync/test_xsh_tools_harness_a.py
 tools/sync/test_xsh_tools_harness_b.py
-tools/sync/test_xsh_tools_journey.py
 tools/sync/test_xsh_tools_node.py
 tools/sync/test_xsh_tools_pi.py
 tools/sync/test_xsh_tools_release.py
