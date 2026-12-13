@@ -82,6 +82,7 @@ CTRS = Area("`docker` (ctrs) launcher, ctrs install, or shell PATH")
 KACHE = Area("`kache` setup")
 PINACT = Area("`pinact`")
 WORKFLOW_LOCK = Area("GitHub Actions workflows and lockfile")
+WORKFLOW_LINT = Area("`workflow-lint` and GitHub Actions workflow and action metadata")
 YTDLP = Area("`yt-dlp` shim")
 PK = Area("`pk` process picker")
 SPKILL = Area("`spkill` safe pkill")
@@ -153,6 +154,7 @@ BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
 WORKER_REG = ("tools/sync/claude-worker.py", "tools/sync/pi-worker.py", "tools/pi/sync_bridge.py")
 XSH_RUNTIME = ("bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
                "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh")
+WORKFLOW_LINT_INPUTS = ("tools/workflow-lint/", "dotfiles/base/.local/bin/workflow-lint", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")
 FIXTURE = ("tools/sync/test_integration.py",)
 RELEASE_FIXTURE = (*FIXTURE, "tools/sync/test_xsh_tools_release.py")
 ARCHIVE_FIXTURE = (*RELEASE_FIXTURE, "tools/sync/test_xsh_tools_archive.py")
@@ -271,6 +273,11 @@ REGISTRY: tuple[Check, ...] = (
     Check("pinact-fix", (PINACT,), py("tools/pinact/tests/test_fix.py"), ("tools/pinact/",), tmpdir=True),
     Check("actions-lock", (WORKFLOW_LOCK,), ("gh", "actions-lock", "--verify-local", "--fail-on-warning"),
           (".github/workflows/",), needs=("gh",)),
+    Check("workflow-lint-parity", (WORKFLOW_LINT,), ("sh", "tools/workflow-lint/check.sh", "parity"),
+          WORKFLOW_LINT_INPUTS, tmpdir=True),
+    Check("workflow-lint", (WORKFLOW_LINT,), ("sh", "tools/workflow-lint/check.sh", "default"),
+          (*WORKFLOW_LINT_INPUTS, ".github/workflows/", "action.yml", "action.yaml", "*/action.yml", "*/action.yaml"),
+          tmpdir=True),
     Check("yt-dlp", (YTDLP,), ("sh", "dotfiles/yt-dlp-shim-test.sh"), ("dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh")),
     Check("yt-dlp-shellcheck", (YTDLP,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"), ("dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"), needs=("shellcheck",)),
     Check("cleanup-sessions", (CLEANUP_SESSIONS,), py("dotfiles/cleanup-sessions-test.py"), ("dotfiles/base/.local/bin/cleanup-sessions", "dotfiles/cleanup-sessions-test.py"), tmpdir=True),
@@ -417,7 +424,7 @@ SUITE: tuple[str, ...] = (
     "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release",
     "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration",
     "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
-    "pinact-fix", "actions-lock", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
+    "pinact-fix", "actions-lock", "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
     "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint", "xsh-fs-lint-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
     "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "wol",
 )

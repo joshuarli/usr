@@ -1,0 +1,6 @@
+tools/workflow-lint/fixtures/composer/anchor-span.yml anchor-span The scalar starts after the anchor at column 12.
+tools/workflow-lint/fixtures/composer/duplicate-anchor.yml duplicate-anchor XSH accepts reuse of an anchor name that PyYAML rejects.
+tools/workflow-lint/fixtures/composer/tag-span.yml tag-span The scalar starts after the tag at column 11.
+tools/workflow-lint/fixtures/composer/yaml-1.1.yml yaml-directive XSH accepts only explicit YAML 1.2 directives.
+tools/workflow-lint/fixtures/unit/test_yaml/recursive_alias_terminates_compose_and_scan/1/compose.yml recursive-alias XSH rejects aliases that reference their own collection.
+tools/workflow-lint/fixtures/unit/test_yaml/recursive_alias_terminates_compose_and_scan/2/case.yml recursive-alias XSH rejects aliases that reference their own collection.

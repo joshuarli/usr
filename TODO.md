@@ -154,12 +154,12 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-188 · P2 · Delete pinact once workflow-lint (XSH port) lands
+### USR-188 · P2 · Remove pinact after the workflow-lint cutover
 
 - **Area:** GitHub Actions · workflow lint
 - **Where:** tools/pinact/; dotfiles/base/.local/bin/pinact; dotfiles/migrate-pinact.sh and its call in tools/sync/sync.xsh; tools/bench/bench.py; tools/bench/test_bench.py; tools/sync/checks.py; tools/sync/test_checks.py; tools/python-allowlist/allowlist.txt
-- **Problem:** GitHub Actions pins dependencies through actions.lock. The remaining pinact workflow lint runs in Python and still flags lockfile-covered tags as unpinned. The pinact-check and pinact-lint benchmark rows require inline SHAs.
-- **Recommendation:** Land the XSH workflow-lint port and its regression coverage, accounting for lockfile-covered actions. Then remove tools/pinact, its launcher, the migration script and sync.xsh call, both benchmark rows and their tests, the pinact checks and docs references, and the allowlist entries for deleted Python files.
+- **Problem:** Pinact still ships alongside `gh actions-lock` and the XSH workflow linter. The legacy benchmark rows require inline SHAs, and the GitHub Actions standard still names pinact for legacy catalog and inline pin checks.
+- **Recommendation:** Qualify the port with the released XSH runtime, then remove pinact, its launcher and migration, both benchmark rows and their tests, the pinact-only checks and docs references, and the allowlist entries for deleted Python files. Retain the recorded corpus check and remove its live pinact comparison mode. The retained composer divergences cover recursive aliases, duplicate anchors, YAML 1.1 directives, and spans that begin after anchors or tags. YAML syntax messages and positions come from XSH.
 - **Fix with:** none
 - **Effort:** M
 
