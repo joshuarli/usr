@@ -457,10 +457,34 @@ proc valid_claims(claimed: List[Owned]) -> Result[List[Owned], Error] {
   Ok(valid)
 }
 
-## Record paths an install is about to create or activate, without proving them, so a run killed or failed part way leaves them recorded; the caller holds the writer lease and the claims lease.
+## Record paths an install is about to create or activate, without proving them, so a run killed or failed part way leaves them recorded; the caller holds the writer lease and the claims lease. A file, directory, kache or structure claim with no proof gets an intent proof with an empty fingerprint, which no object matches: only the install's own successful merge replaces it, and `sync prove` and uninstall leave it alone.
 export proc intend(ownership: Path, claimed: List[Owned]) -> Result[Unit, Error] {
-  let _ = record_lines_added(ownership, valid_claims(claimed)?, set.empty())?
+  let valid = valid_claims(claimed)?
+  var manifest = load(ownership)?
+  var added = false
+  for item in valid {
+    if item.kind in ["F", "D", "K", "S"] and item.path.display() not in manifest.keys() {
+      manifest = manifest.set(item.path.display(), Claim(kind: item.kind, fingerprint: ""))
+      added = true
+    }
+  }
+  if added {
+    publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
+  }
+  let _ = record_lines_added(ownership, valid, set.empty())?
   Ok()
+}
+
+## Whether a proof is an install intent: recorded before its install activated the path, so nothing has shown the path is sync's.
+export pure intended(claim: Claim) -> Bool {
+  claim.fingerprint == ""
+}
+
+proc lacks_proof(proofs: Map[Claim], key: Str) -> Bool {
+  match proofs.get(key) {
+    Ok(found) => intended(found)
+    Err(_) => true
+  }
 }
 
 ## The claims that are recorded but have no proof, for a current install whose claims a killed run never proved; a claim sync never recorded is left out, so a tool sync did not install is never adopted.
@@ -468,7 +492,7 @@ export proc unproven(ownership: Path, claimed: List[Owned]) -> Result[List[Owned
   var recorded: Set[Str] = set.empty()
   for line in recorded_lines(ownership)? { recorded = recorded.add(line) }
   let proofs = load(ownership)?
-  Ok([item for item in claimed if item.kind in ["F", "D", "K", "S"] and record_line(item.kind, item.path) in recorded and item.path.display() not in proofs.keys()])
+  Ok([item for item in claimed if item.kind in ["F", "D", "K", "S"] and record_line(item.kind, item.path) in recorded and lacks_proof(proofs, item.path.display())])
 }
 
 ## Persist an install's claims and drop superseded paths, then prove the claimed objects; the caller holds the writer lease.

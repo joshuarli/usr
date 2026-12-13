@@ -243,6 +243,19 @@ class XshDoctorTests(XshHomeFixture):
         self.sync_with("xsh", "prove", "--drifted")
         self.assertIn("ok: uninstall would remove every recorded path (0 drifted, 0 unverified)", self.xsh_doctor().stdout)
 
+    def test_unproven_install_intents_are_listed_apart_and_never_offered_to_prove(self):
+        self.healthy()
+        launched = self.write("home/launched", "x")
+        self.write("home/.local/state/sync/dl-owned", f"F\t{launched}\n")
+        self.write("home/.local/state/sync/dl-owned.verified.json",
+                   json.dumps({"schema": 1, "entries": {str(launched): {"kind": "F", "fingerprint": ""}}}))
+        stdout = self.xsh_doctor().stdout
+        self.assertIn("warn: uninstall would leave 1 unproven install intents in place (0 drifted, 0 unverified)", stdout)
+        self.assertIn(f"intent: {launched}", stdout)
+        self.assertIn("run sh sync tools to finish the interrupted install", stdout)
+        self.assertNotIn("sh sync prove", stdout)
+        self.assertNotIn("uninstall would refuse", stdout)
+
     def test_doctor_reports_recorded_harness_versions_without_a_release_lookup(self):
         self.environment(DL_PROFILE="desktop")
         self.stub("codex", "opencode")

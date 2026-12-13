@@ -280,6 +280,14 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
         return kept
 
 
+    def ordered(self, home: dict[str, tuple[Any, ...]]) -> dict[str, tuple[Any, ...]]:
+        """The snapshot with each ownership record's lines sorted: a run that records a claim it could not record before activating it appends it."""
+        ordered: dict[str, tuple[Any, ...]] = {}
+        for name, entry in home.items():
+            lines = entry[2] if entry[0] == "record" and len(entry) == 3 else None
+            ordered[name] = (entry[0], entry[1], sorted(str(line) for line in lines)) if isinstance(lines, list) else entry
+        return ordered
+
     def unrecorded(self, home: dict[str, tuple[Any, ...]], reference: dict[str, tuple[Any, ...]], kinds: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
         """The claims of `kinds` in the uninterrupted run's record whose paths exist in `home` but whose record lacks them: what a killed Python run created and no later run records."""
         recorded = {line for entry in home.values() if entry[0] == "record" and len(entry) == 3 and isinstance(entry[2], list) for line in entry[2]}
@@ -409,7 +417,7 @@ class XshRecoveryTests(XshRecoveryFixture):
         self.assertEqual(self.tasks(executor, *command)[task]["state"], recovered)
         self.assertEqual(self.leftovers(), [])
         self.assertEqual(self.scratch_files(), abandoned)
-        self.assertEqual(self.snapshot(), expected)
+        self.assertEqual(self.ordered(self.snapshot()), self.ordered(expected))
         self.assertEqual(self.unverified(), [])
         self.settled(executor, [task])
 
@@ -492,7 +500,7 @@ class XshRecoveryTests(XshRecoveryFixture):
         """
         def arm():
             self.gate("record")
-            self.inject("sync_ownership.xsh", "file.write(value, mode: mode)?", "record", when='dest.name().ends_with(".verified.json")')
+            self.inject("sync_ownership.xsh", "file.write(value, mode: mode)?", "record", when='dest.name().ends_with(".verified.json") and "\\"\\"" not in value')
             return "record"
 
         def stranded(home, plan):

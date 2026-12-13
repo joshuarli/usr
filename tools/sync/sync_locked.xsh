@@ -251,12 +251,17 @@ export proc missing_dirs(location: Path) -> List[sync_ownership.Owned] {
   claims
 }
 
-## Record paths an install is about to create or activate before it does, under the claims lease, so a killed or failed run leaves them recorded and uninstall removes what it made.
+## Record paths an install is about to create or activate before it does, under the claims lease, so a killed or failed run leaves them recorded as unproven intents. A file that already exists and that no proof or older record shows is sync's is left unrecorded, because only a successful install may claim a path it did not create.
 export proc intend(site: Site, claims: List[sync_ownership.Owned]) -> Result[Unit, Error] {
   return Ok() when claims.len() == 0
   let lease = fs.lock(sync_ownership.claims_lease(site.ownership, process.current_pid()?))?
   defer { fs.unlock(lease)? }
-  sync_ownership.intend(site.ownership, claims)
+  var recordable: List[sync_ownership.Owned] = []
+  for item in claims {
+    if item.kind == "F" and lexists(item.path) and !sync_ownership.owns(site.ownership, "F", item.path)? { continue }
+    recordable = recordable.push(item)
+  }
+  sync_ownership.intend(site.ownership, recordable)
 }
 
 ## `missing_dirs` for a location about to be created, recorded as intents first.

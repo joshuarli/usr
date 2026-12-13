@@ -248,6 +248,43 @@ class XshUninstallTests(XshHomeFixture):
         self.assertIn(f"proved: {payload}", accepted.stdout)
         self.sync_with("xsh", "uninstall")
 
+    def interrupted_install(self, user_file: bool) -> Path:
+        self.reset_home()
+        bin_dir = self.root / "home/.local/bin"
+        bin_dir.mkdir(parents=True)
+        launcher = bin_dir / "fd"
+        if user_file:
+            launcher.write_text("the user's own fd\n")
+        bin_dir.chmod(0o555)
+        self.addCleanup(bin_dir.chmod, 0o755)
+        result = subprocess.run(["sh", str(self.root / "sync"), "tools", "fd"], env=self.xsh_env, text=True, capture_output=True, timeout=120)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        bin_dir.chmod(0o755)
+        return launcher
+
+    def test_a_failed_install_never_lets_prove_and_uninstall_delete_a_users_launcher(self):
+        launcher = self.interrupted_install(user_file=True)
+        self.assertNotIn(f"F\t{launcher}", self.owned().read_text().splitlines())
+        proved = self.sync_with("xsh", "prove", "--drifted")
+        self.assertNotIn("proved:", proved.stdout)
+        self.sync_with("xsh", "uninstall")
+        self.assertEqual(launcher.read_text(), "the user's own fd\n")
+
+    def test_prove_leaves_an_install_intent_alone_and_the_next_install_proves_it(self):
+        launcher = self.interrupted_install(user_file=False)
+        intents = [line.split("\t", 1)[1] for line in self.owned().read_text().splitlines() if line.startswith(("D\t", "F\t"))]
+        self.assertTrue(intents)
+        proved = self.sync_with("xsh", "prove", "--drifted")
+        self.assertNotIn("proved:", proved.stdout)
+        present = [path for path in intents if Path(path).is_symlink() or Path(path).exists()]
+        self.assertTrue(present)
+        for path in present:
+            self.assertIn(f"intent: {path}", proved.stdout)
+        self.sync_with("xsh", "tools", "fd")
+        self.assertTrue(launcher.is_symlink())
+        self.sync_with("xsh", "uninstall")
+        self.assertFalse(launcher.is_symlink())
+
     def test_refuses_a_target_other_than_home(self):
         other = self.root / "other"
         other.mkdir()

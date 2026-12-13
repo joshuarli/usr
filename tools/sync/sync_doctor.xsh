@@ -198,13 +198,25 @@ proc proofs_row(ctx: Context, log: Log) -> Result[Log, Error] {
   }
   let drifted = [found for found in findings if found.state == "drifted"]
   let unverified = [found for found in findings if found.state == "unverified"]
+  let intents = [found for found in findings if found.state == "intent"]
   let counts = f"{drifted.len()} drifted, {unverified.len()} unverified"
   return Ok(ok(log, f"uninstall would remove every recorded path ({counts})")) when findings.len() == 0
-  var next = warn(log, f"uninstall would refuse {findings.len()} recorded paths ({counts})")
+  let refused = drifted.len() + unverified.len()
+  var next = if refused > 0 {
+    warn(log, f"uninstall would refuse {refused} recorded paths ({counts})")
+  } else {
+    warn(log, f"uninstall would leave {intents.len()} unproven install intents in place ({counts})")
+  }
   for found in findings {
     next = say(next, f"{found.state}: {found.item.path.display()}")
   }
-  Ok(say(next, "run sh sync prove to record the missing proofs, or sh sync prove --drifted to accept the drifted paths too"))
+  if refused > 0 {
+    next = say(next, "run sh sync prove to record the missing proofs, or sh sync prove --drifted to accept the drifted paths too")
+  }
+  if intents.len() > 0 {
+    next = say(next, "run sh sync tools to finish the interrupted install; until then uninstall leaves the intent in place")
+  }
+  Ok(next)
 }
 
 proc tools_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] {
