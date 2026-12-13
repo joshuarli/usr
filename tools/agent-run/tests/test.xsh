@@ -201,6 +201,12 @@ case "$mode" in
     printf '{"event":"result","result":{"conversation_id":"%s","status":"ERROR","error":"quota exceeded"}}\n' "$cid"
     exit 1
     ;;
+  probe)
+    printf '{"event":"init","conversation_id":"%s","init":{"model":"%s"}}\n' "$cid" "$model_ev"
+    "${FAKE_AGY_LAUNCHER:?}" status "${FAKE_AGY_RUN_DIR:?}" --json > "${FAKE_AGY_STATUS_OUT:?}" 2> "${FAKE_AGY_STATUS_OUT}.err" || true
+    printf '{"event":"result","result":{"conversation_id":"%s","status":"SUCCESS","response":"agy probed\\n"}}\n' "$cid"
+    exit 0
+    ;;
 esac
 """
   write_exec(fp"{fake_bin}/agy", script)
@@ -434,6 +440,61 @@ proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: 
   Ok()
 }
 
+proc test_local_status_during_run(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let root = fp"{scratch}/agy-live"
+  let fake_bin = fp"{root}/bin"
+  let home_dir = fp"{root}/home"
+  let work_dir = fp"{root}/repo"
+  let brief = fp"{root}/brief.md"
+  let out = fp"{root}/run"
+  let log = fp"{root}/agy.log"
+  let probe1 = fp"{root}/status-run.json"
+  let probe2 = fp"{root}/status-resume.json"
+  mkdir_p(fake_bin)?
+  mkdir_p(home_dir)?
+  mkdir_p(work_dir)?
+  install_fake_agy(fake_bin)?
+  brief.write("long task")?
+
+  let probe_env: Map[Str] = {FAKE_AGY_LOG: log.display(), FAKE_AGY_MODE: "probe", FAKE_AGY_CONV: "conv-live", FAKE_AGY_LAUNCHER: launcher.display(), FAKE_AGY_RUN_DIR: out.display(), FAKE_AGY_STATUS_OUT: probe1.display()}
+  let r1 = invoke(launcher, ["run", "agy", "--tier", "expert", "--cwd", work_dir.display(), "--brief", brief.display(), "--out", out.display()], base_env(fake_bin, home_dir, probe_env))?
+  assert_eq_int("live run exit", r1.code, 0)?
+  let probe1_text = probe1.read_text()?
+  if !probe1_text.starts_with("{") { return fail(f"status during run: {probe1_text}") }
+  let live = read_json_map(probe1)?
+  let live_completion = map_at(live, "completion")?
+  assert_eq_str("status during run sees running transport", str_at(map_at(live_completion, "transport")?, "state")?, "running")?
+  assert_eq_str("status during run sees running execution", str_at(map_at(live_completion, "execution")?, "status")?, "running")?
+  assert_eq_str("status during run reads the conversation id", opt_str_at(map_at(live, "ids")?, "conversation_id")? ?? "", "conv-live")?
+  let final1 = read_json_map(fp"{out}/run.json")?
+  let final_completion = map_at(final1, "completion")?
+  assert_eq_str("run record ends exited", str_at(map_at(final_completion, "transport")?, "state")?, "exited")?
+  assert_eq_str("run record ends succeeded", str_at(map_at(final_completion, "execution")?, "status")?, "succeeded")?
+
+  let resume_env = probe_env.set("FAKE_AGY_STATUS_OUT", probe2.display())
+  let r2 = invoke(launcher, ["resume", out.display(), "--brief", brief.display()], base_env(fake_bin, home_dir, resume_env))?
+  assert_eq_int("live resume exit", r2.code, 0)?
+  let live2 = read_json_map(probe2)?
+  let live2_completion = map_at(live2, "completion")?
+  assert_eq_str("status during resume sees running transport", str_at(map_at(live2_completion, "transport")?, "state")?, "running")?
+  assert_eq_str("status during resume ignores the finished turn", str_at(map_at(live2_completion, "execution")?, "status")?, "running")?
+  assert_eq_int("status during resume counts the new turn", int_at(live2, "turns")?, 2)?
+  let final2 = read_json_map(fp"{out}/run.json")?
+  assert_eq_str("resume record ends succeeded", str_at(map_at(map_at(final2, "completion")?, "execution")?, "status")?, "succeeded")?
+  assert_eq_int("resume record keeps two turns", int_at(final2, "turns")?, 2)?
+  assert_true("resume keeps both turns' events", fp"{out}/events.jsonl".read_text()?.split("\"event\":\"init\"").len() == 3)?
+
+  let exited = run.capture --text sh -c "echo \$\$"
+  let rec_path = fp"{out}/run.json"
+  rec_path.write(rec_path.read_text()?.replace("\"state\": \"exited\"", with: "\"state\": \"running\""))?
+  fp"{out}/launcher.pid".write(exited.stdout.trim())?
+  assert_true("fixture marks the record running", "\"state\": \"running\"" in rec_path.read_text()?)?
+  let _ = invoke(launcher, ["status", out.display(), "--json"], base_env(fake_bin, home_dir, {}))?
+  let orphan = read_json_map(rec_path)?
+  assert_eq_str("status after a dead launcher records unknown transport", str_at(map_at(map_at(orphan, "completion")?, "transport")?, "state")?, "unknown")?
+  Ok()
+}
+
 proc test_policy_prohibitions_and_validation(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let root = fp"{scratch}/validation"
   let fake_bin = fp"{root}/bin"
@@ -522,6 +583,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: codex failure, provider refusal, unknown, and resume"
   test_agy_tier_profile_evidence_failure_and_resume(launcher, scratch)?
   print "ok: agy tier resolution, profile, evidence, failure, and resume"
+  test_local_status_during_run(launcher, scratch)?
+  print "ok: local status during a run, a resume, and after a dead launcher"
   test_policy_prohibitions_and_validation(launcher, scratch)?
   print "ok: policy prohibitions and argument validation"
   test_remote_ssh_tmux(launcher, scratch)?
