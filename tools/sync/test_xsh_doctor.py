@@ -36,8 +36,6 @@ class Observation(TypedDict):
 
 
 @unittest.skipUnless(XSH, xsh_prepared.unavailable())
-@unittest.skipUnless(sys.platform == "darwin",
-                     "the doctor's launcher list and Darwin branch follow the host; only the macOS recording exists, no Linux recording")
 class XshDoctorTests(XshHomeFixture):
     """Replay doctor observations with a Python stub that fails if invoked."""
 
@@ -148,7 +146,7 @@ class XshDoctorTests(XshHomeFixture):
     def test_a_corrupted_fixture_fails_the_replay(self) -> None:
         self.healthy()
         observation = self.observe(quiet=True)
-        source = xsh_prepared.FIXTURES / self.fixture.module / f"{type(self).__name__}.test_a_healthy_home_passes_with_a_silent_quiet_run.json"
+        source = self.fixture.reference(f"{type(self).__name__}.test_a_healthy_home_passes_with_a_silent_quiet_run.json")
         recorded = source.read_text()
         corrupted = recorded.replace('"quiet_stderr": []', '"quiet_stderr": ["unexpected diagnostic"]', 1)
         self.assertNotEqual(recorded, corrupted)
@@ -226,7 +224,9 @@ class XshDoctorTests(XshHomeFixture):
     def test_doctor_reports_recorded_harness_versions_without_a_release_lookup(self):
         self.environment(DL_PROFILE="desktop")
         self.stub("codex", "opencode")
-        for tool, target in (("codex", "aarch64-apple-darwin"), ("opencode", "darwin-arm64")):
+        opencode = {"aarch64-apple-darwin": "darwin-arm64", "x86_64-unknown-linux-musl": "linux-x64",
+                    "aarch64-unknown-linux-musl": "linux-arm64"}[self.triple]
+        for tool, target in (("codex", self.triple), ("opencode", opencode)):
             self.write(f"home/.local/state/dl/{tool}", f"{tool}-9.1.0-{target}\n")
         release = self.root / "tools/sync/sync_release.xsh"
         source = release.read_text()
@@ -436,7 +436,7 @@ class XshDoctorTests(XshHomeFixture):
         self._script("bin/readlink", "#!/bin/sh\nexit 1\n")
         self.compare()
 
-    @unittest.skipUnless(sys.platform == "linux", "doctor checks Alpine DNS only on Linux; no Linux recording exists")
+    @unittest.skipUnless(sys.platform == "linux", "doctor checks Alpine DNS only on Linux")
     def test_alpine_dns_reads_the_host_root_not_the_real_etc(self):
         self.healthy()
         self.assertNotIn("Alpine DNS:", self.compare(quiet=True).stdout)

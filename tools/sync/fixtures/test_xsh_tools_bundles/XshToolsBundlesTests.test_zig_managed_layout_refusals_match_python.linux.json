@@ -1,0 +1,256 @@
+[
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/state/dl/zig is not a managed state file",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/state/dl/zig is not a managed state file"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/zig": "link $ROOT/home/elsewhere"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/share/zig is not a managed directory",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/share/zig is not a managed directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "file 644 text:file",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/share/zig/releases is not a managed directory",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/share/zig/releases is not a managed directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "link $ROOT/home",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/bin/zig is not a managed launcher",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/bin/zig is not a managed launcher"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/zig": "file 755 text:#!/bin/sh\nexit 0\n",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/bin/zig is not a managed launcher",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/bin/zig is not a managed launcher"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/zig": "link $ROOT/home/elsewhere",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/zig": "file 644 text:x\n"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/bin/zig is not a managed launcher",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/bin/zig is not a managed launcher"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/share/zig/current is not a managed release link",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/share/zig/current is not a managed release link"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/current": "link $ROOT/home",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/zig": "file 644 text:x\n"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/share/zig/current is not a managed release link",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/share/zig/current is not a managed release link"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/current": "link releases/x",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/zig": "file 644 text:x\n"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/share/zig/current is not a managed release link",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/share/zig/current is not a managed release link"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/current": "link $ROOT/home/.local/share/zig/releases/x",
+   ".local/share/zig/releases": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json already exists",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json already exists"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json": "file 644 text:{}",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl is not a verified cached release",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: $ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl is not a verified cached release"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/share/zig": "dir 755",
+   ".local/share/zig/releases": "dir 755",
+   ".local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ }
+]

@@ -119,6 +119,7 @@ EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `e
 CI_CAMPAIGN = Area("`ci-campaign` GitHub Actions evidence and experiment records")
 SESSION = Area("`tools/session` session inspector")
 TODO = Area("`todo` backlog tool (`tools/todo`)")
+AGENT_RUN = Area("`agent-run` lane launcher (`tools/agent-run`)")
 USAGE_TOOL = Area("`usage` quota reader (`tools/usage`)")
 CLOSE_STALE_PRS = Area("`close-stale-prs`")
 STANDARDS = Area("coding standards or the `standards` selector")
@@ -389,6 +390,9 @@ REGISTRY: tuple[Check, ...] = (
     Check("todo", (TODO,), ("sh", "tools/todo/tests/parity.sh"),
           ("tools/todo/", "dotfiles/base/.local/bin/todo", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "tools/sync/sync_json_text.xsh"), tmpdir=True),
+    Check("agent-run", (AGENT_RUN,), ("sh", "tools/agent-run/tests/test.sh"),
+          ("tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
+           "tools/sync/sync_json_text.xsh", "tools/policy/policy.generated.json"), tmpdir=True),
     Check("usage", (USAGE_TOOL,), py("tools/usage/tests/test_usage.py"), ("tools/usage/", "dotfiles/base/.local/bin/usage"), tmpdir=True),
     Check("close-stale-prs", (CLOSE_STALE_PRS,), py("tools/close-stale-prs/tests/test_close_stale_prs.py"),
           ("tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs.py"), tmpdir=True),

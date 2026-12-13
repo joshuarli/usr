@@ -46,9 +46,18 @@ def journey(runtime: Path, entry: Path, triple: str, tools: list[str]) -> dict[s
                      *(path.relative_to(ROOT) for path in (ROOT / "tools/sync").glob("*.xsh"))):
         shutil.copyfile(ROOT / relative, fixture / relative)
     runtime_lock = work / "xsh.lock"
-    revision = (entry.parent / "runtime.lock").read_text().strip()
     with runtime.open("rb") as stream:
         runtime_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    revision_file = entry.parent / "runtime.lock"
+    if revision_file.is_file():
+        revision = revision_file.read_text().strip()
+    else:
+        rows = (ROOT / "bootstrap/xsh-runtime.lock").read_text().splitlines()
+        revisions = [revision for target, _, _, digest, revision in map(str.split, rows)
+                     if target == triple and digest == runtime_digest]
+        if len(revisions) != 1:
+            raise ValueError(f"expected one pin for {triple} {runtime_digest} or a revision in {revision_file}")
+        revision, = revisions
     runtime_lock.write_text(f"{triple} https://example.invalid/xsh {runtime.stat().st_size} {runtime_digest} {revision}\n")
     runtime_cache = work / "runtime"
     lock = json.loads((ROOT / "tools/sync/tools.lock.json").read_text())
@@ -82,8 +91,13 @@ def journey(runtime: Path, entry: Path, triple: str, tools: list[str]) -> dict[s
     partial = work / "partial/.local/share/buildlib/cache" / first / pins[first]
     partial.mkdir(parents=True)
     invoke("partial", "xsh-partial-cache", partial=first)
-    if set(runtime_cache.iterdir()) != {runtime_cache / runtime_digest}:
-        raise ValueError("runtime bootstrap did not publish exactly the pinned executable")
+    product = runtime_cache / runtime_digest
+    stamp = product.with_suffix(".stamp")
+    if set(runtime_cache.iterdir()) != {product, stamp} or product.is_symlink() or stamp.is_symlink():
+        raise ValueError("runtime bootstrap did not publish exactly the pinned executable and its stamp")
+    listing = subprocess.check_output(["ls", "-ilnd", "--", str(product)], env={"LC_ALL": "C", "PATH": os.defpath}, timeout=5)
+    if stamp.read_bytes() != f"{runtime_digest} {runtime.stat().st_size} ".encode() + listing:
+        raise ValueError("runtime stamp does not identify the pinned executable")
     if (work / "partial/.local/bin" / first).is_symlink() or (work / "partial/.local/state/dl" / first).exists():
         raise ValueError("a partial cache was activated")
     invoke("xsh", "xsh-cold")

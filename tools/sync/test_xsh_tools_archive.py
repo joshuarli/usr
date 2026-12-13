@@ -939,10 +939,32 @@ esac
     def test_ctrs_darwin_guest_and_signature_refusals_match_python(self):
         self.use("darwin")
         triple = self.triple
+        guests = {"guest files": gzipped({"Image": b"i"}), "guest not a tarball": b"plain"}
+        for name, body in guests.items():
+            with self.subTest(refusal=name):
+                directory = self.root / name
+                directory.mkdir()
+                archive = directory / "ctrs-guest.tar.gz"
+                archive.write_bytes(body)
+                probe = subprocess.run(["tar", "-xzf", str(archive), "-C", str(directory), "Image", "initramfs.cpio", "data.img"],
+                                       env=self.xsh_env, capture_output=True, text=True, timeout=10)
+                self.assertNotEqual(probe.returncode, 0)
+                diagnostics = probe.stderr.splitlines()
+                self.assertTrue(diagnostics)
+
+                def prepare_guest(guest: bytes = body) -> None:
+                    self.ctrs_codesign()
+                    self.ctrs_release(guest=guest)
+
+                step, = self.trace("xsh", ["ctrs"], [(prepare_guest, 1)])
+                self.assertEqual(step["stderr"][:len(diagnostics)], diagnostics)
+                recorded = self.recorded(step)
+                recorded["stderr"] = [f"<tar: {name}>", *recorded["stderr"][len(diagnostics):]]
+                self.fixture.check(recorded)
+                self.assertIn("ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img", self.details(step)[0])
+                self.assertNotIn(".local/bin/ctrs", step["home"])
+                self.assertNotIn(".local/state/dl/ctrs", step["home"])
         refusals: dict[str, tuple[Any, str]] = {
-            "guest files": (lambda: (self.ctrs_codesign(), self.ctrs_release(guest=gzipped({"Image": b"i"}))),
-                            "ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"),
-            "guest not a tarball": (lambda: (self.ctrs_codesign(), self.ctrs_release(guest=b"plain")), "ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"),
             "signature": (lambda: (self.ctrs_codesign(verify=1), self.ctrs_release()), "the release binary's signature does not verify"),
             "entitlement": (lambda: (self.ctrs_codesign(entitled=False), self.ctrs_release()),
                             "the release binary lacks the com.apple.security.virtualization entitlement"),
@@ -1290,15 +1312,11 @@ esac
         self.assertIn(".local/share/ffmpeg/pins/player", steps[2]["home"])
 
 
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux set-group-ID inheritance")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every directory ssh, bctl, ffmpeg and player install keeps the inherited bit, so modes and fingerprints match."""
-        if self.fixture.recorded is None:
-            self.skipTest("needs a Linux recording of the Python executor with set-group-ID inheritance")
         self.player_host("linux")
-        try:
-            self.setgid_home()
-        except unittest.SkipTest as error:
-            self.skipTest(f"needs a Linux recording of the Python executor: {error}")
+        self.setgid_home()
 
         def fresh():
             self.build(members={**{name: release.program(name, "1.2.3") for name in SSH_COMMANDS}, "share/doc/": (None, 0o700),

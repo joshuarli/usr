@@ -1,0 +1,219 @@
+[
+ {
+  "log": [
+   "node --version | <root>/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "pnpm --version"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl",
+    "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/share/nodejs",
+    "F\t<root>/home/.local/bin/node",
+    "F\t<root>/home/.local/bin/npm",
+    "F\t<root>/home/.local/bin/npx",
+    "F\t<root>/home/.local/bin/pnpm",
+    "F\t<root>/home/.local/share/nodejs/current",
+    "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
+    "F\t<root>/home/.local/state/dl/pnpm"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/node": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/npx": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/nodejs/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pnpm-native": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pnpm-native/bin/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/state/dl/pnpm": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:nodejs",
+    "state": "applied"
+   },
+   {
+    "detail": "installed",
+    "name": "tool:pnpm",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
+   "✓ Installed <root>/home/.local/bin/node (26.14.0, npm 11.1.0)",
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
+   "✓ Installed pnpm 10.1.0 (v10.1.0)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/bin/pnpm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    448
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/share": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/share/doc": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/share/doc/README": [
+    "file",
+    420,
+    "00d75b5176b48ccc71d91bcc1d7b90fc2820429b1629b77fd1d5f4c5dcee4f6d"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/bin/pnpm": [
+    "link",
+    "<root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm"
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/LICENSE": [
+    "file",
+    420,
+    "c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3"
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329/pnpm": [
+    "file",
+    493,
+    "709de584621bfe2386ae8263edc7d8e362c6c161e31cd520c5189363d71a54b1"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "42c1f6995a991024fb7f6c3bcf214d01de81305c584d9428431edf5c51ece288"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": "0o2700",
+  ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": "0o2755",
+  ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/share": "0o2755",
+  ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/share/doc": "0o2755",
+  ".local/share/pnpm-native/bin": "0o2755",
+  ".local/share/pnpm-native/releases": "0o2755",
+  ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": "0o2755"
+ }
+]

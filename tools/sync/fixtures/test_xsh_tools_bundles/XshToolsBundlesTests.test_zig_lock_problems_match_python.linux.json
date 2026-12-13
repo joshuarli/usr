@@ -1,0 +1,233 @@
+[
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: tools.lock.json has no zig asset for x86_64-unknown-linux-musl",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: tools.lock.json has no zig asset for x86_64-unknown-linux-musl"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: tools.lock.json has no zig asset for x86_64-unknown-linux-musl",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: tools.lock.json has no zig asset for x86_64-unknown-linux-musl"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: tools.lock.json has no zig asset for x86_64-unknown-linux-musl",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: tools.lock.json has no zig asset for x86_64-unknown-linux-musl"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: tools.lock.json has no zig asset for x86_64-unknown-linux-musl",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: tools.lock.json has no zig asset for x86_64-unknown-linux-musl"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: tools.lock.json has no zig asset for x86_64-unknown-linux-musl",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: tools.lock.json has no zig asset for x86_64-unknown-linux-musl"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: tools.lock.json has no zig asset for x86_64-unknown-linux-musl",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: tools.lock.json has no zig asset for x86_64-unknown-linux-musl"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: tools.lock.json has no zig asset for x86_64-unknown-linux-musl",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: tools.lock.json has no zig asset for x86_64-unknown-linux-musl"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: tools.lock.json has no zig asset for x86_64-unknown-linux-musl",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: tools.lock.json has no zig asset for x86_64-unknown-linux-musl"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid release tag or asset in tools.lock.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid release tag or asset in tools.lock.json"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid release tag or asset in tools.lock.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid release tag or asset in tools.lock.json"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ },
+ {
+  "owned": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: invalid release tag or asset in tools.lock.json",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: invalid release tag or asset in tools.lock.json"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
+ }
+]
