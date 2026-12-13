@@ -1322,7 +1322,7 @@ def main(argv: list[str]) -> int:
         cmd.add_argument("mode", nargs="?", choices=MODES)
         cmd.add_argument("--all", action="store_true", help="show up-to-date tasks too")
     args = parser.parse_args(argv)
-    user = os.environ.get("USER_NAME", "josh")
+    user = os.environ.get("USER_NAME") or "josh"
     try:
         if args.command == "apply":
             return apply(choose_mode(args.mode or os.environ.get("INSTALL_MODE")), user, args.all)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -669,6 +670,27 @@ class CtrsEngine(unittest.TestCase):
         self.assertIn('command_args="daemon"', body)
         self.assertIn('CTRS_SOCKET:=/run/ctrs/docker.sock', body)
         self.assertIn('CTRS_SOCKET_GROUP:=ctrs', body)
+
+
+class UserDefault(unittest.TestCase):
+    def test_an_empty_user_name_resolves_the_default_user(self) -> None:
+        with mock.patch.dict(os.environ, {"USER_NAME": ""}), \
+                mock.patch.object(provision, "apply", return_value=0) as apply, \
+                mock.patch.object(provision, "verify", return_value=0) as verify, \
+                mock.patch.object(provision, "preflight", side_effect=provision.Refusal("stop")) as preflight:
+            with contextlib.redirect_stderr(io.StringIO()):
+                provision.main(["apply", "server"])
+                provision.main(["verify", "server"])
+                provision.main(["plan", "server"])
+        self.assertEqual(apply.call_args.args[1], "josh")
+        self.assertEqual(verify.call_args.args[1], "josh")
+        self.assertEqual(preflight.call_args.args[1], "josh")
+
+    def test_a_set_user_name_is_kept(self) -> None:
+        with mock.patch.dict(os.environ, {"USER_NAME": "ada"}), \
+                mock.patch.object(provision, "apply", return_value=0) as apply:
+            provision.main(["apply", "server"])
+        self.assertEqual(apply.call_args.args[1], "ada")
 
 
 if __name__ == "__main__":

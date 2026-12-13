@@ -111,9 +111,8 @@ doas env INSTALL_MODE=server sh usr/host/alpine/install.sh
 doas env INSTALL_MODE=desktop sh usr/host/alpine/install.sh
 ```
 
-Set `USER_NAME` explicitly for the bootstrap: it passes an empty value when unset.
-A direct `install.sh` invocation defaults to `josh` when `USER_NAME` is unset;
-use `doas env USER_NAME=other sh usr/host/alpine/install.sh` to override it.
+The bootstrap and a direct `install.sh` invocation both default to `josh` when
+`USER_NAME` is unset or empty; use `doas env USER_NAME=other sh usr/host/alpine/install.sh` to override it.
 
 `install.sh` installs `curl` if it is missing and hands off to `provision.py`
 through `bootstrap/buildlib-run`, which fetches the pinned Python and buildlib.

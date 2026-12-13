@@ -161,8 +161,12 @@ setup_alpine() {
     if [ -z "${TS_AUTHKEY:-}" ] && [ -t 2 ]; then
         say 'if Tailscale needs authorization, open the device URL printed during provisioning'
     fi
-    as_root env "USER_NAME=${USER_NAME:-}" "INSTALL_MODE=${INSTALL_MODE:-}" "TS_AUTHKEY=${TS_AUTHKEY:-}" \
-        sh "$dest/host/alpine/install.sh" </dev/null
+    set --
+    for name in USER_NAME INSTALL_MODE TS_AUTHKEY; do
+        eval "value=\${$name:-}"
+        [ -z "$value" ] || set -- "$@" "$name=$value"
+    done
+    as_root env "$@" sh "$dest/host/alpine/install.sh" </dev/null
     setup_github_ssh_key
     [ "$converted" = false ] || say 'reboot to finish the edge upgrade'
 }
