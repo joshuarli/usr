@@ -24,7 +24,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Changed | Run |
 | --- | --- |
 | `sync check` planner and check registry | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_checks.py` |
-| `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py` and on macOS `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py --live` |
+| `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx` and on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx --live` |
 | `sync` DAG/bootstrap | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests`, `sh -n sync`, `python3 -I tools/sync/test_xsh_lock.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_launcher.py` |
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py` and `uvx ruff@0.17.7 check tools/decide/src/decide.py tools/decide/tests/test_decide.py` |
 | Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |

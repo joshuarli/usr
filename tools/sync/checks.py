@@ -179,14 +179,14 @@ def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] 
 XSH_TEST = ("dotfiles/xsh-test.sh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock")
 
 
-def xt(name: str) -> tuple[str, ...]:
-    return ("sh", "dotfiles/xsh-test.sh", name)
+def xt(name: str, *cases: str) -> tuple[str, ...]:
+    return ("sh", "dotfiles/xsh-test.sh", name, *cases)
 
 
 REGISTRY: tuple[Check, ...] = (
     Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py", "bootstrap/python-lint.pin"), tmpdir=True),
-    Check("sbx", (SBX,), py("dotfiles/sbx-test.py"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True),
-    Check("sbx-live", (SBX,), py("dotfiles/sbx-test.py", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
+    Check("sbx", (SBX,), xt("sbx"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.xsh", *XSH_TEST, "docs/sbx-spec.md"), tmpdir=True),
+    Check("sbx-live", (SBX,), xt("sbx", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.xsh", *XSH_TEST, "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
     Check("sync-integration", (DAG,), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "FixtureTreeTests"),
           ("tools/sync/test_integration.py", "tools/sync/xsh_prepared.py", "tools/sync/fixtures/update")),
     Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),

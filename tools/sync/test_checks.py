@@ -205,7 +205,7 @@ class PlannerTests(unittest.TestCase):
             self.assertEqual(("sh", "tools/todo/tests/parity.sh"), parity.argv)
 
     def test_platform_and_command_requirements_mark_checks_unrunnable(self):
-        change = [Change("dotfiles/sbx-test.py")]
+        change = [Change("dotfiles/sbx-test.xsh")]
         live = next(p for p in checks.plan(change, LINUX, no_shebang).checks if p.check.id == "sbx-live")
         self.assertEqual("requires darwin", live.skip)
         live = next(p for p in checks.plan(change, DARWIN, no_shebang).checks if p.check.id == "sbx-live")
