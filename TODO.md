@@ -262,15 +262,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-157 · P3 · sync links fails on Muse lock files written into the dotfiles tree
-
-- **Area:** sync · links
-- **Where:** dotfiles/base/.config/muse; sync links
-- **Problem:** Muse writes .settings.json.lock beside the resolved settings.json symlink target, so an untracked dotfiles/base/.config/muse/.settings.json.lock appears and sync links reports CONFLICT for ~/.config/muse/.settings.json.lock, which blocks every bridge goal (sh sync bridge failed on sentry 2026-11-29).
-- **Recommendation:** Ignore editor and app lock files (.*.lock) under dotfiles layers in links, or keep Muse settings out of a symlinked file; add a test.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-163 · P3 · sync apply reports every tool task as applied even when its installer changed nothing
 
 - **Area:** sync
