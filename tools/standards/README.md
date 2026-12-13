@@ -15,7 +15,7 @@ the native fast path still run through XSH.
 Run `standards check` to test the current examples, then `standards manifest`
 after changing a standard. The registered `standards-manifest` check verifies
 the checked-in manifest even on hosts without Cargo. Run
-`python3 -I tools/standards/test_native.py` to compare the native binary with
+`sh dotfiles/xsh-test.sh standards-native` to compare the native binary with
 the XSH CLI and test invalid patterns.
 
 ## Reference corpus
