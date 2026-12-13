@@ -13,7 +13,7 @@ OWNED_HELP
 # setup-kache - install Kache from the joshuarli/kache GitHub releases and set it up.
 #
 # Usage:
-#   setup-kache [--version release-70c22925abc6a194006fb5ce85c9a195150a1401] [--nightly nightly-2026-09-15] [--force]
+#   setup-kache [--version release-70c22925abc6a194006fb5ce85c9a195150a1401] [--nightly nightly-2026-11-09] [--force]
 #   setup-kache uninstall [--purge]
 #
 # Detects macOS/Linux on aarch64/x86_64, resolves the newest release-*
@@ -23,8 +23,9 @@ OWNED_HELP
 # ${CARGO_HOME:-~/.cargo}/bin/kache and ${CARGO_HOME:-~/.cargo}/bin/kache-engine,
 # idempotently ensures
 # ~/.cargo/config.toml carries the kache-managed keys, then runs kache init,
-# installs compiler shims, verifies the setup under the preferred nightly
-# toolchain (rust-toolchain.toml style: nightly-2026-09-15), and finally
+# installs compiler shims, verifies the setup under the toolchain the current
+# checkout pins in rust-toolchain.toml (searched from the working directory
+# upward; nightly-2026-11-09 when none pins a channel), and finally
 # runs kache config when interactive.
 #
 # `setup-kache uninstall` reverses it: stops the daemon, removes the login
@@ -33,7 +34,7 @@ OWNED_HELP
 # binaries and the release tag file.
 #
 # Env overrides: KACHE_VERSION (release tag; empty means newest release-*),
-# KACHE_NIGHTLY.
+# KACHE_NIGHTLY. --nightly beats KACHE_NIGHTLY, which beats the checkout's pin.
 # Only linux and macos on aarch64/x86_64 are supported. Published triples are
 # aarch64-apple-darwin, aarch64-unknown-linux-musl-static, and
 # x86_64-unknown-linux-musl-static; other combinations fail at the
@@ -50,7 +51,9 @@ set -eu
 
 prog=${0##*/}
 version="${KACHE_VERSION:-}"
-nightly="${KACHE_NIGHTLY:-nightly-2026-09-15}"
+default_nightly="nightly-2026-11-09"
+nightly="${KACHE_NIGHTLY:-}"
+nightly_flag=0
 force=0
 mode=install
 purge=0
@@ -63,7 +66,8 @@ Usage: setup-kache [--version TAG] [--nightly TOOLCHAIN] [--force]
 
 Install and configure Kache, or uninstall its managed files.
   --version TAG       Release tag (default: KACHE_VERSION or newest release)
-  --nightly TOOLCHAIN  Rust toolchain (default: KACHE_NIGHTLY or nightly-2026-09-15)
+  --nightly TOOLCHAIN  Rust toolchain (default: KACHE_NIGHTLY, else the channel the
+                      working directory's rust-toolchain.toml pins, else nightly-2026-11-09)
   --force             Reinstall even when current
   -h, --help          Show this help
 
@@ -80,7 +84,7 @@ Examples:
 HELP
 }
 usage() {
-    printf 'usage: %s [--version release-<sha>] [--nightly nightly-2026-09-15] [--force]\n' "$prog" >&2
+    printf 'usage: %s [--version release-<sha>] [--nightly nightly-2026-11-09] [--force]\n' "$prog" >&2
     printf '       %s uninstall [--purge]\n' "$prog" >&2
     exit 2
 }
@@ -125,6 +129,24 @@ checksum_of() {
 is_kache() {
     reported_version=$("$1" --version 2>/dev/null) || return 1
     printf '%s\n' "$reported_version" | grep -q "kache "
+}
+
+# Print the channel the nearest rust-toolchain.toml at or above the working
+# directory pins, or nothing when there is none or it names no channel.
+pinned_channel() {
+    pin_dir=$PWD
+    while :; do
+        if [ -f "$pin_dir/rust-toolchain.toml" ]; then
+            sed -n \
+                -e 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+                -e "s/^[[:space:]]*channel[[:space:]]*=[[:space:]]*'\\([^']*\\)'.*/\\1/p" \
+                "$pin_dir/rust-toolchain.toml" | head -n 1
+            return 0
+        fi
+        [ "$pin_dir" != / ] || return 0
+        pin_dir=${pin_dir%/*}
+        [ -n "$pin_dir" ] || pin_dir=/
+    done
 }
 
 # Ensure a `key = value` line exists under a [section] header in a TOML file.
@@ -240,7 +262,7 @@ else
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --version) [ "$#" -ge 2 ] || usage; version=$2; shift 2 ;;
-            --nightly) [ "$#" -ge 2 ] || usage; nightly=$2; shift 2 ;;
+            --nightly) [ "$#" -ge 2 ] || usage; nightly=$2; nightly_flag=1; shift 2 ;;
             --force) force=1; shift ;;
             -h|--help) help_usage; owned_help; exit 0 ;;
             --*) usage ;;
@@ -323,7 +345,20 @@ if [ "$mode" = "uninstall" ]; then
     exit 0
 fi
 
-[ -n "$nightly" ] || die "empty nightly toolchain"
+if [ "$nightly_flag" -eq 1 ] && [ -z "$nightly" ]; then
+    die "empty nightly toolchain"
+fi
+if [ -z "$nightly" ]; then
+    nightly=$(pinned_channel) || die "cannot read the toolchain pin"
+    if [ -n "$nightly" ]; then
+        log "toolchain $nightly from rust-toolchain.toml"
+    else
+        nightly=$default_nightly
+    fi
+fi
+case "$nightly" in
+    *[!0-9A-Za-z._-]*) die "invalid toolchain: $nightly" ;;
+esac
 if [ -n "$version" ]; then
     case "$version" in
         release-*) ;;
@@ -473,11 +508,14 @@ check_doctor() {
         || { printf '%s\n' "$doctor_out" >&2; die "kache doctor reported issues: $*"; }
 }
 
+RUSTUP_TOOLCHAIN=$nightly
+export RUSTUP_TOOLCHAIN
+
 check_doctor kache doctor --json
 
-# Doctor must also see the preferred nightly when run under it. This is the
+# Doctor must also see the verified toolchain when run under it. This is the
 # check that matters for rust-toolchain.toml pins: the wrapper binary (built
-# from the prebuilt release) has to interoperate with nightly rustc.
+# from the prebuilt release) has to interoperate with that rustc.
 check_doctor rustup run "$nightly" kache doctor --json
 
 # End-to-end probe: fresh cargo project pinned to the nightly via
