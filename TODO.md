@@ -397,15 +397,6 @@ Next: 191
 - **Fix with:** dead-code-archaeology
 - **Effort:** M
 
-### USR-123 · P4 · make test silently skips the no-npm sync bridge case in a dev checkout
-
-- **Area:** Tests · verification
-- **Where:** Makefile:38; tools/pi/test_sync_bridge_offline.py:45; docs/development.md:175
-- **Problem:** The test skips itself whenever tools/pi-subagent-bridge/node_modules exists, which it does in the owner's checkout (a symlink into the Pi runtime), so make test reports OK (skipped=1) locally without exercising the fresh-home and second-sync no-npm case; only .github/workflows/pi-offline-verify.yml:44 runs it.
-- **Recommendation:** Run it in a temporary clone from make test, or print that it was skipped and why. Acceptance: local make test output names the skip or exercises the case.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-124 · P4 · Doctor mislabels the bridge and its Codex check only greps the config
 
 - **Area:** Dotfiles · doctor and Codex config
