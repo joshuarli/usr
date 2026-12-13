@@ -163,6 +163,13 @@ proc main() -> Result[Unit, Error] {
   assert args in [["record"], ["check"], ["measure"]], "usage: reference-corpus.sh record|check|measure"
   let top = run.text git rev-parse --show-toplevel
   let source = Path(top.trim())
+  if args == ["check"] {
+    let shallow = cd (source) { run.text git rev-parse --is-shallow-repository }?
+    if shallow.trim() == "true" {
+      print "standards reference corpus: SKIP, the corpus replays recorded history and this clone is shallow"
+      return Ok()
+    }
+  }
   let scratch_root = fs.tempdir_in(Path(env.get("TMPDIR")?))?
   defer { let _ = scratch_root.close() }
   let scratch = scratch_root.host_path()?

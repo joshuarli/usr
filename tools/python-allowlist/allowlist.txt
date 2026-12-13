@@ -37,7 +37,6 @@ tools/pi/test_offline.py
 tools/pi/test_release_install.py
 tools/pi/test_runtime_profiles.py
 tools/pi/test_sync_bridge_offline.py
-tools/standards/test_native.py
 tools/sync/capabilities.py
 tools/sync/checks.py
 tools/sync/claude-worker-test.py
@@ -56,7 +55,6 @@ tools/sync/test_integration.py
 tools/sync/test_json_text.py
 tools/sync/test_launcher.py
 tools/sync/test_links.py
-tools/sync/test_usr_hook_release.py
 tools/sync/test_xsh_acquire.py
 tools/sync/test_xsh_auth.py
 tools/sync/test_xsh_bridges.py
@@ -79,7 +77,6 @@ tools/sync/test_xsh_tools_node.py
 tools/sync/test_xsh_tools_pi.py
 tools/sync/test_xsh_tools_release.py
 tools/sync/test_xsh_uninstall.py
-tools/sync/usr_hook_release.py
 tools/sync/xsh_lock.py
 tools/sync/xsh_prepared.py
 tools/usr-hook/notices.py
