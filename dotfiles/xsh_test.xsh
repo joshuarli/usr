@@ -61,6 +61,22 @@ export proc exec(argv: List[Str], dir: Path, overlay: Map[Str] = {}, drop: List[
   Ok(Run(code: code, out: out.read_text()?, err: err.read_text()?))
 }
 
+## The outcome of one process and its process identifier.
+export type Launched = {run: Run, pid: Int}
+
+## Runs argv in dir feeding input on standard input like exec, and reports the process identifier it ran under.
+export proc exec_launched(argv: List[Str], dir: Path, input: Str = "", limit: Duration = 60s) -> Result[Launched, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let temp = scratch.host_path()?
+  let out = fp"{temp}/stdout"
+  let err = fp"{temp}/stderr"
+  let child = spawn process.command_argv(argv[0], argv, cwd: dir, stdin: bytes.from_text(input), stdout: out, stderr: err)?
+  let status = reaped([child], limit)?
+  let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? }
+  Ok(Launched(run: Run(code: code, out: out.read_text()?, err: err.read_text()?), pid: child.pid))
+}
+
 ## Starts a quiet process whose command line ends in marker, ignoring the named signals, and returns once it runs.
 export proc hold(marker: Str, ignored: List[Str] = []) -> Result[ProcessHandle, Error] {
   let scratch = fs.tempdir()?
