@@ -18,6 +18,21 @@ const runtime = bridgeFixture()
 after(() => runtime.close())
 const { makeFxAdapter, fxResult, cancelFxChildren }: typeof import("../src/fx.ts") = await import(pathToFileURL(join(runtime.source, "fx.ts")).href)
 
+test("Scratch.close ends its children and removes the tree they are still writing into", async () => {
+  const scratch = new Scratch()
+  const writer = scratch.spawn("sh", ["-c", 'trap "" TERM; while :; do mkdir -p w/a; : > w/a/f$$; : > w/g; done'])
+  try {
+    const deadline = Date.now() + 5000
+    while (!existsSync(join(scratch.path, "w", "a")) && Date.now() < deadline) await new Promise<void>(resolve => setTimeout(resolve, 5))
+    assert.ok(existsSync(join(scratch.path, "w", "a")), "the writer never started")
+    await scratch.close()
+    assert.equal(existsSync(scratch.path), false)
+    assert.ok(writer.exitCode !== null || writer.signalCode !== null, "close returned while its child was still running")
+  } finally {
+    writer.kill("SIGKILL")
+  }
+})
+
 const selection: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.17" }
 function fixture(t: TestContext, behavior = "success", wallMs = 5000) {
   const scratch = new Scratch()
