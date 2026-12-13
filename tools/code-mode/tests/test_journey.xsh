@@ -158,6 +158,8 @@ proc test_prepare_writes_policy_and_logging_hook(root: Path, base: Path) -> Resu
   xsh_test.same("deny rules", json.encode(transcript.any_at(settings, ["permissions", "deny"]))?, "[\"Read(./secret.txt)\",\"Bash(cat:*)\"]")?
   xsh_test.same("project directory", journey.project_dir(Path("/Users/me/usr/.work/tmp/x/ws"))?.basename(), "-Users-me-usr--work-tmp-x-ws")?
   let command = transcript.text_at(settings, ["hooks", "PreToolUse", 0, "hooks", 0, "command"])
+  xsh_test.has("hook command", command, journey.running_xsh()?.display())?
+  xsh_test.lacks("hook command", command, "xsh-run")?
   let blocked = xsh_test.exec(["sh", "-c", command], base, input: json.encode({hook_event_name: "PreToolUse", tool_name: "Write", tool_use_id: "repl_1",
     tool_input: {file_path: f"{workspace}/blocked.txt"}})?)?
   xsh_test.same_int("blocked write", blocked.code, 2)?

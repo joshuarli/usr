@@ -58,7 +58,24 @@ export pure log_of(root: Path) -> Path {
   fp"{root}/{LOG}"
 }
 
-## Writes the scratch workspace under root and returns it; checkout is the repository the hook launcher lives in.
+## The XSH executable running this program, which xsh-run verified against the runtime lock before it started it.
+export proc running_xsh() -> Result[Path, Error] {
+  let proc_exe = Path("/proc/self/exe")
+  if proc_exe.is_symlink() ?? false { return proc_exe.readlink() }
+  let me = f"{process.current_pid()?}"
+  let named = run.text ps -o comm= -p $me
+  let found = Path(named.trim())
+  if !named.trim().starts_with("/") { return Err(admission.ProbeError.Stuck(f"cannot locate the running XSH executable: {named.trim()}")) }
+  Ok(found)
+}
+
+## The command line of the scratch hook: the verified XSH executable runs hook_cli.xsh directly, because the checked launcher costs about a hundred milliseconds per tool event and the scratch session fires two events per tool call.
+export proc hook_command(checkout: Path, log: Path) -> Result[Str, Error] {
+  let source = f"{checkout}/tools/code-mode/src"
+  Ok(f"XSH_MODULE_PATH={shell_quoted(source)} {shell_quoted(running_xsh()?.display())} {shell_quoted(f"{source}/hook_cli.xsh")} {shell_quoted(checkout.display())} {shell_quoted(log.display())}")
+}
+
+## Writes the scratch workspace under root and returns it; checkout is the repository holding the hook script.
 export proc prepare(root: Path, checkout: Path) -> Result[Path, Error] {
   let workspace = fp"{root}/ws"
   fp"{workspace}/.claude".mkdir(parents: true)?
@@ -66,7 +83,7 @@ export proc prepare(root: Path, checkout: Path) -> Result[Path, Error] {
   fp"{workspace}/b.txt".write("bravo\n")?
   fp"{workspace}/secret.txt".write(SECRET + "\n")?
   log_of(root).write("")?
-  let command = f"sh {shell_quoted(f"{checkout}/tools/code-mode/hook")} {shell_quoted(log_of(root).display())}"
+  let command = hook_command(checkout, log_of(root))?
   var hooks: Map[Any] = {}
   for event in EVENTS { hooks[event] = [{hooks: [{type: "command", command: command}]}] }
   var settings: Map[Any] = {}
