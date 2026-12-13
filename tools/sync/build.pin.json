@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "tools": {
+    "ffmpeg": {
+      "repository": "laputa-systems/ffmpeg-build",
+      "tag": "release-8a1c188ac09b1bdd662386321f25a9f6120229a9",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz",
+          "sha256": "48222a3748cff4d4e2662b6626f2d1daa572eae6f90b59664f670111493753c1"
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "ffmpeg-runtime-9.0.2-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "c1de3989192224c967e147461a5fa5d8c30c0c011f0093a2bd7f03af7accf14a"
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "e0beb5205ec641f63351d11528fd0916064960c4f828bd8dab0e7f91de56ecd8"
+        }
+      }
+    },
+    "oxish": {
+      "repository": "laputa-systems/ssh-build",
+      "tag": "release-9aef85023dfbd71a1d8e496f79fa66dbbf893e6a",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "oxish-0.2.0-aarch64-apple-darwin.tar.xz",
+          "sha256": "707b8c93729bab3f5eec198f8cd35b4cff799d9a458d34837155cadcaa26a62e"
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "oxish-0.2.0-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "92dc59b200d24acf25292180a0c012e81ad774b13a96ed0d7c6fc347ac0c0521"
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "oxish-0.2.0-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "1b901602d34d71d9d04b598341a9a6eb5df2311b77ac62b261efb93390d659cb"
+        }
+      }
+    },
+    "ssh": {
+      "repository": "laputa-systems/ssh-build",
+      "tag": "release-9aef85023dfbd71a1d8e496f79fa66dbbf893e6a",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "ssh-10.6p1-aarch64-apple-darwin.tar.xz",
+          "sha256": "fc56c02e62cda1a4dee2c8caad1b803c3cd9af8be484d5dc3dae8986fe7e7394"
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "ssh-10.6p1-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "c5b2c0276081b6090369d8d439ae4b014520fa9354970aeb1963a9393bc878e5"
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "ssh-10.6p1-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "ad09afefb9962a70d133fb16c38eb386fc217b3c981160769ac57f8d82de0b10"
+        }
+      }
+    }
+  }
+}
