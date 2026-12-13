@@ -190,15 +190,6 @@ Next: 191
 - **Fix with:** security
 - **Effort:** S
 
-### USR-104 · P3 · Root setup.sh run drops GH_TOKEN and reports success without key upload
-
-- **Area:** Alpine provisioner · GitHub auth
-- **Where:** host/setup.sh:39, 59; host/alpine/README.md:86
-- **Problem:** setup.sh re-executes through su -l, which resets the environment, so the unattended GH_TOKEN install documented at README:86-93 loses the token when run as root; without a terminal it prints GitHub is not authenticated, skips the key upload and still exits successfully. Unproven: code trace only.
-- **Recommendation:** Pass GH_TOKEN through explicitly to the target-user step, or fail when the upload was requested and skipped. Acceptance: a root run with GH_TOKEN set registers the key, and a skipped upload exits nonzero.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-106 · P3 · An unacknowledged Pi steer freezes worker_status for the MCP server's life
 
 - **Area:** pi-subagent-bridge · steering

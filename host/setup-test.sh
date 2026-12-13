@@ -43,6 +43,65 @@ for want in USER_NAME=ada INSTALL_MODE=server TS_AUTHKEY=tskey-test; do
     esac
 done
 
+mkdir -p "$tmp/ghhome/.local/bin" "$tmp/ghhome/.ssh"
+: >"$tmp/ghhome/.ssh/github.pub"
+cat >"$tmp/ghhome/.local/bin/gh" <<'GH'
+#!/bin/sh
+printf '%s token=%s\n' "$*" "${GH_TOKEN:-}" >>"$LOG"
+case $1 in
+auth | ssh-key) [ "${GH_TOKEN:-}" = good-token ] || exit 1 ;;
+esac
+GH
+chmod +x "$tmp/ghhome/.local/bin/gh"
+
+key_upload() {
+    : >"$tmp/su.log"
+    : >"$tmp/gh.log"
+    (
+        cd "$root/.."
+        unset GH_TOKEN
+        for assignment in "$@"; do eval "export $assignment"; done
+        export USER_NAME=josh LOG="$tmp/gh.log" HOME="$tmp/ghhome"
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        id() { if [ "${1:-}" = -u ]; then printf '%s\n' "$FAKE_UID"; else command id "$@"; fi; }
+        getent() { printf 'josh:x:%s:%s::%s:/bin/sh\n' "$(command id -u)" "$(command id -g)" "$tmp/ghhome"; }
+        su() {
+            printf '%s\n' "$*" >>"$tmp/su.log"
+            while [ "$1" != -c ]; do shift; done
+            env -i PATH="$PATH" HOME="$tmp/ghhome" LOG="$tmp/gh.log" sh -c "$2"
+        }
+        setup_github_ssh_key
+    ) </dev/null >"$tmp/key.out" 2>&1
+}
+
+uploaded() { grep -q '^ssh-key add .* token=good-token$' "$tmp/gh.log"; }
+
+status=0
+key_upload FAKE_UID=0 GH_TOKEN=good-token || status=$?
+[ "$status" -eq 0 ] || fail "root run with GH_TOKEN failed: $(cat "$tmp/key.out")"
+uploaded || fail "root run with GH_TOKEN did not register the key: $(cat "$tmp/gh.log")"
+! grep -q good-token "$tmp/su.log" || fail "GH_TOKEN reached su argv: $(cat "$tmp/su.log")"
+
+status=0
+key_upload FAKE_UID="$(id -u)" GH_TOKEN=good-token || status=$?
+[ "$status" -eq 0 ] && uploaded || fail "setup-user run with GH_TOKEN did not register the key"
+
+status=0
+key_upload FAKE_UID=0 GH_TOKEN=rejected || status=$?
+[ "$status" -ne 0 ] || fail 'root run with a rejected GH_TOKEN exited 0'
+! uploaded || fail 'a rejected GH_TOKEN registered the key'
+
+status=0
+key_upload FAKE_UID=0 || status=$?
+[ "$status" -eq 0 ] || fail "unattended run without GH_TOKEN failed: $(cat "$tmp/key.out")"
+! uploaded || fail 'a run without credentials registered the key'
+
+status=0
+key_upload FAKE_UID=1 GH_TOKEN=good-token || status=$?
+[ "$status" -ne 0 ] || fail 'a skipped upload with GH_TOKEN set exited 0'
+! uploaded || fail 'a foreign-account run registered the key'
+
 os_id=
 if [ -r /etc/os-release ]; then
     os_id=$(awk -F= '$1 == "ID" { gsub(/^"/, "", $2); gsub(/"$/, "", $2); print $2; exit }' /etc/os-release)
