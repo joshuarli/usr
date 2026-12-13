@@ -150,8 +150,8 @@ class PlannerTests(unittest.TestCase):
                 self.assertLessEqual({"policy-generated", "policy-generator"}, selected)
 
     def test_rename_contributes_old_and_new_paths(self):
-        changes = checks.parse_name_status(b"R100\0dotfiles/pk-test.py\0dotfiles/zz-new.py\0", b"")
-        self.assertEqual([Change("dotfiles/pk-test.py", deleted=True), Change("dotfiles/zz-new.py")], changes)
+        changes = checks.parse_name_status(b"R100\0dotfiles/pk-test.xsh\0dotfiles/zz-new.py\0", b"")
+        self.assertEqual([Change("dotfiles/pk-test.xsh", deleted=True), Change("dotfiles/zz-new.py")], changes)
         plan = checks.plan(changes, LINUX, no_shebang)
         self.assertIn("pk", ids(plan))
         self.assertIn("dotfiles/zz-new.py", plan.unmapped)
@@ -159,7 +159,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual([("uvx", checks.RUFF, "check", "dotfiles/zz-new.py")], ruff)
 
     def test_deletion_selects_area_checks_but_not_per_file_checks(self):
-        plan = checks.plan([Change("dotfiles/pk-test.py", deleted=True)], LINUX, no_shebang)
+        plan = checks.plan([Change("dotfiles/pk-test.xsh", deleted=True)], LINUX, no_shebang)
         self.assertIn("pk", ids(plan))
         self.assertNotIn("ruff", ids(plan))
 

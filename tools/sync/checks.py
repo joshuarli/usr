@@ -298,7 +298,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sweep", (SWEEP,), py("dotfiles/sweep-test.py"), ("dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.py"), tmpdir=True),
     Check("export-cookies", (EXPORT_COOKIES,), xt("export-cookies"),
           ("dotfiles/darwin/.local/bin/export-cookies.py", "dotfiles/export-cookies-test.xsh", *XSH_TEST)),
-    Check("pk", (PK,), py("dotfiles/pk-test.py"), ("dotfiles/base/.local/bin/pk", "dotfiles/pk-test.py")),
+    Check("pk", (PK,), xt("pk"), ("dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", *XSH_TEST), tmpdir=True),
     Check("spkill", (SPKILL,), xt("spkill"), ("dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", *XSH_TEST), xsh=True),
     Check("pk-sh-syntax", (PK,), ("sh", "-n", "dotfiles/base/.local/bin/pk"), ("dotfiles/base/.local/bin/pk",)),
     Check("pk-dash-syntax", (PK,), ("dash", "-n", "dotfiles/base/.local/bin/pk"), ("dotfiles/base/.local/bin/pk",), needs=("dash",)),

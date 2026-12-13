@@ -50,7 +50,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `model-attest` | `sh dotfiles/xsh-test.sh model-attest` |
 | `sweep` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sweep-test.py` |
 | `export-cookies` | `sh dotfiles/xsh-test.sh export-cookies` |
-| `pk` process picker | `python3 -I dotfiles/pk-test.py`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
+| `pk` process picker | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pk`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
 | `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
