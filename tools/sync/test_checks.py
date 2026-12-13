@@ -356,6 +356,29 @@ class SuiteAndDocsTests(unittest.TestCase):
             self.assertEqual(0, checks.run_suite(ROOT))
         self.assertEqual("skipped fake-xsh: requires the pinned XSH runtime: no network\n", output.getvalue())
 
+    def test_suite_runs_every_check_after_a_failure_and_summarises_durations(self):
+        area = Area("fake")
+        WORK.mkdir(parents=True, exist_ok=True)
+        marker = Path(tempfile.mkdtemp(dir=WORK, prefix="suite-after-failure-")) / "ran"
+        fakes = (Check("fake-bad", (area,), ("sh", "-c", "exit 3"), ()),
+                 Check("fake-after", (area,), ("sh", "-c", f"touch {marker}"), ()),
+                 Check("fake-last", (area,), ("true",), ()))
+        output, errors = io.StringIO(), io.StringIO()
+        try:
+            with mock.patch.object(checks, "SUITE", tuple(c.id for c in fakes)), mock.patch.dict(checks.BY_ID, {c.id: c for c in fakes}), \
+                    contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                self.assertEqual(1, checks.run_suite(ROOT))
+            self.assertTrue(marker.exists())
+        finally:
+            shutil.rmtree(marker.parent)
+        lines = errors.getvalue().splitlines()
+        summary = lines[lines.index("suite summary:") + 1:]
+        self.assertEqual(["  fake-bad: exit 3", "  fake-after: exit 0", "  fake-last: exit 0", "suite failed: fake-bad"],
+                         [line.split(" (")[0] for line in summary])
+        for line in summary[:3]:
+            self.assertRegex(line, r"\(\d+\.\d{2}s\)$")
+        self.assertIn("check failed: fake-bad: ", errors.getvalue())
+
     def test_docs_render_is_deterministic_and_check_detects_drift(self):
         WORK.mkdir(parents=True, exist_ok=True)
         root = Path(tempfile.mkdtemp(dir=WORK, prefix="checks-docs-"))

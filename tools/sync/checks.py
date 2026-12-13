@@ -675,15 +675,24 @@ def unpack_buildlib(root: Path) -> None:
 
 def run_suite(root: Path) -> int:
     host = host_facts()
+    results: list[tuple[str, int, float]] = []
     for check_id in SUITE:
         check = BY_ID[check_id]
         if (check.xsh or check.id == "actions-lock") and (reason := unmet(check, host)):
             print(f"skipped {check.id}: {reason}")
             continue
-        if subprocess.run(list(check.argv), cwd=root / check.cwd, env=environment(root, check)).returncode:
+        started = time.monotonic()
+        code = subprocess.run(list(check.argv), cwd=root / check.cwd, env=environment(root, check)).returncode
+        results.append((check.id, code, time.monotonic() - started))
+        if code:
             print(f"check failed: {check.id}: {render_argv(check, check.argv)}", file=sys.stderr)
-            return 1
-    return 0
+    print("suite summary:", file=sys.stderr)
+    for check_id, code, seconds in results:
+        print(f"  {check_id}: exit {code} ({seconds:.2f}s)", file=sys.stderr)
+    failed = [check_id for check_id, code, _ in results if code]
+    if failed:
+        print(f"suite failed: {', '.join(failed)}", file=sys.stderr)
+    return 1 if failed else 0
 
 
 def passed_marker(root: Path, check: Check, argv: Sequence[str], tree: str) -> Path:
