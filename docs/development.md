@@ -8,7 +8,7 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 
 `sh sync check --plan` lists the checks that cover your uncommitted changes (add `--base REV` to include commits since REV), why each was selected, which cannot run on this host, and which changed paths no check covers; `sh sync check --changed` runs them, as many at a time as half the host's CPUs, and reports each exit code in plan order. The table is generated from `tools/sync/checks.py`; run `python3 -I tools/sync/checks.py docs` after editing the registry.
 
-`sh sync check` (and `make test`, which runs it) runs every check in `SUITE` in `tools/sync/checks.py` even after one fails, prints a summary of each check's exit status and duration to stderr, and exits nonzero when any check failed.
+`sh sync check` (and `make test`, which runs it) runs every check in `SUITE` in `tools/sync/checks.py` even after one fails, as many at a time as the host has CPUs (`SYNC_CHECK_JOBS=N` sets the limit, `1` runs them in sequence), prints a summary of each check's exit status and duration to stderr in `SUITE` order, and exits nonzero when any check failed. Each check's output is printed under an `== ID` heading when that check finishes, so concurrent checks do not interleave. `SUITE` lists the longest checks first so they start first; put a new check that takes more than about 25 seconds with them. Checks therefore share the checkout and must not rely on being alone: give each its own scratch directory under `TMPDIR`.
 
 `--changed --json` records a `tree_fingerprint` for each executed check. It covers HEAD, staged and unstaged tracked changes, and untracked non-ignored files; it excludes ignored files, dependencies, and the environment.
 
