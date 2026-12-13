@@ -29,6 +29,13 @@ enum CliCase: Str {
   MalformedLock = "malformed lock exit status",
 }
 
+enum InjectionCase: Str {
+  WorkflowRunBranch = "workflow_run head_branch in run",
+  WorkflowRunMessage = "workflow_run head_commit message in run",
+  GithubScript = "interpolation in github-script script",
+  SafeControls = "workflow_run ids and github-script env reads stay clean",
+}
+
 error CheckError =
   Usage |
   DuplicateSource(file: Str) |
@@ -47,9 +54,11 @@ error CheckError =
   FindingOrder(comparison: Str) |
   DefaultFailed(code: Int, stdout: Str, stderr: Str) |
   NegativeControl(actual: List[rules.Finding]) |
-  CliContract(case: CliCase)
+  CliContract(case: CliCase) |
+  Injection(case: InjectionCase, observed: List[Str])
 
 type Source = {filepath: Str, source: Str}
+type InjectionSample = {case: InjectionCase, name: Str, source: Str, expected: Int}
 type Divergence = {filepath: Str, kind: DivergenceKind}
 
 proc snapshots(file: Path) -> Result[List[Snapshot], Error] {
@@ -275,6 +284,35 @@ dependencies:
   Ok()
 }
 
+proc injection_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
+  let cwd = fp"{folder.host_path()?}/injection-contract"
+  let workflows = ".github/workflows"
+  fp"{cwd}/{workflows}".mkdir(parents: true)?
+  cd (cwd) { run git init --quiet }?
+  let run_head = "on:\n  workflow_run:\n    workflows: [ci]\n    types: [completed]\npermissions: {}\njobs:\n  report:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo "
+  let script_head = "on:\n  issues:\n    types: [opened]\npermissions: {}\njobs:\n  report:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/github-script@0123456789abcdef0123456789abcdef01234567\n        with:\n          script: |\n            "
+  let samples = [
+    InjectionSample(case: .WorkflowRunBranch, name: "run-head-branch", expected: 1,
+      source: run_head + r"""${{ github.event.workflow_run.head_branch }}""" + "\n"),
+    InjectionSample(case: .WorkflowRunMessage, name: "run-head-message", expected: 1,
+      source: run_head + r"""${{ github.event.workflow_run.head_commit.message }}""" + "\n"),
+    InjectionSample(case: .GithubScript, name: "github-script", expected: 1,
+      source: script_head + r"""console.log(`${{ github.event.issue.title }}`)""" + "\n"),
+    InjectionSample(case: .SafeControls, name: "safe-workflow-run-id", expected: 0,
+      source: run_head + r"""${{ github.event.workflow_run.id }}""" + "\n"),
+    InjectionSample(case: .SafeControls, name: "safe-github-script-env", expected: 0,
+      source: script_head + r"""console.log(process.env.TITLE)""" + "\n"),
+  ]
+  for sample in samples {
+    let target = f"{workflows}/{sample.name}.yml"
+    fp"{cwd}/{target}".write(sample.source)?
+    let found = [f"{row.line}:{row.column}" for row in findings(root, cwd, [target], .Default)? if row.id == .TemplateInjection]
+    if found.len() != sample.expected { return Err(CheckError.Injection(sample.case, found)) }
+  }
+  print "workflow-lint template-injection: workflow_run head fields 2, github-script 1, safe controls 0"
+  Ok()
+}
+
 proc parity(root: Path) -> Result[Unit, Error] {
   let fixtures = fp"{root}/tools/workflow-lint"
   let folder = fs.tempdir()?
@@ -305,6 +343,7 @@ proc parity(root: Path) -> Result[Unit, Error] {
   negative_control(root, cwd)?
   cli_contract(root, folder)?
   lock_contract(root, folder)?
+  injection_contract(root, folder)?
   let kinds = [entry.kind for entry in exceptions] |> sort-by { f"{.}" } |> unique-by .
   let counts = [f"{kind}={[entry for entry in exceptions if entry.kind == kind].len()}" for kind in kinds].join(separator: ", ")
   print f"workflow-lint strict corpus parity: {files.len()} files, {baseline.len()} frozen findings, {actual.len()} workflow-lint findings, {paths.len()} divergences ({counts})"
@@ -364,6 +403,10 @@ pure describe_error(problem: Error) -> Str {
       f"negative control: expected template-injection at 8:14; observed {found}"
     }
     CheckError.CliContract {case} => f"workflow-lint CLI test failed: {case}"
+    CheckError.Injection {case, observed} => {
+      let seen = observed.join(separator: ", ")
+      f"template-injection: {case}: observed [{seen}]"
+    }
     else => problem.message
   }
 }

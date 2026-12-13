@@ -127,15 +127,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-103 · P3 · workflow-lint template-injection misses workflow_run fields and github-script
-
-- **Area:** workflow-lint · security lint
-- **Where:** tools/workflow-lint/src/security.xsh (UNTRUSTED and step scanning)
-- **Problem:** The untrusted context list omits workflow_run head and display fields. Step scanning reads run bodies and does not inspect with.script on actions/github-script. The XSH port still misses workflow_run.head_branch, workflow_run.head_commit.message, and interpolation in github-script with.script.
-- **Recommendation:** Add the workflow_run head and display fields to the untrusted set and scan with.script on actions/github-script. Acceptance: each of those three cases yields one template-injection finding and existing negative cases still pass.
-- **Fix with:** security
-- **Effort:** S
-
 ### USR-107 · P3 · Bridge session lock can be stolen from a live holder and never recovers a dead one
 
 - **Area:** pi-subagent-bridge · locking
