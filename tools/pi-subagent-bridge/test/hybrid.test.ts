@@ -1549,6 +1549,36 @@ test("a pre-edit Command Code failure continues on Pi before Codex", async () =>
 
 const CODEX_CYBER_REFUSAL = "This content was flagged for possible cybersecurity risk. You're approved for Daybreak Blue, but this request needs additional verification: use a compatible FIDO2 hardware security key"
 
+test("a real Codex refusal stream fails the run and falls back to Command Code before edits", async () => {
+  const f = fixture(), bin = join(f.root, ".work", "codex-bin"), oldPath = process.env.PATH
+  try {
+    mkdirSync(bin, { recursive: true })
+    const events = [
+      { type: "thread.started", thread_id: "thread-refused" },
+      { type: "error", message: CODEX_CYBER_REFUSAL },
+      { type: "turn.failed", error: { message: CODEX_CYBER_REFUSAL } },
+    ]
+    writeFileSync(join(bin, "codex"), "#!/bin/sh\ncat <<'EVENTS'\n" + events.map((event) => JSON.stringify(event)).join("\n") + "\nEVENTS\nexit 1\n", { mode: 0o755 })
+    process.env.PATH = bin + ":" + oldPath
+    const m = fake(f.cwd)
+    const codex = { ...noCodex, available: () => true }
+    const plan: ExecutionPlan = { kind: "fallback", codex: ROOT_PLANS.worker.codex, command: ROOT_PLANS.worker.command, pi: ROOT_PLANS.worker.pi }
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, codex, () => plan)
+    const started = await bridge.start(f.cwd, "repair", "worker", f.scope, "Do scoped work")
+    assert.equal(started.backend, "codex")
+    let status = await bridge.status(f.cwd, started.session_id)
+    for (let i = 0; i < 300 && status.backend === "codex" && status.state === "running"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      status = await bridge.status(f.cwd, started.session_id)
+    }
+    assert.equal(status.backend, "command-code")
+    assert.match(status.fallback_reason ?? "", /continued on Command Code/)
+    assert.match(status.fallback_detail ?? "", /flagged for possible cybersecurity risk/)
+    assert.equal(commandCalls(m.calls).length, 1)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { process.env.PATH = oldPath; f.close() }
+})
+
 test("a Codex provider failure on the final route is terminal before and after edits", async () => {
   for (const error of ["429 quota", CODEX_CYBER_REFUSAL]) {
     for (const edited of [false, true]) {
