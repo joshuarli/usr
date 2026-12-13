@@ -13,7 +13,7 @@ import stat
 import sys
 import tarfile
 import unittest
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypedDict, Unpack, override
 
@@ -209,9 +209,6 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
 
     def sha(self) -> str:
         return self.parts["entry"]["sha256"]
-
-    def pi_paths(self, tree: Iterable[str]) -> list[str]:
-        return sorted(name for name in tree if "pi-runtime" in name or name in (".local/bin/pi", ".local/state/dl/pi") or "pi-releases" in name)
 
     def legacy_runtime(self, *, stamp: bool = True, launcher: bool = True) -> Path:
         directory = self.root / "home/.local/share/pi"

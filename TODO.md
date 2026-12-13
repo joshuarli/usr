@@ -289,15 +289,6 @@ Next: 197
 - **Fix with:** simplify
 - **Effort:** S
 
-### USR-140 · P4 · Triage remaining dead-code scanner findings
-
-- **Area:** Maintainability
-- **Where:** tools/; src/; host/
-- **Problem:** The Vulture findings were not individually triaged, so unused owned code may remain alongside legitimate framework callbacks and dynamic consumers.
-- **Recommendation:** Recheck current findings and trace consumers before removing confirmed dead code; retain dynamic entry points.
-- **Fix with:** dead-code-archaeology
-- **Effort:** L
-
 ### USR-147 · P4 · Verify macOS setup mutations on a disposable host
 
 - **Area:** Tests · macOS setup
