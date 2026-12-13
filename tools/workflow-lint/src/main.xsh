@@ -1,3 +1,4 @@
+use action_lock
 use expressions
 use model
 use rules
@@ -101,17 +102,17 @@ pure display(location: Path, root: Str) -> Str {
   if relative == "" { "." } else { relative }
 }
 
-pure scanning(docs: List[model.Document], source: Str, location: Path) -> List[rules.Diagnostic] {
+pure scanning(docs: List[model.Document], source: Str, location: Path, locked: List[Str]) -> List[rules.Diagnostic] {
   let is_action = model.action_file(location, docs)
   var found: List[rules.Diagnostic] = []
   for doc in docs {
     found = found + model.duplicates(doc) + structure.findings(doc, is_action)
     if doc[0].kind == "mapping" { found = found + security.findings(doc, is_action) }
   }
-  found + expressions.findings(docs) + uses.findings(docs, source, location.display())
+  found + expressions.findings(docs) + uses.findings(docs, source, location.display(), locked)
 }
 
-proc lint(location: Path, root: Str, chosen: Options) -> Result[List[rules.Finding], Error] {
+proc lint(location: Path, root: Str, cwd: Path, chosen: Options, lock: List[action_lock.Workflow]) -> Result[List[rules.Finding], Error] {
   let _ = location.bytes().utf8() ?? { |error| return Err(LintError.NonUtf8Filename(location)) }
   let info = fs.stat(location, follow_symlinks: false) ?? { return Err(LintError.ReadSource(location, cause: .)) }
   if info.kind == "symlink" { return Err(LintError.Symlink(location)) }
@@ -120,8 +121,13 @@ proc lint(location: Path, root: Str, chosen: Options) -> Result[List[rules.Findi
     let leaf = Path(location.basename()).require(RelPath)?
     directory.read_regular(leaf, max_bytes: 16 * 1024 * 1024)?.data.utf8()?
   } ?? { return Err(LintError.ReadSource(location, cause: .)) }
+  let absolute = if location.display().starts_with("/") { location } else { fp"{cwd}/{location}" }
+  let relative = Path(display(absolute, if root == "" { cwd.display() } else { root }))
+  let locked = if workflow_file(relative) {
+    [pin for workflow in lock if workflow.path == relative for pin in workflow.pins]
+  } else { [] }
   let diagnostics = match yaml.compose(source) {
-    Ok(docs) => scanning(docs, source, location)
+    Ok(docs) => scanning(docs, source, location, locked)
     Err(.Syntax {line, column, message, ..}) => {
       let row: Int = line ?? 1
       let col: Int = column ?? 1
@@ -165,16 +171,13 @@ proc lint_files(arguments: Arguments) -> Result[Int, Error] {
   }
   let chosen = options(arguments)?
   let files = if chosen.files.is_empty() { discover()? } else { chosen.files }
-  var root = ""
-  if ![file for file in files if file.display().starts_with("/")].is_empty() {
-    let result = run.capture --text git rev-parse --show-toplevel
-    if result.status.ok {
-      root = if result.stdout.ends_with("\n") { result.stdout[..-1] } else { result.stdout }
-    }
-  }
+  let cwd = fs.cwd()?
+  let repository = run.capture --text git rev-parse --show-toplevel
+  let root = if repository.status.ok { repository.stdout[..-1] } else { "" }
+  let lock = action_lock.read(if root == "" { cwd } else { Path(root) })?
   var found: List[rules.Finding] = []
   for file in files {
-    found = found + lint(file, root, chosen)?
+    found = found + lint(file, root, cwd, chosen, lock)?
   }
   let ordered = found |> sort-by {
     {a_filepath: .filepath, b_line: .line, c_column: .column, d_id: f"{.id}", e_message: .message}
@@ -191,6 +194,7 @@ proc lint_files(arguments: Arguments) -> Result[Int, Error] {
 
 pure error_message(problem: Error) -> Str {
   match problem {
+    action_lock.LockError.InvalidLock => action_lock.describe(problem)
     LintError.UnknownProfile {value} => f"unknown profile {model.repr(value)}; see workflow-lint -h"
     LintError.UnknownFormat {value} => f"unknown output format {model.repr(value)}; see workflow-lint -h"
     LintError.UnknownRules {ids} => "unknown rule ID(s): " + ids.join(separator: ", ") + "; see workflow-lint -h"

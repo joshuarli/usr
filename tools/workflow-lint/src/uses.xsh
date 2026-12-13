@@ -6,7 +6,7 @@ use rules
 error ReferenceError = InvalidAction(spec: Str) | InvalidRepository(name: Str) | InvalidPath(name: Str) | InvalidRef(ref: Str)
 
 type Ref = {repository: Str, ref: Str}
-type Use = {index: Int, key: YamlNode, value: YamlNode, flow: Bool, scoped: Bool}
+type Use = {index: Int, key: YamlNode, value: YamlNode, flow: Bool, scoped: Bool, lockable: Bool}
 type Visit = {index: Int, flow: Bool, scoped: Bool}
 
 const NON_ACTION = ["with", "env", "inputs", "outputs", "secrets", "permissions", "matrix", "concurrency"]
@@ -73,7 +73,11 @@ export pure step_repository(doc: model.Document, step: YamlNode) -> Str {
   ""
 }
 
-pure node_uses(doc: model.Document) -> List[Use] {
+pure node_uses(doc: model.Document, lock_active: Bool) -> List[Use] {
+  let steps = if lock_active {
+    [step for job in model.jobs(doc) for step in model.step_mappings(doc, job.value)]
+  } else { [] }
+  let action_keys = [entry.key for step in steps for entry in model.pairs(doc, step) if entry.key.text == "uses"]
   var pending = [Visit(index: 0, flow: false, scoped: false)]
   var visited: List[Int] = []
   var found: List[Use] = []
@@ -87,7 +91,8 @@ pure node_uses(doc: model.Document) -> List[Use] {
     for pair in node.entries {
       let key = doc[pair.key]
       if key.kind == "scalar" and key.text == "uses" {
-        found = found.push(Use(index: key.line - 1, key: key, value: doc[pair.value], flow: flow, scoped: at.scoped))
+        found = found.push(Use(index: key.line - 1, key: key, value: doc[pair.value],
+          flow: flow, scoped: at.scoped, lockable: key in action_keys))
       }
     }
     let children = [Visit(index: pair.value, flow: flow, scoped: at.scoped or doc[pair.key].text in NON_ACTION) for pair in node.entries] +
@@ -125,9 +130,9 @@ pure invalid_line(location: Str, line: Int, detail: Str) -> List[rules.Diagnosti
 }
 
 ## Report malformed or mutable remote references in source order.
-export pure findings(docs: List[model.Document], source: Str, location: Str) -> List[rules.Diagnostic] {
+export pure findings(docs: List[model.Document], source: Str, location: Str, locked: List[Str]) -> List[rules.Diagnostic] {
   var entries: List[Use] = []
-  for doc in docs { entries = entries + node_uses(doc) }
+  for doc in docs { entries = entries + node_uses(doc, !locked.is_empty()) }
   let ordered = entries |> sort-by {
     {first_index: .index, second_flow: .flow, third_scope: .scoped}
   }
@@ -155,7 +160,8 @@ export pure findings(docs: List[model.Document], source: Str, location: Str) -> 
       }
       Ok(result) => {
         if let reference = result {
-          if !SHA.matches(reference.ref) {
+          let pin = f"{reference.repository.lower()}@{reference.ref}"
+          if !SHA.matches(reference.ref) and !(entry.lockable and pin in locked) {
             let prefix = invocation[1]
             let quote = if text[prefix.count_chars()..prefix.count_chars() + 1] in ["'", "\""] { 1 } else { 0 }
             let at = {line: line, column: prefix.count_chars() + quote + 1}

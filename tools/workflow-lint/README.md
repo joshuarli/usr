@@ -17,10 +17,14 @@ severity, message, and a `fixable` flag set to false.
 The launcher supports macOS ARM64 and Linux musl ARM64 and x86-64. Input files
 must be regular UTF-8 files up to 16 MiB. Explicit symlinks are rejected.
 
-The CLI reports mutable references as `unpinned-uses`. For usr, the default check
-accepts those findings for workflows whose lock coverage passes
-`gh actions-lock --verify-local --fail-on-warning`. The legacy catalog's
-`unapproved-pin` rule is outside the workflow linter.
+The CLI reads `.github/workflows/actions.lock` from the Git root, or from the
+current directory outside Git. A mutable reference produces an `unpinned-uses`
+finding unless it invokes an action and its workflow lists the dependency's pin
+in the lock. Reusable workflow calls still require a full commit SHA.
+A malformed
+or unsupported lockfile exits 2. Use `gh actions-lock --verify-local --fail-on-warning`
+for lock verification. The linter reads the
+[v0.0.3 lockfile schema](https://github.com/github/actions-lockfile/blob/main/schema/lockfile-v0.0.3.json).
 
 ## Verify
 
@@ -34,7 +38,7 @@ TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh --reference
 ```
 
 The first two checks run in the registry. The last also runs the legacy pinact
-CLI offline on the corpus and current usr checkout. All three use the installed
+CLI offline on the corpus. All three use the installed
 workflow-lint launch path and require a runtime with `yaml.compose`.
 
 `sources.jsonl` preserves source bytes and logical paths from pinact's checked-in
