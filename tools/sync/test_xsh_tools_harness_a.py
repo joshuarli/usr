@@ -807,7 +807,7 @@ class XshHarnessATests(test_integration.XshHomeFixture):
             self.link(f"{versions}/1.2.3", self.root)
 
         current = self.compare(["devin"], [(relative_current, 0)])
-        self.assertEqual(self.states(current[0]), ["applied"])
+        self.assertEqual(self.states(current[0]), ["current"])
         self.assertEqual(current[0]["stdout"], ["· devin is current (1.2.3)"])
         self.assertEqual(self.states(self.compare(["devin"], [(managed_elsewhere, 0)])[0]), ["applied"])
         cases = {

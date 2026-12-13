@@ -40,7 +40,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -324,7 +324,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -609,7 +609,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -893,7 +893,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -1178,7 +1178,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -1462,7 +1462,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -1746,7 +1746,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -2030,7 +2030,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -2319,7 +2319,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -2603,7 +2603,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -2888,7 +2888,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -3172,7 +3172,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -3457,7 +3457,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -3741,7 +3741,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -4026,7 +4026,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -4310,7 +4310,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -4595,7 +4595,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -4879,7 +4879,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -5164,7 +5164,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -5448,7 +5448,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -5733,7 +5733,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -6017,7 +6017,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -6297,7 +6297,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -6581,7 +6581,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",

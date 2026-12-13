@@ -325,15 +325,17 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     if valid_version(installed_npm)? and installed_node == previous_node and installed_npm == previous_npm and installed_node == version {
       claims = claims.push(sync_locked.owned("F", current_path))
       claims = claims.push(sync_locked.owned("D", fp"{root}/{previous_release}"))
+      var relinked = false
       for command in commands {
         let launcher = fp"{site.dest}/{command}"
         if !sync_locked.lexists(launcher) {
           sync_locked.link_symlink(launcher, fp"{root}/current/bin/{command}".display())?
+          relinked = true
         }
         claims = claims.push(sync_locked.owned("F", launcher))
       }
       sync_locked.current(site, f"nodejs is current ({version}, npm {installed_npm} bundled)")
-      return Ok(sync_locked.Effect(claims: claims, removed: [], changed: false))
+      return Ok(sync_locked.Effect(claims: claims, removed: [], changed: relinked))
     }
   }
   claims = claims + sync_locked.missing_dirs(root)

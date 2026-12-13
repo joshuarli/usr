@@ -171,9 +171,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 10,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 10,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -184,52 +184,52 @@
     {
      "detail": "installed",
      "name": "tool:bylaws",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:e",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:fastermod",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:fz",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:gh",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:ish",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:rage",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:shuck",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:tm",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:vault",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -296,9 +296,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 10,
+    "applied": 3,
     "blocked": 0,
-    "current": 0,
+    "current": 7,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -309,12 +309,12 @@
     {
      "detail": "installed",
      "name": "tool:bylaws",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:e",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -324,12 +324,12 @@
     {
      "detail": "installed",
      "name": "tool:fz",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:gh",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -344,17 +344,17 @@
     {
      "detail": "installed",
      "name": "tool:shuck",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:tm",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:vault",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -422,9 +422,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 10,
+    "applied": 1,
     "blocked": 0,
-    "current": 0,
+    "current": 9,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -435,17 +435,17 @@
     {
      "detail": "installed",
      "name": "tool:bylaws",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:e",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:fastermod",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -455,32 +455,32 @@
     {
      "detail": "installed",
      "name": "tool:gh",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:ish",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:rage",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:shuck",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:tm",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:vault",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -656,9 +656,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 9,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 9,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -669,47 +669,47 @@
     {
      "detail": "installed",
      "name": "tool:e",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:fastermod",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:fz",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:gh",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:ish",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:rage",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:shuck",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:tm",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:vault",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -763,9 +763,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 9,
+    "applied": 3,
     "blocked": 0,
-    "current": 0,
+    "current": 6,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -776,7 +776,7 @@
     {
      "detail": "installed",
      "name": "tool:e",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -786,12 +786,12 @@
     {
      "detail": "installed",
      "name": "tool:fz",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:gh",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -806,17 +806,17 @@
     {
      "detail": "installed",
      "name": "tool:shuck",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:tm",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:vault",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -873,9 +873,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 9,
+    "applied": 1,
     "blocked": 0,
-    "current": 0,
+    "current": 8,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -886,12 +886,12 @@
     {
      "detail": "installed",
      "name": "tool:e",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:fastermod",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -901,32 +901,32 @@
     {
      "detail": "installed",
      "name": "tool:gh",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:ish",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:rage",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:shuck",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:tm",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:vault",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
