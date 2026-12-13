@@ -334,8 +334,9 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
         }
         claims = claims.push(sync_locked.owned("F", launcher))
       }
+      let swept = sync_locked.retain(root, f"^[0-9]+\\.[0-9]+\\.[0-9]+-npm[0-9]+\\.[0-9]+\\.[0-9]+-{target}$", [previous_release], 0) ?? []
       sync_locked.current(site, f"nodejs is current ({version}, npm {installed_npm} bundled)")
-      return Ok(sync_locked.Effect(claims: claims, removed: [], changed: relinked))
+      return Ok(sync_locked.Effect(claims: claims, removed: swept, changed: relinked or swept.len() > 0))
     }
   }
   claims = claims + sync_locked.missing_dirs(root)
@@ -410,6 +411,7 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     discard(previous_dir)
     removed = removed.push(previous_dir)
   }
+  removed = removed + (sync_locked.retain(root, f"^[0-9]+\\.[0-9]+\\.[0-9]+-npm[0-9]+\\.[0-9]+\\.[0-9]+-{target}$", [release_name], 0) ?? [])
   sync_locked.ok(site, f"Installed {site.dest}/node ({version}, npm {latest})")
   Ok(sync_locked.Effect(claims: claims, removed: removed, changed: true))
 }
@@ -717,8 +719,9 @@ proc install_pnpm(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, "pnpm", record)?)
   let removed = remove_npm_pnpm(site)?
+  let discarded = sync_locked.retain(releases, "^v[0-9]+\\.[0-9]+\\.[0-9]+-[0-9a-f]{12}$", [release_dir.basename()], 1) ?? []
   sync_locked.ok(site, f"Installed pnpm {version} ({tag})")
-  Ok(sync_locked.Effect(claims: claims, removed: removed, changed: true))
+  Ok(sync_locked.Effect(claims: claims, removed: removed + discarded, changed: true))
 }
 
 type Member = {raw: Str, directory: Bool, file: Bool, size: Int}
@@ -954,8 +957,9 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, "agent-browser", record)?)
   remove_npm_agent_browser(site)?
+  let discarded = sync_locked.retain(releases, "^v[0-9]+\\.[0-9]+\\.[0-9]+-[0-9a-f]{12}$", [release_dir.basename()], 1) ?? []
   sync_locked.ok(site, f"Installed agent-browser {tag} with verified skills")
-  Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: claims, removed: discarded, changed: true))
 }
 
 proc replace_file(temporary: Path, target_file: Path, text: Str, mode: Int) -> Result[Unit, Error] {

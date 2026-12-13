@@ -509,12 +509,16 @@ proc install_build_tool(site: sync_locked.Site, tool: Str) -> Result[sync_locked
   }
   let home = if tool == "ssh" { home_of(site, "SSH_HOME", "ssh")? } else { home_of(site, "OXISH_HOME", "oxish")? }
   let launcher = if tool == "ssh" { "ssh" } else { "oxish-server" }
-  bundle(site, Spec(tool: tool, home: home, commands: if tool == "ssh" { SSH_COMMANDS } else { OXISH_COMMANDS },
+  let installed_effect = bundle(site, Spec(tool: tool, home: home, commands: if tool == "ssh" { SSH_COMMANDS } else { OXISH_COMMANDS },
                     state_name: if tool == "ssh" { "ssh" } else { "oxish-server" }, in_bin: tool != "ssh", asset: found.asset,
                     url: f"{found.base}/{found.asset}", sums_url: f"{found.base}/SHA256SUMS",
                     release_dir: fp"{home}/releases/{found.tag}-{triple}", ok_message: f"{tool} is current ({found.tag})",
                     install_message: f"Installed {site.dest}/{launcher}", release: found, product: tool, triple: triple,
-                    image_zip: "", image: "", top: ""))
+                    image_zip: "", image: "", top: ""))?
+  let selected = Path(sync_locked.link_text(fp"{home}/current")).basename()
+  let discarded = sync_locked.retain(fp"{home}/releases", "^release-[0-9a-f]{40}-[a-z0-9_-]+$", [selected], 1) ?? []
+  Ok(sync_locked.Effect(claims: installed_effect.claims, removed: installed_effect.removed + discarded,
+                        changed: installed_effect.changed or discarded.len() > 0))
 }
 
 proc bctl_latest_tag(site: sync_locked.Site) -> Result[Str, Error] {

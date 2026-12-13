@@ -350,6 +350,23 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.assertEqual(len(marks), 2)
         self.assertEqual(marks[0], marks[1])
 
+    def test_old_pi_generations_are_pruned_to_the_current_and_one_previous(self):
+        self.reset_home()
+        (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+        self.current_node()
+        shas: list[str] = []
+        runs: list[dict[str, Any]] = []
+        for number in (1, 2, 3):
+            self.pin_release(closure(**{"pi-devin-local/extensions/index.js": f"devin{number}\n".encode()}))
+            shas.append(self.sha())
+            runs.append(self.step("xsh", "pi"))
+        self.assertEqual(len(set(shas)), 3)
+        listed = re.compile(r"\.local/share/pi-runtime/releases/[0-9a-f]{64}")
+        for run, expected in zip(runs, (shas[:1], shas[:2], shas[1:])):
+            self.assertEqual(sorted(name.rsplit("/", 1)[1] for name in run["tree"] if listed.fullmatch(name)), sorted(expected))
+        self.assertEqual(runs[2]["tree"][".local/share/pi-runtime/current"], ("link", f"releases/{shas[2]}"))
+        self.assertNotIn(shas[0], "\n".join(runs[2]["ownership"][0]))
+
     def test_repinning_the_same_archive_rewrites_the_receipt_like_python(self):
         self.pin_release()
         body = self.parts["body"]
