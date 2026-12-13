@@ -1,0 +1,37 @@
+[
+ {
+  "owned": [
+   [
+    "D\t$ROOT/home/.local/share/node-build/release-1111111111111111111111111111111111111111",
+    "E\t$ROOT/home/.local/share/node-build",
+    "F\t$ROOT/home/.local/bin/node-build",
+    "F\t$ROOT/home/.local/state/dl/node-build"
+   ],
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/node-build\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/node-build/release-1111111111111111111111111111111111111111\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/node-build\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:node-build",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading node-build release-1111111111111111111111111111111111111111 (x86_64-unknown-linux-musl) ...",
+   "✓ Installed $ROOT/home/.local/bin/node-build"
+  ],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/bin/node-build": "link $ROOT/home/.local/share/node-build/release-1111111111111111111111111111111111111111/node/bin/node",
+   ".local/share/node-build": "dir 755",
+   ".local/share/node-build/release-1111111111111111111111111111111111111111": "dir 700",
+   ".local/share/node-build/release-1111111111111111111111111111111111111111/node": "dir 755",
+   ".local/share/node-build/release-1111111111111111111111111111111111111111/node/LICENSE": "file 644 text:license\n",
+   ".local/share/node-build/release-1111111111111111111111111111111111111111/node/bin": "dir 755",
+   ".local/share/node-build/release-1111111111111111111111111111111111111111/node/bin/node": "file 755 text:#!/bin/sh\necho v20.0.0\n",
+   ".local/state/dl": "dir 755",
+   ".local/state/dl/node-build": "file 644 text:f4ff42e64eb435f9ca26a45229ddbfea4bea9c5a17339e588140eb4078d06856\n"
+  }
+ }
+]

@@ -32,7 +32,6 @@ NODE_DIGESTS = {
 }
 NODE_TARGETS = {("darwin", "arm64"): "darwin-arm64", ("linux", "aarch64"): "linux-arm64-musl", ("linux", "x86_64"): "linux-x64-musl"}
 HOST = NODE_TARGETS.get(("darwin" if sys.platform == "darwin" else "linux", os.uname().machine))
-SET_GROUP_ID = "XshNodeToolsTests.test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python.json"
 PNPM_ASSETS = {"darwin-arm64": "pnpm-darwin-arm64.tar.gz", "linux-arm64-musl": "pnpm-linux-arm64-musl.tar.gz",
                "linux-x64-musl": "pnpm-linux-x64-musl.tar.gz"}
 BROWSER_ASSETS = {"darwin-arm64": "agent-browser-darwin-arm64", "linux-arm64-musl": "agent-browser-linux-musl-arm64",
@@ -308,7 +307,7 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
     @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         name = "XshNodeToolsTests.test_nodejs_install_repeat_heal_and_upgrade_match_python.json"
-        recorded = json.loads((xsh_prepared.FIXTURES / self.fixture.module / name).read_text())[0]
+        recorded = json.loads(self.fixture.reference(name).read_text())[0]
         directory = self.root / "corrupted"
         directory.mkdir()
         self.node_archive()
@@ -588,8 +587,7 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
             self.offer({PNPM_API: listing})
         return archive
 
-    @unittest.skipIf(not (xsh_prepared.FIXTURES / "test_xsh_tools_node" / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's installers")
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux set-group-ID inheritance")
     def test_release_directories_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) every Node.js and pnpm directory keeps the inherited bit, so modes and fingerprints match."""
         self.setgid_home()

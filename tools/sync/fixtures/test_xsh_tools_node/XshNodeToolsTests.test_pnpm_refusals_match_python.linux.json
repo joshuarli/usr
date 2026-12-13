@@ -1,0 +1,2083 @@
+[
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: cannot fetch pnpm release metadata: <urlopen error offline fixture has no https://api.github.com/repos/pnpm/pnpm/releases/latest>",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: cannot fetch pnpm release metadata: <urlopen error offline fixture has no https://api.github.com/repos/pnpm/pnpm/releases/latest>"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: cannot fetch pnpm release metadata: HTTP Error 404: Not Found",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: cannot fetch pnpm release metadata: HTTP Error 404: Not Found"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: invalid pnpm release metadata",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: invalid pnpm release metadata"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: no pnpm-linux-x64-musl.tar.gz in pnpm v10.1.0",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: no pnpm-linux-x64-musl.tar.gz in pnpm v10.1.0"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: the latest pnpm release has no usable SHA-256 for pnpm-linux-x64-musl.tar.gz"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: pnpm-linux-x64-musl.tar.gz download failed",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz download failed"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: pnpm-linux-x64-musl.tar.gz checksum mismatch",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: pnpm-linux-x64-musl.tar.gz could not be extracted",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz could not be extracted"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: pnpm-linux-x64-musl.tar.gz does not contain a pnpm binary",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not contain a pnpm binary"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: pnpm-linux-x64-musl.tar.gz does not contain a pnpm binary",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not contain a pnpm binary"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "pnpm --version"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/bin/pnpm already exists outside dl management",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/bin/pnpm already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/bin/pnpm already exists outside dl management",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/bin/pnpm already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "link",
+    "<root>/elsewhere"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native already exists without dl install records",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native already exists without dl install records"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native already exists without dl install records",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native already exists without dl install records"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "link",
+    "<root>"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native already exists without dl install records",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native already exists without dl install records"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native already exists without dl install records",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native already exists without dl install records"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "link",
+    "<root>"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native already exists without dl install records",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native already exists without dl install records"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0"
+  ],
+  "stdout": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native/releases is not a directory",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native/releases is not a directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native/releases is not a directory",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native/releases is not a directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases": [
+    "link",
+    "<root>"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329 already exists; refusing to overwrite it",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329 already exists; refusing to overwrite it"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/pnpm": [
+    "file",
+    420,
+    "916ac2da4aa75540ce2caabe169eb204424b7532008b101f161b7b55fcd76a26"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "missing pnpm",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "! Warning: keeping installed pnpm (invalid pnpm release metadata; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "missing pnpm",
+    "name": "tool:pnpm",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "! Warning: keeping installed pnpm (no pnpm-linux-x64-musl.tar.gz in pnpm v10.1.0; will retry next run)"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/pnpm": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

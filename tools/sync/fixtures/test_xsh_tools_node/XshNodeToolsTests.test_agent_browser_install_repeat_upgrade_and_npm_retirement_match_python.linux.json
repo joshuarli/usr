@@ -1,0 +1,1039 @@
+[
+ {
+  "log": [
+   "agent-browser --version | ",
+   "agent-browser skills get core | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get webmcp-gen | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get modern-web-guidance | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "F\t<root>/home/.local/bin/agent-browser",
+    "F\t<root>/home/.local/share/agent-browser-native/current",
+    "F\t<root>/home/.local/state/dl/agent-browser"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:agent-browser",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
+   "✓ Installed agent-browser v0.50.0 with verified skills"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/current/bin/agent-browser"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/current": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27"
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": [
+    "dir",
+    448
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin/agent-browser": [
+    "file",
+    493,
+    "9f9dcac51f27bfe49eb34656aad27e61aba665b642d95bb0d20c6f41850d5ba9"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/SKILL.md": [
+    "file",
+    420,
+    "b31686d3d58709633875e528186406d94d7c76b525f9f0c2ad83a98e38fcb233"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/SKILL.md": [
+    "file",
+    420,
+    "35688b8201166b3337b4de36273838baab4caacaf01985f603e67f29cdb0402d"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/SKILL.md": [
+    "file",
+    420,
+    "ce35f8243e217d9fbd1c17bbec27c5e8aee52958be2e3c562c0a4e714a5d95f0"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra/doc.md": [
+    "file",
+    420,
+    "65110ea3b8b62b0c09742c368bf1527f0978b06dff7a1371ef7b4c98e244d91a"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "68684dae0621277bb4a1b792667060b7805c06640dfccfeb824bf6709df958c6"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "F\t<root>/home/.local/bin/agent-browser",
+    "F\t<root>/home/.local/share/agent-browser-native/current",
+    "F\t<root>/home/.local/state/dl/agent-browser"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:agent-browser",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "· agent-browser is current (v0.50.0, with skills)"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/current/bin/agent-browser"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/current": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27"
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": [
+    "dir",
+    448
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin/agent-browser": [
+    "file",
+    493,
+    "9f9dcac51f27bfe49eb34656aad27e61aba665b642d95bb0d20c6f41850d5ba9"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/SKILL.md": [
+    "file",
+    420,
+    "b31686d3d58709633875e528186406d94d7c76b525f9f0c2ad83a98e38fcb233"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/SKILL.md": [
+    "file",
+    420,
+    "35688b8201166b3337b4de36273838baab4caacaf01985f603e67f29cdb0402d"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/SKILL.md": [
+    "file",
+    420,
+    "ce35f8243e217d9fbd1c17bbec27c5e8aee52958be2e3c562c0a4e714a5d95f0"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra/doc.md": [
+    "file",
+    420,
+    "65110ea3b8b62b0c09742c368bf1527f0978b06dff7a1371ef7b4c98e244d91a"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "68684dae0621277bb4a1b792667060b7805c06640dfccfeb824bf6709df958c6"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | ",
+   "agent-browser skills get core | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get webmcp-gen | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get modern-web-guidance | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
+    "D\t<root>/home/.local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9",
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "F\t<root>/home/.local/bin/agent-browser",
+    "F\t<root>/home/.local/share/agent-browser-native/current",
+    "F\t<root>/home/.local/state/dl/agent-browser"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:agent-browser",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading agent-browser v0.51.0 (agent-browser-linux-musl-x64) ...",
+   "✓ Installed agent-browser v0.51.0 with verified skills"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/current/bin/agent-browser"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/current": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9"
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": [
+    "dir",
+    448
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin/agent-browser": [
+    "file",
+    493,
+    "9f9dcac51f27bfe49eb34656aad27e61aba665b642d95bb0d20c6f41850d5ba9"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/SKILL.md": [
+    "file",
+    420,
+    "b31686d3d58709633875e528186406d94d7c76b525f9f0c2ad83a98e38fcb233"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/SKILL.md": [
+    "file",
+    420,
+    "35688b8201166b3337b4de36273838baab4caacaf01985f603e67f29cdb0402d"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/SKILL.md": [
+    "file",
+    420,
+    "ce35f8243e217d9fbd1c17bbec27c5e8aee52958be2e3c562c0a4e714a5d95f0"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra/doc.md": [
+    "file",
+    420,
+    "65110ea3b8b62b0c09742c368bf1527f0978b06dff7a1371ef7b4c98e244d91a"
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9": [
+    "dir",
+    448
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/bin/agent-browser": [
+    "file",
+    493,
+    "d0b2800347e9afed014c01da4724c46ff978dab60e11e4c9e7b1272be3f8b167"
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/core": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/core/SKILL.md": [
+    "file",
+    420,
+    "b31686d3d58709633875e528186406d94d7c76b525f9f0c2ad83a98e38fcb233"
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/core/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/core/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/modern-web-guidance": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/modern-web-guidance/SKILL.md": [
+    "file",
+    420,
+    "35688b8201166b3337b4de36273838baab4caacaf01985f603e67f29cdb0402d"
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/modern-web-guidance/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/modern-web-guidance/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/webmcp-gen": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/webmcp-gen/SKILL.md": [
+    "file",
+    420,
+    "ce35f8243e217d9fbd1c17bbec27c5e8aee52958be2e3c562c0a4e714a5d95f0"
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/webmcp-gen/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skill-data/webmcp-gen/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skills": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skills/extra": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9/skills/extra/doc.md": [
+    "file",
+    420,
+    "65110ea3b8b62b0c09742c368bf1527f0978b06dff7a1371ef7b4c98e244d91a"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "10b3db9882fd935f99082333be2cdc7f0b24cf7c8a0a32eb2a596ea9c98156f9"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | ",
+   "agent-browser skills get core | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get webmcp-gen | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get modern-web-guidance | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "F\t<root>/home/.local/bin/agent-browser",
+    "F\t<root>/home/.local/share/agent-browser-native/current",
+    "F\t<root>/home/.local/state/dl/agent-browser"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:agent-browser",
+    "state": "applied"
+   }
+  ],
+  "stderr": [],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
+   "✓ Removed the previous npm install at <root>/home/.local/share/agent-browser",
+   "✓ Installed agent-browser v0.50.0 with verified skills"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/current/bin/agent-browser"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/current": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27"
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": [
+    "dir",
+    448
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin/agent-browser": [
+    "file",
+    493,
+    "9f9dcac51f27bfe49eb34656aad27e61aba665b642d95bb0d20c6f41850d5ba9"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/SKILL.md": [
+    "file",
+    420,
+    "b31686d3d58709633875e528186406d94d7c76b525f9f0c2ad83a98e38fcb233"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/SKILL.md": [
+    "file",
+    420,
+    "35688b8201166b3337b4de36273838baab4caacaf01985f603e67f29cdb0402d"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/SKILL.md": [
+    "file",
+    420,
+    "ce35f8243e217d9fbd1c17bbec27c5e8aee52958be2e3c562c0a4e714a5d95f0"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra/doc.md": [
+    "file",
+    420,
+    "65110ea3b8b62b0c09742c368bf1527f0978b06dff7a1371ef7b4c98e244d91a"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "68684dae0621277bb4a1b792667060b7805c06640dfccfeb824bf6709df958c6"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "agent-browser --version | ",
+   "agent-browser skills get core | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get webmcp-gen | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data",
+   "agent-browser skills get modern-web-guidance | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data"
+  ],
+  "ownership": [
+   [
+    "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "F\t<root>/home/.local/bin/agent-browser",
+    "F\t<root>/home/.local/share/agent-browser-native/current",
+    "F\t<root>/home/.local/state/dl/agent-browser"
+   ],
+   {
+    "entries": {
+     "<root>/home/.local/bin/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/state/dl/agent-browser": {
+      "fingerprint": "current",
+      "kind": "F"
+     }
+    },
+    "schema": 1
+   }
+  ],
+  "report": [
+   {
+    "detail": "installed",
+    "name": "tool:agent-browser",
+    "state": "applied"
+   }
+  ],
+  "stderr": [
+   "! Warning: leaving <root>/home/.local/share/agent-browser; it holds files the npm install did not create"
+  ],
+  "stdout": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
+   "✓ Installed agent-browser v0.50.0 with verified skills"
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/agent-browser": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/current/bin/agent-browser"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/current": [
+    "link",
+    "<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27"
+   ],
+   ".local/share/agent-browser-native/releases": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27": [
+    "dir",
+    448
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/bin/agent-browser": [
+    "file",
+    493,
+    "9f9dcac51f27bfe49eb34656aad27e61aba665b642d95bb0d20c6f41850d5ba9"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/SKILL.md": [
+    "file",
+    420,
+    "b31686d3d58709633875e528186406d94d7c76b525f9f0c2ad83a98e38fcb233"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/core/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/SKILL.md": [
+    "file",
+    420,
+    "35688b8201166b3337b4de36273838baab4caacaf01985f603e67f29cdb0402d"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/modern-web-guidance/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/SKILL.md": [
+    "file",
+    420,
+    "ce35f8243e217d9fbd1c17bbec27c5e8aee52958be2e3c562c0a4e714a5d95f0"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skill-data/webmcp-gen/refs/a.md": [
+    "file",
+    420,
+    "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27/skills/extra/doc.md": [
+    "file",
+    420,
+    "65110ea3b8b62b0c09742c368bf1527f0978b06dff7a1371ef7b4c98e244d91a"
+   ],
+   ".local/share/agent-browser/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser/lib": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser/lib/node_modules": [
+    "dir",
+    493
+   ],
+   ".local/share/agent-browser/stray": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/dl/agent-browser": [
+    "file",
+    420,
+    "68684dae0621277bb4a1b792667060b7805c06640dfccfeb824bf6709df958c6"
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

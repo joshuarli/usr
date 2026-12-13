@@ -1,0 +1,176 @@
+[
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "problem: agent-mail is unregistered or the old Intercom installation remains",
+   "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: enabled harness lifecycle capabilities are verified or documented",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "problem: agent-mail is unregistered or the old Intercom installation remains",
+   "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "warn: claude: unverified resume",
+   "warn: codex: unverified resume",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "problem: agent-mail is unregistered or the old Intercom installation remains",
+   "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "warn: capability inventory could not be read",
+   "capabilities: policy snapshot has no capability inventory",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "problem: agent-mail is unregistered or the old Intercom installation remains",
+   "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "warn: capability inventory could not be read",
+   "capabilities: policy snapshot has no capability inventory",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "problem: agent-mail is unregistered or the old Intercom installation remains",
+   "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "warn: capability inventory could not be read",
+   "capabilities: capability entry must be an object",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "problem: agent-mail is unregistered or the old Intercom installation remains",
+   "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "warn: capability inventory could not be read",
+   "capabilities: capability a does not cover every harness",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": null,
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "problem: agent-mail is unregistered or the old Intercom installation remains",
+   "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared"
+  ]
+ }
+]

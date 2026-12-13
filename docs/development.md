@@ -100,7 +100,11 @@ The XSH suites use the pinned runtime and buildlib modules that `sh sync` runs. 
 
 The recovery, concurrency and handover suites drive real `sh sync` processes on disposable homes. They kill runs at FIFO gates, check that competing runs wait for the writer lease, and check XSH recovery and compatibility with homes restored from the original fixtures. The gates are reached through fake commands or lines injected into scratch copies of the sources.
 
-Under `tools/sync/fixtures/MODULE/`, each `CLASS.TEST.json` file holds ordered observations, such as normalized stdout, stderr, exit status and home listings. `xsh_prepared.Fixture` compares XSH observations with these references. Home listings include file modes, symlink destinations, content and ownership state. They replace the scratch root with `$ROOT` and represent verified manifest fingerprints as `current` or `stale` against the listed tree. The original Python observations remain the reference for compatibility cases. Linux-specific cases without a reference stay skipped.
+Under `tools/sync/fixtures/MODULE/`, each `CLASS.TEST.json` file holds ordered observations, such as normalized stdout, stderr, exit status and home listings. `xsh_prepared.Fixture` compares XSH observations with these references. Home listings include file modes, symlink destinations, content and ownership state. They replace the scratch root with `$ROOT` and represent verified manifest fingerprints as `current` or `stale` against the listed tree. The original Python observations remain the reference for compatibility cases.
+
+When the journey differs between macOS arm64 and Linux x86_64, use a pair of files named `CLASS.TEST.darwin.json` and `CLASS.TEST.linux.json`. To split a shared recording, rename it for the host that produced it and run the updater on the other host. Replay requires both files and rejects a shared file alongside them. The updater replaces only the running platform's branch. Tests that run on only one platform use the ordinary `CLASS.TEST.json` name.
+
+The Linux bundle tests set the set-group-ID bit on the private scratch root before recreating the test home. Zig receipts hash the installed directory modes, including that inherited bit. This keeps the exact receipt checks independent of the caller's `TMPDIR` mode.
 
 For an intended behavior change, update the affected fixture from XSH:
 

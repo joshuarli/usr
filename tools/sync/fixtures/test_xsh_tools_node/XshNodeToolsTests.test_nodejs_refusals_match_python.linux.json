@@ -1,0 +1,1464 @@
+[
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: node-v26.14.0-linux-x64-musl.tar.xz checksum mismatch",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz checksum mismatch"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: node-v26.14.0-linux-x64-musl.tar.xz download failed",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz download failed"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: node-v26.14.0-linux-x64-musl.tar.xz download failed",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz download failed"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: node-v26.14.0-linux-x64-musl.tar.xz could not be extracted",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz could not be extracted"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: Node.js archive is missing node or npm",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: Node.js archive is missing node or npm"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: Node.js archive is missing node or npm",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: Node.js archive is missing node or npm"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: Node.js does not start: libatomic.so.1 missing; install libatomic1",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: Node.js does not start: libatomic.so.1 missing; install libatomic1"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: Node.js does not start",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: Node.js does not start"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: Node.js does not start: last",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: Node.js does not start: last"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "node --version | <root>/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: Node.js archive does not contain a working bundled npm",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: Node.js archive does not contain a working bundled npm"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "node --version | <root>/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: staged Node.js or npm version does not match the requested version",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: staged Node.js or npm version does not match the requested version"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/share/nodejs is a symlink",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/share/nodejs is a symlink"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "link",
+    "<root>/elsewhere"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/share/nodejs already exists outside dl management",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/share/nodejs already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/stray": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/share/nodejs already exists outside dl management",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/share/nodejs already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "file",
+    420,
+    "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "node --version | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "! Warning: replacing stale Node.js current link <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl after a managed release validates",
+   "✗ Skipping nodejs: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "link",
+    "<root>/elsewhere-release"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/share/nodejs/current points outside its install directory",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/share/nodejs/current points outside its install directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "/elsewhere"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/share/nodejs/current points outside its install directory",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/share/nodejs/current points outside its install directory"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "../escape"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/bin/node already exists outside dl management",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/bin/node already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "file",
+    420,
+    "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/bin/npm already exists outside dl management",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/bin/npm already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node --version | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c20de5987709dcb142bb0f0008559d8ee360b2b42d6736920c556ae291246e07"
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "ba505fb6a8d5b953f1bf98fd620cdb2a9ea4c426c40752c57b09d3680e7aca1a"
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "d0d7b383a0d8b8b43b5bade1183cd79637741e5601b94f03b484a711341a6840"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "10f129f2802b4625e0020b58366e776dec4ca02d2322a9e72e5ee798cc3c60e7"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "node --version | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin",
+   "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install"
+  ],
+  "stdout": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
+  ],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c20de5987709dcb142bb0f0008559d8ee360b2b42d6736920c556ae291246e07"
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "ba505fb6a8d5b953f1bf98fd620cdb2a9ea4c426c40752c57b09d3680e7aca1a"
+   ],
+   ".local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "file",
+    420,
+    "3b9c358f36f0a31b6ad3e14f309c7cf198ac9246e8316f9ce543d5b19ac02b80"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.13.0-npm10.0.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [
+   "npm --version | <root>/home/.local/share/nodejs/current/bin",
+   "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
+  ],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: could not stage the existing Node.js installation",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: could not stage the existing Node.js installation"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/node"
+   ],
+   ".local/bin/npm": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npm"
+   ],
+   ".local/bin/npx": [
+    "link",
+    "<root>/home/.local/share/nodejs/current/bin/npx"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm10.0.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm10.0.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm10.0.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm10.0.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "68b317f64060c091bd5f9a9c1626ac6d2f694f9925410ed53625857e138bb8ce"
+   ],
+   ".local/share/nodejs/26.14.0-npm10.0.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/26.14.0-npm10.0.0-linux-x64-musl/secret": [
+    "file",
+    0,
+    null
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm10.0.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ },
+ {
+  "log": [],
+  "ownership": [
+   null,
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install nodejs skipped: <root>/home/.local/bin/node already exists outside dl management",
+    "name": "tool:nodejs",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping nodejs: <root>/home/.local/bin/node already exists outside dl management"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local": [
+    "dir",
+    493
+   ],
+   ".local/bin": [
+    "dir",
+    493
+   ],
+   ".local/bin/node": [
+    "link",
+    "<root>/elsewhere"
+   ],
+   ".local/share": [
+    "dir",
+    493
+   ],
+   ".local/share/buildlib": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin": [
+    "dir",
+    493
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/node": [
+    "file",
+    493,
+    "c3452bbdd9e89b3d8aafc02bce8d40fbbb2d44cd7915e7ce4b0cf40270a4fb5d"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
+    "file",
+    493,
+    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+   ],
+   ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
+    "file",
+    493,
+    "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+   ],
+   ".local/share/nodejs/current": [
+    "link",
+    "<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
+   ],
+   ".local/state": [
+    "dir",
+    493
+   ],
+   ".local/state/dl": [
+    "dir",
+    493
+   ],
+   ".local/state/sync": [
+    "dir",
+    493
+   ]
+  }
+ }
+]

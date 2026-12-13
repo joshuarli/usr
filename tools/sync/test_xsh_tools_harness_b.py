@@ -34,7 +34,6 @@ def digest(data: bytes) -> str:
 
 
 SKIPPED = (".local/share/buildlib/cache",)
-SET_GROUP_ID = "XshAppToolsTests.test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python.json"
 
 
 def mode(entry: str) -> int:
@@ -370,8 +369,7 @@ chmod 755 "$MUSE_INSTALL_DIR/muse"
             merged[key] = {**existing, **value} if isinstance(value, dict) and isinstance(existing, dict) else value
         return json.dumps(merged, indent=2) + "\n"
 
-    @unittest.skipIf(not (xsh_prepared.FIXTURES / "test_xsh_tools_harness_b" / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's fx install")
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux set-group-ID inheritance")
     def test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python(self):
         """Alpine's adduser creates homes 2755, and Python's mkdir(mode=0o700) keeps the bit Linux gives ~/.fx."""
         self.use("linux")

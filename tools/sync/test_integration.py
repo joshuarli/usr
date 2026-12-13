@@ -150,12 +150,26 @@ class FixtureTreeTests(unittest.TestCase):
         self.assertEqual(json.loads(staged.read_text()), ["seed", "$ROOT/current"])
         self.assertEqual(json.loads((reference / name).read_text()), ["seed", "previous result"])
         with mock.patch.object(xsh_prepared, "FIXTURES", references), mock.patch.dict(
-            os.environ, {"SYNC_FIXTURE_OVERLAY": str(overlay)}
+            os.environ, {"SYNC_FIXTURE_OVERLAY": str(overlay), xsh_prepared.UPDATE: ""}
         ):
             replay = xsh_prepared.Fixture(case, self.root)
             self.assertEqual(xsh_prepared.given(replay), "seed")
             replay.check(f"{self.root}/current")
             self.assertTrue(case.doCleanups())
+
+    def test_platform_replay_requires_both_recordings(self):
+        name = f"{type(self).__name__}.{self._testMethodName}"
+        for platform in ("darwin", "linux"):
+            (self.root / f"{name}.{platform}.json").write_text(json.dumps([platform]))
+        with mock.patch.dict(os.environ, {xsh_prepared.UPDATE: ""}):
+            fixture = xsh_prepared.Fixture(self, self.root, self.root)
+            fixture.check(sys.platform)
+            for platform in ("darwin", "linux"):
+                branch = self.root / f"{name}.{platform}.json"
+                branch.unlink()
+                with self.assertRaisesRegex(AssertionError, f"fixtures/update test_integration {name} on {platform}"):
+                    xsh_prepared.Fixture(self, self.root, self.root)
+                branch.write_text(json.dumps([platform]))
 
     def test_fixture_update_refuses_an_absolute_path_outside_the_test_root(self):
         case = type(self)(self._testMethodName)
@@ -689,9 +703,8 @@ class XshHomeIntegrationTests(XshHomeFixture):
         tasks = self.observe("plan", "--json", with_home=False)
         self.assertIn("tool:zig", [task["name"] for task in tasks])
 
+    @unittest.skipUnless(sys.platform == "linux", "host:alpine runs only on Linux")
     def test_alpine_host_setup_from_the_host_root(self):
-        if sys.platform != "linux" or self.fixture.recorded is None:
-            self.skipTest("requires a Linux recording of host:alpine")
         (self.root / "bin/uname").unlink()
 
         def alpine(tasks: list[dict[str, str]]) -> tuple[str, str] | None:

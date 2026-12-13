@@ -1,0 +1,95 @@
+[
+ {
+  "passed": true,
+  "quiet_stderr": [],
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "ok: doctor passed"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "Alpine DNS:",
+   "problem: Unbound configuration or validator is missing"
+  ]
+ },
+ {
+  "passed": true,
+  "quiet_stderr": [],
+  "stderr": [],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "Alpine DNS:",
+   "ok: Unbound configuration parses",
+   "ok: doctor passed"
+  ]
+ },
+ {
+  "passed": false,
+  "quiet_stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stderr": [
+   "doctor: 1 issue(s)"
+  ],
+  "stdout": [
+   "links:",
+   "ok: all declared layer links match",
+   "owned paths:",
+   "ok: no ownership record (fresh installation)",
+   "default tools:",
+   "ok: default tool launchers exist",
+   "agent configuration:",
+   "ok: Claude bridge is disabled and unregistered",
+   "ok: Pi bridge is disabled and unregistered",
+   "ok: OpenCode bridge is not registered",
+   "ok: canonical agent instructions are available or not declared",
+   "ok: shared agent skills are available or not declared",
+   "Alpine DNS:",
+   "problem: Unbound configuration fails validation",
+   "$ROOT/host-root/etc/unbound/unbound.conf: checked"
+  ]
+ }
+]

@@ -51,7 +51,6 @@ CODEX_VERSION = "0.169.0"
 OPENCODE_VERSION = "2.3.0"
 CLAUDE_DIGEST = constant("CLAUDE_INSTALL_SHA256")
 SKIPPED = (".local/share/buildlib/cache",)
-SET_GROUP_ID = "XshHarnessATests.test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python.json"
 
 
 def mode(entry: str) -> int:
@@ -708,8 +707,7 @@ class XshHarnessATests(test_integration.XshHomeFixture):
         self.assertEqual(content(home[".local/state/dl/devin"]), f"devin-1.2.3-{target}\n")
         self.assertEqual(steps[3]["home"][f"{versions}/current"], f"link {self.root}/home/{versions}/1.2.3")
 
-    @unittest.skipIf(not (xsh_prepared.FIXTURES / "test_xsh_tools_harness_a" / SET_GROUP_ID).is_file(),
-                     "no Linux recording of Python's installers")
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux set-group-ID inheritance")
     def test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python(self):
         """On an adduser home (2755) the release directories keep the inherited bit, so modes and fingerprints match and the executor takes over."""
         self.use("linux")
@@ -731,7 +729,8 @@ class XshHarnessATests(test_integration.XshHomeFixture):
         self.devin(version="1.2.4")
         upgraded = self.trace_more(["codex", "devin"], 0)
         self.fixture.check(upgraded)
-        self.assertEqual(upgraded["stdout"], ["· codex is installed", "↓ Downloading devin 1.2.4 ...", f"✓ Installed {self.root}/home/.local/bin/devin"])
+        self.assertEqual(upgraded["stdout"], [f"· codex is current ({CODEX_VERSION})", "↓ Downloading devin 1.2.4 ...",
+                                              f"✓ Installed {self.root}/home/.local/bin/devin"])
         self.devin(version="1.2.3")
         downgraded = self.trace_more(["devin"], 0)
         self.fixture.check(downgraded)

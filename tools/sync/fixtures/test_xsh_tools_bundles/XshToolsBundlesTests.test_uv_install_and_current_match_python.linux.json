@@ -1,0 +1,162 @@
+[
+ [
+  {
+   "owned": [
+    [
+     "F\t$ROOT/home/.local/bin/uv",
+     "F\t$ROOT/home/.local/bin/uvx",
+     "F\t$ROOT/home/.local/state/dl/uv",
+     "F\t$ROOT/home/.local/state/dl/uvx"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "installed",
+     "name": "tool:uv",
+     "state": "applied"
+    }
+   ],
+   "stderr": [],
+   "stdout": [
+    "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
+    "✓ Installed $ROOT/home/.local/bin/uv",
+    "✓ Installed $ROOT/home/.local/bin/uvx"
+   ],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
+    ".local/bin/uvx": "file 711 text:#!/bin/sh\necho uvx 0.9.0\n",
+    ".local/state/dl": "dir 755",
+    ".local/state/dl/uv": "file 644 text:\"abc123\"\n",
+    ".local/state/dl/uvx": "file 644 text:\"abc123\"\n"
+   }
+  },
+  {
+   "owned": [
+    [
+     "F\t$ROOT/home/.local/bin/uv",
+     "F\t$ROOT/home/.local/bin/uvx",
+     "F\t$ROOT/home/.local/state/dl/uv",
+     "F\t$ROOT/home/.local/state/dl/uvx"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "installed",
+     "name": "tool:uv",
+     "state": "applied"
+    }
+   ],
+   "stderr": [],
+   "stdout": [
+    "· uv is current (0.9.0)"
+   ],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
+    ".local/bin/uvx": "file 711 text:#!/bin/sh\necho uvx 0.9.0\n",
+    ".local/state/dl": "dir 755",
+    ".local/state/dl/uv": "file 644 text:\"abc123\"\n",
+    ".local/state/dl/uvx": "file 644 text:\"abc123\"\n"
+   }
+  },
+  {
+   "owned": [
+    [
+     "F\t$ROOT/home/.local/bin/uv",
+     "F\t$ROOT/home/.local/bin/uvx",
+     "F\t$ROOT/home/.local/state/dl/uv",
+     "F\t$ROOT/home/.local/state/dl/uvx"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "installed",
+     "name": "tool:uv",
+     "state": "applied"
+    }
+   ],
+   "stderr": [],
+   "stdout": [
+    "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
+    "✓ Installed $ROOT/home/.local/bin/uv",
+    "✓ Installed $ROOT/home/.local/bin/uvx"
+   ],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
+    ".local/bin/uvx": "file 711 text:#!/bin/sh\necho uvx 0.9.0\n",
+    ".local/state/dl": "dir 755",
+    ".local/state/dl/uv": "file 644 text:\"abc123\"\n",
+    ".local/state/dl/uvx": "file 644 text:\"abc123\"\n"
+   }
+  },
+  {
+   "owned": [
+    [
+     "F\t$ROOT/home/.local/bin/uv",
+     "F\t$ROOT/home/.local/bin/uvx",
+     "F\t$ROOT/home/.local/state/dl/uv",
+     "F\t$ROOT/home/.local/state/dl/uvx"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "installed",
+     "name": "tool:uv",
+     "state": "applied"
+    }
+   ],
+   "stderr": [],
+   "stdout": [
+    "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
+    "✓ Installed $ROOT/home/.local/bin/uv",
+    "✓ Installed $ROOT/home/.local/bin/uvx"
+   ],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
+    ".local/bin/uvx": "file 711 text:#!/bin/sh\necho uvx 0.9.0\n",
+    ".local/state/dl": "dir 755",
+    ".local/state/dl/uv": "file 644 text:\"abc123\"\n",
+    ".local/state/dl/uvx": "file 644 text:\"abc123\"\n"
+   }
+  },
+  {
+   "owned": [
+    [
+     "F\t$ROOT/home/.local/bin/uv",
+     "F\t$ROOT/home/.local/bin/uvx",
+     "F\t$ROOT/home/.local/state/dl/uv",
+     "F\t$ROOT/home/.local/state/dl/uvx"
+    ],
+    "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/uvx\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ],
+   "report": [
+    {
+     "detail": "installed",
+     "name": "tool:uv",
+     "state": "applied"
+    }
+   ],
+   "stderr": [],
+   "stdout": [
+    "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
+    "✓ Installed $ROOT/home/.local/bin/uv",
+    "✓ Installed $ROOT/home/.local/bin/uvx"
+   ],
+   "tree": {
+    ".local/bin": "dir 755",
+    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
+    ".local/bin/uvx": "file 711 text:#!/bin/sh\necho uvx 0.9.0\n",
+    ".local/state/dl": "dir 755",
+    ".local/state/dl/uv": "file 644 text:\"abc123\"\n",
+    ".local/state/dl/uvx": "file 644 text:\"abc123\"\n"
+   }
+  }
+ ]
+]
