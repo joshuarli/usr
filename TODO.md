@@ -154,15 +154,6 @@ Next: 197
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-117 · P3 · make test and CI omit 29 registered checks, one red at HEAD
-
-- **Area:** Tests · tier shape
-- **Where:** tools/sync/checks.py:236 (SUITE); Makefile:35; .github/workflows/ci.yml; AGENTS.md:58
-- **Problem:** 29 registered behavior checks outside SUITE run only through sh sync check --changed, which CI never uses: alpine-provision, instructions, sync-auth, sync-launcher, sync-hosts, mail-mcp, macos-tool, macos-lean, power-policy, skills-tool, cpu-guard, dsh, owned-help, setup-linux and others; dsh fails at HEAD. AGENTS.md flags only todo as outside make test, so the Verification section reads as complete. Running the omitted checks took about 120 s on a busy host.
-- **Recommendation:** Run the changed-file selection against the merge base for pull requests, and mark each tier in AGENTS.md Verification as suite or changed-only. Acceptance: a change touching dotfiles/base/.local/bin/dsh runs the dsh check before merge.
-- **Fix with:** test-pyramid
-- **Effort:** S
-
 ### USR-120 · P3 · Installed runtime generations accumulate with no retention
 
 - **Area:** Sync · operability

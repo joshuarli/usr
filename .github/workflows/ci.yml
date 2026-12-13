@@ -18,12 +18,13 @@ jobs:
   ubuntu:
     name: Ubuntu
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Provide musl from Ubuntu universe
@@ -77,6 +78,18 @@ jobs:
           XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
           TMPDIR: ${{ github.workspace }}/.work/tmp
         run: make lint
+
+      - name: Run checks for the files this pull request changes
+        if: github.event_name == 'pull_request'
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+          HOME: ${{ github.workspace }}/.work/ci-home
+          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
+          TMPDIR: ${{ github.workspace }}/.work/tmp
+        run: sh sync check --changed --base HEAD^1
 
   macos:
     name: macOS
