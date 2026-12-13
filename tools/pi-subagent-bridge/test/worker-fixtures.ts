@@ -3,6 +3,7 @@ import { piAdapter } from "./harness-fixtures.ts"
 import { execFileSync, spawn, type ChildProcess } from "node:child_process"
 import { once } from "node:events"
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { OpenCodePort } from "../src/bridge.ts"
@@ -49,6 +50,12 @@ export class Scratch {
     return child.pid!
   }
 
+  spawn(command: string, args: string[]): ChildProcess {
+    const child = spawn(command, args, { cwd: this.path, stdio: "ignore" })
+    this.children.push(child)
+    return child
+  }
+
   async gone(): Promise<number> {
     const child = spawn("sh", ["-c", "exit 0"], { stdio: "ignore" })
     await once(child, "exit")
@@ -61,9 +68,13 @@ export class Scratch {
     await once(child, "exit")
   }
 
-  close(): void {
-    for (const child of this.children) child.kill()
-    rmSync(this.path, { recursive: true, force: true })
+  async close(): Promise<void> {
+    await Promise.all(this.children.map(async child => {
+      if (child.exitCode !== null || child.signalCode !== null) return
+      child.kill("SIGKILL")
+      await once(child, "exit")
+    }))
+    await rm(this.path, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })
   }
 }
 
