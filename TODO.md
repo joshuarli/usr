@@ -370,15 +370,6 @@ Next: 191
 - **Fix with:** dead-code-archaeology
 - **Effort:** M
 
-### USR-124 · P4 · Doctor mislabels the bridge and its Codex check only greps the config
-
-- **Area:** Dotfiles · doctor and Codex config
-- **Where:** tools/sync/sync_doctor.xsh; dotfiles/base/.codex/config.toml
-- **Problem:** doctor reports Claude/Codex/Pi DeepSeek bridge is configured for pi-subagent-bridge, which is not DeepSeek-specific; the Codex check greps for the section header in the repo's own linked file, so it passes when the bridge launcher is missing. The shared base layer enables node_repl with a hard-coded /Applications/ChatGPT.app path, unproven to fail on Linux.
-- **Recommendation:** Correct the labels, have the Codex check verify that pi-subagent-bridge resolves, and move node_repl to the darwin layer. Acceptance: doctor fails when the bridge launcher is absent.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-125 · P4 · check-parallel is a second full runner with different coverage
 
 - **Area:** Tests · tier shape

@@ -46,7 +46,7 @@
   "passed": false,
   "quiet_stderr": null,
   "stderr": [
-   "doctor: 5 issue(s)"
+   "doctor: 6 issue(s)"
   ],
   "stdout": [
    "links:",
@@ -73,7 +73,7 @@
    "missing: gh (~/.local/bin/gh)",
    "problem: 17 default tool launchers are missing",
    "agent configuration:",
-   "ok: Codex bridge is configured",
+   "problem: Codex MCP bridge launcher pi-subagent-bridge is missing or not executable (~/.local/bin/pi-subagent-bridge)",
    "problem: Codex agent-mail MCP server is missing from config.toml",
    "problem: agent-mail is unregistered or the old Intercom installation remains",
    "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
@@ -132,7 +132,7 @@
   "passed": false,
   "quiet_stderr": null,
   "stderr": [
-   "doctor: 4 issue(s)"
+   "doctor: 5 issue(s)"
   ],
   "stdout": [
    "links:",
@@ -159,7 +159,7 @@
    "missing: gh (~/.local/bin/gh)",
    "problem: 17 default tool launchers are missing",
    "agent configuration:",
-   "ok: Codex bridge is configured",
+   "problem: Codex MCP bridge launcher pi-subagent-bridge is missing or not executable (~/.local/bin/pi-subagent-bridge)",
    "ok: Codex agent-mail MCP server is configured",
    "problem: agent-mail is unregistered or the old Intercom installation remains",
    "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
@@ -175,7 +175,7 @@
   "passed": false,
   "quiet_stderr": null,
   "stderr": [
-   "doctor: 4 issue(s)"
+   "doctor: 5 issue(s)"
   ],
   "stdout": [
    "links:",
@@ -202,7 +202,7 @@
    "missing: gh (~/.local/bin/gh)",
    "problem: 17 default tool launchers are missing",
    "agent configuration:",
-   "ok: Codex bridge is configured",
+   "problem: Codex MCP bridge launcher pi-subagent-bridge is missing or not executable (~/.local/bin/pi-subagent-bridge)",
    "ok: Codex agent-mail MCP server is configured",
    "problem: agent-mail is unregistered or the old Intercom installation remains",
    "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
