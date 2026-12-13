@@ -145,15 +145,6 @@ Next: 197
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-120 · P3 · Installed runtime generations accumulate with no retention
-
-- **Area:** Sync · operability
-- **Where:** tools/sync/pi_release.py; tools/sync/installer.py:2234, 2253, 2472, 1736; docs/pi.md:14
-- **Problem:** Only gluon, bctl and ffmpeg prune old releases; Pi never prunes pi-runtime/releases and Node removes only the release it replaces. On this Mac on 2026-11-20: 7 Pi generations in 4 days (906 MiB), Pi release cache 145 MiB, legacy ~/.local/share/pi 153 MiB, 3 Node releases 1.6 GiB, 7 python-build trees 329 MiB, 5 git trees 29 MiB, about 3 GiB. The cleanup skill excludes host caches and uninstall is all-or-nothing, so nothing supported reclaims them.
-- **Recommendation:** Apply one retention rule, such as current plus one previous plus anything pinned, in every versioned installer, and document it beside rollback in docs/pi.md. Acceptance: after two upgrades each tool's releases directory holds at most two trees, with a test per installer.
-- **Fix with:** single-source-of-truth
-- **Effort:** M
-
 ### USR-134 · P3 · gpu-gate-ready counts an idle desktop's compositor as GPU contention
 
 - **Area:** Dotfiles · gpu-gate-ready
@@ -432,4 +423,13 @@ Next: 197
 - **Recommendation:** Return changed only when the mold install or its launcher changed. Acceptance: a repeat apply in a scratch home reports tool:mold current.
 - **Fix with:** root-cause
 - **Effort:** S
+### USR-120 · P3 · Installed runtime generations accumulate with no retention
+
+- **Area:** Sync · operability
+- **Where:** tools/sync XSH installers for zig, node-build, codex, agent-desktop, player and ghostty; tools/sync/sync_locked.xsh (retain); docs/sync.md
+- **Problem:** Only some versioned installers prune old releases. sync_locked.retain now keeps the selected tree plus one previous for the locked buildlib payloads (python3, git), Pi, ssh, oxish, pnpm and agent-browser, and Node keeps only the selected release; bctl and ffmpeg already pruned. zig, node-build, codex, agent-desktop, player and ghostty still accumulate every installed release, and trees from older syncs are reclaimed only on that tool's next install.
+- **Recommendation:** Apply sync_locked.retain in each remaining versioned installer. Acceptance: after two upgrades each remaining tool's releases directory holds at most two trees, with a test per installer.
+- **Fix with:** single-source-of-truth
+- **Effort:** S
+
 

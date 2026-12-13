@@ -405,6 +405,28 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
         self.assertEqual(steps[2]["home"][f".local/share/{product}/current"], ("link", f"{home}/releases/{newer}-{self.triple}"))
         self.assertEqual(steps[2]["home"][record], ("record", '"two"\n'))
 
+    def test_old_build_releases_are_pruned_to_the_current_and_one_previous(self):
+        for platform in ("darwin", "linux"):
+            for product in ("ssh", "oxish"):
+                with self.subTest(platform=platform, product=product):
+                    self.use(platform)
+                    tags = [R1, R2, R3]
+
+                    def install(index: int):
+                        def prepare():
+                            self.build(product, tag=tags[index], version=f"1.{index}.0", etag=f'"{index}"',
+                                       tags=[(tags[at], f"2026-01-0{at + 1}T00:00:00Z") for at in range(index, -1, -1)])
+                        return prepare
+
+                    status = 1 if product == "oxish" else 0
+                    steps = self.trace("xsh", [product], [(install(0), status), (install(1), status), (install(2), status)])
+                    releases = re.compile(rf"\.local/share/{product}/releases/[^/]+")
+                    for step, expected in zip(steps, ([R1], [R1, R2], [R2, R3])):
+                        found = sorted(name.rsplit("/", 1)[1] for name in step["home"] if releases.fullmatch(name))
+                        self.assertEqual(found, sorted(f"{tag}-{self.triple}" for tag in expected))
+                    self.assertEqual(steps[2]["home"][f".local/share/{product}/current"],
+                                     ("link", f"{self.root}/home/.local/share/{product}/releases/{R3}-{self.triple}"))
+
     def test_a_pinned_build_release_that_differs_from_its_pin_is_refused(self):
         self.use("linux")
         held = f"release-{SHA}"

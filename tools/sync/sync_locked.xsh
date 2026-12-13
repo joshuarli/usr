@@ -251,6 +251,39 @@ export proc missing_dirs(location: Path) -> List[sync_ownership.Owned] {
   claims
 }
 
+pure padded(value: Int) -> Str {
+  var text = f"{value}"
+  while text.count_chars() < 20 { text = "0" + text }
+  text
+}
+
+## Remove the installed generations under `directory` that are neither named in `keep` nor among the `previous` most recently modified
+## of the rest; only directories whose names match `shape` count, so staging directories and foreign files stay. Returns what it removed.
+export proc retain(directory: Path, shape: Str, keep: List[Str], previous: Int) -> Result[List[Path], Error] {
+  return Ok([]) when (directory.is_symlink() ?? false) or !followed_dir(directory)
+  let pattern = regex.compile(shape)?
+  var ranked: List[Str] = []
+  let entries = fs.children(directory)? |> collect()
+  for entry in entries {
+    if pattern.matches(entry.name) and entry.name not in keep {
+      let stat = fs.stat(entry.path, follow_symlinks: false)?
+      if stat.kind == "dir" { ranked = ranked.push(f"{padded(stat.mtime_ns)}\t{entry.name}") }
+    }
+  }
+  ranked = ranked |> sort
+  var removed: List[Path] = []
+  var index = 0
+  while index + previous < ranked.len() {
+    let location = fp"{directory}/{ranked[index].split("\t")[1]}"
+    match location.remove() {
+      Ok(_) => { removed = removed.push(location) }
+      Err(_) => {}
+    }
+    index += 1
+  }
+  Ok(removed)
+}
+
 ## An install that changed nothing.
 export const UNCHANGED = Effect(claims: [], removed: [], changed: false)
 
@@ -396,6 +429,14 @@ proc retire_flat_git(site: Site, home: Path) -> Result[Unit, Error] {
 export proc install(site: Site, tool: Str, fetch: tool_install.Fetch) -> Result[Effect, Error] {
   let found = activation(site, tool)?
   let selected = if let value = found { value } else { return Err(skip(site, tool, "not a locked tool")) }
+  let effect = install_selected(site, tool, selected, fetch)?
+  let digest = pinned_digest(site, selected.lock_tool) ?? ""
+  return Ok(effect) when effect.claims.len() == 0 or digest == ""
+  let discarded = retain(fp"{site.cache}/{selected.lock_tool}", "^[0-9a-f]{64}$", [digest], 1) ?? []
+  Ok(Effect(claims: effect.claims, removed: effect.removed + discarded, changed: effect.changed or discarded.len() > 0))
+}
+
+proc install_selected(site: Site, tool: Str, selected: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
   match tool {
     "mold" => install_mold(site, selected, fetch)
     "python3" => install_python3(site, selected, fetch)
