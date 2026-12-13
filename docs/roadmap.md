@@ -4,6 +4,8 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Python to XSH port (2026-12-13):** owner direction: port every remaining `.py` in usr to XSH and halve `make test` wall time. 137 tracked Python files (64,391 lines) remain on `tools/python-allowlist/allowlist.txt`. Slices and order are in the [campaign](#campaign-python-to-xsh-port). Running: PY-1, PY-2, PY-3, the `make test` speed slice (PY-T) and USR-173.
+
 - **Git-native work tracking (2026-12-11):** [the shared design](https://github.com/laputa-systems/stuff/blob/main/docs/work-tracking.md) starts with a read-only XSH fixture pilot for deterministic ready and show packets. Reuse todo parsing and dependency semantics during migration; fail closed on missing prerequisites and stale evidence. Keep current todo and roadmap writers until a compatible shadow run proves the replacement. Do not put operational leases in Git.
 
 - **Wheel-free XSH bootstrap (2026-12-11):** the [review branch](https://github.com/joshuarli/usr/tree/feat/standalone-xsh-library) at `1327936b` ran a cold HTTPS `sync plan` on clean Alpine x86-64 and reused it offline with byte-identical output. All 23 records matched explicit Python rollback, and a corrupt same-size module archive was refused before publication. The standalone Buildlib archive still needs an immutable published URL and an exact lock; Linux arm64 and the required native desktop and real-service gates are open. The default changed to XSH on 2026-12-12 and the rollback selector is gone; the Python executor has since been retired. After archive adoption, retire the wheel acquisition branches and wheel-specific lock generator first; the shared bootstrap has separate caller and rollout gates.
@@ -42,6 +44,34 @@ Each campaign follows the charter in `campaign-preflight`'s final shape. A campa
 
 TFP-0/1 are serial foundation slices. TFP-2/3/4 can proceed in parallel only in disjoint component modules after the parent freezes the adapter/fixture interface; TFP-5 can run alongside them (after TFP-0). No lane edits shared dispatch, generated settings, sync registration, roadmap or another lane's files; the parent serializes those edits and integrates tests, then runs the parent steering checkpoint after every accepted slice. TFP-6..8 are serial. `replay.py check --reference` and `bench --reference` exist (see [its README](../tools/hook-fastpath/README.md)); the `--slice`, `--all`, `--harness`, `--native` and `--compare --gate` modes are later deliverables.
 
+
+## Campaign: Python to XSH port
+
+### Goal and acceptance
+
+Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-allowlist/allowlist.txt` is empty, `git ls-files '*.py'` prints nothing, and `make test` passes on macOS arm64 and the CI Linux job at no more than half of its 2026-12-13 wall time. Each slice ports one area to XSH, or deletes it when no caller needs it. It keeps or strengthens every check the Python covered, removes the Python files and their allowlist lines in the same change, and lands green.
+
+### Rules
+
+- Inventory callers first (`rg` over the repo, sync registration, harness configs, CI). Code with no caller is deleted, not ported.
+- Tests port to XSH tests that `sh sync check` runs; a Python differential test whose reference was the retired Python executor keeps its recorded fixtures as the oracle.
+- Hook-path code (PY-6) keeps the Tool Call Fast Path contract: same decisions and side effects, and no latency regression on `replay.py check --all` and `bench --compare`.
+- Disjoint slices run in parallel. PY-8 waits for PY-T, which reworks the check driver.
+
+### Slices
+
+| Slice | Scope | Size |
+| --- | --- | --- |
+| PY-T | `make test` wall time halved without dropping coverage (driver concurrency, shared setup) | M |
+| PY-1 | `dotfiles/*-test.py` and `dotfiles/skill-evals/fixtures.py` to XSH tests | L |
+| PY-2 | Standalone tools: `src/wol.py`, `wifi/bin/wifi.py`, `dotfiles/base/.local/bin/*.py`, `dotfiles/darwin/.local/bin/*.py`, `tools/close-stale-prs`, `tools/usage`, `share/fonts` | M |
+| PY-3 | `host/macos`, `host/alpine` | M |
+| PY-4 | Developer tools: `tools/mdtool`, `tools/decide`, `tools/experiment`, `tools/bench`, `tools/skills`, `tools/session` | L |
+| PY-5 | `tools/ci-campaign` | L |
+| PY-6 | Hook path: `dotfiles/base/.config/devin/hooks/pi-bridge-guard.py`, `tools/standards`, `tools/mail`, `tools/hook-fastpath`, `tools/usr-hook` Python | L |
+| PY-7 | `tools/code-mode`, `tools/pi` | M |
+| PY-8 | `tools/sync` Python tests, after PY-T | L |
+| PY-9 | Closeout: empty allowlist, drop Python-only bootstrap and CI setup, final `make test` timing on both platforms | S |
 
 ## Campaign: Tool Call Fast Path
 
