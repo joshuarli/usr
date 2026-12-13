@@ -1,5 +1,4 @@
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
-dotfiles/base/.local/bin/close-stale-prs.py
 dotfiles/darwin/.local/bin/export-cookies.py
 dotfiles/darwin/.local/bin/test_export_cookies.py
 host/alpine/provision.py
@@ -17,8 +16,6 @@ tools/bench/test_bench.py
 tools/ci-campaign/ci_campaign.py
 tools/ci-campaign/ghapi.py
 tools/ci-campaign/tests/test_ci_campaign.py
-tools/close-stale-prs/src/close_stale_prs.py
-tools/close-stale-prs/tests/test_close_stale_prs.py
 tools/code-mode/admission.py
 tools/code-mode/ci_pi_install.py
 tools/code-mode/journey.py

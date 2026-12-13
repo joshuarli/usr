@@ -93,7 +93,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
 | `agent-run` lane launcher (`tools/agent-run`) | `TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh` |
 | `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/usage/tests/test_usage.py` |
-| `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/close-stale-prs/tests/test_close_stale_prs.py` |
+| `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh close-stale-prs` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/bench/test_bench.py`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |
 | `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" python3 -I tools/ci-campaign/tests/test_ci_campaign.py` |
