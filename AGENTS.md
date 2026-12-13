@@ -67,20 +67,22 @@ Private GitHub repos can run Actions on GitHub Free within the account’s inclu
 Test tiers are local unit and CLI fixture tests, subprocess integration tests, and a separate Alpine VM journey.
 
 Run with `TMPDIR="$PWD/.work/tmp"`; interpreter and Node requirements are in [development checks](docs/development.md).
+
+Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools/sync/checks.py`), which CI runs on every pull request. *Changed-only* checks run only through `sh sync check --changed`: CI runs it on pull requests against the merge base, and `.githooks/pre-push` runs it before a push. *Direct* checks run in neither; run them yourself.
 - `make test` and `make lint`: the Pi offline SDK check isolates coordinator role markers from the invoking worker.
-- `sync` CLI, links and ownership formats: `tools/sync/test_links.py`, `test_integration.py`, `test_xsh_ownership.py`, `test_xsh_uninstall.py`.
-- Tool-call hook conformance and baseline: `tools/hook-fastpath/test_replay.py`; `python3 -I tools/hook-fastpath/replay.py check --reference` (offline) and `bench --reference` (timed, separate from tests).
-- `sync` installers and archives: `tools/sync/test_xsh_tools_*.py`; agent-mail MCP registration and Intercom retirement: `tools/sync/test_xsh_bridges.py`.
-- GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline and `gh actions-lock --verify` with GitHub authentication.
-- `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh`; `decide` CLI and JSON: `tools/decide/tests/test_decide.py`.
-- Many registered checks, including `tools/todo/tests/parity.sh`, run through `sh sync check --changed` rather than `make test`.
-- Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/`; full suite requires its documented development install.
-- Session inspector readers and handoff: `tools/session/tests/test_session.py`.
-- Pi release and runtime formats: `tools/pi/test_release_install.py`, `test_offline.py`, `test_runtime_profiles.py`.
-- Policy generation and projections: `tools/policy/generate.test.ts`; skills metadata: `tools/skills/skills.test.ts`.
-- Alpine provisioner CLI and configuration: `host/alpine/tests/test_provision.py`, `test_tuning.py`; VM journey is separate.
-- macOS setup sequence: `host/macos/sync-test.py`; macOS utilities: `host/macos/macos-test.py`, `lean-test.py`.
-- `src/wol.py` CLI: `src/test_wol.py`; font utilities, `src/su-exec.c`: none.
+- `sync` CLI, links and ownership formats (suite): `tools/sync/test_links.py`, `test_integration.py`, `test_xsh_ownership.py`, `test_xsh_uninstall.py`.
+- Tool-call hook conformance and baseline: `tools/hook-fastpath/test_replay.py` (changed-only); `python3 -I tools/hook-fastpath/replay.py check --reference` (offline) and `bench --reference` (timed, separate from tests).
+- `sync` installers and archives: `tools/sync/test_xsh_tools_*.py` (suite, except `test_xsh_tools_archive.py`: direct); agent-mail MCP registration and Intercom retirement: `tools/sync/test_xsh_bridges.py` (direct).
+- GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline (suite) and `gh actions-lock --verify` with GitHub authentication (CI).
+- `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh` (suite); `decide` CLI and JSON: `tools/decide/tests/test_decide.py` (suite).
+- Changed-only: about 90 registered checks, including `tools/todo/tests/parity.sh`, `dotfiles/dsh-launcher-test.sh`, the `dotfiles/*-test.py` and `*-test.sh` launcher tests, and the skills, standards and power-policy checks. `sh sync check --plan` lists the ones a change selects.
+- Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/` (changed-only); full suite requires its documented development install.
+- Session inspector readers and handoff: `tools/session/tests/test_session.py` (suite).
+- Pi release and runtime formats: `tools/pi/test_release_install.py`, `test_offline.py`, `test_runtime_profiles.py` (suite).
+- Policy generation and projections: `tools/policy/generate.test.ts` (suite); skills metadata: `tools/skills/skills.test.ts` (changed-only).
+- Alpine provisioner CLI and configuration: `host/alpine/tests/test_provision.py`, `test_tuning.py` (changed-only); VM journey is separate.
+- macOS setup sequence: `host/macos/sync-test.py` (suite); macOS utilities: `host/macos/macos-test.py`, `lean-test.py` (changed-only).
+- `src/wol.py` CLI: `src/test_wol.py` (suite); font utilities, `src/su-exec.c`: none.
 - Network endpoints and live provider behavior: none; fixture checks do not establish live service behavior.
 - Performance workloads: `make bench` times validated `sync links`, `sync plan`, `mdtool` and `todo` journeys on scratch fixtures under `.work/bench` (see [benchmarks](docs/development.md#benchmarks)); `cd tools/pi-subagent-bridge && npm run bench:runtime` compares local adapter/bridge samples.
 - Further component commands, platform prerequisites and fixture limits: `docs/development.md`.
