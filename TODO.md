@@ -163,15 +163,6 @@ Next: 191
 - **Fix with:** lifecycle-concurrency
 - **Effort:** M
 
-### USR-110 · P3 · No test drives real Codex failure events through fallback classification
-
-- **Area:** pi-subagent-bridge · tests
-- **Where:** tools/pi-subagent-bridge/src/codex.ts:68; test/hybrid.test.ts (Codex fallback tests)
-- **Problem:** Every Codex fallback test injects status() directly; rg turn.failed test src matches only src/codex.ts:68. The mapping from a Codex event stream to failed plus error is unchecked, and a refusal that arrives only as an error event without turn.failed is classified interrupted (codex.ts:69), which never falls back, so provider-refusal fallbacks such as the cybersecurity refusal may not fire on real output. Unproven: what real Codex emits for that refusal. On 2026-11-20 a docs-only worker run (session usrw_ff4bc30e) exited after eight command_execution events with no turn.completed, turn.failed or error event and an empty stderr apart from Reading additional input from stdin; the bridge reported interrupted with no fallback, so the parent had to relaunch by hand.
-- **Recommendation:** Add a fake Codex in test/codex.test.ts that emits thread.started, error and turn.failed with refusal text, asserting failed and fallback to command-code, plus a captured real refusal stream when available.
-- **Fix with:** test-audit
-- **Effort:** S
-
 ### USR-111 · P3 · Pre-existing owner end-to-end bridge test fails on this host at HEAD
 
 - **Area:** pi-subagent-bridge · owner protocol
