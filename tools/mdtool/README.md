@@ -19,6 +19,7 @@ mdtool [COMMAND] [options] [PATH...]
 | `dups` | Finds near-identical documentation blocks. |
 | `router` | Checks the mechanical parts of the AGENTS.md, README, and `docs/` format. |
 | `commands`, `selftest` | Print check names, or run the embedded tests. |
+| `version` | Prints `mdtool VERSION (source tree)`; `--version` does the same. On a terminal both add the maintainer footer once. |
 
 | Option | Meaning |
 | --- | --- |

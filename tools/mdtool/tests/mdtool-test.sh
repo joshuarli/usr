@@ -56,13 +56,51 @@ for line in examples.splitlines():
                 assert word.split("=", 1)[0] in reference, word
 PYTEST
 
-for command in links anchors refs consumers pointers dups router check commands selftest; do
+for command in links anchors refs consumers pointers dups router check commands selftest version; do
     command_help=$(python3 -I "$tool" "$command" -h) || nfailed=$((nfailed + 1))
     case "$command_help" in
       *"Full reference: mdtool -h"*) ;;
       *) printf 'FAIL: %s help reference\n' "$command"; nfailed=$((nfailed + 1)) ;;
     esac
 done
+
+printf '\nversion: flag and subcommand, captured and on a terminal\n'
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$repo/tools/mdtool/pyproject.toml")
+python3 -I - "$tool" "$version" "$expected_footer" <<'PTYTEST' || nfailed=$((nfailed + 1))
+import errno
+import os
+import pty
+import subprocess
+import sys
+tool, version, footer = sys.argv[1:4]
+line = "mdtool %s (source tree)\n" % version
+for argv in (["--version"], ["version"]):
+    captured = subprocess.run([tool] + argv, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    assert (captured.returncode, captured.stdout, captured.stderr) == (0, line, ""), (argv, captured)
+    master, slave = pty.openpty()
+    child = subprocess.Popen([tool] + argv, stdin=subprocess.DEVNULL, stdout=slave, stderr=subprocess.PIPE)
+    os.close(slave)
+    chunks = []
+    while True:
+        try:
+            chunk = os.read(master, 4096)
+        except OSError as error:
+            if error.errno == errno.EIO:
+                break
+            raise
+        if not chunk:
+            break
+        chunks.append(chunk)
+    os.close(master)
+    assert child.wait(timeout=10) == 0, argv
+    assert child.stderr.read() == b"", argv
+    child.stderr.close()
+    terminal = b"".join(chunks).decode().replace("\r\n", "\n")
+    assert terminal == line + "\n" + footer + "\n", (argv, terminal)
+    assert terminal.count("Maintained by Joshua Li") == 1, argv
+print("ok: version forms")
+PTYTEST
+expect_status 'version rejects an extra argument' 2 python3 -I "$tool" version extra
 
 printf '\n1: embedded behavior tests\n'
 python3 -I "$tool" selftest || nfailed=$((nfailed + 1))
