@@ -37,15 +37,6 @@ Next: 191
 - **Fix with:** root-cause
 - **Effort:** M
 
-### USR-136 · P2 · setup-kache verifies under a stale default nightly, not the toolchain the target repo pins
-
-- **Area:** Dotfiles · setup-kache
-- **Where:** dotfiles/base/.local/bin/setup-kache (default nightly argument; rustup install, both doctor checks, and the cargo probe)
-- **Problem:** On a fresh Alpine edge box (2026-11-23), plain `setup-kache` installed kache 2.0.0-rc.2 from release-8d78da5c10cf741966733d5cf494b982e9f41d31 and finished with "verified under nightly-2026-09-15". The only rust-toolchain.toml on the box (in ~/d/kache) pins nightly-2026-11-09, which is also the active default toolchain. The script's own header says the toolchain check "matches rust-toolchain.toml files that pin channel + rust-src component", but it runs `kache doctor --json` and builds the cargo probe under 09-15, so it cannot catch a wrapper/toolchain incompatibility under the pin the project actually builds with. --nightly and KACHE_NIGHTLY overrides exist, so this does not block setup.
-- **Recommendation:** Read the channel from the target project's rust-toolchain.toml when present and verify under it; otherwise update the default from nightly-2026-09-15 to the current pin. Acceptance: `setup-kache` with no flags in a checkout whose rust-toolchain.toml pins nightly-2026-11-09 logs that channel as verified, and both doctor checks and the cargo probe execute under it.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-137 · P2 · Command Code's .commandcode/taste file blocks automatic provider fallback
 
 - **Area:** pi-subagent-bridge · fallback
