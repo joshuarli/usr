@@ -100,15 +100,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** M
 
-### USR-107 · P3 · Bridge session lock can be stolen from a live holder and never recovers a dead one
-
-- **Area:** pi-subagent-bridge · locking
-- **Where:** tools/pi-subagent-bridge/src/hybrid.ts:101
-- **Problem:** The session lock directory records no holder. On EEXIST any caller that sees a pending_steer with a dead caller_pid deletes the lock and enters, while the live process reconciling that steer may still hold it, and runResume and runCancel never clear pending_steer; two processes can then run fallback or launch concurrently, and the first holder's finally deletes the second's lock. Conversely, a crash while holding the lock without a pending steer wedges status, resume and cancel with transition in progress, and no recovery is documented. Proven by code trace, not executed.
-- **Recommendation:** Write the holder pid and process start time into the lock and take it over only when that holder is proven dead. Acceptance: a test with a live holder and a dead pending-steer caller refuses the second caller, and a dead-holder lock is recovered.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** M
-
 ### USR-109 · P3 · Pi runs record no process identity and only their starter can cancel them
 
 - **Area:** pi-subagent-bridge · Pi lifecycle
