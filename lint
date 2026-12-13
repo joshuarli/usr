@@ -12,4 +12,5 @@ files=$(git ls-files -co --exclude-standard | while read -r f; do
 	{ [ "${f%.py}" != "$f" ] || head -n 1 "$f" | grep -Eq '^#!.*python'; } && echo "$f"
 done || true)
 # shellcheck disable=SC2086
-uvx ruff check --no-cache $files
+ruff=$(awk '$1 == "ruff" { print $2 }' bootstrap/python-lint.pin)
+uvx "ruff@$ruff" check --no-cache $files
