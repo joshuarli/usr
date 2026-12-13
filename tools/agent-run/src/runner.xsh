@@ -505,7 +505,12 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
     Ok(content) => content
     Err(_) => ""
   }
-  let parsed = events.parse(rec.harness, events_text, rec.completion.transport.exit_code, rec.completion.transport.state)
+  let transport_state = if rec.completion.transport.state == "running" and !launcher_alive(run_dir) {
+    "unknown"
+  } else {
+    rec.completion.transport.state
+  }
+  let parsed = events.parse(rec.harness, events_text, rec.completion.transport.exit_code, transport_state)
   let tid = if parsed.thread_id != null { parsed.thread_id } else { rec.ids.thread_id }
   let cid = if parsed.conversation_id != null { parsed.conversation_id } else { rec.ids.conversation_id }
   let ev = evidence.collect_local(rec.harness, rec.requested.model, tid, cid)
@@ -522,7 +527,7 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
     model_evidence: ev,
     completion: record.Completion(
       transport: record.Transport(
-        state: rec.completion.transport.state,
+        state: transport_state,
         exit_code: rec.completion.transport.exit_code,
         terminal_event: parsed.terminal_event,
       ),
@@ -537,8 +542,62 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
     artifacts: rec.artifacts,
     turns: rec.turns,
   )
+  if transport_state == "running" { return Ok(updated) }
   record.save(run_dir, updated)?
   Ok(updated)
+}
+
+proc launcher_alive(run_dir: Path) -> Bool {
+  let text = match fp"{run_dir}/launcher.pid".read_text() {
+    Ok(content) => content
+    Err(_) => ""
+  }
+  match text.trim().parse_int() {
+    Ok(pid) => match process.kill(pid, signal: "0") {
+      Ok(_) => true
+      Err(_) => false
+    }
+    Err(_) => false
+  }
+}
+
+proc save_running_local(
+  run_dir: Path,
+  harness: Str,
+  resolved: policy.ResolvedTarget,
+  profile: Str?,
+  cwd: Str,
+  ids: record.Ids,
+  artifacts: record.Artifacts,
+  turns: Int,
+) -> Result[Unit, Error] {
+  let rec = record.RunRecord(
+    schema_version: 1,
+    harness: harness,
+    tier: resolved.tier,
+    requested: record.Requested(model: resolved.model, effort: resolved.effort),
+    profile: profile,
+    cwd: cwd,
+    host: null,
+    remote: null,
+    ids: ids,
+    model_evidence: evidence.ModelEvidence(
+      level: "requested",
+      requested: resolved.model,
+      resolved: null,
+      resolved_effort: null,
+      source: null,
+    ),
+    completion: record.Completion(
+      transport: record.Transport(state: "running", exit_code: null, terminal_event: null),
+      execution: record.Execution(status: "running", detail: null, resumable: true, note: null),
+      accepted: null,
+    ),
+    artifacts: artifacts,
+    turns: turns,
+  )
+  fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
+  record.save(run_dir, rec)
 }
 
 ## Launch a new Codex or agy lane locally or on a remote SSH host.
@@ -575,6 +634,12 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
   let events_path = fp"{run_dir}/events.jsonl"
   let stderr_path = fp"{run_dir}/stderr.log"
   let last_path = fp"{run_dir}/last.md"
+  save_running_local(
+    run_dir, opts.harness, resolved, opts.profile, cwd_str,
+    record.Ids(thread_id: null, conversation_id: null),
+    record.Artifacts(brief: brief_copy.display(), events: events_path.display(), stderr: stderr_path.display(), last_message: last_path.display()),
+    1,
+  )?
   let outcome = if opts.harness == "codex" {
     let bypass = codex_config_needs_bypass()
     let argv = codex_run_argv(resolved.model, resolved.effort, cwd_str, last_path, bypass)
@@ -666,6 +731,11 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[Lan
   let turn_events = fp"{run_dir}/events-turn-{next_turn}.jsonl"
   let stderr_path = fp"{run_dir}/stderr.log"
   let last_path = fp"{run_dir}/last.md"
+  save_running_local(
+    run_dir, existing.harness, resolved, existing.profile, existing.cwd, existing.ids,
+    record.Artifacts(brief: brief_copy.display(), events: turn_events.display(), stderr: stderr_path.display(), last_message: last_path.display()),
+    next_turn,
+  )?
   let outcome = if existing.harness == "codex" {
     let bypass = codex_config_needs_bypass()
     let argv = codex_resume_argv(resolved.model, resolved.effort, resume_id, last_path, bypass)

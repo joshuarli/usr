@@ -35,6 +35,8 @@ With `--host SSH_HOST`, `agent-run run` copies the brief to `<cwd>/.work/tmp/age
 
 Each run directory stores `run.json`, `brief.md`, `events.jsonl`, `stderr.log`, and `last.md` (when produced).
 
+A local run writes `run.json` with transport and execution `running` before it starts the harness, and records the launcher's PID in `launcher.pid`. While the launcher lives, `status` and `wait` report progress from `events.jsonl` without rewriting `run.json`; the launcher writes the final record when the harness exits. When `launcher.pid` names no live process, `status` records the transport as `unknown`.
+
 - `ids`: `thread_id` (Codex) or `conversation_id` (agy).
 - `model_evidence`: `level` is always `"requested"` at minimum, and `"resolved"` when a model record is found in `$CODEX_HOME/sessions/**/rollout-*-<thread>.jsonl` (Codex) or `$ANTIGRAVITY_HOME/brain/<id>/.system_generated/logs/transcript_full.jsonl` (agy). `agent-run` never reports `"verified"` or `"served"`.
 - `completion.transport`: process state (`running`, `exited`, `timed-out`, `unknown`), `exit_code`, and `terminal_event`.
