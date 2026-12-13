@@ -79,7 +79,6 @@ tools/sync/test_xsh_concurrency.py
 tools/sync/test_xsh_doctor.py
 tools/sync/test_xsh_fleet.py
 tools/sync/test_xsh_host.py
-tools/sync/test_xsh_lock.py
 tools/sync/test_xsh_ownership.py
 tools/sync/test_xsh_recovery.py
 tools/sync/test_xsh_rollback.py
@@ -93,7 +92,6 @@ tools/sync/test_xsh_tools_pi.py
 tools/sync/test_xsh_tools_release.py
 tools/sync/test_xsh_uninstall.py
 tools/sync/usr_hook_release.py
-tools/sync/xsh_lock.py
 tools/sync/xsh_prepared.py
 tools/usage/tests/test_usage.py
 tools/usr-hook/notices.py

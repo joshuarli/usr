@@ -22,7 +22,7 @@ WORK = ROOT / ".work" / "tmp"
 ALL = frozenset({"node", "npm", "dash", "shellcheck", "uvx", "busybox"})
 LINUX = Host("linux", ALL, lambda: None, lambda: False)
 DARWIN = Host("darwin", ALL, lambda: None, lambda: False)
-PER_PUSH_XSH = {"xsh-json-text", "xsh-prepared", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
+PER_PUSH_XSH = {"xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
 SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
@@ -232,7 +232,7 @@ class PlannerTests(unittest.TestCase):
                 self.assertIn(check_id, ids(checks.plan([Change(f"tools/sync/{module}")], LINUX, no_shebang)))
         registered = {Path(arg).stem for check in checks.REGISTRY if check.xsh for arg in check.argv}
         sources = (ROOT / "tools/sync").glob("test_xsh_*.[px][ys]*")
-        present = {path.stem for path in sources if path.suffix in {".py", ".xsh"}} - {"test_xsh_lock", "test_xsh_tools_journey"}
+        present = {path.stem for path in sources if path.suffix in {".py", ".xsh"}} - {"test_xsh_tools_journey"}
         self.assertLessEqual(present | {"test_json_text", "test_links", "test_integration"}, registered)
 
     def test_an_xsh_hosted_test_module_follows_its_launcher_harness_and_recordings(self):
@@ -260,7 +260,7 @@ class PlannerTests(unittest.TestCase):
         skips = {p.check.id: p.skip for p in plan.checks}
         self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-host"])
         self.assertEqual('slow; run `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_bridges.py` before merging', skips["xsh-bridges"])
-        self.assertIsNone(skips["xsh-lock"])
+        self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-lock"])
         self.assertEqual(len(PER_PUSH_XSH), len(asked))
         self.assertEqual([], [p.check.id for p in checks.plan([Change("tools/decide/new.txt")], offline, no_shebang).checks if p.check.xsh])
         self.assertEqual(len(PER_PUSH_XSH), len(asked))
