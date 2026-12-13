@@ -54,6 +54,14 @@ proc build() -> Result[Path, Error] {
   Ok(fp"{target}/release/usr-hook")
 }
 
+proc toolchain_ready() -> Bool {
+  return true when env.get_or("USR_HOOK_BIN", "")? != ""
+  match xsh_test.exec(["cargo", "--version"], root) {
+    Ok(ran) => ran.code == 0
+    Err(_) => false
+  }
+}
+
 proc make_probe(scratch: Path, binary: Path, link: Path) -> Result[Probe, Error] {
   let home = fp"{scratch}/home"
   fp"{home}/.local/bin".mkdir(parents: true)?
@@ -833,8 +841,60 @@ proc manifest_matches_the_standards_directory() -> Result[Unit, Error] {
   xsh_test.same("stderr", ran.err, "")
 }
 
+proc nested(fake: Str) -> Result[xsh_test.Run, Error] {
+  let dir = fs.tempdir()?
+  defer { dir.close()? }
+  let bin = dir.host_path()?
+  fp"{bin}/cargo".write(fake, mode: 0o755)?
+  xsh_test.exec(["sh", "dotfiles/xsh-test.sh", "standards-native", "globs-select-what-xsh-selects"], root,
+                overlay: {PATH: f"{bin}:{base_path}"}, drop: ["USR_HOOK_BIN"], limit: 300s)
+}
+
+proc unusable_toolchain_skips_binary_cases() -> Result[Unit, Error] {
+  let ran = nested("#!/bin/sh\necho 'error: rustup could not choose a version of cargo' >&2\nexit 1\n")?
+  xsh_test.expect(ran.code == 0, f"exit {ran.code}: {ran.err}")?
+  xsh_test.has("skip notice", ran.out, "SKIP globs-select-what-xsh-selects: cargo has no usable toolchain")?
+  xsh_test.has("summary", ran.out, "0 cases passed, 1 skipped")
+}
+
+proc failing_build_still_fails() -> Result[Unit, Error] {
+  let ran = nested("#!/bin/sh\n[ \"$1\" = --version ] && exit 0\necho 'error: build exploded' >&2\nexit 101\n")?
+  xsh_test.expect(ran.code != 0, "a build that fails with a usable cargo must fail the suite")?
+  xsh_test.has("build error", ran.err, "usr-hook build failed")?
+  xsh_test.has("cargo output", ran.err, "build exploded")
+}
+
+proc corpus_in(scratch: Path, name: Str) -> Result[xsh_test.Run, Error] {
+  let tree = fp"{scratch}/{name}"
+  fp"{tree}/tools/standards".mkdir(parents: true)?
+  fp"{tree}/bootstrap".mkdir()?
+  for relative in ["tools/standards/reference-corpus.sh", "tools/standards/reference-corpus.xsh", "bootstrap/xsh-run",
+                   "bootstrap/xsh-runtime.lock"] {
+    fp"{tree}/{relative}".write(fp"{root}/{relative}".read_text()?, mode: 0o755)?
+  }
+  xsh_test.exec(["sh", "tools/standards/reference-corpus.sh", "check"], tree, overlay: {SYNC_XSH_CACHE: sync_cache}, limit: 300s)
+}
+
+proc shallow_clone_skips_the_reference_corpus() -> Result[Unit, Error] {
+  let dir = fs.tempdir()?
+  defer { dir.close()? }
+  let scratch = dir.host_path()?
+  let git = "git -c user.email=a@b -c user.name=n"
+  let made = xsh_test.exec(["sh", "-c", f"set -e; {git} init -q source; cd source; {git} commit -q --allow-empty -m one; {git} commit -q --allow-empty -m two; cd ..; git clone -q --depth 1 file://{scratch}/source shallow; git clone -q file://{scratch}/source full"], scratch)?
+  xsh_test.expect(made.code == 0, f"fixture clones: {made.err}")?
+  let skipped = corpus_in(scratch, "shallow")?
+  xsh_test.expect(skipped.code == 0, f"shallow exit {skipped.code}: {skipped.err}")?
+  xsh_test.has("shallow clone", skipped.out, "SKIP, the corpus replays recorded history and this clone is shallow")?
+  let replayed = corpus_in(scratch, "full")?
+  xsh_test.expect(replayed.code != 0, "a full clone without the recorded history must fail, not skip")?
+  xsh_test.expect(!("SKIP" in replayed.out), f"full clone skipped: {replayed.out}")
+}
+
 proc run_case(name: Str, binary: Path, scratch: Path, probe: Probe, repo: Path) -> Result[Unit, Error] {
   match name {
+    "shallow-clone-skips-the-reference-corpus" => shallow_clone_skips_the_reference_corpus()
+    "unusable-toolchain-skips-binary-cases" => unusable_toolchain_skips_binary_cases()
+    "failing-build-still-fails" => failing_build_still_fails()
     "every-tracked-file-selects-what-xsh-selects" => every_tracked_file(probe)
     "every-standards-example-selects-what-xsh-selects" => every_example(probe, repo)
     "example-text-variants-select-what-xsh-selects" => example_text_variants(probe, repo)
@@ -854,7 +914,8 @@ proc run_case(name: Str, binary: Path, scratch: Path, probe: Probe, repo: Path) 
   }
 }
 
-let binary = build()?
+let ready = toolchain_ready()
+let binary = if ready { build()? } else { fp"{root}/.work/no-usr-hook" }
 let scratch = fs.tempdir()?
 let base = scratch.host_path()?
 let probe = prepare(binary, base)?
@@ -867,12 +928,26 @@ let cases = if args.len() > 0 { args } else { [
   "concurrent-sessions-keep-separate-state", "same-session-race-leaves-a-whole-state-file",
   "globs-select-what-xsh-selects", "contents-select-what-xsh-selects", "unproven-rules-run-the-reference",
   "unsupported-patterns-fail-before-writing-state-or-manifest", "unavailable-standards-remain-silent-for-hook",
-  "manifest-matches-the-standards-directory",
+  "manifest-matches-the-standards-directory", "unusable-toolchain-skips-binary-cases", "failing-build-still-fails",
+  "shallow-clone-skips-the-reference-corpus",
 ] }
+const NEEDS_BINARY = [
+  "every-tracked-file-selects-what-xsh-selects", "every-standards-example-selects-what-xsh-selects",
+  "example-text-variants-select-what-xsh-selects", "path-and-text-matrix-selects-what-xsh-selects",
+  "paths-alone-select-what-xsh-selects", "random-texts-select-what-xsh-selects", "relative-paths-and-nested-directories",
+  "concurrent-sessions-keep-separate-state", "same-session-race-leaves-a-whole-state-file",
+  "globs-select-what-xsh-selects", "contents-select-what-xsh-selects", "unproven-rules-run-the-reference",
+]
 var failures = 0
+var skipped = 0
 for name in cases {
+  if !ready and name in NEEDS_BINARY {
+    skipped += 1
+    print f"SKIP {name}: cargo has no usable toolchain and USR_HOOK_BIN is unset"
+    continue
+  }
   if !xsh_test.report(name, run_case(name, binary, base, probe, repo)) { failures += 1 }
 }
 scratch.close()?
 exit 1 when failures > 0
-print f"{cases.len()} cases passed"
+print f"{cases.len() - skipped} cases passed, {skipped} skipped"
