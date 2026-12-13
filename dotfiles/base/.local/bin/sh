@@ -5,7 +5,7 @@ config="${XDG_CONFIG_HOME:-${HOME:-}/.config}/sh/config.sh"
 if [ -r "$config" ]; then
     # shellcheck disable=SC1090 # resolved from XDG_CONFIG_HOME or HOME at runtime
     . "$config"
-else
+elif [ -n "${XDG_CONFIG_HOME:-}${HOME:-}" ]; then
     echo "$name: $config not readable, continuing without shared environment" >&2
 fi
 case "$0" in
