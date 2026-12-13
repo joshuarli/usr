@@ -98,6 +98,7 @@ HARNESS_SHIMS = Area("Lean harness launchers and shell PATH")
 GHOSTTY = Area("`ghostty-fda-check`")
 CLEANUP_SESSIONS = Area("`cleanup-sessions`")
 MODEL_ATTEST = Area("`model-attest`")
+SESSION_SUPERVISOR = Area("`session-supervisor`")
 DRIVE_ARTIFACTS = Area("`drive-artifacts` Drive-staged artifact registry")
 SWEEP = Area("`sweep`")
 SKILLS = Area("a skill or agent definition", "`node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration")
@@ -293,6 +294,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("yt-dlp-shellcheck", (YTDLP,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"), ("dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"), needs=("shellcheck",)),
     Check("cleanup-sessions", (CLEANUP_SESSIONS,), xt("cleanup-sessions"),
           ("dotfiles/base/.local/bin/cleanup-sessions", "dotfiles/cleanup-sessions-test.xsh", *XSH_TEST), tmpdir=True),
+    Check("session-supervisor", (SESSION_SUPERVISOR,), xt("session-supervisor"),
+          ("dotfiles/base/.local/bin/session-supervisor", "dotfiles/session-supervisor-test.xsh", *XSH_TEST), tmpdir=True),
     Check("model-attest", (MODEL_ATTEST,), xt("model-attest"),
           ("dotfiles/base/.local/bin/model-attest", "dotfiles/model-attest-test.xsh", *XSH_TEST)),
     Check("sweep", (SWEEP,), py("dotfiles/sweep-test.py"), ("dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.py"), tmpdir=True),
