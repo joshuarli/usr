@@ -1,12 +1,4 @@
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
-host/alpine/provision.py
-host/alpine/tests/test_provision.py
-host/alpine/tests/test_tuning.py
-host/alpine/tuning.py
-host/macos/lean-test.py
-host/macos/lean.py
-host/macos/macos-test.py
-host/macos/sync-test.py
 src/test_wol.py
 src/wol.py
 tools/code-mode/admission.py

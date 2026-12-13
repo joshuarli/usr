@@ -227,8 +227,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("pi-provider-switches-sdk", (PI_PROFILE,), ("node", "tools/pi/test_provider_switches.mjs"),
           (*HARNESS_SWITCHES, "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/test_provider_switches.mjs"),
           needs=("node",), note="requires bridge development install; no provider requests"),
-    Check("alpine-tuning", (ALPINE,), py("host/alpine/tests/test_tuning.py"), ("host/alpine/tuning.py", "host/alpine/config/sysctl.conf", "host/alpine/tests/test_tuning.py")),
-    Check("alpine-provision", (ALPINE,), bl("host/alpine/tests/test_provision.py"), ("host/alpine/*.py", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs_release.py", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", *BOOTSTRAP, "tools/sync/report.py", "host/alpine/tests/test_provision.py"), tmpdir=True),
+    Check("alpine-tuning", (ALPINE,), ("sh", "host/alpine/tests/static.sh", "tuning"), ("host/alpine/tuning.xsh", "host/alpine/tuning-test.xsh", "host/alpine/tests/static.sh", "host/alpine/config/sysctl.conf", *XSH_RUNTIME), tmpdir=True),
+    Check("alpine-provision", (ALPINE,), ("sh", "host/alpine/provision.sh", "--test"), ("host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "sync", "tools/sync/*.xsh", "tools/sync/tools.lock.json", *XSH_RUNTIME), tmpdir=True),
     Check("cpu-guard", (CPUGUARD,), xt("cpu-guard"), ("dotfiles/base/.local/bin/cpu-guard", "dotfiles/cpu-guard-test.xsh", *XSH_TEST), tmpdir=True),
     Check("cpu-slot", (CPUSLOT,), xt("cpu-slot"), ("dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.xsh", *XSH_TEST, "docs/cpu-slot.md"), tmpdir=True, platform="linux"),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
@@ -399,7 +399,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("wifi", (WIFI,), xt("wifi"), ("wifi/bin/", "dotfiles/wifi-test.xsh", *XSH_TEST), tmpdir=True, platform="darwin"),
     Check("setup-linux", (SETUP_LINUX,), ("sh", "host/setup-linux-test.sh"), ("host/setup-linux", "host/setup-linux-test.sh")),
     Check("setup-linux-shellcheck", (SETUP_LINUX,), ("shellcheck", "-s", "sh", "host/setup-linux", "host/setup-linux-test.sh"), ("host/setup-linux", "host/setup-linux-test.sh"), needs=("shellcheck",)),
-    Check("macos-sync", (MACOS_SYNC,), py("host/macos/sync-test.py"), ("host/macos/", "tools/sync/sync_host.xsh")),
+    Check("macos-sync", (MACOS_SYNC,), ("sh", "host/macos/test.sh", "sync-test.xsh"), ("host/macos/", "tools/sync/sync_host.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"), tmpdir=True),
     Check("power-policy", (POWER,), ("sh", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh")),
     Check("power-policy-dash", (POWER,), ("dash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("dash",)),
     Check("power-policy-busybox", (POWER,), ("busybox", "ash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("busybox",)),
@@ -452,9 +452,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("session", (SESSION,), ("sh", "tools/session/tests/test.sh"),
           ("tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"), tmpdir=True),
-    Check("macos-tool", (MACOS_TOOLS,), py("host/macos/macos-test.py"), ("host/macos/macos", "host/macos/macos-test.py"), tmpdir=True),
-    Check("macos-lean", (MACOS_TOOLS,), py("host/macos/lean-test.py"), ("host/macos/lean.py", "host/macos/lean-test.py"), tmpdir=True),
-    Check("macos-ruff", (MACOS_TOOLS,), ("uvx", RUFF, "check", "host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), ("host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), needs=("uvx",)),
+    Check("macos-tool", (MACOS_TOOLS,), ("sh", "host/macos/test.sh", "macos-test.xsh"), ("host/macos/macos", "host/macos/macos.xsh", "host/macos/macos_args.xsh", "host/macos/macos_prefs.xsh", "host/macos/plist.xsh", "host/macos/lean.xsh", "host/macos/lean-worker.xsh", "host/macos/macos-test.xsh", "host/macos/test.sh", *XSH_RUNTIME), tmpdir=True),
+    Check("macos-lean", (MACOS_TOOLS,), ("sh", "host/macos/test.sh", "lean-test.xsh"), ("host/macos/lean.xsh", "host/macos/lean-worker.xsh", "host/macos/plist.xsh", "host/macos/lean-test.xsh", "host/macos/test.sh", *XSH_RUNTIME), tmpdir=True),
 )
 
 SUITE: tuple[str, ...] = (

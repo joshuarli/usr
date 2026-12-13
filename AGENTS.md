@@ -80,8 +80,8 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - Session inspector readers and handoff: `tools/session/tests/test.sh` (suite).
 - Pi release and runtime formats: `tools/pi/test_release_install.py`, `test_offline.py`, `test_runtime_profiles.py` (suite).
 - Policy generation and projections: `tools/policy/generate.test.ts` (suite); skills metadata: `tools/skills/skills.test.ts` (changed-only).
-- Alpine provisioner CLI and configuration: `host/alpine/tests/test_provision.py`, `test_tuning.py` (changed-only); VM journey is separate.
-- macOS setup sequence: `host/macos/sync-test.py` (suite); macOS utilities: `host/macos/macos-test.py`, `lean-test.py` (changed-only).
+- Alpine provisioner CLI and configuration: `sh host/alpine/provision.sh --test` (`host/alpine/provision-test.xsh`), `host/alpine/tuning-test.xsh` (changed-only); VM journey is separate.
+- macOS setup sequence: `host/macos/sync-test.xsh` through `host/macos/test.sh` (suite); macOS utilities: `host/macos/macos-test.xsh`, `lean-test.xsh` through `host/macos/test.sh` (changed-only).
 - `src/wol.py` CLI: `src/test_wol.py` (suite); `src/su-exec.c`: none.
 - Network endpoints and live provider behavior: none; fixture checks do not establish live service behavior.
 - Performance workloads: `make bench` times validated `sync links`, `sync plan`, `mdtool` and `todo` journeys on scratch fixtures under `.work/bench` (see [benchmarks](docs/development.md#benchmarks)); `cd tools/pi-subagent-bridge && npm run bench:runtime` compares local adapter/bridge samples.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Bootstrap: buildlib-run needs curl to fetch the pinned Python and buildlib, so install it before handing off.
+# Bootstrap: xsh-run needs curl to fetch the pinned XSH runtime, so install it before handing off.
 set -eu
 cd "$(dirname "$0")"
 die() { printf 'home: %s\n' "$*" >&2; exit 1; }
@@ -9,4 +9,4 @@ command -v git >/dev/null || die 'git is required: apk add git'
 if ! command -v curl >/dev/null; then
 	apk add --quiet curl || die 'could not install curl; check networking and /etc/apk/repositories'
 fi
-exec sh ../../bootstrap/buildlib-run -- -P -s -B provision.py apply
+exec sh provision.sh apply
