@@ -1387,6 +1387,88 @@ for (const executor of ["codex", "command-code"] as const) {
   })
 }
 
+function lockHolder(pid: number, start: string | null, token: string) {
+  return JSON.stringify({ pid, proc_start: start, token })
+}
+async function sleeper() {
+  const child = spawn("sleep", ["30"], { stdio: "ignore" })
+  await new Promise((resolve) => child.once("spawn", resolve))
+  const exited = new Promise((resolve) => child.once("exit", resolve))
+  return { child, pid: child.pid!, start: processStartTime(child.pid!), stop: async () => { child.kill("SIGKILL"); await exited } }
+}
+
+test("USR-107: a live lock holder is not displaced even when a pending steer's caller is dead", async () => {
+  const f = fixture(), holder = await sleeper()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    const file = join(f.root, ".work", "worker-bridge", task.session_id + ".json")
+    const record = JSON.parse(readFileSync(file, "utf8"))
+    record.pending_steer = { note: "focus", requested_at: "2026-01-01T00:00:00Z", phase: "signaling", caller_pid: 99999999, previous_output: record.execution.run.output }
+    writeFileSync(file, JSON.stringify(record))
+    const held = lockHolder(holder.pid, holder.start, "live-holder")
+    writeFileSync(file + ".lock", held)
+    await assert.rejects(bridge.cancel(f.cwd, task.session_id), /steer is already pending/)
+    await assert.rejects(bridge.resume(f.cwd, task.session_id, "again"), /steer is already pending/)
+    assert.equal(readFileSync(file + ".lock", "utf8"), held)
+  } finally { await holder.stop(); f.close() }
+})
+
+test("USR-107: a live holder without a pending steer refuses and leaves its lock", async () => {
+  const f = fixture(), holder = await sleeper()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    const lock = join(f.root, ".work", "worker-bridge", task.session_id + ".json.lock")
+    const held = lockHolder(holder.pid, holder.start, "live-holder")
+    writeFileSync(lock, held)
+    await assert.rejects(bridge.cancel(f.cwd, task.session_id), /transition in progress/)
+    assert.equal(readFileSync(lock, "utf8"), held)
+  } finally { await holder.stop(); f.close() }
+})
+
+test("USR-107: a lock whose recorded holder is dead or has a different start time is recovered", async () => {
+  for (const kind of ["exited", "reused pid"] as const) {
+    const f = fixture(), holder = await sleeper()
+    try {
+      const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+      const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+      const lock = join(f.root, ".work", "worker-bridge", task.session_id + ".json.lock")
+      writeFileSync(lock, lockHolder(holder.pid, kind === "exited" ? holder.start : "0", "dead-holder"))
+      if (kind === "exited") await holder.stop()
+      assert.equal((await bridge.cancel(f.cwd, task.session_id)).interrupted, true, kind)
+      assert.equal(existsSync(lock), false, kind)
+    } finally { await holder.stop(); f.close() }
+  }
+})
+
+test("USR-107: a lock with no recorded holder is refused, not stolen", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    const lock = join(f.root, ".work", "worker-bridge", task.session_id + ".json.lock")
+    mkdirSync(lock)
+    await assert.rejects(bridge.cancel(f.cwd, task.session_id), /no recorded holder/)
+    assert.equal(existsSync(lock), true)
+  } finally { f.close() }
+})
+
+test("USR-107: finishing never removes a lock another holder has since taken", async () => {
+  const f = fixture(), holder = await sleeper()
+  try {
+    const m = fake(f.cwd)
+    let lock = ""
+    const held = lockHolder(holder.pid, holder.start, "second-holder")
+    const command = { ...m.command, cancel: () => { writeFileSync(lock, held); return true } }
+    const bridge = makeHybridBridge(piAdapter(m.api), command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    lock = join(f.root, ".work", "worker-bridge", task.session_id + ".json.lock")
+    assert.equal((await bridge.cancel(f.cwd, task.session_id)).interrupted, true)
+    assert.equal(readFileSync(lock, "utf8"), held)
+  } finally { await holder.stop(); f.close() }
+})
+
 test("cancel acknowledgement cannot release a lease until a terminal backend result", async () => {
   const f = fixture()
   try {
