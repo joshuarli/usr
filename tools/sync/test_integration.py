@@ -171,6 +171,29 @@ class FixtureTreeTests(unittest.TestCase):
                     xsh_prepared.Fixture(self, self.root, self.root)
                 branch.write_text(json.dumps([platform]))
 
+    def test_paired_recordings_report_the_same_task_states(self):
+        def states(value):
+            match value:
+                case {"name": str(), "state": str() as state, "detail": str()}:
+                    yield state
+                case dict():
+                    for item in value.values():
+                        yield from states(item)
+                case list():
+                    for item in value:
+                        yield from states(item)
+
+        pairs = sorted(xsh_prepared.FIXTURES.glob("*/*.linux.json"))
+        self.assertTrue(pairs)
+        differing = {}
+        for linux in pairs:
+            darwin = linux.with_name(linux.name.replace(".linux.json", ".darwin.json"))
+            if darwin.is_file():
+                recorded = [list(states(json.loads(path.read_text()))) for path in (linux, darwin)]
+                if recorded[0] != recorded[1]:
+                    differing[str(linux.relative_to(xsh_prepared.FIXTURES))] = recorded
+        self.assertEqual(differing, {}, "a platform recording was updated without its pair; run sh tools/sync/fixtures/update on the other host")
+
     def test_fixture_update_refuses_an_absolute_path_outside_the_test_root(self):
         case = type(self)(self._testMethodName)
         with mock.patch.dict(os.environ, {"SYNC_UPDATE_FIXTURES": str(self.root / "stage")}):
