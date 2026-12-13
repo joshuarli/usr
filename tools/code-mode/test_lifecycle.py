@@ -3,6 +3,7 @@ import json
 import importlib.util
 import unittest
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("lifecycle", HERE / "lifecycle.py")
@@ -28,7 +29,7 @@ def reply(text):
 
 
 def run():
-    transcript = [
+    transcript: list[dict[str, Any]] = [
         prompt(lifecycle.TURN1), call("REPL"),
         {"type": "attachment", "attachment": {"type": "hook_additional_context", "toolUseID": "repl_write", "content": [f"send: {MAIL}"]}},
         reply('LIFECYCLE-1-DONE {"timeout_exit": null, "timeout_running": true} ' + MAIL),

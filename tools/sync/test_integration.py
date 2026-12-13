@@ -434,7 +434,8 @@ class XshToolsIntegrationTests(XshToolsFixture):
                 program.chmod(0o755)
             if tool == "cpython":
                 (payload / "bin/python3").symlink_to("python3.15")
-            os.utime(payload, (1_700_000_000 + generation * 1000,) * 2)
+            stamp = 1_700_000_000 + generation * 1000
+            os.utime(payload, (stamp, stamp))
             digests.append(digest)
         self.lock.write_text(json.dumps(document))
         return digests
@@ -445,8 +446,8 @@ class XshToolsIntegrationTests(XshToolsFixture):
         stage = cache / "git/.tmp1234"
         stage.mkdir(parents=True)
         generations = {tool: [hashlib.sha256(lock.encode()).hexdigest()] for tool, lock in tools.items()}
-        os.utime(cache / "git" / generations["git"][0], (1_700_000_000,) * 2)
-        os.utime(cache / "cpython" / generations["python3"][0], (1_700_000_000,) * 2)
+        os.utime(cache / "git" / generations["git"][0], (1_700_000_000, 1_700_000_000))
+        os.utime(cache / "cpython" / generations["python3"][0], (1_700_000_000, 1_700_000_000))
         self.report("xsh", *tools)
         for generation in (2, 3):
             digests = self.upgrade_locked(generation, tuple(tools.values()))

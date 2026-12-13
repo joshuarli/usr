@@ -46,6 +46,8 @@ module = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = module
 spec.loader.exec_module(module)
 help_text = module.build_parser().format_help()
+formatted = module.build_parser().format_help(module.build_parser().formatter_class("mdtool"))
+assert "\nExamples:\n" in formatted
 reference, examples = help_text.split("\nExamples:\n", 1)
 for line in examples.splitlines():
     if line == "  mdtool" or line.startswith("  mdtool "):

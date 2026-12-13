@@ -447,7 +447,7 @@ def clone_fd(handle: int, source: Path, destination: Path) -> None:
         try:
             fcntl.ioctl(output, FICLONE, handle)
         except OSError as exc:
-            if exc.errno in (errno.ENOTSUP, errno.EINVAL, errno.EXDEV, errno.ENOSYS, errno.EOPNOTSUPP):
+            if exc.errno is not None and exc.errno in (errno.ENOTSUP, errno.EINVAL, errno.EXDEV, errno.ENOSYS, errno.EOPNOTSUPP):
                 raise UnsupportedClone(os.strerror(exc.errno)) from exc
             raise
         finally:

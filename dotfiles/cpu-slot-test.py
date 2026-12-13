@@ -47,6 +47,10 @@ class CpuSlotTests(unittest.TestCase):
         self.addCleanup(self.stop, proc)
         return proc
 
+    def first_line(self, proc):
+        assert proc.stdout is not None
+        return proc.stdout.readline().strip()
+
     def stop(self, proc):
         if proc.poll() is None:
             proc.kill()
@@ -79,8 +83,8 @@ class CpuSlotTests(unittest.TestCase):
                   f"while not os.path.exists({str(marker)!r}): time.sleep(0.05)\n")
         first = self.start_slot("run", "--cpus", "2", "--name", "first", "--", sys.executable, "-c", script)
         second = self.start_slot("run", "--cpus", "2", "--name", "second", "--", sys.executable, "-c", script)
-        cpus_first = set(first.stdout.readline().strip().split(","))
-        cpus_second = set(second.stdout.readline().strip().split(","))
+        cpus_first = set(self.first_line(first).split(","))
+        cpus_second = set(self.first_line(second).split(","))
         self.assertEqual(len(cpus_first), 2)
         self.assertEqual(len(cpus_second), 2)
         self.assertFalse(cpus_first & cpus_second)
@@ -143,7 +147,7 @@ class CpuSlotTests(unittest.TestCase):
         release = self.dir / "go"
         holder = self.start_slot("run", "--cpus", "1", "--name", "holder", "--", sys.executable, "-c",
                                  f"import os, time\nprint('up', flush=True)\nwhile not os.path.exists({str(release)!r}): time.sleep(0.05)")
-        self.assertEqual(holder.stdout.readline().strip(), "up")
+        self.assertEqual(self.first_line(holder), "up")
         rows = self.held()
         self.assertEqual([(row["cpu"], row["label"], row["pid"]) for row in rows], [(0, "holder", holder.pid)])
         text = self.run_slot("status").stdout

@@ -15,6 +15,7 @@ import sys
 import tempfile
 import tomllib
 from types import SimpleNamespace
+from typing import Any, cast
 import unittest
 from unittest.mock import patch
 
@@ -22,7 +23,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "dotfiles/base/.local/bin/agent-disk-pressure"
 loader = importlib.machinery.SourceFileLoader("disk_pressure", str(TOOL))
-spec = importlib.util.spec_from_loader(loader.name, loader)
+spec = importlib.util.spec_from_loader(loader.name, cast(Any, loader))
 assert spec and spec.loader
 pressure = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = pressure
@@ -32,11 +33,16 @@ LOW = T - 1
 TOTAL = 2**41
 
 
+def checked(notice: object) -> str | None:
+    assert notice is None or isinstance(notice, str)
+    return notice
+
+
 def notify_process(directory: str) -> str | None:
     with patch.object(pressure, "state_directory", return_value=Path(directory)), \
          patch.object(pressure, "sample_disk", return_value=pressure.Sample("/", LOW, TOTAL)), \
          patch.dict(os.environ, {"USR_SCOPED_WORKER": ""}):
-        return pressure.notification()
+        return checked(pressure.notification())
 
 
 class DiskPressureTests(unittest.TestCase):
@@ -52,7 +58,7 @@ class DiskPressureTests(unittest.TestCase):
     def notify(self, available: int, total: int = TOTAL, now: float = 10000) -> str | None:
         with patch.object(pressure, "sample_disk", return_value=pressure.Sample("/", available, total)), \
              patch.object(pressure.time, "time", return_value=now):
-            return pressure.notification()
+            return checked(pressure.notification())
 
     def event(self, payload: object) -> str:
         stream = SimpleNamespace(buffer=io.BytesIO(json.dumps(payload).encode()))

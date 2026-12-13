@@ -398,6 +398,7 @@ class OwnedHelpTests(unittest.TestCase):
                         break
                     chunks.append(chunk)
                 self.assertEqual(child.wait(timeout=10), 0, argv)
+                assert child.stderr is not None
                 self.assertEqual(child.stderr.read(), b"", argv)
                 child.stderr.close()
             finally:
