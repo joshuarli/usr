@@ -1,2 +1,2 @@
 #!/bin/sh
-exec python3 "$(dirname "$0")/wifi.py" summary "$@"
+exec "$(dirname "$0")/wifi" summary "$@"

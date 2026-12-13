@@ -50,7 +50,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `session-supervisor` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh session-supervisor` |
 | `model-attest` | `sh dotfiles/xsh-test.sh model-attest` |
 | `sweep` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sweep` |
-| `export-cookies` | `sh dotfiles/xsh-test.sh export-cookies` |
+| `export-cookies` | on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh export-cookies` |
 | `pk` process picker | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pk`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
 | `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
@@ -79,6 +79,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |
 | `gpu-gate-ready` | `sh dotfiles/gpu-gate-ready-test.sh` and `dash dotfiles/gpu-gate-ready-test.sh` |
 | `src/wol.py` | `TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py` |
+| `wifi` benchmark and SSID profiles (`wifi/`) | on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh wifi` |
 | `host/setup-linux` | `sh host/setup-linux-test.sh` and `shellcheck -s sh host/setup-linux host/setup-linux-test.sh` |
 | macOS sync side effects | `python3 -I host/macos/sync-test.py` |
 | Linux `power-policy` or its test harness | `sh dotfiles/power-policy-test.sh`, `dash dotfiles/power-policy-test.sh`, `busybox ash dotfiles/power-policy-test.sh`, and `shellcheck -s sh dotfiles/linux/.local/bin/power-policy dotfiles/power-policy-test.sh` |
@@ -91,8 +92,8 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_toggle.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_admission.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_probe.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_journey.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_lifecycle.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_matrix.py`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_tools.py`; run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
 | `agent-run` lane launcher (`tools/agent-run`) | `TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh` |
-| `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/usage/tests/test_usage.py` |
-| `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/close-stale-prs/tests/test_close_stale_prs.py` |
+| `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh usage` |
+| `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh close-stale-prs` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" sh tools/bench/tests/test.sh`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" sh tools/experiment/tests/test.sh`; run `experiment run --hypothesis TEXT` |
 | `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" sh tools/ci-campaign/tests/test.sh` |

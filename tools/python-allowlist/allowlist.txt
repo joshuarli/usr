@@ -1,9 +1,4 @@
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
-dotfiles/base/.local/bin/agent-instructions.py
-dotfiles/base/.local/bin/close-stale-prs.py
-dotfiles/base/.local/bin/shift_srt.py
-dotfiles/darwin/.local/bin/export-cookies.py
-dotfiles/darwin/.local/bin/test_export_cookies.py
 host/alpine/provision.py
 host/alpine/tests/test_provision.py
 host/alpine/tests/test_tuning.py
@@ -12,12 +7,8 @@ host/macos/lean-test.py
 host/macos/lean.py
 host/macos/macos-test.py
 host/macos/sync-test.py
-share/fonts/coverage.py
-share/fonts/refine.py
 src/test_wol.py
 src/wol.py
-tools/close-stale-prs/src/close_stale_prs.py
-tools/close-stale-prs/tests/test_close_stale_prs.py
 tools/code-mode/admission.py
 tools/code-mode/ci_pi_install.py
 tools/code-mode/journey.py
@@ -88,7 +79,5 @@ tools/sync/test_xsh_tools_release.py
 tools/sync/test_xsh_uninstall.py
 tools/sync/xsh_lock.py
 tools/sync/xsh_prepared.py
-tools/usage/tests/test_usage.py
 tools/usr-hook/notices.py
 tools/usr-hook/test_notices.py
-wifi/bin/wifi.py

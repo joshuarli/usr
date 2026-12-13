@@ -1,13 +1,15 @@
 #!/bin/sh
-# Shim: the real implementation lives at tools/usage/src/usage.
 set -eu
-self="$0"
-while [ -L "$self" ]; do
-    link=$(readlink "$self") || break
-    case "$link" in
-        /*) self="$link" ;;
-        *) self="$(dirname -- "$self")/$link" ;;
-    esac
-done
-root=$(CDPATH='' cd -- "$(dirname -- "$self")/../../../.." && pwd)
-exec "$root/tools/usage/src/usage" "$@"
+entry=$(realpath "$0")
+here=${entry%/*}
+root=$(CDPATH='' cd -- "$here/../../../.." && pwd -P)
+host=$(uname -sm)
+case "$host" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'usage: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
+esac
+USAGE_LAUNCHER=$entry
+export USAGE_LAUNCHER
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/usage/src/usage.xsh" "$@"
