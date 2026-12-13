@@ -163,7 +163,7 @@ XSH_RUNTIME = ("bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "boot
 WORKFLOW_LINT_INPUTS = ("tools/workflow-lint/", "dotfiles/base/.local/bin/workflow-lint", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")
 FIXTURE = ("tools/sync/test_integration.py",)
 RELEASE_FIXTURE = (*FIXTURE, "tools/sync/test_xsh_tools_release.py")
-ARCHIVE_FIXTURE = (*RELEASE_FIXTURE, "tools/sync/test_xsh_tools_archive.py")
+ARCHIVE_FIXTURE = (*RELEASE_FIXTURE, "tools/sync/test_xsh_tools_archive.py", "tools/sync/build.pin.json")
 RECOVERY_FIXTURE = (*ARCHIVE_FIXTURE, "tools/sync/test_xsh_recovery.py")
 
 
