@@ -5,7 +5,7 @@ import { once } from "node:events"
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { OpenCodePort } from "../src/bridge.ts"
+import type { PiPort } from "../src/bridge.ts"
 import { codexResult } from "../src/codex.ts"
 import { commandResult } from "../src/command.ts"
 import type { InspectionDeps } from "../src/inspect.ts"
@@ -138,8 +138,8 @@ export function piSession(repo: Repo, n: number, fields: Record<string, unknown>
 export const piSuccess = (text = "SDK proof\nACCEPTANCE: met") =>
   ({ state: "succeeded", text, error: null, usage: null, sessionFile: "/tmp/pi-session.jsonl", runId: "run-1" })
 
-export function unusedApi(): OpenCodePort {
-  return new Proxy({}, { get() { throw new Error("the Pi API is not used here") } }) as OpenCodePort
+export function unusedApi(): PiPort {
+  return new Proxy({}, { get() { throw new Error("the Pi API is not used here") } }) as PiPort
 }
 
 export function realDeps(api: PiAdapter = piAdapter(unusedApi())): InspectionDeps {

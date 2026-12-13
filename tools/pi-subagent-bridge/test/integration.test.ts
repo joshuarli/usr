@@ -8,7 +8,7 @@ import { appendFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, realpath
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { makeHybridBridge, type Scope } from "./harness-fixtures.ts"
-import type { OpenCodePort } from "../src/bridge.ts"
+import type { PiPort } from "../src/bridge.ts"
 import { nestedCallRefusal, registerTierGuard } from "./tier-fixtures.ts"
 import { resolveCurrentSubagentCapabilityCeiling } from "pi-subagents/capability-ceiling"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
@@ -39,22 +39,19 @@ function fixture() {
 
 function fake(cwd: string) {
   let model = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }
-  const api: OpenCodePort = {
-    create: async (input) => { model = input.model as typeof model; return { data: { id: "ses_fixture" } } },
-    prompt: async () => ({}),
-    steer: async () => ({ data: { delivered: true, deliveryStatus: "delivered" } }),
-    get: async () => ({ data: {
-      id: "ses_fixture", title: "usr-worker: demo", model, location: { directory: cwd },
-      metadata: { usr_worker_v1: { directory: cwd, model } }, outcome: "succeeded", error: null,
-    } }),
-    active: async () => ({ data: {} }),
-    inbox: async () => ({ data: [] }),
-    messages: async () => ({ data: [{ type: "assistant", content: [{ type: "text", text: "PROOF: ok\nACCEPTANCE: met" }] }] }),
-    interrupt: async () => ({ data: { interrupted: true } }),
-    models: async () => ({ data: [
+  const api: PiPort = {
+    create: async (input) => { model = { variant: "high", ...input.model }; return { id: "ses_fixture" } },
+    prompt: async () => {},
+    steer: async () => ({ delivered: true, deliveryStatus: "delivered" }),
+    get: async () => ({ id: "ses_fixture", model, cwd, outcome: "succeeded", error: null }),
+    active: async () => [],
+    inbox: async () => 0,
+    messages: async () => ({ text: "PROOF: ok\nACCEPTANCE: met", error: null }),
+    interrupt: async () => ({ interrupted: true }),
+    models: async () => [
       { id: "deepseek-v4.1-flash", providerID: "opencode-go", variants: [{ id: "high" }, { id: "max" }], enabled: true, status: "active" },
       { id: "muse-spark-1.3-contributor", providerID: "opencode-go", variants: [{ id: "medium" }, { id: "high" }], enabled: true, status: "active" },
-    ] }),
+    ],
   }
   const command: NonNullable<Parameters<typeof makeHybridBridge>[1]> = {
     available: () => true,

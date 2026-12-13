@@ -9,7 +9,7 @@ import { codexAvailable, startCodex } from "../src/codex.ts"
 import { makeFxAdapter } from "../src/fx.ts"
 import { optionalPiPort, diagnoseGoModel, piInstalled } from "../src/optional-pi.ts"
 import { piPort } from "../src/pi-port.ts"
-import { makeWorkerBridge, type OpenCodePort } from "../src/bridge.ts"
+import { makeWorkerBridge, type PiPort } from "../src/bridge.ts"
 import { devinPreflight } from "../src/devin-provider.ts"
 import type { LaunchRequest } from "../src/launch.ts"
 import { ALL_HARNESSES, NO_HARNESSES } from "./harness-fixtures.ts"
@@ -43,15 +43,14 @@ test("disabled Pi and providers do not load the SDK, resolve extensions, or insp
     available: false, issue: "Pi Devin provider is disabled in harnesses.json",
   })
   for (const port of [optionalPiPort(NO_HARNESSES), piPort({ switches: NO_HARNESSES })]) {
-    assert.deepEqual(await port.models({ location: { directory: "/absent" } }), { data: [] })
-    await assert.rejects(port.create({ title: "fixture", model, agent: "build", location: { directory: "/absent" },
-      metadata: { usr_worker_v1: { directory: "/absent", model } } }), /disabled in harnesses.json/)
+    assert.deepEqual(await port.models({ cwd: "/absent" }), [])
+    await assert.rejects(port.create({ cwd: "/absent", label: "fixture", readOnly: false, model }), /disabled in harnesses.json/)
   }
 })
 
 test("direct scoped Pi admission and correction reject disabled providers before touching the port", async () => {
   const denied = async () => { throw new Error("Disabled Pi port was called") }
-  const port: OpenCodePort = { models: denied, create: denied, prompt: denied, steer: denied,
+  const port: PiPort = { models: denied, create: denied, prompt: denied, steer: denied,
     get: denied, active: denied, inbox: denied, messages: denied, interrupt: denied }
   const bridge = makeWorkerBridge(port, model, NO_HARNESSES)
   assert.deepEqual(await bridge.modelCheck("/absent"), { model, available: false })
@@ -66,15 +65,14 @@ test("global bridge switch blocks direct adapters while native harnesses and pro
   assert.throws(() => startCodex(request, switches), /pi-subagent-bridge is disabled/)
   assert.throws(() => startCommand(request, switches), /pi-subagent-bridge is disabled/)
   const denied = async () => { throw new Error("Disabled Pi port was called") }
-  const port: OpenCodePort = { models: denied, create: denied, prompt: denied, steer: denied,
+  const port: PiPort = { models: denied, create: denied, prompt: denied, steer: denied,
     get: denied, active: denied, inbox: denied, messages: denied, interrupt: denied }
   const bridge = makeWorkerBridge(port, model, switches)
   assert.deepEqual(await bridge.modelCheck("/absent"), { model, available: false })
   await assert.rejects(bridge.start("/absent", "fixture", "fixture"), /pi-subagent-bridge is disabled/)
   await assert.rejects(bridge.preflightResume("/absent", "ses_fixture", "fixture"), /pi-subagent-bridge is disabled/)
   for (const adapter of [optionalPiPort(switches), piPort({ switches })])
-    await assert.rejects(adapter.create({ title: "fixture", model, agent: "build", location: { directory: "/absent" },
-      metadata: { usr_worker_v1: { directory: "/absent", model } } }), /pi-subagent-bridge is disabled/)
+    await assert.rejects(adapter.create({ cwd: "/absent", label: "fixture", readOnly: false, model }), /pi-subagent-bridge is disabled/)
   const root = mkdtempSync(join(tmpdir(), "disabled-bridge-fx-"))
   try {
     const fx = makeFxAdapter({ home: root, binary: "/absent/fx", binarySha256: "0".repeat(64),
