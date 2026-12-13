@@ -136,15 +136,6 @@ Next: 191
 - **Fix with:** security
 - **Effort:** S
 
-### USR-106 · P3 · An unacknowledged Pi steer freezes worker_status for the MCP server's life
-
-- **Area:** pi-subagent-bridge · steering
-- **Where:** tools/pi-subagent-bridge/src/hybrid.ts:668, 673, 678, 536, 307; README.md:113
-- **Problem:** A steer that returns pending keeps pending_steer with caller_pid set to the server's own pid; status skips advance while that caller lives and reconciles only when it is dead, so in a long-lived MCP server status becomes read-only: no lease release, no pre-edit fallback, and every later steer is refused. A repro using the hybrid test helpers showed state succeeded, pending true and the lease still held after the Pi run finished, and a second steer failed with A steer is already pending. test/hybrid.test.ts:812 stops before this point.
-- **Recommendation:** Record the steer request_id and reconcile it from the receipts file in advance, or resolve the steer as failed once the Pi run is terminal; advance when the pending caller is the current process. Acceptance: the repro shows the lease released and last_steer set.
-- **Fix with:** audit-implicit-state-machine
-- **Effort:** S
-
 ### USR-107 · P3 · Bridge session lock can be stolen from a live holder and never recovers a dead one
 
 - **Area:** pi-subagent-bridge · locking

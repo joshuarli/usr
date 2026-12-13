@@ -56,6 +56,7 @@ function fake(cwd: string) {
   let devin = false
   let commandAvailable = true, commandDone = false, commandFailure: string | null = null
   let commandFinalText: string | null = null
+  let steerData: Record<string, unknown> = { delivered: true, deliveryStatus: "delivered" }
   let model = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }
   const api: OpenCodePort = {
     create: async (input) => {
@@ -66,7 +67,7 @@ function fake(cwd: string) {
     prompt: async (input) => { calls.push(input); return {} },
     steer: async (input) => {
       calls.push({ op: "steer", input })
-      return { data: { delivered: true, deliveryStatus: "delivered" } }
+      return { data: steerData }
     },
     get: async () => ({ data: {
       id: "ses_fixture", title: "usr-worker: demo",
@@ -107,6 +108,7 @@ function fake(cwd: string) {
     failPi: (error: string) => { piState = "failed"; piError = { code: 429, message: error } },
     setPiState: (state: string) => { piState = state },
     omitGo: () => { variants = [] },
+    steerUnacknowledged: (requestId: string) => { steerData = { request_id: requestId, accepted: false, delivery_status: "pending" } },
     withDevin: () => { devin = true },
     noCommand: () => { commandAvailable = false },
     failCommand: (error: string, finalText?: string) => {
@@ -997,6 +999,69 @@ test("worker_steer on the Pi backend forwards the note through the native steer 
     const status = await bridge.status(f.cwd, task.session_id)
     assert.equal(status.steers, 1)
     assert.equal(status.steer_limit, STEER_LIMIT)
+  } finally { f.close() }
+})
+
+async function unacknowledgedPiSteer(f: ReturnType<typeof fixture>, m: ReturnType<typeof fake>, receipts?: string) {
+  m.noCommand()
+  m.setPiState("running")
+  m.steerUnacknowledged("steer-1")
+  const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+  const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+  assert.equal(task.backend, "pi")
+  if (receipts) writeFileSync(join(stateDir(f.cwd), "ses_fixture.pi.json"), JSON.stringify({ run: { pid: 2 ** 22 + 17, output: receipts + ".result", errors: receipts + ".stderr", receipts } }))
+  const steered = await bridge.steer(f.cwd, task.session_id, "Use the new helper")
+  assert.equal(steered.status, "pending")
+  assert.equal((await bridge.status(f.cwd, task.session_id)).pending_steer?.note, "Use the new helper")
+  return { bridge, task }
+}
+
+test("an unacknowledged Pi steer is settled as failed once the Pi run is terminal and releases the lease", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), { bridge, task } = await unacknowledgedPiSteer(f, m)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), task.session_id)
+    m.setPiState("succeeded")
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(status.state, "succeeded")
+    assert.equal(status.pending_steer, null)
+    assert.equal(status.last_steer?.outcome, "failed")
+    assert.equal(status.steers, 0)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
+    await assert.rejects(bridge.steer(f.cwd, task.session_id, "again"), /use worker_resume/)
+  } finally { f.close() }
+})
+
+test("an unacknowledged Pi steer completes when its receipt lands and fails when the receipt rejects it", async () => {
+  for (const [receipt, outcome, steers] of [
+    [{ id: "steer-1", ok: true, data: { delivered: true } }, "completed", 1],
+    [{ id: "steer-1", ok: false, error: "no active run" }, "failed", 0],
+  ] as const) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd), receipts = join(f.root, ".work", "steer-receipts.ndjson")
+      writeFileSync(receipts, JSON.stringify({ id: "other", ok: false }) + "\n")
+      const { bridge, task } = await unacknowledgedPiSteer(f, m, receipts)
+      appendFileSync(receipts, JSON.stringify(receipt) + "\n")
+      const status = await bridge.status(f.cwd, task.session_id)
+      assert.equal(status.pending_steer, null)
+      assert.equal(status.last_steer?.outcome, outcome)
+      assert.equal(status.steers, steers)
+      assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), task.session_id)
+    } finally { f.close() }
+  }
+})
+
+test("a Pi steer still awaiting its receipt stays pending while the run is live", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), receipts = join(f.root, ".work", "steer-receipts.ndjson")
+    writeFileSync(receipts, "")
+    const { bridge, task } = await unacknowledgedPiSteer(f, m, receipts)
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(status.pending_steer?.note, "Use the new helper")
+    assert.equal(status.last_steer, null)
+    await assert.rejects(bridge.steer(f.cwd, task.session_id, "again"), /steer.*pending/i)
   } finally { f.close() }
 })
 

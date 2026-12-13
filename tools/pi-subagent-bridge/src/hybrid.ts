@@ -16,7 +16,7 @@ import { diagnoseGoModel } from "./optional-pi.ts"
 import { devinPreflight } from "./devin-provider.ts"
 import { changes, clearHarnessState, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
 import {
-  attentionOf, fallbackNotice, fallbackSource, inspectSession, observeExecution, quota, runnerStatus, settledState,
+  attentionOf, fallbackNotice, fallbackSource, inspectSession, observeExecution, piSteerReceipt, quota, runnerStatus, settledState,
   type Inspection, type InspectionDeps, type Known,
 } from "./inspect.ts"
 import { ExhaustionStore, type ExhaustedRoute, type RouteRef } from "./exhaustion.ts"
@@ -397,7 +397,16 @@ export function makeHybridBridge(api: PiAdapter, command = {
         if (completed) s.steers = (s.steers ?? 0) + 1
         finishSteer(s, completed ? "completed" : "failed")
       }
+      const pendingPi = s.pending_steer?.request_id !== undefined && s.execution.kind === "pi" ? { requestId: s.pending_steer.request_id, piId: s.execution.session_id } : null
+      if (pendingPi) {
+        const answer = piSteerReceipt(stateDir(s.cwd), pendingPi.piId, pendingPi.requestId)
+        if (answer === "accepted") {
+          s.steers = (s.steers ?? 0) + 1
+          finishSteer(s, "completed")
+        } else if (answer === "rejected") finishSteer(s, "failed")
+      }
       const observation = await observeExecution(s, stateDir(s.cwd), inspection)
+      if (s.pending_steer && s.execution.kind === "pi" && attentionOf(observation.state) !== "active") finishSteer(s, "failed")
       if (quota(observation.error) && s.execution.kind !== "transition") {
         const target = s.execution.kind === "process" ? processTarget(s.execution) : { executor: "pi" as const, selection: s.execution.selection }
         const ref = routeRef(target)
@@ -708,7 +717,8 @@ export function makeHybridBridge(api: PiAdapter, command = {
       assertBridgeEnabled(switches)
       const current = load(cwd, id)
       const alive = current.pending_steer && callerAlive(current.pending_steer.caller_pid)
-      const detached = alive && current.pending_steer?.phase === "relaunching" && !existsSync(pathFor(current.cwd, current.id) + ".lock")
+      const unlocked = !existsSync(pathFor(current.cwd, current.id) + ".lock")
+      const detached = alive && unlocked && (current.pending_steer?.phase === "relaunching" || current.pending_steer?.request_id !== undefined)
       if (alive && !detached) return statusResponse(await inspectSession(current, readStateDir(current.cwd), inspection))
       const advanced = await advance(cwd, id, !!detached)
       return statusResponse(await inspectSession(advanced.session, readStateDir(advanced.session.cwd), inspection, advanced.known))
@@ -886,8 +896,15 @@ export function makeHybridBridge(api: PiAdapter, command = {
         let receipt: Awaited<ReturnType<typeof worker.steer>>
         try {
           receipt = await beforeDeadline(worker.steer(s.cwd, sessionId, steering))
-          if (receipt.receipt.accepted === false) return { session_id: s.id, backend: backendOf(s), status: "pending", interrupted: false,
-            steers: s.steers ?? 0, steer_limit: STEER_LIMIT, receipt }
+          if (receipt.receipt.accepted === false) {
+            const requestId = receipt.receipt.request_id
+            if (typeof requestId === "string" && requestId !== "") {
+              s.pending_steer.request_id = requestId
+              save(s)
+            }
+            return { session_id: s.id, backend: backendOf(s), status: "pending", interrupted: false,
+              steers: s.steers ?? 0, steer_limit: STEER_LIMIT, receipt }
+          }
           s.steers = (s.steers ?? 0) + 1
           finishSteer(s, "completed")
         } catch (error) {
