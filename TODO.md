@@ -10,15 +10,6 @@ Next: 191
 - **Fix with:** durable-state
 - **Effort:** M
 
-### USR-101 · P2 · Alpine wget-pipe bootstrap fails when USER_NAME is unset
-
-- **Area:** Alpine provisioner
-- **Where:** host/setup.sh:163; host/alpine/provision.py:1150, 992; host/alpine/README.md:48, 79, 104, 159
-- **Problem:** setup.sh always exports USER_NAME=${USER_NAME:-}, so provision.py's os.environ.get("USER_NAME", "josh") returns an empty string and resolve_user('') fails with user does not exist. The documented one-liners therefore fail unless USER_NAME is set, contradicting README:104 (defaults to user josh); setup.sh:47 defaults to josh while provision.py sees empty. The VM journey always sets USER_NAME, so no check covers this path. Proven by code trace, not on an Alpine host.
-- **Recommendation:** Own the default in one place, for example os.environ.get("USER_NAME") or "josh" in provision.py, and stop exporting an empty value. Acceptance: a test running provision main with USER_NAME='' resolves the user josh.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-105 · P2 · A worker that leaves a background process stays running and cannot be cancelled
 
 - **Area:** pi-subagent-bridge · process lifecycle
