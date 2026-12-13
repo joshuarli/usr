@@ -13,7 +13,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "EOFError: Compressed file ended before the end-of-stream marker was reached",

@@ -5,8 +5,15 @@ usage: worktree-retire WORKTREE --into REV [--discard-ignored] [--dry-run]
 
 The caller must establish that the lane is finished and quiescent. The checkout
 must be unlocked, clean and free of a bridge lease. Its HEAD must be an ancestor
-of REV, or REV must contain the exact net changes of a lane with no unique merge
-commits. REV resolves against the current directory when it belongs to this
+of REV, REV must contain the exact net changes of a lane with no unique merge
+commits, or every lane commit must have an equal patch on REV (git cherry) with
+no later REV commit touching the lane's paths; such a lane keeps its branch. The
+integration check runs before the ignored-files check. Before removing anything,
+every path under the checkout must be owned by the caller, with owner rwx on
+directories; otherwise the lane is kept with the offending paths and the chmod
+or container chown that fixes them. A directory whose Git registration is
+already gone (an interrupted removal) is finished by a rerun, which deletes the
+directory and leaves branches alone. REV resolves against the current directory when it belongs to this
 repository, otherwise against the primary checkout. Ignored files are listed
 and block removal unless --discard-ignored is given. A branch is deleted only
 when its history is in the integration revision, a surviving ref retains that
@@ -28,6 +35,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -172,8 +180,9 @@ def submodule_survives(common: Path, head: str) -> bool:
     return bool(refs.stdout.strip())
 
 
-def collect_submodule_worktrees(path: Path, primary: Path, discard_ignored: bool) -> list[tuple[Path, Path]]:
+def collect_submodule_worktrees(path: Path, primary: Path) -> tuple[list[tuple[Path, Path]], list[str]]:
     collected: list[tuple[Path, Path]] = []
+    ignored_notices: list[str] = []
     for _oid, rel in gitlinks(path):
         sub = path / rel
         if not (sub / ".git").exists():
@@ -212,8 +221,8 @@ def collect_submodule_worktrees(path: Path, primary: Path, discard_ignored: bool
             raise Kept(f"kept {path}: submodule {rel} has uncommitted or untracked files")
         ignored = [line[3:] for line in git(sub, "status", "--porcelain", "--ignored=matching",
                                             "--untracked-files=all").stdout.splitlines() if line.startswith("!! ")]
-        if ignored and not discard_ignored:
-            raise Kept(f"kept {path}: submodule {rel} has ignored files, pass --discard-ignored: " + ", ".join(ignored))
+        if ignored:
+            ignored_notices.append(f"kept {path}: submodule {rel} has ignored files, pass --discard-ignored: " + ", ".join(ignored))
         for _nested_oid, nested_rel in gitlinks(sub):
             if submodule_gitdirs(sub / nested_rel) is not None:
                 raise Kept(f"kept {path}: submodule {rel} contains nested submodule {nested_rel}; refusing")
@@ -222,7 +231,7 @@ def collect_submodule_worktrees(path: Path, primary: Path, discard_ignored: bool
         if not branch and not submodule_survives(common, head):
             raise Kept(f"kept {path}: submodule {rel} detached HEAD {head[:12]} has no surviving branch, tag or remote-tracking ref")
         collected.append((sub_resolved, common))
-    return collected
+    return collected, ignored_notices
 
 
 def is_ancestor(cwd: Path, before: str, after: str) -> bool:
@@ -257,6 +266,25 @@ def tree_changes(cwd: Path, base: str, revision: str) -> dict[str, str]:
     return {path: change for change, path in zip(fields, fields, strict=True)}
 
 
+def overwritten_after_pick(path: Path, base: str, head: str, into: str) -> bool:
+    lane_paths = set(git(path, "diff", "--name-only", "--no-renames", "-z", base, head, "--").stdout.split("\0")[:-1])
+    picked: list[str] = []
+    later: list[str] = []
+    for line in git(path, "log", "--right-only", "--cherry-mark", "--no-merges", "--format=%m %H",
+                    f"{head}...{into}").stdout.splitlines():
+        mark, _, commit = line.partition(" ")
+        if mark == "=":
+            picked.append(commit)
+        elif mark == ">":
+            later.append(commit)
+    for commit in later:
+        touched = set(git(path, "diff-tree", "-r", "--root", "--no-commit-id", "--name-only", "--no-renames",
+                          "-z", commit).stdout.split("\0")[:-1])
+        if touched & lane_paths and any(is_ancestor(path, pick, commit) for pick in picked):
+            return True
+    return False
+
+
 def integrated(path: Path, head: str, into: str) -> str | None:
     if is_ancestor(path, head, into):
         return "ancestor"
@@ -274,6 +302,9 @@ def integrated(path: Path, head: str, into: str) -> str | None:
     dest_changes = tree_changes(path, base, into)
     if lane_changes and all(dest_changes.get(name) == change for name, change in lane_changes.items()):
         return "patch-equivalent"
+    cherry = git(path, "cherry", into, head).stdout.splitlines()
+    if cherry and all(line.startswith("- ") for line in cherry) and not overwritten_after_pick(path, base, head, into):
+        return "equal-patch"
     return None
 
 
@@ -295,21 +326,110 @@ def delete_branch(primary: Path, path: Path, branch: str, head: str, into: str, 
     return f"deleted branch {name}"
 
 
+def blocked_paths(root: Path) -> list[str]:
+    euid = os.geteuid()
+    if euid == 0:
+        return []
+    blocked: list[str] = []
+    pending = [root]
+    while pending:
+        current = pending.pop()
+        try:
+            info = current.lstat()
+        except OSError as exc:
+            blocked.append(f"{current} ({exc.strerror})")
+            continue
+        if info.st_uid != euid:
+            blocked.append(f"{current} (owned by uid {info.st_uid})")
+        if not stat.S_ISDIR(info.st_mode):
+            continue
+        if info.st_uid == euid and info.st_mode & 0o700 != 0o700:
+            blocked.append(f"{current} (mode {info.st_mode & 0o777:03o} lacks owner rwx)")
+        try:
+            with os.scandir(current) as entries:
+                pending.extend(Path(entry.path) for entry in entries)
+        except OSError as exc:
+            if info.st_uid == euid and info.st_mode & 0o700 == 0o700:
+                blocked.append(f"{current} ({exc.strerror})")
+    return sorted(blocked)
+
+
+def unremovable_message(path: Path, blocked: list[str]) -> str:
+    shown = ", ".join(blocked[:10])
+    more = f" and {len(blocked) - 10} more" if len(blocked) > 10 else ""
+    target = shlex.quote(str(path))
+    return (f"kept {path}: {len(blocked)} path(s) cannot be deleted by uid {os.geteuid()}, so nothing was removed: "
+            f"{shown}{more}. Make them removable, then rerun: chmod -R u+rwX {target} for read-only paths; "
+            f"for paths owned by another uid (such as root-owned container output) "
+            f"docker run --rm -v {target}:/fix alpine chown -R {os.geteuid()}:{os.getegid()} /fix")
+
+
+def leftover_gitdir(path: Path) -> Path | None:
+    gitfile = path / ".git"
+    try:
+        if not stat.S_ISREG(gitfile.lstat().st_mode):
+            return None
+        text = gitfile.read_text()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not text.startswith("gitdir: ") or text.count("\n") > 1:
+        return None
+    return Path(os.path.normpath(path / text.removeprefix("gitdir: ").strip()))
+
+
+def half_removed_primary(path: Path) -> Path | None:
+    primary = path.parent.parent.parent
+    if path.parent.name != "wt" or path.parent.parent.name != ".work" or not (primary / ".git").is_dir():
+        return None
+    gitdir = leftover_gitdir(path)
+    if gitdir is None or gitdir.parent != primary.resolve() / ".git/worktrees" or gitdir.exists():
+        return None
+    entries = worktree_entries(primary)
+    if not entries or "bare" in entries[0] or Path(entries[0]["worktree"]).resolve() != primary.resolve():
+        return None
+    if any(Path(entry["worktree"]).resolve() == path for entry in entries):
+        return None
+    return primary
+
+
+def finish_half_removed(path: Path, dry_run: bool) -> list[str]:
+    stale = []
+    for current, dirs, files in os.walk(path):
+        if current != str(path) and ".git" in files:
+            nested = leftover_gitdir(Path(current))
+            if nested is None or nested.exists():
+                stale.append(current)
+        dirs[:] = [name for name in dirs if not Path(current, name).is_symlink()]
+    if stale:
+        raise Kept(f"kept {path}: registration is gone but nested worktree {stale[0]} is still registered or unreadable; "
+                    "retire it first")
+    blocked = blocked_paths(path)
+    if blocked:
+        raise Kept(unremovable_message(path, blocked))
+    note = "its branch was not examined and is kept"
+    if dry_run:
+        return [f"would finish removing {path} (registration already gone; {note})"]
+    shutil.rmtree(path)
+    return [f"finished removing {path} (registration already gone; {note})"]
+
+
 def retire(request: Path, into: str | None, discard_ignored: bool = False, dry_run: bool = False) -> list[str]:
     path = request.resolve(strict=True)
     if Path(os.path.abspath(request)) != path:
         raise Kept(f"refusing {request}: use the canonical lane worktree path {path}")
     caller = Path.cwd()
+    if caller.is_relative_to(path):
+        raise Kept(f"refusing {path}: current directory is inside the worktree")
+    if half_removed_primary(path) is not None:
+        return finish_half_removed(path, dry_run)
     primary, entry = registered_lane(path, caller)
     if "locked" in entry:
         raise Kept(f"kept {path}: worktree is locked")
-    submodules = collect_submodule_worktrees(path, primary, discard_ignored)
+    submodules, submodule_ignored = collect_submodule_worktrees(path, primary)
     if git(path, "status", "--porcelain", "--untracked-files=all").stdout.strip():
         raise Kept(f"kept {path}: uncommitted or untracked files")
     ignored = [line[3:] for line in git(path, "status", "--porcelain", "--ignored=matching",
                                         "--untracked-files=all").stdout.splitlines() if line.startswith("!! ")]
-    if ignored and not discard_ignored:
-        raise Kept(f"kept {path}: review ignored files, then pass --discard-ignored: " + ", ".join(ignored))
     head = entry["HEAD"]
     branch = entry.get("branch", "")
     # Two detached checkouts must not each rely on the other while both retire.
@@ -341,7 +461,14 @@ def retire(request: Path, into: str | None, discard_ignored: bool = False, dry_r
         if not survives_removal(primary, path, into_rev, branch):
             raise Kept(f"kept {path}: integration revision {into} has no surviving ref or checkout")
         detail = f" ({verdict} of {into})"
+    if submodule_ignored and not discard_ignored:
+        raise Kept(submodule_ignored[0])
+    if ignored and not discard_ignored:
+        raise Kept(f"kept {path}: review ignored files, then pass --discard-ignored: " + ", ".join(ignored))
     check_bridge_lease(primary, path)
+    blocked = blocked_paths(path)
+    if blocked:
+        raise Kept(unremovable_message(path, blocked))
     if dry_run:
         lines = [f"would remove {sub} (submodule worktree)" for sub, _common in submodules]
         lines.append(f"would remove {path}{detail}")

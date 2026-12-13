@@ -566,6 +566,133 @@ class WorktreeRetireTests(unittest.TestCase):
         self.assertIn("canonical lane worktree path", result.stderr)
         self.assertTrue(path.exists())
 
+    def cherry_lane(self, name, picked):
+        body = "".join(f"line {number}\n" for number in range(20))
+        self.commit(self.repo, "shared", body)
+        path = self.lane(name)
+        self.commit(path, "shared", body.replace("line 0\n", "head\n"))
+        self.commit(path, "shared", (path / "shared").read_text().replace("line 19\n", "tail\n"))
+        self.commit(self.repo, "shared", body.replace("line 10\n", "middle\n"))
+        for rev in picked:
+            self.git(self.repo, "cherry-pick", f"{name}{rev}")
+        return path
+
+    def test_equal_patch_lane_is_retired_with_branch_kept(self):
+        path = self.cherry_lane("picked", ("~1", ""))
+        self.assertNotEqual(self.git(path, "rev-parse", "HEAD:shared"), self.git(self.repo, "rev-parse", "HEAD:shared"))
+        result = self.retire(path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("equal-patch of main", result.stdout)
+        self.assertIn("kept branch picked (not an ancestor of main)", result.stdout)
+        self.assertFalse(path.exists())
+        self.assertIn("picked", self.branches())
+
+    def test_lane_with_one_unmatched_commit_is_still_refused(self):
+        path = self.cherry_lane("partial", ("~1",))
+        result = self.retire(path)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("not integrated", result.stderr)
+        self.assertTrue(path.exists())
+
+    def test_dry_run_reports_integration_refusal_before_ignored_files(self):
+        path = self.lane("open-ignored")
+        self.commit(path, "feature", "x\n")
+        (path / "build").mkdir()
+        (path / "build/out.bin").write_text("x")
+        result = self.retire(path, "--dry-run")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("not integrated", result.stderr)
+        self.assertNotIn("--discard-ignored", result.stderr)
+
+    def tool_module(self):
+        import runpy
+        return runpy.run_path(str(TOOL), run_name="worktree_retire_under_test")
+
+    def registered(self, path):
+        return str(path) in self.git(self.repo, "worktree", "list", "--porcelain")
+
+    @unittest.skipIf(os.geteuid() == 0, "root bypasses directory modes")
+    def test_read_only_directory_is_refused_before_deregistration(self):
+        path = self.lane("readonly")
+        (path / "build/mod").mkdir(parents=True)
+        (path / "build/mod/file.go").write_text("x")
+        (path / "build/mod").chmod(0o555)
+        self.addCleanup(lambda: (path / "build/mod").exists() and (path / "build/mod").chmod(0o755))
+        for extra in (("--discard-ignored",), ("--discard-ignored", "--dry-run")):
+            with self.subTest(extra=extra):
+                result = self.retire(path, *extra)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(str(path / "build/mod"), result.stderr)
+                self.assertIn("chmod -R u+rwX", result.stderr)
+                self.assertTrue(self.registered(path))
+                self.assertTrue((path / "build/mod/file.go").exists())
+        (path / "build/mod").chmod(0o755)
+        self.assertEqual(self.retire(path, "--discard-ignored").returncode, 0)
+        self.assertFalse(path.exists())
+
+    def test_foreign_owned_path_is_refused_before_deregistration(self):
+        from unittest import mock
+        module = self.tool_module()
+        path = self.lane("foreign")
+        (path / "build").mkdir()
+        (path / "build/root.bin").write_text("x")
+        own = os.geteuid()
+        with mock.patch.object(os, "geteuid", return_value=own + 1), \
+                mock.patch.object(Path, "cwd", return_value=self.repo), \
+                mock.patch.dict(os.environ, self.env, clear=True):
+            with self.assertRaises(module["Kept"]) as refused:
+                module["retire"](path, "main", discard_ignored=True)
+        message = str(refused.exception)
+        self.assertIn(str(path / "build/root.bin"), message)
+        self.assertIn(f"owned by uid {own}", message)
+        self.assertIn("chown -R", message)
+        self.assertTrue(self.registered(path))
+        self.assertTrue((path / "build/root.bin").exists())
+
+    def half_removed(self, name):
+        path = self.lane(name)
+        (path / "build/deep").mkdir(parents=True)
+        (path / "build/deep/out.bin").write_text("x")
+        shutil.rmtree(self.repo / ".git/worktrees" / name)
+        return path
+
+    def test_half_removed_lane_is_finished_by_a_rerun(self):
+        path = self.half_removed("halfway")
+        self.assertFalse(self.registered(path))
+        dry = self.retire(path, "--dry-run")
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn("would finish removing", dry.stdout)
+        self.assertTrue(path.exists())
+        result = self.retire(path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("finished removing", result.stdout)
+        self.assertFalse(path.exists())
+        self.assertIn("halfway", self.branches())
+
+    @unittest.skipIf(os.geteuid() == 0, "root bypasses directory modes")
+    def test_half_removed_lane_with_read_only_directory_is_refused(self):
+        path = self.half_removed("stuck")
+        (path / "build/deep").chmod(0o555)
+        self.addCleanup(lambda: (path / "build/deep").exists() and (path / "build/deep").chmod(0o755))
+        result = self.retire(path)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(str(path / "build/deep"), result.stderr)
+        self.assertTrue((path / "build/deep/out.bin").exists())
+
+    def test_unrelated_directory_with_a_dangling_gitfile_is_not_removed(self):
+        for name, gitfile in (("outside", "gitdir: /nonexistent/worktrees/outside\n"),
+                              ("nofile", None),
+                              ("elsewhere", f"gitdir: {self.repo}/other/worktrees/elsewhere\n")):
+            with self.subTest(name=name):
+                path = self.repo / ".work/wt" / name
+                path.mkdir(parents=True)
+                (path / "keep.txt").write_text("x")
+                if gitfile:
+                    (path / ".git").write_text(gitfile)
+                result = self.retire(path)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertTrue((path / "keep.txt").exists())
+
     def test_dry_run_changes_nothing(self):
         path = self.lane("dry")
         result = self.retire(path, "--dry-run")

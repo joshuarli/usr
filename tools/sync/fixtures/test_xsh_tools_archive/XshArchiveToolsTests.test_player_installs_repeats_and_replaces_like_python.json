@@ -151,9 +151,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 2,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 2,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -164,12 +164,12 @@
     {
      "detail": "installed",
      "name": "tool:ffmpeg",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:player",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -416,9 +416,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 2,
+    "applied": 1,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -429,7 +429,7 @@
     {
      "detail": "installed",
      "name": "tool:ffmpeg",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -549,9 +549,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 2,
+    "applied": 1,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -562,7 +562,7 @@
     {
      "detail": "installed",
      "name": "tool:ffmpeg",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -666,9 +666,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 1,
     "login": 0,
     "tolerated": 0
@@ -679,7 +679,7 @@
     {
      "detail": "installed",
      "name": "tool:ffmpeg",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "RuntimeError: install player skipped: existing $ROOT/home/Applications/Player.app is not managed by dl",
@@ -862,9 +862,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 2,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 2,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -875,12 +875,12 @@
     {
      "detail": "installed",
      "name": "tool:ffmpeg",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
      "name": "tool:player",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -1063,9 +1063,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 2,
+    "applied": 1,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -1076,7 +1076,7 @@
     {
      "detail": "installed",
      "name": "tool:ffmpeg",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -1163,9 +1163,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 2,
+    "applied": 1,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -1176,7 +1176,7 @@
     {
      "detail": "installed",
      "name": "tool:ffmpeg",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -1263,9 +1263,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 2,
+    "applied": 1,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -1276,7 +1276,7 @@
     {
      "detail": "installed",
      "name": "tool:ffmpeg",
-     "state": "applied"
+     "state": "current"
     },
     {
      "detail": "installed",

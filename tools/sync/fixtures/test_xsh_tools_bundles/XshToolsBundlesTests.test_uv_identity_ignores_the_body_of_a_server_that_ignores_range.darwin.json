@@ -46,7 +46,7 @@
     {
      "detail": "installed",
      "name": "tool:uv",
-     "state": "applied"
+     "state": "current"
     }
    ],
    "stderr": [],
@@ -76,7 +76,7 @@
     {
      "detail": "installed",
      "name": "tool:uv",
-     "state": "applied"
+     "state": "current"
     }
    ],
    "stderr": [],

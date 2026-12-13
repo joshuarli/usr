@@ -26,6 +26,9 @@ DOC = "docs/development.md"
 BEGIN = "<!-- checks:begin -->"
 END = "<!-- checks:end -->"
 TAIL = 4000
+LINT_PINS = dict(line.split() for line in (ROOT / "bootstrap/python-lint.pin").read_text().splitlines())
+RUFF = f"ruff@{LINT_PINS['ruff']}"
+TY = f"ty@{LINT_PINS['ty']}"
 
 Platform = Literal["any", "darwin", "linux"]
 
@@ -87,6 +90,7 @@ PK = Area("`pk` process picker")
 SPKILL = Area("`spkill` safe pkill")
 DSH = Area("DeepSeek launcher")
 CLAUDE_API = Area("Claude API launcher")
+CLAUDE_GATEWAYS = Area("Claude gateway launchers (`claude-or`, `claude-ds`)")
 CODEX_API = Area("Codex API launcher")
 PI_CODEX_API = Area("Pi direct OpenAI API launcher")
 CLI_STATUS = Area("CLI failure propagation")
@@ -104,6 +108,7 @@ PUSH_GUARD = Area("the repository pre-push hook (`.githooks`)")
 PY_ALLOWLIST = Area("a Python file or the Python allowlist (`tools/python-allowlist`)")
 XSH_FS_LINT = Area("an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`)")
 ZSH = Area("zsh shim")
+SH_SHIM = Area("`sh` shim and shared shell environment")
 MDTOOL = Area("a hook or `mdtool`")
 PERF_GATE = Area("`perf-gate-ready`")
 GPU_GATE = Area("`gpu-gate-ready`")
@@ -112,7 +117,7 @@ SETUP_LINUX = Area("`host/setup-linux`")
 MACOS_SYNC = Area("macOS sync side effects")
 POWER = Area("Linux `power-policy` or its test harness")
 SHELL = Area("a shell script")
-PYTHON = Area("a Python script", "both read `ruff.toml` and `ty.toml`")
+PYTHON = Area("a Python script", "both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint`")
 MACOS_TOOLS = Area("macOS tools")
 BENCH = Area("`make bench` workloads (`tools/bench`)", "run `make bench` for a timed run")
 EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `experiment run --hypothesis TEXT`")
@@ -130,6 +135,8 @@ HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpa
 CODE_MODE = Area("Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
                  "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; "
                  "`sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
+EXPORT_COOKIES = Area("`export-cookies`")
+DEVIN_PROVIDER = Area("Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`)")
 MARKDOWN = Area("Markdown", "see below for `mdtool refs`, `router`, and `check`")
 XSH = Area("XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment",
            "a check is skipped when the pinned XSH runtime cannot be obtained, and `--changed` names a slow one instead of running it: "
@@ -169,13 +176,13 @@ def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] 
     return Check(check_id, (XSH,), run(path, *tests), (*suite, *fixture, path), tmpdir=True, xsh=True, slow=slow)
 
 REGISTRY: tuple[Check, ...] = (
-    Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py"), tmpdir=True),
+    Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py", "bootstrap/python-lint.pin"), tmpdir=True),
     Check("sbx", (SBX,), py("dotfiles/sbx-test.py"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True),
     Check("sbx-live", (SBX,), py("dotfiles/sbx-test.py", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
     Check("sync-integration", (DAG,), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "FixtureTreeTests"),
           ("tools/sync/test_integration.py", "tools/sync/xsh_prepared.py", "tools/sync/fixtures/update")),
     Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
-    Check("decide-ruff", (DECIDE,), ("uvx", "ruff", "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
+    Check("decide-ruff", (DECIDE,), ("uvx", RUFF, "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
     Check("pi-git-guard", (GUARD,), ("node", "dotfiles/pi-git-guard-test.mjs"), ("dotfiles/pi-git-guard-test.mjs", "dotfiles/base/.pi/agent/extensions/git-guard"), needs=("node",), note="no Pi login or network"),
     Check("pi-release-install", (PI_RELEASE,), bl("tools/pi/test_release_install.py"), ("tools/pi/",), tmpdir=True),
     Check("pi-offline", (PI_RELEASE,), bl("tools/pi/test_offline.py"), ("tools/pi/",), tmpdir=True),
@@ -193,6 +200,9 @@ REGISTRY: tuple[Check, ...] = (
            "tools/pi-subagent-bridge/src/codex.ts", "tools/pi-subagent-bridge/src/command.ts",
            "tools/pi-subagent-bridge/test/worker-env.test.ts"), needs=("node",)),
     Check("bridge", (BRIDGE,), ("npm", "test"), ("tools/pi-subagent-bridge/", "harnesses.json"), cwd="tools/pi-subagent-bridge", tmpdir=True, needs=("npm",)),
+    Check("devin-provider", (DEVIN_PROVIDER,), ("node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/devin-provider.test.ts"),
+          ("harnesses.json", "tools/pi-subagent-bridge/src/devin-provider.ts", "tools/pi-subagent-bridge/src/harnesses.ts",
+           "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/pi-subagent-bridge/test/devin-provider.test.ts"), needs=("node",)),
     Check("pi-profile", (PI_PROFILE,), bl("dotfiles/pi-test.py"), ("dotfiles/base/.pi/", "dotfiles/pi-test.py", "tools/policy/policy.generated.json", "dotfiles/base/.agents/skills/orchestrate/")),
     Check("pi-provider-switches", (PI_PROFILE,), ("node", "dotfiles/pi-provider-switches-test.mjs"),
           (*HARNESS_SWITCHES, "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "dotfiles/pi-provider-switches-test.mjs"), needs=("node",)),
@@ -275,6 +285,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("yt-dlp-shellcheck", (YTDLP,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"), ("dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"), needs=("shellcheck",)),
     Check("cleanup-sessions", (CLEANUP_SESSIONS,), py("dotfiles/cleanup-sessions-test.py"), ("dotfiles/base/.local/bin/cleanup-sessions", "dotfiles/cleanup-sessions-test.py"), tmpdir=True),
     Check("sweep", (SWEEP,), py("dotfiles/sweep-test.py"), ("dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.py"), tmpdir=True),
+    Check("export-cookies", (EXPORT_COOKIES,), py("dotfiles/export-cookies-test.py"),
+          ("dotfiles/darwin/.local/bin/export-cookies.py", "dotfiles/export-cookies-test.py")),
     Check("pk", (PK,), py("dotfiles/pk-test.py"), ("dotfiles/base/.local/bin/pk", "dotfiles/pk-test.py")),
     Check("spkill", (SPKILL,), py("dotfiles/spkill-test.py"), ("dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.py")),
     Check("pk-sh-syntax", (PK,), ("sh", "-n", "dotfiles/base/.local/bin/pk"), ("dotfiles/base/.local/bin/pk",)),
@@ -284,6 +296,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("dsh-shellcheck", (DSH,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"), ("dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"), needs=("shellcheck",)),
     Check("claude-api", (CLAUDE_API,), ("sh", "dotfiles/claude-api-test.sh"), ("dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh")),
     Check("claude-api-shellcheck", (CLAUDE_API,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"), ("dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"), needs=("shellcheck",)),
+    Check("claude-gateways", (CLAUDE_GATEWAYS,), ("sh", "dotfiles/claude-gateways-test.sh"), ("dotfiles/base/.local/bin/claude-or", "dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh")),
     Check("codex-api", (CODEX_API,), py("dotfiles/codex-api-test.py"),
           ("dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.py", "tools/policy/policy.generated.json"), tmpdir=True),
     Check("pi-codex-api", (PI_CODEX_API,), py("dotfiles/pi-codex-api-test.py"),
@@ -318,7 +331,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("standards-manifest", (STANDARDS,), ("dotfiles/base/.local/bin/standards", "manifest", "--check"), STANDARDS_INPUTS, tmpdir=True),
     Check("standards-xsh", (STANDARDS,), ("sh", "tools/standards/reference-corpus.sh", "check"), STANDARDS_INPUTS),
     Check("policy-generated", (POLICY,), ("node", "tools/policy/generate.ts", "--check"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", *GENERATED_POLICY), needs=("node",)),
-    Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
+    Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts", "tools/policy/claim.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
     Check("capability-inventory", (POLICY, DOCTOR), py("tools/sync/test_capabilities.py"), ("tools/sync/capabilities.py", "tools/sync/test_capabilities.py", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
     Check("policy-visualization", (POLICY,), ("node", "tools/policy/subagent-visualization.ts", "--check"),
           ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "docs/subagents.html"), needs=("node",)),
@@ -345,6 +358,7 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.local/bin/codex-campaign-closeout", "dotfiles/base/.local/bin/codex_campaign_closeout.xsh",
            "dotfiles/codex-campaign-closeout-test.sh", "dotfiles/codex-campaign-closeout-test.xsh",
            "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"), tmpdir=True),
+    Check("sh-shim", (SH_SHIM,), ("sh", "dotfiles/sh-shim-test.sh"), ("dotfiles/base/.local/bin/sh", "dotfiles/base/.config/sh/config.sh", "dotfiles/sh-shim-test.sh", "dotfiles/dsh-launcher-test.sh", "dotfiles/base/.local/bin/dsh")),
     Check("zshenv", (ZSH,), ("sh", "zshenv-test.sh"), ("dotfiles/base/.zshenv", "dotfiles/base/.zprofile", "dotfiles/base/.config/sh/config.sh", "dotfiles/zshenv-test.sh"), cwd="dotfiles"),
     Check("zsh-shim", (ZSH,), ("sh", "zsh-shim-test.sh"), ("dotfiles/darwin/.local/bin/zsh", "dotfiles/base/.local/bin/bash", "dotfiles/base/.config/sh/config.sh", "dotfiles/zsh-shim-test.sh"), cwd="dotfiles"),
     Check("mdtool-selftest", (MDTOOL,), py("tools/mdtool/src/mdtool.py", "selftest"), ("tools/mdtool/", "dotfiles/base/.local/bin/mdtool")),
@@ -363,8 +377,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("power-policy-busybox", (POWER,), ("busybox", "ash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("busybox",)),
     Check("power-policy-shellcheck", (POWER,), ("shellcheck", "-s", "sh", "dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("shellcheck",)),
     Check("shellcheck", (SHELL,), ("shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "{file}"), ("*",), needs=("shellcheck",), per_file=True, sh_shebang=True),
-    Check("ruff", (PYTHON,), ("uvx", "ruff", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
-    Check("ty", (PYTHON,), ("uvx", "ty", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
+    Check("ruff", (PYTHON,), ("uvx", RUFF, "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
+    Check("ty", (PYTHON,), ("uvx", TY, "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
     Check("markdown-links", (MARKDOWN,), py("dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"), ("*.md",), per_file=True),
     Check("hook-fastpath", (HOOK_FASTPATH,), py("tools/hook-fastpath/test_replay.py"),
           ("tools/hook-fastpath/", "harnesses.json", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml",
@@ -407,16 +421,17 @@ REGISTRY: tuple[Check, ...] = (
            "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"), tmpdir=True),
     Check("macos-tool", (MACOS_TOOLS,), py("host/macos/macos-test.py"), ("host/macos/macos", "host/macos/macos-test.py"), tmpdir=True),
     Check("macos-lean", (MACOS_TOOLS,), py("host/macos/lean-test.py"), ("host/macos/lean.py", "host/macos/lean-test.py"), tmpdir=True),
-    Check("macos-ruff", (MACOS_TOOLS,), ("uvx", "ruff", "check", "host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), ("host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), needs=("uvx",)),
+    Check("macos-ruff", (MACOS_TOOLS,), ("uvx", RUFF, "check", "host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), ("host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), needs=("uvx",)),
 )
 
 SUITE: tuple[str, ...] = (
+    "pi-release-install", "pi-sync-bridge-offline", "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "pi-offline",
     "macos-sync", "claude-worker", "pi-worker", "mail",
     "sync-integration",
     "xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery", "xsh-rollback",
     "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release",
     "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration",
-    "pi-git-guard", "actions-lock", "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
+    "pi-git-guard", "actions-lock", "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate", "instructions", "sbx",
     "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint", "xsh-fs-lint-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
     "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "wol",
 )
@@ -675,15 +690,24 @@ def unpack_buildlib(root: Path) -> None:
 
 def run_suite(root: Path) -> int:
     host = host_facts()
+    results: list[tuple[str, int, float]] = []
     for check_id in SUITE:
         check = BY_ID[check_id]
         if (check.xsh or check.id == "actions-lock") and (reason := unmet(check, host)):
             print(f"skipped {check.id}: {reason}")
             continue
-        if subprocess.run(list(check.argv), cwd=root / check.cwd, env=environment(root, check)).returncode:
+        started = time.monotonic()
+        code = subprocess.run(list(check.argv), cwd=root / check.cwd, env=environment(root, check)).returncode
+        results.append((check.id, code, time.monotonic() - started))
+        if code:
             print(f"check failed: {check.id}: {render_argv(check, check.argv)}", file=sys.stderr)
-            return 1
-    return 0
+    print("suite summary:", file=sys.stderr)
+    for check_id, code, seconds in results:
+        print(f"  {check_id}: exit {code} ({seconds:.2f}s)", file=sys.stderr)
+    failed = [check_id for check_id, code, _ in results if code]
+    if failed:
+        print(f"suite failed: {', '.join(failed)}", file=sys.stderr)
+    return 1 if failed else 0
 
 
 def passed_marker(root: Path, check: Check, argv: Sequence[str], tree: str) -> Path:

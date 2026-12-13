@@ -6,7 +6,10 @@ import { join } from "node:path"
 import { makeWorkerBridge } from "./harness-fixtures.ts"
 import { processStartTime } from "../src/command.ts"
 import { makeHybridBridge } from "./harness-fixtures.ts"
-import { inspectStored, type Snapshot } from "../src/inspect.ts"
+import { fallbackNotice, inspectSession, inspectStored, type Snapshot } from "../src/inspect.ts"
+import { ROOT_PLANS, type PiSelection } from "../src/policy.ts"
+import type { Session } from "../src/session.ts"
+import { usageRecord } from "../src/usage-record.ts"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
 import { activeWorktreeOwner, claimWorktree, ensureWorktree } from "../src/worktree-lease.ts"
 import {
@@ -214,4 +217,27 @@ test("snapshots expose a recorded admitting parent unchanged and report it unkno
   assert.equal((await inspectStored(repo.directory, declared, realDeps())).admitting_parent, parent)
   assert.equal((await inspectStored(repo.directory, legacy, realDeps())).admitting_parent, "unknown")
   assert.equal((await inspectStored(repo.directory, unreadable, realDeps())).admitting_parent, "unknown")
+})
+
+test("a Pi fallback notice names the provider the task continued on", async () => {
+  const providers: readonly [PiSelection, string, string][] = [
+    [{ providerID: "devin", id: "swe-2.1", variant: "high" }, "Devin", "OpenCode Go"],
+    [{ providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }, "OpenCode Go", "Devin"],
+  ]
+  for (const [selection, named, other] of providers) {
+    const session: Session = {
+      id: sessionId(70), cwd: "/absent", title: "fallback", tier: "worker", task: "Edit",
+      scope: { base_revision: "0".repeat(40), writable_paths: ["README"], acceptance_proof: "proof", attempt_limit: 2, stop_on: "stop" },
+      plan: ROOT_PLANS.worker, execution: { kind: "pi", selection, session_id: "ses_fixture" }, attempts: 1,
+      fallback_reason: "Earlier enabled routes unavailable; continued on an approved Pi provider.",
+    }
+    const continued = fallbackNotice(session)
+    assert.match(continued, new RegExp("continues on " + named + " via the Pi SDK"))
+    assert.doesNotMatch(continued, new RegExp(other))
+    const observation = { state: "failed", final_text: null, error: "429", usage: usageRecord(null, null, new Date().toISOString()),
+      pid: null, last_activity_ms: null, last_event: "", tool: null, pending_questions: [] }
+    const ended = await inspectSession(session, "/absent", realDeps(), { observation })
+    assert.match(ended.notice ?? "", new RegExp("admitted to the pinned " + named + " fallback"))
+    assert.doesNotMatch(ended.notice ?? "", new RegExp(other))
+  }
 })

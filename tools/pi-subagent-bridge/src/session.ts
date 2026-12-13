@@ -63,7 +63,7 @@ export type SessionOwner = {
   readonly owner_id: string
   readonly owner_generation: number
 }
-export type PendingSteer = { note: string; requested_at: string; phase: "signaling" | "relaunching"; caller_pid: number; previous_output: string | null; planned_run?: PlannedRun }
+export type PendingSteer = { note: string; requested_at: string; phase: "signaling" | "relaunching"; caller_pid: number; previous_output: string | null; planned_run?: PlannedRun; request_id?: string }
 export type SteerOutcome = { note: string; requested_at: string; outcome: "completed" | "failed"; at: string }
 
 const OWNER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -439,6 +439,7 @@ export function decodeSession(value: unknown, cwd: string, id: string): Session 
         (pending.previous_output !== null && typeof pending.previous_output !== "string")) throw new Error("Invalid persisted pending steer")
     s.pending_steer = { note: requiredText(pending.note, "steer note", 32000), requested_at: requiredText(pending.requested_at, "steer time"),
       phase: pending.phase, caller_pid: pending.caller_pid as number, previous_output: pending.previous_output as string | null }
+    if (pending.request_id !== undefined) s.pending_steer.request_id = requiredText(pending.request_id, "steer request", 128)
     if (pending.planned_run !== undefined) {
       if (!isRecord(pending.planned_run)) throw new Error("Invalid planned steer run")
       s.pending_steer.planned_run = { output: requiredText(pending.planned_run.output, "planned output", 4096),

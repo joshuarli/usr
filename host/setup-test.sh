@@ -3,6 +3,105 @@ set -eu
 
 root=$(cd "$(dirname "$0")" && pwd)
 
+TMPDIR=${TMPDIR:-/tmp}
+tmp=$(mktemp -d "$TMPDIR/setup-test.XXXXXX")
+trap 'rm -rf "$tmp"' 0
+trap 'exit 1' HUP INT TERM
+
+fail() { printf 'setup-test: %s\n' "$*" >&2; exit 1; }
+
+sed '/^case \$os_id in$/,$d' "$root/setup.sh" >"$tmp/setup-lib.sh"
+
+provision_args() {
+    (
+        cd "$root/.."
+        unset USER_NAME INSTALL_MODE TS_AUTHKEY
+        for assignment in "$@"; do eval "export $assignment"; done
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        ensure_edge() { :; }
+        bootstrap_git() { :; }
+        setup_github_ssh_key() { :; }
+        as_root() { printf '%s\n' "$@"; }
+        setup_alpine
+    ) </dev/null 2>/dev/null
+}
+
+args=$(provision_args INSTALL_MODE= USER_NAME=)
+case $args in
+*USER_NAME=* | *INSTALL_MODE=* | *TS_AUTHKEY=*) fail "bootstrap exported an unset or empty value: $args" ;;
+esac
+case $args in
+*install.sh*) ;;
+*) fail "bootstrap did not reach install.sh: $args" ;;
+esac
+args=$(provision_args USER_NAME=ada INSTALL_MODE=server TS_AUTHKEY=tskey-test)
+for want in USER_NAME=ada INSTALL_MODE=server TS_AUTHKEY=tskey-test; do
+    case $args in
+    *"$want"*) ;;
+    *) fail "bootstrap dropped $want: $args" ;;
+    esac
+done
+
+mkdir -p "$tmp/ghhome/.local/bin" "$tmp/ghhome/.ssh"
+: >"$tmp/ghhome/.ssh/github.pub"
+cat >"$tmp/ghhome/.local/bin/gh" <<'GH'
+#!/bin/sh
+printf '%s token=%s\n' "$*" "${GH_TOKEN:-}" >>"$LOG"
+case $1 in
+auth | ssh-key) [ "${GH_TOKEN:-}" = good-token ] || exit 1 ;;
+esac
+GH
+chmod +x "$tmp/ghhome/.local/bin/gh"
+
+key_upload() {
+    : >"$tmp/su.log"
+    : >"$tmp/gh.log"
+    (
+        cd "$root/.."
+        unset GH_TOKEN
+        for assignment in "$@"; do eval "export $assignment"; done
+        export USER_NAME=josh LOG="$tmp/gh.log" HOME="$tmp/ghhome"
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        id() { if [ "${1:-}" = -u ]; then printf '%s\n' "$FAKE_UID"; else command id "$@"; fi; }
+        getent() { printf 'josh:x:%s:%s::%s:/bin/sh\n' "$(command id -u)" "$(command id -g)" "$tmp/ghhome"; }
+        su() {
+            printf '%s\n' "$*" >>"$tmp/su.log"
+            while [ "$1" != -c ]; do shift; done
+            env -i PATH="$PATH" HOME="$tmp/ghhome" LOG="$tmp/gh.log" sh -c "$2"
+        }
+        setup_github_ssh_key
+    ) </dev/null >"$tmp/key.out" 2>&1
+}
+
+uploaded() { grep -q '^ssh-key add .* token=good-token$' "$tmp/gh.log"; }
+
+status=0
+key_upload FAKE_UID=0 GH_TOKEN=good-token || status=$?
+[ "$status" -eq 0 ] || fail "root run with GH_TOKEN failed: $(cat "$tmp/key.out")"
+uploaded || fail "root run with GH_TOKEN did not register the key: $(cat "$tmp/gh.log")"
+! grep -q good-token "$tmp/su.log" || fail "GH_TOKEN reached su argv: $(cat "$tmp/su.log")"
+
+status=0
+key_upload FAKE_UID="$(id -u)" GH_TOKEN=good-token || status=$?
+[ "$status" -eq 0 ] && uploaded || fail "setup-user run with GH_TOKEN did not register the key"
+
+status=0
+key_upload FAKE_UID=0 GH_TOKEN=rejected || status=$?
+[ "$status" -ne 0 ] || fail 'root run with a rejected GH_TOKEN exited 0'
+! uploaded || fail 'a rejected GH_TOKEN registered the key'
+
+status=0
+key_upload FAKE_UID=0 || status=$?
+[ "$status" -eq 0 ] || fail "unattended run without GH_TOKEN failed: $(cat "$tmp/key.out")"
+! uploaded || fail 'a run without credentials registered the key'
+
+status=0
+key_upload FAKE_UID=1 GH_TOKEN=good-token || status=$?
+[ "$status" -ne 0 ] || fail 'a skipped upload with GH_TOKEN set exited 0'
+! uploaded || fail 'a foreign-account run registered the key'
+
 os_id=
 if [ -r /etc/os-release ]; then
     os_id=$(awk -F= '$1 == "ID" { gsub(/^"/, "", $2); gsub(/"$/, "", $2); print $2; exit }' /etc/os-release)
@@ -12,8 +111,6 @@ if [ "$(uname -s)" = Linux ] && [ "$os_id" = alpine ]; then
     exit 0
 fi
 
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 status=0
 output=$(HOME="$tmp" sh "$root/setup.sh" 2>&1) || status=$?
 [ "$status" -ne 0 ] || { printf 'setup-test: expected setup.sh to refuse, got success\n' >&2; exit 1; }

@@ -3,6 +3,5 @@
 export ANTHROPIC_BASE_URL="https://openrouter.ai/api"
 export ANTHROPIC_API_KEY=""
 
-# ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY"
-exec vault ANTHROPIC_AUTH_TOKEN -- claude --dangerously-skip-permissions
+exec vault OPENROUTER_API_KEY -- sh -c 'ANTHROPIC_AUTH_TOKEN=$OPENROUTER_API_KEY; export ANTHROPIC_AUTH_TOKEN; unset OPENROUTER_API_KEY; exec claude --dangerously-skip-permissions "$@"' claude "$@"
 

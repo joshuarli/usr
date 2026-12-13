@@ -2,11 +2,8 @@
  {
   "home": {
    ".local": "dir 755",
-   ".local/bin": "dir 755",
    ".local/share": "dir 755",
-   ".local/share/buildlib": "dir 755",
-   ".local/state": "dir 755",
-   ".local/state/dl": "dir 755"
+   ".local/share/buildlib": "dir 755"
   },
   "stderr": [
    "doctor: 4 issue(s)"

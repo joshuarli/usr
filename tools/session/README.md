@@ -83,6 +83,7 @@ hiding the rest of the session.
 
 ```sh
 TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py
-uvx ruff check tools/session
-uvx ty check tools/session
+sh sync check --changed
 ```
+
+The registry runs `ruff` and `ty` at the versions pinned in `bootstrap/python-lint.pin`.

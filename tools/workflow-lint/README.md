@@ -10,7 +10,7 @@ With no files, the CLI discovers tracked and untracked non-ignored workflows und
 `.github/workflows/` and files named `action.yml` or `action.yaml`. It returns 0
 on clean input, 1 for findings, and 2 for usage and source read errors. The
 `default` profile adds schema and security rules to `correctness`. The `strict`
-profile adds permission and timeout guidance. `--select` filters the chosen
+profile adds permission and timeout guidance. Template-injection findings cover untrusted contexts, including `workflow_run` head and display fields, in `run:` bodies and in `with.script` of `actions/github-script`. `--select` filters the chosen
 profile. JSON findings report the file, one-based line and column, rule ID,
 severity, message, and a `fixable` flag set to false.
 

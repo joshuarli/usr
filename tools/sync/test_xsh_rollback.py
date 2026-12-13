@@ -32,7 +32,7 @@ class XshRollbackTests(XshRecoveryFixture):
         self.settled(executor, ["links", *(f"tool:{tool}" for tool in TOOLS)])
         self.assertEqual(self.tasks(executor, "links"), {"links": {"name": "links", "state": "current", "detail": "links match"}})
         tools = self.tasks(executor, "tools", *TOOLS)
-        self.assertEqual({name: task["state"] for name, task in tools.items()}, {f"tool:{tool}": "applied" for tool in TOOLS})
+        self.assertEqual({name: task["state"] for name, task in tools.items()}, {f"tool:{tool}": "current" for tool in TOOLS})
         self.assertEqual(self.snapshot(), produced)
         self.assertEqual(self.leftovers(), [])
         self.assertEqual(self.unverified(), [])

@@ -56,6 +56,7 @@ function fake(cwd: string) {
   let devin = false
   let commandAvailable = true, commandDone = false, commandFailure: string | null = null
   let commandFinalText: string | null = null
+  let steerData: Record<string, unknown> = { delivered: true, deliveryStatus: "delivered" }
   let model = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }
   const api: OpenCodePort = {
     create: async (input) => {
@@ -66,7 +67,7 @@ function fake(cwd: string) {
     prompt: async (input) => { calls.push(input); return {} },
     steer: async (input) => {
       calls.push({ op: "steer", input })
-      return { data: { delivered: true, deliveryStatus: "delivered" } }
+      return { data: steerData }
     },
     get: async () => ({ data: {
       id: "ses_fixture", title: "usr-worker: demo",
@@ -107,6 +108,7 @@ function fake(cwd: string) {
     failPi: (error: string) => { piState = "failed"; piError = { code: 429, message: error } },
     setPiState: (state: string) => { piState = state },
     omitGo: () => { variants = [] },
+    steerUnacknowledged: (requestId: string) => { steerData = { request_id: requestId, accepted: false, delivery_status: "pending" } },
     withDevin: () => { devin = true },
     noCommand: () => { commandAvailable = false },
     failCommand: (error: string, finalText?: string) => {
@@ -505,6 +507,47 @@ test("Command quota after edits cannot replay partial work on Go", async () => {
     assert.equal(result.backend, "command-code")
     assert.equal(result.state, "blocked_partial_work")
     assert.match(result.fallback_notice ?? "", /decide manually/)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { f.close() }
+})
+
+test("Command Code's own state directory is bookkeeping: a credit failure that leaves only it still falls back and clears it", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
+    mkdirSync(join(f.cwd, ".commandcode", "taste"), { recursive: true })
+    writeFileSync(join(f.cwd, ".commandcode", "taste", "taste.md"), "learned\n")
+    m.failCommand("Error: Insufficient credits for Command Code.\nBuy extra usage (pay-as-you-go at API cost, zero markup) or upgrade: https://commandcode.ai/billing")
+    const result = await bridge.status(f.cwd, task.session_id)
+    assert.equal(result.backend, "pi")
+    assert.notEqual(result.state, "blocked_partial_work")
+    assert.match(result.fallback_notice ?? "", /needs no parent action/)
+    assert.deepEqual(result.changed_paths, [])
+    assert.equal(existsSync(join(f.cwd, ".commandcode")), false)
+    assert.equal(piCreates(m.calls).length, 1)
+  } finally { f.close() }
+})
+
+test("Command Code's state directory does not hide a real edit: tracked work beside it still blocks fallback", async () => {
+  const f = fixture()
+  try {
+    mkdirSync(join(f.cwd, ".commandcode"))
+    writeFileSync(join(f.cwd, ".commandcode", "settings.json"), "{}\n")
+    git(f.cwd, "add", ".commandcode/settings.json")
+    git(f.cwd, "commit", "-qm", "track command code settings")
+    const scope = { ...f.scope, base_revision: git(f.cwd, "rev-parse", "HEAD") }
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "fix", "worker", scope, "Edit README")
+    mkdirSync(join(f.cwd, ".commandcode", "taste"), { recursive: true })
+    writeFileSync(join(f.cwd, ".commandcode", "taste", "taste.md"), "learned\n")
+    writeFileSync(join(f.cwd, ".commandcode", "settings.json"), '{"edited":true}\n')
+    m.failCommand("rate limit exceeded")
+    const result = await bridge.status(f.cwd, task.session_id)
+    assert.equal(result.backend, "command-code")
+    assert.equal(result.state, "blocked_partial_work")
+    assert.deepEqual(result.changed_paths, [".commandcode/settings.json"])
+    assert.equal(existsSync(join(f.cwd, ".commandcode", "settings.json")), true)
     assert.equal(piCreates(m.calls).length, 0)
   } finally { f.close() }
 })
@@ -956,6 +999,69 @@ test("worker_steer on the Pi backend forwards the note through the native steer 
     const status = await bridge.status(f.cwd, task.session_id)
     assert.equal(status.steers, 1)
     assert.equal(status.steer_limit, STEER_LIMIT)
+  } finally { f.close() }
+})
+
+async function unacknowledgedPiSteer(f: ReturnType<typeof fixture>, m: ReturnType<typeof fake>, receipts?: string) {
+  m.noCommand()
+  m.setPiState("running")
+  m.steerUnacknowledged("steer-1")
+  const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+  const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+  assert.equal(task.backend, "pi")
+  if (receipts) writeFileSync(join(stateDir(f.cwd), "ses_fixture.pi.json"), JSON.stringify({ run: { pid: 2 ** 22 + 17, output: receipts + ".result", errors: receipts + ".stderr", receipts } }))
+  const steered = await bridge.steer(f.cwd, task.session_id, "Use the new helper")
+  assert.equal(steered.status, "pending")
+  assert.equal((await bridge.status(f.cwd, task.session_id)).pending_steer?.note, "Use the new helper")
+  return { bridge, task }
+}
+
+test("an unacknowledged Pi steer is settled as failed once the Pi run is terminal and releases the lease", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), { bridge, task } = await unacknowledgedPiSteer(f, m)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), task.session_id)
+    m.setPiState("succeeded")
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(status.state, "succeeded")
+    assert.equal(status.pending_steer, null)
+    assert.equal(status.last_steer?.outcome, "failed")
+    assert.equal(status.steers, 0)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
+    await assert.rejects(bridge.steer(f.cwd, task.session_id, "again"), /use worker_resume/)
+  } finally { f.close() }
+})
+
+test("an unacknowledged Pi steer completes when its receipt lands and fails when the receipt rejects it", async () => {
+  for (const [receipt, outcome, steers] of [
+    [{ id: "steer-1", ok: true, data: { delivered: true } }, "completed", 1],
+    [{ id: "steer-1", ok: false, error: "no active run" }, "failed", 0],
+  ] as const) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd), receipts = join(f.root, ".work", "steer-receipts.ndjson")
+      writeFileSync(receipts, JSON.stringify({ id: "other", ok: false }) + "\n")
+      const { bridge, task } = await unacknowledgedPiSteer(f, m, receipts)
+      appendFileSync(receipts, JSON.stringify(receipt) + "\n")
+      const status = await bridge.status(f.cwd, task.session_id)
+      assert.equal(status.pending_steer, null)
+      assert.equal(status.last_steer?.outcome, outcome)
+      assert.equal(status.steers, steers)
+      assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), task.session_id)
+    } finally { f.close() }
+  }
+})
+
+test("a Pi steer still awaiting its receipt stays pending while the run is live", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), receipts = join(f.root, ".work", "steer-receipts.ndjson")
+    writeFileSync(receipts, "")
+    const { bridge, task } = await unacknowledgedPiSteer(f, m, receipts)
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(status.pending_steer?.note, "Use the new helper")
+    assert.equal(status.last_steer, null)
+    await assert.rejects(bridge.steer(f.cwd, task.session_id, "again"), /steer.*pending/i)
   } finally { f.close() }
 })
 
@@ -1507,6 +1613,36 @@ test("a pre-edit Command Code failure continues on Pi before Codex", async () =>
 })
 
 const CODEX_CYBER_REFUSAL = "This content was flagged for possible cybersecurity risk. You're approved for Daybreak Blue, but this request needs additional verification: use a compatible FIDO2 hardware security key"
+
+test("a real Codex refusal stream fails the run and falls back to Command Code before edits", async () => {
+  const f = fixture(), bin = join(f.root, ".work", "codex-bin"), oldPath = process.env.PATH
+  try {
+    mkdirSync(bin, { recursive: true })
+    const events = [
+      { type: "thread.started", thread_id: "thread-refused" },
+      { type: "error", message: CODEX_CYBER_REFUSAL },
+      { type: "turn.failed", error: { message: CODEX_CYBER_REFUSAL } },
+    ]
+    writeFileSync(join(bin, "codex"), "#!/bin/sh\ncat <<'EVENTS'\n" + events.map((event) => JSON.stringify(event)).join("\n") + "\nEVENTS\nexit 1\n", { mode: 0o755 })
+    process.env.PATH = bin + ":" + oldPath
+    const m = fake(f.cwd)
+    const codex = { ...noCodex, available: () => true }
+    const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.17" } }
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, codex, () => plan)
+    const started = await bridge.start(f.cwd, "repair", "worker", f.scope, "Do scoped work")
+    assert.equal(started.backend, "codex")
+    let status = await bridge.status(f.cwd, started.session_id)
+    for (let i = 0; i < 300 && status.backend === "codex" && status.state === "running"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      status = await bridge.status(f.cwd, started.session_id)
+    }
+    assert.equal(status.backend, "command-code")
+    assert.match(status.fallback_reason ?? "", /continued on Command Code/)
+    assert.match(status.fallback_detail ?? "", /flagged for possible cybersecurity risk/)
+    assert.equal(commandCalls(m.calls).length, 1)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { process.env.PATH = oldPath; f.close() }
+})
 
 test("a Codex provider failure on the final route is terminal before and after edits", async () => {
   for (const error of ["429 quota", CODEX_CYBER_REFUSAL]) {

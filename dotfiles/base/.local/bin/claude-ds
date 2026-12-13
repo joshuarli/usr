@@ -11,5 +11,5 @@ export CLAUDE_CODE_SUBAGENT_MODEL="deepseek-flash"
 export CLAUDE_CODE_EFFORT_LEVEL="max"
 export CLAUDE_CODE_AUTO_COMPACT_WINDOW="786432"
 
-exec vault ANTHROPIC_AUTH_TOKEN -- claude --dangerously-skip-permissions
+exec vault DEEPSEEK_API_KEY -- sh -c 'ANTHROPIC_AUTH_TOKEN=$DEEPSEEK_API_KEY; export ANTHROPIC_AUTH_TOKEN; unset DEEPSEEK_API_KEY; exec claude --dangerously-skip-permissions "$@"' claude "$@"
 

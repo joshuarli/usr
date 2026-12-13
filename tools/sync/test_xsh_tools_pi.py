@@ -229,7 +229,7 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
                                                    lambda: (self.root / "home/.local/bin/pi").unlink(), (("pi",), 0)], self.prepared())
         archive = self.parts["archive"]
         self.assertEqual([task["state"] for step in (installed, current, healed) for task in step["report"] if task["name"] == "tool:pi"],
-                         ["applied"] * 3)
+                         ["applied", "current", "applied"])
         self.assertEqual([line for line in installed["stdout"] if "Pi" in line],
                          [f"↓ Installing Pi runtime {archive} from {URL} ...",
                           "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"])

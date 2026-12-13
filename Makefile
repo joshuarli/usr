@@ -56,18 +56,6 @@ skills-generate: ## Refresh skill invocation adapters
 
 test: ## Run the repository and policy test suites
 	@sh sync check
-	@sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py
-	@sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py
-	@sh -n dotfiles/base/.local/bin/pk
-	@python3 -I dotfiles/pk-test.py
-	@python3 -I dotfiles/export-cookies-test.py
-	@$(NODE) --test tools/policy/generate.test.ts
-	@$(NODE) --test tools/policy/toggle-pi-subagent-bridge.test.ts
-	@$(NODE) --test tools/policy/claim.test.ts
-	@$(NODE) --test tools/policy/subagent-visualization.test.ts
-	@$(NODE) --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts
-	@python3 -I tools/pi/test_runtime_profiles.py
-	@sh bootstrap/buildlib-run -- -P -s tools/pi/test_offline.py
 
 lint: ## Run repository lint checks
 	@./lint

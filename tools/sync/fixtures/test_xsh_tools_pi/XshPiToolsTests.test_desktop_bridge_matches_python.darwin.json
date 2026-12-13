@@ -50,7 +50,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "bridge absent",
@@ -408,7 +408,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "bridge absent",
@@ -423,7 +423,7 @@
    {
     "detail": "installed",
     "name": "tool:pi",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "Pi extensions are bundled locally (no npm)",
@@ -1005,7 +1005,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "bridge absent",
@@ -1141,7 +1141,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "bridge absent",

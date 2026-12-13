@@ -38,33 +38,21 @@ as_root() {
 as_setup_user() {
     if [ "$(id -u)" -eq "$setup_uid" ]; then
         sh -c "$1"
+    elif [ -n "${GH_TOKEN:-}" ]; then
+        printf '%s\n' "$GH_TOKEN" | su -l -s /bin/sh "$setup_user" -c "IFS= read -r GH_TOKEN; export GH_TOKEN; $1"
     else
         su -l -s /bin/sh "$setup_user" -c "$1"
     fi
 }
 
-setup_github_ssh_key() {
-    setup_user=${USER_NAME:-josh}
-    setup_entry=$(getent passwd "$setup_user") || die "no such user: $setup_user"
-    setup_uid=$(printf '%s\n' "$setup_entry" | cut -d: -f3)
-    setup_home=$(printf '%s\n' "$setup_entry" | cut -d: -f6)
-    github_key=$setup_home/.ssh/github.pub
-    [ -x "$setup_home/.local/bin/gh" ] || die 'gh is not installed for the setup user'
-    [ -f "$github_key" ] && [ ! -L "$github_key" ] || die "missing public key: $github_key"
-    [ -n "$(find "$github_key" -prune -user "$setup_uid")" ] || die "$github_key is not owned by $setup_user"
-
-    if [ "$(id -u)" -ne 0 ] && [ "$(id -u)" -ne "$setup_uid" ]; then
-        say "GitHub login and key upload must run as $setup_user; run setup.sh from that account"
-        return 0
-    fi
-
+github_login() {
     if auth_status=$(as_setup_user "\$HOME/.local/bin/gh auth status --hostname github.com 2>&1"); then
         :
     else
         if [ ! -r /dev/tty ] || [ ! -t 2 ]; then
             say 'GitHub is not authenticated. Run: gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key'
             say 'then rerun setup.sh'
-            return 0
+            return 1
         fi
         say 'log in to GitHub and approve public-key access'
         as_setup_user "\$HOME/.local/bin/gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key" </dev/tty ||
@@ -79,7 +67,7 @@ setup_github_ssh_key() {
             if [ ! -r /dev/tty ] || [ ! -t 2 ]; then
                 say 'GitHub login needs admin:public_key. Run: gh auth refresh --hostname github.com --scopes admin:public_key'
                 say 'then rerun setup.sh'
-                return 0
+                return 1
             fi
             say 'refresh GitHub access to allow SSH-key upload'
             as_setup_user "\$HOME/.local/bin/gh auth refresh --hostname github.com --scopes admin:public_key" </dev/tty ||
@@ -92,6 +80,32 @@ setup_github_ssh_key() {
             esac
             ;;
     esac
+
+    return 0
+}
+
+setup_github_ssh_key() {
+    setup_user=${USER_NAME:-josh}
+    setup_entry=$(getent passwd "$setup_user") || die "no such user: $setup_user"
+    setup_uid=$(printf '%s\n' "$setup_entry" | cut -d: -f3)
+    setup_home=$(printf '%s\n' "$setup_entry" | cut -d: -f6)
+    github_key=$setup_home/.ssh/github.pub
+    [ -x "$setup_home/.local/bin/gh" ] || die 'gh is not installed for the setup user'
+    [ -f "$github_key" ] && [ ! -L "$github_key" ] || die "missing public key: $github_key"
+    [ -n "$(find "$github_key" -prune -user "$setup_uid")" ] || die "$github_key is not owned by $setup_user"
+
+    if [ "$(id -u)" -ne 0 ] && [ "$(id -u)" -ne "$setup_uid" ]; then
+        [ -z "${GH_TOKEN:-}" ] || die "GH_TOKEN is set but the key upload must run as $setup_user; run setup.sh from that account"
+        say "GitHub login and key upload must run as $setup_user; run setup.sh from that account"
+        return 0
+    fi
+
+    if [ -n "${GH_TOKEN:-}" ]; then
+        as_setup_user "\$HOME/.local/bin/gh auth status --hostname github.com" >/dev/null 2>&1 ||
+            die 'GitHub rejected GH_TOKEN'
+    else
+        github_login || return 0
+    fi
 
     as_setup_user "\$HOME/.local/bin/gh ssh-key add \$HOME/.ssh/github.pub --title \"\$(hostname) Alpine\" --type authentication" ||
         die 'could not upload the GitHub SSH key'
@@ -161,8 +175,12 @@ setup_alpine() {
     if [ -z "${TS_AUTHKEY:-}" ] && [ -t 2 ]; then
         say 'if Tailscale needs authorization, open the device URL printed during provisioning'
     fi
-    as_root env "USER_NAME=${USER_NAME:-}" "INSTALL_MODE=${INSTALL_MODE:-}" "TS_AUTHKEY=${TS_AUTHKEY:-}" \
-        sh "$dest/host/alpine/install.sh" </dev/null
+    set --
+    for name in USER_NAME INSTALL_MODE TS_AUTHKEY; do
+        eval "value=\${$name:-}"
+        [ -z "$value" ] || set -- "$@" "$name=$value"
+    done
+    as_root env "$@" sh "$dest/host/alpine/install.sh" </dev/null
     setup_github_ssh_key
     [ "$converted" = false ] || say 'reboot to finish the edge upgrade'
 }

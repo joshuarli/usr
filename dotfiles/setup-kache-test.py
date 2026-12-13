@@ -17,7 +17,7 @@ TAG = "release-" + "a" * 40
 FAKE_KACHE = """#!/bin/sh
 case "$1" in
     --version) echo "kache 9.9.9" ;;
-    doctor) echo '{"issues": 0}' ;;
+    doctor) echo '{"issues": 0}'; echo "doctor:${RUSTUP_TOOLCHAIN-}" >> "$FIXTURE/toolchains" ;;
 esac
 """
 FAKE_CURL = """#!/bin/sh
@@ -38,7 +38,7 @@ esac
 FAKE_RUSTUP = """#!/bin/sh
 case "$1" in
     toolchain) echo "nightly-2026-09-15-host" ;;
-    run) shift 2; exec "$@" ;;
+    run) RUSTUP_TOOLCHAIN=$2; export RUSTUP_TOOLCHAIN; shift 2; exec "$@" ;;
 esac
 """
 FAKE_UNAME = """#!/bin/sh
@@ -49,6 +49,7 @@ esac
 """
 FAKE_CARGO = """#!/bin/sh
 if [ "$1" = build ]; then
+    echo "probe:${RUSTUP_TOOLCHAIN-}" >> "$FIXTURE/toolchains"
     mkdir -p target/debug
     printf '#!/bin/sh\\n' > target/debug/kache_probe
     chmod +x target/debug/kache_probe
@@ -100,6 +101,46 @@ class SetupKacheRecord(unittest.TestCase):
         path = Path(self.temp.name) / "bin" / name
         path.write_text(body, encoding="utf-8")
         path.chmod(0o755)
+
+    def run_in(self, cwd, *args, **env):
+        (self.fixture / "toolchains").unlink(missing_ok=True)
+        result = subprocess.run(["sh", str(SCRIPT), "--version", TAG, *args], env={**self.env, **env}, cwd=cwd,
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        runs = (self.fixture / "toolchains").read_text(encoding="utf-8").split()
+        return result.stdout, runs
+
+    def checkout(self, body, subdir="src"):
+        root = Path(self.temp.name) / "checkout"
+        (root / subdir).mkdir(parents=True)
+        if body is not None:
+            (root / "rust-toolchain.toml").write_text(body, encoding="utf-8")
+        return root / subdir
+
+    def test_verifies_under_the_channel_the_checkout_pins(self):
+        cwd = self.checkout('[toolchain]\nchannel = "nightly-2026-10-20" # pinned\ncomponents = ["rust-src"]\n')
+        stdout, runs = self.run_in(cwd)
+        self.assertIn("verified under nightly-2026-10-20", stdout)
+        self.assertEqual(runs, ["doctor:nightly-2026-10-20", "doctor:nightly-2026-10-20", "probe:nightly-2026-10-20"])
+
+    def test_pin_in_single_quotes_is_read(self):
+        cwd = self.checkout("[toolchain]\nchannel = 'nightly-2026-10-21'\n")
+        stdout, _ = self.run_in(cwd)
+        self.assertIn("verified under nightly-2026-10-21", stdout)
+
+    def test_explicit_toolchain_beats_the_checkout_pin(self):
+        cwd = self.checkout('[toolchain]\nchannel = "nightly-2026-10-20"\n')
+        stdout, runs = self.run_in(cwd, "--nightly", "nightly-2026-08-01")
+        self.assertIn("verified under nightly-2026-08-01", stdout)
+        self.assertEqual(set(runs), {"doctor:nightly-2026-08-01", "probe:nightly-2026-08-01"})
+        stdout, _ = self.run_in(cwd, KACHE_NIGHTLY="nightly-2026-08-02")
+        self.assertIn("verified under nightly-2026-08-02", stdout)
+
+    def test_default_is_the_current_pin_without_a_checkout_pin(self):
+        cwd = self.checkout(None)
+        stdout, runs = self.run_in(cwd)
+        self.assertIn("verified under nightly-2026-11-09", stdout)
+        self.assertEqual(set(runs), {"doctor:nightly-2026-11-09", "probe:nightly-2026-11-09"})
 
     def test_failed_release_feed_is_not_accepted(self):
         self.fake("curl", '#!/bin/sh\nprintf "<entry><updated>2026</updated><link href=\"x/releases/tag/release-a\" /></entry>\n"\nexit 47\n')

@@ -349,7 +349,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
             self.expect_failure(refused[0], fragment)
             self.assertEqual(self.snapshot().get(".local/bin/fastermod"), None, (platform, name))
             result = self.compare(["fastermod"], [(fresh, 0), (broken, 0 if kept else 1)])
-            self.assertEqual(self.states(result[1]), ["applied"] if kept else ["failed"], (platform, name))
+            self.assertEqual(self.states(result[1]), ["current"] if kept else ["failed"], (platform, name))
             if kept:
                 self.assertIn("! Warning: keeping installed fastermod (", "\n".join(result[1]["stderr"]))
                 self.assertEqual(result[1]["home"][".local/bin/fastermod"], result[0]["home"][".local/bin/fastermod"])

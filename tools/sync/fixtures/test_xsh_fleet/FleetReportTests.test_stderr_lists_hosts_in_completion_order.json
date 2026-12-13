@@ -14,6 +14,6 @@
    "✗ down done in Ns",
    "· ok done in Ns"
   ],
-  "stdout": "sync hosts plan\n  host  revision  repo                      sync\n  ok    abc1234   up to date                ✓ 2 up to date\n  busy  abc1234   2 behind, 1 local change  ✓ 1 to apply · 1 signed out · 2 up to date\n  down  -         unreachable\n\nbusy\n  apply     tool:agent-browser  3 changes\n                                LINK: a\n                                LINK: b\n                                CONFLICT: c\n  login     auth:devin          not signed in\n"
+  "stdout": "sync hosts plan\n  host  revision  repo                      sync\n  ok    abc1234   up to date                ✓ 2 up to date\n  busy  abc1234   2 behind, 1 local change  ~ 1 to apply · 1 signed out · 2 up to date (preview of abc1234)\n  down  -         unreachable\n\nbusy\n  apply     tool:agent-browser  3 changes\n                                LINK: a\n                                LINK: b\n                                CONFLICT: c\n  login     auth:devin          not signed in\n"
  }
 ]

@@ -13,7 +13,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot read Pi release pin <root>/pin.json: [Errno 2] No such file or directory: '<root>/pin.json'",
@@ -115,7 +115,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot read Pi release pin <root>/pin.json: [Errno 21] Is a directory: '<root>/pin.json'",
@@ -217,7 +217,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot read Pi release pin <root>/pin.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
@@ -319,7 +319,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot read Pi release pin <root>/pin.json: Expecting value: line 1 column 1 (char 0)",
@@ -421,7 +421,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: <root>/pin.json",
@@ -523,7 +523,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: USR_PI_RUNTIME_PIN must be absolute",
@@ -625,7 +625,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -727,7 +727,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: <root>/pin.json",
@@ -829,7 +829,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: <root>/pin.json",
@@ -931,7 +931,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1033,7 +1033,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1135,7 +1135,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1237,7 +1237,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1339,7 +1339,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1441,7 +1441,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1543,7 +1543,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1645,7 +1645,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1747,7 +1747,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1849,7 +1849,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -1951,7 +1951,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -2053,7 +2053,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: Invalid IPv6 URL",
@@ -2155,7 +2155,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: 'darwin-arm64'",
@@ -2257,7 +2257,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -2359,7 +2359,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -2461,7 +2461,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: invalid identity",
@@ -2563,7 +2563,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: <root>/pin.json",
@@ -2665,7 +2665,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: invalid Pi release pin: <root>/pin.json",

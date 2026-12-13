@@ -8,6 +8,8 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 
 `sh sync check --plan` lists the checks that cover your uncommitted changes (add `--base REV` to include commits since REV), why each was selected, which cannot run on this host, and which changed paths no check covers; `sh sync check --changed` runs them, as many at a time as half the host's CPUs, and reports each exit code in plan order. The table is generated from `tools/sync/checks.py`; run `python3 -I tools/sync/checks.py docs` after editing the registry.
 
+`sh sync check` (and `make test`, which runs it) runs every check in `SUITE` in `tools/sync/checks.py` even after one fails, prints a summary of each check's exit status and duration to stderr, and exits nonzero when any check failed.
+
 `--changed --json` records a `tree_fingerprint` for each executed check. It covers HEAD, staged and unstaged tracked changes, and untracked non-ignored files; it excludes ignored files, dependencies, and the environment.
 
 `.githooks/pre-push` runs `sh sync check --changed --base REMOTE_SHA --base MAIN_BASE` for each pushed ref, where `MAIN_BASE` is the ref's merge base with `origin/main`, and the push fails when it exits non-zero. Repeated bases select only the paths that differ from every base, so merging `main` into a branch does not rerun the checks for `main`'s own changes; `main` passed them when it was pushed. A check that passed on the same tree (HEAD, index, working-tree changes and untracked files) is not run again: `sh sync check --changed` records each pass under the repository's git directory and reports it as `exit 0 (passed on this tree before)`. GitHub closes the push's ssh connection when the hook runs for about ten minutes, so before a push whose checks take that long, run `sh sync check --changed` with the bases the hook will use; the hook then reuses those passes. A new branch uses only its merge base, a deletion is not checked, and a ref that is not the checked-out commit is refused because the checks read the working tree. Pushes to `main` skip CI, so this is their only gate; `git push --no-verify` is the only way around it. The global hook runs only the repository's own `.git/hooks/pre-push`, so link it once per clone with `ln -s ../../.githooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"`.
@@ -24,12 +26,13 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `sync check` planner and check registry | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_checks.py` |
 | `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py` and on macOS `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py --live` |
 | `sync` DAG/bootstrap | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests`, `sh -n sync`, `python3 -I tools/sync/test_xsh_lock.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_launcher.py` |
-| `tools/decide` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py` and `uvx ruff check tools/decide/src/decide.py tools/decide/tests/test_decide.py` |
+| `tools/decide` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py` and `uvx ruff@0.17.7 check tools/decide/src/decide.py tools/decide/tests/test_decide.py` |
 | Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |
 | Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_offline.py`, and `python3 -I tools/pi/test_runtime_profiles.py` |
 | Pi bridge installation or MCP registration | `sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py` (in a disposable checkout), `python3 -I tools/sync/claude-worker-test.py`, and `python3 -I tools/sync/pi-worker-test.py` |
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` |
 | `tools/pi-subagent-bridge` | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` and `(export TMPDIR="$PWD/.work/tmp"; cd tools/pi-subagent-bridge && npm test)`; run `./dev-install.sh` once first |
+| Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`) | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts` |
 | Pi profile and extensions | `sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
 | Alpine provisioner (`host/alpine`) | `python3 -I host/alpine/tests/test_tuning.py` and `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s host/alpine/tests/test_provision.py`; run `sh host/alpine/tests/vm.sh` for behavior changes |
 | `cpu-guard` | `python3 -I dotfiles/cpu-guard-test.py` |
@@ -45,10 +48,12 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cleanup-sessions-test.py` |
 | `sweep` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sweep-test.py` |
+| `export-cookies` | `python3 -I dotfiles/export-cookies-test.py` |
 | `pk` process picker | `python3 -I dotfiles/pk-test.py`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
 | `spkill` safe pkill | `python3 -I dotfiles/spkill-test.py` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
+| Claude gateway launchers (`claude-or`, `claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
 | Codex API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-api-test.py` |
 | Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/pi-codex-api-test.py` and `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/pi-codex-api-interactive-test.py` |
 | CLI failure propagation | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cli-status-test.py` |
@@ -58,7 +63,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `drive-artifacts` Drive-staged artifact registry | `sh dotfiles/drive-artifacts-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/drive-artifacts dotfiles/drive-artifacts-test.sh` |
 | a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, `python3 -I tools/skills/test_usage.py`, and `python3 -I dotfiles/skills-campaign-test.py`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |
 | coding standards or the `standards` selector | `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards check`, `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards manifest --check`, `sh tools/standards/reference-corpus.sh check`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/standards/test_native.py` |
-| model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts`, `python3 -I tools/sync/test_capabilities.py`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
+| model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts tools/policy/claim.test.ts`, `python3 -I tools/sync/test_capabilities.py`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
 | `sync doctor` and default tool inventory | `python3 -I tools/sync/test_capabilities.py` |
 | `orchestrate` skill | `python3 -I dotfiles/orchestrate-test.py` |
 | instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py` |
@@ -66,6 +71,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
 | a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
 | an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`) | `sh tools/xsh-fs-lint/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh` |
+| `sh` shim and shared shell environment | `sh dotfiles/sh-shim-test.sh` |
 | zsh shim | `(cd dotfiles && sh zshenv-test.sh)` and `(cd dotfiles && sh zsh-shim-test.sh)` |
 | a hook or `mdtool` | `python3 -I tools/mdtool/src/mdtool.py selftest`, `sh tools/mdtool/tests/mdtool-test.sh`, and `sh FILE` for each changed match |
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |
@@ -75,7 +81,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | macOS sync side effects | `python3 -I host/macos/sync-test.py` |
 | Linux `power-policy` or its test harness | `sh dotfiles/power-policy-test.sh`, `dash dotfiles/power-policy-test.sh`, `busybox ash dotfiles/power-policy-test.sh`, and `shellcheck -s sh dotfiles/linux/.local/bin/power-policy dotfiles/power-policy-test.sh` |
 | a shell script | `shellcheck -S warning -e SC3013 -s sh FILE` for each changed match |
-| a Python script | `uvx ruff check FILE` for each changed match and `uvx ty check FILE` for each changed match; both read `ruff.toml` and `ty.toml` |
+| a Python script | `uvx ruff@0.17.7 check FILE` for each changed match and `uvx ty@1.4.0 check FILE` for each changed match; both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint` |
 | Markdown | `python3 -I dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/hook-fastpath/test_replay.py`; run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run |
 | `actions/github-script` modules (`.github/scripts`) | `node --test .github/scripts/pnpm-release.test.mts .github/scripts/require-green-ci.test.mts` |
@@ -89,7 +95,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |
 | `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" python3 -I tools/ci-campaign/tests/test_ci_campaign.py` |
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py` |
-| macOS tools | `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/macos-test.py`, `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/lean-test.py`, and `uvx ruff check host/macos/macos host/macos/macos-test.py host/macos/lean.py host/macos/lean-test.py` |
+| macOS tools | `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/macos-test.py`, `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/lean-test.py`, and `uvx ruff@0.17.7 check host/macos/macos host/macos/macos-test.py host/macos/lean.py host/macos/lean-test.py` |
 <!-- checks:end -->
 
 The campaign closeout check runs `codex-campaign-closeout` against recorded parity cases. Pass a case name such as `retention-and-hook` to `sh dotfiles/codex-campaign-closeout-test.sh` to run it on its own.
@@ -165,6 +171,6 @@ Use `TODO.md` for deferred work and create an RFC under `docs/rfc/` when a desig
 
 `README.md` is a clean, up-to-date end-user guide: what the project is, how to get and use it, configuration and output users need, where to get help, and license. Keep developer setup, architecture, internals, and contributor workflow in `AGENTS.md` or `docs/`.
 
-`test_offline.py` skips its runtime cases when Node is absent or below major 26. `test_sync_bridge_offline.py` runs `sh sync bridge` twice with a scratch home, a seeded Pi release cache, and a matching Node release from the pin in `tools/sync/sync_node.xsh`. It can create and remove an ignored bridge dependency link in the checkout and skips the journey if an installation already exists or the Node version differs from the pin. Run it in a disposable checkout for end-to-end coverage.
+`test_offline.py` skips its runtime cases when Node is absent or below major 26. `test_sync_bridge_offline.py` runs `sh sync bridge` twice with a scratch home, a seeded Pi release cache, and a matching Node release from the pin in `tools/sync/sync_node.xsh`. It can create and remove an ignored bridge dependency link in the checkout and skips the journey if an installation already exists or the Node version differs from the pin, and prints `SKIPPED test_sync_bridge_offline: REASON` to stderr so `make test` shows the skip. Run it in a disposable checkout for end-to-end coverage.
 
 `XshLinkTests.test_57_deleted_stage_with_journal_finishes_owned_destination` in `tools/sync/test_links.py` replays the interrupted link journal. `tools/sync/test_xsh_tools_pi.py` covers offline Pi installation and repeat, the retained vendored runtime, foreign launchers and prefixes, and refusal of an old Node runtime. `dotfiles/pi-test.py` checks the local profiles against the runtime pin and generated policy. Live provider checks require local account authentication and remain separate from fixture proof.

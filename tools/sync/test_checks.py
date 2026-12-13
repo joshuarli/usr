@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -155,7 +156,7 @@ class PlannerTests(unittest.TestCase):
         self.assertIn("pk", ids(plan))
         self.assertIn("dotfiles/zz-new.py", plan.unmapped)
         ruff = [p.argv for p in plan.checks if p.check.id == "ruff"]
-        self.assertEqual([("uvx", "ruff", "check", "dotfiles/zz-new.py")], ruff)
+        self.assertEqual([("uvx", checks.RUFF, "check", "dotfiles/zz-new.py")], ruff)
 
     def test_deletion_selects_area_checks_but_not_per_file_checks(self):
         plan = checks.plan([Change("dotfiles/pk-test.py", deleted=True)], LINUX, no_shebang)
@@ -275,70 +276,43 @@ class PlannerTests(unittest.TestCase):
 
 
 class SuiteAndDocsTests(unittest.TestCase):
-    def test_suite_runs_the_registered_commands_in_order(self):
-        expected = [
-            "python3 -I host/macos/sync-test.py",
-            "python3 -I tools/sync/claude-worker-test.py",
-            "python3 -I tools/sync/pi-worker-test.py",
-            'TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail',
-            "sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests",
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_json_text.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_capabilities.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_auth.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_pi_tasks.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_host.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_fleet.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_uninstall.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_recovery.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_rollback.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_bundles.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_harness_a.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_harness_b.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_node.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_pi.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_release.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_ownership.py',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_concurrency.py',
-            'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_xsh_acquire.py',
-            'TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_links.py XshLinkTests',
-            'TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py XshLinksIntegrationTests XshToolsIntegrationTests XshHomeIntegrationTests',
-            "node dotfiles/pi-git-guard-test.mjs",
-            "gh actions-lock --verify-local --fail-on-warning",
-            'TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh parity',
-            'TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh default',
-            "sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py",
-            "node tools/policy/generate.ts --check",
-            "node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts",
-            "python3 -I dotfiles/orchestrate-test.py",
-            'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py',
-            'TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py',
-            "sh dotfiles/reset-agents-test.sh",
-            "(cd dotfiles && sh pre-push-test.sh)",
-            'TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh',
-            "sh tools/python-allowlist/check.sh",
-            'TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh',
-            "sh tools/xsh-fs-lint/check.sh",
-            'TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh',
-            "(cd dotfiles && sh worktree-remove-test.sh)",
-            "python3 -I dotfiles/worktree-retire-test.py",
-            "python3 -I dotfiles/disk-pressure-test.py",
-            "node dotfiles/pi-disk-pressure-test.mjs",
-            'TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh',
-            "(cd dotfiles && sh zsh-shim-test.sh)",
-            "(cd dotfiles && sh zshenv-test.sh)",
-            "python3 -I dotfiles/harness-lean-test.py",
-            "sh tools/mdtool/tests/mdtool-test.sh",
-            'TMPDIR="$PWD/.work/tmp" python3 -I tools/decide/tests/test_decide.py',
-            'TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py',
-            'TMPDIR="$PWD/.work/tmp" python3 -I tools/ci-campaign/tests/test_ci_campaign.py',
-            'TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py',
-            "node tools/skills/skills.ts check",
-            "node tools/skills/skills.ts check --root .agents/skills",
-            "python3 -I dotfiles/skills-campaign-test.py",
-            'TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py',
-        ]
-        rendered = [checks.render_argv(checks.BY_ID[i], checks.BY_ID[i].argv) for i in checks.SUITE]
-        self.assertEqual(expected, rendered)
+    def test_suite_lists_each_registered_check_once(self):
+        self.assertEqual(len(checks.SUITE), len(set(checks.SUITE)))
+        self.assertFalse([i for i in checks.SUITE if i not in checks.BY_ID])
+        argvs = [checks.BY_ID[i].argv for i in checks.SUITE]
+        self.assertEqual(len(argvs), len(set(argvs)))
+
+    def test_python_linters_run_at_the_versions_in_the_pin_file(self):
+        pins = dict(line.split() for line in (ROOT / "bootstrap/python-lint.pin").read_text().splitlines())
+        self.assertEqual({"ruff", "ty"}, set(pins))
+        runners = [check.argv[:2] for check in checks.REGISTRY if check.argv[:1] == ("uvx",)]
+        self.assertEqual({("uvx", f"ruff@{pins['ruff']}"), ("uvx", f"ty@{pins['ty']}")}, set(runners))
+
+    def test_lint_script_runs_ruff_at_the_pinned_version(self):
+        pins = dict(line.split() for line in (ROOT / "bootstrap/python-lint.pin").read_text().splitlines())
+        WORK.mkdir(parents=True, exist_ok=True)
+        scratch = Path(tempfile.mkdtemp(dir=WORK, prefix="lint-pin-"))
+        try:
+            bins = scratch / "bin"
+            bins.mkdir()
+            log = scratch / "uvx.log"
+            (bins / "shellcheck").write_text("#!/bin/sh\nexit 0\n")
+            (bins / "uvx").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" > {log}\n')
+            for tool in bins.iterdir():
+                tool.chmod(0o755)
+            subprocess.run(["sh", "lint"], cwd=ROOT, check=True, env={**os.environ, "PATH": f"{bins}:{os.environ['PATH']}"})
+            self.assertTrue(log.read_text().startswith(f"ruff@{pins['ruff']} check --no-cache "))
+        finally:
+            shutil.rmtree(scratch)
+
+    def test_make_test_runs_the_suite_and_nothing_else(self):
+        lines = (ROOT / "Makefile").read_text().splitlines()
+        recipe = []
+        for line in lines[lines.index(next(line for line in lines if line.startswith("test:"))) + 1:]:
+            if not line.startswith("\t"):
+                break
+            recipe.append(line.strip())
+        self.assertEqual(["@sh sync check"], recipe)
 
     def test_registry_ids_are_unique_and_suite_entries_exist(self):
         self.assertEqual(len(checks.REGISTRY), len(checks.BY_ID))
@@ -355,6 +329,29 @@ class SuiteAndDocsTests(unittest.TestCase):
                 mock.patch.object(checks.xsh_prepared, "unavailable", return_value="no network"), contextlib.redirect_stdout(output):
             self.assertEqual(0, checks.run_suite(ROOT))
         self.assertEqual("skipped fake-xsh: requires the pinned XSH runtime: no network\n", output.getvalue())
+
+    def test_suite_runs_every_check_after_a_failure_and_summarises_durations(self):
+        area = Area("fake")
+        WORK.mkdir(parents=True, exist_ok=True)
+        marker = Path(tempfile.mkdtemp(dir=WORK, prefix="suite-after-failure-")) / "ran"
+        fakes = (Check("fake-bad", (area,), ("sh", "-c", "exit 3"), ()),
+                 Check("fake-after", (area,), ("sh", "-c", f"touch {marker}"), ()),
+                 Check("fake-last", (area,), ("true",), ()))
+        output, errors = io.StringIO(), io.StringIO()
+        try:
+            with mock.patch.object(checks, "SUITE", tuple(c.id for c in fakes)), mock.patch.dict(checks.BY_ID, {c.id: c for c in fakes}), \
+                    contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                self.assertEqual(1, checks.run_suite(ROOT))
+            self.assertTrue(marker.exists())
+        finally:
+            shutil.rmtree(marker.parent)
+        lines = errors.getvalue().splitlines()
+        summary = lines[lines.index("suite summary:") + 1:]
+        self.assertEqual(["  fake-bad: exit 3", "  fake-after: exit 0", "  fake-last: exit 0", "suite failed: fake-bad"],
+                         [line.split(" (")[0] for line in summary])
+        for line in summary[:3]:
+            self.assertRegex(line, r"\(\d+\.\d{2}s\)$")
+        self.assertIn("check failed: fake-bad: ", errors.getvalue())
 
     def test_docs_render_is_deterministic_and_check_detects_drift(self):
         WORK.mkdir(parents=True, exist_ok=True)

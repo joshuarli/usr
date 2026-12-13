@@ -240,8 +240,10 @@ class XshLinksIntegrationTests(SyncFixture):
         return xsh_prepared.tree(self.root / "home", self.root, read_file=xsh_prepared.sorted_ownership)
 
     def test_links_report_and_state(self):
-        lines = xsh_prepared.host_text(self.invoke("links", "--json").stdout).splitlines()
-        self.fixture.check((lines[:-1], json.loads(lines[-1]), self.home_state()))
+        result = self.invoke("links", "--json")
+        report = json.loads(xsh_prepared.host_text(result.stdout))
+        progress = xsh_prepared.host_text(result.stderr).splitlines()
+        self.fixture.check((progress, report, self.home_state()))
         lease = (self.root / "home/.local/state/sync/dl-owned.lock").stat()
         repeat = json.loads(self.invoke("links", "--json").stdout)
         self.assertEqual([(task["name"], task["state"]) for task in repeat["tasks"]], [("links", "current")])
@@ -411,7 +413,9 @@ class XshToolsIntegrationTests(XshToolsFixture):
         state = self.home_tree()
         self.fixture.check((tasks, state))
         self.assertEqual([task["state"] for task in tasks], ["applied"] * 4)
-        self.assertEqual(self.report("xsh", *tools), tasks)
+        repeat = self.report("xsh", *tools)
+        self.assertEqual([task["state"] for task in repeat], ["current"] * 4)
+        self.assertEqual([(task["name"], task["detail"]) for task in repeat], [(task["name"], task["detail"]) for task in tasks])
         self.assertEqual(self.home_tree(), state)
 
     def test_a_killed_run_leaves_no_claims_lease_behind(self):
@@ -687,6 +691,11 @@ class XshHomeIntegrationTests(XshHomeFixture):
         tasks = self.observe("plan", "--json")
         self.assertIn("links", [task["name"] for task in tasks])
         self.observe("plan", "--show-all")
+
+    def test_plan_leaves_an_empty_home_empty(self):
+        self.sync_with("xsh", "plan")
+        created = xsh_prepared.tree(self.root / "home", self.root, (".local/share/buildlib",))
+        self.assertEqual(created, {".local": "dir 755", ".local/share": "dir 755"})
 
     def test_plan_checks_a_current_reconciled_task(self):
         self.sync_with("xsh", "tools", "fd")

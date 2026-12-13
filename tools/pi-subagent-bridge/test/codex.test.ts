@@ -66,6 +66,29 @@ test("Codex refuses a forbidden family and a read-only run is unsandboxed but ha
   } finally { process.env.PATH = oldPath; rmSync(root, { recursive: true, force: true }) }
 })
 
+test("a refusal streamed as error then turn.failed is a failed run carrying the refusal text", async () => {
+  const root = mkdtempSync(join(tmpdir(), "codex-refusal-")), bin = join(root, "bin")
+  mkdirSync(bin)
+  const oldPath = process.env.PATH
+  const refusal = "This content was flagged for possible cybersecurity risk. You're approved for Daybreak Blue, but this request needs additional verification"
+  try {
+    const events = [
+      { type: "thread.started", thread_id: "thread-refused" },
+      { type: "error", message: refusal },
+      { type: "turn.failed", error: { message: refusal } },
+    ]
+    writeFileSync(join(bin, "codex"), "#!/bin/sh\ncat <<'EVENTS'\n" + events.map((event) => JSON.stringify(event)).join("\n") + "\nEVENTS\nexit 1\n", { mode: 0o755 })
+    process.env.PATH = bin + ":" + oldPath
+    const run = startCodex(request(root))
+    let result = codexResult(run)
+    for (let i = 0; i < 200 && result.state === "running"; i++) { await delay(); result = codexResult(run) }
+    assert.equal(result.state, "failed")
+    assert.equal(result.result?.subtype, "error")
+    assert.equal(result.result?.sessionId, "thread-refused")
+    assert.match(JSON.stringify(result.result?.error), /flagged for possible cybersecurity risk/)
+  } finally { process.env.PATH = oldPath; rmSync(root, { recursive: true, force: true }) }
+})
+
 test("an unreceipted exit is interrupted, never a provider failure", () => {
   const root = mkdtempSync(join(tmpdir(), "codex-lost-"))
   try {

@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 191
+Next: 197
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -9,15 +9,6 @@ Next: 191
 - **Recommendation:** Stop proving runtime-mutated trees by whole-tree hash: verify each release payload against its own manifest, or record caches as disposable. Give companions their own cache or re-record its proof. Add a doctor row counting paths uninstall would refuse, and a supported way to record proofs for existing records. Acceptance: an integration case that installs python3, runs it once, installs pi and companions, then uninstalls removes every managed path, and doctor reports drifted and unverified counts beforehand.
 - **Fix with:** durable-state
 - **Effort:** M
-
-### USR-101 · P2 · Alpine wget-pipe bootstrap fails when USER_NAME is unset
-
-- **Area:** Alpine provisioner
-- **Where:** host/setup.sh:163; host/alpine/provision.py:1150, 992; host/alpine/README.md:48, 79, 104, 159
-- **Problem:** setup.sh always exports USER_NAME=${USER_NAME:-}, so provision.py's os.environ.get("USER_NAME", "josh") returns an empty string and resolve_user('') fails with user does not exist. The documented one-liners therefore fail unless USER_NAME is set, contradicting README:104 (defaults to user josh); setup.sh:47 defaults to josh while provision.py sees empty. The VM journey always sets USER_NAME, so no check covers this path. Proven by code trace, not on an Alpine host.
-- **Recommendation:** Own the default in one place, for example os.environ.get("USER_NAME") or "josh" in provision.py, and stop exporting an empty value. Acceptance: a test running provision main with USER_NAME='' resolves the user josh.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
 
 ### USR-105 · P2 · A worker that leaves a background process stays running and cannot be cancelled
 
@@ -37,15 +28,6 @@ Next: 191
 - **Fix with:** security
 - **Effort:** M
 
-### USR-116 · P2 · Tracked sh shim overrides test fixtures' XDG directories with the host's
-
-- **Area:** Tests · host contamination
-- **Where:** dotfiles/base/.local/bin/sh:4; dotfiles/base/.config/sh/config.sh:19; dotfiles/dsh-launcher-test.sh
-- **Problem:** Checks invoke sh from PATH, which on synced hosts and in CI is ~/.local/bin/sh; it sources config.sh, which re-exports XDG_CONFIG_HOME, XDG_CACHE_HOME and XDG_DATA_HOME, overwriting a test's inline values when XDG_CONFIG_HOME is already exported. dsh-launcher-test.sh fails through the shim at HEAD (exec: .../home/.local/share/dsh/bin/dsh-tui: not found although the test set XDG_DATA_HOME) and passes with /bin/sh and the shim off PATH. Twenty test files set XDG variables. The shim also writes "sh: /.config/sh/config.sh not readable, continuing without shared environment" to stderr whenever HOME and XDG_CONFIG_HOME are empty, which a test that clears its children's environment always hits: on 2026-12-05 the xsh native suite on m1-max failed test-gnu-env env_S_script_log, test-uu-nohup's pseudo-terminal case and test-gnu-misc nohup_log, which compare a child sh's stderr exactly, and all three passed with /bin/sh ahead of the shim in PATH.
-- **Recommendation:** Run registry sh checks with /bin/sh or with ~/.local/bin removed from PATH, and have config.sh keep XDG values that are already set. Acceptance: sh dotfiles/dsh-launcher-test.sh passes through the shim on this host, and a fixture proves a preset XDG_DATA_HOME survives a shim-invoked child, and env -i through the shim writes nothing to stderr.
-- **Fix with:** isolate-effects
-- **Effort:** S
-
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
 - **Area:** pi-subagent-bridge · test isolation
@@ -54,33 +36,6 @@ Next: 191
 - **Recommendation:** Reproduce with a long Codex worker while recording the exit status and signal of the codex process (for example by having the bridge launcher record wait status) and process accounting around the exit, then fix the killer or, if Codex exits on its own, classify a silent exit before edits as a provider failure eligible for fallback. Acceptance: a recorded death names its signal or exit status, and a regression check keeps an unrelated detached worker process group alive across the full bridge test suite.
 - **Fix with:** root-cause
 - **Effort:** M
-
-### USR-133 · P2 · worktree-retire leaves a half-removed worktree when a delete fails
-
-- **Area:** Worktree lifecycle
-- **Where:** worktree-retire submodule and main worktree removal
-- **Problem:** On 2026-11-21 retiring laputa's `.work/wt/kernel-rebase` hit root-owned build outputs (written by Docker builds) and read-only Go module cache directories. `git worktree remove` deregistered the submodule worktree, then failed to delete its files with "Permission denied", and later did the same for the main worktree. Each rerun then refused with `gitfile does not point to a valid repository`, so the lane could only be finished by hand: chown through a container, chmod u+w, recreate the empty submodule directory, and remove the deregistered leftovers.
-- **Recommendation:** Before removing anything, check that every path under the worktree is owned by the caller and writable, and refuse with the offending paths (and the container chown that fixes them) when not. Treat a worktree whose registration is already gone but whose directory remains as resumable rather than as an error. Acceptance: a fixture worktree with a root-owned file and a read-only directory is refused before any deregistration, and a fixture left half-removed is finished by a rerun.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-136 · P2 · setup-kache verifies under a stale default nightly, not the toolchain the target repo pins
-
-- **Area:** Dotfiles · setup-kache
-- **Where:** dotfiles/base/.local/bin/setup-kache (default nightly argument; rustup install, both doctor checks, and the cargo probe)
-- **Problem:** On a fresh Alpine edge box (2026-11-23), plain `setup-kache` installed kache 2.0.0-rc.2 from release-8d78da5c10cf741966733d5cf494b982e9f41d31 and finished with "verified under nightly-2026-09-15". The only rust-toolchain.toml on the box (in ~/d/kache) pins nightly-2026-11-09, which is also the active default toolchain. The script's own header says the toolchain check "matches rust-toolchain.toml files that pin channel + rust-src component", but it runs `kache doctor --json` and builds the cargo probe under 09-15, so it cannot catch a wrapper/toolchain incompatibility under the pin the project actually builds with. --nightly and KACHE_NIGHTLY overrides exist, so this does not block setup.
-- **Recommendation:** Read the channel from the target project's rust-toolchain.toml when present and verify under it; otherwise update the default from nightly-2026-09-15 to the current pin. Acceptance: `setup-kache` with no flags in a checkout whose rust-toolchain.toml pins nightly-2026-11-09 logs that channel as verified, and both doctor checks and the cargo probe execute under it.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-137 · P2 · Command Code's .commandcode/taste file blocks automatic provider fallback
-
-- **Area:** pi-subagent-bridge · fallback
-- **Where:** tools/pi-subagent-bridge fallback admission (worktree-untouched check)
-- **Problem:** When the Command Code primary fails with "Insufficient credits", the run has already written `.commandcode/taste/taste.md` in the lane worktree. worker_status then reports state `blocked_partial_work` with changed_paths [".commandcode/taste/taste.md"] (out of scope) and refuses the automatic switch to Pi/Codex, although no task edit exists. Reproduced 2026-11-23 on xsh lane `.work/wt/f4-profile` (session usrw_9bca3154…); removing `.commandcode/` by hand let the next worker_status fall back normally. Earlier sessions the same day produced the same directory without blocking, so the trigger may depend on timing.
-- **Recommendation:** Treat the Command Code runner's own state directory as harness bookkeeping, not lane edits: exclude `.commandcode/` from the untouched-worktree check and the scope check (or have the runner write it outside the worktree), and remove it on fallback. Acceptance: a Command Code credit failure that leaves only `.commandcode/` falls back to the next route without parent action, and a real tracked edit still blocks.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** S
 
 ### USR-155 · P2 · aarch64 VM journey cannot log in on tty1 because QEMU sendkey input never arrives
 
@@ -91,15 +46,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-156 · P2 · intercom and companion files fail the existing ty check
-
-- **Area:** Types · Intercom and sync
-- **Where:** tools/intercom-tailnet/intercom_tailnet.py, tools/intercom-tailnet/test_intercom_tailnet.py, tools/sync/companions.py, tools/sync/test_companions.py
-- **Problem:** At base revision 1eddc847e729b7dfd51dcef570cae2191c0776e2, uvx ty check reports 48 diagnostics across these four files, so the changed-file check fails for otherwise valid changes.
-- **Recommendation:** Repair the pre-existing type contracts and validation in these files without suppressing diagnostics, then run their behavior tests and the changed-file checks.
-- **Fix with:** typing-audit
-- **Effort:** M
-
 ### USR-169 · P2 · Only Claude consumes mail channel notifications
 
 - **Area:** agent-mail · harness delivery
@@ -108,15 +54,6 @@ Next: 191
 - **Recommendation:** Add a shared mail check operation with JSON and meaningful exit status, wire it to each harness's supported turn or stop hook where one exists, and otherwise state the explicit polling step in that harness contract. Add a conformance check proving the wakeup path, and keep AGENT_MAIL_SESSION explicit at harness boundaries that rename their process.
 - **Fix with:** single-source-of-truth
 - **Effort:** M
-
-### USR-170 · P2 · sync never moves kache to a newer release
-
-- **Area:** Sync · kache task
-- **Where:** tools/sync/sync_host.xsh (kache_record_problem, kache_status, kache_apply)
-- **Problem:** kache_status treats an installed kache as current whenever .kache-release's tag is well formed and its two digests match the installed binaries, without comparing that tag to the newest release-* tag. kache_apply therefore never runs for an installed host, so a published kache release reaches consumers through buildlib but never the machine running sync. On 2026-12-01 the host still reported release-a9c5a479f3a27426cf4ade018798a37217727829 after release-1a57ddd857c25defbd923cc5ccd3ad4e40148445 (the build-script replay fix) shipped; `sh sync plan` reported everything up to date, and the new release installed only with `setup-kache --version release-1a57ddd857c25defbd923cc5ccd3ad4e40148445 --force`.
-- **Recommendation:** Compare the record's tag with the newest release-* tag from joshuarli/kache's releases.atom in kache_status, and treat a newer release as an outdated probe so kache_apply runs setup-kache again; keep a network failure from turning the probe red. Acceptance: with .kache-release naming an older tag and the newest release reachable, `sh sync plan` lists kache as stale and `sh sync` installs the newest release and rewrites the record.
-- **Fix with:** none
-- **Effort:** S
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
@@ -190,42 +127,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-102 · P3 · Reusable Tailscale auth key leaks into argv and installer children
-
-- **Area:** Alpine provisioner · secrets
-- **Where:** host/alpine/provision.py:691, 54, 1059; tools/sync/installer.py:3325, 1749, 1806
-- **Problem:** tailscale up receives --auth-key=KEY on its argv, visible in ps while it runs, and README:155 recommends a reusable key. as_user uses su without -l and installer.py passes env=dict(os.environ) to children, so TS_AUTHKEY reaches vendor bash installers and npm installs run by sync tools. Unproven at runtime: depends on busybox su keeping the environment.
-- **Recommendation:** Remove TS_AUTHKEY from the environment given to as_user and installer children, and pass it to tailscale through a 0600 file or stdin. Acceptance: a unit test shows neither the as_user environment nor the tailscale argv carries the key.
-- **Fix with:** security
-- **Effort:** S
-
-### USR-103 · P3 · workflow-lint template-injection misses workflow_run fields and github-script
-
-- **Area:** workflow-lint · security lint
-- **Where:** tools/workflow-lint/src/security.xsh (UNTRUSTED and step scanning)
-- **Problem:** The untrusted context list omits workflow_run head and display fields. Step scanning reads run bodies and does not inspect with.script on actions/github-script. The XSH port still misses workflow_run.head_branch, workflow_run.head_commit.message, and interpolation in github-script with.script.
-- **Recommendation:** Add the workflow_run head and display fields to the untrusted set and scan with.script on actions/github-script. Acceptance: each of those three cases yields one template-injection finding and existing negative cases still pass.
-- **Fix with:** security
-- **Effort:** S
-
-### USR-104 · P3 · Root setup.sh run drops GH_TOKEN and reports success without key upload
-
-- **Area:** Alpine provisioner · GitHub auth
-- **Where:** host/setup.sh:39, 59; host/alpine/README.md:86
-- **Problem:** setup.sh re-executes through su -l, which resets the environment, so the unattended GH_TOKEN install documented at README:86-93 loses the token when run as root; without a terminal it prints GitHub is not authenticated, skips the key upload and still exits successfully. Unproven: code trace only.
-- **Recommendation:** Pass GH_TOKEN through explicitly to the target-user step, or fail when the upload was requested and skipped. Acceptance: a root run with GH_TOKEN set registers the key, and a skipped upload exits nonzero.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-106 · P3 · An unacknowledged Pi steer freezes worker_status for the MCP server's life
-
-- **Area:** pi-subagent-bridge · steering
-- **Where:** tools/pi-subagent-bridge/src/hybrid.ts:668, 673, 678, 536, 307; README.md:113
-- **Problem:** A steer that returns pending keeps pending_steer with caller_pid set to the server's own pid; status skips advance while that caller lives and reconciles only when it is dead, so in a long-lived MCP server status becomes read-only: no lease release, no pre-edit fallback, and every later steer is refused. A repro using the hybrid test helpers showed state succeeded, pending true and the lease still held after the Pi run finished, and a second steer failed with A steer is already pending. test/hybrid.test.ts:812 stops before this point.
-- **Recommendation:** Record the steer request_id and reconcile it from the receipts file in advance, or resolve the steer as failed once the Pi run is terminal; advance when the pending caller is the current process. Acceptance: the repro shows the lease released and last_steer set.
-- **Fix with:** audit-implicit-state-machine
-- **Effort:** S
-
 ### USR-107 · P3 · Bridge session lock can be stolen from a live holder and never recovers a dead one
 
 - **Area:** pi-subagent-bridge · locking
@@ -243,15 +144,6 @@ Next: 191
 - **Recommendation:** Record and verify the Pi host's process start time as Codex and Command Code runs do, spawn it in its own group, and allow a verified signal from any bridge process. Acceptance: a Pi run started in one bridge instance is cancelled from a fresh instance after the identity check.
 - **Fix with:** lifecycle-concurrency
 - **Effort:** M
-
-### USR-110 · P3 · No test drives real Codex failure events through fallback classification
-
-- **Area:** pi-subagent-bridge · tests
-- **Where:** tools/pi-subagent-bridge/src/codex.ts:68; test/hybrid.test.ts (Codex fallback tests)
-- **Problem:** Every Codex fallback test injects status() directly; rg turn.failed test src matches only src/codex.ts:68. The mapping from a Codex event stream to failed plus error is unchecked, and a refusal that arrives only as an error event without turn.failed is classified interrupted (codex.ts:69), which never falls back, so provider-refusal fallbacks such as the cybersecurity refusal may not fire on real output. Unproven: what real Codex emits for that refusal. On 2026-11-20 a docs-only worker run (session usrw_ff4bc30e) exited after eight command_execution events with no turn.completed, turn.failed or error event and an empty stderr apart from Reading additional input from stdin; the bridge reported interrupted with no fallback, so the parent had to relaunch by hand.
-- **Recommendation:** Add a fake Codex in test/codex.test.ts that emits thread.started, error and turn.failed with refusal text, asserting failed and fallback to command-code, plus a captured real refusal stream when available.
-- **Fix with:** test-audit
-- **Effort:** S
 
 ### USR-111 · P3 · Pre-existing owner end-to-end bridge test fails on this host at HEAD
 
@@ -271,24 +163,6 @@ Next: 191
 - **Fix with:** test-pyramid
 - **Effort:** S
 
-### USR-118 · P3 · Suite runner stops at the first failure and records no per-check time
-
-- **Area:** Tests · cost and observability
-- **Where:** tools/sync/checks.py:435 (run_suite); Makefile:36; AGENTS.md:53
-- **Problem:** run_suite returns on the first failing check, hiding later regressions behind one red result after minutes of waiting, and records no durations, so the 230 to 283 s suite time cannot be attributed to any check; execute() already records start and finish times for --changed.
-- **Recommendation:** Run every suite check, print each exit status and duration, and exit nonzero at the end. Acceptance: with one injected failing check the remaining checks still run and a summary lists every duration.
-- **Fix with:** test-pyramid
-- **Effort:** S
-
-### USR-119 · P3 · The test suite is defined in three places that drift
-
-- **Area:** Tests · duplicated facts
-- **Where:** Makefile:37; tools/sync/checks.py:236; tools/sync/test_checks.py:100
-- **Problem:** make test runs nine inline commands besides sh sync check, eight duplicating registry checks (pi-release-install, pi-sync-bridge-offline, opencode-worker, pk, pk-sh-syntax, policy-generator, pi-offline, pi-runtime-profiles). test_checks.py:100 hard-codes a second copy of SUITE's rendered commands, so every suite change edits two lists; on 2026-11-20 adding the wol check broke it.
-- **Recommendation:** Move the Makefile commands into SUITE, registering runtime-profiles, reduce test to sh sync check, and replace the hard-coded list with invariants such as uniqueness and existence. Acceptance: make test runs the same commands and SUITE is the only list.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-120 · P3 · Installed runtime generations accumulate with no retention
 
 - **Area:** Sync · operability
@@ -297,33 +171,6 @@ Next: 191
 - **Recommendation:** Apply one retention rule, such as current plus one previous plus anything pinned, in every versioned installer, and document it beside rollback in docs/pi.md. Acceptance: after two upgrades each tool's releases directory holds at most two trees, with a test per installer.
 - **Fix with:** single-source-of-truth
 - **Effort:** M
-
-### USR-121 · P3 · claude-or and claude-ds read one vault secret for two providers
-
-- **Area:** Dotfiles · provider launchers
-- **Where:** dotfiles/base/.local/bin/claude-or:7; dotfiles/base/.local/bin/claude-ds:14; dotfiles/base/.local/bin/dsh
-- **Problem:** Both launchers run vault ANTHROPIC_AUTH_TOKEN -- claude against different base URLs (OpenRouter and api.deepseek.com), so whichever provider's key is stored under that name is sent to the other provider too; dsh already names the DeepSeek key DEEPSEEK_API_KEY. Neither forwards its arguments or has a test, and a missing entry fails with a hex-encoded file name. The shared name is proven; no host here has the entry, so an actual leak is unproven.
-- **Recommendation:** Use one vault name per provider (OPENROUTER_API_KEY, DEEPSEEK_API_KEY) mapped to ANTHROPIC_AUTH_TOKEN inside each launcher, and forward "$@". Acceptance: a stub-vault test shows each launcher requests only its own provider's entry and passes its arguments through.
-- **Fix with:** security
-- **Effort:** S
-
-### USR-122 · P3 · ruff and ty run unpinned through uvx in lint and checks
-
-- **Area:** Build · lint dependencies
-- **Where:** lint:15; tools/sync/checks.py:109, 228, 229, 233; ty.toml
-- **Problem:** uvx resolves whatever ruff and ty version is cached or newest; ty is pre-1.0 and ty.toml enables many rules by name at error severity, so lint results can change or break on rule renames without a repository change and differ between hosts and CI.
-- **Recommendation:** Pin ruff and ty versions in one place that both ./lint and checks.py read. Acceptance: no unpinned uvx ruff or uvx ty invocation remains.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
-### USR-132 · P3 · worktree-retire keeps lanes whose commits master carries as equal patches
-
-- **Area:** Worktree lifecycle
-- **Where:** worktree-retire integration check (ancestor-only)
-- **Problem:** On 2026-11-21 in xsh, four completed lanes (lane/debloat-xsh, integrate, lane/lean-effects, integrate-xsh-147) were kept as "not integrated" although `git cherry master BRANCH` reports every commit as an equal patch already on master (each was rebased or cherry-picked before landing). The ancestor-only check cannot prove these, so their worktrees (about 1.7 GiB with ignored build caches) stay until someone hand-reviews them, and the cleanup rule forbids forcing them out. A `--dry-run` also stops at the ignored-files notice before the integration check, so it reports "review ignored files" for lanes it will then refuse.
-- **Recommendation:** Accept a lane when every commit beyond the merge base has an equal patch id on the target (`git cherry` reports only `-`), keep the branch in that case (it is not an ancestor) and say so in the output. Run the integration check before the ignored-files notice so a dry run reports the decisive refusal. Acceptance: a fixture lane whose two commits were cherry-picked onto the target is retired with its branch kept; a lane with one unmatched commit is still refused; a dry run on an unintegrated lane with ignored files prints the integration refusal.
-- **Fix with:** none
-- **Effort:** S
 
 ### USR-134 · P3 · gpu-gate-ready counts an idle desktop's compositor as GPU contention
 
@@ -415,42 +262,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-157 · P3 · sync links fails on Muse lock files written into the dotfiles tree
-
-- **Area:** sync · links
-- **Where:** dotfiles/base/.config/muse; sync links
-- **Problem:** Muse writes .settings.json.lock beside the resolved settings.json symlink target, so an untracked dotfiles/base/.config/muse/.settings.json.lock appears and sync links reports CONFLICT for ~/.config/muse/.settings.json.lock, which blocks every bridge goal (sh sync bridge failed on sentry 2026-11-29).
-- **Recommendation:** Ignore editor and app lock files (.*.lock) under dotfiles layers in links, or keep Muse settings out of a symlinked file; add a test.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-162 · P3 · sync hosts plan previews a behind host's old checkout as up to date
-
-- **Area:** sync
-- **Where:** tools/sync/sync_fleet.xsh (plan and doctor fetch but run sync at the host's current HEAD)
-- **Problem:** On 2026-11-30 `sync hosts plan --all` reported m1-max 19 behind and '✓ 52 up to date' and threadripper 17 behind and '✓ 25 up to date'. The preview ran the old checkout, so it showed none of the pending changes (the darwin docker link, the ctrs install, the agent-mail registration); the following `apply` then applied 41 tasks on m1-max and failed one. A reader sees a green fleet that is not current.
-- **Recommendation:** When a host is behind, mark its sync cell as a preview of the old revision (or preview origin/main in a temporary worktree), and never print ✓ for a behind host.
-- **Fix with:** tools/sync/sync_fleet.xsh and tools/sync/test_xsh_fleet.py
-- **Effort:** S
-
-### USR-163 · P3 · sync apply reports every tool task as applied even when its installer changed nothing
-
-- **Area:** sync
-- **Where:** tools/sync/sync_tools.xsh; sh sync apply and sync hosts apply summaries
-- **Problem:** Repeated `sh sync apply` runs on a converged Mac report about 40 'applied' tool tasks (ctrs, gh, rg, ...) while the installer prints that each is current and `sync plan` shows them up to date. A real install cannot be told from a no-op in the per-host summary, which hides what a fleet apply actually changed.
-- **Recommendation:** Have the installer report whether it changed the tool (state file or exit status) and label unchanged tool tasks current.
-- **Fix with:** tool task status
-- **Effort:** S
-
-### USR-171 · P3 · buildlib 0.10.0 release PR is unmerged and v0.10.0 is untagged
-
-- **Area:** Sync · buildlib integration
-- **Where:** docs/sync.md:167; https://github.com/laputa-systems/buildlib/pull/79
-- **Problem:** usr pins the published buildlib 0.10.0 wheel (SHA-256 9265054b…), but buildlib PR 79, which bumps buildlib to 0.10.0 and pins that wheel in its own bootstrap, was not merged and v0.10.0 was not tagged. buildlib main still reports 0.9.0, and the docs/sync.md link to the v0.10.0 bootstrap docs is dead until the tag exists.
-- **Recommendation:** Once PR 79 CI is green, merge it with a merge commit and push an annotated v0.10.0 tag on the merge commit, as for v0.8.0. Then retire the build/release-0.10.0 worktree in ~/repos/laputa-systems/buildlib/.work/wt.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-173 · P3 · The ownership fingerprint spools every header and file body to scratch before hashing
 
 - **Area:** Sync, hashing
@@ -494,6 +305,24 @@ Next: 191
 - **Problem:** The registered bridge check failed once on 2026-12-12 with ENOTEMPTY while Scratch.close removed its scratch tree, then passed unchanged on rerun, so a concurrent writer or a leftover child process can still be writing when the tree is removed.
 - **Recommendation:** Make Scratch.close wait for the fixture's child processes before removal, or retry rm on ENOTEMPTY after the children exit; reproduce by looping the fx tests under load. Acceptance: 50 consecutive loaded runs without ENOTEMPTY.
 - **Fix with:** root-cause
+- **Effort:** S
+
+### USR-191 · P3 · XSH sync children inherit TS_AUTHKEY and other caller secrets
+
+- **Area:** Sync · secrets
+- **Where:** tools/sync/*.xsh child spawns (process.command_argv with an env map overlays the inherited environment); host/alpine/provision.py SECRET_ENV
+- **Problem:** A child spawned with process.command_argv(..., env: {PATH: ...}) overlays the inherited environment instead of replacing it. A scratch probe with the cached XSH runtime and TS_AUTHKEY=SECRETKEY exported showed the key in the child env output, so a manual sh sync tools hands provisioning secrets to npm and vendor installers. USR-102 strips it only for provisioner-started runs.
+- **Recommendation:** Drop a fixed set of provisioning secrets (TS_AUTHKEY, GH_TOKEN) from every sync child environment in one place. Acceptance: a fixture that exports TS_AUTHKEY and runs a tool install records no TS_AUTHKEY in the installer child environment.
+- **Fix with:** isolate-effects
+- **Effort:** S
+
+### USR-192 · P3 · setup.sh passes TS_AUTHKEY as an env argument visible in ps
+
+- **Area:** Alpine provisioner · secrets
+- **Where:** host/setup.sh setup_alpine (as_root env NAME=VALUE ... sh install.sh)
+- **Problem:** setup_alpine still runs as_root env "TS_AUTHKEY=..." under doas, sudo or root, so the reusable auth key is on the argv of env and visible to other local users through ps while install.sh runs. USR-102 removed it only from provision.py children and the tailscale argv.
+- **Recommendation:** Carry the key to install.sh through a mode 0600 file or stdin instead of argv. Acceptance: host/setup-test.sh records the as_root argv and asserts it carries no key.
+- **Fix with:** isolate-effects
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
@@ -550,15 +379,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** L
 
-### USR-112 · P4 · Bridge fallback notices name OpenCode Go for Devin fallbacks
-
-- **Area:** pi-subagent-bridge · notices
-- **Where:** tools/pi-subagent-bridge/src/inspect.ts:144, 285
-- **Problem:** continuedOn and the inherited Pi notice choose between Muse and OpenCode Go only, but devin/swe-2.1 is a production fallback for scout, mechanic and worker, so a Devin fallback tells the parent the wrong provider. Proven by code trace.
-- **Recommendation:** Derive provider labels from the policy's provider table. Acceptance: a Devin fallback notice names Devin.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-113 · P4 · Pi path still runs through an OpenCode-shaped port
 
 - **Area:** pi-subagent-bridge · maintainability
@@ -568,24 +388,6 @@ Next: 191
 - **Fix with:** dead-code-archaeology
 - **Effort:** M
 
-### USR-123 · P4 · make test silently skips the no-npm sync bridge case in a dev checkout
-
-- **Area:** Tests · verification
-- **Where:** Makefile:38; tools/pi/test_sync_bridge_offline.py:45; docs/development.md:175
-- **Problem:** The test skips itself whenever tools/pi-subagent-bridge/node_modules exists, which it does in the owner's checkout (a symlink into the Pi runtime), so make test reports OK (skipped=1) locally without exercising the fresh-home and second-sync no-npm case; only .github/workflows/pi-offline-verify.yml:44 runs it.
-- **Recommendation:** Run it in a temporary clone from make test, or print that it was skipped and why. Acceptance: local make test output names the skip or exercises the case.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-124 · P4 · Doctor mislabels the bridge and its Codex check only greps the config
-
-- **Area:** Dotfiles · doctor and Codex config
-- **Where:** tools/sync/sync_doctor.xsh; dotfiles/base/.codex/config.toml
-- **Problem:** doctor reports Claude/Codex/Pi DeepSeek bridge is configured for pi-subagent-bridge, which is not DeepSeek-specific; the Codex check greps for the section header in the repo's own linked file, so it passes when the bridge launcher is missing. The shared base layer enables node_repl with a hard-coded /Applications/ChatGPT.app path, unproven to fail on Linux.
-- **Recommendation:** Correct the labels, have the Codex check verify that pi-subagent-bridge resolves, and move node_repl to the darwin layer. Acceptance: doctor fails when the bridge launcher is absent.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-125 · P4 · check-parallel is a second full runner with different coverage
 
 - **Area:** Tests · tier shape
@@ -593,15 +395,6 @@ Next: 191
 - **Problem:** sh sync check-parallel runs pytest over tools, dotfiles and host/macos through uvx with a pinned plugin and Python 3.15; it covers Python only but picks up suites the registry omits, and no Makefile target or CI job uses it, so the repository has two disagreeing definitions of the full suite. Unproven: not run.
 - **Recommendation:** Decide whether check-parallel becomes the documented full tier or is removed once the registry covers every suite. Acceptance: one documented full-suite entrypoint.
 - **Fix with:** simplify
-- **Effort:** S
-
-### USR-126 · P4 · sync links --json mixes LINK lines into its JSON output
-
-- **Area:** Sync · CLI output
-- **Where:** tools/sync/sync.xsh and tools/sync/sync_links.xsh (links --json)
-- **Problem:** sh sync links --json prints LINK: progress lines on stdout before the JSON object, so stdout is not one JSON document; tools/bench/bench.py reads only the last line to work around it.
-- **Recommendation:** Send progress lines to stderr, or suppress them under --json. Acceptance: stdout of sh sync links --json into a scratch TARGET parses as one JSON value.
-- **Fix with:** design-cli
 - **Effort:** S
 
 ### USR-140 · P4 · Triage remaining dead-code scanner findings
@@ -631,21 +424,39 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-179 · P4 · sync plan creates ~/.local/bin and ~/.local/state/dl
+### USR-193 · P4 · setup-kache reads the toolchain pin from whatever directory sync runs in
 
-- **Area:** Sync · plan and doctor
-- **Where:** docs/sync.md; tools/sync/sync_tools.xsh (probe)
-- **Problem:** docs/sync.md says plans and doctor remain read-only, but `sh sync plan` on an empty home leaves `~/.local/bin` and `~/.local/state/dl` behind with either executor; test_xsh_recovery.py has to run `plan` in its reference homes so they compare equal.
-- **Recommendation:** Have the XSH tool probes treat a missing directory as an absent install without creating it, or document the directories as plan's only writes. Acceptance: sh sync plan on an empty home leaves it empty. Related: USR-177, since a directory plan created is never claimed by a later tools.
-- **Fix with:** none
+- **Area:** Dotfiles · setup-kache
+- **Where:** dotfiles/base/.local/bin/setup-kache (rust-toolchain.toml lookup from $PWD); tools/sync/sync_host.xsh kache_apply
+- **Problem:** USR-136 made setup-kache verify under the nearest rust-toolchain.toml at or above $PWD. When sync runs it, $PWD is wherever sync was started, so the verified channel depends on the caller directory rather than on any declared target.
+- **Recommendation:** Have kache_apply run setup-kache from a fixed directory or pass --nightly explicitly. Acceptance: a sync_host fixture started inside a checkout pinning another nightly still verifies under the default.
+- **Fix with:** isolate-effects
 - **Effort:** S
 
-### USR-182 · P4 · ruff B023 in the Player archive differential fails ./lint
+### USR-194 · P4 · Codex node_repl MCP entry sits in the shared base layer with macOS paths
 
-- **Area:** Sync · XSH differential tests
-- **Where:** tools/sync/test_xsh_tools_archive.py: the dated-declaration loop at the end of the Player tests (closures over `dated` and `prepare`)
-- **Problem:** uvx ruff check reports three B023 errors (function definitions that do not bind loop variables `dated` and `prepare`), so ./lint fails on origin/main 781377e9. ty also reports pre-existing diagnostics in the same file (build() argument types, a None subscript).
-- **Recommendation:** Bind the loop variables as default arguments in the nested functions and narrow build()'s members type to what callers pass. Acceptance: uvx ruff check and uvx ty check report nothing for the file.
-- **Fix with:** gardening
+- **Area:** Dotfiles · Codex config
+- **Where:** dotfiles/base/.codex/config.toml (node_repl); docs/harness-lean.md
+- **Problem:** node_repl is configured in the base-layer Codex config with hard-coded /Users/josh paths in its env, so Linux hosts get a broken MCP entry. Codex reads a single config.toml, so a darwin-layer copy would collide with the base link. USR-124 left this part undone.
+- **Recommendation:** Decide how platform-specific Codex config is produced (a generated per-platform block or a layer-merge feature), then move node_repl to darwin and derive its paths from HOME. Acceptance: a Linux scratch-home links a Codex config with no node_repl entry.
+- **Fix with:** single-source-of-truth
+- **Effort:** S
+
+### USR-195 · P4 · sync apply --json still prints LINK lines before its JSON
+
+- **Area:** Sync · CLI output
+- **Where:** tools/sync/sync.xsh (apply --json)
+- **Problem:** USR-126 moved LINK progress to stderr for links --json only. apply --json still prints LINK lines on stdout ahead of the JSON document, and tools/bench/bench.py still keeps its last_json workaround and tolerates .local/state/dl through PLAN_STATE_DIRS, which USR-179 made unnecessary; docs/development.md still says plan creates that directory.
+- **Recommendation:** Send progress to stderr under apply --json, then drop the bench workarounds and the stale development.md sentence. Acceptance: stdout of sh sync apply --json into a scratch home parses as one JSON value and bench runs without last_json.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-196 · P4 · mold installer always reports changed, so tool:mold stays applied on repeat runs
+
+- **Area:** Sync · tools
+- **Where:** tools/sync mold installer effect
+- **Problem:** After USR-163 an unchanged tool task reports current, but the mold installer returns changed: true on every run, so a converged home still lists tool:mold as applied. Other installers may under- or over-report the same way; the footprint guard covers launcher and state files only.
+- **Recommendation:** Return changed only when the mold install or its launcher changed. Acceptance: a repeat apply in a scratch home reports tool:mold current.
+- **Fix with:** root-cause
 - **Effort:** S
 

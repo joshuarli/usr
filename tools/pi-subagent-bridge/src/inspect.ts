@@ -12,6 +12,7 @@ import { inspectionChanges, inspectionGit, laneHead, outside, stateDir } from ".
 import { ownerRecordStatus } from "./owner-record.ts"
 import type { PiSelection, RootPlan } from "./policy.ts"
 import { isRecord } from "./scope.ts"
+import { HARNESS_IDS, HARNESS_LABELS } from "./harnesses.ts"
 import {
   STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, admittedEffort, admittedModel, backendOf, decodeSession, targetOf, processTarget,
   type FallbackPlan, type FallbackUnresolvedPiPlan, type FxFallbackPlan, type LadderPlan, type PiFirstPlan, type ProcessExecution, type ProcessTarget, type Session,
@@ -203,10 +204,14 @@ function stopCondition(text: string | null, scope: string): { stopped_on: string
   return { stopped_on, stop_condition_valid: stopped_on !== null && normalize(scope).includes(normalize(stopped_on)) }
 }
 
+function providerLabel(providerID: string): string {
+  const id = HARNESS_IDS.find(known => known === providerID)
+  return id === undefined ? providerID : HARNESS_LABELS[id]
+}
+
 function continuedOn(s: Session): string {
   const target = targetOf(s)
-  if (target.executor === "pi")
-    return target.selection.providerID === "devin" ? "Devin via the Pi SDK" : "OpenCode Go via the Pi SDK"
+  if (target.executor === "pi") return providerLabel(target.selection.providerID) + " via the Pi SDK"
   return { codex: "Codex", "command-code": "Command Code", fx: "FX" }[target.executor]
 }
 
@@ -264,7 +269,7 @@ function lastToolEvent(output: string): string {
   }
   return ""
 }
-function piRun(directory: string, piId: string): { pid: number | null; output?: string; errors?: string; started_at?: string } | null {
+function piRun(directory: string, piId: string): { pid: number | null; output?: string; errors?: string; receipts?: string; started_at?: string } | null {
   try {
     const record: unknown = JSON.parse(readFileSync(join(directory, piId + ".pi.json"), "utf8"))
     const run = isRecord(record) && isRecord(record.run) ? record.run : null
@@ -273,9 +278,23 @@ function piRun(directory: string, piId: string): { pid: number | null; output?: 
       pid: typeof run.pid === "number" ? run.pid : null,
       ...(typeof run.output === "string" ? { output: run.output } : {}),
       ...(typeof run.errors === "string" ? { errors: run.errors } : {}),
+      ...(typeof run.receipts === "string" ? { receipts: run.receipts } : {}),
       ...(typeof run.started_at === "string" ? { started_at: run.started_at } : {}),
     }
   } catch { return null }
+}
+/** How the Pi worker's steer-receipts file answers a steer request: null while it has not answered. */
+export function piSteerReceipt(directory: string, piId: string, requestId: string): "accepted" | "rejected" | null {
+  const path = piRun(directory, piId)?.receipts
+  if (!path) return null
+  let text: string
+  try { text = readFileSync(path, "utf8") } catch { return null }
+  for (const line of text.split("\n")) {
+    let record: unknown
+    try { record = JSON.parse(line) } catch { continue }
+    if (isRecord(record) && record.id === requestId) return record.ok === true ? "accepted" : "rejected"
+  }
+  return null
 }
 function withheld(state: string, error: string, sessionFile: string): Observation {
   return { state, final_text: null, error, usage: usageRecord(null, null, new Date().toISOString()), pid: null,
@@ -357,7 +376,7 @@ function inheritedNotice(s: Session, state: string): string | null {
     return "The Pi run reached its pinned run deadline and was stopped; the worktree may hold partial work and the bridge will not re-dispatch automatically. Inspect changed_paths, then resume with worker_resume (same scope) or preserve the work before dispatching again."
   }
   if (target.executor === "pi" && ["failed", "interrupted", "cancelled", "canceled"].includes(state)) {
-    const provider = target.selection.providerID === "devin" ? "the pinned Devin fallback" : "the pinned OpenCode Go fallback"
+    const provider = "the pinned " + providerLabel(target.selection.providerID) + " fallback"
     return "The task was admitted to " + provider + " after earlier approved lanes failed or were unavailable, but that Pi run ended in " + state +
       " (see error; it may have left partial edits). The worktree is retained and the lease is released. No automatic retry will occur: a fresh dispatch" +
       " re-admits with the best available lane, and a provider usage-limit error (for example 429) means every pinned lane is exhausted —" +
