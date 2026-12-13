@@ -30,8 +30,6 @@ export pure claims_lease(ownership: Path, pid: Int) -> Path {
 
 ## Observe one tool as Python sync's `installed` probe does.
 export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check_graph.Probe, Error] {
-  site.dest.mkdir(parents: true)?
-  site.state.mkdir(parents: true)?
   if tool == "usr-hook" {
     let observed = sync_usr_hook.observe(site, root)?
     return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
@@ -75,6 +73,8 @@ proc python_message(tool: Str, failure: Error) -> Str {
 
 ## Install one tool and merge its claims under the in-process claims lease.
 export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str) -> Result[Unit, Error] {
+  site.dest.mkdir(parents: true)?
+  site.state.mkdir(parents: true)?
   let installed = if tool == "usr-hook" {
     sync_usr_hook.install(site, root, ownership, fetch_release)
   } else if tool in sync_bundles.TOOLS {

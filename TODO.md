@@ -424,12 +424,3 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-179 · P4 · sync plan creates ~/.local/bin and ~/.local/state/dl
-
-- **Area:** Sync · plan and doctor
-- **Where:** docs/sync.md; tools/sync/sync_tools.xsh (probe)
-- **Problem:** docs/sync.md says plans and doctor remain read-only, but `sh sync plan` on an empty home leaves `~/.local/bin` and `~/.local/state/dl` behind with either executor; test_xsh_recovery.py has to run `plan` in its reference homes so they compare equal.
-- **Recommendation:** Have the XSH tool probes treat a missing directory as an absent install without creating it, or document the directories as plan's only writes. Acceptance: sh sync plan on an empty home leaves it empty. Related: USR-177, since a directory plan created is never claimed by a later tools.
-- **Fix with:** none
-- **Effort:** S
-

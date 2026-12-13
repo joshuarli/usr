@@ -2,11 +2,8 @@
  {
   "home": {
    ".local": "dir 755",
-   ".local/bin": "dir 755",
    ".local/share": "dir 755",
-   ".local/share/buildlib": "dir 755",
-   ".local/state": "dir 755",
-   ".local/state/dl": "dir 755"
+   ".local/share/buildlib": "dir 755"
   },
   "stdout": [
    [],
@@ -130,11 +127,8 @@
  {
   "home": {
    ".local": "dir 755",
-   ".local/bin": "dir 755",
    ".local/share": "dir 755",
-   ".local/share/buildlib": "dir 755",
-   ".local/state": "dir 755",
-   ".local/state/dl": "dir 755"
+   ".local/share/buildlib": "dir 755"
   },
   "stdout": "sync plan  <host>\n  current   links              links match\n  apply     host:mac-packages  Brewfile packages missing\n  apply     tool:e             missing e\n  apply     tool:fastermod     missing fastermod\n  apply     tool:fd            missing fd\n  apply     tool:fz            missing fz\n  apply     tool:gh            missing gh\n  apply     tool:git           missing git, git-shell, git-upload-archive, git-upload-pack, git-receive-pack\n  apply     tool:ish           missing ish\n  apply     tool:jaq           tools.lock.json has no jaq asset for aarch64-apple-darwin\n  apply     tool:python3       missing python3, python3.15\n  apply     tool:rg            tools.lock.json has no rg asset for aarch64-apple-darwin\n  apply     tool:shuck         missing shellcheck\n  apply     tool:srv           missing srv\n  apply     tool:stuff         missing stuff\n  apply     tool:tm            missing tm\n  apply     tool:usr-hook      missing usr-hook\n  apply     tool:uv            missing uv\n  apply     tool:vault         missing vault\n  apply     kache              kache missing\n  ✓ 19 to apply · 1 up to date\n"
  }
