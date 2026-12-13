@@ -1,6 +1,5 @@
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
 dotfiles/base/.local/bin/close-stale-prs.py
-dotfiles/base/.local/bin/shift_srt.py
 dotfiles/darwin/.local/bin/export-cookies.py
 dotfiles/darwin/.local/bin/test_export_cookies.py
 host/alpine/provision.py
@@ -11,8 +10,6 @@ host/macos/lean-test.py
 host/macos/lean.py
 host/macos/macos-test.py
 host/macos/sync-test.py
-share/fonts/coverage.py
-share/fonts/refine.py
 src/test_wol.py
 src/wol.py
 tools/bench/bench.py
