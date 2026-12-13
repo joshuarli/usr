@@ -100,15 +100,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** M
 
-### USR-109 · P3 · Pi runs record no process identity and only their starter can cancel them
-
-- **Area:** pi-subagent-bridge · Pi lifecycle
-- **Where:** tools/pi-subagent-bridge/src/pi-port.ts:61, 97, 210; README.md:119
-- **Problem:** Pi liveness is a bare kill(pid, 0) without start time, interrupt uses only the in-process children map, and the host is not spawned detached. A Pi run started from the CLI or before an MCP restart cannot be cancelled (interrupted false), a reused PID shows a dead host as running ahead of its result file, and the host shares the server's process group, contradicting README:119. Proven by code trace.
-- **Recommendation:** Record and verify the Pi host's process start time as Codex and Command Code runs do, spawn it in its own group, and allow a verified signal from any bridge process. Acceptance: a Pi run started in one bridge instance is cancelled from a fresh instance after the identity check.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** M
-
 ### USR-111 · P3 · Pre-existing owner end-to-end bridge test fails on this host at HEAD
 
 - **Area:** pi-subagent-bridge · owner protocol
