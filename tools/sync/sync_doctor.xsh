@@ -228,7 +228,13 @@ proc codex_section(ctx: Context, log: Log) -> Result[Log, Error] {
   var next = log
   let bridge = table_present(config, BRIDGE_TABLE)?
   if enabled(ctx, BRIDGE) {
-    next = if bridge { ok(next, "Codex bridge is configured") } else { problem(next, "Codex MCP bridge is missing from config.toml") }
+    next = if !bridge {
+      problem(next, "Codex MCP bridge is missing from config.toml")
+    } else if !executable(fp"{ctx.target}/.local/bin/{BRIDGE}") {
+      problem(next, f"Codex MCP bridge launcher {BRIDGE} is missing or not executable (~/.local/bin/{BRIDGE})")
+    } else {
+      ok(next, "Codex bridge is configured")
+    }
   } else if bridge {
     next = problem(next, "disabled Codex MCP bridge is still registered")
   } else {

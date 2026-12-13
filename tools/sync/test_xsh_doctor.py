@@ -328,6 +328,18 @@ class XshDoctorTests(XshHomeFixture):
         (self.root / "home/.codex/config.toml").unlink()
         self.assertNotIn("Codex", self.compare().stdout)
 
+    def test_codex_bridge_needs_its_launcher(self):
+        self.only(pi_subagent_bridge=True, claude=False, opencode=False, pi=False)
+        self.write("home/.codex/config.toml", BRIDGE_TABLE + MAIL_TABLE)
+        absent = self.compare()
+        self.assertEqual(absent.returncode, 1)
+        self.assertIn("problem: Codex MCP bridge launcher pi-subagent-bridge is missing or not executable (~/.local/bin/pi-subagent-bridge)", absent.stdout)
+        self.assertNotIn("ok: Codex bridge is configured", absent.stdout)
+        self.stub("pi-subagent-bridge")
+        present = self.compare()
+        self.assertIn("ok: Codex bridge is configured", present.stdout)
+        self.assertNotIn("Codex MCP bridge launcher", present.stdout)
+
     def test_mail_registered_and_unregistered(self):
         self.switch(pi=False, codex=False, command_code=False, claude=True)
         doctor = self.compare()
