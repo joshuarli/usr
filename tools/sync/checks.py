@@ -221,7 +221,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("alpine-tuning", (ALPINE,), py("host/alpine/tests/test_tuning.py"), ("host/alpine/tuning.py", "host/alpine/config/sysctl.conf", "host/alpine/tests/test_tuning.py")),
     Check("alpine-provision", (ALPINE,), bl("host/alpine/tests/test_provision.py"), ("host/alpine/*.py", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs_release.py", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", *BOOTSTRAP, "tools/sync/report.py", "host/alpine/tests/test_provision.py"), tmpdir=True),
     Check("cpu-guard", (CPUGUARD,), xt("cpu-guard"), ("dotfiles/base/.local/bin/cpu-guard", "dotfiles/cpu-guard-test.xsh", *XSH_TEST), tmpdir=True),
-    Check("cpu-slot", (CPUSLOT,), py("dotfiles/cpu-slot-test.py"), ("dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.py", "docs/cpu-slot.md"), tmpdir=True, platform="linux"),
+    Check("cpu-slot", (CPUSLOT,), xt("cpu-slot"), ("dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.xsh", *XSH_TEST, "docs/cpu-slot.md"), tmpdir=True, platform="linux"),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
     Check("xsh-lock", (DAG,), py("tools/sync/test_xsh_lock.py"), ("tools/sync/xsh_lock.py", "tools/sync/test_xsh_lock.py", "tools/sync/offline/sitecustomize.py", "tools/sync/*.xsh")),
     Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), ("sync", *BOOTSTRAP, *XSH_RUNTIME, "tools/sync/test_launcher.py")),
