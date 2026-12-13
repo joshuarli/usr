@@ -69,7 +69,7 @@ Other harnesses retain their normal adapters. A harness that imports Claude hook
 
 Run `sh dotfiles/xsh-test.sh instructions`. The scratch guard requires `.work/` in `.git/info/exclude` and rejects symlinked scratch paths. Tests cover exact selection, complete normal fallback, rebuild events, no per-prompt/switch output, child models, bounded malformed input, file errors, installed symlinks, actual registered commands, and the lean entry-point budget. The lean contract plus bootstrap must stay under the byte budget in that test; this is not a tokenizer measurement.
 
-Also run the named `global-instruction-adapters-resolve-to-their-selected-entry-points`, `claude-skips-instruction-adapters-while-working-in-this-repo`, and `claude-finds-no-nested-skills-directory-in-this-repo` cases with `sh dotfiles/xsh-test.sh skills-campaign CASE`, plus `DecideTests.test_all_coding_harnesses_share_one_routing_policy` in `tools/decide/tests/test_decide.py`.
+Also run the named `global-instruction-adapters-resolve-to-their-selected-entry-points`, `claude-skips-instruction-adapters-while-working-in-this-repo`, and `claude-finds-no-nested-skills-directory-in-this-repo` cases with `sh dotfiles/xsh-test.sh skills-campaign CASE`, plus the `harness policy` case in `tools/decide/tests/test.xsh` (run with `sh tools/decide/tests/test.sh`).
 
 Offline checks establish routing and context composition, not model compliance or a quality improvement. Compare representative work at the same model, effort, tools, and revision before attributing better results to a shorter contract. Missing preferences should be restored; generic coaching should earn its cost.
 

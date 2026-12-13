@@ -258,7 +258,7 @@ class PlannerTests(unittest.TestCase):
     def test_per_file_checks_expand_once_per_changed_script(self):
         heads = {
             "dotfiles/base/.local/bin/pk": "#!/bin/sh\n",
-            "dotfiles/base/.local/bin/decide": "#!/usr/bin/env python3\n",
+            "dotfiles/base/.local/bin/pyshim": "#!/usr/bin/env python3\n",
             ".githooks/pre-push": "#!/bin/sh\n",
             "b/two.sh": "#!/bin/sh\n",
             "tools/x/notes": "plain text\n",
