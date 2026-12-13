@@ -16,6 +16,7 @@ ENCRYPTED = bytes.fromhex(
 
 def load_script():
     spec = importlib.util.spec_from_file_location("export_cookies", SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

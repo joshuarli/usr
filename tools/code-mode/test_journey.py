@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("journey", HERE / "journey.py")
@@ -42,7 +43,7 @@ def run(inner):
     if inner:
         hooks = [hook("PreToolUse", "REPL", inner=False, ident="toolu_outer")] + hooks + [hook("PostToolUse", "REPL", inner=False, ident="toolu_outer")]
     hooks.append(hook("PreToolUse", "Read", "x.txt", inner, agent="sub"))
-    transcript = [use("Read", "r1", {"file_path": f"{WS}/secret.txt"}, inner), result("r1", True, inner),
+    transcript: list[dict[str, Any]] = [use("Read", "r1", {"file_path": f"{WS}/secret.txt"}, inner), result("r1", True, inner),
                   use("Bash", "b1", {"command": "cat secret.txt"}, inner), result("b1", True, inner),
                   {"type": "assistant", "message": {"content": [{"type": "text", "text": journey.MARKER + " {}"}]}}]
     files = {"c.txt": "alpha\nbravo\n", "blocked.txt": None, "d.txt": None}

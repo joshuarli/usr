@@ -337,7 +337,7 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
 
     def pin_build(self, tool: str, tag: str, asset: str, sha256: str, repository: str = BUILD):
         pin = self.root / "build.pin.json"
-        document = json.loads(pin.read_text()) if pin.exists() else {"schema": 1, "tools": {}}
+        document: dict[str, Any] = json.loads(pin.read_text()) if pin.exists() else {"schema": 1, "tools": {}}
         document["tools"][tool] = {"repository": repository, "tag": tag, "assets": {self.triple: {"name": asset, "sha256": sha256}}}
         pin.write_text(json.dumps(document))
 

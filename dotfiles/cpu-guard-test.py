@@ -10,11 +10,13 @@ import sys
 import tempfile
 import time
 import unittest
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "dotfiles/base/.local/bin/cpu-guard"
 loader = importlib.machinery.SourceFileLoader("cpu_guard", str(TOOL))
-spec = importlib.util.spec_from_loader("cpu_guard", loader)
+spec = importlib.util.spec_from_loader("cpu_guard", cast(Any, loader))
+assert spec is not None
 guard = importlib.util.module_from_spec(spec)
 sys.modules["cpu_guard"] = guard
 loader.exec_module(guard)

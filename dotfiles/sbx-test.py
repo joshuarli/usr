@@ -14,12 +14,14 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 
 
 SCRIPT = Path(__file__).parent / "base/.local/bin/sbx"
 LOADER = importlib.machinery.SourceFileLoader("sbx", str(SCRIPT))
-SPEC = importlib.util.spec_from_loader("sbx", LOADER)
+SPEC = importlib.util.spec_from_loader("sbx", cast(Any, LOADER))
+assert SPEC is not None and SPEC.loader is not None
 SBX = importlib.util.module_from_spec(SPEC)
 sys.modules["sbx"] = SBX
 SPEC.loader.exec_module(SBX)
