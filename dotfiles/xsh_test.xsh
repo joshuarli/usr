@@ -3,7 +3,7 @@
 ## Raised when a test expectation does not hold.
 export error TestError = Failed
 
-## Exit code, standard output and standard error of one process.
+## Exit code (the negated signal number after a death by signal), standard output and standard error of one process.
 export type Run = {code: Int, out: Str, err: Str}
 
 ## Fails with detail unless condition holds.
@@ -57,7 +57,8 @@ export proc exec(argv: List[Str], dir: Path, overlay: Map[Str] = {}, drop: List[
   let words = if drop.len() == 0 { argv } else { ["/usr/bin/env"] + unset_arguments(drop) + argv }
   let status = process.run(process.command_argv(words[0], words, cwd: dir, env: overlay_bytes(overlay),
                                                  stdin: bytes.from_text(input), stdout: out, stderr: err, timeout: limit))?
-  Ok(Run(code: status.exit_code()?, out: out.read_text()?, err: err.read_text()?))
+  let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? }
+  Ok(Run(code: code, out: out.read_text()?, err: err.read_text()?))
 }
 
 ## Starts a quiet process whose command line ends in marker, ignoring the named signals, and returns once it runs.

@@ -62,6 +62,11 @@ proc run_guard(argv: List[Str], limit: Duration = 30s) -> Result[xsh_test.Run, E
   xsh_test.exec([python.display(), "-I", tool.display()] + argv, source, limit: limit)
 }
 
+proc stop_marked(marker: Str) -> Result[Unit, Error] {
+  let _ = process.run(process.command_argv("pkill", ["pkill", "-f", marker], accept: [0, 1]))?
+  Ok()
+}
+
 proc alive(pid: Int) -> Result[Bool, Error] {
   let stat = fp"/proc/{pid}/stat"
   if stat.exists()? {
@@ -178,7 +183,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       none_alive("detached", spawned)
     }
     "a-single-spinner-is-stopped-by-spin-even-under-the-core-limit" => {
-      let result = run_guard(["--cores", "64", "--spin", "2", "--interval", "0.25", "--", python.display(), "-c", spin])?
+      defer { stop_marked(dir.display())? }
+      let result = run_guard(["--cores", "64", "--spin", "2", "--interval", "0.25", "--", python.display(), "-c", spin, dir.display()])?
       xsh_test.same_int(result.err, result.code, 124)?
       xsh_test.has("stderr", result.err, "held a full core")
     }
