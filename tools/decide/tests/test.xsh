@@ -332,6 +332,12 @@ proc serve_once(port: Int, reply: Str, record: Path) -> Result[Int, Error] {
   Ok(port)
 }
 
+proc serve_http(port: Int, reply: Str, record: Path) -> Result[Int, Error] {
+  let script = f"fifo='{record}.fifo'; mkfifo \"$fifo\"; exec 3<>\"$fifo\"; {{ {{ nc -l 127.0.0.1 {port} <&3 || nc -l -p {port} -s 127.0.0.1 <&3; }} | {{ tee '{record}' | {{ IFS= read -r _first; printf '{reply}' >&3; cat > /dev/null; }}; }}; }} 2>/dev/null; rm -f \"$fifo\""
+  let _ = process.spawn(process.command_argv("sh", ["sh", "-c", script]))?
+  Ok(port)
+}
+
 proc stop(port: Int) -> Result[Unit, Error] {
   let _ = try run.capture --text pkill -f f"nc -l .*{port}"
   Ok()
@@ -347,9 +353,9 @@ proc test_http_redirect_does_not_forward_authorization_or_read_the_body(scratch:
   let origin_port = destination_port + 1
   let destination_record = fp"{scratch}/destination.txt"
   let origin_record = fp"{scratch}/origin.txt"
-  let destination = serve_once(destination_port, "HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n", destination_record)?
+  let destination = serve_http(destination_port, "HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n", destination_record)?
   let redirect = f"HTTP/1.1 302 Found\\r\\nLocation: http://127.0.0.1:{destination_port}/collect\\r\\nContent-Length: 12\\r\\nConnection: close\\r\\n\\r\\nprivate body"
-  let origin = serve_once(origin_port, redirect, origin_record)?
+  let origin = serve_http(origin_port, redirect, origin_record)?
   defer {
     let _ = stop(destination)
     let _ = stop(origin)
