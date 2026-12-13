@@ -100,6 +100,12 @@ export proc write_exec(location: Path, text: Str) -> Result[Unit, Error] {
   Ok()
 }
 
+## Sends the named signal to a process without waiting for it.
+export proc send_signal(pid: Int, name: Str) -> Result[Unit, Error] {
+  let status = process.run(process.command_argv("kill", ["kill", f"-{name}", f"{pid}"]))?
+  same_int(f"kill -{name} {pid}", status.exit_code()?, 0)
+}
+
 ## Prints the outcome of one named case and says whether it passed.
 export proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   match outcome {

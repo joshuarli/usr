@@ -4,7 +4,6 @@ dotfiles/base/.local/bin/close-stale-prs.py
 dotfiles/base/.local/bin/shift_srt.py
 dotfiles/cli-status-test.py
 dotfiles/codex-api-test.py
-dotfiles/cpu-guard-test.py
 dotfiles/cpu-slot-test.py
 dotfiles/darwin/.local/bin/export-cookies.py
 dotfiles/darwin/.local/bin/test_export_cookies.py
