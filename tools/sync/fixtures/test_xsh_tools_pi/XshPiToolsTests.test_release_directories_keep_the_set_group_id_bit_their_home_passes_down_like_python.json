@@ -11,6 +11,7 @@
     "D\t<root>/home/.local/share/pi-runtime",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -40,7 +41,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",

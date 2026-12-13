@@ -16,7 +16,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: no npm release found",
@@ -121,7 +121,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: no npm release found",
@@ -226,7 +226,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: no npm release found",
@@ -331,7 +331,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: no npm release found",
@@ -437,7 +437,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: npm install failed",
@@ -544,7 +544,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: npm did not install <root>/home/.local/share/command-code.<stage>/bin/cmd",
@@ -651,7 +651,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: <root>/home/.local/share/command-code appeared during install",
@@ -761,7 +761,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: <root>/home/.local/bin/cmd already exists outside dl management",
@@ -871,7 +871,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: <root>/home/.local/bin/cmd already exists outside dl management",
@@ -980,7 +980,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: <root>/home/.local/share/command-code already exists without dl install records",
@@ -1087,7 +1087,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: <root>/home/.local/share/command-code already exists without dl install records",
@@ -1199,7 +1199,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: <root>/home/.local/share/command-code already exists without dl install records",
@@ -1312,7 +1312,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cmd skipped: <root>/home/.local/bin/cmd already exists outside dl management",
@@ -1424,7 +1424,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "missing cmd",
@@ -1550,7 +1550,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "missing cmd",
@@ -1678,7 +1678,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: could not resolve the latest cf version",
@@ -1783,7 +1783,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: could not resolve the latest cf version",
@@ -1888,7 +1888,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: could not resolve the latest cf version",
@@ -1993,7 +1993,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: could not resolve the latest cf version",
@@ -2099,7 +2099,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: npm install failed",
@@ -2206,7 +2206,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: npm did not install <root>/home/.local/share/cf.<stage>/bin/cf",
@@ -2313,7 +2313,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: <root>/home/.local/share/cf appeared during install",
@@ -2423,7 +2423,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: <root>/home/.local/bin/cf already exists outside dl management",
@@ -2533,7 +2533,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: <root>/home/.local/bin/cf already exists outside dl management",
@@ -2642,7 +2642,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: <root>/home/.local/share/cf already exists without dl install records",
@@ -2749,7 +2749,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: <root>/home/.local/share/cf already exists without dl install records",
@@ -2861,7 +2861,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: <root>/home/.local/share/cf already exists without dl install records",
@@ -2974,7 +2974,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install cf skipped: <root>/home/.local/bin/cf already exists outside dl management",
@@ -3086,7 +3086,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "missing cf",
@@ -3212,7 +3212,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "missing cf",
