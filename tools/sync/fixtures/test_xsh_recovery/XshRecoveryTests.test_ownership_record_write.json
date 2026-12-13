@@ -144,7 +144,11 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/.dl-owned.000000.tmp": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\n",
+   ".local/state/sync/.dl-owned.000000.tmp": "dir 755",
+   ".local/state/sync/.dl-owned.000000.tmp/fingerprint": "file 644 text:F . 644 65\n8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
+   ".local/state/sync/.dl-owned.000000.tmp/header": "file 644 text:F . 644 65\n",
+   ".local/state/sync/.dl-owned.verified.json.000000.tmp": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nD\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\n",
    ".local/state/sync/dl-owned.999999.claims": "file 644 text:",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
@@ -220,7 +224,9 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned.lock": "file 600 text:"
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nD\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
   "hardlinks": []
  }

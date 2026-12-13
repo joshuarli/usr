@@ -4,8 +4,10 @@
    "owned": [
     [
      "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+     "E\t$ROOT/home/.local/bin",
      "E\t$ROOT/home/.local/share/zig",
      "E\t$ROOT/home/.local/share/zig/releases",
+     "E\t$ROOT/home/.local/state/dl",
      "F\t$ROOT/home/.local/bin/zig",
      "F\t$ROOT/home/.local/share/zig/current",
      "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",
@@ -49,8 +51,10 @@
    "owned": [
     [
      "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+     "E\t$ROOT/home/.local/bin",
      "E\t$ROOT/home/.local/share/zig",
      "E\t$ROOT/home/.local/share/zig/releases",
+     "E\t$ROOT/home/.local/state/dl",
      "F\t$ROOT/home/.local/bin/zig",
      "F\t$ROOT/home/.local/share/zig/current",
      "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",
@@ -93,8 +97,10 @@
    "owned": [
     [
      "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+     "E\t$ROOT/home/.local/bin",
      "E\t$ROOT/home/.local/share/zig",
      "E\t$ROOT/home/.local/share/zig/releases",
+     "E\t$ROOT/home/.local/state/dl",
      "F\t$ROOT/home/.local/bin/zig",
      "F\t$ROOT/home/.local/share/zig/current",
      "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",
@@ -137,8 +143,10 @@
    "owned": [
     [
      "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl",
+     "E\t$ROOT/home/.local/bin",
      "E\t$ROOT/home/.local/share/zig",
      "E\t$ROOT/home/.local/share/zig/releases",
+     "E\t$ROOT/home/.local/state/dl",
      "F\t$ROOT/home/.local/bin/zig",
      "F\t$ROOT/home/.local/share/zig/current",
      "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-x86_64-unknown-linux-musl.json",

@@ -2,7 +2,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -56,7 +59,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -110,7 +116,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -164,7 +173,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -218,7 +230,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -272,7 +287,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -326,7 +344,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -380,7 +401,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -434,7 +458,10 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -490,7 +517,10 @@
    "node --version | <root>/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -549,7 +579,10 @@
    "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -603,7 +636,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -655,7 +690,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -712,7 +749,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -772,7 +811,9 @@
    "npm --version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -835,7 +876,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -891,7 +934,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -947,7 +992,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1000,7 +1047,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1061,7 +1110,9 @@
    "npm --version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1184,7 +1235,9 @@
    "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1285,7 +1338,9 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1381,7 +1436,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [

@@ -208,7 +208,7 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let file = fetch_archive(site, tool, tag, NODE_BUILD_REPOSITORY, triple, asset, expected, null, scratch.host_path()?, "")?
-  let claims = sync_locked.missing_dirs(root)
+  let claims = sync_locked.claim_dirs(site, root)?
   root.mkdir(parents: true)?
   let holder = fs.tempdir_in(root)?
   let staged = holder.host_path()?
@@ -571,7 +571,7 @@ proc install_zig(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let file = fetch_archive(site, tool, tag, ZIG_REPOSITORY, triple, pin.name, zig.expected, pin.size, scratch.host_path()?, top)?
-  let claims = sync_locked.missing_dirs(releases)
+  let claims = sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   let holder = fs.tempdir_in(releases)?
   let staged = holder.host_path()?

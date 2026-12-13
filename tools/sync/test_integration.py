@@ -382,6 +382,11 @@ class XshToolsFixture(SyncFixture):
         (self.root / "home").mkdir()
         self.seed()
 
+    def claimed_files(self) -> list[str]:
+        """The ownership record's lines other than directory claims: what an install that changed nothing must leave empty."""
+        record = self.root / "home/.local/state/sync/dl-owned"
+        return [line for line in record.read_text().splitlines() if not line.startswith("E\t")] if record.exists() else []
+
     def sync_with(self, executor: str, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
         env = self.xsh_env
         xsh_prepared.verify(env, self.root)

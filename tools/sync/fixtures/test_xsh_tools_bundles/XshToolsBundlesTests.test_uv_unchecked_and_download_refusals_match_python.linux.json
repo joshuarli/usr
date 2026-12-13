@@ -1,7 +1,10 @@
 [
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -22,7 +25,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -43,7 +49,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -64,7 +73,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -85,7 +97,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -106,7 +121,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -129,7 +147,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -152,7 +173,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -175,7 +199,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -198,7 +225,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -221,7 +251,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -244,7 +277,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -270,7 +306,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -296,7 +335,10 @@
  },
  {
   "owned": [
-   null,
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
    null
   ],
   "report": [

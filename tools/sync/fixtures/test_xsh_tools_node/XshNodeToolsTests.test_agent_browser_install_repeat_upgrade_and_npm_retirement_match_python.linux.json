@@ -11,6 +11,7 @@
     "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
     "E\t<root>/home/.local/share/agent-browser-native",
     "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/agent-browser",
     "F\t<root>/home/.local/share/agent-browser-native/current",
     "F\t<root>/home/.local/state/dl/agent-browser"
@@ -192,6 +193,7 @@
     "D\t<root>/home/.local/share/agent-browser-native/releases/v0.50.0-9f9dcac51f27",
     "E\t<root>/home/.local/share/agent-browser-native",
     "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/agent-browser",
     "F\t<root>/home/.local/share/agent-browser-native/current",
     "F\t<root>/home/.local/state/dl/agent-browser"
@@ -378,6 +380,7 @@
     "D\t<root>/home/.local/share/agent-browser-native/releases/v0.51.0-d0b2800347e9",
     "E\t<root>/home/.local/share/agent-browser-native",
     "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/agent-browser",
     "F\t<root>/home/.local/share/agent-browser-native/current",
     "F\t<root>/home/.local/state/dl/agent-browser"

@@ -11,6 +11,7 @@
     "D\t<root>/home/.local/share/pi-runtime",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
     "F\t<root>/home/.local/state/dl/pi",
     "F\t<root>/home/.pi/agent/settings.json"
@@ -369,6 +370,7 @@
     "D\t<root>/home/.local/share/pi-runtime",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
     "F\t<root>/home/.local/state/dl/pi",
     "F\t<root>/home/.pi/agent/settings.json"
@@ -993,7 +995,9 @@
    "npm --version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1129,7 +1133,9 @@
    "npm --version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [

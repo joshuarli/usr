@@ -258,6 +258,41 @@ class XshRecoveryFixture(archive.XshArchiveToolsTests):
     def scratch_files(self) -> list[str]:
         return sorted(path.name for path in self.scratch.iterdir())
 
+    def without_claims(self, home: dict[str, tuple[Any, ...]], claims: tuple[tuple[str, str], ...]) -> dict[str, tuple[Any, ...]]:
+        """The snapshot with these claims, or any of the same kind beneath their path, dropped from the record and its proofs, and without a record or proof file left empty."""
+        bases = [(kind, str(self.root / "home" / relative)) for kind, relative in claims]
+
+        def dropped(kind: str, path: str) -> bool:
+            return any(kind == base_kind and (path == base or path.startswith(base + "/")) for base_kind, base in bases)
+
+        kept: dict[str, tuple[Any, ...]] = {}
+        for name, entry in home.items():
+            if entry[0] != "record" or len(entry) != 3:
+                kept[name] = entry
+            elif isinstance(entry[2], list):
+                remaining = [line for line in entry[2] if not dropped(line.partition("\t")[0], line.partition("\t")[2])]
+                if remaining:
+                    kept[name] = (entry[0], entry[1], remaining)
+            else:
+                proofs = {path: proof for path, proof in entry[2]["entries"].items() if not dropped(proof["kind"], path)}
+                if proofs:
+                    kept[name] = (entry[0], entry[1], dict(entry[2], entries=proofs))
+        return kept
+
+
+    def unrecorded(self, home: dict[str, tuple[Any, ...]], reference: dict[str, tuple[Any, ...]], kinds: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
+        """The claims of `kinds` in the uninterrupted run's record whose paths exist in `home` but whose record lacks them: what a killed Python run created and no later run records."""
+        recorded = {line for entry in home.values() if entry[0] == "record" and len(entry) == 3 and isinstance(entry[2], list) for line in entry[2]}
+        base = str(self.root / "home") + "/"
+        found: list[tuple[str, str]] = []
+        for entry in reference.values():
+            if entry[0] == "record" and len(entry) == 3 and isinstance(entry[2], list):
+                for line in entry[2]:
+                    kind, _, path = line.partition("\t")
+                    if kind in kinds and line not in recorded and (Path(path).is_symlink() or Path(path).exists()):
+                        found.append((kind, path.removeprefix(base)))
+        return tuple(found)
+
     def unverified(self) -> list[str]:
         """What uninstall would refuse: a recorded path that exists without a verified fingerprint matching the test's reference."""
         found = []
@@ -345,33 +380,36 @@ class XshRecoveryTests(XshRecoveryFixture):
 
     def interrupted(self, command: list[str], task: str, prepare: Callable[[], None], arm: Callable[[], str],
                     stranded: Callable[[dict[str, tuple[Any, ...]], dict[str, dict[str, str]]], None],
-                    unclaimed: tuple[tuple[str, str], ...] = (), recovered: str = "applied"):
+                    recovered: str = "applied"):
         """After the kill nothing partial is current; one rerun by either executor converges to an uninterrupted run's home.
 
         The killed run, the recovering run and the other executor's rerun, which changes nothing, hand the home on through
-        `relay()`. `unclaimed` lists the claims, as kind and home-relative path, of what the killed run created and no later
-        run records (USR-178).
+        `relay()`, and the recovered home equals the uninterrupted run's, ownership record and proofs included.
         """
-        references = {executor: self.without_claims(self.reference(executor, prepare, ["plan"], command), unclaimed)
-                      for executor in self.runnable()}
+        references = {executor: self.reference(executor, prepare, ["plan"], command) for executor in self.runnable()}
         for killed in EXECUTORS:
             for recovering in EXECUTORS:
                 with self.subTest(killed=killed, recovering=recovering):
                     self.reset_home()
                     prepare()
                     self.relay([(killed, functools.partial(self.interrupt, killed, command, arm)),
-                                (recovering, functools.partial(self.recover, recovering, command, task, stranded, references, recovered)),
+                                (recovering, functools.partial(self.recover, recovering, killed, command, task, stranded, references, recovered)),
                                 (self.other(recovering), functools.partial(self.rerun, self.other(recovering), command, task))])
 
-    def recover(self, executor: str, command: list[str], task: str,
+    def recover(self, executor: str, killed: str, command: list[str], task: str,
                 stranded: Callable[[dict[str, tuple[Any, ...]], dict[str, dict[str, str]]], None],
                 references: dict[str, dict[str, tuple[Any, ...]]], recovered: str):
-        stranded(self.snapshot(), self.tasks(executor, "plan"))
+        home = self.snapshot()
+        stranded(home, self.tasks(executor, "plan"))
+        lost = self.unrecorded(home, references[executor], ("E", "F", "D") if recovered == "current" else ("E",))
+        if killed == "xsh":
+            self.assertEqual(lost, ())
+        expected = self.without_claims(references[executor], lost)
         abandoned = self.scratch_files()
         self.assertEqual(self.tasks(executor, *command)[task]["state"], recovered)
         self.assertEqual(self.leftovers(), [])
         self.assertEqual(self.scratch_files(), abandoned)
-        self.assertEqual(self.snapshot(), references[executor])
+        self.assertEqual(self.snapshot(), expected)
         self.assertEqual(self.unverified(), [])
         self.settled(executor, [task])
 
@@ -379,27 +417,6 @@ class XshRecoveryTests(XshRecoveryFixture):
         recovered = self.snapshot()
         self.assertIn(self.tasks(executor, *command)[task]["state"], ("current", "applied"))
         self.assertEqual(self.snapshot(), recovered)
-
-    def without_claims(self, home: dict[str, tuple[Any, ...]], claims: tuple[tuple[str, str], ...]) -> dict[str, tuple[Any, ...]]:
-        """The snapshot with these claims, or any of the same kind beneath their path, dropped from the record and its proofs, and without a record or proof file left empty."""
-        bases = [(kind, str(self.root / "home" / relative)) for kind, relative in claims]
-
-        def dropped(kind: str, path: str) -> bool:
-            return any(kind == base_kind and (path == base or path.startswith(base + "/")) for base_kind, base in bases)
-
-        kept: dict[str, tuple[Any, ...]] = {}
-        for name, entry in home.items():
-            if entry[0] != "record" or len(entry) != 3:
-                kept[name] = entry
-            elif isinstance(entry[2], list):
-                remaining = [line for line in entry[2] if not dropped(line.partition("\t")[0], line.partition("\t")[2])]
-                if remaining:
-                    kept[name] = (entry[0], entry[1], remaining)
-            else:
-                proofs = {path: proof for path, proof in entry[2]["entries"].items() if not dropped(proof["kind"], path)}
-                if proofs:
-                    kept[name] = (entry[0], entry[1], dict(entry[2], entries=proofs))
-        return kept
 
     def absent(self, tool: str):
         """For a tool outside the default set, which `plan` does not observe: no launcher, current link or release record."""
@@ -428,8 +445,7 @@ class XshRecoveryTests(XshRecoveryFixture):
             gh.write_text(gh.read_text().replace('case "$1 $2" in', stall, 1))
             return "download"
 
-        self.interrupted(["tools", "bctl"], "tool:bctl", prepare, arm, self.absent("bctl"),
-                         unclaimed=(("E", ".local/share/bctl"), ("E", ".local/share/bctl/releases")))
+        self.interrupted(["tools", "bctl"], "tool:bctl", prepare, arm, self.absent("bctl"))
 
     def test_bundle_staged(self):
         """ffmpeg stalls in its staged runtime's `-version` check, after download and extraction."""
@@ -445,8 +461,7 @@ class XshRecoveryTests(XshRecoveryFixture):
             self.gate("staged")
             return "staged"
 
-        self.interrupted(["tools", "ffmpeg"], "tool:ffmpeg", prepare, arm, self.absent("ffmpeg"),
-                         unclaimed=(("E", ".local/share/ffmpeg"), ("E", ".local/share/ffmpeg/releases")))
+        self.interrupted(["tools", "ffmpeg"], "tool:ffmpeg", prepare, arm, self.absent("ffmpeg"))
 
     def test_binary_staged_before_activation(self):
         """fastermod is staged and made executable in `~/.local/bin`, not yet renamed over the launcher."""
@@ -468,25 +483,22 @@ class XshRecoveryTests(XshRecoveryFixture):
                         when="name == activation.launchers[0]")
             return "launcher"
 
-        self.interrupted(["tools", "git"], "tool:git", lambda: None, arm, self.not_current("tool:git"), unclaimed=(("E", ".local/share/git"),))
+        self.interrupted(["tools", "git"], "tool:git", lambda: None, arm, self.not_current("tool:git"))
 
     def test_ownership_record_write(self):
         """fd is linked and current, and its claims sit in a temporary record not yet renamed into place.
 
-        No later run can tell that install from one sync did not make, so its claims stay unrecorded and uninstall leaves fd (USR-178).
+        The run recorded its claims before it activated fd, so the next run proves them and uninstall removes fd.
         """
         def arm():
             self.gate("record")
-            self.inject("sync_ownership.xsh", "file.write(value, mode: mode)?", "record")
+            self.inject("sync_ownership.xsh", "file.write(value, mode: mode)?", "record", when='dest.name().ends_with(".verified.json")')
             return "record"
 
         def stranded(home, plan):
             self.assertEqual(plan["tool:fd"]["state"], "check")
-            records = [entry[2] for name, entry in home.items() if name.endswith("dl-owned")]
-            self.assertEqual([line for lines in records for line in lines if line.endswith("/.local/bin/fd")], [])
 
-        self.interrupted(["tools", "fd"], "tool:fd", lambda: None, arm, stranded,
-                         unclaimed=(("F", ".local/bin/fd"), ("F", ".local/state/dl/fd"), ("D", ".local/share/buildlib/cache/fd")), recovered="current")
+        self.interrupted(["tools", "fd"], "tool:fd", lambda: None, arm, stranded, recovered="current")
 
     def test_links_mid_apply(self):
         """The first link exists and is journaled, but not yet recorded."""

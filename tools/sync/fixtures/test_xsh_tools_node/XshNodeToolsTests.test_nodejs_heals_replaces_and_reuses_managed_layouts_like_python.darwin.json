@@ -5,7 +5,9 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -105,6 +107,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-darwin-arm64",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/node",
     "F\t<root>/home/.local/bin/npm",
     "F\t<root>/home/.local/bin/npx",
@@ -249,6 +252,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/nodejs/26.14.0-npm10.5.0-darwin-arm64",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/node",
     "F\t<root>/home/.local/bin/npm",
     "F\t<root>/home/.local/bin/npx",

@@ -505,7 +505,7 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
     Err(_) => { return Err(sync_locked.skip(site, "codex", f"{asset} contains an invalid path")) }
   }
   return Err(sync_locked.skip(site, "codex", f"{asset} contains an invalid path")) when sync_release.archive_paths_bad(names)
-  var claims = sync_locked.missing_dirs(releases)
+  var claims = sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   let holder = fs.tempdir_in(releases)?
   let staged = holder.host_path()?
@@ -663,7 +663,7 @@ proc install_devin(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
       return Err(sync_locked.skip(site, "devin", "release download failed"))
     }
     return Err(sync_locked.skip(site, "devin", "release checksum mismatch")) when hash.sha256(file)?.hex() != manifest.sha256
-    claims = sync_locked.missing_dirs(versions)
+    claims = sync_locked.claim_dirs(site, versions)?
     versions.mkdir(parents: true)?
     let holder = fs.tempdir_in(versions)?
     let staged = holder.host_path()?
@@ -879,7 +879,7 @@ proc install_opencode(site: sync_locked.Site) -> Result[sync_locked.Effect, Erro
   if content.len() == 0 {
     return Err(sync_locked.skip(site, "opencode", f"{asset} is missing the opencode binary"))
   }
-  var claims = sync_locked.missing_dirs(bin_dir)
+  var claims = sync_locked.claim_dirs(site, bin_dir)?
   bin_dir.mkdir(parents: true)?
   let staged = fs.temp_sibling(binary)?
   staged.write(content, mode: 384)?

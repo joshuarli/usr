@@ -370,7 +370,7 @@ class Fixture:
 
 
 STAGED_NAMES = (re.compile(r"\.sync-link-(?P<random>[0-9a-f]{32})"), re.compile(r"\.(?:pending|dl-owned)-(?P<random>[a-z0-9_]{8})"),
-                re.compile(r"\.[\w-]+\.(?P<random>[a-z0-9_]{8})"), re.compile(r"\.[\w-]+\.(?P<random>[A-Za-z0-9]{6})\.tmp"))
+                re.compile(r"\.[\w-]+\.(?P<random>[a-z0-9_]{8})"), re.compile(r"\.[\w.-]+\.(?P<random>[A-Za-z0-9]{6})\.tmp"))
 CLAIMS = re.compile(r"dl-owned\.(?P<random>[0-9]+)\.claims")
 DEAD_PID = "999999"
 IDENTITIES = ("$STAGE", "$PATH")
@@ -456,7 +456,7 @@ def capture(home: Path, root: Path) -> HomeSnapshot:
             entries[name] = f"dir {mode & ~inherited:o}"
         elif stat.S_ISREG(st.st_mode):
             content = path.read_bytes()
-            if path.name.endswith(".verified.json"):
+            if ".verified.json" in path.name:
                 content = _verdicts(content.decode()).encode()
             elif path.parent.name.endswith(".pending-links"):
                 journal = json.loads(content)

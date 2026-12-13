@@ -722,10 +722,6 @@ phase_concurrency() {
     verdict '7 concurrency' ''
     return
   fi
-  sequential=$(new_home sequential) || { note 'cannot create the home'; verdict '7 concurrency' ''; return; }
-  xsync online "$sequential" sequential-tools tools $tools --json || note "sequential tools exited $(rc_of sequential-tools)"
-  xsync online "$sequential" sequential-links links --json || note "sequential links exited $(rc_of sequential-links)"
-  shape "$sequential" > "$S/log/sequential.shape"
   pair "$one" c1-tools tools tools
   pair "$one" c1-mixed links tools
   pair "$two" c2-mixed links tools
@@ -734,16 +730,14 @@ phase_concurrency() {
   for home in "$one" "$two"; do
     shape "$home" > "$S/log/${home##*/}.shape"
     if cmp -s "$S/log/cold.shape" "$S/log/${home##*/}.shape"; then
-      matched="$matched ${home##*/}=links-first"
-    elif cmp -s "$S/log/sequential.shape" "$S/log/${home##*/}.shape"; then
-      matched="$matched ${home##*/}=tools-first"
+      matched="$matched ${home##*/}"
     else
-      note "${home##*/} equals neither serial order: $(changes "$S/log/cold.shape" "$S/log/${home##*/}.shape")"
+      note "${home##*/} differs from the serial install: $(changes "$S/log/cold.shape" "$S/log/${home##*/}.shape")"
     fi
     leaked=$(staging_in "$home")
     [ -z "$leaked" ] || note "staging leaked in ${home##*/}: $leaked"
   done
-  verdict '7 concurrency' "both runs of each pair exit 0 with clean reports;${concurrency_evidence} each home equals a serial install in one of the two lease orders:${matched}"
+  verdict '7 concurrency' "both runs of each pair exit 0 with clean reports;${concurrency_evidence} each home equals the serial install:${matched}"
 }
 
 printf 'xsh-qualify: scratch %s\n' "$S"

@@ -196,7 +196,7 @@ proc list() -> Result[Int, Error] {
 }
 
 proc tool_site() -> Result[sync_locked.Site, Error] {
-  sync_locked.site(home()?, tools_lock, triple)
+  sync_locked.site(home()?, tools_lock, triple, ownership_file()?)
 }
 
 proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {

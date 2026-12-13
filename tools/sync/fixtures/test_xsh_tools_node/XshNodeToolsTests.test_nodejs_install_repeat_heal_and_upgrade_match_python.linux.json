@@ -10,6 +10,7 @@
    [
     "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl",
     "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/node",
     "F\t<root>/home/.local/bin/npm",
     "F\t<root>/home/.local/bin/npx",
@@ -149,6 +150,7 @@
    [
     "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl",
     "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/node",
     "F\t<root>/home/.local/bin/npm",
     "F\t<root>/home/.local/bin/npx",
@@ -287,6 +289,7 @@
    [
     "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl",
     "E\t<root>/home/.local/share/nodejs",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/node",
     "F\t<root>/home/.local/bin/npm",
     "F\t<root>/home/.local/bin/npx",
@@ -428,6 +431,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/node",
     "F\t<root>/home/.local/bin/npm",
     "F\t<root>/home/.local/bin/npx",

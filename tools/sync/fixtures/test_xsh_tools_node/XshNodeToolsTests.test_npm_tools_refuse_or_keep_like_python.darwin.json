@@ -7,7 +7,9 @@
    "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -110,7 +112,9 @@
    "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -213,7 +217,9 @@
    "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -316,7 +322,9 @@
    "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -420,7 +428,9 @@
    "npm install --global --prefix <root>/home/.local/share/command-code.<stage> command-code@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -525,7 +535,9 @@
    "npm install --global --prefix <root>/home/.local/share/command-code.<stage> command-code@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -630,7 +642,9 @@
    "npm install --global --prefix <root>/home/.local/share/command-code.<stage> command-code@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -738,7 +752,9 @@
    "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -846,7 +862,9 @@
    "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -953,7 +971,9 @@
    "npm view command-code@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1649,7 +1669,9 @@
    "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1752,7 +1774,9 @@
    "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1855,7 +1879,9 @@
    "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1958,7 +1984,9 @@
    "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2062,7 +2090,9 @@
    "npm install --global --ignore-scripts --prefix <root>/home/.local/share/cf.<stage> cf@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2167,7 +2197,9 @@
    "npm install --global --ignore-scripts --prefix <root>/home/.local/share/cf.<stage> cf@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2272,7 +2304,9 @@
    "npm install --global --ignore-scripts --prefix <root>/home/.local/share/cf.<stage> cf@2.0.0 | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2380,7 +2414,9 @@
    "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2488,7 +2524,9 @@
    "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2595,7 +2633,9 @@
    "npm view cf@latest version | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [

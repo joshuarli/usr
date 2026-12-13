@@ -340,11 +340,15 @@ export proc load(ownership: Path) -> Result[Map[Claim], Error] {
   Ok(manifest.entries)
 }
 
+proc recorded_lines(ownership: Path) -> Result[List[Str], Error] {
+  return Ok([]) when !(ownership.is_file() ?? false)
+  Ok(ownership.read_text()?.lines())
+}
+
 ## Whether sync recorded `kind` for `location` and, if it proved the object, the object still matches; a record without a proof is a path-only record from before the manifest and still qualifies.
 export proc owns(ownership: Path, kind: Str, location: Path) -> Result[Bool, Error] {
-  return Ok(false) when !(ownership.is_file() ?? false)
   var recorded = false
-  for line in ownership.read_text()?.lines() {
+  for line in recorded_lines(ownership)? {
     let parts = line.split("\t", maxsplit: 1)
     if parts.len() == 2 and parts[0] == kind and parts[1] != "" and Path(parts[1]).display() == location.display() { recorded = true }
   }
@@ -437,8 +441,12 @@ pure record_line(kind: Str, location: Path) -> Str {
   f"{kind}\t{location.display()}"
 }
 
-## Persist an install's claims and drop superseded paths, then prove the claimed objects; the caller holds the writer lease.
-export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) -> Result[Unit, Error] {
+## The lease that serializes the ownership merges of one run's concurrent tasks while the run holds the writer lease.
+export pure claims_lease(ownership: Path, pid: Int) -> Path {
+  Path(f"{ownership.display()}.{pid}.claims")
+}
+
+proc valid_claims(claimed: List[Owned]) -> Result[List[Owned], Error] {
   let valid = [item for item in claimed if item.kind in RECORD_KINDS]
   for item in valid {
     let name = item.path.display()
@@ -446,30 +454,29 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
       return Err(OwnershipError.Invalid("sync ownership paths cannot contain a line break"))
     }
   }
+  Ok(valid)
+}
+
+## Record paths an install is about to create or activate, without proving them, so a run killed or failed part way leaves them recorded; the caller holds the writer lease and the claims lease.
+export proc intend(ownership: Path, claimed: List[Owned]) -> Result[Unit, Error] {
+  let _ = record_lines_added(ownership, valid_claims(claimed)?, set.empty())?
+  Ok()
+}
+
+## The claims that are recorded but have no proof, for a current install whose claims a killed run never proved; a claim sync never recorded is left out, so a tool sync did not install is never adopted.
+export proc unproven(ownership: Path, claimed: List[Owned]) -> Result[List[Owned], Error] {
+  var recorded: Set[Str] = set.empty()
+  for line in recorded_lines(ownership)? { recorded = recorded.add(line) }
+  let proofs = load(ownership)?
+  Ok([item for item in claimed if item.kind in ["F", "D", "K", "S"] and record_line(item.kind, item.path) in recorded and item.path.display() not in proofs.keys()])
+}
+
+## Persist an install's claims and drop superseded paths, then prove the claimed objects; the caller holds the writer lease.
+export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) -> Result[Unit, Error] {
+  let valid = valid_claims(claimed)?
   let dropped = [item.display() for item in removed].to_set()
-  let present = ownership.is_file() ?? false
-  var existing: Set[Str] = set.empty()
-  var kept: List[Str] = []
-  var changed = false
-  for line in if present { ownership.read_text()?.lines() } else { [] } {
-    let parts = line.split("\t", maxsplit: 1)
-    if parts.len() == 2 and parts[0] in RECORD_KINDS and parts[1] != "" {
-      existing = existing.add(record_line(parts[0], Path(parts[1])))
-      if Path(parts[1]).display() in dropped {
-        changed = true
-        continue
-      }
-    }
-    kept = kept.push(line)
-  }
+  let existing = record_lines_added(ownership, valid, dropped)?
   let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
-  let additions = [line for line in wanted.to_list() if line not in existing] |> sort
-  if additions.len() > 0 { changed = true }
-  if changed {
-    ownership.parent().mkdir(parents: true)?
-    let mode = if ownership.exists()? { (fs.stat(ownership)?).mode.bit_and(4095) } else { 420 }
-    publish(ownership, [line + "\n" for line in kept + additions].join(separator: ""), mode)?
-  }
   var manifest = load(ownership)?
   var proved = false
   let scratch = fs.temp_sibling(ownership)?
@@ -489,4 +496,30 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
     publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
   }
   Ok()
+}
+
+proc record_lines_added(ownership: Path, valid: List[Owned], dropped: Set[Str]) -> Result[Set[Str], Error] {
+  var existing: Set[Str] = set.empty()
+  var kept: List[Str] = []
+  var changed = false
+  for line in recorded_lines(ownership)? {
+    let parts = line.split("\t", maxsplit: 1)
+    if parts.len() == 2 and parts[0] in RECORD_KINDS and parts[1] != "" {
+      existing = existing.add(record_line(parts[0], Path(parts[1])))
+      if Path(parts[1]).display() in dropped {
+        changed = true
+        continue
+      }
+    }
+    kept = kept.push(line)
+  }
+  let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
+  let additions = [line for line in wanted.to_list() if line not in existing] |> sort
+  if additions.len() > 0 { changed = true }
+  if changed {
+    ownership.parent().mkdir(parents: true)?
+    let mode = if ownership.exists()? { (fs.stat(ownership)?).mode.bit_and(4095) } else { 420 }
+    publish(ownership, [line + "\n" for line in kept + additions].join(separator: ""), mode)?
+  }
+  Ok(existing)
 }

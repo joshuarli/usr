@@ -88,8 +88,9 @@ class XshConcurrencyTests(XshRecoveryFixture):
                                 (pair[1], functools.partial(self.take_over, pair[1], command, task, reference))])
 
     def take_over(self, executor: str, command: list[str], task: str, reference: dict[str, tuple[object, ...]]):
+        lost = self.unrecorded(self.snapshot(), reference, ("E",))
         self.assertEqual(self.tasks(executor, *command)[task]["state"], "applied")
-        self.took_over(executor, task, reference)
+        self.took_over(executor, task, self.without_claims(reference, lost))
 
     def took_over(self, executor: str, task: str, reference: dict[str, tuple[object, ...]]):
         self.assertEqual(self.snapshot(), reference)
