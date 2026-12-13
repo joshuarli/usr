@@ -247,6 +247,11 @@ export proc environment(root: Path, variables: Map[Str] = {}, drop: List[Str] = 
   Ok(found)
 }
 
+## NAME=value words for every variable in found.
+export pure assignments_for(found: Map[Str]) -> List[Str] {
+  [f"{pair.key}={pair.value}" for pair in found]
+}
+
 pure assignments(found: Map[Str]) -> List[Str] {
   [f"{pair.key}={pair.value}" for pair in found]
 }
@@ -555,7 +560,7 @@ proc content_text(content: Bytes, root: Path) -> Result[Str, Error] {
 export proc tree(home: Path, root: Path, skip: List[Str] = [], reader: Reader = plain) -> Result[Map[Str], Error] {
   let inherited = fs.stat(home)?.mode.bit_and(SETGID)
   var found: Map[Str] = {}
-  for entry in fs.walk(home, hidden: true)? {
+  for entry in fs.walk(home, hidden: true, gitignore: false)? {
     continue when entry.path == home
     let relative = entry.path.relative_to(home).display()
     continue when [each for each in skip if relative == each or relative.starts_with(each + "/")].len() > 0

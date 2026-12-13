@@ -311,7 +311,7 @@ proc states(value: Any) -> List[Str] {
 
 proc paired_recordings_report_the_same_task_states(c: xp.Case) -> Result[Unit, Error] {
   let library = xp.fixtures()?
-  let pairs = [entry.path for entry in fs.walk(library)? if entry.name.ends_with(".linux.json")]
+  let pairs = [entry.path for entry in fs.walk(library, gitignore: false)? if entry.name.ends_with(".linux.json")]
   xp.expect(pairs.len() > 0, "no paired recordings")?
   var differing: List[Str] = []
   for recorded in pairs {
