@@ -106,23 +106,23 @@ proc observe_links() -> Result[check_graph.Probe, Error] {
   }
 }
 
-proc reconcile_links() -> Result[Unit, Error] {
+proc reconcile_links(progress_to_stderr: Bool) -> Result[Unit, Error] {
   let state = link_state()?
   let plan = plan_links()?
   if plan.conflicts.len() > 0 {
     return Err(sync_links.LinkError.Apply("link conflicts: " + plan.conflicts.join(separator: "; ")))
   }
   for line in sync_links.apply(plan, state)? {
-    print $line
+    if progress_to_stderr { eprint $line } else { print $line }
   }
   Ok()
 }
 
-proc execute_links() -> Result[check_graph.Outcome, Error] {
+proc execute_links(progress_to_stderr: Bool) -> Result[check_graph.Outcome, Error] {
   let before = observe_links()?
   return Ok(check_graph.Outcome(name: "links", state: "failed", detail: before.detail)) when before.conflict
   return Ok(check_graph.Outcome(name: "links", state: "current", detail: before.detail)) when before.current
-  match reconcile_links() {
+  match reconcile_links(progress_to_stderr) {
     Ok(_) => {}
     Err(failure) => { return Ok(check_graph.Outcome(name: "links", state: "failed", detail: f"{python_class(failure)}: {failure.message}")) }
   }
@@ -149,7 +149,7 @@ proc links() -> Result[Int, Error] {
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
   sync_ownership.discard_abandoned(state)?
-  let outcomes = [execute_links()?]
+  let outcomes = [execute_links("--json" in arguments)?]
   var lines: List[sync_report.TaskLine] = []
   var hard = 0
   for outcome in outcomes {
@@ -278,7 +278,7 @@ proc with_claims(name: Str) -> Result[Unit, Error] {
   let lease = fs.lock(sync_tools.claims_lease(ownership_file()?, process.current_pid()?))?
   defer { fs.unlock(lease)? }
   if name == "links" {
-    match reconcile_links() {
+    match reconcile_links(false) {
       Ok(_) => Ok()
       Err(failure) => Err(DispatchError.Failed(f"{python_class(failure)}: {failure.message}"))
     }
