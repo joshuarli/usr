@@ -1,6 +1,6 @@
 # `sbx`: native process confinement (specification and audit contract)
 
-Status: macOS (Seatbelt) is supported and validated live on macOS 27; see Verification status. The Linux (bubblewrap) backend is out of scope for this setup and is not installed by `usr`. This document is normative for the CLI contract; the [implementation](../dotfiles/base/.local/bin/sbx) and [tests](../dotfiles/sbx-test.py) are the concrete enforcement. The implementation is not a drop-in replacement for Anthropic's sandbox-runtime and **is not a microVM**.
+Status: macOS (Seatbelt) is supported and validated live on macOS 27; see Verification status. The Linux (bubblewrap) backend is out of scope for this setup and is not installed by `usr`. This document is normative for the CLI contract; the [implementation](../dotfiles/base/.local/bin/sbx) and [tests](../dotfiles/sbx-test.xsh) are the concrete enforcement. The implementation is not a drop-in replacement for Anthropic's sandbox-runtime and **is not a microVM**.
 
 ## Purpose
 
@@ -91,7 +91,7 @@ This backend is not installed or supported by `usr`. The section documents the e
 
 ## Audit invariants and acceptance tests
 
-Use `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py` for unit/policy checks, and opt in to `--live` on a supported host. Tests in the checked-in suite are intended to demonstrate all of the following; missing backend tools or privileges should fail a live test, not result in host execution:
+Use `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx` for unit/policy checks, and opt in to `--live` (`sh dotfiles/xsh-test.sh sbx --live`) on a supported host. Tests in the checked-in suite are intended to demonstrate all of the following; missing backend tools or privileges should fail a live test, not result in host execution:
 
 | ID | Invariant / acceptance |
 | --- | --- |

@@ -278,8 +278,8 @@ cd tools/pi-subagent-bridge
 ./dev-install.sh   # once; installs the dev toolchain into .dev/ and links the installed Pi runtime
 npm test
 cd ../..
-python3 -I dotfiles/pi-test.py
-python3 -I dotfiles/orchestrate-test.py
+sh dotfiles/xsh-test.sh pi
+sh dotfiles/xsh-test.sh orchestrate
 python3 -I tools/sync/claude-worker-test.py
 python3 -I tools/sync/pi-worker-test.py
 TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_bridges.py
