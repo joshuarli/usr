@@ -18,9 +18,6 @@ src/test_wol.py
 src/wol.py
 tools/bench/bench.py
 tools/bench/test_bench.py
-tools/ci-campaign/ci_campaign.py
-tools/ci-campaign/ghapi.py
-tools/ci-campaign/tests/test_ci_campaign.py
 tools/close-stale-prs/src/close_stale_prs.py
 tools/close-stale-prs/tests/test_close_stale_prs.py
 tools/code-mode/admission.py

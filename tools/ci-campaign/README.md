@@ -1,9 +1,11 @@
 # CI campaign records and evidence
 
 `ci-campaign` collects GitHub Actions receipts and compares CI experiments.
-It uses Python 3.11 or newer and the standard library. `fetch` uses `gh`
-when available. The built-in HTTP transport uses `GH_TOKEN` or
-`GITHUB_TOKEN` when set.
+It is XSH on the pinned runtime in `bootstrap/xsh-runtime.lock`; the
+launcher `dotfiles/base/.local/bin/ci-campaign` acquires the runtime through
+`bootstrap/xsh-run` and needs no Python. `fetch` uses `gh` when available.
+The built-in HTTP transport uses `GH_TOKEN` or `GITHUB_TOKEN` when set and
+sends them only over https or to a loopback `GITHUB_API_URL`.
 
 Run `ci-campaign --help` after syncing the launcher into your home. From
 this checkout, run `dotfiles/base/.local/bin/ci-campaign --help`.
@@ -16,17 +18,31 @@ The campaign coordinator is the sole writer of each record. Files are
 replaced atomically. Use `status` for JSON and `context` for the resume
 brief. An exit status of 0 means the command completed. Read the verdict
 before advancing a campaign. Exit status 1 reports a negative verdict
-or an operational failure. Exit status 2 reports invalid input.
+or an operational failure. Exit status 2 reports invalid input. An
+interrupt ends the process by the signal after printing a notice.
+
+## Layout
+
+- `src/ci_campaign.xsh` is the entry point; `src/cmdline.xsh` reads the
+  command line and prints help, `src/commands.xsh` holds the campaign
+  commands, `src/collect.xsh` the `collect` and `fetch` commands, and
+  `src/ghapi.xsh` the GitHub client.
+- `src/pyjson.xsh` and `src/ordered.xsh` read and write the JSON of
+  records and receipts in the form Python's `json` module produced, which
+  keeps existing records readable. Record schema 2, evidence schema 3 and
+  receipts schema 1 are unchanged.
+- `tests/test.sh` runs the groups `tests/*.xsh` in parallel on the pinned
+  runtime. `tests/fake_gh.sh` and `tests/fake_github_server.sh` are the
+  offline GitHub fakes; the server needs `nc`.
 
 ## Source
 
 The CLI, tests, and fixtures were imported from
-[`joshuarli/jstack` at `60416a4`](https://github.com/joshuarli/jstack/tree/60416a4613668d256b22e9a0b411f43836dd61b2).
-Keep its record and receipt formats compatible when updating the import.
-The usr port adds Python 3.11 support and allows an explicit gate policy
-when the branch has no required GitHub checks.
+[`joshuarli/jstack` at `60416a4`](https://github.com/joshuarli/jstack/tree/60416a4613668d256b22e9a0b411f43836dd61b2)
+and ported from Python to XSH. Keep its record and receipt formats
+compatible when updating the import. The usr port allows an explicit gate
+policy when the branch has no required GitHub checks.
 
-`ghapi.py` comes from
+`src/ghapi.xsh` derives from
 [`laputa-systems/stuff` at `04729a0`](https://github.com/laputa-systems/stuff/blob/04729a082b2c07e6b4679c93cb970290665e52e6/repomod/ghapi.py).
-Copyright 2026 Joshua Li. The local copy uses Python 3.11 typing syntax.
-See the [Apache 2.0 license](LICENSE-ghapi).
+Copyright 2026 Joshua Li. See the [Apache 2.0 license](LICENSE-ghapi).
