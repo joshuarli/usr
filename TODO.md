@@ -181,15 +181,6 @@ Next: 191
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
-### USR-122 · P3 · ruff and ty run unpinned through uvx in lint and checks
-
-- **Area:** Build · lint dependencies
-- **Where:** lint:15; tools/sync/checks.py:109, 228, 229, 233; ty.toml
-- **Problem:** uvx resolves whatever ruff and ty version is cached or newest; ty is pre-1.0 and ty.toml enables many rules by name at error severity, so lint results can change or break on rule renames without a repository change and differ between hosts and CI.
-- **Recommendation:** Pin ruff and ty versions in one place that both ./lint and checks.py read. Acceptance: no unpinned uvx ruff or uvx ty invocation remains.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-134 · P3 · gpu-gate-ready counts an idle desktop's compositor as GPU contention
 
 - **Area:** Dotfiles · gpu-gate-ready

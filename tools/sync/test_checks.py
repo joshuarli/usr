@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -155,7 +156,7 @@ class PlannerTests(unittest.TestCase):
         self.assertIn("pk", ids(plan))
         self.assertIn("dotfiles/zz-new.py", plan.unmapped)
         ruff = [p.argv for p in plan.checks if p.check.id == "ruff"]
-        self.assertEqual([("uvx", "ruff", "check", "dotfiles/zz-new.py")], ruff)
+        self.assertEqual([("uvx", checks.RUFF, "check", "dotfiles/zz-new.py")], ruff)
 
     def test_deletion_selects_area_checks_but_not_per_file_checks(self):
         plan = checks.plan([Change("dotfiles/pk-test.py", deleted=True)], LINUX, no_shebang)
@@ -280,6 +281,29 @@ class SuiteAndDocsTests(unittest.TestCase):
         self.assertFalse([i for i in checks.SUITE if i not in checks.BY_ID])
         argvs = [checks.BY_ID[i].argv for i in checks.SUITE]
         self.assertEqual(len(argvs), len(set(argvs)))
+
+    def test_python_linters_run_at_the_versions_in_the_pin_file(self):
+        pins = dict(line.split() for line in (ROOT / "bootstrap/python-lint.pin").read_text().splitlines())
+        self.assertEqual({"ruff", "ty"}, set(pins))
+        runners = [check.argv[:2] for check in checks.REGISTRY if check.argv[:1] == ("uvx",)]
+        self.assertEqual({("uvx", f"ruff@{pins['ruff']}"), ("uvx", f"ty@{pins['ty']}")}, set(runners))
+
+    def test_lint_script_runs_ruff_at_the_pinned_version(self):
+        pins = dict(line.split() for line in (ROOT / "bootstrap/python-lint.pin").read_text().splitlines())
+        WORK.mkdir(parents=True, exist_ok=True)
+        scratch = Path(tempfile.mkdtemp(dir=WORK, prefix="lint-pin-"))
+        try:
+            bins = scratch / "bin"
+            bins.mkdir()
+            log = scratch / "uvx.log"
+            (bins / "shellcheck").write_text("#!/bin/sh\nexit 0\n")
+            (bins / "uvx").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" > {log}\n')
+            for tool in bins.iterdir():
+                tool.chmod(0o755)
+            subprocess.run(["sh", "lint"], cwd=ROOT, check=True, env={**os.environ, "PATH": f"{bins}:{os.environ['PATH']}"})
+            self.assertTrue(log.read_text().startswith(f"ruff@{pins['ruff']} check --no-cache "))
+        finally:
+            shutil.rmtree(scratch)
 
     def test_make_test_runs_the_suite_and_nothing_else(self):
         lines = (ROOT / "Makefile").read_text().splitlines()

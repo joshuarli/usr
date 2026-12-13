@@ -26,6 +26,9 @@ DOC = "docs/development.md"
 BEGIN = "<!-- checks:begin -->"
 END = "<!-- checks:end -->"
 TAIL = 4000
+LINT_PINS = dict(line.split() for line in (ROOT / "bootstrap/python-lint.pin").read_text().splitlines())
+RUFF = f"ruff@{LINT_PINS['ruff']}"
+TY = f"ty@{LINT_PINS['ty']}"
 
 Platform = Literal["any", "darwin", "linux"]
 
@@ -114,7 +117,7 @@ SETUP_LINUX = Area("`host/setup-linux`")
 MACOS_SYNC = Area("macOS sync side effects")
 POWER = Area("Linux `power-policy` or its test harness")
 SHELL = Area("a shell script")
-PYTHON = Area("a Python script", "both read `ruff.toml` and `ty.toml`")
+PYTHON = Area("a Python script", "both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint`")
 MACOS_TOOLS = Area("macOS tools")
 BENCH = Area("`make bench` workloads (`tools/bench`)", "run `make bench` for a timed run")
 EXPERIMENT = Area("`tools/experiment` candidate-versus-accepted runner", "run `experiment run --hypothesis TEXT`")
@@ -173,13 +176,13 @@ def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] 
     return Check(check_id, (XSH,), run(path, *tests), (*suite, *fixture, path), tmpdir=True, xsh=True, slow=slow)
 
 REGISTRY: tuple[Check, ...] = (
-    Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py"), tmpdir=True),
+    Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py", "bootstrap/python-lint.pin"), tmpdir=True),
     Check("sbx", (SBX,), py("dotfiles/sbx-test.py"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True),
     Check("sbx-live", (SBX,), py("dotfiles/sbx-test.py", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
     Check("sync-integration", (DAG,), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "FixtureTreeTests"),
           ("tools/sync/test_integration.py", "tools/sync/xsh_prepared.py", "tools/sync/fixtures/update")),
     Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
-    Check("decide-ruff", (DECIDE,), ("uvx", "ruff", "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
+    Check("decide-ruff", (DECIDE,), ("uvx", RUFF, "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
     Check("pi-git-guard", (GUARD,), ("node", "dotfiles/pi-git-guard-test.mjs"), ("dotfiles/pi-git-guard-test.mjs", "dotfiles/base/.pi/agent/extensions/git-guard"), needs=("node",), note="no Pi login or network"),
     Check("pi-release-install", (PI_RELEASE,), bl("tools/pi/test_release_install.py"), ("tools/pi/",), tmpdir=True),
     Check("pi-offline", (PI_RELEASE,), bl("tools/pi/test_offline.py"), ("tools/pi/",), tmpdir=True),
@@ -374,8 +377,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("power-policy-busybox", (POWER,), ("busybox", "ash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("busybox",)),
     Check("power-policy-shellcheck", (POWER,), ("shellcheck", "-s", "sh", "dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("shellcheck",)),
     Check("shellcheck", (SHELL,), ("shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "{file}"), ("*",), needs=("shellcheck",), per_file=True, sh_shebang=True),
-    Check("ruff", (PYTHON,), ("uvx", "ruff", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
-    Check("ty", (PYTHON,), ("uvx", "ty", "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
+    Check("ruff", (PYTHON,), ("uvx", RUFF, "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
+    Check("ty", (PYTHON,), ("uvx", TY, "check", "{file}"), ("*.py",), needs=("uvx",), per_file=True, lint=True),
     Check("markdown-links", (MARKDOWN,), py("dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"), ("*.md",), per_file=True),
     Check("hook-fastpath", (HOOK_FASTPATH,), py("tools/hook-fastpath/test_replay.py"),
           ("tools/hook-fastpath/", "harnesses.json", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml",
@@ -418,7 +421,7 @@ REGISTRY: tuple[Check, ...] = (
            "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"), tmpdir=True),
     Check("macos-tool", (MACOS_TOOLS,), py("host/macos/macos-test.py"), ("host/macos/macos", "host/macos/macos-test.py"), tmpdir=True),
     Check("macos-lean", (MACOS_TOOLS,), py("host/macos/lean-test.py"), ("host/macos/lean.py", "host/macos/lean-test.py"), tmpdir=True),
-    Check("macos-ruff", (MACOS_TOOLS,), ("uvx", "ruff", "check", "host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), ("host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), needs=("uvx",)),
+    Check("macos-ruff", (MACOS_TOOLS,), ("uvx", RUFF, "check", "host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), ("host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), needs=("uvx",)),
 )
 
 SUITE: tuple[str, ...] = (
