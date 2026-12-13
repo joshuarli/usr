@@ -270,6 +270,13 @@ def cut_over(component: str) -> list[Registration]:
 Variant = Literal["reference", "native", "missing-binary", "corrupt-binary", "stale-reference"]
 
 
+def cargo_usable() -> bool:
+    try:
+        return subprocess.run(["cargo", "--version"], capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
 def build_native(fixture: bool) -> str:
     """Release-build usr-hook; fixture builds read controlled statvfs counters from the environment."""
     target = os.path.join(WORK, "target-fixture" if fixture else "target")
@@ -391,6 +398,7 @@ def minimal_env(home: str) -> dict[str, str]:
     return {
         "HOME": home,
         "SYNC_XSH_CACHE": os.environ.get("SYNC_XSH_CACHE", os.path.join(ROOT, ".work/tmp/standards-xsh-cache")),
+        "XSH_PREPARED_CACHE": os.environ.get("XSH_PREPARED_CACHE", os.path.join(ROOT, ".work/tmp/standards-xsh-prepared")),
         "PATH": os.path.join(home, ".local/bin") + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin"),
         "XDG_CONFIG_HOME": os.path.join(home, ".config"),
         "XDG_STATE_HOME": os.path.join(home, ".local/state"),

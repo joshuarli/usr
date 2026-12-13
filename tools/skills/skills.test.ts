@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 const repo = resolve(import.meta.dirname, '../..'), cli = join(repo, 'tools/skills/skills.ts')
 const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { cwd: repo, encoding: 'utf8' })
 function fixture(fn: (root: string, skill: string) => void) {
-  const tmp = '/Users/josh/usr/.work/tmp'; mkdirSync(tmp, { recursive: true }); const root = mkdtempSync(join(tmp, 'skills-'))
+  const tmp = process.env.TMPDIR || join(repo, '.work/tmp'); mkdirSync(tmp, { recursive: true }); const root = mkdtempSync(join(tmp, 'skills-'))
   try { const skill = join(root, 'alpha'); mkdirSync(skill); writeFileSync(join(skill, 'SKILL.md'), '---\nname: alpha\ndescription: "Use it. Skip other work."\nmetadata:\n  opencode/slash: "true"\n---\n\n**Report:** Done.\n'); fn(root, skill) } finally { rmSync(root, { recursive: true, force: true }) }
 }
 test('generation derives and removes adapters, detects drift and is idempotent', () => fixture((root, skill) => {

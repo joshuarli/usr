@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Callable, Iterable, Literal, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import usr_hook_release  # noqa: E402
 import xsh_prepared  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -160,7 +159,8 @@ GENERATED_POLICY = (*CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/l
                     "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md", "docs/agent-setup.md")
 HARNESS_SWITCHES = ("harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled")
 DEVIN_GUARD = Area("Devin native bridge guard")
-USR_HOOK_RELEASE_INPUTS = tuple("tools/usr-hook/" if path == "tools/usr-hook" else path for path in usr_hook_release.RELEASE_INPUTS)
+USR_HOOK_RELEASE_INPUTS = tuple("tools/usr-hook/" if path == "tools/usr-hook" else path
+                                for path in (ROOT / "tools/sync/usr-hook-release-inputs.txt").read_text().split())
 STANDARDS_INPUTS = ("tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
                     "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")
 BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
@@ -262,7 +262,11 @@ REGISTRY: tuple[Check, ...] = (
           ("sh", "tools/pi-subagent-bridge/experiment/fx/run-xsh.sh", "node-mirror-test.xsh"),
           ("tools/pi-subagent-bridge/experiment/fx/", "tools/sync/sync_node.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"),
           tmpdir=True, xsh=True),
-    Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/scripts/require-green-ci.mts", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),
+    Check("usr-hook-release", (INSTALLER,), ("sh", "tools/sync/usr-hook-release.sh", "--test"),
+          ("tools/sync/usr-hook-release.sh", "tools/sync/usr_hook_release.xsh", "tools/sync/usr_hook_release_cli.xsh", "tools/sync/test_usr_hook_release.xsh",
+           "tools/sync/usr-hook-release-inputs.txt", "tools/sync/sync_usr_hook.xsh", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml",
+           ".github/scripts/require-green-ci.mts", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run",
+           *USR_HOOK_RELEASE_INPUTS), tmpdir=True, xsh=True),
     Check("owned-help", (OWNED_HELP,), ("sh", "dotfiles/owned-help-test.sh"), (
         "dotfiles/base/.local/bin/drive-artifacts",
         "dotfiles/base/.local/bin/pk",
@@ -347,7 +351,6 @@ REGISTRY: tuple[Check, ...] = (
     Check("skills", (SKILLS,), ("node", "tools/skills/skills.ts", "check"), SKILL_PATHS, needs=("node",)),
     Check("project-skills", (SKILLS,), ("node", "tools/skills/skills.ts", "check", "--root", ".agents/skills"), SKILL_PATHS, needs=("node",)),
     Check("skills-tool", (SKILLS,), ("node", "--test", "tools/skills/skills.test.ts"), ("tools/skills/",), needs=("node",)),
-    Check("skills-usage", (SKILLS,), py("tools/skills/test_usage.py"), ("tools/skills/", "dotfiles/base/.agents/skills/")),
     Check("skills-campaign", (SKILLS,), xt("skills-campaign"), (*SKILL_PATHS, *CONTRACTS, "dotfiles/skills-campaign-test.xsh", "dotfiles/skill_fixtures.xsh", "dotfiles/skill-evals/", "dotfiles/scratch-check.sh", *XSH_TEST), tmpdir=True),
     Check("standards", (STANDARDS,), ("dotfiles/base/.local/bin/standards", "check"), STANDARDS_INPUTS, tmpdir=True),
     Check("standards-manifest", (STANDARDS,), ("dotfiles/base/.local/bin/standards", "manifest", "--check"), STANDARDS_INPUTS, tmpdir=True),
@@ -412,8 +415,9 @@ REGISTRY: tuple[Check, ...] = (
     Check("usr-hook", (USR_HOOK,), ("env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked", "--manifest-path", "tools/usr-hook/Cargo.toml"),
           ("tools/usr-hook/",), needs=("cargo",)),
     Check("usr-hook-notices", (USR_HOOK,), py("tools/usr-hook/test_notices.py"), ("tools/usr-hook/",), tmpdir=True, needs=("cargo",)),
-    Check("usr-hook-standards", (USR_HOOK, STANDARDS), py("tools/standards/test_native.py"),
-          ("tools/usr-hook/", "tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/"), tmpdir=True, needs=("cargo",)),
+    Check("usr-hook-standards", (USR_HOOK, STANDARDS), xt("standards-native"),
+          ("tools/usr-hook/", "tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/standards-native-test.xsh", *XSH_TEST),
+          tmpdir=True, needs=("cargo",), xsh=True),
     Check("code-mode-toggle", (CODE_MODE,), py("tools/code-mode/test_toggle.py"),
           ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude"), tmpdir=True),
     Check("code-mode-admission", (CODE_MODE,), py("tools/code-mode/test_admission.py"), ("tools/code-mode/",), tmpdir=True),
@@ -432,14 +436,17 @@ REGISTRY: tuple[Check, ...] = (
     Check("usage", (USAGE_TOOL,), py("tools/usage/tests/test_usage.py"), ("tools/usage/", "dotfiles/base/.local/bin/usage"), tmpdir=True),
     Check("close-stale-prs", (CLOSE_STALE_PRS,), py("tools/close-stale-prs/tests/test_close_stale_prs.py"),
           ("tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs.py"), tmpdir=True),
-    Check("bench", (BENCH,), py("tools/bench/test_bench.py"), ("tools/bench/",), tmpdir=True),
-    Check("experiment", (EXPERIMENT,), py("tools/experiment/tests/test_experiment.py"),
-          ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment"), tmpdir=True),
+    Check("bench", (BENCH,), ("sh", "tools/bench/tests/test.sh"),
+          ("tools/bench/", "tools/sync/sync_inventory.xsh", "tools/sync/sync_links.xsh", "tools/sync/sync_ownership.xsh", "bootstrap/xsh-run",
+           "bootstrap/xsh-runtime.lock"), tmpdir=True),
+    Check("experiment", (EXPERIMENT,), ("sh", "tools/experiment/tests/test.sh"),
+          ("tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"),
+          tmpdir=True),
     Check("ci-campaign", (CI_CAMPAIGN,), ("sh", "tools/ci-campaign/tests/test.sh"),
           ("tools/ci-campaign/", "dotfiles/base/.local/bin/ci-campaign", "dotfiles/base/.agents/skills/optimize-ci/",
            "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"), tmpdir=True),
-    Check("session", (SESSION,), py("tools/session/tests/test_session.py"),
-          ("tools/session/", "dotfiles/base/.local/bin/session-inspect",
+    Check("session", (SESSION,), ("sh", "tools/session/tests/test.sh"),
+          ("tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"), tmpdir=True),
     Check("macos-tool", (MACOS_TOOLS,), py("host/macos/macos-test.py"), ("host/macos/macos", "host/macos/macos-test.py"), tmpdir=True),
     Check("macos-lean", (MACOS_TOOLS,), py("host/macos/lean-test.py"), ("host/macos/lean.py", "host/macos/lean-test.py"), tmpdir=True),
