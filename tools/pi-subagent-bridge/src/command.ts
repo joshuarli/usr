@@ -149,12 +149,14 @@ export function verifiedProcess(run: CommandRun, cwd: string, executable: string
   return "same"
 }
 
-/** Signal the recorded process group only when this bridge spawned it or its identity still checks out. */
+/** Signal the recorded process group only when this bridge spawned it or its identity still checks out; a group whose leader exited stays signalable because its pgid cannot be reused while the group lives. */
 export function verifiedSignal(run: CommandRun, cwd: string | undefined, children: Map<number, ChildProcess>, executable: string): boolean {
   if (children.get(run.pid)) {
     try { process.kill(-run.pid, "SIGTERM"); return true } catch { return false }
   }
-  if (cwd === undefined || verifiedProcess(run, cwd, executable) !== "same") return false
+  if (cwd === undefined) return false
+  const identity = verifiedProcess(run, cwd, executable)
+  if (identity !== "same" && !(identity === "gone" && groupAlive(run.pid))) return false
   try { process.kill(-run.pid, "SIGTERM"); return true } catch { return false }
 }
 

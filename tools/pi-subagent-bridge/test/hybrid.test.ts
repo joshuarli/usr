@@ -1,5 +1,5 @@
 import { makeHybridBridge as makeRuntimeBridge } from "../src/hybrid.ts"
-import { ALL_HARNESSES, NO_HARNESSES } from "./harness-fixtures.ts"
+import { ALL_HARNESSES, NO_HARNESSES, startCommand } from "./harness-fixtures.ts"
 import { piAdapter } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
@@ -19,7 +19,7 @@ import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 import type { OpenCodePort } from "../src/bridge.ts"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
 import { supervisorTempRoot, writeAdmission } from "../src/pi-supervisor.ts"
-import { commandResult, processStartTime, type CommandRun } from "../src/command.ts"
+import { cancelCommand, commandResult, processStartTime, type CommandRun } from "../src/command.ts"
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim()
@@ -1341,6 +1341,51 @@ test("restart preserves an active Command admission until terminal status", asyn
     assert.notEqual(next.session_id, first.session_id)
   } finally { f.close() }
 })
+
+for (const executor of ["codex", "command-code"] as const) {
+  test(`USR-105: worker_cancel signals a ${executor} group whose leader exited with a success receipt`, async () => {
+    const f = fixture(), bin = join(f.root, ".work", "leftover-bin"), oldPath = process.env.PATH, pidFile = join(f.root, "leftover.pid"), leaderFile = join(f.root, "leader.pid")
+    let leftover = 0
+    try {
+      mkdirSync(bin, { recursive: true })
+      const receipt = executor === "codex"
+        ? ['{"type":"thread.started","thread_id":"t1"}', '{"type":"item.completed","item":{"type":"agent_message","text":"PROOF\\nACCEPTANCE: met"}}', '{"type":"turn.completed"}']
+        : ['{"type":"result","subtype":"success","sessionId":"s1","finalText":"PROOF\\nACCEPTANCE: met"}']
+      writeFileSync(join(bin, executor === "codex" ? "codex" : "cmd"),
+        "#!/bin/sh\nprintf %s \"$$\" > " + JSON.stringify(leaderFile) + "\nsleep 30 &\nprintf %s \"$!\" > " + JSON.stringify(pidFile) + "\ncat <<'EVENTS'\n" + receipt.join("\n") + "\nEVENTS\nexit 0\n", { mode: 0o755 })
+      process.env.PATH = bin + ":" + oldPath
+      const m = fake(f.cwd)
+      let bridge: ReturnType<typeof makeHybridBridge>
+      if (executor === "codex") {
+        m.noCommand(); m.omitGo()
+        bridge = makeHybridBridge(piAdapter(m.api), m.command, { ...noCodex, available: () => true })
+      } else {
+        bridge = makeHybridBridge(piAdapter(m.api), { available: () => true, start: startCommand, status: commandResult, cancel: cancelCommand }, noCodex)
+      }
+      const started = await bridge.start(f.cwd, "leftover", "worker", f.scope, "Do scoped work")
+      assert.equal(started.backend, executor)
+      for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise((resolve) => setTimeout(resolve, 20))
+      leftover = Number(readFileSync(pidFile, "utf8"))
+      const leader = Number(readFileSync(leaderFile, "utf8"))
+      const alive = () => { try { process.kill(leader, 0); return true } catch { return false } }
+      for (let i = 0; i < 200 && alive(); i++) await new Promise((resolve) => setTimeout(resolve, 20))
+      assert.equal(alive(), false)
+      assert.equal((await bridge.status(f.cwd, started.session_id)).state, "running")
+      assert.equal((await bridge.cancel(f.cwd, started.session_id)).interrupted, true)
+      let status = await bridge.status(f.cwd, started.session_id)
+      for (let i = 0; i < 200 && status.state === "running"; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        status = await bridge.status(f.cwd, started.session_id)
+      }
+      assert.notEqual(status.state, "running")
+      assert.throws(() => process.kill(leftover, 0), { code: "ESRCH" })
+    } finally {
+      if (leftover) { try { process.kill(leftover, "SIGKILL") } catch {} }
+      process.env.PATH = oldPath
+      f.close()
+    }
+  })
+}
 
 test("cancel acknowledgement cannot release a lease until a terminal backend result", async () => {
   const f = fixture()
