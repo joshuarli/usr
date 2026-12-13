@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 191
+Next: 197
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -307,6 +307,24 @@ Next: 191
 - **Fix with:** root-cause
 - **Effort:** S
 
+### USR-191 · P3 · XSH sync children inherit TS_AUTHKEY and other caller secrets
+
+- **Area:** Sync · secrets
+- **Where:** tools/sync/*.xsh child spawns (process.command_argv with an env map overlays the inherited environment); host/alpine/provision.py SECRET_ENV
+- **Problem:** A child spawned with process.command_argv(..., env: {PATH: ...}) overlays the inherited environment instead of replacing it. A scratch probe with the cached XSH runtime and TS_AUTHKEY=SECRETKEY exported showed the key in the child env output, so a manual sh sync tools hands provisioning secrets to npm and vendor installers. USR-102 strips it only for provisioner-started runs.
+- **Recommendation:** Drop a fixed set of provisioning secrets (TS_AUTHKEY, GH_TOKEN) from every sync child environment in one place. Acceptance: a fixture that exports TS_AUTHKEY and runs a tool install records no TS_AUTHKEY in the installer child environment.
+- **Fix with:** isolate-effects
+- **Effort:** S
+
+### USR-192 · P3 · setup.sh passes TS_AUTHKEY as an env argument visible in ps
+
+- **Area:** Alpine provisioner · secrets
+- **Where:** host/setup.sh setup_alpine (as_root env NAME=VALUE ... sh install.sh)
+- **Problem:** setup_alpine still runs as_root env "TS_AUTHKEY=..." under doas, sudo or root, so the reusable auth key is on the argv of env and visible to other local users through ps while install.sh runs. USR-102 removed it only from provision.py children and the tailscale argv.
+- **Recommendation:** Carry the key to install.sh through a mode 0600 file or stdin instead of argv. Acceptance: host/setup-test.sh records the as_root argv and asserts it carries no key.
+- **Fix with:** isolate-effects
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -405,4 +423,40 @@ Next: 191
 - **Recommendation:** Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-193 · P4 · setup-kache reads the toolchain pin from whatever directory sync runs in
+
+- **Area:** Dotfiles · setup-kache
+- **Where:** dotfiles/base/.local/bin/setup-kache (rust-toolchain.toml lookup from $PWD); tools/sync/sync_host.xsh kache_apply
+- **Problem:** USR-136 made setup-kache verify under the nearest rust-toolchain.toml at or above $PWD. When sync runs it, $PWD is wherever sync was started, so the verified channel depends on the caller directory rather than on any declared target.
+- **Recommendation:** Have kache_apply run setup-kache from a fixed directory or pass --nightly explicitly. Acceptance: a sync_host fixture started inside a checkout pinning another nightly still verifies under the default.
+- **Fix with:** isolate-effects
+- **Effort:** S
+
+### USR-194 · P4 · Codex node_repl MCP entry sits in the shared base layer with macOS paths
+
+- **Area:** Dotfiles · Codex config
+- **Where:** dotfiles/base/.codex/config.toml (node_repl); docs/harness-lean.md
+- **Problem:** node_repl is configured in the base-layer Codex config with hard-coded /Users/josh paths in its env, so Linux hosts get a broken MCP entry. Codex reads a single config.toml, so a darwin-layer copy would collide with the base link. USR-124 left this part undone.
+- **Recommendation:** Decide how platform-specific Codex config is produced (a generated per-platform block or a layer-merge feature), then move node_repl to darwin and derive its paths from HOME. Acceptance: a Linux scratch-home links a Codex config with no node_repl entry.
+- **Fix with:** single-source-of-truth
+- **Effort:** S
+
+### USR-195 · P4 · sync apply --json still prints LINK lines before its JSON
+
+- **Area:** Sync · CLI output
+- **Where:** tools/sync/sync.xsh (apply --json)
+- **Problem:** USR-126 moved LINK progress to stderr for links --json only. apply --json still prints LINK lines on stdout ahead of the JSON document, and tools/bench/bench.py still keeps its last_json workaround and tolerates .local/state/dl through PLAN_STATE_DIRS, which USR-179 made unnecessary; docs/development.md still says plan creates that directory.
+- **Recommendation:** Send progress to stderr under apply --json, then drop the bench workarounds and the stale development.md sentence. Acceptance: stdout of sh sync apply --json into a scratch home parses as one JSON value and bench runs without last_json.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-196 · P4 · mold installer always reports changed, so tool:mold stays applied on repeat runs
+
+- **Area:** Sync · tools
+- **Where:** tools/sync mold installer effect
+- **Problem:** After USR-163 an unchanged tool task reports current, but the mold installer returns changed: true on every run, so a converged home still lists tool:mold as applied. Other installers may under- or over-report the same way; the footprint guard covers launcher and state files only.
+- **Recommendation:** Return changed only when the mold install or its launcher changed. Acceptance: a repeat apply in a scratch home reports tool:mold current.
+- **Fix with:** root-cause
+- **Effort:** S
 
