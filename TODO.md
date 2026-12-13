@@ -19,15 +19,6 @@ Next: 197
 - **Fix with:** lifecycle-concurrency
 - **Effort:** M
 
-### USR-114 · P2 · Core tools install the newest prerelease with no pin, signature or hold
-
-- **Area:** Sync · installers and release trust
-- **Where:** tools/sync/installer.py:428, 384, 1115, 1133, 2180, 2218, 2349, 2528, 1453
-- **Problem:** build_release installs the newest of five release tags from releases.atom for python3, node, git, ssh, oxish and ffmpeg, and SHA256SUMS comes from the same release as the archive, so it proves only transport integrity: whoever can publish to the laputa-systems build repositories can ship a matching archive and sum, and sh sync hosts apply rolls it to every host, including ssh and python3. Only the Pi runtime has a tracked pin (tools/pi/runtime.pin.json), while fx (1028) and player (2841) check signatures. No tool can be held on its current build: rolling back a broken release means repointing current by hand, which the next sync undoes. Code facts proven; exploitation unproven.
-- **Recommendation:** Pin git, ssh, python3 and node like Pi, with a tag and sha256 per target in a tracked pin file, so a bump is a reviewed commit and a revert is the rollback; at minimum add a per-tool hold. Acceptance: sh sync tools git installs exactly the pinned digest, and a test shows a newer release is ignored.
-- **Fix with:** security
-- **Effort:** M
-
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
 - **Area:** pi-subagent-bridge · test isolation
