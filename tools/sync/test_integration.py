@@ -690,6 +690,11 @@ class XshHomeIntegrationTests(XshHomeFixture):
         self.assertIn("links", [task["name"] for task in tasks])
         self.observe("plan", "--show-all")
 
+    def test_plan_leaves_an_empty_home_empty(self):
+        self.sync_with("xsh", "plan")
+        created = xsh_prepared.tree(self.root / "home", self.root, (".local/share/buildlib",))
+        self.assertEqual(created, {".local": "dir 755", ".local/share": "dir 755"})
+
     def test_plan_checks_a_current_reconciled_task(self):
         self.sync_with("xsh", "tools", "fd")
         tasks = self.observe("plan", "--json", with_home=False)
