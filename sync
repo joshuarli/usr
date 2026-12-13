@@ -76,6 +76,7 @@ Environment:
                   files: /etc/os-release, /etc/alpine-release, the Unbound
                   configuration and validator, and /etc/home/install-mode.
   SYNC_JOBS       Maximum concurrent tasks; defaults to the CPU count.
+  SYNC_CHECK_JOBS Maximum concurrent checks in sh sync check; defaults to the CPU count.
   SYNC_EXECUTOR   Retired: a nonempty value exits 2. XSH is the only executor;
                   it runs the runtime and buildlib modules pinned in
                   bootstrap/xsh-runtime.lock and xsh-library.lock.
