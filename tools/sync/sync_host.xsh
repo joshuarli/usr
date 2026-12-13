@@ -3,6 +3,9 @@
 use check_graph
 use sync_inventory
 use sync_ownership
+use sync_release
+
+const KACHE_FEED = "https://github.com/joshuarli/kache/releases.atom"
 
 ## A host or kache task failure, carrying Python sync's `Class: message` detail.
 export error HostError = Failed
@@ -153,6 +156,20 @@ proc proved(context: Context, binary: Path) -> Result[Bool, Error] {
   Ok(claim.kind == "K" and identity != null and claim.fingerprint == (identity ?? ""))
 }
 
+proc recorded_tag(binary: Path) -> Str {
+  match fp"{binary.parent()}/.kache-release".read_text() {
+    Ok(found) => found.lines()[0]
+    Err(_) => ""
+  }
+}
+
+proc wanted_tag() -> Result[Str, Error] {
+  let pinned = env.get_or("KACHE_VERSION", "")?
+  return Ok(pinned) when pinned != ""
+  let tags = sync_release.release_tags(KACHE_FEED, "release-", "")?
+  Ok(if tags.len() == 0 { "" } else { tags[0] })
+}
+
 ## Whether the managed kache install is current, or report a kache installed outside sync.
 export proc kache_status(context: Context) -> Result[check_graph.Probe, Error] {
   let custom = env.get_or("KACHE", "")?
@@ -162,7 +179,11 @@ export proc kache_status(context: Context) -> Result[check_graph.Probe, Error] {
     return Ok(check_graph.Probe(current: sync_inventory.runnable(binary), detail: "kache installed outside sync; left unmanaged", conflict: false))
   }
   let problem = kache_record_problem(binary)?
-  Ok(check_graph.Probe(current: problem == null, detail: problem ?? "kache installed", conflict: false))
+  return Ok(check_graph.Probe(current: false, detail: problem ?? "", conflict: false)) when problem != null
+  let installed = recorded_tag(binary)
+  let wanted = wanted_tag()?
+  return Ok(check_graph.Probe(current: false, detail: f"kache {installed} is behind {wanted}", conflict: false)) when wanted != "" and wanted != installed
+  Ok(check_graph.Probe(current: true, detail: "kache installed", conflict: false))
 }
 
 proc recorded(ownership: Path, binary: Path) -> Result[Bool, Error] {

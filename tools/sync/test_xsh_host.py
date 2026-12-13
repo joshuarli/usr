@@ -14,6 +14,8 @@ sys.path.insert(0, str(SOURCE))
 import xsh_prepared  # noqa: E402
 XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 TAG = "release-" + "a" * 40
+NEWER = "release-" + "b" * 40
+FEED = "https://github.com/joshuarli/kache/releases.atom"
 SKIPPED = ("usr/.work", "home/.local/state/sync/dl-owned.lock")
 
 
@@ -106,6 +108,44 @@ class HostTaskTests(unittest.TestCase):
         self.assertEqual(set(manifest["entries"]), {str(self.lane / "home/.cargo/bin/kache")})
         self.assertEqual(self.step("kache", "apply"), "ok")
         self.assertEqual(self.step("kache", "status", "darwin"), "true kache installed")
+
+    def publish(self, *tags: str, status: int = 200) -> None:
+        urls = self.lane / "offline-urls.json"
+        feed = self.lane / "feed.atom"
+        feed.write_text("<feed>" + "".join(
+            f'<entry><updated>2026-01-{10 + index:02d}T00:00:00Z</updated>'
+            f'<link rel="alternate" href="https://github.com/joshuarli/kache/releases/tag/{tag}"/></entry>'
+            for index, tag in enumerate(tags)) + "</feed>")
+        urls.write_text(json.dumps({FEED: {"path": str(feed), "status": status}}))
+
+    def test_kache_moves_to_a_newer_release(self) -> None:
+        self.rustup()
+        self.publish(TAG)
+        self.assertEqual(self.step("kache", "apply"), "ok")
+        self.assertEqual(self.step("kache", "status"), "true kache installed")
+        self.publish(TAG, NEWER)
+        self.assertEqual(self.step("kache", "status"), f"false kache {TAG} is behind {NEWER}")
+        script = self.lane / "usr/dotfiles/base/.local/bin/setup-kache"
+        script.write_text(SETUP_KACHE.replace(TAG, NEWER))
+        self.assertEqual(self.step("kache", "apply"), "ok")
+        self.assertEqual((self.lane / "home/.cargo/bin/.kache-release").read_text().splitlines()[0], NEWER)
+        self.assertEqual(self.step("kache", "status"), "true kache installed")
+
+    def test_kache_stays_current_unless_the_release_feed_names_another_release(self) -> None:
+        self.rustup()
+        self.assertEqual(self.step("kache", "apply"), "ok")
+        self.assertEqual(self.step("kache", "status"), "true kache installed")
+        self.publish(NEWER, status=503)
+        self.assertEqual(self.step("kache", "status"), "true kache installed")
+        self.publish("nightly-2026-09-15")
+        self.assertEqual(self.step("kache", "status"), "true kache installed")
+        self.publish(NEWER, TAG)
+        self.assertEqual(self.step("kache", "status"), "true kache installed")
+        self.publish(TAG, NEWER)
+        self.extra["KACHE_VERSION"] = TAG
+        self.assertEqual(self.step("kache", "status"), "true kache installed")
+        self.extra["KACHE_VERSION"] = NEWER
+        self.assertEqual(self.step("kache", "status"), f"false kache {TAG} is behind {NEWER}")
 
     def test_kache_release_record_must_vouch_for_both_binaries(self) -> None:
         self.rustup()
