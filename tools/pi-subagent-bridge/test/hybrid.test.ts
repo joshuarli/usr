@@ -509,6 +509,47 @@ test("Command quota after edits cannot replay partial work on Go", async () => {
   } finally { f.close() }
 })
 
+test("Command Code's own state directory is bookkeeping: a credit failure that leaves only it still falls back and clears it", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
+    mkdirSync(join(f.cwd, ".commandcode", "taste"), { recursive: true })
+    writeFileSync(join(f.cwd, ".commandcode", "taste", "taste.md"), "learned\n")
+    m.failCommand("Error: Insufficient credits for Command Code.\nBuy extra usage (pay-as-you-go at API cost, zero markup) or upgrade: https://commandcode.ai/billing")
+    const result = await bridge.status(f.cwd, task.session_id)
+    assert.equal(result.backend, "pi")
+    assert.notEqual(result.state, "blocked_partial_work")
+    assert.match(result.fallback_notice ?? "", /needs no parent action/)
+    assert.deepEqual(result.changed_paths, [])
+    assert.equal(existsSync(join(f.cwd, ".commandcode")), false)
+    assert.equal(piCreates(m.calls).length, 1)
+  } finally { f.close() }
+})
+
+test("Command Code's state directory does not hide a real edit: tracked work beside it still blocks fallback", async () => {
+  const f = fixture()
+  try {
+    mkdirSync(join(f.cwd, ".commandcode"))
+    writeFileSync(join(f.cwd, ".commandcode", "settings.json"), "{}\n")
+    git(f.cwd, "add", ".commandcode/settings.json")
+    git(f.cwd, "commit", "-qm", "track command code settings")
+    const scope = { ...f.scope, base_revision: git(f.cwd, "rev-parse", "HEAD") }
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "fix", "worker", scope, "Edit README")
+    mkdirSync(join(f.cwd, ".commandcode", "taste"), { recursive: true })
+    writeFileSync(join(f.cwd, ".commandcode", "taste", "taste.md"), "learned\n")
+    writeFileSync(join(f.cwd, ".commandcode", "settings.json"), '{"edited":true}\n')
+    m.failCommand("rate limit exceeded")
+    const result = await bridge.status(f.cwd, task.session_id)
+    assert.equal(result.backend, "command-code")
+    assert.equal(result.state, "blocked_partial_work")
+    assert.deepEqual(result.changed_paths, [".commandcode/settings.json"])
+    assert.equal(existsSync(join(f.cwd, ".commandcode", "settings.json")), true)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { f.close() }
+})
+
 test("cancel releases a blocked_partial_work lease after the parent preserves the work", async () => {
   const f = fixture()
   try {

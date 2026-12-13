@@ -14,7 +14,7 @@ import { releaseOwnTerminalLease } from "./inspect.ts"
 import { DELEGATION, DEVIN_BRIDGE_DISABLED, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
 import { diagnoseGoModel } from "./optional-pi.ts"
 import { devinPreflight } from "./devin-provider.ts"
-import { changes, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
+import { changes, clearHarnessState, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
 import {
   attentionOf, fallbackNotice, fallbackSource, inspectSession, observeExecution, quota, runnerStatus, settledState,
   type Inspection, type InspectionDeps, type Known,
@@ -276,6 +276,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
   function fallbackToProcess(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Session {
     if (!targetAvailable(target)) throw new Error(reason + "; " + target.executor + " unavailable")
     if (!untouched(s)) throw new Error("Fallback forbidden after partial edits; inspect the worktree")
+    clearHarnessState(s.cwd)
     ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
     transition(s, target)
     s.fallback_reason = reason
@@ -330,6 +331,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     const previousRun = processRun(s)
     if (previousRun && command.status(previousRun).state !== "failed")
       throw new Error("Worker process is not known terminal; Pi fallback refused")
+    clearHarnessState(s.cwd)
     ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
     let next = 0
     for (;;) {
