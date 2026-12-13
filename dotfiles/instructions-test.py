@@ -230,7 +230,7 @@ class InstructionTests(unittest.TestCase):
         bootstrap = BOOTSTRAP.read_text()
         self.assertIn("~/.agents/instructions/AGENTS.md", bootstrap)
         self.assertNotIn("@", bootstrap)
-        for name in ("performance", "structured-data", "owned-tools", "fastermod"):
+        for name in ("performance", "structured-data", "owned-tools", "fastermod", "xsh"):
             path = BASE / f".agents/instructions/{name}.md"
             self.assertIn(f"~/.agents/instructions/{name}.md", LEAN.read_text())
             self.assertNotIn(path.read_text(), LEAN.read_text())

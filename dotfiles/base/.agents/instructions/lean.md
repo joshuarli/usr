@@ -22,7 +22,7 @@
 <!-- policy:begin shared-rules -->
 <!-- Generated from tools/policy/contract-rules.ts; run make generate. -->
 - macOS/Linux: prefer native search, otherwise `rg`/`fd`, not `grep`/`find`. Use `jaq`, not `jq`/`yq` or parser scripts, for structured data; for non-JSON formats read `~/.agents/instructions/structured-data.md`. Use `fastermod`, not `sed`/`perl`, for renames across a tree (`fastermod --rename OLD NEW .` is binding-aware and fails closed); non-TTY runs preview and `--apply` writes. For non-trivial renames read `~/.agents/instructions/fastermod.md`. Rust uses `kache`; Linux musl links with `mold`.
-- Write POSIX sh for shell commands and scripts, with no bash or zsh extensions (arrays, `[[`, `${=var}`, `setopt`, reliance on unquoted word splitting); the macOS agent shell may enable `SH_WORD_SPLIT`, other hosts do not. Put multi-line logic in a script in the repository's preferred language (XSH in `~/usr`).
+- Write POSIX sh for shell commands and scripts, with no bash or zsh extensions (arrays, `[[`, `${=var}`, `setopt`, reliance on unquoted word splitting); the macOS agent shell may enable `SH_WORD_SPLIT`, other hosts do not. Put multi-line logic in a script in the repository's preferred language (XSH in `~/usr`); before writing XSH, read `~/.agents/instructions/xsh.md`.
 - Shell state does not persist between tool calls: pass values in each command or write them under `.work/tmp`.
 - Never `pkill -f`; use `spkill PATTERN`, which never signals its caller or the caller's ancestors.
 - Unix socket paths: use a short path under `$HOME/.s/`; deep repo paths exceed the 104-byte macOS limit.
