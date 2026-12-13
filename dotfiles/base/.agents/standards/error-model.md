@@ -22,6 +22,7 @@ An error is part of the program's contract, not a string on the unhappy path.
 - **Keep the structured cause:** category, source, path or resource, status. Render text once, at the presentation boundary.
 - **Add context once, where meaning changes.** Do not repeat the same wording at every layer. Translate a dependency's error at the boundary and keep its source.
 - **Retryability is structure, never message text.** Retry policy lives apart from presentation.
+- **Callers match the error's type, never its text.** No caller inspects a message, `stderr` or an exception's string form to decide what happened; the variant or a structured field carries it (`typed-values`).
 - **Cancellation is not failure.** Callers can skip noisy diagnostics and wrongful retries.
 - **Batch work has a stated contract** in its type: all-or-nothing, partial result plus errors, stop at first, or best effort. Never silently drop a success or a failure.
 - **One boundary converts errors** to stderr, exit codes, HTTP statuses, or telemetry. Deep code never calls `exit()` or formats the final diagnostic.
