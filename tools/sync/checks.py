@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -181,8 +182,9 @@ REGISTRY: tuple[Check, ...] = (
     Check("sbx-live", (SBX,), py("dotfiles/sbx-test.py", "--live"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True, platform="darwin"),
     Check("sync-integration", (DAG,), bl("tools/sync/test_integration.py", "HermeticEnvironmentTests", "FixtureTreeTests"),
           ("tools/sync/test_integration.py", "tools/sync/xsh_prepared.py", "tools/sync/fixtures/update")),
-    Check("decide", (DECIDE,), py("tools/decide/tests/test_decide.py"), ("tools/decide/", "dotfiles/base/.local/bin/decide", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
-    Check("decide-ruff", (DECIDE,), ("uvx", RUFF, "check", "tools/decide/src/decide.py", "tools/decide/tests/test_decide.py"), ("tools/decide/",), needs=("uvx",)),
+    Check("decide", (DECIDE,), ("sh", "tools/decide/tests/test.sh"),
+          ("tools/decide/", "dotfiles/base/.local/bin/decide", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
+           "tools/sync/sync_json_text.xsh", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
     Check("pi-git-guard", (GUARD,), ("node", "dotfiles/pi-git-guard-test.mjs"), ("dotfiles/pi-git-guard-test.mjs", "dotfiles/base/.pi/agent/extensions/git-guard"), needs=("node",), note="no Pi login or network"),
     Check("pi-release-install", (PI_RELEASE,), bl("tools/pi/test_release_install.py"), ("tools/pi/",), tmpdir=True),
     Check("pi-offline", (PI_RELEASE,), bl("tools/pi/test_offline.py"), ("tools/pi/",), tmpdir=True),
@@ -425,15 +427,15 @@ REGISTRY: tuple[Check, ...] = (
 )
 
 SUITE: tuple[str, ...] = (
-    "pi-release-install", "pi-sync-bridge-offline", "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "pi-offline",
-    "macos-sync", "claude-worker", "pi-worker", "mail",
-    "sync-integration",
-    "xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery", "xsh-rollback",
-    "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release",
-    "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration",
-    "pi-git-guard", "actions-lock", "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate", "instructions", "sbx",
-    "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint", "xsh-fs-lint-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
-    "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "wol",
+    "ci-campaign", "xsh-tools-pi", "xsh-tools-harness-b", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-node", "xsh-acquire",
+    "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign",
+    "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline",
+    "pi-release-install", "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "claude-worker", "pi-worker",
+    "sync-integration", "xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock",
+    "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider",
+    "orchestrate", "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
+    "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",
+    "session", "skills", "project-skills", "wol",
 )
 
 BY_ID = {check.id: check for check in REGISTRY}
@@ -688,19 +690,62 @@ def unpack_buildlib(root: Path) -> None:
         unpack_wheel(wheel, root)
 
 
-def run_suite(root: Path) -> int:
+def suite_jobs() -> int:
+    raw = os.environ.get("SYNC_CHECK_JOBS", "")
+    if raw:
+        if not raw.isdecimal() or int(raw) < 1:
+            raise SystemExit(f"SYNC_CHECK_JOBS must be a positive integer: {raw}")
+        return int(raw)
+    return max(1, os.cpu_count() or 1)
+
+
+def run_suite(root: Path, jobs: Optional[int] = None) -> int:
     host = host_facts()
-    results: list[tuple[str, int, float]] = []
+    runnable: list[Check] = []
     for check_id in SUITE:
         check = BY_ID[check_id]
         if (check.xsh or check.id == "actions-lock") and (reason := unmet(check, host)):
             print(f"skipped {check.id}: {reason}")
             continue
+        runnable.append(check)
+    report, guard = threading.Lock(), threading.Lock()
+    live: set[subprocess.Popen[bytes]] = set()
+    stopping = threading.Event()
+
+    def run(check: Check) -> tuple[str, int, float]:
+        if stopping.is_set():
+            return check.id, 130, 0.0
         started = time.monotonic()
-        code = subprocess.run(list(check.argv), cwd=root / check.cwd, env=environment(root, check)).returncode
-        results.append((check.id, code, time.monotonic() - started))
-        if code:
-            print(f"check failed: {check.id}: {render_argv(check, check.argv)}", file=sys.stderr)
+        proc = subprocess.Popen(list(check.argv), cwd=root / check.cwd, env=environment(root, check), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        with guard:
+            live.add(proc)
+            if stopping.is_set():
+                proc.terminate()
+        with proc:
+            output = proc.communicate()[0].decode(errors="replace")
+        elapsed = time.monotonic() - started
+        code = int(proc.returncode)
+        with guard:
+            live.discard(proc)
+        with report:
+            if output:
+                print(f"== {check.id}\n{output}", end="" if output.endswith("\n") else "\n", flush=True)
+            if code:
+                print(f"check failed: {check.id}: {render_argv(check, check.argv)}", file=sys.stderr, flush=True)
+        return check.id, code, elapsed
+
+    pool = ThreadPoolExecutor(max_workers=jobs or suite_jobs())
+    try:
+        results = list(pool.map(run, runnable))
+    except BaseException:
+        with guard:
+            stopping.set()
+            for proc in live:
+                proc.terminate()
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    pool.shutdown()
     print("suite summary:", file=sys.stderr)
     for check_id, code, seconds in results:
         print(f"  {check_id}: exit {code} ({seconds:.2f}s)", file=sys.stderr)
