@@ -25,6 +25,13 @@ pure valid_ref(ref: Str) -> Bool {
 
 pure parse(spec: Str) -> Result[Ref?, ReferenceError] {
   if spec.starts_with("./") or spec.starts_with("docker://") { return Ok(null) }
+  if spec.starts_with("$/") {
+    let relative = spec[2..]
+    if relative != "" and ![part for part in relative.split("/") if part in ["", ".", ".."]].is_empty() {
+      return Err(ReferenceError.InvalidPath(spec))
+    }
+    return Ok(null)
+  }
   let pieces = spec.split("@")
   if pieces.len() != 2 { return Err(ReferenceError.InvalidAction(spec)) }
   let name = pieces[0]
