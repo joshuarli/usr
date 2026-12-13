@@ -165,7 +165,7 @@ HOOK_CONFIGS = {
     "devin": "dotfiles/base/.config/devin/config.json",
     "devin-free": "dotfiles/base/.config/devin/config.json",
 }
-IN_PROCESS = {"pi": ("dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/disk-pressure.js")}
+IN_PROCESS = {"pi": ("dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/base/.pi/agent/extensions/agent-mail.js")}
 NO_HOOKS = {"opencode", "opencode-go", "antigravity", "copilot", "fx", "muse"}
 
 
@@ -1544,9 +1544,9 @@ JOURNEYS = {
         Step("Bash", {"command": "exit 3"}, True, ("disk",)),
     ),
     "codex": (
-        Step("Bash", {"command": "printf journey"}, False, ("disk",)),
-        Step("apply_patch", {"command": "*** Begin Patch\n*** Add File: journey.py\n+x = 1\n*** End Patch\n"}, False, ("disk", "standards")),
-        Step("Bash", {"command": "exit 3"}, True, ("disk",)),
+        Step("Bash", {"command": "printf journey"}, False, ("disk", "mail")),
+        Step("apply_patch", {"command": "*** Begin Patch\n*** Add File: journey.py\n+x = 1\n*** End Patch\n"}, False, ("disk", "standards", "mail")),
+        Step("Bash", {"command": "exit 3"}, True, ("disk", "mail")),
     ),
 }
 FAILURE_EVENT = {"claude": "PostToolUseFailure", "codex": "PostToolUse"}
@@ -1583,7 +1583,8 @@ def journey(root: str, hub: Hub, native: str | None = None) -> list[HookRun]:
     """Emulated harness dispatch: real tools and production hook commands, selected by the checked-in matchers."""
     world = World(os.path.join(root, "journey"), hub, native)
     world.enroll()
-    world.mail("sender", "send", f"{MAIL_HOST}/journey-claude", "journey mail")
+    for harness in JOURNEYS:
+        world.mail("sender", "send", f"{MAIL_HOST}/journey-{harness}", "journey mail")
     low = disk_low(world)
     disk_notices = 0
     records: list[HookRun] = []

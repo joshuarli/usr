@@ -2,6 +2,7 @@ import json
 import io
 import os
 import queue
+import shutil
 import signal
 import socket
 import stat
@@ -9,6 +10,7 @@ import subprocess
 import tempfile
 import time
 import threading
+import tomllib
 import unittest
 import urllib.error
 import urllib.request
@@ -21,6 +23,19 @@ import mail
 
 ROOT = Path(__file__).resolve().parents[2]
 MAIL = ROOT / 'dotfiles/base/.local/bin/agent-mail'
+CHECK = ROOT / 'dotfiles/base/.local/bin/agent-mail-check'
+WAKEUP = {
+    'claude': 'hooks',
+    'codex': 'hooks',
+    'pi': 'extension',
+    'opencode': 'poll',
+    'devin': 'unregistered',
+    'antigravity': 'unregistered',
+    'copilot': 'unregistered',
+    'fx': 'unregistered',
+    'muse': 'unregistered',
+}
+NOT_HARNESSES = {'pi-subagent-bridge', 'opencode-go', 'devin-free'}
 
 
 class ServerTests(unittest.TestCase):
@@ -466,6 +481,98 @@ int main(void) {
         proc.stdin.close()
         proc.wait(timeout=5)
         proc.stdout.close()
+
+    def command_path(self):
+        launcher = self.root / 'bin'
+        launcher.mkdir(exist_ok=True)
+        for tool in (MAIL, CHECK):
+            if not (launcher / tool.name).exists():
+                (launcher / tool.name).symlink_to(tool)
+        return str(launcher) + os.pathsep + os.environ['PATH']
+
+    def run_check(self, *args, session='recipient'):
+        env = {**self.env, 'AGENT_MAIL_SESSION': session, 'PATH': self.command_path()}
+        return subprocess.run(['/bin/sh', str(CHECK), *args], env=env, text=True, capture_output=True)
+
+    def test_check_reports_pending_mail_by_exit_status_and_acks_on_request(self):
+        done = self.run_check()
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, '[]\n', ''))
+        self.result('send', 'host/recipient', 'wake up')
+        for _ in range(2):
+            done = self.run_check()
+            self.assertEqual((done.returncode, done.stderr), (3, ''))
+            self.assertEqual([m['text'] for m in json.loads(done.stdout)], ['wake up'])
+        done = self.run_check('--ack')
+        self.assertEqual((done.returncode, [m['text'] for m in json.loads(done.stdout)]), (3, ['wake up']))
+        self.assertEqual((self.run_check().returncode, self.run_check('--ack').stdout), (0, '[]\n'))
+        self.assertEqual(self.result('pending', session='recipient'), [])
+
+    def test_check_fails_with_status_one_when_agent_mail_fails_and_two_for_bad_options(self):
+        with tempfile.TemporaryDirectory() as config:
+            env = {'PATH': self.command_path(), 'HOME': config, 'XDG_CONFIG_HOME': config, 'AGENT_MAIL_SESSION': 'probe'}
+            done = subprocess.run(['/bin/sh', str(CHECK)], env=env, text=True, capture_output=True)
+            self.assertEqual((done.returncode, done.stdout), (1, ''))
+            self.assertIn('host.json', done.stderr)
+        for args in (('--nope',), ('--ack', '--ack')):
+            self.assertEqual((self.run_check(*args).returncode, self.run_check(*args).stdout), (2, ''))
+
+    def test_every_enabled_harness_has_a_declared_wakeup_path(self):
+        switches = json.loads((ROOT / 'harnesses.json').read_text())
+        enabled = {name for name, on in switches.items() if on is True} - NOT_HARNESSES
+        self.assertEqual(sorted(enabled - set(WAKEUP)), [], 'declare how each new harness wakes for mail')
+
+    def fire_registered_hook(self, harness, hooks, event, session):
+        found = [h['command'] for group in hooks[event] for h in group['hooks'] if f'agent-mail hook {event}' in h['command']]
+        self.assertEqual(len(found), 1, f'{harness} {event}')
+        env = {**self.env, 'AGENT_MAIL_SESSION': session, 'PATH': self.command_path()}
+        done = subprocess.run(['/bin/sh', '-c', found[0]], env=env, input='{}', text=True, capture_output=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ''), f'{harness} {event}')
+        return json.loads(done.stdout) if done.stdout.strip() else {}
+
+    def test_claude_and_codex_hooks_surface_mail_through_the_registered_commands(self):
+        claude = json.loads((ROOT / 'dotfiles/base/.claude/settings.json').read_text())['hooks']
+        codex = tomllib.loads((ROOT / 'dotfiles/base/.codex/config.toml').read_text())['hooks']
+        for harness, hooks in (('claude', claude), ('codex', codex)):
+            self.assertEqual(WAKEUP[harness], 'hooks')
+            with self.subTest(harness=harness):
+                session = 'wake-' + harness
+                self.result('send', 'host/' + session, 'queued before the prompt')
+                prompt = self.fire_registered_hook(harness, hooks, 'UserPromptSubmit', session)
+                self.assertEqual(prompt['hookSpecificOutput']['hookEventName'], 'UserPromptSubmit')
+                self.assertIn('queued before the prompt', prompt['hookSpecificOutput']['additionalContext'])
+                self.assertEqual(self.fire_registered_hook(harness, hooks, 'PostToolUse', session), {})
+                self.result('send', 'host/' + session, 'arrived during the turn')
+                tool = self.fire_registered_hook(harness, hooks, 'PostToolUse', session)
+                self.assertEqual(tool['hookSpecificOutput']['hookEventName'], 'PostToolUse')
+                self.assertEqual(tool['hookSpecificOutput']['additionalContext'].count('arrived during the turn'), 1)
+                self.assertNotIn('queued before the prompt', tool['hookSpecificOutput']['additionalContext'])
+                self.assertEqual(self.fire_registered_hook(harness, hooks, 'Stop', session), {})
+                self.result('ask', 'host/' + session, 'still open at stop')
+                stop = self.fire_registered_hook(harness, hooks, 'Stop', session)
+                self.assertEqual(stop['decision'], 'block')
+                self.assertIn('still open at stop', stop['reason'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_pi_extension_surfaces_mail_once_at_the_turn_boundary(self):
+        self.assertEqual(WAKEUP['pi'], 'extension')
+        self.result('send', 'host/recipient', 'queued for pi')
+        env = {**self.env, 'AGENT_MAIL_SESSION': 'recipient', 'PATH': self.command_path()}
+        done = subprocess.run(['node', str(ROOT / 'tools/mail/pi-wakeup.mjs'), str(ROOT / 'dotfiles/base/.pi/agent/extensions/agent-mail.js')], env=env, text=True, capture_output=True, timeout=60)
+        self.assertEqual((done.returncode, done.stderr), (0, ''), done.stdout)
+
+    def test_polling_harnesses_poll_pending_and_agent_mail_check_is_their_shell_form(self):
+        self.assertEqual(WAKEUP['opencode'], 'poll')
+        registered = json.loads((ROOT / 'dotfiles/base/.config/opencode/opencode.json').read_text())['mcp']['servers']['agent-mail']
+        self.assertEqual(registered['command'], ['agent-mail', 'mcp'])
+        row = next(line for line in (ROOT / 'docs/mail.md').read_text().splitlines() if line.startswith('| OpenCode | No hook runs'))
+        for phrase in ('start of each turn', 'before reporting completion', 'pending', 'ack', 'agent-mail-check'):
+            self.assertIn(phrase, row)
+        self.result('send', 'host/recipient', 'poll me')
+        polled = self.result('pending', session='recipient')
+        self.assertEqual([m['text'] for m in polled], ['poll me'])
+        self.assertEqual([m['text'] for m in json.loads(self.run_check().stdout)], ['poll me'])
+        self.assertEqual(self.run_check('--ack').returncode, 3)
+        self.assertEqual(self.result('pending', session='recipient'), [])
 
 
 if __name__ == '__main__':

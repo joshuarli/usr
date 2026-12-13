@@ -312,6 +312,13 @@ command = 'python3 -I -S "$HOME/.local/bin/agent-instructions.py" codex'
 timeout = 5
 additionalContextLimit = 0
 
+[[hooks.UserPromptSubmit]]
+
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit'
+timeout = 10
+
 [[hooks.PreToolUse]]
 matcher = "Bash"
 
@@ -336,6 +343,13 @@ type = "command"
 command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" standards; exec "$HOME/.local/bin/standards" hook'
 timeout = 5
 
+[[hooks.PostToolUse]]
+
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" mail PostToolUse; exec agent-mail hook PostToolUse'
+timeout = 10
+
 [[hooks.Stop]]
 
 [[hooks.Stop.hooks]]
@@ -343,6 +357,13 @@ type = "command"
 command = '"$HOME/.local/bin/codex-campaign-closeout" hook'
 timeout = 30
 statusMessage = "Checking campaign worktrees"
+
+[[hooks.Stop]]
+
+[[hooks.Stop.hooks]]
+type = "command"
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" mail Stop; exec agent-mail hook Stop'
+timeout = 10
 
 [hooks.state]
 
@@ -387,6 +408,24 @@ trusted_hash = "sha256:dfbf6ca696f412402ee1feba7135806b8f341cacc6eb3760e6a19172c
 
 [hooks.state."/home/josh/.codex/config.toml:subagent_start:0:0"]
 trusted_hash = "sha256:6addc2b76b0d03f8ccae0e34a8ed110d828d280eddb43ac59c326ad281a72602"
+
+[hooks.state."/Users/josh/.codex/config.toml:user_prompt_submit:0:0"]
+trusted_hash = "sha256:a817326a67aabea519f02032e65cf335cd467c02c283ace27c1a699e26962e5c"
+
+[hooks.state."/Users/josh/.codex/config.toml:post_tool_use:2:0"]
+trusted_hash = "sha256:1c6bdf464f627963d7d74f5c4d28a1ba584b999b06ce00067b61bb4a6127f588"
+
+[hooks.state."/Users/josh/.codex/config.toml:stop:1:0"]
+trusted_hash = "sha256:1dcf1d7690f918bde0bee543042ec1c796c53ed126265723902d8900bdf2422e"
+
+[hooks.state."/home/josh/.codex/config.toml:user_prompt_submit:0:0"]
+trusted_hash = "sha256:a817326a67aabea519f02032e65cf335cd467c02c283ace27c1a699e26962e5c"
+
+[hooks.state."/home/josh/.codex/config.toml:post_tool_use:2:0"]
+trusted_hash = "sha256:1c6bdf464f627963d7d74f5c4d28a1ba584b999b06ce00067b61bb4a6127f588"
+
+[hooks.state."/home/josh/.codex/config.toml:stop:1:0"]
+trusted_hash = "sha256:1dcf1d7690f918bde0bee543042ec1c796c53ed126265723902d8900bdf2422e"
 
 [desktop]
 followUpQueueMode = "steer"
