@@ -1,4 +1,4 @@
-//! Run the Python reference hook with the exact stdin bytes it would have read.
+//! Run the reference hook with the exact stdin bytes it would have read.
 
 use std::ffi::OsString;
 use std::io::{Seek, SeekFrom, Write};
@@ -22,7 +22,10 @@ fn argv(reference: Reference) -> Vec<OsString> {
     let mut path = home;
     let (program, flags, script, rest): (&str, &[&str], &str, &[&str]) = match &reference {
         Reference::Disk => ("python3", &["-I", "-S"], "/.local/bin/agent-disk-pressure", &["hook"]),
-        Reference::Standards => ("python3", &["-I", "-S"], "/.local/bin/standards", &["hook"]),
+        Reference::Standards => {
+            path.push("/.local/bin/standards");
+            return vec![path, "hook".into()];
+        }
         Reference::Guard => ("python3", &[], "/.config/devin/hooks/pi-bridge-guard.py", &[]),
         Reference::Mail(event) => return vec!["agent-mail".into(), "hook".into(), event.into()],
     };

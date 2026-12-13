@@ -46,6 +46,8 @@ TFP-0/1 are serial foundation slices. TFP-2/3/4 can proceed in parallel only in 
 
 ### State and goal
 
+**Standards cutover, awaiting the same release.** The launcher now runs XSH. The old pinned binary still passes it to Python on fallback. Publish and pin the combined hook before rollout, then update the installed binary with `sh sync tools usr-hook`. See the [trigger contract](../tools/standards/README.md).
+
 **Mail follow-up (2026-12-12), awaiting release.** The pin remains `usr-hook-release-3363df2cb3ed0da45cffb4a9f412aa6c2b3314bb` with third-party notices. The Linux native lookup for hooks without `AGENT_MAIL_SESSION` requires the next release. The [synchronous delivery contract](mail.md#claude-hooks-and-mcp) stands.
 
 - **Mail conformance:** `c3b49288` derives Linux identities from the same C-locale `ps` rows as the reference. After the revert, `python3 -I tools/hook-fastpath/replay.py check --reference` passed 116 runs and `check --all` passed 328 on macOS arm64. The `usr-hook` release-mode suite passed 45 tests. On the archived candidate revision `945c027a`, Threadripper passed 44 Rust tests and 78 `check --slice mail` runs on Alpine x86_64, including both unset-session variants with zero native-path Python starts. Both musl targets built on that revision.

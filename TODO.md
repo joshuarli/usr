@@ -163,15 +163,6 @@ Next: 190
 - **Fix with:** none
 - **Effort:** M
 
-### USR-189 · P2 · Decouple the standards CLI from the usr-hook release before switching to XSH
-
-- **Area:** Coding standards and native hooks
-- **Where:** tools/sync/usr_hook_release.py RELEASE_INPUTS; tools/usr-hook/src/fallback.rs; tools/usr-hook/src/standards.rs locate; tools/hook-fastpath/replay.py; dotfiles/base/.codex/config.toml; dotfiles/base/.claude/settings.json
-- **Problem:** The pinned usr-hook release covers both standards.py and the installed standards launcher. The Rust fallback, harness fallbacks, and reference replay pass the launcher to python3 -I -S. Replacing the launcher with a shell entry point would fail both the release drift check and Python's fallback execution even with standards.py retained.
-- **Recommendation:** After tfp-mail lands, decouple the native and harness fallbacks, release inputs, path resolver, and replay from the installed launcher. Publish usr-hook and bump tools/sync/usr-hook.pin.json as described in docs/sync.md. Switch dotfiles/base/.local/bin/standards to the existing tools/standards/standards.xsh and rerun the registered standards-xsh check and fallback tests. Once no consumer needs Python, delete standards.py, the Python tests and their allowlist entries.
-- **Fix with:** reference-parity
-- **Effort:** M
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain

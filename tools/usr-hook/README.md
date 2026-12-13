@@ -2,7 +2,7 @@
 
 `usr-hook` is the native fast path for usr's per-tool-call agent hooks. It is one release-mode Rust binary with one subcommand per component. Each subcommand reads the hook event on stdin and does one of two things:
 
-- answers natively, with the same stdout, exit status and state files as the Python reference hook (the guard ports its `shlex` lexer exactly, checked by a 30,000-command differential test against the Python `check()`);
+- answers natively, with the same stdout, exit status and state files as the reference hook (the guard ports its `shlex` lexer exactly, checked by a 30,000-command differential test against the Python `check()`);
 - or runs the reference with the identical stdin bytes. It does this whenever it cannot prove that its answer would match: JSON that `serde_json` rejects but Python accepts, undecodable state, a missing `HOME`, and so on.
 
 The installed references are symlinks into the checkout, so a `git pull` can change one before `sync` installs a matching binary. The binary embeds the disk, guard and mail reference sources it was ported from (`src/reference.rs`), and runs the reference whenever the installed file differs or cannot be read. For mail it resolves `agent-mail` on `PATH` and `tools/mail/mail.py` the way the launcher does, and compares both. Standards checks its manifest instead (below).
@@ -10,7 +10,7 @@ The installed references are symlinks into the checkout, so a `git pull` can cha
 | Subcommand | Reference |
 | --- | --- |
 | `usr-hook disk` | `python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook` |
-| `usr-hook standards` | `python3 -I -S "$HOME/.local/bin/standards" hook` |
+| `usr-hook standards` | `"$HOME/.local/bin/standards" hook` |
 | `usr-hook guard` | `python3 "$HOME/.config/devin/hooks/pi-bridge-guard.py"` |
 | `usr-hook mail EVENT` | `agent-mail hook EVENT` (`PostToolUse`, `UserPromptSubmit`, `Stop`) |
 | `usr-hook shellrule` | none: native only, allows when the binary is missing (`exec true`) |
@@ -35,21 +35,21 @@ When the binary is missing, the hook runs the reference. When the binary is inst
 
 ## Standards
 
-`usr-hook standards` follows `standards hook` (`tools/standards/standards.py`): it reads the edited paths, announces each standard once per session and keeps the reference's state files under `$XDG_CACHE_HOME/standards-hook/`, including pruning.
+`usr-hook standards` follows `standards hook` (`tools/standards/standards.xsh`): it reads the edited paths, announces each standard once per session and keeps the reference's state files under `$XDG_CACHE_HOME/standards-hook/`, including pruning.
 
-It does not parse Markdown or TOML. `tools/standards/hook-manifest.json` holds each standard's trigger metadata and the SHA-256 of its file. Regenerate it with `standards manifest` after editing a standard; `standards manifest --check` and `tools/standards/test_standards.py` fail on a stale copy. On every call `usr-hook` checks that the `*.md` files in the standards directory are exactly the manifest's, with the same digests, so a stale or missing manifest never changes the answer: the reference runs instead.
+It does not parse Markdown or TOML. `tools/standards/hook-manifest.json` holds each standard's trigger metadata and the SHA-256 of its file. Regenerate it with `standards manifest` after editing a standard; `standards manifest --check` fails on a stale copy. On every call `usr-hook` checks that the `*.md` files in the standards directory are exactly the manifest's, with the same digests, so a stale or missing manifest never changes the answer: the reference runs instead.
 
 The reference runs, before any state write, when:
 
 - the manifest is missing, malformed, or differs from the directory by name or content;
 - a standard to evaluate has a pattern outside the proven subset (`exact` is false in the manifest), or the Rust regex crate cannot compile it;
 - a content or shebang pattern must run on text outside printable ASCII and `\t \n \v \f \r`;
-- an edited file is over 1 MiB, or `stat`, `open`, `read` or the state file fail with an error that Python versions treat differently;
+- an edited file is over 1 MiB, or `stat`, `open`, `read` or the state file fail with an error the native hook cannot resolve;
 - `HOME` is unset or the installed `standards` link does not lead to a repository checkout;
 - `session_id` is truthy but not a string, `agent_id` is present but not a string, or more than one string value of `tool_input` holds `apply_patch` headers (`serde_json` does not keep object key order);
 - `serde_json` rejects the event.
 
-`tools/standards/test_native.py` is the differential proof: every tracked file, every standards example and fuzzed texts and glob rules go through the native binary and the reference, and must announce the same standards with the same state. A native run that starts Python on printable ASCII text fails the test.
+`tools/standards/test_native.py` is the differential proof: every tracked file, every standards example and fuzzed texts and glob rules go through the native binary and the reference, and must announce the same standards with the same state. A native run that starts the launcher on printable ASCII text fails the test.
 
 ## Mail
 
@@ -97,4 +97,4 @@ To release: dispatch the workflow on a commit with green CI, run `python3 -I too
 
 `THIRD-PARTY-NOTICES.txt` carries the license text of everything the binary links: each crate on a normal, non-proc-macro edge of `Cargo.lock` for any target, the Rust standard library, and musl for the Linux builds. `python3 -I tools/usr-hook/notices.py` regenerates it from the cargo registry sources after a dependency change; `--check`, `test_notices.py` and the release build fail on a stale file or on a crate that does not offer MIT with a `LICENSE-MIT` file. `notices/musl-COPYRIGHT` is musl's `COPYRIGHT` at tag `v1.2.5` (SHA-256 `f9bc4423…55af`). Sync keeps the notices beside the installed binary in its cache directory.
 
-Without a pin the hook command runs the Python references, so rolling back is reverting the pin commit and running `sh sync`.
+Without a pin the hook command runs the reference hooks, so rolling back is reverting the pin commit and running `sh sync`.
