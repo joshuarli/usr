@@ -11,7 +11,6 @@ dotfiles/ctrs-docker-test.py
 dotfiles/darwin/.local/bin/export-cookies.py
 dotfiles/darwin/.local/bin/test_export_cookies.py
 dotfiles/disk-pressure-test.py
-dotfiles/export-cookies-test.py
 dotfiles/harness-lean-test.py
 dotfiles/instructions-test.py
 dotfiles/model-attest-test.py
