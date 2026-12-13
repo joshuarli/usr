@@ -1,13 +1,13 @@
 # Per-network settings and SSID-aware benchmarking
 
-The CLI is `bin/wifi.py` (Python 3 standard library only). The `.sh` files are
-thin wrappers around it, so there is one implementation.
+The CLI is `bin/wifi`, which runs `bin/wifi.xsh` on the pinned XSH runtime. The
+`.sh` files are thin wrappers around it, so there is one implementation.
 
 ```sh
-python3 bin/wifi.py --help
-python3 bin/wifi.py bench home-before
-python3 bin/wifi.py summary home-before
-python3 bin/wifi.py compare home-before home-after
+bin/wifi --help
+bin/wifi bench home-before
+bin/wifi summary home-before
+bin/wifi compare home-before home-after
 ```
 
 Every benchmark records `WIFI_SSID` and `WIFI_PROFILE` in `metrics.env`, so a
@@ -54,13 +54,13 @@ with non-alphanumerics collapsed to `-` (`Tea & Vessel 5G` → `tea-vessel-5g`).
 Commands:
 
 ```sh
-python3 bin/wifi.py profile detect
-python3 bin/wifi.py profile scaffold --ssid "Tea & Vessel 5G"
-python3 bin/wifi.py profile list
-python3 bin/wifi.py profile apply --dry-run
-python3 bin/wifi.py profile apply
-python3 bin/wifi.py profile install --interval 15
-python3 bin/wifi.py profile uninstall
+bin/wifi profile detect
+bin/wifi profile scaffold --ssid "Tea & Vessel 5G"
+bin/wifi profile list
+bin/wifi profile apply --dry-run
+bin/wifi profile apply
+bin/wifi profile install --interval 15
+bin/wifi profile uninstall
 ```
 
 `install` writes `~/Library/LaunchAgents/com.josh.wifi-profile.plist` and loads
