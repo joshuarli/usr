@@ -145,6 +145,15 @@ Next: 197
 - **Fix with:** root-cause
 - **Effort:** S
 
+### USR-120 · P3 · Installed runtime generations accumulate with no retention
+
+- **Area:** Sync · operability
+- **Where:** tools/sync XSH installers for zig, node-build, codex, agent-desktop, player and ghostty; tools/sync/sync_locked.xsh (retain); docs/sync.md
+- **Problem:** Only some versioned installers prune old releases. sync_locked.retain now keeps the selected tree plus one previous for the locked buildlib payloads (python3, git), Pi, ssh, oxish, pnpm and agent-browser, and Node keeps only the selected release; bctl and ffmpeg already pruned. zig, node-build, codex, agent-desktop, player and ghostty still accumulate every installed release, and trees from older syncs are reclaimed only on that tool's next install.
+- **Recommendation:** Apply sync_locked.retain in each remaining versioned installer. Acceptance: after two upgrades each remaining tool's releases directory holds at most two trees, with a test per installer.
+- **Fix with:** single-source-of-truth
+- **Effort:** S
+
 ### USR-134 · P3 · gpu-gate-ready counts an idle desktop's compositor as GPU contention
 
 - **Area:** Dotfiles · gpu-gate-ready
@@ -205,15 +214,6 @@ Next: 197
 - **Where:** tools/standards/standards.py edited_paths; dotfiles/base/.codex/config.toml PostToolUse standards hook
 - **Problem:** The standards PostToolUse hook finds edited files from tool_input.file_path and from apply_patch "*** Add/Update File:" headers in any string field of tool_input. Tests feed a synthetic event with the patch in a command field; no live Codex PostToolUse event for apply_patch has been captured, so the field that carries the patch and the presence of session_id and cwd in Codex events are assumed from Claude Code's schema.
 - **Recommendation:** Capture one real Codex PostToolUse event for apply_patch (for example with a temporary hook that writes stdin to .work/tmp), add it as a fixture in tools/standards/test_standards.py, and adjust edited_paths if the shape differs. Acceptance: the fixture test passes and a fresh Codex session editing a shell script receives the shell standard announcement once.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-150 · P3 · Install the owned ast-grep build on dev hosts
-
-- **Area:** sync · owned tools
-- **Where:** tools/sync/installer.py; laputa-systems/ast-grep releases
-- **Problem:** stuff's `repomod deps snapshot` (make deps) now parses fleet shell with the owned ast-grep and refuses to run without ast-grep 0.51.3 on PATH or REPOMOD_AST_GREP. laputa-systems/ast-grep publishes static Linux musl and macOS builds (release-ece6c9546dd52b2644d217c66bf107c08b83b87f) and buildlib.tools can install it, but sync installs nothing for it, so a fresh host cannot refresh the dependency inventory.
-- **Recommendation:** Install ast-grep from the pinned owned release in sync (through buildlib.tools once OT11 lands, or the installer's existing bare-archive path until then), with its version pinned to stuff's fleet/policy/command-baseline.toml `ast_grep_version`.
 - **Fix with:** none
 - **Effort:** S
 
@@ -414,7 +414,6 @@ Next: 197
 - **Recommendation:** Send progress to stderr under apply --json, then drop the bench workarounds and the stale development.md sentence. Acceptance: stdout of sh sync apply --json into a scratch home parses as one JSON value and bench runs without last_json.
 - **Fix with:** root-cause
 - **Effort:** S
-
 ### USR-196 · P4 · mold installer always reports changed, so tool:mold stays applied on repeat runs
 
 - **Area:** Sync · tools
@@ -423,13 +422,4 @@ Next: 197
 - **Recommendation:** Return changed only when the mold install or its launcher changed. Acceptance: a repeat apply in a scratch home reports tool:mold current.
 - **Fix with:** root-cause
 - **Effort:** S
-### USR-120 · P3 · Installed runtime generations accumulate with no retention
-
-- **Area:** Sync · operability
-- **Where:** tools/sync XSH installers for zig, node-build, codex, agent-desktop, player and ghostty; tools/sync/sync_locked.xsh (retain); docs/sync.md
-- **Problem:** Only some versioned installers prune old releases. sync_locked.retain now keeps the selected tree plus one previous for the locked buildlib payloads (python3, git), Pi, ssh, oxish, pnpm and agent-browser, and Node keeps only the selected release; bctl and ffmpeg already pruned. zig, node-build, codex, agent-desktop, player and ghostty still accumulate every installed release, and trees from older syncs are reclaimed only on that tool's next install.
-- **Recommendation:** Apply sync_locked.retain in each remaining versioned installer. Acceptance: after two upgrades each remaining tool's releases directory holds at most two trees, with a test per installer.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 
