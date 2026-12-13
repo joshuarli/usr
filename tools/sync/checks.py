@@ -211,7 +211,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("devin-provider", (DEVIN_PROVIDER,), ("node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/devin-provider.test.ts"),
           ("harnesses.json", "tools/pi-subagent-bridge/src/devin-provider.ts", "tools/pi-subagent-bridge/src/harnesses.ts",
            "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/pi-subagent-bridge/test/devin-provider.test.ts"), needs=("node",)),
-    Check("pi-profile", (PI_PROFILE,), bl("dotfiles/pi-test.py"), ("dotfiles/base/.pi/", "dotfiles/pi-test.py", "tools/policy/policy.generated.json", "dotfiles/base/.agents/skills/orchestrate/")),
+    Check("pi-profile", (PI_PROFILE,), xt("pi"), ("dotfiles/base/.pi/", "dotfiles/pi-test.xsh", *XSH_TEST, "tools/policy/policy.generated.json", "dotfiles/base/.agents/skills/orchestrate/")),
     Check("pi-provider-switches", (PI_PROFILE,), ("node", "dotfiles/pi-provider-switches-test.mjs"),
           (*HARNESS_SWITCHES, "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "dotfiles/pi-provider-switches-test.mjs"), needs=("node",)),
     Check("pi-provider-switches-sdk", (PI_PROFILE,), ("node", "tools/pi/test_provider_switches.mjs"),

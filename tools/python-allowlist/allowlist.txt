@@ -11,7 +11,6 @@ dotfiles/instructions-test.py
 dotfiles/orchestrate-test.py
 dotfiles/pi-codex-api-interactive-test.py
 dotfiles/pi-codex-api-test.py
-dotfiles/pi-test.py
 dotfiles/sbx-test.py
 dotfiles/session-supervisor-test.py
 dotfiles/setup-kache-test.py

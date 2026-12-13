@@ -33,7 +33,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` |
 | `tools/pi-subagent-bridge` | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` and `(export TMPDIR="$PWD/.work/tmp"; cd tools/pi-subagent-bridge && npm test)`; run `./dev-install.sh` once first |
 | Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`) | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts` |
-| Pi profile and extensions | `sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
+| Pi profile and extensions | `sh dotfiles/xsh-test.sh pi`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
 | Alpine provisioner (`host/alpine`) | `python3 -I host/alpine/tests/test_tuning.py` and `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s host/alpine/tests/test_provision.py`; run `sh host/alpine/tests/vm.sh` for behavior changes |
 | `cpu-guard` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cpu-guard` |
 | `cpu-slot` | on Linux `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cpu-slot-test.py` |
