@@ -442,15 +442,6 @@ Next: 191
 - **Fix with:** tool task status
 - **Effort:** S
 
-### USR-171 · P3 · buildlib 0.10.0 release PR is unmerged and v0.10.0 is untagged
-
-- **Area:** Sync · buildlib integration
-- **Where:** docs/sync.md:167; https://github.com/laputa-systems/buildlib/pull/79
-- **Problem:** usr pins the published buildlib 0.10.0 wheel (SHA-256 9265054b…), but buildlib PR 79, which bumps buildlib to 0.10.0 and pins that wheel in its own bootstrap, was not merged and v0.10.0 was not tagged. buildlib main still reports 0.9.0, and the docs/sync.md link to the v0.10.0 bootstrap docs is dead until the tag exists.
-- **Recommendation:** Once PR 79 CI is green, merge it with a merge commit and push an annotated v0.10.0 tag on the merge commit, as for v0.8.0. Then retire the build/release-0.10.0 worktree in ~/repos/laputa-systems/buildlib/.work/wt.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-173 · P3 · The ownership fingerprint spools every header and file body to scratch before hashing
 
 - **Area:** Sync, hashing
