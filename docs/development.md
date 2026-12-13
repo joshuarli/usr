@@ -55,7 +55,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
 | Claude gateway launchers (`claude-or`, `claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
-| Codex API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-api-test.py` |
+| Codex API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh codex-api` |
 | Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api-interactive` |
 | CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` |
 | Lean harness launchers and shell PATH | `python3 -I dotfiles/harness-lean-test.py` and `shellcheck -s sh FILE` for each changed match |
