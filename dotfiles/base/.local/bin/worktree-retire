@@ -5,8 +5,10 @@ usage: worktree-retire WORKTREE --into REV [--discard-ignored] [--dry-run]
 
 The caller must establish that the lane is finished and quiescent. The checkout
 must be unlocked, clean and free of a bridge lease. Its HEAD must be an ancestor
-of REV, or REV must contain the exact net changes of a lane with no unique merge
-commits. REV resolves against the current directory when it belongs to this
+of REV, REV must contain the exact net changes of a lane with no unique merge
+commits, or every lane commit must have an equal patch on REV (git cherry) with
+no later REV commit touching the lane's paths; such a lane keeps its branch. The
+integration check runs before the ignored-files check. REV resolves against the current directory when it belongs to this
 repository, otherwise against the primary checkout. Ignored files are listed
 and block removal unless --discard-ignored is given. A branch is deleted only
 when its history is in the integration revision, a surviving ref retains that
@@ -172,8 +174,9 @@ def submodule_survives(common: Path, head: str) -> bool:
     return bool(refs.stdout.strip())
 
 
-def collect_submodule_worktrees(path: Path, primary: Path, discard_ignored: bool) -> list[tuple[Path, Path]]:
+def collect_submodule_worktrees(path: Path, primary: Path) -> tuple[list[tuple[Path, Path]], list[str]]:
     collected: list[tuple[Path, Path]] = []
+    ignored_notices: list[str] = []
     for _oid, rel in gitlinks(path):
         sub = path / rel
         if not (sub / ".git").exists():
@@ -212,8 +215,8 @@ def collect_submodule_worktrees(path: Path, primary: Path, discard_ignored: bool
             raise Kept(f"kept {path}: submodule {rel} has uncommitted or untracked files")
         ignored = [line[3:] for line in git(sub, "status", "--porcelain", "--ignored=matching",
                                             "--untracked-files=all").stdout.splitlines() if line.startswith("!! ")]
-        if ignored and not discard_ignored:
-            raise Kept(f"kept {path}: submodule {rel} has ignored files, pass --discard-ignored: " + ", ".join(ignored))
+        if ignored:
+            ignored_notices.append(f"kept {path}: submodule {rel} has ignored files, pass --discard-ignored: " + ", ".join(ignored))
         for _nested_oid, nested_rel in gitlinks(sub):
             if submodule_gitdirs(sub / nested_rel) is not None:
                 raise Kept(f"kept {path}: submodule {rel} contains nested submodule {nested_rel}; refusing")
@@ -222,7 +225,7 @@ def collect_submodule_worktrees(path: Path, primary: Path, discard_ignored: bool
         if not branch and not submodule_survives(common, head):
             raise Kept(f"kept {path}: submodule {rel} detached HEAD {head[:12]} has no surviving branch, tag or remote-tracking ref")
         collected.append((sub_resolved, common))
-    return collected
+    return collected, ignored_notices
 
 
 def is_ancestor(cwd: Path, before: str, after: str) -> bool:
@@ -257,6 +260,25 @@ def tree_changes(cwd: Path, base: str, revision: str) -> dict[str, str]:
     return {path: change for change, path in zip(fields, fields, strict=True)}
 
 
+def overwritten_after_pick(path: Path, base: str, head: str, into: str) -> bool:
+    lane_paths = set(git(path, "diff", "--name-only", "--no-renames", "-z", base, head, "--").stdout.split("\0")[:-1])
+    picked: list[str] = []
+    later: list[str] = []
+    for line in git(path, "log", "--right-only", "--cherry-mark", "--no-merges", "--format=%m %H",
+                    f"{head}...{into}").stdout.splitlines():
+        mark, _, commit = line.partition(" ")
+        if mark == "=":
+            picked.append(commit)
+        elif mark == ">":
+            later.append(commit)
+    for commit in later:
+        touched = set(git(path, "diff-tree", "-r", "--root", "--no-commit-id", "--name-only", "--no-renames",
+                          "-z", commit).stdout.split("\0")[:-1])
+        if touched & lane_paths and any(is_ancestor(path, pick, commit) for pick in picked):
+            return True
+    return False
+
+
 def integrated(path: Path, head: str, into: str) -> str | None:
     if is_ancestor(path, head, into):
         return "ancestor"
@@ -274,6 +296,9 @@ def integrated(path: Path, head: str, into: str) -> str | None:
     dest_changes = tree_changes(path, base, into)
     if lane_changes and all(dest_changes.get(name) == change for name, change in lane_changes.items()):
         return "patch-equivalent"
+    cherry = git(path, "cherry", into, head).stdout.splitlines()
+    if cherry and all(line.startswith("- ") for line in cherry) and not overwritten_after_pick(path, base, head, into):
+        return "equal-patch"
     return None
 
 
@@ -303,13 +328,11 @@ def retire(request: Path, into: str | None, discard_ignored: bool = False, dry_r
     primary, entry = registered_lane(path, caller)
     if "locked" in entry:
         raise Kept(f"kept {path}: worktree is locked")
-    submodules = collect_submodule_worktrees(path, primary, discard_ignored)
+    submodules, submodule_ignored = collect_submodule_worktrees(path, primary)
     if git(path, "status", "--porcelain", "--untracked-files=all").stdout.strip():
         raise Kept(f"kept {path}: uncommitted or untracked files")
     ignored = [line[3:] for line in git(path, "status", "--porcelain", "--ignored=matching",
                                         "--untracked-files=all").stdout.splitlines() if line.startswith("!! ")]
-    if ignored and not discard_ignored:
-        raise Kept(f"kept {path}: review ignored files, then pass --discard-ignored: " + ", ".join(ignored))
     head = entry["HEAD"]
     branch = entry.get("branch", "")
     # Two detached checkouts must not each rely on the other while both retire.
@@ -341,6 +364,10 @@ def retire(request: Path, into: str | None, discard_ignored: bool = False, dry_r
         if not survives_removal(primary, path, into_rev, branch):
             raise Kept(f"kept {path}: integration revision {into} has no surviving ref or checkout")
         detail = f" ({verdict} of {into})"
+    if submodule_ignored and not discard_ignored:
+        raise Kept(submodule_ignored[0])
+    if ignored and not discard_ignored:
+        raise Kept(f"kept {path}: review ignored files, then pass --discard-ignored: " + ", ".join(ignored))
     check_bridge_lease(primary, path)
     if dry_run:
         lines = [f"would remove {sub} (submodule worktree)" for sub, _common in submodules]

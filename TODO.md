@@ -280,15 +280,6 @@ Next: 191
 - **Fix with:** single-source-of-truth
 - **Effort:** S
 
-### USR-132 · P3 · worktree-retire keeps lanes whose commits master carries as equal patches
-
-- **Area:** Worktree lifecycle
-- **Where:** worktree-retire integration check (ancestor-only)
-- **Problem:** On 2026-11-21 in xsh, four completed lanes (lane/debloat-xsh, integrate, lane/lean-effects, integrate-xsh-147) were kept as "not integrated" although `git cherry master BRANCH` reports every commit as an equal patch already on master (each was rebased or cherry-picked before landing). The ancestor-only check cannot prove these, so their worktrees (about 1.7 GiB with ignored build caches) stay until someone hand-reviews them, and the cleanup rule forbids forcing them out. A `--dry-run` also stops at the ignored-files notice before the integration check, so it reports "review ignored files" for lanes it will then refuse.
-- **Recommendation:** Accept a lane when every commit beyond the merge base has an equal patch id on the target (`git cherry` reports only `-`), keep the branch in that case (it is not an ancestor) and say so in the output. Run the integration check before the ignored-files notice so a dry run reports the decisive refusal. Acceptance: a fixture lane whose two commits were cherry-picked onto the target is retired with its branch kept; a lane with one unmatched commit is still refused; a dry run on an unintegrated lane with ignored files prints the integration refusal.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-134 · P3 · gpu-gate-ready counts an idle desktop's compositor as GPU contention
 
 - **Area:** Dotfiles · gpu-gate-ready
