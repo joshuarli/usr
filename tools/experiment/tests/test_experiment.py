@@ -67,7 +67,8 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(value["metric"]["source"], "reported")
         self.assertEqual(value["cases"]["expected"], ["todo-list"])
         self.assertEqual(value["contract"]["paths"],
-                         ["TODO.md", "experiments/usr-todo-list.json", "tools/bench/bench.py"])
+                         ["TODO.md", "experiments/usr-todo-list.json", "tools/bench/bench.sh", "tools/bench/bench.xsh",
+                          "tools/bench/oracle.xsh", "tools/bench/workload.xsh"])
 
     def git(self, cwd, *args):
         return subprocess.run(["git", "-C", str(cwd), "-c", "user.name=Test", "-c", "user.email=test@example.com",
