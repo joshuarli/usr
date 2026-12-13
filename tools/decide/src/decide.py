@@ -465,7 +465,7 @@ def run_decision(request, model="clef-flash", env=None, transport=http_post, clo
         return {"status": "unavailable", "reason": "invalid_provider_response"}
 
 
-def run_cf_decision(request, model="clef-flash", runner=None, executable=None, clock=time.monotonic):
+def run_cf_decision(request, model="clef-flash", runner=None, executable=None, clock=time.monotonic) -> dict[str, Any]:
     """Invoke authenticated cf, keeping request data off argv and the filesystem."""
     try:
         validate_request(request)
@@ -514,7 +514,7 @@ def run_cf_decision(request, model="clef-flash", runner=None, executable=None, c
 def run_decision_auto(
     request, model="clef-flash", env=None, transport=http_post, clock=time.monotonic,
     cf_runner=None, cf_executable=None,
-):
+) -> dict[str, Any]:
     """Explicit REST credentials take precedence over the authenticated cf CLI."""
     if env is None:
         env = os.environ
@@ -1281,8 +1281,8 @@ def build_parser():
     readme = Path(__file__).resolve().parents[1] / "README.md"
     setup = root / "docs" / "agent-setup.md"
     class Root(argparse.ArgumentParser):
-        def format_help(self):
-            text = super().format_help()
+        def format_help(self, formatter=None):
+            text = super().format_help(formatter)
             marker = "Examples:\n"
             sections = []
             for command in subcommands.choices.values():

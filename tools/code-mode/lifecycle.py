@@ -55,7 +55,7 @@ TURN4 = "LIFECYCLE-4. With a REPL script, read a.txt. Reply starting with LIFECY
 def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+        return int(probe.getsockname()[1])
 
 
 def mail(env: Mapping[str, str], identity: str, *args: str) -> Any:
@@ -190,7 +190,7 @@ def idle(transcript: Sequence[Mapping[str, Any]]) -> bool:
         if record.get("type") == "user" and isinstance((record.get("message") or {}).get("content"), str):
             return False
         if record.get("type") == "assistant" and not record.get("isVirtual"):
-            return (record.get("message") or {}).get("stop_reason") == "end_turn"
+            return bool((record.get("message") or {}).get("stop_reason") == "end_turn")
     return False
 
 

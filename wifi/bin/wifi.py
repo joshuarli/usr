@@ -177,8 +177,8 @@ def cmd_bench(args):
     bench.metric("AP_COUNT_24GHZ", sum(channels["2GHz"].values()))
     bench.metric("AP_COUNT_6GHZ", sum(channels["6GHz"].values()))
     nonoverlap = {c: n for c, n in channels["2GHz"].items() if c in (1, 6, 11)}
-    bench.metric("CLEANEST_24GHZ", min(nonoverlap, key=nonoverlap.get) if nonoverlap else "NA")
-    bench.metric("CLEANEST_5GHZ_BLOCK", min(blocks, key=blocks.get) if blocks else "NA")
+    bench.metric("CLEANEST_24GHZ", min(nonoverlap, key=nonoverlap.__getitem__) if nonoverlap else "NA")
+    bench.metric("CLEANEST_5GHZ_BLOCK", min(blocks, key=blocks.__getitem__) if blocks else "NA")
 
     bench.section("STEP 2: hop-by-hop latency (idle)")
     ping_suffix = {"avg": "AVG_MS", "max": "MAX_MS", "stddev": "STDDEV_MS", "loss": "LOSS_PCT"}

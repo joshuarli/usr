@@ -118,15 +118,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** S
 
-### USR-139 · P3 · Triage first-party Python type diagnostics
-
-- **Area:** Types
-- **Where:** ty.toml; tools/; src/; host/
-- **Problem:** The recorded first-party ty diagnostics were not triaged; current error-level checks leave their causes and impact unclassified.
-- **Recommendation:** Run the configured checker on first-party code, distinguish real type contract defects from false positives, and file or fix actionable findings.
-- **Fix with:** typing-audit
-- **Effort:** L
-
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
 - **Area:** Tests · privilege transitions

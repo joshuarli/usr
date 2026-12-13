@@ -1280,6 +1280,7 @@ class OwnedHelpTests(unittest.TestCase):
                         break
                     chunks.append(chunk)
                 self.assertEqual(child.wait(timeout=10), 0, argv)
+                assert child.stderr is not None
                 self.assertEqual(child.stderr.read(), b"", argv)
                 child.stderr.close()
             finally:
@@ -1321,6 +1322,12 @@ class OwnedHelpTests(unittest.TestCase):
                 if "<" in words:
                     words = words[:words.index("<")]
                 DECIDE.build_parser().parse_args(words)
+
+    def test_help_accepts_the_formatter_argparse_passes(self):
+        parser = DECIDE.build_parser()
+        text = parser.format_help(parser.formatter_class("decide"))
+        self.assertIn("\nCommands:\n", text)
+        self.assertIn("\nExamples:\n", text)
 
 
 if __name__ == "__main__":

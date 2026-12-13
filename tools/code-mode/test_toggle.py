@@ -27,7 +27,7 @@ ON_LINE = f',\n    "{toggle.VARIABLE}": "1"'
 
 def shipped_off() -> str:
     """The tracked Claude settings with Code Mode off, whatever the shipped default is."""
-    return (ROOT / SETTINGS).read_text().replace(ON_LINE, "", 1)
+    return ROOT.joinpath(SETTINGS).read_text().replace(ON_LINE, "", 1)
 
 
 class Checkout:

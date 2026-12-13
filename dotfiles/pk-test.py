@@ -90,10 +90,12 @@ done
 """
         )
         ss.chmod(0o755)
+        real_ps = shutil.which("ps")
+        assert real_ps is not None
         self.env = dict(os.environ)
         self.env.update(
             PATH=f"{bindir}{os.pathsep}{os.environ['PATH']}",
-            PK_TEST_REAL_PS=shutil.which("ps"),
+            PK_TEST_REAL_PS=real_ps,
             PK_TEST_CALLS=str(self.path / "calls"),
             PK_TEST_CANDIDATES=str(self.path / "candidates"),
             PK_TEST_SELECTION="CANCEL",
@@ -122,6 +124,7 @@ done
             text=True,
         )
         self.procs.append(proc)
+        assert proc.stdout is not None
         self.addCleanup(proc.stdout.close)
         self.assertEqual(proc.stdout.readline().strip(), "ready")
         return proc

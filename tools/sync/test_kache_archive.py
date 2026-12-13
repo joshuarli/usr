@@ -7,6 +7,7 @@ import unittest
 
 source = Path(__file__).resolve().parents[2] / "dotfiles/setup-kache-test.py"
 spec = importlib.util.spec_from_file_location("setup_kache_test", source)
+assert spec is not None and spec.loader is not None
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
