@@ -207,7 +207,7 @@ export proc copy_skills(repo: Path, destination: Path, version: Str) -> Result[U
     let extracted = fp"{area}/extracted"
     extracted.mkdir()?
     let _ = shell(["tar", "-xf", bundle.display(), "-C", extracted.display()], area)?
-    let odd = shell(["find", extracted.display(), "-mindepth", "1", "!", "-type", "f", "!", "-type", "d"], area)?
+    let odd = shell(["find", extracted.display(), "!", "-path", extracted.display(), "!", "-type", "f", "!", "-type", "d"], area)?
     if !odd.trim().is_empty() {
       refuse(f"unsupported baseline skill entry: {odd.trim().lines()[0]}")?
     }
@@ -241,6 +241,16 @@ export proc prepare(repo: Path, fixture: Str, version: Str) -> Result[Path, Erro
   }
   let work = fp"{repo}/.work/tmp"
   let workspace = Path(shell(["mktemp", "-d", f"{work}/do-eval-{fixture}-XXXXXXXX"], repo)?.trim())
+  match build_workspace(repo, workspace, fixture, version) {
+    Ok(_) => Ok(workspace)
+    Err(failure) => {
+      let _ = shell(["rm", "-rf", workspace.display()], repo)
+      Err(failure)
+    }
+  }
+}
+
+proc build_workspace(repo: Path, workspace: Path, fixture: Str, version: Str) -> Result[Unit, Error] {
   let _ = shell(["git", "init", "-q", workspace.display()], repo)?
   for pair in [["user.name", "Fixture Evaluator"], ["user.email", "fixture@example.invalid"], ["core.filemode", "true"],
                ["core.symlinks", "true"], ["core.excludesFile", "/dev/null"]] {
@@ -257,7 +267,7 @@ export proc prepare(repo: Path, fixture: Str, version: Str) -> Result[Path, Erro
   seed_files(workspace, fixture, authority)?
   let _ = git(workspace, ["add", "--all"])?
   let _ = git(workspace, ["commit", "-m", "test(fixtures): seed evaluation repository"])?
-  Ok(workspace)
+  Ok()
 }
 
 ## Fails unless the fixture is exactly as seeded: same HEAD, Git settings and exclude file, a clean tree and no remotes.

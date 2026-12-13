@@ -454,7 +454,7 @@ proc usr_journey_cleans_fixtures_and_keeps_noncolliding_evidence(work: Path) -> 
   fake_bin.mkdir()?
   let real_git = process.which("git")?.display()
   xsh_test.write_exec(fp"{fake_bin}/git", "#!/bin/sh\ncase \"$*\" in\n  *check-ignore*|*rev-parse*) exec " + real_git + " \"$@\" ;;\nesac\nexit 97\n")?
-  let failed = cmd([verify_helper.display()], overlay: xsh_test.single("PATH", f"{fake_bin}:/usr/bin:/bin"))?
+  let failed = cmd([verify_helper.display()], overlay: xsh_test.single("PATH", f"{fake_bin}:{env.get_or("PATH", "")?}"))?
   xsh_test.same_int(failed.out + failed.err, failed.code, 1)?
   let failure_evidence = evidence_of(failed.out)?
   xsh_test.has("evidence", text_of(failure_evidence)?, "FAIL: cannot initialize isolated fixture")?
