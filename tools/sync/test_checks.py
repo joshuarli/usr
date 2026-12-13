@@ -179,8 +179,8 @@ class PlannerTests(unittest.TestCase):
 
     def test_python_sources_and_tests_select_their_behavior_suites(self):
         pins = {
-            "tools/usage/src/usage": "usage",
-            "tools/usage/tests/test_usage.py": "usage",
+            "tools/usage/src/usage.xsh": "usage",
+            "dotfiles/usage-test.xsh": "usage",
             "dotfiles/base/.local/bin/usage": "usage",
             "tools/close-stale-prs/src/close_stale_prs.xsh": "close-stale-prs",
             "dotfiles/close-stale-prs-test.xsh": "close-stale-prs",

@@ -92,7 +92,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_toggle.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_admission.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_probe.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_journey.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_lifecycle.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_matrix.py`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/code-mode/test_tools.py`; run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
 | `agent-run` lane launcher (`tools/agent-run`) | `TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh` |
-| `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/usage/tests/test_usage.py` |
+| `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh usage` |
 | `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh close-stale-prs` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/bench/test_bench.py`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |

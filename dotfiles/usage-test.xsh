@@ -1,0 +1,620 @@
+use xsh_test
+
+let source = p".".resolve()?
+const LAUNCHER = "dotfiles/base/.local/bin/usage"
+const IMPLEMENTATION = "tools/usage/src/usage.xsh"
+const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
+const NAMES = ["claude", "cmd", "codex", "muse", "dsh", "agy", "opencode"]
+const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "COMMAND_CODE_API_KEY", "COMMANDCODE_API_URL", "COMMANDCODE_API_ENV", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
+const FUTURE_MS = "7258118400000"
+const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
+const IDLE = "#!/bin/sh\nexit 0\n"
+const CURL = r"""#!/bin/sh
+url=""
+for last in "$@"; do url=$last; done
+{ printf 'URL %s\n' "$url"; cat; printf 'END\n'; } >> "$UD_LOG"
+case "$url" in
+  */alpha/whoami*) f=cmd-whoami ;;
+  */alpha/billing/credits*) f=cmd-credits ;;
+  */alpha/billing/subscriptions*) f=cmd-subscription ;;
+  */alpha/usage/summary*) f=cmd-summary ;;
+  *) f=$(printf '%s' "$url" | sed 's|^https://||; s|/.*$||') ;;
+esac
+status=200
+[ ! -f "$UD_FIX/$f.status" ] || status=$(cat "$UD_FIX/$f.status")
+if [ -f "$UD_FIX/$f.json" ]; then cat "$UD_FIX/$f.json"; else printf '{}'; fi
+printf '\n%s' "$status"
+"""
+const RPC_HEAD = r"""while IFS= read -r line; do
+  case "$line" in
+    *'"id":1'*) printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{}}' ;;
+    *'"id":2'*) sleep """
+const RPC_TAIL = r"""; printf '%s\n%s\n' '{"jsonrpc":"2.0","method":"progress","params":{}}' "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":$(cat "$UD_FIX/rpc.json")}" ;;
+  esac
+done
+"""
+const MUSE_HEAD = r"""#!/bin/sh
+case "$1" in
+  usage)
+    n=0
+    [ ! -f "$UD_FIX/usage.count" ] || n=$(cat "$UD_FIX/usage.count")
+    n=$((n + 1))
+    echo "$n" > "$UD_FIX/usage.count"
+    if [ -f "$UD_FIX/muse.fail" ]; then echo 'command failed' >&2; exit 3; fi
+    if [ -f "$UD_FIX/muse.$n.json" ]; then cat "$UD_FIX/muse.$n.json"; else cat "$UD_FIX/muse.last.json"; fi ;;
+  serve)
+    echo called >> "$UD_FIX/serve.log"
+"""
+const MUSE_TAIL = "\n    ;;\nesac\n"
+const CODEX_INFO = "{\"rateLimitsByLimitId\":{\"codex\":{\"planType\":\"pro\",\"primary\":{\"usedPercent\":12,\"windowDurationMins\":300,\"resetsAt\":7258118400},\"secondary\":{\"usedPercent\":72.25,\"windowDurationMins\":10080,\"resetsAt\":7258118400}}}}"
+const GAP = "{\"allowance\":null,\"reason\":\"server_sent_no_usage\",\"hint\":null}"
+
+pure allowance(percent: Int) -> Str {
+  "{\"allowance\":{\"tier\":\"Muse Code Everyday Usage\",\"window\":{\"usedPercent\":0,\"resetsAtMs\":" + FUTURE_MS + "},\"weekly\":{\"usedPercent\":" + f"{percent}" + ",\"resetsAtMs\":" + FUTURE_MS + "}},\"reason\":null,\"hint\":null}"
+}
+
+type Rig = {root: Path, home: Path, stubs: Path, fix: Path, log: Path}
+
+proc xsh_cache() -> Str {
+  let given = env.get("SYNC_XSH_CACHE") ?? ""
+  if given != "" { return given }
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  if xdg != "" { return f"{xdg}/usr-xsh" }
+  f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
+}
+
+proc sh_in(dir: Path, script: Str) -> Result[xsh_test.Run, Error] {
+  let result = xsh_test.exec(["sh", "-c", "set -eu; " + script], dir, limit: 60s)?
+  xsh_test.same_int(f"{script}: {result.err}", result.code, 0)?
+  Ok(result)
+}
+
+proc stub(rig: Rig, name: Str, body: Str) -> Result[Unit, Error] {
+  xsh_test.write_exec(fp"{rig.stubs}/{name}", body)
+}
+
+proc fixture(rig: Rig, name: Str, text: Str) -> Result[Unit, Error] {
+  fp"{rig.fix}/{name}".write(text)
+}
+
+proc make_rig(scratch: Path) -> Result[Rig, Error] {
+  let rig = Rig(root: scratch, home: fp"{scratch}/home", stubs: fp"{scratch}/stubs", fix: fp"{scratch}/fix", log: fp"{scratch}/log")
+  rig.home.mkdir(parents: true)?
+  rig.stubs.mkdir(parents: true)?
+  rig.fix.mkdir(parents: true)?
+  rig.log.write("")?
+  let sums = process.which("sha256sum")?
+  let _ = sh_in(scratch, f"ln -s '{sums.display()}' '{rig.stubs}/sha256sum'")?
+  stub(rig, "curl", CURL)?
+  fixture(rig, "rpc.json", "{}")?
+  Ok(rig)
+}
+
+proc base_overlay(rig: Rig) -> Map[Str] {
+  var overlay = xsh_test.single("PATH", f"{rig.stubs}:/usr/bin:/bin")
+  overlay["HOME"] = rig.home.display()
+  overlay["SYNC_XSH_CACHE"] = xsh_cache()
+  overlay["UD_FIX"] = rig.fix.display()
+  overlay["UD_LOG"] = rig.log.display()
+  overlay
+}
+
+proc run_with(rig: Rig, argv: List[Str], overlay: Map[Str]) -> Result[xsh_test.Run, Error] {
+  xsh_test.exec(["sh", f"{source}/{LAUNCHER}"] + argv, rig.root, overlay: overlay, drop: unset_names(overlay), limit: 120s)
+}
+
+proc run_usage(rig: Rig, argv: List[Str]) -> Result[xsh_test.Run, Error] {
+  run_with(rig, argv, base_overlay(rig))
+}
+
+pure unset_names(overlay: Map[Str]) -> List[Str] {
+  [name for name in DROPPED if name not in overlay]
+}
+
+pure overlay_bytes(overlay: Map[Str]) -> Map[Bytes] {
+  {key: bytes.from_text(value) for {key, value} in overlay}
+}
+
+type Terminal = {text: Str, err: Str, code: Int}
+
+proc run_on_terminal(rig: Rig, argv: List[Str], overlay: Map[Str]) -> Result[Terminal, Error] {
+  let pty = unix.open_pty()?
+  let errors = fp"{rig.root}/terminal-stderr"
+  let words = ["env"] + [word for name in unset_names(overlay) for word in ["-u", name]] + ["sh", f"{source}/{LAUNCHER}"] + argv
+  let child = spawn process.command_argv("/usr/bin/env", words, cwd: rig.root, env: overlay_bytes(overlay), stdin: p"/dev/null", stdout: fp"{pty.name}", stderr: errors)?
+  unix.close_fd(pty.replica)?
+  let output = xsh_test.pty_read(pty.master, "", 600)?
+  let status = xsh_test.reaped([child], 30s)?
+  let _ = unix.close_fd(pty.master)
+  xsh_test.expect(output.closed, "the terminal never closed")?
+  Ok(Terminal(text: output.text.replace("\r\n", with: "\n"), err: errors.read_text()?, code: status.exit_code()?))
+}
+
+pure escape_character() -> Str {
+  match bytes.from_ints([27]) {
+    Ok(raw) => match raw.utf8() {
+      Ok(text) => text
+      Err(_) => ""
+    }
+    Err(_) => ""
+  }
+}
+
+proc operating_system() -> Str {
+  let name = run.text uname -s
+  name.trim()
+}
+
+proc claude_login(rig: Rig, credentials: Str) -> Result[Unit, Error] {
+  stub(rig, "claude", IDLE)?
+  if operating_system() == "Darwin" {
+    stub(rig, "security", f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$UD_FIX/security.log\"\nprintf '%s\\n' '{credentials}'\n")?
+  } else {
+    let directory = fp"{rig.home}/.claude"
+    directory.mkdir(parents: true)?
+    fp"{directory}/.credentials.json".write(credentials)?
+  }
+  Ok()
+}
+
+proc muse_stub(rig: Rig, serve: Str) -> Result[Unit, Error] {
+  stub(rig, "muse", MUSE_HEAD + serve + MUSE_TAIL)
+}
+
+proc rpc_loop(delay: Str) -> Str { RPC_HEAD + delay + RPC_TAIL }
+
+proc codex_stub(rig: Rig, body: Str) -> Result[Unit, Error] {
+  stub(rig, "codex", "#!/bin/sh\n" + body)
+}
+
+proc count_of(rig: Rig, name: Str) -> Result[Str, Error] {
+  if !fp"{rig.fix}/{name}".exists()? { return Ok("0") }
+  Ok(fp"{rig.fix}/{name}".read_text()?.trim())
+}
+
+proc seconds_since(started: Int) -> Result[Int, Error] {
+  Ok((time.monotonic()? - started) / 1000000000)
+}
+
+proc child_is_gone(rig: Rig, label: Str) -> Result[Unit, Error] {
+  let pid = fp"{rig.fix}/child.pid".read_text()?.trim()
+  for _ in range(60) {
+    let probe = xsh_test.exec(["kill", "-0", pid], rig.root)?
+    return Ok() when probe.code != 0
+    time.sleep(50ms)?
+  }
+  let _ = xsh_test.exec(["kill", "-9", pid], rig.root)
+  Err(xsh_test.TestError.Failed(f"{label}: child {pid} was left running"))
+}
+
+proc help_footer_and_examples(rig: Rig) -> Result[Unit, Error] {
+  let result = run_usage(rig, ["--help"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("examples", result.out, "\nExamples:\n")?
+  xsh_test.has("example line", result.out, "\n  usage ")?
+  let parts = result.out.split("\nExamples:\n")
+  for line in parts[1].split("\n") {
+    if !line.starts_with("  usage ") { continue }
+    for word in line.split(" ") {
+      if word.starts_with("--") { xsh_test.has("documented option", parts[0], word.split("=")[0])? }
+    }
+  }
+  xsh_test.expect(result.out.trim().ends_with(FOOTER), f"help does not end with the footer: {json.encode(result.out)?}")
+}
+
+proc version_flag_and_subcommand_share_one_response(rig: Rig) -> Result[Unit, Error] {
+  let text = fp"{source}/{IMPLEMENTATION}".read_text()?
+  let version = text.split("const VERSION = \"")[1].split("\"")[0]
+  let line = f"usage {version} (source tree)\n"
+  xsh_test.expect(FOOTER.starts_with("Maintained by Joshua Li: https://github.com/joshuarli/usr\n"), "footer")?
+  for argv in [["--version"], ["version"]] {
+    let label = argv.join(separator: " ")
+    let plain = run_usage(rig, argv)?
+    xsh_test.same_int(f"{label} exit", plain.code, 0)?
+    xsh_test.same(f"{label} output", plain.out, line)?
+    xsh_test.same(f"{label} stderr", plain.err, "")?
+    let terminal = run_on_terminal(rig, argv, base_overlay(rig))?
+    xsh_test.same_int(f"{label} terminal exit", terminal.code, 0)?
+    xsh_test.same(f"{label} terminal stderr", terminal.err, "")?
+    xsh_test.same(f"{label} terminal output", terminal.text, line + "\n" + FOOTER + "\n")?
+    xsh_test.same_int(f"{label} footer count", terminal.text.split("Maintained by Joshua Li").len() - 1, 1)?
+  }
+  Ok()
+}
+
+proc version_is_a_documented_command(rig: Rig) -> Result[Unit, Error] {
+  let result = run_usage(rig, ["--help"])?
+  xsh_test.has("subcommand", result.out, "usage version")?
+  xsh_test.has("flag", result.out, "--version")
+}
+
+proc provider_help_points_to_the_reference(rig: Rig) -> Result[Unit, Error] {
+  for name in NAMES {
+    let result = run_usage(rig, [name, "-h"])?
+    xsh_test.same_int(f"{name} exit ({result.err})", result.code, 0)?
+    xsh_test.has(name, result.out, "usage -h")?
+  }
+  Ok()
+}
+
+proc documented_examples_parse(rig: Rig) -> Result[Unit, Error] {
+  let help = run_usage(rig, ["--help"])?
+  let examples = help.out.split("\nExamples:\n")[1]
+  var seen = 0
+  for line in examples.split("\n") {
+    if !line.starts_with("  usage ") { continue }
+    seen += 1
+    let pieces = line.trim().split(" ")
+    let words = pieces[1..]
+    let result = run_usage(rig, words)?
+    xsh_test.expect(result.code == 0 or result.code == 1, f"{line}: exit {result.code}, {result.err}")?
+    xsh_test.lacks(line, result.err, "Options:")?
+  }
+  xsh_test.expect(seen >= 8, f"examples seen: {seen}")
+}
+
+proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, Error] {
+  for argv in [["nonsense"], ["claude", "cmd"], ["--bogus"]] {
+    let label = argv.join(separator: " ")
+    let result = run_usage(rig, argv)?
+    xsh_test.same_int(f"{label} exit", result.code, 2)?
+    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|cmd|codex|muse|dsh|agy|opencode]")?
+    xsh_test.same(f"{label} stdout", result.out, "")?
+  }
+  let named = run_usage(rig, ["claude"])?
+  xsh_test.same_int("named exit", named.code, 1)?
+  xsh_test.same("named", named.err, "usage: claude is not installed\n")?
+  let none = run_usage(rig, [])?
+  xsh_test.same_int("none exit", none.code, 1)?
+  xsh_test.same("none", none.err, "usage: no supported subscription-usage CLI is installed\n")
+}
+
+proc a_transient_server_gap_retries_and_recovers(rig: Rig) -> Result[Unit, Error] {
+  muse_stub(rig, "exit 1")?
+  fixture(rig, "muse.1.json", GAP)?
+  fixture(rig, "muse.last.json", allowance(26))?
+  let started = time.monotonic()?
+  let result = run_usage(rig, ["muse"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("usage calls", count_of(rig, "usage.count")?, "2")?
+  xsh_test.expect(seconds_since(started)? >= 2, "the retry did not wait")?
+  xsh_test.has("title", result.out, "Muse Code")?
+  xsh_test.has("plan", result.out, "plan: Muse Code Everyday Usage")?
+  xsh_test.has("weekly", result.out, "26.0% used")?
+  xsh_test.same("no fallback", count_of(rig, "serve.log")?, "0")
+}
+
+proc a_persistent_server_gap_reports_a_transient_error(rig: Rig) -> Result[Unit, Error] {
+  muse_stub(rig, rpc_loop("0"))?
+  fixture(rig, "muse.last.json", GAP)?
+  let result = run_usage(rig, ["muse"])?
+  xsh_test.same_int("exit", result.code, 1)?
+  xsh_test.has("message", result.err, "transient")?
+  xsh_test.lacks("raw reason", result.err, "server_sent_no_usage")?
+  xsh_test.same("usage calls", count_of(rig, "usage.count")?, "2")?
+  xsh_test.same("stdout", result.out, "")
+}
+
+proc a_primary_failure_still_uses_the_last_observed_usage(rig: Rig) -> Result[Unit, Error] {
+  muse_stub(rig, rpc_loop("0"))?
+  fixture(rig, "muse.fail", "")?
+  fixture(rig, "rpc.json", "{\"usage\":{\"tier\":\"cached\"}}")?
+  let result = run_usage(rig, ["muse"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("plan", result.out, "plan: cached")?
+  xsh_test.has("marker", result.out, "(last observed)")?
+  xsh_test.same("usage calls", count_of(rig, "usage.count")?, "1")
+}
+
+proc the_fast_path_makes_no_extra_calls(rig: Rig) -> Result[Unit, Error] {
+  muse_stub(rig, "exit 1")?
+  fixture(rig, "muse.last.json", allowance(26))?
+  let result = run_usage(rig, ["muse"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("usage calls", count_of(rig, "usage.count")?, "1")?
+  xsh_test.same("serve calls", count_of(rig, "serve.log")?, "0")?
+  xsh_test.has("tier", result.out, "plan: Muse Code Everyday Usage")
+}
+
+proc command_code_renders_plan_credits_and_windows(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "cmd", IDLE)?
+  fixture(rig, "cmd-credits.json", "{\"credits\":{\"monthlyCredits\":9.5,\"purchasedCredits\":0,\"freeCredits\":0},\"windowLimits\":{\"fiveHour\":{\"used\":0.2,\"cap\":3,\"resetAt\":" + FUTURE_MS + "},\"weekly\":{\"used\":0.2,\"cap\":6,\"resetAt\":" + FUTURE_MS + "}}}")?
+  fixture(rig, "cmd-subscription.json", "{\"data\":{\"status\":\"active\",\"planId\":\"individual-go-v1\",\"currentPeriodEnd\":\"" + FUTURE_ISO + "\"}}")?
+  fixture(rig, "cmd-summary.json", "{\"totalCost\":0.5}")?
+  fixture(rig, "cmd-whoami.json", "{\"org\":{\"id\":\"org-1\"}}")?
+  fp"{rig.home}/.commandcode".mkdir(parents: true)?
+  fp"{rig.home}/.commandcode/auth.json".write("{\"apiKey\":\"file-key\"}")?
+  let result = run_usage(rig, ["cmd"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("title", result.out, "Command Code")?
+  xsh_test.has("plan", result.out, "plan: Go")?
+  xsh_test.has("credits", result.out, "$9.50 of $10.00 credits left")?
+  xsh_test.has("spent", result.out, "spent this period: $0.50")?
+  xsh_test.has("renewal", result.out, "renews in")?
+  xsh_test.has("five hour", result.out, "5h:")?
+  xsh_test.has("weekly", result.out, "7d:")?
+  let sent = rig.log.read_text()?
+  xsh_test.has("org scope", sent, "URL https://api.commandcode.ai/alpha/billing/credits?orgId=org-1\n")?
+  xsh_test.has("stored key", sent, "header = \"Authorization: Bearer file-key\"\n")
+}
+
+proc command_code_without_a_quota_reports_clearly(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "cmd", IDLE)?
+  fp"{rig.home}/.commandcode".mkdir(parents: true)?
+  fp"{rig.home}/.commandcode/auth.json".write("{\"apiKey\":\"file-key\"}")?
+  let result = run_usage(rig, ["cmd"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("message", result.out, "no subscription quota returned")
+}
+
+proc command_code_prefers_the_environment_key_and_url(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "cmd", IDLE)?
+  fp"{rig.home}/.commandcode".mkdir(parents: true)?
+  fp"{rig.home}/.commandcode/auth.json".write("{\"apiKey\":\"file-key\"}")?
+  var overlay = base_overlay(rig)
+  overlay["COMMAND_CODE_API_KEY"] = "env-key"
+  overlay["COMMANDCODE_API_URL"] = "https://example.invalid/"
+  let result = run_with(rig, ["cmd"], overlay)?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  let sent = rig.log.read_text()?
+  xsh_test.has("url", sent, "URL https://example.invalid/alpha/whoami?limits=1\n")?
+  xsh_test.has("key", sent, "header = \"Authorization: Bearer env-key\"\n")?
+  xsh_test.lacks("stored key", sent, "file-key")?
+  xsh_test.lacks("default host", sent, "api.commandcode.ai")
+}
+
+proc command_code_requires_a_login(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "cmd", IDLE)?
+  let result = run_usage(rig, ["cmd"])?
+  xsh_test.same_int("exit", result.code, 1)?
+  xsh_test.has("message", result.err, "cmd login")?
+  xsh_test.same("no request", rig.log.read_text()?, "")
+}
+
+proc results_stream_in_completion_order(rig: Rig) -> Result[Unit, Error] {
+  muse_stub(rig, "exit 1")?
+  fixture(rig, "muse.last.json", allowance(26))?
+  codex_stub(rig, rpc_loop("1"))?
+  fixture(rig, "rpc.json", CODEX_INFO)?
+  let result = run_usage(rig, [])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("fast", result.out, "Muse Code")?
+  xsh_test.has("slow", result.out, "Codex")?
+  xsh_test.has("slow plan", result.out, "plan: pro")?
+  xsh_test.has("fast first", result.out.split("Codex")[0], "Muse Code")?
+  xsh_test.lacks("plain output", result.out, escape_character())?
+  xsh_test.same("stderr", result.err, "")
+}
+
+const ID1 = "'{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}'"
+const ID2 = "\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":2,\\\"result\\\":$(cat \"$UD_FIX/rpc.json\")}\""
+
+proc show_codex(rig: Rig, result: xsh_test.Run) -> Result[Unit, Error] {
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("title", result.out, "Codex")?
+  xsh_test.has("plan", result.out, "plan: pro")?
+  xsh_test.has("five hour", result.out, "5h:")?
+  xsh_test.has("weekly", result.out, "7d:")
+}
+
+proc an_rpc_notification_and_response_arrive_in_one_write(rig: Rig) -> Result[Unit, Error] {
+  codex_stub(rig, rpc_loop("0"))?
+  fixture(rig, "rpc.json", CODEX_INFO)?
+  show_codex(rig, run_usage(rig, ["codex"])?)
+}
+
+proc several_json_lines_in_one_write_survive_two_reads(rig: Rig) -> Result[Unit, Error] {
+  codex_stub(rig, "echo $$ > \"$UD_FIX/child.pid\"\nIFS= read -r line\nprintf '%s\\n%s\\n' " + ID1 + " " + ID2 + "\nexec sleep 30\n")?
+  fixture(rig, "rpc.json", CODEX_INFO)?
+  let started = time.monotonic()?
+  let result = run_usage(rig, ["codex"])?
+  show_codex(rig, result)?
+  xsh_test.expect(seconds_since(started)? < 25, "the tool waited for the child")?
+  child_is_gone(rig, "buffered responses")
+}
+
+proc a_fragmented_line_is_reassembled(rig: Rig) -> Result[Unit, Error] {
+  let body = "IFS= read -r line\nprintf '%s\\n' " + ID1 + "\nwhile IFS= read -r line; do\n  case \"$line\" in\n    *'\"id\":2'*) printf '%s' '{\"jsonrpc\":\"2.0\",\"id\":2,\"res'; sleep 0.3; printf '%s\\n' \"ult\\\":$(cat \"$UD_FIX/rpc.json\")}\"; break ;;\n  esac\ndone\n"
+  codex_stub(rig, body)?
+  fixture(rig, "rpc.json", CODEX_INFO)?
+  show_codex(rig, run_usage(rig, ["codex"])?)
+}
+
+proc a_child_that_stays_alive_does_not_block_the_read(rig: Rig) -> Result[Unit, Error] {
+  let body = "echo $$ > \"$UD_FIX/child.pid\"\nwhile IFS= read -r line; do\n  case \"$line\" in\n    *'\"id\":1'*) printf '%s\\n' " + ID1 + " ;;\n    *'\"id\":2'*) printf '%s\\n' " + ID2 + "; exec sleep 30 ;;\n  esac\ndone\n"
+  codex_stub(rig, body)?
+  fixture(rig, "rpc.json", CODEX_INFO)?
+  let started = time.monotonic()?
+  let result = run_usage(rig, ["codex"])?
+  show_codex(rig, result)?
+  xsh_test.expect(seconds_since(started)? < 25, "the tool waited for the child")?
+  child_is_gone(rig, "live child")
+}
+
+proc a_silent_child_times_out(rig: Rig) -> Result[Unit, Error] {
+  codex_stub(rig, "echo $$ > \"$UD_FIX/child.pid\"\nexec sleep 30\n")?
+  var overlay = base_overlay(rig)
+  overlay["USAGE_RPC_TIMEOUT_SECONDS"] = "1"
+  let started = time.monotonic()?
+  let result = run_with(rig, ["codex"], overlay)?
+  xsh_test.same_int("exit", result.code, 1)?
+  xsh_test.has("message", result.err, "Codex: ")?
+  xsh_test.has("timeout", result.err, "timed out")?
+  xsh_test.same("stdout", result.out, "")?
+  xsh_test.expect(seconds_since(started)? < 25, "the tool waited for the child")?
+  child_is_gone(rig, "silent child")
+}
+
+proc the_rpc_round_trip_survives_a_coalesced_notification(rig: Rig) -> Result[Unit, Error] {
+  codex_stub(rig, rpc_loop("0"))?
+  fixture(rig, "rpc.json", "{\"windows\":[]}")?
+  let result = run_usage(rig, ["codex"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("empty", result.out, "no subscription quota returned")
+}
+
+proc a_closed_rpc_stream_is_reported(rig: Rig) -> Result[Unit, Error] {
+  codex_stub(rig, "IFS= read -r line\nexit 0\n")?
+  let result = run_usage(rig, ["codex"])?
+  xsh_test.same_int("exit", result.code, 1)?
+  xsh_test.has("message", result.err, "Codex: ")?
+  xsh_test.has("closed", result.err, "closed")
+}
+
+const SESSION = "{\"claudeAiOauth\":{\"accessToken\":\"tok-abc\\\"q\",\"subscriptionType\":\"max\"}}"
+const WINDOWS = "{\"five_hour\":{\"utilization\":10,\"resets_at\":\"2200-01-01T00:00:00+00:00\"},\"seven_day\":{\"utilization\":20,\"resets_at\":\"2200-01-01T00:00:00+00:00\"}}"
+
+proc claude_requests_escape_the_token_and_render_windows(rig: Rig) -> Result[Unit, Error] {
+  claude_login(rig, SESSION)?
+  fixture(rig, "api.anthropic.com.json", WINDOWS)?
+  let result = run_usage(rig, ["claude"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("plan", result.out, "plan: max")?
+  xsh_test.has("five hour", result.out, "5h:")?
+  xsh_test.has("weekly", result.out, "7d:")?
+  let sent = rig.log.read_text()?
+  xsh_test.has("url", sent, "URL https://api.anthropic.com/api/oauth/usage\n")?
+  xsh_test.has("escaped token", sent, "header = \"Authorization: Bearer tok-abc\\\"q\"\n")?
+  xsh_test.has("beta header", sent, "header = \"anthropic-beta: oauth-2025-04-20\"\n")
+}
+
+proc a_token_with_a_newline_is_refused_before_any_request(rig: Rig) -> Result[Unit, Error] {
+  claude_login(rig, "{\"claudeAiOauth\":{\"accessToken\":\"a\\nb\",\"subscriptionType\":\"max\"}}")?
+  let result = run_usage(rig, ["claude"])?
+  xsh_test.same_int("exit", result.code, 1)?
+  xsh_test.has("message", result.err, "invalid header characters")?
+  xsh_test.same("no request", rig.log.read_text()?, "")
+}
+
+proc http_failures_map_to_messages(rig: Rig) -> Result[Unit, Error] {
+  claude_login(rig, SESSION)?
+  for pair in [["401", "{}", "rejected the OAuth token"], ["403", "{}", "rejected the OAuth token"], ["429", "{}", "rate-limited"], ["500", "{}", "returned HTTP 500"], ["200", "not json", "invalid usage JSON"], ["200", "{\"unknown\":true}", "no recognized quota windows"]] {
+    fixture(rig, "api.anthropic.com.status", pair[0])?
+    fixture(rig, "api.anthropic.com.json", pair[1])?
+    let result = run_usage(rig, ["claude"])?
+    xsh_test.same_int(f"{pair[0]} exit", result.code, 1)?
+    xsh_test.has(f"{pair[0]} message", result.err, pair[2])?
+  }
+  Ok()
+}
+
+proc the_keychain_service_follows_the_config_directory(rig: Rig) -> Result[Unit, Error] {
+  if operating_system() != "Darwin" { return Ok() }
+  claude_login(rig, SESSION)?
+  fixture(rig, "api.anthropic.com.json", WINDOWS)?
+  let plain = run_usage(rig, ["claude"])?
+  xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
+  var overlay = base_overlay(rig)
+  overlay["CLAUDE_CONFIG_DIR"] = "/work/claude-alt"
+  let configured = run_with(rig, ["claude"], overlay)?
+  xsh_test.same_int(f"configured exit ({configured.err})", configured.code, 0)?
+  var secure = base_overlay(rig)
+  secure["CLAUDE_CONFIG_DIR"] = "/work/claude-alt"
+  secure["CLAUDE_SECURESTORAGE_CONFIG_DIR"] = "/work/claude-secure"
+  let preferred = run_with(rig, ["claude"], secure)?
+  xsh_test.same_int(f"secure exit ({preferred.err})", preferred.code, 0)?
+  xsh_test.same("services", fp"{rig.fix}/security.log".read_text()?, "find-generic-password -s Claude Code-credentials -w\nfind-generic-password -s Claude Code-credentials-8b895361 -w\nfind-generic-password -s Claude Code-credentials-51f357b3 -w\n")
+}
+
+proc opencode_prefers_the_active_account(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "opencode", "#!/bin/sh\nif [ \"$1 $2\" = \"auth export\" ]; then printf '%s\\n' '[{\"integrationID\":\"other\",\"value\":{\"access\":\"x\"}},{\"integrationID\":\"opencode\",\"active\":false,\"value\":{\"access\":\"inactive\",\"metadata\":{\"email\":\"b@x\"}}},{\"integrationID\":\"opencode\",\"active\":true,\"value\":{\"access\":\"tok-oc\",\"metadata\":{\"email\":\"me@example.com\",\"orgName\":\"Acme\"}}}]'; fi\n")?
+  fixture(rig, "opencode.ai.json", "{\"usage\":{\"rolling\":{\"percent\":12.34,\"status\":\"ok\",\"resetsAt\":\"2200-01-01T00:00:00+00:00\"},\"weekly\":{\"percent\":85,\"status\":\"warn\",\"resetsAt\":\"2200-01-01T00:00:00+00:00\"}}}")?
+  let result = run_usage(rig, ["opencode"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("account", result.out, "account: me@example.com (Acme)")?
+  xsh_test.has("status", result.out, "[warn]")?
+  let sent = rig.log.read_text()?
+  xsh_test.has("active token", sent, "Bearer tok-oc\"")?
+  xsh_test.lacks("inactive token", sent, "inactive")
+}
+
+proc fan_out_forwards_the_terminal_color(rig: Rig) -> Result[Unit, Error] {
+  muse_stub(rig, "exit 1")?
+  fixture(rig, "muse.last.json", allowance(26))?
+  codex_stub(rig, rpc_loop("0"))?
+  fixture(rig, "rpc.json", CODEX_INFO)?
+  let terminal = run_on_terminal(rig, [], base_overlay(rig))?
+  xsh_test.same_int(f"exit ({terminal.err})", terminal.code, 0)?
+  xsh_test.has("color on a terminal", terminal.text, escape_character() + "[")?
+  xsh_test.has("muse", terminal.text, "Muse Code")?
+  xsh_test.has("codex", terminal.text, "Codex")?
+  var quiet = base_overlay(rig)
+  quiet["NO_COLOR"] = "1"
+  let plain = run_on_terminal(rig, [], quiet)?
+  xsh_test.same_int(f"quiet exit ({plain.err})", plain.code, 0)?
+  xsh_test.lacks("no color with NO_COLOR", plain.text, escape_character() + "[")
+}
+
+proc run_case(name: Str) -> Result[Unit, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let rig = make_rig(scratch.host_path()?)?
+  match name {
+    "help-footer-and-examples" => help_footer_and_examples(rig)
+    "version-flag-and-subcommand-share-one-response" => version_flag_and_subcommand_share_one_response(rig)
+    "version-is-a-documented-command" => version_is_a_documented_command(rig)
+    "provider-help-points-to-the-reference" => provider_help_points_to_the_reference(rig)
+    "documented-examples-parse" => documented_examples_parse(rig)
+    "bad-arguments-and-missing-providers-are-reported" => bad_arguments_and_missing_providers_are_reported(rig)
+    "a-transient-server-gap-retries-and-recovers" => a_transient_server_gap_retries_and_recovers(rig)
+    "a-persistent-server-gap-reports-a-transient-error" => a_persistent_server_gap_reports_a_transient_error(rig)
+    "a-primary-failure-still-uses-the-last-observed-usage" => a_primary_failure_still_uses_the_last_observed_usage(rig)
+    "the-fast-path-makes-no-extra-calls" => the_fast_path_makes_no_extra_calls(rig)
+    "command-code-renders-plan-credits-and-windows" => command_code_renders_plan_credits_and_windows(rig)
+    "command-code-without-a-quota-reports-clearly" => command_code_without_a_quota_reports_clearly(rig)
+    "command-code-prefers-the-environment-key-and-url" => command_code_prefers_the_environment_key_and_url(rig)
+    "command-code-requires-a-login" => command_code_requires_a_login(rig)
+    "results-stream-in-completion-order" => results_stream_in_completion_order(rig)
+    "an-rpc-notification-and-response-arrive-in-one-write" => an_rpc_notification_and_response_arrive_in_one_write(rig)
+    "several-json-lines-in-one-write-survive-two-reads" => several_json_lines_in_one_write_survive_two_reads(rig)
+    "a-fragmented-line-is-reassembled" => a_fragmented_line_is_reassembled(rig)
+    "a-child-that-stays-alive-does-not-block-the-read" => a_child_that_stays_alive_does_not_block_the_read(rig)
+    "a-silent-child-times-out" => a_silent_child_times_out(rig)
+    "the-rpc-round-trip-survives-a-coalesced-notification" => the_rpc_round_trip_survives_a_coalesced_notification(rig)
+    "a-closed-rpc-stream-is-reported" => a_closed_rpc_stream_is_reported(rig)
+    "claude-requests-escape-the-token-and-render-windows" => claude_requests_escape_the_token_and_render_windows(rig)
+    "a-token-with-a-newline-is-refused-before-any-request" => a_token_with_a_newline_is_refused_before_any_request(rig)
+    "http-failures-map-to-messages" => http_failures_map_to_messages(rig)
+    "the-keychain-service-follows-the-config-directory" => the_keychain_service_follows_the_config_directory(rig)
+    "opencode-prefers-the-active-account" => opencode_prefers_the_active_account(rig)
+    "fan-out-forwards-the-terminal-color" => fan_out_forwards_the_terminal_color(rig)
+    else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
+  }
+}
+
+let cases = if args.len() > 0 { args } else {[
+  "help-footer-and-examples",
+  "version-flag-and-subcommand-share-one-response",
+  "version-is-a-documented-command",
+  "provider-help-points-to-the-reference",
+  "documented-examples-parse",
+  "bad-arguments-and-missing-providers-are-reported",
+  "a-transient-server-gap-retries-and-recovers",
+  "a-persistent-server-gap-reports-a-transient-error",
+  "a-primary-failure-still-uses-the-last-observed-usage",
+  "the-fast-path-makes-no-extra-calls",
+  "command-code-renders-plan-credits-and-windows",
+  "command-code-without-a-quota-reports-clearly",
+  "command-code-prefers-the-environment-key-and-url",
+  "command-code-requires-a-login",
+  "results-stream-in-completion-order",
+  "an-rpc-notification-and-response-arrive-in-one-write",
+  "several-json-lines-in-one-write-survive-two-reads",
+  "a-fragmented-line-is-reassembled",
+  "a-child-that-stays-alive-does-not-block-the-read",
+  "a-silent-child-times-out",
+  "the-rpc-round-trip-survives-a-coalesced-notification",
+  "a-closed-rpc-stream-is-reported",
+  "claude-requests-escape-the-token-and-render-windows",
+  "a-token-with-a-newline-is-refused-before-any-request",
+  "http-failures-map-to-messages",
+  "the-keychain-service-follows-the-config-directory",
+  "opencode-prefers-the-active-account",
+  "fan-out-forwards-the-terminal-color",
+]}
+var failures = 0
+for name in cases {
+  if !xsh_test.report(name, run_case(name)) { failures += 1 }
+}
+exit 1 when failures > 0
+print f"{cases.len()} cases passed"

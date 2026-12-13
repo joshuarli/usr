@@ -1,0 +1,1342 @@
+##! Read subscription quota usage from agent CLIs.
+
+const VERSION = "0.1.0"
+const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
+const BAR_WIDTH = 20
+const RPC_DEADLINE = 35s
+
+type Provider = {name: Str, title: Str, binary: Str}
+type Window = {label: Str, used: Any, reset: Any, scale: Float}
+type Captured = {code: Int, out: Str, err: Str, timed_out: Bool}
+type Response = {code: Int, body: Str}
+type Credentials = {key: Str, base_url: Str}
+type Account = {email: Any, org: Any, token: Str}
+
+error Failure = Failed
+
+pure providers() -> List[Provider] {
+  [
+    Provider(name: "claude", title: "Claude Code", binary: "claude"),
+    Provider(name: "cmd", title: "Command Code", binary: "cmd"),
+    Provider(name: "codex", title: "Codex", binary: "codex"),
+    Provider(name: "muse", title: "Muse Code", binary: "muse"),
+    Provider(name: "dsh", title: "DeepSeek API", binary: "dsh"),
+    Provider(name: "agy", title: "Antigravity", binary: "agy"),
+    Provider(name: "opencode", title: "OpenCode Go", binary: "opencode"),
+  ]
+}
+
+pure provider_names() -> List[Str] { [item.name for item in providers()] }
+
+pure help_text() -> Str {
+  let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
+  let examples = [f"  usage {item.name}\n" for item in providers()].join("")
+  "usage: usage [claude|cmd|codex|muse|dsh|agy|opencode]\n\nRead subscription quota usage from Claude Code, Command Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance. The DeepSeek balance is not\na subscription quota. With no provider, query every supported CLI installed\nhere. These reads do not submit a model prompt. Claude Code uses its\nundocumented OAuth usage endpoint and does not refresh credentials. OpenCode\nGo queries its hosted usage endpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage version\n"
+}
+
+pure member(value: Any, key: Str) -> Any {
+  match value.require(Map[Any]) {
+    Ok(table) => table.get(key) ?? null
+    Err(_) => null
+  }
+}
+
+pure has_member(value: Any, key: Str) -> Bool {
+  match value.require(Map[Any]) {
+    Ok(table) => key in table
+    Err(_) => false
+  }
+}
+
+pure is_object(value: Any) -> Bool {
+  match value.require(Map[Any]) {
+    Ok(_) => true
+    Err(_) => false
+  }
+}
+
+pure text_of(value: Any) -> Str? {
+  match value.require(Str) {
+    Ok(text) => text
+    Err(_) => null
+  }
+}
+
+pure is_text(value: Any) -> Bool {
+  match value.require(Str) {
+    Ok(_) => true
+    Err(_) => false
+  }
+}
+
+pure text_value(value: Any) -> Str { text_of(value) ?? "" }
+
+pure min_int(left: Int, right: Int) -> Int { if left < right { left } else { right } }
+
+pure max_int(left: Int, right: Int) -> Int { if left > right { left } else { right } }
+
+pure list_of(value: Any) -> List[Any]? {
+  match value.require(List[Any]) {
+    Ok(items) => items
+    Err(_) => null
+  }
+}
+
+pure bool_of(value: Any) -> Bool? {
+  match value.require(Bool) {
+    Ok(flag) => flag
+    Err(_) => null
+  }
+}
+
+pure number_of(value: Any) -> Float? {
+  if value == null { return null }
+  match value.require(Bool) {
+    Ok(_) => { return null }
+    Err(_) => {}
+  }
+  match value.require(Int) {
+    Ok(whole) => { return whole.float() }
+    Err(_) => {}
+  }
+  match value.require(Float) {
+    Ok(number) => number
+    Err(_) => null
+  }
+}
+
+pure truthy(value: Any) -> Bool {
+  if value == null { return false }
+  match value.require(Bool) {
+    Ok(flag) => { return flag }
+    Err(_) => {}
+  }
+  match value.require(Str) {
+    Ok(text) => { return text != "" }
+    Err(_) => {}
+  }
+  match value.require(List[Any]) {
+    Ok(items) => { return items.len() > 0 }
+    Err(_) => {}
+  }
+  match value.require(Map[Any]) {
+    Ok(table) => { return table.len() > 0 }
+    Err(_) => {}
+  }
+  match number_of(value) {
+    null => true
+    number => number != 0.0
+  }
+}
+
+pure display_text(value: Any) -> Str {
+  if value == null { return "None" }
+  match value.require(Str) {
+    Ok(text) => { return text }
+    Err(_) => {}
+  }
+  match value.require(Bool) {
+    Ok(flag) => { return if flag { "True" } else { "False" } }
+    Err(_) => {}
+  }
+  match value.require(Int) {
+    Ok(whole) => { return f"{whole}" }
+    Err(_) => {}
+  }
+  match value.require(Float) {
+    Ok(number) => { return number.format() }
+    Err(_) => {}
+  }
+  match json.encode(value) {
+    Ok(text) => text
+    Err(_) => ""
+  }
+}
+
+pure pad_end(text: Str, width: Int) -> Str {
+  var padded = text
+  var size = text.count_chars()
+  while size < width {
+    padded = padded + " "
+    size += 1
+  }
+  padded
+}
+
+pure pad_number(number: Int, width: Int) -> Str {
+  var text = f"{number}"
+  while text.byte_len() < width { text = "0" + text }
+  text
+}
+
+pure repeat_text(text: Str, count: Int) -> Str {
+  [text for _ in range(count)].join("")
+}
+
+pure strip_prefix(text: Str, prefix: Str) -> Str {
+  if text.starts_with(prefix) { text[prefix.byte_len()..] } else { text }
+}
+
+pure strip_suffix(text: Str, suffix: Str) -> Str {
+  if suffix != "" and text.ends_with(suffix) { text[0..text.byte_len() - suffix.byte_len()] } else { text }
+}
+
+pure has_control(token: Str) -> Bool {
+  for index in range(token.byte_len()) {
+    let code = token.byte_at(index) ?? 0
+    if code == 10 or code == 13 or code == 0 { return true }
+  }
+  false
+}
+
+pure round_half_even(number: Float) -> Int {
+  let floor = match number.floor() {
+    Ok(whole) => whole
+    Err(_) => 0
+  }
+  let fraction = number - floor.float()
+  if fraction > 0.5 { return floor + 1 }
+  if fraction < 0.5 { return floor }
+  if floor % 2 == 0 { floor } else { floor + 1 }
+}
+
+pure ceil_int(number: Float) -> Int {
+  match number.ceil() {
+    Ok(whole) => whole
+    Err(_) => 0
+  }
+}
+
+proc failure(message: Str) -> Error { Failure.Failed(message) }
+
+proc stream_color(descriptor: Int) -> Bool {
+  match env.get("NO_COLOR") {
+    Ok(_) => { return false }
+    Err(_) => {}
+  }
+  let forced = env.get(if descriptor == 1 { "USAGE_COLOR_OUT" } else { "USAGE_COLOR_ERR" }) ?? ""
+  if forced == "1" { return true }
+  if forced == "0" { return false }
+  unix.isatty(descriptor)
+}
+
+proc color_for(text: Str, code: Str, descriptor: Int) -> Str {
+  if !stream_color(descriptor) { return text }
+  "\u{1b}[" + code + "m" + text + "\u{1b}[0m"
+}
+
+proc color(text: Str, code: Str) -> Str { color_for(text, code, 1) }
+
+proc now_seconds() -> Float { time.now().float() / 1000.0 }
+
+const ISO = rx"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2})(?::(\d{2})(?::(\d{2})(?:[.,](\d+))?)?)?(?:([+-])(\d{2})(?::?(\d{2})(?::?(\d{2}))?)?)?)?$"
+
+proc int_group(found: List[Str], index: Int) -> Int {
+  match found[index].parse_int() {
+    Ok(number) => number
+    Err(_) => 0
+  }
+}
+
+proc iso_seconds(text: Str) -> Float? {
+  let found = ISO.captures(text.replace("Z", with: "+00:00"))
+  if found.len() == 0 { return null }
+  let zoned = found[8] != ""
+  let epoch = match time.from_calendar(int_group(found, 1), int_group(found, 2), int_group(found, 3), int_group(found, 4), int_group(found, 5), int_group(found, 6), zoned or found[8] == "") {
+    Ok(nanoseconds) => nanoseconds
+    Err(_) => { return null }
+  }
+  var shift = 0
+  if zoned {
+    shift = int_group(found, 9) * 3600 + int_group(found, 10) * 60 + int_group(found, 11)
+    if found[8] == "-" { shift = 0 - shift }
+  }
+  var fraction = 0.0
+  if found[7] != "" {
+    match ("0." + found[7]).parse_float() {
+      Ok(number) => { fraction = number }
+      Err(_) => {}
+    }
+  }
+  (epoch / 1000000000 - shift).float() + fraction
+}
+
+proc timestamp_seconds(timestamp: Any, scale: Float) -> Float? {
+  if is_text(timestamp) { return iso_seconds(text_value(timestamp)) }
+  guard let number = number_of(timestamp) else { return null }
+  number / scale
+}
+
+proc local_time(seconds: Float) -> Str {
+  let nanoseconds = (seconds * 1000000000.0).round()
+  match nanoseconds {
+    Ok(epoch) => match time.format(epoch, "%Y-%m-%d %H:%M %Z") {
+      Ok(text) => text
+      Err(_) => "unknown"
+    }
+    Err(_) => "unknown"
+  }
+}
+
+proc reset_seconds(timestamp: Any, scale: Float) -> Float? {
+  guard let target = timestamp_seconds(timestamp, scale) else { return null }
+  target - now_seconds()
+}
+
+proc reset_delay(timestamp: Any, scale: Float) -> Str {
+  guard let remaining = reset_seconds(timestamp, scale) else { return "unknown" }
+  if remaining <= 0.0 { return "now" }
+  let minutes = ceil_int(remaining / 60.0)
+  let days = minutes / 1440
+  let hours = minutes % 1440 / 60
+  let rest = minutes % 60
+  var parts: List[Str] = []
+  if days > 0 { parts = parts.push(f"{days}d") }
+  if hours > 0 { parts = parts.push(f"{hours}h") }
+  if rest > 0 or parts.len() == 0 { parts = parts.push(f"{rest}m") }
+  parts.join("")
+}
+
+pure duration_name(minutes: Any) -> Str? {
+  guard let count = number_of(minutes) else { return null }
+  if count <= 0.0 { return null }
+  if count == 300.0 { return "5h" }
+  if count == 10080.0 { return "7d" }
+  let whole = match count.floor() {
+    Ok(number) => number
+    Err(_) => { return null }
+  }
+  let days = whole / 1440
+  let hours = whole % 1440 / 60
+  let rest = whole % 60
+  var parts: List[Str] = []
+  if days > 0 { parts = parts.push(f"{days}d") }
+  if hours > 0 { parts = parts.push(f"{hours}h") }
+  if rest > 0 or parts.len() == 0 { parts = parts.push(f"{rest}m") }
+  parts.join(" ")
+}
+
+pure usage_color_code(value: Float) -> Str {
+  if value >= 100.0 { return "31" }
+  if value >= 80.0 { return "33" }
+  "32"
+}
+
+proc usage_bar(value: Any) -> Str {
+  guard let number = number_of(value) else { return "" }
+  let filled = min_int(BAR_WIDTH, max_int(0, round_half_even(number / 100.0 * BAR_WIDTH.float())))
+  color(repeat_text("█", filled) + repeat_text("░", BAR_WIDTH - filled), usage_color_code(number))
+}
+
+proc percentage_text(value: Any) -> Str {
+  guard let number = number_of(value) else {
+    return if value == null { color("unknown", "2") } else { display_text(value) }
+  }
+  color(number.format(1) + "% used", usage_color_code(number))
+}
+
+proc reset_urgency_color(timestamp: Any, scale: Float) -> Str {
+  guard let remaining = reset_seconds(timestamp, scale) else { return "2" }
+  if remaining < 86400.0 { return "38;5;208" }
+  if remaining > 259200.0 { return "32" }
+  "33"
+}
+
+proc window_line(label: Str, used: Any, reset: Any, scale: Float) -> Str {
+  let delay = reset_delay(reset, scale)
+  let reset_text = color("resets in " + delay, reset_urgency_color(reset, scale))
+  let bar = usage_bar(used)
+  if bar != "" { return f"  {label}: {bar} {percentage_text(used)}, {reset_text}" }
+  f"  {label}: {percentage_text(used)}, {reset_text}"
+}
+
+proc aligned_windows(rows: List[Window]) -> List[Str] {
+  var width = 0
+  for row in rows { width = max_int(width, row.label.count_chars()) }
+  [window_line(pad_end(row.label, width), row.used, row.reset, row.scale) for row in rows]
+}
+
+pure normalize_window_label(raw: Any, fallback: Str) -> Str {
+  guard let text = text_of(raw) else { return fallback }
+  if text.trim() == "" { return fallback }
+  let token = text.trim().upper()
+  if "WEEK" in token { return "7d" }
+  if "MONTH" in token { return "30d" }
+  for key in ["SESSION", "ROLLING", "HOURLY", "5H", "FIVE"] {
+    if key in token { return "5h" }
+  }
+  if "DAY" in token or "DAILY" in token { return "24h" }
+  let cleaned = strip_prefix(text.trim(), "USAGE_PERIOD_TYPE_").replace("_", with: " ").trim()
+  if cleaned != "" { cleaned } else { fallback }
+}
+
+proc deadline_after(seconds: Int) -> Result[Int, Error] {
+  Ok(time.monotonic()? + seconds * 1000000000)
+}
+
+proc run_captured(target: Str, arguments: List[Str], input: Str, seconds: Int) -> Result[Captured, Error] {
+  let resolved = match process.which(target) {
+    Ok(found) => found
+    Err(_) => { return Err(Failure.Failed(f"cannot run {target}: No such file or directory")) }
+  }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let temp = scratch.host_path()?
+  let out = fp"{temp}/stdout"
+  let err = fp"{temp}/stderr"
+  let command = process.command_argv(resolved, [target] + arguments, stdin: bytes.from_text(input), stdout: out, stderr: err, timeout: seconds * 1s)
+  match process.run(command) {
+    Ok(status) => {
+      let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? }
+      Ok(Captured(code: code, out: out.read_text()?, err: err.read_text()?, timed_out: false))
+    }
+    Err(problem) => {
+      if "timed out" in problem.message { return Ok(Captured(code: 0 - 1, out: "", err: "", timed_out: true)) }
+      Err(problem)
+    }
+  }
+}
+
+pure curl_header(header: Str) -> Str {
+  "header = \"" + header.replace("\\", with: "\\\\").replace("\"", with: "\\\"") + "\"\n"
+}
+
+proc http_get(service: Str, token_label: Str, request_label: Str, token: Str, extra: List[Str], url: Str) -> Result[Response, Error] {
+  let curl = match process.which("curl") {
+    Ok(found) => found
+    Err(_) => { return Err(Failure.Failed(f"curl is required to verify {service}'s HTTPS certificate")) }
+  }
+  if has_control(token) { return Err(Failure.Failed(f"{token_label} contains invalid header characters")) }
+  let headers = ["Accept: application/json", "Authorization: Bearer " + token] + extra + ["User-Agent: dotfiles-usage/1"]
+  let config = [curl_header(header) for header in headers].join("")
+  let arguments = ["-q", "--silent", "--show-error", "--connect-timeout", "5", "--max-time", "12", "--config", "-", "--write-out", "\\n%{http_code}", url]
+  let result = run_captured(curl.display(), arguments, config, 60)?
+  if result.timed_out or result.code != 0 {
+    let detail = if result.err.trim() != "" { result.err.trim() } else { f"curl exited with status {result.code}" }
+    return Err(Failure.Failed(f"{request_label} failed: {detail}"))
+  }
+  let pieces = result.out.split("\n")
+  let status = pieces[pieces.len() - 1]
+  if pieces.len() < 2 or status.byte_len() != 3 { return Err(Failure.Failed("curl returned an invalid HTTP response")) }
+  let code = match status.parse_int() {
+    Ok(number) => number
+    Err(_) => { return Err(Failure.Failed("curl returned an invalid HTTP response")) }
+  }
+  Ok(Response(code: code, body: pieces[0..pieces.len() - 1].join("\n")))
+}
+
+proc decode_object(text: Str, invalid: Str, shape: Str) -> Result[Any, Error] {
+  let decoded = match json.decode(text) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed(invalid)) }
+  }
+  if !is_object(decoded) { return Err(Failure.Failed(shape)) }
+  Ok(decoded)
+}
+
+proc json_object(value: Any, message: Str) -> Result[Any, Error] {
+  if !is_object(value) { return Err(Failure.Failed(message)) }
+  Ok(value)
+}
+
+proc write_all(descriptor: Int, data: Bytes) -> Result[Unit, Error] {
+  var rest = data
+  while rest.len() > 0 {
+    let written = unix.write_fd(descriptor, rest)?
+    rest = rest.slice(written)
+  }
+  Ok()
+}
+
+type Reply = {result: Any, rest: Bytes}
+
+proc read_rpc_response(reader: Int, buffer: Bytes, request_id: Int, deadline: Int) -> Result[Reply, Error] {
+  var pending = buffer
+  while true {
+    var at = 0
+    var found = 0 - 1
+    while at < pending.len() and found < 0 {
+      if pending.byte_at(at) == 10 { found = at }
+      at += 1
+    }
+    if found < 0 {
+      let remaining = (deadline - time.monotonic()?) / 1000000
+      if remaining <= 0 { return Err(Failure.Failed("timed out waiting for the CLI response")) }
+      let events = unix.poll_fd(reader, ["readable"], remaining)?
+      if events.len() == 0 { return Err(Failure.Failed("timed out waiting for the CLI response")) }
+      let chunk = unix.read_fd(reader, 65536)?
+      if chunk.len() == 0 { return Err(Failure.Failed("the CLI closed its protocol output")) }
+      pending = bytes.concat([pending, chunk])
+      continue
+    }
+    let line = pending.slice(0, found)
+    pending = pending.slice(found + 1)
+    let text = match line.utf8() {
+      Ok(decoded) => decoded
+      Err(_) => { return Err(Failure.Failed("the CLI returned invalid protocol JSON")) }
+    }
+    let message = match json.decode(text) {
+      Ok(decoded) => decoded
+      Err(_) => { return Err(Failure.Failed("the CLI returned invalid protocol JSON")) }
+    }
+    if !is_object(message) { return Err(Failure.Failed("the CLI returned a non-object protocol message")) }
+    let identifier = number_of(member(message, "id"))
+    if identifier == null or identifier != request_id.float() { continue }
+    if has_member(message, "error") {
+      return Err(Failure.Failed(text_of(member(member(message, "error"), "message")) ?? "request failed"))
+    }
+    return Ok(Reply(result: member(message, "result"), rest: pending))
+  }
+  Err(Failure.Failed("timed out waiting for the CLI response"))
+}
+
+proc rpc_seconds() -> Int {
+  match (env.get("USAGE_RPC_TIMEOUT_SECONDS") ?? "35").parse_int() {
+    Ok(seconds) => seconds
+    Err(_) => 35
+  }
+}
+
+proc stop_child(child: ProcessHandle) -> Result[Unit, Error] {
+  match process.wait_timeout([child], 2s) {
+    Ok(done) => {
+      if done == null {
+        let _ = child.cancel("TERM", 2s)
+      }
+    }
+    Err(_) => {}
+  }
+  Ok()
+}
+
+proc query_rpc(name: Str, arguments: List[Str], method: Str, experimental: Bool) -> Result[Any, Error] {
+  let resolved = match process.which(name) {
+    Ok(found) => found
+    Err(_) => { return Err(Failure.Failed(f"cannot run {name}: No such file or directory")) }
+  }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let directory = scratch.host_path()?
+  let into = fp"{directory}/in"
+  let outof = fp"{directory}/out"
+  let fifos = [into.display(), outof.display()]
+  run mkfifo @fifos
+  let deadline = deadline_after(rpc_seconds())?
+  let reader = unix.open_fd(outof, false, true)?
+  defer { let _ = unix.close_fd(reader) }
+  let stub = unix.open_fd(into, false, true)?
+  let writer = unix.open_fd(into, true)?
+  defer { let _ = unix.close_fd(writer) }
+  let child = spawn process.command_argv(resolved, [name] + arguments, stdin: into, stdout: outof, stderr: p"/dev/stderr", stderr_append: true)?
+  let _ = unix.close_fd(stub)
+  defer { let _ = stop_child(child) }
+  let flag = if experimental { "true" } else { "false" }
+  write_all(writer, bytes.from_text("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"usage\",\"version\":\"1\"},\"capabilities\":{\"experimentalApi\":" + flag + "}}}\n"))?
+  let first = read_rpc_response(reader, bytes.from_text(""), 1, deadline)?
+  write_all(writer, bytes.from_text("{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}\n"))?
+  write_all(writer, bytes.from_text("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"" + method + "\",\"params\":{}}\n"))?
+  let second = read_rpc_response(reader, first.rest, 2, deadline)?
+  Ok(second.result)
+}
+
+type ClaudeReport = {plan: Any, usage: Any}
+type OpenCodeReport = {email: Any, org: Any, usage: Any}
+type CommandReport = {whoami: Any, credits: Any, subscription: Any, summary: Any}
+type AgyReport = {report: Any, groups: Any}
+
+proc operating_system() -> Str {
+  let name = run.text uname -s
+  name.trim()
+}
+
+proc normalize_nfc(text: Str) -> Result[Str, Error] {
+  var ascii = true
+  for index in range(text.byte_len()) {
+    if (text.byte_at(index) ?? 0) >= 128 { ascii = false }
+  }
+  if ascii { return Ok(text) }
+  let converted = run_captured("iconv", ["-f", "UTF-8-MAC", "-t", "UTF-8"], text, 10)?
+  if converted.code != 0 { return Ok(text) }
+  Ok(converted.out)
+}
+
+proc claude_service() -> Result[Str, Error] {
+  let configured = env.get("CLAUDE_CONFIG_DIR") ?? ""
+  let secure = env.get("CLAUDE_SECURESTORAGE_CONFIG_DIR") ?? ""
+  let directory = if secure != "" { secure } else { configured }
+  if directory == "" { return Ok("Claude Code-credentials") }
+  let normalized = normalize_nfc(directory)?
+  let digest = bytes.from_text(normalized).sha256().hex()
+  Ok("Claude Code-credentials-" + digest[0..8])
+}
+
+proc read_claude_credentials() -> Result[Any, Error] {
+  let platform_name = operating_system()
+  var contents = ""
+  if platform_name == "Darwin" {
+    let service = claude_service()?
+    if process.which("security") is Err(_) { return Err(Failure.Failed("macOS Keychain command `security` is unavailable")) }
+    let result = run_captured("security", ["find-generic-password", "-s", service, "-w"], "", 600)?
+    if result.timed_out or result.code != 0 { return Err(Failure.Failed("Claude Code OAuth credentials were not found in Keychain")) }
+    contents = result.out
+  } else if platform_name == "Linux" {
+    let configured = env.get("CLAUDE_CONFIG_DIR") ?? ""
+    let home = env.get("HOME") ?? ""
+    let directory = if configured == "" { f"{home}/.claude" } else if configured == "~" { home } else if configured.starts_with("~/") { f"{home}/{configured[2..]}" } else { configured }
+    let credential_path = fp"{directory}/.credentials.json"
+    if !credential_path.exists()? { return Err(Failure.Failed("Claude Code OAuth credentials were not found")) }
+    contents = match credential_path.read_text() {
+      Ok(text) => text
+      Err(problem) => { return Err(Failure.Failed(f"cannot read Claude Code credentials: {problem.message}")) }
+    }
+  } else {
+    return Err(Failure.Failed("Claude Code subscription usage supports macOS and Linux"))
+  }
+  let credentials = match json.decode(contents) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("Claude Code credential store contains invalid JSON")) }
+  }
+  let oauth = member(credentials, "claudeAiOauth")
+  if !is_object(oauth) or !is_text(member(oauth, "accessToken")) {
+    return Err(Failure.Failed("Claude Code credential store has no OAuth subscription token"))
+  }
+  Ok(oauth)
+}
+
+proc claude_windows(result: Any) -> List[Window] {
+  var windows: List[Window] = []
+  let limits = list_of(member(result, "limits")) ?? []
+  for item in limits {
+    if !is_object(item) { continue }
+    guard let percent = number_of(member(item, "percent")) else { continue }
+    guard let kind = text_of(member(item, "kind")) else { continue }
+    let model = member(member(item, "scope"), "model")
+    var model_name = ""
+    if is_text(model) {
+      model_name = text_value(model)
+    } else if is_object(model) {
+      let display = member(model, "display_name")
+      model_name = if truthy(display) { display_text(display) } else { if truthy(member(model, "id")) { display_text(member(model, "id")) } else { "" } }
+    }
+    var label = ""
+    if kind == "session" {
+      label = "5h"
+    } else if kind == "weekly_all" {
+      label = "7d"
+    } else if kind == "weekly_scoped" and model_name != "" {
+      label = "7d " + model_name
+    } else {
+      label = kind.replace("_", with: " ")
+      if model_name != "" { label = label + " " + model_name }
+    }
+    windows = windows.push(Window(label: label, used: percent, reset: member(item, "resets_at"), scale: 1.0))
+  }
+  if windows.len() > 0 { return windows }
+  match result.require(Map[Any]) {
+    Err(_) => {}
+    Ok(table) => {
+      for {key: key, value: item} in table {
+        var label = ""
+        if key == "five_hour" {
+          label = "5h"
+        } else if key == "seven_day" {
+          label = "7d"
+        } else if key.starts_with("seven_day_") {
+          label = "7d " + strip_prefix(key, "seven_day_").replace("_", with: " ")
+        } else {
+          continue
+        }
+        if !is_object(item) { continue }
+        guard let percent = number_of(member(item, "utilization")) else { continue }
+        windows = windows.push(Window(label: label, used: percent, reset: member(item, "resets_at"), scale: 1.0))
+      }
+    }
+  }
+  windows
+}
+
+proc query_claude() -> Result[ClaudeReport, Error] {
+  let oauth = read_claude_credentials()?
+  let token = text_value(member(oauth, "accessToken"))
+  let response = http_get("Anthropic", "Claude Code OAuth token", "Claude usage request", token, ["anthropic-beta: oauth-2025-04-20"], "https://api.anthropic.com/api/oauth/usage")?
+  if response.code == 401 or response.code == 403 { return Err(Failure.Failed("Anthropic rejected the OAuth token; open Claude Code to refresh the login")) }
+  if response.code == 429 { return Err(Failure.Failed("Anthropic rate-limited the usage request; try again later")) }
+  if response.code < 200 or response.code >= 300 { return Err(Failure.Failed(f"Anthropic usage endpoint returned HTTP {response.code}")) }
+  let usage = decode_object(response.body, "Anthropic returned invalid usage JSON", "Anthropic returned an invalid usage response")?
+  if claude_windows(usage).len() == 0 { return Err(Failure.Failed("Anthropic returned no recognized quota windows")) }
+  Ok(ClaudeReport(plan: member(oauth, "subscriptionType"), usage: usage))
+}
+
+proc query_codex() -> Result[Any, Error] {
+  let result = query_rpc("codex", ["app-server", "--stdio"], "account/rateLimits/read", true)?
+  json_object(result, "Codex returned an invalid usage response")
+}
+
+proc muse_last_observed() -> Any {
+  match query_rpc("muse", ["serve", "--no-session-log"], "usage/read", true) {
+    Ok(value) => value
+    Err(_) => null
+  }
+}
+
+proc run_muse_usage() -> Result[Any, Error] {
+  let result = match run_captured("muse", ["usage", "--json"], "", 20) {
+    Ok(captured) => captured
+    Err(problem) => { return Err(Failure.Failed(f"cannot run Muse usage: {problem.message}")) }
+  }
+  if result.timed_out { return Err(Failure.Failed("Muse usage request timed out after 20 seconds")) }
+  if result.code != 0 {
+    let detail = if result.err.trim() != "" { result.err.trim() } else if result.out.trim() != "" { result.out.trim() } else { "command failed" }
+    return Err(Failure.Failed(detail))
+  }
+  let decoded = match json.decode(result.out) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("Muse returned invalid usage JSON")) }
+  }
+  if !is_object(decoded) { return Err(Failure.Failed("Muse returned an invalid usage response")) }
+  Ok(decoded)
+}
+
+pure muse_allowance_complete(result: Any) -> Bool {
+  let allowance = member(result, "allowance")
+  if !is_object(allowance) { return false }
+  number_of(member(member(allowance, "window"), "usedPercent")) != null or number_of(member(member(allowance, "weekly"), "usedPercent")) != null
+}
+
+proc muse_last_observed_usage() -> Any {
+  let fallback = muse_last_observed()
+  if is_object(fallback) and is_object(member(fallback, "usage")) { return fallback }
+  null
+}
+
+pure muse_failure_reason(result: Any) -> Str {
+  if is_object(result) {
+    let primary = member(result, "reason")
+    let reason = if truthy(primary) { primary } else { member(result, "hint") }
+    let text = text_of(reason) ?? ""
+    if text.trim() != "" {
+      if text.trim() == "server_sent_no_usage" { return "Muse server sent no usage; this is usually transient, try again in a bit" }
+      return text.trim()
+    }
+  }
+  "Muse returned no subscription quota"
+}
+
+proc query_muse() -> Result[Any, Error] {
+  var result: Any = null
+  match run_muse_usage() {
+    Ok(value) => { result = value }
+    Err(problem) => {
+      let observed = muse_last_observed_usage()
+      if observed != null { return Ok(observed) }
+      return Err(problem)
+    }
+  }
+  if muse_allowance_complete(result) { return Ok(result) }
+  time.sleep(2s)?
+  match run_muse_usage() {
+    Ok(retried) => {
+      if muse_allowance_complete(retried) { return Ok(retried) }
+      result = retried
+    }
+    Err(_) => {}
+  }
+  let observed = muse_last_observed_usage()
+  if observed != null { return Ok(observed) }
+  Err(Failure.Failed(muse_failure_reason(result)))
+}
+
+proc vault_secret() -> Result[Str, Error] {
+  if process.which("vault") is Err(_) { return Err(Failure.Failed("set DEEPSEEK_API_KEY or install vault with that entry")) }
+  let result = run_captured("vault", ["DEEPSEEK_API_KEY", "--", "sh", "-c", "printf %s \"$DEEPSEEK_API_KEY\""], "", 10)?
+  if result.timed_out { return Err(Failure.Failed("vault timed out after 10 seconds")) }
+  if result.code != 0 {
+    return Err(Failure.Failed(if result.err.trim() != "" { result.err.trim() } else { "vault could not provide DEEPSEEK_API_KEY" }))
+  }
+  if result.out == "" { return Err(Failure.Failed("vault returned an empty DEEPSEEK_API_KEY")) }
+  Ok(result.out)
+}
+
+proc read_deepseek_api_key() -> Result[Str, Error] {
+  let token = env.get("DEEPSEEK_API_KEY") ?? ""
+  if token != "" { return Ok(token) }
+  vault_secret()
+}
+
+proc query_dsh() -> Result[Any, Error] {
+  let token = read_deepseek_api_key()?
+  let response = http_get("DeepSeek", "DeepSeek API key", "DeepSeek balance request", token, [], "https://api.deepseek.com/user/balance")?
+  if response.code == 401 or response.code == 403 { return Err(Failure.Failed("DeepSeek rejected the API key")) }
+  if response.code == 402 { return Err(Failure.Failed("DeepSeek reports insufficient API balance")) }
+  if response.code == 429 { return Err(Failure.Failed("DeepSeek rate-limited the balance request; try again later")) }
+  if response.code < 200 or response.code >= 300 { return Err(Failure.Failed(f"DeepSeek balance endpoint returned HTTP {response.code}")) }
+  let decoded = match json.decode(response.body) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("DeepSeek returned invalid balance JSON")) }
+  }
+  if !is_object(decoded) or bool_of(member(decoded, "is_available")) == null { return Err(Failure.Failed("DeepSeek returned an invalid balance response")) }
+  guard let balances = list_of(member(decoded, "balance_infos")) else { return Err(Failure.Failed("DeepSeek returned no balance information")) }
+  for balance in balances {
+    if !is_object(balance) { return Err(Failure.Failed("DeepSeek returned an invalid balance entry")) }
+    for field in ["currency", "total_balance", "granted_balance", "topped_up_balance"] {
+      if !is_text(member(balance, field)) { return Err(Failure.Failed("DeepSeek returned an invalid balance entry")) }
+    }
+  }
+  Ok(decoded)
+}
+
+proc agy_groups(result: Any) -> Any {
+  if !is_object(result) { return null }
+  let command = member(result, "command")
+  if is_object(command) {
+    let data = member(command, "data")
+    if is_object(data) {
+      let groups = member(data, "groups")
+      if list_of(groups) != null { return groups }
+    }
+  }
+  let structured = member(result, "structured_output")
+  if is_object(structured) {
+    let inner = member(structured, "data")
+    let container = if is_object(inner) { inner } else { structured }
+    let groups = member(container, "groups")
+    if list_of(groups) != null { return groups }
+  }
+  null
+}
+
+proc query_agy() -> Result[AgyReport, Error] {
+  let result = run_captured("agy", ["-p", "/usage", "--output-format", "json", "--print-timeout", "30s"], "", 35)?
+  if result.timed_out { return Err(Failure.Failed("agy -p /usage timed out after 35 seconds")) }
+  if result.code != 0 { return Err(Failure.Failed(if result.err.trim() != "" { result.err.trim() } else { "command failed" })) }
+  let decoded = match json.decode(result.out) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("Antigravity returned invalid JSON")) }
+  }
+  if is_object(decoded) and member(decoded, "status") == "ERROR" {
+    let failure_text = member(decoded, "error")
+    let response = member(decoded, "response")
+    let detail = if truthy(failure_text) { failure_text } else if truthy(response) { response } else { "usage read failed" }
+    return Err(Failure.Failed(display_text(detail)))
+  }
+  let groups = agy_groups(decoded)
+  var report: Any = null
+  if is_object(decoded) {
+    report = member(decoded, "response")
+    if !is_text(report) {
+      let structured = member(decoded, "structured_output")
+      report = if is_text(structured) { structured } else { null }
+    }
+  }
+  let blank = !is_text(report) or text_value(report).trim() == ""
+  if blank and !truthy(groups) { return Err(Failure.Failed("Antigravity returned no quota report")) }
+  Ok(AgyReport(report: report, groups: groups))
+}
+
+type OcWindow = {label: Str, percent: Float, reset: Any, status: Str}
+type Plan = {id: Str, name: Str, total: Float}
+
+pure plans() -> List[Plan] {
+  [
+    Plan(id: "individual-provider", name: "Provider", total: 15.0),
+    Plan(id: "individual-pro-v1", name: "Pro", total: 80.0),
+    Plan(id: "individual-go-v1", name: "Go", total: 10.0),
+    Plan(id: "individual-ultra", name: "Ultra", total: 300.0),
+    Plan(id: "individual-goat", name: "GOAT", total: 70.0),
+    Plan(id: "individual-pro", name: "Pro", total: 30.0),
+    Plan(id: "individual-max", name: "Max", total: 150.0),
+    Plan(id: "individual-go", name: "Go", total: 10.0),
+    Plan(id: "teams-pro", name: "Teams Pro", total: 40.0),
+  ]
+}
+
+pure known_plan(plan_id: Any) -> Plan? {
+  guard let text = text_of(plan_id) else { return null }
+  let normalized = text.lower().replace("_", with: "-")
+  for plan in plans() {
+    if normalized.starts_with(plan.id) { return plan }
+  }
+  null
+}
+
+proc read_opencode_account() -> Result[Any, Error] {
+  let result = match run_captured("opencode", ["auth", "export"], "", 15) {
+    Ok(captured) => captured
+    Err(problem) => { return Err(Failure.Failed(f"cannot run OpenCode auth export: {problem.message}")) }
+  }
+  if result.timed_out { return Err(Failure.Failed("OpenCode auth export timed out")) }
+  if result.code != 0 { return Err(Failure.Failed(if result.err.trim() != "" { result.err.trim() } else { "auth export failed" })) }
+  let decoded = match json.decode(result.out) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("OpenCode auth export returned invalid JSON")) }
+  }
+  guard let entries = list_of(decoded) else { return Err(Failure.Failed("OpenCode auth export returned an invalid credential list")) }
+  var fallback: Any = null
+  for entry in entries {
+    if !is_object(entry) { continue }
+    if member(entry, "integrationID") != "opencode" { continue }
+    let value = member(entry, "value")
+    if !is_object(value) { continue }
+    if !is_text(member(value, "access")) { continue }
+    if truthy(member(entry, "active")) { return Ok(entry) }
+    if fallback == null { fallback = entry }
+  }
+  if fallback == null { return Err(Failure.Failed("OpenCode Go login not found; run `opencode auth login`")) }
+  Ok(fallback)
+}
+
+proc opencode_windows(result: Any) -> List[OcWindow] {
+  let usage = member(result, "usage")
+  var windows: List[OcWindow] = []
+  if !is_object(usage) { return windows }
+  for pair in [["rolling", "5h"], ["weekly", "7d"], ["monthly", "30d"]] {
+    let window = member(usage, pair[0])
+    if !is_object(window) { continue }
+    guard let percent = number_of(member(window, "percent")) else { continue }
+    windows = windows.push(OcWindow(label: pair[1], percent: percent, reset: member(window, "resetsAt"), status: text_of(member(window, "status")) ?? ""))
+  }
+  windows
+}
+
+proc query_opencode() -> Result[OpenCodeReport, Error] {
+  let account = read_opencode_account()?
+  let value = member(account, "value")
+  let token = text_of(member(value, "access")) ?? ""
+  let metadata = member(value, "metadata")
+  let response = http_get("OpenCode", "OpenCode OAuth token", "OpenCode usage request", token, [], "https://opencode.ai/zen/go/v1/usage")?
+  if response.code == 401 or response.code == 403 { return Err(Failure.Failed("OpenCode rejected the stored credential; run `opencode auth login` to refresh the login")) }
+  if response.code == 429 { return Err(Failure.Failed("OpenCode rate-limited the usage request; try again later")) }
+  if response.code < 200 or response.code >= 300 { return Err(Failure.Failed(f"OpenCode usage endpoint returned HTTP {response.code}")) }
+  let result = decode_object(response.body, "OpenCode returned invalid usage JSON", "OpenCode returned an invalid usage response")?
+  if opencode_windows(result).len() == 0 { return Err(Failure.Failed("OpenCode returned no recognized quota windows")) }
+  let email = member(metadata, "email")
+  let org = member(metadata, "orgName")
+  Ok(OpenCodeReport(email: if is_text(email) { email } else { null }, org: if is_text(org) { org } else { null }, usage: member(result, "usage")))
+}
+
+proc read_cmd_credentials() -> Result[Credentials, Error] {
+  var base_url = env.get("COMMANDCODE_API_URL") ?? "https://api.commandcode.ai"
+  let key = env.get("COMMAND_CODE_API_KEY") ?? ""
+  if key != "" { return Ok(Credentials(key: key, base_url: base_url)) }
+  let api_env = env.get("COMMANDCODE_API_ENV") ?? "prod"
+  var auth_name = "auth.json"
+  if api_env == "staging" { auth_name = "auth.staging.json" }
+  if api_env == "local" { auth_name = "auth.local.json" }
+  if api_env == "local" { base_url = env.get("COMMANDCODE_API_URL") ?? "http://localhost:9090" }
+  if api_env == "staging" { base_url = env.get("COMMANDCODE_API_URL") ?? "https://staging-api.commandcode.ai" }
+  let auth_path = fp"{env.get("HOME") ?? ""}/.commandcode/{auth_name}"
+  if !auth_path.exists()? { return Err(Failure.Failed("Command Code login not found; run `cmd login`")) }
+  let text = match auth_path.read_text() {
+    Ok(content) => content
+    Err(problem) => { return Err(Failure.Failed(f"cannot read Command Code credentials: {problem.message}")) }
+  }
+  let credentials = match json.decode(text) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("Command Code credential store contains invalid JSON")) }
+  }
+  guard let api_key = text_of(member(credentials, "apiKey")) else { return Err(Failure.Failed("Command Code credential store has no API key")) }
+  Ok(Credentials(key: api_key, base_url: base_url))
+}
+
+proc request_cmd(base_url: Str, token: Str, endpoint: Str) -> Result[Any, Error] {
+  var root = base_url
+  while root.ends_with("/") { root = root[0..root.byte_len() - 1] }
+  let response = http_get("Command Code", "Command Code API key", "Command Code usage request", token, [], root + endpoint)?
+  if response.code == 401 or response.code == 403 { return Err(Failure.Failed("Command Code rejected the stored credential; run `cmd login` to refresh the login")) }
+  if response.code == 429 { return Err(Failure.Failed("Command Code rate-limited the usage request; try again later")) }
+  if response.code < 200 or response.code >= 300 { return Err(Failure.Failed(f"Command Code usage endpoint returned HTTP {response.code}")) }
+  let decoded = match json.decode(response.body) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("Command Code returned invalid usage JSON")) }
+  }
+  json_object(decoded, "Command Code returned an invalid usage response")
+}
+
+proc query_cmd() -> Result[CommandReport, Error] {
+  let credentials = read_cmd_credentials()?
+  var org_id = ""
+  var whoami: Any = null
+  match request_cmd(credentials.base_url, credentials.key, "/alpha/whoami?limits=1") {
+    Ok(value) => {
+      whoami = value
+      org_id = text_of(member(member(value, "org"), "id")) ?? ""
+    }
+    Err(_) => {}
+  }
+  let suffix = if org_id != "" { "?orgId=" + org_id } else { "" }
+  let credits = request_cmd(credentials.base_url, credentials.key, "/alpha/billing/credits" + suffix)?
+  let subscription = request_cmd(credentials.base_url, credentials.key, "/alpha/billing/subscriptions" + suffix)?
+  let summary = request_cmd(credentials.base_url, credentials.key, "/alpha/usage/summary" + suffix)?
+  Ok(CommandReport(whoami: whoami, credits: credits, subscription: subscription, summary: summary))
+}
+
+proc heading(title: Str) -> Str { color(title, "1;36") }
+
+proc no_quota() -> Str { "  " + color("no subscription quota returned", "33") }
+
+proc render_codex(result: Any) -> List[Str] {
+  var lines = [heading("Codex")]
+  let buckets = member(result, "rateLimitsByLimitId")
+  var bucket: Any = if is_object(buckets) { member(buckets, "codex") } else { null }
+  if !truthy(bucket) { bucket = member(result, "rateLimits") }
+  if !is_object(bucket) { return lines.push(no_quota()) }
+  let plan = member(bucket, "planType")
+  if truthy(plan) { lines = lines.push(f"  plan: {display_text(plan)}") }
+  var rows: List[Window] = []
+  for slot in ["primary", "secondary"] {
+    let window = member(bucket, slot)
+    if !is_object(window) { continue }
+    var label = duration_name(member(window, "windowDurationMins")) ?? normalize_window_label(slot, slot)
+    if label == "primary" { label = "5h" }
+    if label == "secondary" { label = "7d" }
+    rows = rows.push(Window(label: label, used: member(window, "usedPercent"), reset: member(window, "resetsAt"), scale: 1.0))
+  }
+  if rows.len() == 0 { return lines.push(no_quota()) }
+  lines + aligned_windows(rows)
+}
+
+proc render_claude(report: ClaudeReport) -> List[Str] {
+  var lines = [heading("Claude Code")]
+  if truthy(report.plan) { lines = lines.push(f"  plan: {display_text(report.plan)}") }
+  lines + aligned_windows(claude_windows(report.usage))
+}
+
+proc render_muse(result: Any) -> List[Str] {
+  var lines = [heading("Muse Code")]
+  let allowance = member(result, "allowance")
+  if is_object(allowance) {
+    let tier = member(allowance, "tier")
+    if truthy(tier) { lines = lines.push(f"  plan: {display_text(tier)}") }
+    var rows: List[Window] = []
+    let current = member(allowance, "window")
+    let weekly = member(allowance, "weekly")
+    if is_object(current) and number_of(member(current, "usedPercent")) != null {
+      rows = rows.push(Window(label: "5h", used: member(current, "usedPercent"), reset: member(current, "resetsAtMs"), scale: 1000.0))
+    }
+    if is_object(weekly) and number_of(member(weekly, "usedPercent")) != null {
+      rows = rows.push(Window(label: "7d", used: member(weekly, "usedPercent"), reset: member(weekly, "resetsAtMs"), scale: 1000.0))
+    }
+    if rows.len() > 0 { return lines + aligned_windows(rows) }
+    return lines.push(no_quota())
+  }
+  let usage = member(result, "usage")
+  if !is_object(usage) { return lines.push(no_quota()) }
+  if truthy(member(usage, "tier")) { lines = lines.push(f"  plan: {display_text(member(usage, "tier"))}") }
+  lines = lines.push("  " + color("(last observed)", "2"))
+  var rows: List[Window] = []
+  let current = member(usage, "window")
+  let weekly = member(usage, "weekly")
+  if is_object(current) {
+    let label = duration_name(member(current, "windowDurationMins")) ?? "current window"
+    rows = rows.push(Window(label: label, used: member(current, "usedPercent"), reset: member(current, "resetsAtMs"), scale: 1000.0))
+  }
+  if is_object(weekly) {
+    rows = rows.push(Window(label: "7d", used: member(weekly, "usedPercent"), reset: member(weekly, "resetsAtMs"), scale: 1000.0))
+  }
+  lines + aligned_windows(rows)
+}
+
+proc render_dsh(result: Any) -> List[Str] {
+  var lines = [heading("DeepSeek API")]
+  let available = truthy(member(result, "is_available"))
+  let label = if available { "available for API requests" } else { "insufficient for API requests" }
+  lines = lines.push("  " + color(label, if available { "32" } else { "31" }))
+  for balance in list_of(member(result, "balance_infos")) ?? [] {
+    lines = lines.push(f"  {display_text(member(balance, "currency"))}: {display_text(member(balance, "total_balance"))} total ({display_text(member(balance, "granted_balance"))} granted, {display_text(member(balance, "topped_up_balance"))} topped up)")
+  }
+  lines
+}
+
+proc agy_bucket_used(bucket: Any) -> Any {
+  if !is_object(bucket) { return null }
+  var remaining = member(bucket, "remaining_fraction")
+  if remaining == null { remaining = member(bucket, "remainingFraction") }
+  guard let fraction = number_of(remaining) else {
+    for key in ["usedPercent", "used_percent", "percent", "usage_percent"] {
+      let candidate = number_of(member(bucket, key))
+      if candidate != null { return candidate }
+    }
+    return null
+  }
+  (1.0 - fraction) * 100.0
+}
+
+proc agy_bucket_reset(bucket: Any) -> Any {
+  if !is_object(bucket) { return null }
+  for key in ["reset_time", "resetTime", "resetsAt", "reset_at", "reset"] {
+    let value = member(bucket, key)
+    if value != null { return value }
+  }
+  null
+}
+
+proc agy_windows(report: AgyReport) -> List[Window] {
+  var windows: List[Window] = []
+  for entry in list_of(report.groups) ?? [] {
+    if !is_object(entry) { continue }
+    let raw_name = text_of(member(entry, "name")) ?? ""
+    let name = raw_name.trim()
+    for bucket in list_of(member(entry, "buckets")) ?? [] {
+      if !is_object(bucket) { continue }
+      let bucket_id = text_of(member(bucket, "id")) ?? "quota"
+      let window_label = normalize_window_label(member(bucket, "window"), normalize_window_label(member(bucket, "name"), bucket_id))
+      let label = if name != "" { window_label + " " + name } else { window_label }
+      windows = windows.push(Window(label: label, used: agy_bucket_used(bucket), reset: agy_bucket_reset(bucket), scale: 1.0))
+    }
+  }
+  if windows.len() > 0 { return windows }
+  guard let text = text_of(report.report) else { return windows }
+  if text.trim() == "" { return windows }
+  for line in text.trim().lines() {
+    if line.trim() == "" { continue }
+    let parts = line.split("\t")
+    if parts.len() < 4 { continue }
+    let group_name = parts[0].trim()
+    let bucket_name = parts[1].trim()
+    var used: Any = null
+    match strip_suffix(parts[2].trim(), "%").trim().parse_float() {
+      Ok(number) => { used = 100.0 - number }
+      Err(_) => {}
+    }
+    let window_label = normalize_window_label(bucket_name, if group_name != "" { group_name } else { bucket_name })
+    let label = if group_name != "" { window_label + " " + group_name } else { window_label }
+    let reset = parts[3].trim()
+    windows = windows.push(Window(label: label, used: used, reset: if reset != "" { reset } else { null }, scale: 1.0))
+  }
+  windows
+}
+
+proc render_agy(report: AgyReport) -> List[Str] {
+  let lines = [heading("Antigravity")]
+  let windows = agy_windows(report)
+  if windows.len() == 0 { return lines.push(no_quota()) }
+  lines + aligned_windows(windows)
+}
+
+proc render_opencode(report: OpenCodeReport) -> List[Str] {
+  var lines = [heading("OpenCode Go")]
+  let email = text_of(report.email) ?? ""
+  if email != "" {
+    let org = text_of(report.org) ?? ""
+    lines = lines.push("  account: " + (if org != "" { f"{email} ({org})" } else { email }))
+  }
+  var rows: List[Window] = []
+  for window in opencode_windows(report) {
+    let label = if window.status != "" and window.status != "ok" { f"{window.label} [{window.status}]" } else { window.label }
+    rows = rows.push(Window(label: label, used: window.percent, reset: window.reset, scale: 1.0))
+  }
+  lines + aligned_windows(rows)
+}
+
+pure credit_float(value: Any) -> Float? {
+  guard let number = number_of(value) else { return null }
+  if number < 0.0 { 0.0 } else { number }
+}
+
+proc cmd_windows(report: CommandReport) -> List[Window] {
+  var rows: List[Window] = []
+  let windows = member(report.credits, "windowLimits")
+  for pair in [["fiveHour", "5h"], ["weekly", "7d"]] {
+    let window = member(windows, pair[0])
+    if !is_object(window) { continue }
+    guard let used = credit_float(member(window, "used")) else { continue }
+    guard let cap = credit_float(member(window, "cap")) else { continue }
+    if cap <= 0.0 { continue }
+    let percent = used / cap * 100.0
+    rows = rows.push(Window(label: pair[1], used: if percent > 100.0 { 100.0 } else { percent }, reset: member(window, "resetAt"), scale: 1000.0))
+  }
+  rows
+}
+
+proc render_cmd(report: CommandReport) -> List[Str] {
+  var lines = [heading("Command Code")]
+  let data = member(report.subscription, "data")
+  let plan_id = member(data, "planId")
+  let found = known_plan(plan_id)
+  let plan_name = found?.name ?? ""
+  let plan_total = found?.total ?? 0.0
+  let known = found != null
+  if known { lines = lines.push("  plan: " + plan_name) }
+  let balances = member(report.credits, "credits")
+  let monthly = credit_float(member(balances, "monthlyCredits")) ?? 0.0
+  let purchased = credit_float(member(balances, "purchasedCredits")) ?? 0.0
+  let free = credit_float(member(balances, "freeCredits")) ?? 0.0
+  var total_credits = monthly
+  if is_object(data) and member(data, "status") == "active" and known { total_credits = plan_total }
+  let remaining = monthly + purchased + free
+  let spent = credit_float(member(report.summary, "totalCost")) ?? 0.0
+  let pool = total_credits + purchased + free
+  let has_info = remaining > 0.0 or spent > 0.0
+  let used = if pool != 0.0 { (if pool - remaining > 0.0 { pool - remaining } else { 0.0 }) } else { 0.0 }
+  var percent: Float? = null
+  if pool > 0.0 and has_info { percent = if used / pool * 100.0 > 100.0 { 100.0 } else { used / pool * 100.0 } }
+  match percent {
+    null => {}
+    value => {
+      let detail = "$" + remaining.format(2) + " of $" + pool.format(2) + " credits left"
+      lines = lines.push(f"  credits: {usage_bar(value)} {percentage_text(value)} ({detail})")
+    }
+  }
+  lines = lines.push("  spent this period: $" + spent.format(2))
+  let period_end = text_of(member(data, "currentPeriodEnd")) ?? ""
+  if period_end != "" {
+    let delay = reset_delay(period_end, 1.0)
+    let stamp = iso_seconds(period_end)
+    let moment = if stamp != null { local_time(stamp ?? 0.0) } else { "unknown" }
+    lines = lines.push(f"  renews in {delay}" + (if moment != "unknown" { f" ({moment})" } else { "" }))
+  }
+  let rows = cmd_windows(report)
+  if rows.len() > 0 {
+    lines = lines + aligned_windows(rows)
+  } else if percent == null {
+    lines = lines.push(no_quota())
+  }
+  lines
+}
+
+type Outcome = {text: Str, failure: Str}
+type Running = {item: Provider, out: Path, err: Path}
+
+proc rendered(lines: List[Str]) -> Outcome { Outcome(text: lines.join("\n") + "\n", failure: "") }
+
+proc failed(problem: Error) -> Outcome { Outcome(text: "", failure: problem.message) }
+
+proc execute(name: Str) -> Outcome {
+  match name {
+    "claude" => match query_claude() {
+      Ok(report) => rendered(render_claude(report))
+      Err(problem) => failed(problem)
+    }
+    "cmd" => match query_cmd() {
+      Ok(report) => rendered(render_cmd(report))
+      Err(problem) => failed(problem)
+    }
+    "codex" => match query_codex() {
+      Ok(report) => rendered(render_codex(report))
+      Err(problem) => failed(problem)
+    }
+    "muse" => match query_muse() {
+      Ok(report) => rendered(render_muse(report))
+      Err(problem) => failed(problem)
+    }
+    "dsh" => match query_dsh() {
+      Ok(report) => rendered(render_dsh(report))
+      Err(problem) => failed(problem)
+    }
+    "agy" => match query_agy() {
+      Ok(report) => rendered(render_agy(report))
+      Err(problem) => failed(problem)
+    }
+    else => match query_opencode() {
+      Ok(report) => rendered(render_opencode(report))
+      Err(problem) => failed(problem)
+    }
+  }
+}
+
+proc report_failure(item: Provider, message: Str) -> Unit {
+  let _ = io.write_stderr(color_for(f"{item.title}: {message}", "1;31", 2) + "\n")
+}
+
+proc run_single(item: Provider) -> Int {
+  let outcome = execute(item.name)
+  if outcome.failure != "" {
+    report_failure(item, outcome.failure)
+    return 1
+  }
+  let _ = io.write_stdout(outcome.text)
+  0
+}
+
+proc fan_out(items: List[Provider]) -> Result[Int, Error] {
+  let launcher = env.get("USAGE_LAUNCHER") ?? ""
+  if launcher == "" { return Err(Failure.Failed("usage must be started through its launcher")) }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let directory = scratch.host_path()?
+  var overlay: Map[Bytes] = {}
+  overlay["USAGE_COLOR_OUT"] = bytes.from_text(if stream_color(1) { "1" } else { "0" })
+  overlay["USAGE_COLOR_ERR"] = bytes.from_text(if stream_color(2) { "1" } else { "0" })
+  var running: List[Running] = []
+  var handles: List[ProcessHandle] = []
+  for item in items {
+    let out = fp"{directory}/{item.name}.out"
+    let err = fp"{directory}/{item.name}.err"
+    let child = spawn process.command_argv("sh", ["sh", launcher, item.name], env: overlay, stdout: out, stderr: err)?
+    running = running.push(Running(item: item, out: out, err: err))
+    handles = handles.push(child)
+  }
+  var failures = 0
+  while handles.len() > 0 {
+    let done = process.wait_timeout(handles, 100ms)?
+    guard let finished = done else { continue }
+    let entry = running[finished.index]
+    let code = if finished.status.signaled() { 1 } else { finished.status.exit_code()? }
+    let text = entry.out.read_text()?
+    let messages = entry.err.read_text()?
+    if text != "" { io.write_stdout(text)? }
+    if messages != "" { io.write_stderr(messages)? }
+    if code != 0 {
+      failures += 1
+      if messages == "" { report_failure(entry.item, f"exited with status {code}") }
+    }
+    running = [running[index] for index in range(running.len()) if index != finished.index]
+    handles = [handles[index] for index in range(handles.len()) if index != finished.index]
+  }
+  Ok(if failures > 0 { 1 } else { 0 })
+}
+
+proc print_version() -> Int {
+  let footer = if unix.isatty(1) { "\n" + FOOTER + "\n" } else { "" }
+  match io.write_stdout(f"usage {VERSION} (source tree)\n" + (if footer != "" { footer } else { "" })) {
+    Ok(_) => 0
+    Err(_) => 1
+  }
+}
+
+proc run_cli(argv: List[Str]) -> Int {
+  if argv == ["--version"] or argv == ["version"] { return print_version() }
+  let names = provider_names()
+  if argv == ["-h"] or argv == ["--help"] or (argv.len() == 2 and argv[0] in names and (argv[1] == "-h" or argv[1] == "--help")) {
+    match io.write_stdout(help_text() + "\n\n" + FOOTER + "\n") {
+      Ok(_) => { return 0 }
+      Err(_) => { return 1 }
+    }
+  }
+  if argv.len() > 1 or (argv.len() == 1 and !(argv[0] in names)) {
+    let _ = io.write_stderr(help_text())
+    return 2
+  }
+  var candidates = providers()
+  var selected = false
+  if argv.len() == 1 {
+    selected = true
+    candidates = [item for item in providers() if item.name == argv[0]]
+  }
+  var available: List[Provider] = []
+  for item in candidates {
+    match process.which(item.binary) {
+      Ok(_) => { available = available.push(item) }
+      Err(_) => {
+        if selected {
+          let _ = io.write_stderr(f"usage: {item.binary} is not installed\n")
+          return 1
+        }
+      }
+    }
+  }
+  if available.len() == 0 {
+    let _ = io.write_stderr("usage: no supported subscription-usage CLI is installed\n")
+    return 1
+  }
+  if available.len() == 1 { return run_single(available[0]) }
+  match fan_out(available) {
+    Ok(code) => code
+    Err(problem) => {
+      let _ = io.write_stderr(f"usage: {problem.message}\n")
+      1
+    }
+  }
+}
+
+exit run_cli(args)
