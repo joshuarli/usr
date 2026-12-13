@@ -172,15 +172,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-102 · P3 · Reusable Tailscale auth key leaks into argv and installer children
-
-- **Area:** Alpine provisioner · secrets
-- **Where:** host/alpine/provision.py:691, 54, 1059; tools/sync/installer.py:3325, 1749, 1806
-- **Problem:** tailscale up receives --auth-key=KEY on its argv, visible in ps while it runs, and README:155 recommends a reusable key. as_user uses su without -l and installer.py passes env=dict(os.environ) to children, so TS_AUTHKEY reaches vendor bash installers and npm installs run by sync tools. Unproven at runtime: depends on busybox su keeping the environment.
-- **Recommendation:** Remove TS_AUTHKEY from the environment given to as_user and installer children, and pass it to tailscale through a 0600 file or stdin. Acceptance: a unit test shows neither the as_user environment nor the tailscale argv carries the key.
-- **Fix with:** security
-- **Effort:** S
-
 ### USR-103 · P3 · workflow-lint template-injection misses workflow_run fields and github-script
 
 - **Area:** workflow-lint · security lint

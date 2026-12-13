@@ -191,6 +191,10 @@ provisioning:
 wget -O - https://17166969.xyz/setup.sh | TS_AUTHKEY=tskey-auth-... sh
 ```
 
+The provisioner removes `TS_AUTHKEY` from the environment of every child
+process, including the setup user's `sync` runs, and hands the key to
+`tailscale up` through a private temporary file rather than argv.
+
 Without `TS_AUTHKEY`, an install with a terminal requests device authorization:
 it prints the device authorization URL to open and waits up to two minutes for
 you to finish.

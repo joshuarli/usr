@@ -45,6 +45,7 @@ CLOCKSOURCE = Path("/sys/devices/system/clocksource/clocksource0/current_clockso
 MODULES = ("tun", "tcp_bbr")
 CONGESTION = Path("/proc/sys/net/ipv4/tcp_available_congestion_control")
 MODES = ("server", "desktop")
+SECRET_ENV = ("TS_AUTHKEY",)
 
 
 class Refusal(Exception):
@@ -53,6 +54,7 @@ class Refusal(Exception):
 
 def run(args: list[str], *, check: bool = True, env: dict[str, str] | None = None,
         interactive: bool = False) -> subprocess.CompletedProcess[str]:
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in SECRET_ENV}
     proc = subprocess.run(args, text=True, env=env, cwd=HERE, check=False,
                           capture_output=not interactive, stdin=None if interactive else subprocess.DEVNULL)
     if check and proc.returncode != 0:
@@ -825,7 +827,10 @@ def tailscale_task(ctx: Context) -> Task:
         if state() == "Running":
             run(["tailscale", "set", "--ssh"])
         elif ctx.authkey:
-            run(["tailscale", "up", "--ssh", f"--auth-key={ctx.authkey}", "--timeout=60s"])
+            with tempfile.NamedTemporaryFile("w", prefix="tailscale-authkey-") as key:
+                key.write(ctx.authkey)
+                key.flush()
+                run(["tailscale", "up", "--ssh", f"--auth-key=file:{key.name}", "--timeout=60s"])
         elif sys.stderr.isatty():
             print("home: Tailscale device authorization is required; open the URL printed below", file=sys.stderr)
             if not ok(["tailscale", "up", "--ssh", "--timeout=120s"], interactive=True):
