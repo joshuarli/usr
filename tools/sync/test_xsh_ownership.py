@@ -9,6 +9,7 @@ import signal
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from collections.abc import Callable
@@ -17,7 +18,7 @@ from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import xsh_prepared
-from test_integration import XSH, XshHomeFixture
+from test_integration import SOURCE, XSH, XSH_BUILDLIB, XshHomeFixture
 
 MODULE = Path(__file__).stem
 SKIPPED = (".local/share/buildlib/cache", "Library")
@@ -527,6 +528,81 @@ class XshOwnershipTests(XshHomeFixture):
                           {**recorded, "installed": {name: value for name, value in recorded["installed"].items() if name != entry}}):
             with self.assertRaises(self.failureException):
                 replays(corrupted)
+
+
+@unittest.skipUnless(XSH, xsh_prepared.unavailable())
+class FingerprintTests(unittest.TestCase):
+    """`sync_ownership.fingerprint` hashes headers and file bodies as one stream, matching the independent Python reference, with no scratch file."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.scratch = self.root / "scratch"
+        self.scratch.mkdir()
+        self.env = xsh_prepared.environment(self.root, XSH_MODULE_PATH=f"{XSH_BUILDLIB}:{SOURCE}", TMPDIR=str(self.scratch))
+        self.tree = self.root / "tree"
+        (self.tree / "bin").mkdir(parents=True)
+        (self.tree / "bin/tool").write_bytes(os.urandom(200000) + b"tail")
+        (self.tree / "bin/tool").chmod(0o4755)
+        (self.tree / "bin/empty").write_bytes(b"")
+        (self.tree / "caf\u00e9").write_text("naive")
+        (self.tree / "lib/__pycache__").mkdir(parents=True)
+        (self.tree / "lib/__pycache__/a.pyc").write_bytes(b"cache")
+        (self.tree / "lib/sub/__pycache__").mkdir(parents=True)
+        (self.tree / "lib/sub/__pycache__/b.pyc").write_bytes(b"cache")
+        (self.tree / "lib/sub/real").write_text("real")
+        (self.tree / "__pycache__").symlink_to("lib")
+        (self.tree / "dangling").symlink_to("missing/target")
+        (self.tree / "etc/conf.d").mkdir(parents=True)
+        (self.tree / "etc/conf.d").chmod(0o2750)
+
+    def fingerprint(self, kind: str, path: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([XSH, str(SOURCE / "test_ownership_driver.xsh"), "--", kind, str(path)],
+                              env=self.env, text=True, capture_output=True, timeout=60, check=False)
+
+    def agree(self, kind: str, path: Path, exact: bool = False) -> None:
+        result = self.fingerprint("DX" if exact else kind, path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), xsh_prepared.fingerprint(path, kind, exact=exact) or "null")
+        self.assertEqual(list(self.scratch.iterdir()), [], "the fingerprint wrote scratch")
+
+    def test_every_kind_matches_the_reference(self):
+        self.agree("D", self.tree)
+        self.agree("D", self.tree, exact=True)
+        self.assertNotEqual(xsh_prepared.fingerprint(self.tree, "D"), xsh_prepared.fingerprint(self.tree, "D", exact=True))
+        self.agree("F", self.tree / "bin/tool")
+        self.agree("F", self.tree / "bin/empty")
+        self.agree("S", self.tree / "bin/tool")
+        self.agree("F", self.tree / "dangling")
+        self.agree("K", self.tree / "caf\u00e9")
+
+    def test_a_missing_or_mismatched_path_has_no_fingerprint(self):
+        self.agree("F", self.tree / "absent")
+        self.agree("D", self.tree / "bin/tool")
+        self.agree("F", self.tree)
+        self.agree("D", self.tree / "__pycache__")
+
+    def test_a_file_body_that_cannot_be_read_returns_an_error_and_no_digest(self):
+        if os.geteuid() == 0:
+            self.skipTest("root reads any file")
+        (self.tree / "lib/sub/zzz").write_text("unreadable")
+        (self.tree / "lib/sub/zzz").chmod(0)
+        result = self.fingerprint("D", self.tree)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Permission denied", result.stderr)
+        sparse = self.fingerprint("S", self.tree / "lib/sub/zzz")
+        self.assertEqual(sparse.stdout.strip(), xsh_prepared.fingerprint(self.tree / "lib/sub/zzz", "S"))
+
+    def test_a_special_file_returns_an_error_and_no_digest(self):
+        os.mkfifo(self.tree / "pipe")
+        result = self.fingerprint("D", self.tree)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("unverifiable special file", result.stderr)
+        with self.assertRaises(ValueError):
+            xsh_prepared.fingerprint(self.tree, "D")
 
 
 if __name__ == "__main__":

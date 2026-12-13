@@ -176,14 +176,14 @@ proc retirable(location: Path) -> Result[Bool, Error] {
   Ok(!(notices.is_symlink() ?? false) and (!sync_locked.lexists(notices) or sync_locked.followed_file(notices)))
 }
 
-proc retire_payload(location: Path, proofs: Map[sync_ownership.Claim], active: Path, scratch: Path) -> Result[Bool, Error] {
+proc retire_payload(location: Path, proofs: Map[sync_ownership.Claim], active: Path) -> Result[Bool, Error] {
   return Ok(false) when !retirable(location)?
   let claimed = match proofs.get(location.display()) {
     Ok(found) => found
     Err(_) => null
   }
   if let proof = claimed {
-    let identity = sync_ownership.fingerprint(location, "D", scratch)?
+    let identity = sync_ownership.fingerprint(location, "D")?
     return Ok(false) when proof.kind != "D" or identity != proof.fingerprint
   } else if location != active {
     return Ok(false)
@@ -203,13 +203,11 @@ proc retire_payloads(site: sync_locked.Site, ownership: Path, cache: Path, activ
     }
   }
   let digest = regex.compile("^[0-9a-f]{64}$")?
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
   var removed: List[Path] = []
   for entry in fs.children(cache, ordered: true)? {
     let location = entry.path
     if !digest.matches(entry.name) or (location.is_symlink() ?? false) or !(location.is_dir() ?? false) { continue }
-    match retire_payload(location, proofs, active, scratch.host_path()?) {
+    match retire_payload(location, proofs, active) {
       Ok(true) => { removed = removed.push(location) }
       Ok(false) => {}
       Err(failure) => { sync_locked.warn(site, f"Warning: cannot retire {location}: {failure.message}") }

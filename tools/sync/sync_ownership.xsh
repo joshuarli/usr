@@ -19,28 +19,35 @@ proc octal(mode: Int) -> Str {
 
 const RUNTIME_CACHE = "__pycache__"
 
-proc fingerprint_input(item: Path, label: Str, sparse: Bool, prune: Bool, spool: Path, header: Path, offset: Int) -> Result[Int, Error] {
-  let stat = fs.stat(item, follow_symlinks: false)?
+stream fingerprint_input(root: FsRoot, rel: RelPath, label: Str, sparse: Bool, prune: Bool) [fs, error] -> Stream[Bytes] {
+  let stat = root.stat(rel, follow_symlinks: false)?
   let mode = octal(stat.mode)
-  let line = match stat.kind {
-    "symlink" => f"L {label} {mode} {item.readlink()?}\n"
-    "dir" => f"D {label} {mode}\n"
-    "file" => f"F {label} {mode} {stat.size}\n"
-    else => { return Err(OwnershipError.Invalid(f"unverifiable special file: {item}")) }
-  }
-  header.write(line)?
-  let copied = bytes.copy_file(header, spool, dest_offset: offset, truncate: false)?
-  var end = offset + copied.bytes
-  if stat.kind == "dir" {
-    for child in fs.children(item, ordered: true)? {
-      if prune and child.name == RUNTIME_CACHE and entry_kind(child.path)? == "dir" { continue }
-      end = fingerprint_input(child.path, f"{label}/{child.name}", sparse, prune, spool, header, end)?
+  if stat.kind == "symlink" {
+    yield bytes.from_text(f"L {label} {mode} {root.readlink(rel)?}\n")
+  } else if stat.kind == "dir" {
+    yield bytes.from_text(f"D {label} {mode}\n")
+    let listed = root.children(rel)?
+    yield Err(OwnershipError.Invalid(f"cannot list {label}: {listed.error_kind ?? listed.state}"))? unless listed.enumeration_succeeded
+    for child in listed.children |> sort-by { .name() } {
+      if prune and child.name() == RUNTIME_CACHE and runtime_cache(root, child)? { continue }
+      yield @fingerprint_input(root, child, f"{label}/{child.name()}", sparse, prune)
     }
-  } else if stat.kind == "file" and !sparse {
-    let body = bytes.copy_file(item, spool, dest_offset: end, truncate: false)?
-    end += body.bytes
+  } else if stat.kind == "file" {
+    yield bytes.from_text(f"F {label} {mode} {stat.size}\n")
+    yield @root.read_chunks(rel)? unless sparse
+  } else {
+    yield Err(OwnershipError.Invalid(f"unverifiable special file: {label}"))?
   }
-  Ok(end)
+}
+
+proc runtime_cache(root: FsRoot, child: RelPath) -> Result[Bool, Error] {
+  match root.stat(child, follow_symlinks: false) {
+    Ok(found) => Ok(found.kind == "dir")
+    Err(failure) => {
+      return Ok(false) when failure.errno == 2 or failure.errno == 20
+      Err(failure)
+    }
+  }
 }
 
 ## Fingerprint one symlink exactly as Python sync's ownership manifest does.
@@ -52,16 +59,16 @@ export proc link_fingerprint(item: Path) -> Result[Str, Error] {
 
 ## Fingerprint a path as Python sync's manifest does, or null when it is missing or not of the claimed kind. A directory claim leaves out
 ## the `__pycache__` directories running an interpreter writes into its release tree, so that use does not change the proof.
-export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
-  fingerprint_tree(item, kind, scratch, kind == "D")
+export proc fingerprint(item: Path, kind: Str) -> Result[Str?, Error] {
+  fingerprint_tree(item, kind, kind == "D")
 }
 
 ## The fingerprint of a path with every entry counted, as proofs recorded before `fingerprint` left runtime caches out hold it.
-export proc exact_fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
-  fingerprint_tree(item, kind, scratch, false)
+export proc exact_fingerprint(item: Path, kind: Str) -> Result[Str?, Error] {
+  fingerprint_tree(item, kind, false)
 }
 
-proc fingerprint_tree(item: Path, kind: Str, scratch: Path, prune: Bool) -> Result[Str?, Error] {
+proc fingerprint_tree(item: Path, kind: Str, prune: Bool) -> Result[Str?, Error] {
   let stat = match fs.stat(item, follow_symlinks: false) {
     Ok(found) => found
     Err(failure) => {
@@ -71,10 +78,10 @@ proc fingerprint_tree(item: Path, kind: Str, scratch: Path, prune: Bool) -> Resu
   }
   return Ok(null) when kind == "D" and stat.kind != "dir"
   return Ok(null) when kind != "D" and stat.kind == "dir"
-  let spool = fp"{scratch}/fingerprint"
-  spool.write("")?
-  let _ = fingerprint_input(item, ".", kind == "S", prune, spool, fp"{scratch}/header", 0)?
-  Ok((hash.sha256(spool)?).hex())
+  let top = stat.kind == "dir"
+  let root = fs.open_root(if top { item } else { item.parent() })?
+  let rel = if top { Path(".").require(RelPath)? } else { Path(item.name()).require(RelPath)? }
+  Ok(hash.digest_stream(fingerprint_input(root, rel, ".", kind == "S", prune), "sha256")?.hex())
 }
 
 ## Create the writer lease owner-only, as Python sync does, or narrow an existing one in place so a holder's lock keeps its inode.
@@ -361,9 +368,7 @@ export proc owns(ownership: Path, kind: Str, location: Path) -> Result[Bool, Err
     Ok(found) => found
     Err(_) => { return Ok(true) }
   }
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
-  let identity = match fingerprint(location, kind, scratch.host_path()?) {
+  let identity = match fingerprint(location, kind) {
     Ok(found) => found
     Err(_) => { return Ok(false) }
   }
@@ -503,14 +508,11 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
   let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
   var manifest = load(ownership)?
   var proved = false
-  let scratch = fs.temp_sibling(ownership)?
-  defer { let _ = scratch.remove() }
-  scratch.mkdir()?
   let recorded = [line for line in wanted.to_list() if line not in existing or line.split("\t", maxsplit: 1)[1] not in dropped]
   for line in recorded |> sort {
     let parts = line.split("\t", maxsplit: 1)
     if parts[0] in ["F", "D", "K", "S"] {
-      if let identity = fingerprint(Path(parts[1]), parts[0], scratch)? {
+      if let identity = fingerprint(Path(parts[1]), parts[0])? {
         manifest = manifest.set(Path(parts[1]).display(), Claim(kind: parts[0], fingerprint: identity))
         proved = true
       }

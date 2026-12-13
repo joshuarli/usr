@@ -150,9 +150,7 @@ proc proved(context: Context, binary: Path) -> Result[Bool, Error] {
   let key = binary.display()
   return Ok(false) when key not in manifest
   let claim = manifest.get(key)?
-  let stage = fs.tempdir()?
-  defer { let _ = stage.close() }
-  let identity = sync_ownership.fingerprint(binary, "K", stage.host_path()?)?
+  let identity = sync_ownership.fingerprint(binary, "K")?
   Ok(claim.kind == "K" and identity != null and claim.fingerprint == (identity ?? ""))
 }
 
