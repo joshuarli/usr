@@ -421,9 +421,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("session", (SESSION,), py("tools/session/tests/test_session.py"),
           ("tools/session/", "dotfiles/base/.local/bin/session-inspect",
            "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"), tmpdir=True),
-    Check("macos-tool", (MACOS_TOOLS,), py("host/macos/macos-test.py"), ("host/macos/macos", "host/macos/macos-test.py"), tmpdir=True),
-    Check("macos-lean", (MACOS_TOOLS,), py("host/macos/lean-test.py"), ("host/macos/lean.py", "host/macos/lean-test.py"), tmpdir=True),
-    Check("macos-ruff", (MACOS_TOOLS,), ("uvx", RUFF, "check", "host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), ("host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), needs=("uvx",)),
+    Check("macos-tool", (MACOS_TOOLS,), ("sh", "host/macos/test.sh", "macos-test.xsh"), ("host/macos/macos", "host/macos/macos.xsh", "host/macos/macos_args.xsh", "host/macos/macos_prefs.xsh", "host/macos/plist.xsh", "host/macos/lean.xsh", "host/macos/lean-worker.xsh", "host/macos/macos-test.xsh", "host/macos/test.sh", *XSH_RUNTIME), tmpdir=True),
+    Check("macos-lean", (MACOS_TOOLS,), ("sh", "host/macos/test.sh", "lean-test.xsh"), ("host/macos/lean.xsh", "host/macos/lean-worker.xsh", "host/macos/plist.xsh", "host/macos/lean-test.xsh", "host/macos/test.sh", *XSH_RUNTIME), tmpdir=True),
 )
 
 SUITE: tuple[str, ...] = (

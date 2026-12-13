@@ -32,9 +32,6 @@ dotfiles/worktree-prepare-test.py
 dotfiles/worktree-retire-test.py
 host/alpine/provision.py
 host/alpine/tests/test_provision.py
-host/macos/lean-test.py
-host/macos/lean.py
-host/macos/macos-test.py
 share/fonts/coverage.py
 share/fonts/refine.py
 src/test_wol.py

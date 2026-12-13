@@ -10,4 +10,10 @@ case "$(uname -sm)" in
 esac
 entry=$1
 shift
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/$entry" "$root" "$@"
+mkdir -p "${TMPDIR:-$root/.work/tmp}"
+TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
+scratch=$(mktemp -d "$TMPDIR/macos-test.XXXXXX")
+trap 'rm -rf "$scratch"' EXIT INT TERM
+XSH_MODULE_PATH=$here:$root/tools/sync
+export TMPDIR XSH_MODULE_PATH
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/$entry" "$root" "$scratch" "$@"
