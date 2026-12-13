@@ -15,8 +15,11 @@ the native fast path still run through XSH.
 Run `standards check` to test the current examples, then `standards manifest`
 after changing a standard. The registered `standards-manifest` check verifies
 the checked-in manifest even on hosts without Cargo. Run
-`python3 -I tools/standards/test_native.py` to compare the native binary with
-the XSH CLI and test invalid patterns.
+`sh dotfiles/xsh-test.sh standards-native` to compare the native binary with
+the XSH CLI and test invalid patterns. The cases that need the native binary
+are skipped, with the reason printed, when `USR_HOOK_BIN` is unset and
+`cargo --version` fails because the host has no usable toolchain; a usable
+cargo whose build fails still fails the suite.
 
 ## Reference corpus
 
@@ -32,6 +35,7 @@ From the repository root, run:
 sh tools/standards/reference-corpus.sh check
 ```
 
+`check` skips with a notice in a shallow clone, which lacks the recorded history.
 The runner uses the pinned XSH runtime. It copies the candidate CLI into
 a scratch clone of the reference revision under `.work/tmp` and excludes
 those files from Git selection. It runs a copy of the current launcher outside the clone so the historical

@@ -62,7 +62,7 @@ lint: ## Run repository lint checks
 
 bench: ## Time representative sync, mdtool and todo journeys (BENCH_ARGS=--rounds N)
 	@mkdir -p .work/tmp
-	@TMPDIR="$$PWD/.work/tmp" python3 -I tools/bench/bench.py $(BENCH_ARGS)
+	@TMPDIR="$$PWD/.work/tmp" sh tools/bench/bench.sh $(BENCH_ARGS)
 
 .PHONY: clean
 clean: ## Remove local Python test caches for sync and Pi

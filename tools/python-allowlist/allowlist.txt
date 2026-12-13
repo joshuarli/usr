@@ -16,12 +16,8 @@ share/fonts/coverage.py
 share/fonts/refine.py
 src/test_wol.py
 src/wol.py
-tools/bench/bench.py
-tools/bench/test_bench.py
 tools/close-stale-prs/src/close_stale_prs.py
 tools/close-stale-prs/tests/test_close_stale_prs.py
-tools/experiment/experiment.py
-tools/experiment/tests/test_experiment.py
 tools/hook-fastpath/harness.py
 tools/hook-fastpath/replay.py
 tools/hook-fastpath/shell.py
@@ -33,11 +29,6 @@ tools/mdtool/src/mdtool.py
 tools/pi/release_cache.py
 tools/pi/test_release_install.py
 tools/pi/test_sync_bridge_offline.py
-tools/session/session.py
-tools/session/tests/test_session.py
-tools/skills/test_usage.py
-tools/skills/usage.py
-tools/standards/test_native.py
 tools/sync/capabilities.py
 tools/sync/checks.py
 tools/sync/claude-worker-test.py
@@ -56,7 +47,6 @@ tools/sync/test_integration.py
 tools/sync/test_json_text.py
 tools/sync/test_launcher.py
 tools/sync/test_links.py
-tools/sync/test_usr_hook_release.py
 tools/sync/test_xsh_acquire.py
 tools/sync/test_xsh_auth.py
 tools/sync/test_xsh_bridges.py
@@ -79,7 +69,6 @@ tools/sync/test_xsh_tools_node.py
 tools/sync/test_xsh_tools_pi.py
 tools/sync/test_xsh_tools_release.py
 tools/sync/test_xsh_uninstall.py
-tools/sync/usr_hook_release.py
 tools/sync/xsh_lock.py
 tools/sync/xsh_prepared.py
 tools/usage/tests/test_usage.py

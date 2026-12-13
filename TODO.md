@@ -328,7 +328,7 @@ Next: 213
 
 - **Area:** Sync · CLI output
 - **Where:** tools/sync/sync.xsh (apply --json)
-- **Problem:** USR-126 moved LINK progress to stderr for links --json only. apply --json still prints LINK lines on stdout ahead of the JSON document, and tools/bench/bench.py still keeps its last_json workaround and tolerates .local/state/dl through PLAN_STATE_DIRS, which USR-179 made unnecessary; docs/development.md still says plan creates that directory.
+- **Problem:** USR-126 moved LINK progress to stderr for links --json only. apply --json still prints LINK lines on stdout ahead of the JSON document, and tools/bench/workload.xsh still keeps its last_json workaround and tolerates .local/state/dl through PLAN_STATE_DIRS, which USR-179 made unnecessary; docs/development.md still says plan creates that directory.
 - **Recommendation:** Send progress to stderr under apply --json, then drop the bench workarounds and the stale development.md sentence. Acceptance: stdout of sh sync apply --json into a scratch home parses as one JSON value and bench runs without last_json.
 - **Fix with:** root-cause
 - **Effort:** S
