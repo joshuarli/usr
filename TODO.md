@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 212
+Next: 213
 
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
@@ -52,6 +52,15 @@ Next: 212
 - **Where:** .github/workflows (Verify Pi offline setup and bridge, Offline Pi package and sync acceptance step)
 - **Problem:** The workflow step runs sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py, which was deleted with the Python sync executor, so every push to main fails it at once with "can't open file ... test_installer.py" (runs on d7ca8257, c155c033 and da4ccf95 on 2026-12-13). Nothing after that line runs, so the Pi offline, bridge and worker acceptance in that job has not run in CI since.
 - **Recommendation:** Replace the step with the XSH installer suites that cover the agent-browser installer, or remove it, then run gh actions-lock. Acceptance: the workflow passes on main and still runs the Pi offline, sync bridge and worker acceptance steps.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-212 · P2 · Pi Code Mode qualification fails its mail check on main
+
+- **Area:** CI · Pi Code Mode
+- **Where:** tools/code-mode/test_pi_mail.mjs:186, 290; .github/workflows (Pi Code Mode qualification, probe.py check --pi)
+- **Problem:** The mail check fails on every platform in the workflow: the script the test sends is rejected with "SyntaxError: unexpected token: 'sh'" at <input>:1:1, after one bash call succeeds. It failed the same way on c155c033 and on 242354e1 (2026-12-13), so it predates the second backlog run; the last success was 328e8d98.
+- **Recommendation:** Reproduce with probe.py check --pi against the pinned runtime, find whether the test, the Pi code-mode extension or the runtime pin changed the expected script form between 328e8d98 and 85800c16, and fix the source. Acceptance: the workflow passes on main.
 - **Fix with:** root-cause
 - **Effort:** S
 
@@ -288,7 +297,6 @@ Next: 212
 - **Recommendation:** If wanted, package pi-web-access through a pinned release, re-verify its source revision, grant it per-tool to approved roles through the typed tool allowlist and Pi child extensions on Pi lanes and through a scoped ACP mcp_servers entry on FX lanes, and prove search, fetch, citation and restart offline before any live check.
 - **Fix with:** none
 - **Effort:** L
-
 ### USR-125 · P4 · check-parallel is a second full runner with different coverage
 
 - **Area:** Tests · tier shape
@@ -297,6 +305,7 @@ Next: 212
 - **Recommendation:** Decide whether check-parallel becomes the documented full tier or is removed once the registry covers every suite. Acceptance: one documented full-suite entrypoint.
 - **Fix with:** simplify
 - **Effort:** S
+
 ### USR-147 · P4 · Verify macOS setup mutations on a disposable host
 
 - **Area:** Tests · macOS setup
