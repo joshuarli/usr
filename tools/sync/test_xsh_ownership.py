@@ -64,6 +64,20 @@ class XshOwnershipTests(XshHomeFixture):
     def lines(self, record: Path) -> list[str]:
         return record.read_text().splitlines() if record.exists() else []
 
+    def test_every_serial_order_records_the_directories_the_runs_create(self):
+        (self.root / "dotfiles/base/.local/bin").mkdir(parents=True)
+        (self.root / "dotfiles/base/.local/bin/mine").write_text("#!/bin/sh\n")
+        subprocess.run(["git", "-C", str(self.root), "add", "dotfiles"], env=self.env, check=True)
+        records = {}
+        for order in (("links", "tools"), ("tools", "links")):
+            self.reset_home()
+            for command in order:
+                self.sync(*((command, "fd") if command == "tools" else (command,)))
+            records[order] = sorted(line for line in self.lines(self.record) if line.startswith("E\t"))
+        home = f"{self.root}/home"
+        self.assertEqual(records[("links", "tools")], [f"E\t{home}/.local/bin", f"E\t{home}/.xdg-state/dl"])
+        self.assertEqual(records[("tools", "links")], records[("links", "tools")])
+
     def old_layout(self, *args: str) -> None:
         """Run one command as earlier syncs did, with the record under `$HOME/.local/state`."""
         env = self.xsh_env

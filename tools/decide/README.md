@@ -6,6 +6,8 @@ A small standard-library CLI for **bounded advisory classification** with Cloudf
 
 Sign in once using `cf auth login`, then simply invoke `decide route` or `decide`. Your `cf` CLI resolves the selected OAuth profile and account, and refreshes credentials automatically. `decide` delegates inference to `cf ai run @cf/cloudflare/clef-flash --body @/dev/stdin`: request data stays on stdin, not in process arguments or temporary files. Use a recent cf release with `ai run` support.
 
+`decide --version` and `decide version` print `decide VERSION (source tree)`. On a terminal they add the maintainer footer once; redirected output is the single line. `-v` is not a version alias.
+
 Check login with `cf auth whoami`. `decide doctor` only checks local configuration or cf's presence; it cannot verify OAuth is currently valid. If several accounts are accessible, select the intended account through cf first. Explicit `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` still take precedence and retain the direct REST path. Missing or failing cf authentication returns an unavailable advisory result and never blocks your existing deterministic router.
 
 ## Routing tasks (default in orchestrate)

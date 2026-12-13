@@ -187,11 +187,12 @@ def updating() -> bool:
     return bool(os.environ.get(UPDATE))
 
 
-def fingerprint(path: Path, kind: str) -> str | None:
+def fingerprint(path: Path, kind: str, exact: bool = False) -> str | None:
     """The fingerprint the ownership manifest records for `path` claimed as `kind`: the test's reference for that format.
 
     It covers content, modes, relative paths and symlink destinations without following links; an "S" claim covers a
-    file's mode and size, never its content. None when the path is absent or of the wrong kind.
+    file's mode and size, never its content, and a "D" claim leaves out `__pycache__` directories unless `exact` counts
+    them, as proofs recorded before that did. None when the path is absent or of the wrong kind.
     """
     if not path.is_symlink() and not path.exists():
         return None
@@ -213,6 +214,8 @@ def fingerprint(path: Path, kind: str) -> str | None:
         elif stat.S_ISDIR(st.st_mode):
             digest.update(f"D {label} {mode:o}\n".encode())
             for child in sorted(item.iterdir(), key=lambda entry: entry.name):
+                if kind == "D" and not exact and child.name == "__pycache__" and child.is_dir() and not child.is_symlink():
+                    continue
                 visit(child, f"{label}/{child.name}")
         else:
             raise ValueError(f"unverifiable special file: {item}")
@@ -367,7 +370,7 @@ class Fixture:
 
 
 STAGED_NAMES = (re.compile(r"\.sync-link-(?P<random>[0-9a-f]{32})"), re.compile(r"\.(?:pending|dl-owned)-(?P<random>[a-z0-9_]{8})"),
-                re.compile(r"\.[\w-]+\.(?P<random>[a-z0-9_]{8})"), re.compile(r"\.[\w-]+\.(?P<random>[A-Za-z0-9]{6})\.tmp"))
+                re.compile(r"\.[\w-]+\.(?P<random>[a-z0-9_]{8})"), re.compile(r"\.[\w.-]+\.(?P<random>[A-Za-z0-9]{6})\.tmp"))
 CLAIMS = re.compile(r"dl-owned\.(?P<random>[0-9]+)\.claims")
 DEAD_PID = "999999"
 IDENTITIES = ("$STAGE", "$PATH")
@@ -453,7 +456,7 @@ def capture(home: Path, root: Path) -> HomeSnapshot:
             entries[name] = f"dir {mode & ~inherited:o}"
         elif stat.S_ISREG(st.st_mode):
             content = path.read_bytes()
-            if path.name.endswith(".verified.json"):
+            if ".verified.json" in path.name:
                 content = _verdicts(content.decode()).encode()
             elif path.parent.name.endswith(".pending-links"):
                 journal = json.loads(content)

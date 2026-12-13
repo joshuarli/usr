@@ -31,22 +31,6 @@ def die(message) -> NoReturn:
     raise ValueError(message)
 
 
-def dependency_versions():
-    dependencies = json.loads((PROJECT / "package.json").read_text())
-    dependencies = dependencies.get("optionalDependencies", dependencies.get("dependencies", {}))
-    versions = {}
-    for name in ("@earendil-works/pi-coding-agent", "pi-subagents"):
-        version = dependencies[name]
-        if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
-            die(f"{name} must be pinned to an exact version")
-        versions[name] = version
-    return versions
-
-
-def dependency_version():
-    return dependency_versions()["@earendil-works/pi-coding-agent"]
-
-
 def dependency_current(root: Path = PROJECT) -> bool:
     return pi_release.bridge_current(root, pi_offline.runtime_dir(HOME))
 

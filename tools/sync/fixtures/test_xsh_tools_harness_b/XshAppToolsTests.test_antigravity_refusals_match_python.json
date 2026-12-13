@@ -9,6 +9,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -48,6 +49,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -87,6 +89,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -126,6 +129,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -165,6 +169,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -206,6 +211,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -249,6 +255,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -292,6 +299,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {

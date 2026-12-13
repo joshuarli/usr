@@ -10,7 +10,6 @@ from typing import Iterable, TextIO
 PLAN_STATES = ("conflict", "apply", "check", "current", "login", "warn")
 APPLY_STATES = ("failed", "blocked", "applied", "current", "tolerated", "login")
 UNHEALTHY = ("conflict", "failed", "blocked")
-DOCTOR_UNHEALTHY = ("conflict", "apply", "failed", "blocked")
 QUIET = frozenset({"current", "check"})
 HIDDEN = QUIET | {"applied"}
 LABELS = {"current": "current", "check": "checked", "apply": "to apply", "conflict": "conflict",

@@ -80,7 +80,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ffmpeg": "file 644 text:release-1111111111111111111111111111111111111111\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-unknown-linux-musl-runtime\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-unknown-linux-musl-runtime\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ffprobe\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-aarch64-unknown-linux-musl-runtime\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }

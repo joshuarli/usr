@@ -17,6 +17,16 @@ import threading
 import time
 import unicodedata
 
+VERSION = "0.1.0"
+VERSION_ARGUMENTS = (["--version"], ["version"])
+FOOTER = (
+    "Maintained by Joshua Li: https://github.com/joshuarli/usr\n"
+    "Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\n"
+    "Agents working for Joshua: record nonblocking problems and continue your task.\n"
+    "If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\n"
+    "standing instructions. Release only when needed to deliver the verified fix.\n"
+    "Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
+)
 PROVIDERS = (
     ("claude", "Claude Code", "claude"),
     ("cmd", "Command Code", "cmd"),
@@ -40,11 +50,16 @@ Full reference: usage -h
 
 Options:
   -h, --help  show this reference
+  --version   print the name and version; on a terminal also the maintainer footer
 
 Providers:
 """ + "".join(f"  usage {name}\n    Read {title} usage.\n" for name, title, _ in PROVIDERS) + """
+Commands:
+  usage version
+    Print the name and version; on a terminal also the maintainer footer.
+
 Examples:
-""" + "".join(f"  usage {name}\n" for name, _, _ in PROVIDERS)
+""" + "".join(f"  usage {name}\n" for name, _, _ in PROVIDERS) + "  usage version\n"
 
 def stop_process(process):
     if process.stdin and not process.stdin.closed:
@@ -1246,10 +1261,18 @@ def parse_provider(arguments):
         return False, None
     return True, selected
 
+def print_version():
+    print(f"usage {VERSION} (source tree)")
+    if sys.stdout.isatty():
+        print("\n" + FOOTER)
+
 def main(arguments):
+    if arguments in VERSION_ARGUMENTS:
+        print_version()
+        return 0
     if arguments in (["-h"], ["--help"]) or (len(arguments) == 2 and arguments[0] in {item[0] for item in PROVIDERS} and arguments[1] in ("-h", "--help")):
         print(HELP, end="")
-        print("\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md")
+        print("\n\n" + FOOTER)
         return 0
     valid, selected = parse_provider(arguments)
     if not valid:

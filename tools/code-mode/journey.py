@@ -202,7 +202,7 @@ class Session:
                 os.write(self.master, b"\x1b[1;1R")
 
     def screen(self) -> str:
-        return admission.text_of(bytes(self.raw))
+        return str(admission.text_of(bytes(self.raw)))
 
     def wait(self, done: Callable[[], bool], seconds: float) -> bool:
         until = time.monotonic() + seconds
@@ -226,7 +226,7 @@ class Session:
             return "ordinary"
         self.wait(lambda: admission.classify(self.screen()) is not None, 60)
         classified = admission.classify(self.screen())
-        return classified.state if classified else "no-banner"
+        return str(classified.state) if classified else "no-banner"
 
     def key(self, data: bytes) -> None:
         os.write(self.master, data)

@@ -15,6 +15,7 @@ const BCTL_COMMANDS = ["bctl"]
 const BCTL_REPOSITORY = "joshuarli/bctl"
 const BUILD_REPOSITORY = "laputa-systems/ssh-build"
 const BUILD_RELEASE_CANDIDATES = 5
+const BUILD_PIN = "build.pin.json"
 const CTRS_REPOSITORY = "joshuarli/ctrs"
 const CTRS_GUEST_FILES = ["Image", "initramfs.cpio", "data.img"]
 const PLAYER_REPOSITORY = "joshuarli/play"
@@ -37,6 +38,9 @@ type Own = {ok: Bool, claims: List[sync_ownership.Owned]}
 type Release = {tag: Str, asset: Str, version: Str, base: Str, sums: Str}
 type Ran = {code: Int, stdout: Str, stderr: Str}
 type Asset = {archive: Str, sha256: Str}
+type PinnedAsset = {name: Str, sha256: Str}
+type PinnedRelease = {repository: Str, tag: Str, assets: Map[PinnedAsset]}
+type BuildPin = {schema: Int, tools: Map[PinnedRelease]}
 type Member = {name: Str, kind: Str, size: Int, link: Str}
 
 error RuntimeArchiveError = Invalid
@@ -356,7 +360,7 @@ proc bundle(site: sync_locked.Site, spec: Spec) -> Result[sync_locked.Effect, Er
     let release = spec.release
     sync_release.check_release_manifest(site, spec.tool, release.base, release.tag, spec.product, spec.triple, release.version, spec.asset, release.sums)?
   }
-  claims = claims + sync_locked.missing_dirs(releases)
+  claims = claims + sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   sync_locked.fetching(site, f"Downloading {spec.asset} ...")
   let scratch = fs.tempdir()?
@@ -434,7 +438,47 @@ proc validate_bctl(site: sync_locked.Site, spec: Spec, staged: Path) -> Result[B
   Ok(true)
 }
 
-proc build_release(repository: Str, product: Str, triple: Str) -> Result[Release?, Error] {
+proc pinned_release(site: sync_locked.Site, tool: Str) -> Result[PinnedRelease?, Error] {
+  let location = fp"{site.lock.parent()}/{BUILD_PIN}"
+  let text = match location.read_text() {
+    Ok(found) => found
+    Err(failure) => {
+      return Ok(null) when failure.errno == 2
+      return Err(sync_locked.skip(site, tool, f"cannot read {location}: {failure.message}"))
+    }
+  }
+  let invalid = f"{location} is not valid: it needs schema 1 and a tools map of repository, tag and assets"
+  let decoded = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, invalid)) }
+  }
+  let pin = match decoded.require(BuildPin) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, invalid)) }
+  }
+  return Err(sync_locked.skip(site, tool, invalid)) when pin.schema != 1
+  match pin.tools.get(tool) {
+    Ok(found) => Ok(found)
+    Err(_) => Ok(null)
+  }
+}
+
+proc pinned_build_release(site: sync_locked.Site, tool: Str, held: PinnedRelease, repository: Str, product: Str, triple: Str) -> Result[Release?, Error] {
+  return Err(sync_locked.skip(site, tool, f"{BUILD_PIN} pins {tool} to {held.repository}, not {repository}")) when held.repository != repository
+  let wanted = match held.assets.get(triple) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, f"{BUILD_PIN} pins no {triple} asset for {tool}")) }
+  }
+  let base = f"https://github.com/{repository}/releases/download/{held.tag}"
+  let found = if let listing = sync_release.release_listing(base, product, triple, "")? { listing } else { return Ok(null) }
+  if found.asset != wanted.name or found.sha256 != wanted.sha256 {
+    return Err(sync_locked.skip(site, tool, f"pinned {tool} release {held.tag} lists {found.asset} with sha256 {found.sha256}, not the pinned {wanted.name} with sha256 {wanted.sha256}"))
+  }
+  Ok(Release(tag: held.tag, asset: found.asset, version: found.version, base: base, sums: found.sums))
+}
+
+proc build_release(site: sync_locked.Site, tool: Str, repository: Str, product: Str, triple: Str) -> Result[Release?, Error] {
+  if let held = pinned_release(site, tool)? { return pinned_build_release(site, tool, held, repository, product, triple) }
   let tags = sync_release.release_tags(f"https://github.com/{repository}/releases.atom", "release-", "")?
   var examined = 0
   for tag in tags {
@@ -460,17 +504,21 @@ pure build_triple(platform: Str, arch: Str) -> Str {
 proc install_build_tool(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Effect, Error] {
   let triple = build_triple(site.platform, arch_of(site))
   return Err(sync_locked.skip(site, tool, f"no ssh-build release for {site.platform}/{arch_of(site)}")) when triple == ""
-  let found = if let release = build_release(BUILD_REPOSITORY, tool, triple)? { release } else {
+  let found = if let release = build_release(site, tool, BUILD_REPOSITORY, tool, triple)? { release } else {
     return unchecked(site, tool, "no release found")
   }
   let home = if tool == "ssh" { home_of(site, "SSH_HOME", "ssh")? } else { home_of(site, "OXISH_HOME", "oxish")? }
   let launcher = if tool == "ssh" { "ssh" } else { "oxish-server" }
-  bundle(site, Spec(tool: tool, home: home, commands: if tool == "ssh" { SSH_COMMANDS } else { OXISH_COMMANDS },
+  let installed_effect = bundle(site, Spec(tool: tool, home: home, commands: if tool == "ssh" { SSH_COMMANDS } else { OXISH_COMMANDS },
                     state_name: if tool == "ssh" { "ssh" } else { "oxish-server" }, in_bin: tool != "ssh", asset: found.asset,
                     url: f"{found.base}/{found.asset}", sums_url: f"{found.base}/SHA256SUMS",
                     release_dir: fp"{home}/releases/{found.tag}-{triple}", ok_message: f"{tool} is current ({found.tag})",
                     install_message: f"Installed {site.dest}/{launcher}", release: found, product: tool, triple: triple,
-                    image_zip: "", image: "", top: ""))
+                    image_zip: "", image: "", top: ""))?
+  let selected = Path(sync_locked.link_text(fp"{home}/current")).basename()
+  let discarded = sync_locked.retain(fp"{home}/releases", "^release-[0-9a-f]{40}-[a-z0-9_-]+$", [selected], 1) ?? []
+  Ok(sync_locked.Effect(claims: installed_effect.claims, removed: installed_effect.removed + discarded,
+                        changed: installed_effect.changed or discarded.len() > 0))
 }
 
 proc bctl_latest_tag(site: sync_locked.Site) -> Result[Str, Error] {
@@ -833,7 +881,7 @@ proc install_ctrs(site: sync_locked.Site, root: Path) -> Result[sync_locked.Effe
   var guest_home = p"/"
   if site.platform == "darwin" {
     guest_home = guest_directory(site)?
-    claims = claims + sync_locked.missing_dirs(guest_home)
+    claims = claims + sync_locked.claim_dirs(site, guest_home)?
     guest_home.mkdir(parents: true)?
     let stage = fs.tempdir_in(guest_home.parent())?
     defer { let _ = stage.close() }
@@ -1496,7 +1544,7 @@ proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: 
     return Err(sync_locked.skip(site, tool, f"{release_dir} is not a release directory"))
   }
   let resolved = runtime_asset(site, tool, tag, triple, upstream)?
-  let claims = sync_locked.missing_dirs(releases)
+  let claims = sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   sync_locked.fetching(site, f"Downloading {resolved.asset} ...")
   let staged = fs.temp_sibling(fp"{releases}/ffmpeg")?
@@ -1617,7 +1665,7 @@ proc activate_ffmpeg_release(site: sync_locked.Site, home: Path, release_dir: Pa
 proc install_ffmpeg(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let triple = build_triple(site.platform, arch_of(site))
   return Err(sync_locked.skip(site, "ffmpeg", f"no ffmpeg-build release for {site.platform}/{arch_of(site)}")) when triple == ""
-  let found = if let release = build_release(FFMPEG_REPOSITORY, "ffmpeg-runtime", triple)? { release } else {
+  let found = if let release = build_release(site, "ffmpeg", FFMPEG_REPOSITORY, "ffmpeg-runtime", triple)? { release } else {
     return unchecked(site, "ffmpeg", "no release found")
   }
   let home = home_of(site, "FFMPEG_HOME", "ffmpeg")?
@@ -1670,7 +1718,7 @@ proc write_ffmpeg_pin(site: sync_locked.Site, home: Path, tool: Str, tags: List[
   var claims: List[sync_ownership.Owned] = []
   var changed = false
   if ffmpeg_pinned_tags(site, pin)? != tags {
-    claims = sync_locked.missing_dirs(pins)
+    claims = sync_locked.claim_dirs(site, pins)?
     pins.mkdir(parents: true)?
     var text = ""
     for tag in tags { text += tag + "\n" }
@@ -1873,7 +1921,7 @@ proc install_player_app(site: sync_locked.Site, archive_path: Path, tag: Str, re
   let launcher = fp"{site.dest}/player"
   let executable_path = fp"{app_path}/Contents/MacOS/player"
   let launcher_target = sync_locked.link_text(launcher)
-  var claims = sync_locked.missing_dirs(apps)
+  var claims = sync_locked.claim_dirs(site, apps)?
   apps.mkdir(parents: true)?
   let stage = fs.tempdir_in(apps)?
   defer { let _ = stage.close() }
@@ -1974,7 +2022,7 @@ proc install_player_tarball(site: sync_locked.Site, archive_path: Path, asset: S
   if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !(releases.is_dir() ?? false)) {
     return Err(sync_locked.skip(site, "player", f"{releases} is not a directory"))
   }
-  var claims = sync_locked.missing_dirs(releases)
+  var claims = sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   let release_dir = fp"{releases}/{tag}-{digest[0..12]}"
   let stage = fs.tempdir_in(releases)?

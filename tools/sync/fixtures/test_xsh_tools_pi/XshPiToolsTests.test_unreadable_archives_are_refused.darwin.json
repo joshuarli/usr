@@ -1,7 +1,11 @@
 [
  {
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "tree": {
@@ -115,7 +119,11 @@
  },
  {
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "tree": {

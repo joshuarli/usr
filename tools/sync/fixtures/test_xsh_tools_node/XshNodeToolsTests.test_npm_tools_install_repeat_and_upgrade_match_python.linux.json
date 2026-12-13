@@ -10,6 +10,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/command-code",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/cmd",
     "F\t<root>/home/.local/state/dl/cmd"
    ],
@@ -175,6 +176,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/command-code",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/cmd",
     "F\t<root>/home/.local/state/dl/cmd"
    ],
@@ -340,6 +342,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/command-code",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/cmd",
     "F\t<root>/home/.local/state/dl/cmd"
    ],
@@ -506,6 +509,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/cf",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/cf",
     "F\t<root>/home/.local/state/dl/cf"
    ],
@@ -671,6 +675,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/cf",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/cf",
     "F\t<root>/home/.local/state/dl/cf"
    ],
@@ -836,6 +841,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/cf",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/cf",
     "F\t<root>/home/.local/state/dl/cf"
    ],

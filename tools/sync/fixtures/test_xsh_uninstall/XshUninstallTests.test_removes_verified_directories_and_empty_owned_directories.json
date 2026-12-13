@@ -2,13 +2,11 @@
  {
   "after": {
    ".local": "dir 755",
-   ".local/bin": "dir 755",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/share/kept": "dir 755",
    ".local/share/kept/user": "file 644 text:mine",
    ".local/state": "dir 755",
-   ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
@@ -29,7 +27,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/fd": "file 644 text:8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nD\t$ROOT/home/.local/share/owned-tree\nE\t$ROOT/home/.local/share/empty\nE\t$ROOT/home/.local/share/empty/inner\nE\t$ROOT/home/.local/share/kept\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nD\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\nF\t$ROOT/home/.local/bin/fd\nF\t$ROOT/home/.local/state/dl/fd\nD\t$ROOT/home/.local/share/owned-tree\nE\t$ROOT/home/.local/share/empty\nE\t$ROOT/home/.local/share/empty/inner\nE\t$ROOT/home/.local/share/kept\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/owned-tree\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/fd\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },

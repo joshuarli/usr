@@ -676,7 +676,7 @@ proc cache_dir(site: sync_locked.Site) -> Result[Path, Error] {
   Ok(fp"{if configured == "" { fp"{site.home}/.cache".display() } else { configured }}/usr/pi-releases")
 }
 
-type Outcome = {unchanged: Bool, wanted: Str, claims: List[sync_ownership.Owned]}
+type Outcome = {unchanged: Bool, wanted: Str, claims: List[sync_ownership.Owned], discarded: List[Path]}
 
 proc reconcile_pin(site: sync_locked.Site, root: Path, pi_root: Path, cache: Path, launcher: Path, target: Str) -> Result[Outcome, Error] {
   let pin_path = env.get_or("USR_PI_RUNTIME_PIN", "")?
@@ -687,8 +687,9 @@ proc reconcile_pin(site: sync_locked.Site, root: Path, pi_root: Path, cache: Pat
   let unchanged = sync_locked.state_text(site, "pi") == wanted and (launcher.is_symlink() ?? false) and sync_locked.link_text(launcher) == target
     and current(pi_root, pin, key)? != null
   var claims: List[sync_ownership.Owned] = []
+  var discarded: List[Path] = []
   if !unchanged {
-    claims = sync_locked.missing_dirs(pi_root.parent()) + sync_locked.missing_dirs(cache.parent())
+    claims = sync_locked.claim_dirs(site, pi_root.parent())? + sync_locked.claim_dirs(site, cache.parent())?
     sync_locked.fetching(site, f"Installing Pi runtime {entry.archive} from {pin.release_url} ...")
     match install_release(pi_root, pin, key, cache) {
       Ok(_) => {}
@@ -699,8 +700,9 @@ proc reconcile_pin(site: sync_locked.Site, root: Path, pi_root: Path, cache: Pat
         return Err(failure)
       }
     }
+    discarded = sync_locked.retain(fp"{pi_root}/releases", "^[0-9a-f]{64}$", [entry.sha256], 1) ?? []
   }
-  Ok(Outcome(unchanged: unchanged, wanted: wanted, claims: claims))
+  Ok(Outcome(unchanged: unchanged, wanted: wanted, claims: claims, discarded: discarded))
 }
 
 ## Install, keep or refuse the pinned Pi release the way `Installer.install_pi` does; the caller merges the effect's claims when it changed.
@@ -743,7 +745,7 @@ export proc install(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ef
   if is_legacy_runtime(legacy) {
     sync_locked.warn(site, f"Previous vendored Pi runtime kept at {legacy}; remove it once the release runtime is confirmed (sync uninstall also removes it)")
   }
-  Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: claims, removed: outcome.discarded, changed: true))
 }
 
 ## The platform key Python's `pi_offline.platform_key` derives from the running host, or null where no prebuilt Pi runtime exists.

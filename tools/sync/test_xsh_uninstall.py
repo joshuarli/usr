@@ -47,6 +47,10 @@ class XshUninstallTests(XshHomeFixture):
                        "exit": result.returncode}
         return observation, before, after, result
 
+    def compare_without_fixture(self, status: int = 0, prepare: Callable[[], None] | None = None):
+        observation, before, after, result = self.observe(status, prepare)
+        return before, after, result
+
     def compare(self, status: int = 0, prepare: Callable[[], None] | None = None, target: Path | None = None):
         observation, before, after, result = self.observe(status, prepare, target)
         self.fixture.check(observation)
@@ -151,6 +155,159 @@ class XshUninstallTests(XshHomeFixture):
         self.assertIn(".cargo/bin/kache", before)
         self.assertNotIn(".cargo/bin/kache", after)
         self.assertIn("purged", result.stdout)
+
+    def test_runtime_written_pycache_does_not_block_uninstall(self):
+        self.reset_home()
+        self.sync_with("xsh", "tools", "python3")
+        payload = (self.root / "home/.local/bin/python3.15").resolve().parent.parent
+        written = payload / "bin/__pycache__"
+        written.mkdir()
+        (written / "os.cpython-315.pyc").write_bytes(b"compiled by running the interpreter")
+        self.sync_with("xsh", "uninstall")
+        self.assertFalse(payload.exists())
+        self.assertFalse((self.root / "home/.local/bin/python3.15").is_symlink())
+
+    def test_a_proof_recorded_with_its_pycache_counted_still_verifies(self):
+        self.reset_home()
+        self.sync_with("xsh", "tools", "python3")
+        payload = (self.root / "home/.local/bin/python3.15").resolve().parent.parent
+        (payload / "bin/__pycache__").mkdir()
+        (payload / "bin/__pycache__/os.pyc").write_bytes(b"compiled before the proof")
+        manifest = Path(f"{self.owned()}.verified.json")
+        document = json.loads(manifest.read_text())
+        document["entries"][str(payload)] = {"kind": "D", "fingerprint": xsh_prepared.fingerprint(payload, "D", exact=True)}
+        manifest.write_text(json.dumps(document))
+        self.sync_with("xsh", "uninstall")
+        self.assertFalse(payload.exists())
+
+    def test_a_pycache_pruned_proof_still_refuses_changed_sources(self):
+        self.reset_home()
+        self.sync_with("xsh", "tools", "python3")
+        payload = (self.root / "home/.local/bin/python3.15").resolve().parent.parent
+        (payload / "bin/__pycache__").mkdir()
+        (payload / "bin/os.py").write_text("tampered\n")
+        result = self.sync_with("xsh", "uninstall", status=1)
+        self.assertIn("unverified or modified managed path", result.stderr)
+        self.assertTrue(payload.is_dir())
+
+    def test_a_shared_cache_other_tools_write_into_does_not_block_uninstall(self):
+        cache = self.root / "home/.cache/usr/pi-releases"
+
+        def cached() -> None:
+            cache.mkdir(parents=True)
+            (cache / "pinned.tar.xz").write_text("archive")
+            self.record(f"D\t{cache}")
+            self.seal()
+            (cache / "companion.tar.xz").write_text("written by another tool")
+            (cache / "SHA256SUMS").write_text("sums")
+        before, after, _ = self.compare_without_fixture(prepare=cached)
+        self.assertIn(".cache/usr/pi-releases/companion.tar.xz", before)
+        self.assertNotIn(".cache/usr/pi-releases", after)
+
+    def test_a_changed_tree_outside_a_cache_is_still_refused(self):
+        tree = self.root / "home/.local/share/usr/owned"
+
+        def owned() -> None:
+            tree.mkdir(parents=True)
+            (tree / "file").write_text("x")
+            self.record(f"D\t{tree}")
+            self.seal()
+            (tree / "added").write_text("y")
+        before, after, result = self.compare_without_fixture(status=1, prepare=owned)
+        self.assertEqual(after, before)
+        self.assertIn("unverified or modified managed path", result.stderr)
+
+    def test_prove_records_the_proofs_older_records_lack(self):
+        self.installed()
+        manifest = Path(f"{self.owned()}.verified.json")
+        manifest.unlink()
+        before = self.home()
+        refused = self.sync_with("xsh", "uninstall", status=1)
+        self.assertIn("unverified or modified managed path", refused.stderr)
+        self.assertEqual(self.home(), before)
+        proved = self.sync_with("xsh", "prove")
+        self.assertIn(f"proved: {self.root}/home/.local/bin/fd", proved.stdout)
+        self.assertTrue(manifest.is_file())
+        self.sync_with("xsh", "uninstall")
+        self.assertFalse((self.root / "home/.local/bin/fd").is_symlink())
+
+    def test_prove_accepts_a_drifted_path_only_when_asked(self):
+        self.installed()
+        manifest = Path(f"{self.owned()}.verified.json")
+        target = (self.root / "home/.local/bin/fd").resolve()
+        target.chmod(0o755)
+        target.write_text("#!/bin/sh\nexit 3\n")
+        payload = next(line.split("\t", 1)[1] for line in self.owned().read_text().splitlines()
+                       if line.startswith("D\t") and "/buildlib/cache/fd/" in line)
+        kept = self.sync_with("xsh", "prove")
+        self.assertNotIn("proved:", kept.stdout)
+        self.assertIn(f"drifted: {payload}", kept.stdout)
+        self.sync_with("xsh", "uninstall", status=1)
+        self.assertTrue(manifest.is_file())
+        accepted = self.sync_with("xsh", "prove", "--drifted")
+        self.assertIn(f"proved: {payload}", accepted.stdout)
+        self.sync_with("xsh", "uninstall")
+
+    def interrupted_install(self, user_file: bool) -> Path:
+        self.reset_home()
+        bin_dir = self.root / "home/.local/bin"
+        bin_dir.mkdir(parents=True)
+        launcher = bin_dir / "fd"
+        if user_file:
+            launcher.write_text("the user's own fd\n")
+        bin_dir.chmod(0o555)
+        self.addCleanup(bin_dir.chmod, 0o755)
+        result = subprocess.run(["sh", str(self.root / "sync"), "tools", "fd"], env=self.xsh_env, text=True, capture_output=True, timeout=120)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        bin_dir.chmod(0o755)
+        return launcher
+
+    def test_a_failed_install_never_lets_prove_and_uninstall_delete_a_users_launcher(self):
+        launcher = self.interrupted_install(user_file=True)
+        self.assertNotIn(f"F\t{launcher}", self.owned().read_text().splitlines())
+        proved = self.sync_with("xsh", "prove", "--drifted")
+        self.assertNotIn("proved:", proved.stdout)
+        self.sync_with("xsh", "uninstall")
+        self.assertEqual(launcher.read_text(), "the user's own fd\n")
+
+    def test_prove_leaves_an_install_intent_alone_and_the_next_install_proves_it(self):
+        launcher = self.interrupted_install(user_file=False)
+        intents = [line.split("\t", 1)[1] for line in self.owned().read_text().splitlines() if line.startswith(("D\t", "F\t"))]
+        self.assertTrue(intents)
+        proved = self.sync_with("xsh", "prove", "--drifted")
+        self.assertNotIn("proved:", proved.stdout)
+        present = [path for path in intents if Path(path).is_symlink() or Path(path).exists()]
+        self.assertTrue(present)
+        for path in present:
+            self.assertIn(f"intent: {path}", proved.stdout)
+        self.sync_with("xsh", "tools", "fd")
+        self.assertTrue(launcher.is_symlink())
+        self.sync_with("xsh", "uninstall")
+        self.assertFalse(launcher.is_symlink())
+
+    def test_a_cache_directory_through_a_symlinked_parent_keeps_its_tree(self):
+        self.reset_home()
+        self.sync_with("xsh", "tools", "fd")
+        real = self.root / "home/real-cache/usr/pi-releases"
+        real.mkdir(parents=True)
+        (real / "pinned.tar.xz").write_text("archive")
+        (self.root / "home/.cache").symlink_to(self.root / "home/real-cache")
+        self.record(f"D\t{self.root}/home/.cache/usr/pi-releases")
+        self.sync_with("xsh", "uninstall", status=1)
+        self.assertEqual((real / "pinned.tar.xz").read_text(), "archive")
+
+    def test_a_changed_directory_under_the_cache_other_than_pi_releases_is_refused(self):
+        tree = self.root / "home/.cache/usr/other"
+
+        def owned() -> None:
+            tree.mkdir(parents=True)
+            (tree / "file").write_text("x")
+            self.record(f"D\t{tree}")
+            self.seal()
+            (tree / "added").write_text("y")
+        before, after, result = self.compare_without_fixture(status=1, prepare=owned)
+        self.assertEqual(after, before)
+        self.assertIn("unverified or modified managed path", result.stderr)
 
     def test_refuses_a_target_other_than_home(self):
         other = self.root / "other"

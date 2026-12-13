@@ -1,5 +1,5 @@
 import { makeHybridBridge as makeRuntimeBridge } from "../src/hybrid.ts"
-import { ALL_HARNESSES, NO_HARNESSES } from "./harness-fixtures.ts"
+import { ALL_HARNESSES, NO_HARNESSES, startCommand } from "./harness-fixtures.ts"
 import { piAdapter } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
@@ -16,10 +16,10 @@ import { startCodex, codexAvailable, codexResult, cancelCodex, codexSession } fr
 import type { LaunchRequest } from "../src/launch.ts"
 import { ROOT_PLANS, type CliPin, type RootPlan } from "../src/policy.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
-import type { OpenCodePort } from "../src/bridge.ts"
+import type { PiPort } from "../src/bridge.ts"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
 import { supervisorTempRoot, writeAdmission } from "../src/pi-supervisor.ts"
-import { commandResult, processStartTime, type CommandRun } from "../src/command.ts"
+import { cancelCommand, commandResult, processStartTime, type CommandRun } from "../src/command.ts"
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim()
@@ -58,35 +58,30 @@ function fake(cwd: string) {
   let commandFinalText: string | null = null
   let steerData: Record<string, unknown> = { delivered: true, deliveryStatus: "delivered" }
   let model = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }
-  const api: OpenCodePort = {
+  const api: PiPort = {
     create: async (input) => {
-      model = input.model as typeof model
+      model = { variant: "high", ...input.model }
       calls.push(input)
-      return { data: { id: "ses_fixture" } }
+      return { id: "ses_fixture" }
     },
-    prompt: async (input) => { calls.push(input); return {} },
+    prompt: async (input) => { calls.push(input) },
     steer: async (input) => {
       calls.push({ op: "steer", input })
-      return { data: steerData }
+      return steerData
     },
-    get: async () => ({ data: {
-      id: "ses_fixture", title: "usr-worker: demo",
-      model, location: { directory: cwd },
-      metadata: { usr_worker_v1: { directory: cwd, model } },
-      outcome: piState, error: piError,
-    } }),
-    active: async () => ({ data: {} }),
-    inbox: async () => ({ data: [] }),
-    messages: async () => ({ data: [{ type: "assistant", content: [{ type: "text", text: "PROOF: test exit 0\nACCEPTANCE: met" }] }] }),
-    interrupt: async () => ({ data: { interrupted: true } }),
-    models: async () => ({ data: [
+    get: async () => ({ id: "ses_fixture", model, cwd, outcome: piState, error: piError }),
+    active: async () => [],
+    inbox: async () => 0,
+    messages: async () => ({ text: "PROOF: test exit 0\nACCEPTANCE: met", error: null }),
+    interrupt: async () => ({ interrupted: true }),
+    models: async () => [
       { id: "muse-spark-1.3-contributor", providerID: "opencode-go" },
       { id: "deepseek-v4.1-flash", providerID: "opencode-go" },
       ...(devin ? [{ id: "swe-2.1", providerID: "devin" }] : []),
     ].map(({ id, providerID }) => ({
       id, providerID, variants: variants.map((variant) => ({ id: variant })),
       enabled: true, status: "active",
-    })) }),
+    })),
   }
   const command = {
     available: () => commandAvailable,
@@ -121,7 +116,7 @@ const noCodex = { available: () => false, start: startCodex, status: codexResult
 const commandCalls = (calls: unknown[]) =>
   calls.filter((value): value is ReturnType<typeof recorded> => !!value && typeof value === "object" && "command" in value)
 const piCreates = (calls: unknown[]) =>
-  calls.filter((value) => !!value && typeof value === "object" && "title" in value)
+  calls.filter((value) => !!value && typeof value === "object" && "label" in value)
 
 const admissionPlans: ExecutionPlan[] = [
   { kind: "leaf", target: { executor: "command-code", selection: ROOT_PLANS.worker.command } },
@@ -1144,7 +1139,7 @@ test("a pending Pi delivery remains visible instead of counting as completed", a
     const m = fake(f.cwd)
     m.noCommand()
     m.setPiState("running")
-    m.api.steer = async () => ({ data: { accepted: false, delivery_status: "pending" } })
+    m.api.steer = async () => ({ accepted: false, delivery_status: "pending" })
     const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
     const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
     const receipt = await bridge.steer(f.cwd, task.session_id, "focus")
@@ -1268,7 +1263,7 @@ test("uncertain Pi fallback admission retains lease, never restarts Command", as
   try {
     const m = fake(f.cwd)
     m.noCommand()
-    const api: OpenCodePort = { ...m.api, prompt: async () => { throw new Error("quota exhausted") } }
+    const api: PiPort = { ...m.api, prompt: async () => { throw new Error("quota exhausted") } }
     const bridge = makeHybridBridge(piAdapter(api), m.command, noCodex)
     await assert.rejects(bridge.start(f.cwd, "uncertain", "worker", f.scope, "Edit README"),
       /lease retained for session/)
@@ -1342,6 +1337,133 @@ test("restart preserves an active Command admission until terminal status", asyn
   } finally { f.close() }
 })
 
+for (const executor of ["codex", "command-code"] as const) {
+  test(`USR-105: worker_cancel signals a ${executor} group whose leader exited with a success receipt`, async () => {
+    const f = fixture(), bin = join(f.root, ".work", "leftover-bin"), oldPath = process.env.PATH, pidFile = join(f.root, "leftover.pid"), leaderFile = join(f.root, "leader.pid")
+    let leftover = 0
+    try {
+      mkdirSync(bin, { recursive: true })
+      const receipt = executor === "codex"
+        ? ['{"type":"thread.started","thread_id":"t1"}', '{"type":"item.completed","item":{"type":"agent_message","text":"PROOF\\nACCEPTANCE: met"}}', '{"type":"turn.completed"}']
+        : ['{"type":"result","subtype":"success","sessionId":"s1","finalText":"PROOF\\nACCEPTANCE: met"}']
+      writeFileSync(join(bin, executor === "codex" ? "codex" : "cmd"),
+        "#!/bin/sh\nprintf %s \"$$\" > " + JSON.stringify(leaderFile) + "\nsleep 30 &\nprintf %s \"$!\" > " + JSON.stringify(pidFile) + "\ncat <<'EVENTS'\n" + receipt.join("\n") + "\nEVENTS\nexit 0\n", { mode: 0o755 })
+      process.env.PATH = bin + ":" + oldPath
+      const m = fake(f.cwd)
+      let bridge: ReturnType<typeof makeHybridBridge>
+      if (executor === "codex") {
+        m.noCommand(); m.omitGo()
+        bridge = makeHybridBridge(piAdapter(m.api), m.command, { ...noCodex, available: () => true })
+      } else {
+        bridge = makeHybridBridge(piAdapter(m.api), { available: () => true, start: startCommand, status: commandResult, cancel: cancelCommand }, noCodex)
+      }
+      const started = await bridge.start(f.cwd, "leftover", "worker", f.scope, "Do scoped work")
+      assert.equal(started.backend, executor)
+      for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise((resolve) => setTimeout(resolve, 20))
+      leftover = Number(readFileSync(pidFile, "utf8"))
+      const leader = Number(readFileSync(leaderFile, "utf8"))
+      const alive = () => { try { process.kill(leader, 0); return true } catch { return false } }
+      for (let i = 0; i < 200 && alive(); i++) await new Promise((resolve) => setTimeout(resolve, 20))
+      assert.equal(alive(), false)
+      assert.equal((await bridge.status(f.cwd, started.session_id)).state, "running")
+      assert.equal((await bridge.cancel(f.cwd, started.session_id)).interrupted, true)
+      let status = await bridge.status(f.cwd, started.session_id)
+      for (let i = 0; i < 200 && status.state === "running"; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        status = await bridge.status(f.cwd, started.session_id)
+      }
+      assert.notEqual(status.state, "running")
+      assert.throws(() => process.kill(leftover, 0), { code: "ESRCH" })
+    } finally {
+      if (leftover) { try { process.kill(leftover, "SIGKILL") } catch {} }
+      process.env.PATH = oldPath
+      f.close()
+    }
+  })
+}
+
+function lockHolder(pid: number, start: string | null, token: string) {
+  return JSON.stringify({ pid, proc_start: start, token })
+}
+async function sleeper() {
+  const child = spawn("sleep", ["30"], { stdio: "ignore" })
+  await new Promise((resolve) => child.once("spawn", resolve))
+  const exited = new Promise((resolve) => child.once("exit", resolve))
+  return { child, pid: child.pid!, start: processStartTime(child.pid!), stop: async () => { child.kill("SIGKILL"); await exited } }
+}
+
+test("USR-107: a live lock holder is not displaced even when a pending steer's caller is dead", async () => {
+  const f = fixture(), holder = await sleeper()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    const file = join(f.root, ".work", "worker-bridge", task.session_id + ".json")
+    const record = JSON.parse(readFileSync(file, "utf8"))
+    record.pending_steer = { note: "focus", requested_at: "2026-01-01T00:00:00Z", phase: "signaling", caller_pid: 99999999, previous_output: record.execution.run.output }
+    writeFileSync(file, JSON.stringify(record))
+    const held = lockHolder(holder.pid, holder.start, "live-holder")
+    writeFileSync(file + ".lock", held)
+    await assert.rejects(bridge.cancel(f.cwd, task.session_id), /steer is already pending/)
+    await assert.rejects(bridge.resume(f.cwd, task.session_id, "again"), /steer is already pending/)
+    assert.equal(readFileSync(file + ".lock", "utf8"), held)
+  } finally { await holder.stop(); f.close() }
+})
+
+test("USR-107: a live holder without a pending steer refuses and leaves its lock", async () => {
+  const f = fixture(), holder = await sleeper()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    const lock = join(f.root, ".work", "worker-bridge", task.session_id + ".json.lock")
+    const held = lockHolder(holder.pid, holder.start, "live-holder")
+    writeFileSync(lock, held)
+    await assert.rejects(bridge.cancel(f.cwd, task.session_id), /transition in progress/)
+    assert.equal(readFileSync(lock, "utf8"), held)
+  } finally { await holder.stop(); f.close() }
+})
+
+test("USR-107: a lock whose recorded holder is dead or has a different start time is recovered", async () => {
+  for (const kind of ["exited", "reused pid"] as const) {
+    const f = fixture(), holder = await sleeper()
+    try {
+      const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+      const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+      const lock = join(f.root, ".work", "worker-bridge", task.session_id + ".json.lock")
+      writeFileSync(lock, lockHolder(holder.pid, kind === "exited" ? holder.start : "0", "dead-holder"))
+      if (kind === "exited") await holder.stop()
+      assert.equal((await bridge.cancel(f.cwd, task.session_id)).interrupted, true, kind)
+      assert.equal(existsSync(lock), false, kind)
+    } finally { await holder.stop(); f.close() }
+  }
+})
+
+test("USR-107: a lock with no recorded holder is refused, not stolen", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    const lock = join(f.root, ".work", "worker-bridge", task.session_id + ".json.lock")
+    mkdirSync(lock)
+    await assert.rejects(bridge.cancel(f.cwd, task.session_id), /no recorded holder/)
+    assert.equal(existsSync(lock), true)
+  } finally { f.close() }
+})
+
+test("USR-107: finishing never removes a lock another holder has since taken", async () => {
+  const f = fixture(), holder = await sleeper()
+  try {
+    const m = fake(f.cwd)
+    let lock = ""
+    const held = lockHolder(holder.pid, holder.start, "second-holder")
+    const command = { ...m.command, cancel: () => { writeFileSync(lock, held); return true } }
+    const bridge = makeHybridBridge(piAdapter(m.api), command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    lock = join(f.root, ".work", "worker-bridge", task.session_id + ".json.lock")
+    assert.equal((await bridge.cancel(f.cwd, task.session_id)).interrupted, true)
+    assert.equal(readFileSync(lock, "utf8"), held)
+  } finally { await holder.stop(); f.close() }
+})
+
 test("cancel acknowledgement cannot release a lease until a terminal backend result", async () => {
   const f = fixture()
   try {
@@ -1363,10 +1485,10 @@ for (const rejected of ["running", "queued"] as const) {
       const m = fake(f.cwd)
       m.noCommand()
       let active = rejected === "running", queued = rejected === "queued", interrupts = 0
-      const api: OpenCodePort = { ...m.api,
-        active: async () => ({ data: active ? { ses_fixture: {} } : {} }),
-        inbox: async () => ({ data: queued ? [{ text: "pending" }] : [] }),
-        interrupt: async () => { interrupts++; return { data: { interrupted: true } } },
+      const api: PiPort = { ...m.api,
+        active: async () => active ? ["ses_fixture"] : [],
+        inbox: async () => queued ? 1 : 0,
+        interrupt: async () => { interrupts++; return { interrupted: true } },
       }
       const bridge = makeHybridBridge(piAdapter(api), m.command, noCodex)
       const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
@@ -1393,7 +1515,7 @@ test("interrupted Pi resume remains blocked without exposing an old success", as
     const m = fake(f.cwd)
     m.noCommand()
     let prompts = 0
-    const api: OpenCodePort = { ...m.api, prompt: async (input) => {
+    const api: PiPort = { ...m.api, prompt: async (input) => {
       prompts++
       if (prompts === 2) throw new Error("resume admission interrupted")
       return m.api.prompt(input)
@@ -1486,8 +1608,7 @@ for (const tier of ["scout", "mechanic", "worker"] as const) {
         const m = fake(f.cwd)
         const models = m.api.models
         m.api.models = async (input) => {
-          const catalog = await models(input) as { data: Array<{ providerID: string }> }
-          return { data: catalog.data.filter((model) => model.providerID === "opencode-go") }
+          return (await models(input)).filter((model) => model.providerID === "opencode-go")
         }
         const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
         const scope = tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope
@@ -1516,8 +1637,8 @@ for (const route of ["initial", "status"] as const) {
       let queries = 0
       m.api.models = async (input) => {
         queries++
-        const catalog = await models(input) as { data: Array<{ providerID: string }> }
-        return queries === 1 ? catalog : { data: catalog.data.filter((model) => model.providerID === "opencode-go") }
+        const catalog = await models(input)
+        return queries === 1 ? catalog : catalog.filter((model) => model.providerID === "opencode-go")
       }
       const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
       if (route === "initial") m.noCommand()

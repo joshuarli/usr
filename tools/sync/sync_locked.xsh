@@ -16,7 +16,7 @@ const PYTHON_SMOKE = "import sqlite3, ssl, subprocess; subprocess.run([\"/bin/sh
 export error InstallError = Skip
 
 ## Where sync installs, selects and records tools for one home.
-export type Site = {home: Path, dest: Path, state: Path, cache: Path, data: Path, lock: Path, triple: Str, platform: Str,
+export type Site = {home: Path, dest: Path, state: Path, cache: Path, data: Path, lock: Path, ownership: Path, triple: Str, platform: Str,
                     verbose: Bool, color: Bool}
 
 ## How sync selects one locked tool.
@@ -34,7 +34,7 @@ type Bins = {bindir: Path, record: Str}
 export const TOOLS = ["ast-grep", "bun", "fd", "git", "gluon", "jaq", "mold", "python3", "rg"]
 
 ## Resolve sync's install locations from the environment.
-export proc site(home: Path, lock: Path, triple: Str) -> Result[Site, Error] {
+export proc site(home: Path, lock: Path, triple: Str, ownership: Path) -> Result[Site, Error] {
   let data = env.path("XDG_DATA_HOME", fallback: fp"{home}/.local/share")?
   let state_home = env.path("XDG_STATE_HOME", fallback: fp"{home}/.local/state")?
   let custom_lock = env.get_or("USR_BUILDLIB_LOCK", "")?
@@ -42,7 +42,7 @@ export proc site(home: Path, lock: Path, triple: Str) -> Result[Site, Error] {
   let setting = env.get_or("DL_COLOR", "auto")?
   let color = setting in ["1", "true", "yes", "always"] or (setting == "auto" and env.get("NO_COLOR") is Err(_) and unix.isatty(1))
   Ok(Site(home: home, dest: fp"{home}/.local/bin", state: fp"{state_home}/dl", cache: fp"{data}/buildlib/cache", data: data,
-          lock: if custom_lock == "" { lock } else { Path(custom_lock) }, triple: triple,
+          lock: if custom_lock == "" { lock } else { Path(custom_lock) }, ownership: ownership, triple: triple,
           platform: if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }, verbose: verbose, color: color))
 }
 
@@ -251,6 +251,59 @@ export proc missing_dirs(location: Path) -> List[sync_ownership.Owned] {
   claims
 }
 
+pure padded(value: Int) -> Str {
+  var text = f"{value}"
+  while text.count_chars() < 20 { text = "0" + text }
+  text
+}
+
+## Remove the installed generations under `directory` that are neither named in `keep` nor among the `previous` most recently modified
+## of the rest; only directories whose names match `shape` count, so staging directories and foreign files stay. Returns what it removed.
+export proc retain(directory: Path, shape: Str, keep: List[Str], previous: Int) -> Result[List[Path], Error] {
+  return Ok([]) when (directory.is_symlink() ?? false) or !followed_dir(directory)
+  let pattern = regex.compile(shape)?
+  var ranked: List[Str] = []
+  let entries = fs.children(directory)? |> collect()
+  for entry in entries {
+    if pattern.matches(entry.name) and entry.name not in keep {
+      let stat = fs.stat(entry.path, follow_symlinks: false)?
+      if stat.kind == "dir" { ranked = ranked.push(f"{padded(stat.mtime_ns)}\t{entry.name}") }
+    }
+  }
+  ranked = ranked |> sort
+  var removed: List[Path] = []
+  var index = 0
+  while index + previous < ranked.len() {
+    let location = fp"{directory}/{ranked[index].split("\t")[1]}"
+    match location.remove() {
+      Ok(_) => { removed = removed.push(location) }
+      Err(_) => {}
+    }
+    index += 1
+  }
+  Ok(removed)
+}
+
+## Record paths an install is about to create or activate before it does, under the claims lease, so a killed or failed run leaves them recorded as unproven intents. A file that already exists and that no proof or older record shows is sync's is left unrecorded, because only a successful install may claim a path it did not create.
+export proc intend(site: Site, claims: List[sync_ownership.Owned]) -> Result[Unit, Error] {
+  return Ok() when claims.len() == 0
+  let lease = fs.lock(sync_ownership.claims_lease(site.ownership, process.current_pid()?))?
+  defer { fs.unlock(lease)? }
+  var recordable: List[sync_ownership.Owned] = []
+  for item in claims {
+    if item.kind == "F" and lexists(item.path) and !sync_ownership.owns(site.ownership, "F", item.path)? { continue }
+    recordable = recordable.push(item)
+  }
+  sync_ownership.intend(site.ownership, recordable)
+}
+
+## `missing_dirs` for a location about to be created, recorded as intents first.
+export proc claim_dirs(site: Site, location: Path) -> Result[List[sync_ownership.Owned], Error] {
+  let claims = missing_dirs(location)
+  intend(site, claims)?
+  Ok(claims)
+}
+
 ## An install that changed nothing.
 export const UNCHANGED = Effect(claims: [], removed: [], changed: false)
 
@@ -268,6 +321,7 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
   if !followed_file(target) {
     return Err(skip(site, activation.tool, f"the buildlib payload has no {command}"))
   }
+  intend(site, [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)])?
   link_symlink(launcher, target.display())?
   let recorded = write_state(site, activation.state, found.record)?
   ok(site, f"Installed {launcher}")
@@ -283,6 +337,7 @@ proc install_mold(site: Site, activation: Activation, fetch: tool_install.Fetch)
     return Ok(effect)
   }
   let ld_mold = fp"{site.dest}/ld.mold"
+  intend(site, [owned("F", ld_mold)])?
   if lexists(ld_mold) { ld_mold.remove()? }
   ld_mold.symlink(to: p"mold")?
   Ok(Effect(claims: effect.claims.push(owned("F", ld_mold)), removed: effect.removed, changed: true))
@@ -306,6 +361,7 @@ proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fet
     return Ok(Effect(claims: [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")],
                      removed: [], changed: false))
   }
+  intend(site, [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")])?
   for item in launchers {
     link_symlink(item, interpreter.display())?
   }
@@ -342,7 +398,8 @@ proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetc
   if (home.is_symlink() ?? false) or (lexists(home) and !(home.is_dir() ?? false)) {
     return Err(skip(site, tool, f"{home} is not a directory"))
   }
-  var claims = missing_dirs(home)
+  var claims = claim_dirs(site, home)?
+  intend(site, [owned("D", payload(found.bindir)), owned("F", current_link), owned("F", fp"{site.state}/{activation.state}")] + launchers)?
   home.mkdir(parents: true)?
   match link_symlink(current_link, payload(found.bindir).display()) {
     Ok(_) => {}
@@ -396,6 +453,14 @@ proc retire_flat_git(site: Site, home: Path) -> Result[Unit, Error] {
 export proc install(site: Site, tool: Str, fetch: tool_install.Fetch) -> Result[Effect, Error] {
   let found = activation(site, tool)?
   let selected = if let value = found { value } else { return Err(skip(site, tool, "not a locked tool")) }
+  let effect = install_selected(site, tool, selected, fetch)?
+  let digest = pinned_digest(site, selected.lock_tool) ?? ""
+  return Ok(effect) when effect.claims.len() == 0 or digest == ""
+  let discarded = retain(fp"{site.cache}/{selected.lock_tool}", "^[0-9a-f]{64}$", [digest], 1) ?? []
+  Ok(Effect(claims: effect.claims, removed: effect.removed + discarded, changed: effect.changed or discarded.len() > 0))
+}
+
+proc install_selected(site: Site, tool: Str, selected: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
   match tool {
     "mold" => install_mold(site, selected, fetch)
     "python3" => install_python3(site, selected, fetch)

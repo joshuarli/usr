@@ -1,32 +1,5 @@
 Prefix: USR
-Next: 197
-
-### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
-
-- **Area:** Sync · ownership and uninstall
-- **Where:** tools/sync/sync_uninstall.xsh; tools/sync/sync_ownership.xsh; tools/sync/test_xsh_uninstall.py
-- **Problem:** Uninstall verifies every recorded path before removing any and aborts on one unverified or changed proof. Whole-directory (D) proofs hash entire trees that normal use rewrites: the managed Python writes __pycache__ into its release tree, companions-mcp writes archives and SHA256SUMS into the shared Pi cache without re-recording its proof, and records older than the proof file never get one. A read-only replay of uninstall's check on this Mac's live dl-owned reported 9 drifted and 106 unverified paths (Pi cache, Node.js and pnpm-npm roots, two python-build releases, ish, srv, stuff, opencode); a unit reproduction with merge_claims, capture_new and _uninstall_locked raised unverified or modified managed path for the Pi cache. sync doctor reports none of it.
-- **Recommendation:** Stop proving runtime-mutated trees by whole-tree hash: verify each release payload against its own manifest, or record caches as disposable. Give companions their own cache or re-record its proof. Add a doctor row counting paths uninstall would refuse, and a supported way to record proofs for existing records. Acceptance: an integration case that installs python3, runs it once, installs pi and companions, then uninstalls removes every managed path, and doctor reports drifted and unverified counts beforehand.
-- **Fix with:** durable-state
-- **Effort:** M
-
-### USR-105 · P2 · A worker that leaves a background process stays running and cannot be cancelled
-
-- **Area:** pi-subagent-bridge · process lifecycle
-- **Where:** tools/pi-subagent-bridge/src/command.ts:73, 150; src/codex.ts:67; src/hybrid.ts:148
-- **Problem:** workerAlive treats a Codex or Command Code run as alive while any member of the leader's process group lives, but cancel verifies only the leader's identity and refuses to signal once it has exited. The worker prompt tells workers to detach slow commands, so one leftover server or sleep & keeps the session running with a success receipt on disk, holds the worktree lease, and worker_cancel returns interrupted false. A scratch test spawning sh -c 'sleep 20 & exit 0' with a success result printed state after leader exit: running and cancel signaled: false.
-- **Recommendation:** While the recorded process group still exists, let cancel signal the group (a pgid cannot be reused while the group lives), or report a distinct state for a leader that exited with a receipt while descendants remain, so the lease and the parent's next step are clear. Acceptance: that fixture can be cancelled through worker_cancel and status then leaves running.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** M
-
-### USR-114 · P2 · Core tools install the newest prerelease with no pin, signature or hold
-
-- **Area:** Sync · installers and release trust
-- **Where:** tools/sync/installer.py:428, 384, 1115, 1133, 2180, 2218, 2349, 2528, 1453
-- **Problem:** build_release installs the newest of five release tags from releases.atom for python3, node, git, ssh, oxish and ffmpeg, and SHA256SUMS comes from the same release as the archive, so it proves only transport integrity: whoever can publish to the laputa-systems build repositories can ship a matching archive and sum, and sh sync hosts apply rolls it to every host, including ssh and python3. Only the Pi runtime has a tracked pin (tools/pi/runtime.pin.json), while fx (1028) and player (2841) check signatures. No tool can be held on its current build: rolling back a broken release means repointing current by hand, which the next sync undoes. Code facts proven; exploitation unproven.
-- **Recommendation:** Pin git, ssh, python3 and node like Pi, with a tag and sha256 per target in a tracked pin file, so a bump is a reviewed commit and a revert is the rollback; at minimum add a per-tool hold. Acceptance: sh sync tools git installs exactly the pinned digest, and a test shows a newer release is ignored.
-- **Fix with:** security
-- **Effort:** M
+Next: 212
 
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
@@ -44,15 +17,6 @@ Next: 197
 - **Problem:** On an Apple Silicon host (hvf, -M virt, virtio-gpu-pci, qemu-xhci, usb-kbd), sh host/alpine/tests/vm.sh at 26ff3aeb passes install, rerun and home verify desktop (65 up to date) but fails the graphical session: tty1 shows login:, type_tty1 josh sends monitor sendkey events, and 90 s later tty1 still runs /sbin/getty with no /bin/login, so the Password: prompt never appears and dwl and ghostty-custom never start. Keyboard events from the QEMU monitor do not reach the aarch64 console. The x86_64 path (KVM, PS/2) has not been rerun since GHO-1 in joshuarli/ghostty was fixed.
 - **Recommendation:** Reproduce by booting the aarch64 VM, then sending monitor sendkey a and reading /dev/vcs1. Find why usb-kbd events are not delivered to tty1 (for example a missing usbhid or xhci module in the stable initramfs or kernel, or the console being on another device), make type_tty1 work on aarch64, and fail fast with the tty1 contents when the echoed username does not appear. Then rerun VM_ARCH=x86_64 sh host/alpine/tests/vm.sh on a KVM host to complete GHO-1's x86_64 acceptance.
 - **Fix with:** none
-- **Effort:** M
-
-### USR-169 · P2 · Only Claude consumes mail channel notifications
-
-- **Area:** agent-mail · harness delivery
-- **Where:** tools/mail/mail.py:515; docs/mail.md; dotfiles/base/.codex/config.toml; dotfiles/base/.pi/agent/mcp.json
-- **Problem:** Registering the same MCP server gives every configured harness callable mail tools, but only Claude processes claude/channel notifications. Other harnesses have a documented pending poll and no automatic turn-boundary invocation, so a message can sit unread until the agent chooses to poll.
-- **Recommendation:** Add a shared mail check operation with JSON and meaningful exit status, wire it to each harness's supported turn or stop hook where one exists, and otherwise state the explicit polling step in that harness contract. Add a conformance check proving the wakeup path, and keep AGENT_MAIL_SESSION explicit at harness boundaries that rename their process.
-- **Fix with:** single-source-of-truth
 - **Effort:** M
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
@@ -73,15 +37,6 @@ Next: 197
 - **Fix with:** durable-state
 - **Effort:** M
 
-### USR-177 · P2 · `sync tools` does not claim the parent directories it creates
-
-- **Area:** Sync · ownership
-- **Where:** tools/sync/installer.py and tools/sync/sync_tools.xsh claims; tools/sync/ownership.py merge_claims; tools/sync/sync_ownership.xsh merge
-- **Problem:** When `tools` creates a missing parent such as `~/.local/share` or `~/.local/bin`, neither executor records it in the ownership record. The record after a fresh home therefore depends on which command takes the writer lease first: `tools` then `links` records different directory entries from `links` then `tools`. The XS-5 journey's phase 7 accepts either serial order for this reason.
-- **Recommendation:** Claim the directories XSH sync tools creates. Acceptance: qualification phase 7 compares every concurrent home with one serial reference.
-- **Fix with:** durable-state
-- **Effort:** S
-
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
 - **Area:** Sync · XSH qualification
@@ -90,6 +45,15 @@ Next: 197
 - **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-197 · P2 · Pi offline CI workflow runs the deleted tools/sync/test_installer.py
+
+- **Area:** CI · Pi offline workflow
+- **Where:** .github/workflows (Verify Pi offline setup and bridge, Offline Pi package and sync acceptance step)
+- **Problem:** The workflow step runs sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py, which was deleted with the Python sync executor, so every push to main fails it at once with "can't open file ... test_installer.py" (runs on d7ca8257, c155c033 and da4ccf95 on 2026-12-13). Nothing after that line runs, so the Pi offline, bridge and worker acceptance in that job has not run in CI since.
+- **Recommendation:** Replace the step with the XSH installer suites that cover the agent-browser installer, or remove it, then run gh actions-lock. Acceptance: the workflow passes on main and still runs the Pi offline, sync bridge and worker acceptance steps.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -127,50 +91,14 @@ Next: 197
 - **Fix with:** none
 - **Effort:** M
 
-### USR-107 · P3 · Bridge session lock can be stolen from a live holder and never recovers a dead one
-
-- **Area:** pi-subagent-bridge · locking
-- **Where:** tools/pi-subagent-bridge/src/hybrid.ts:101
-- **Problem:** The session lock directory records no holder. On EEXIST any caller that sees a pending_steer with a dead caller_pid deletes the lock and enters, while the live process reconciling that steer may still hold it, and runResume and runCancel never clear pending_steer; two processes can then run fallback or launch concurrently, and the first holder's finally deletes the second's lock. Conversely, a crash while holding the lock without a pending steer wedges status, resume and cancel with transition in progress, and no recovery is documented. Proven by code trace, not executed.
-- **Recommendation:** Write the holder pid and process start time into the lock and take it over only when that holder is proven dead. Acceptance: a test with a live holder and a dead pending-steer caller refuses the second caller, and a dead-holder lock is recovered.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** M
-
-### USR-109 · P3 · Pi runs record no process identity and only their starter can cancel them
-
-- **Area:** pi-subagent-bridge · Pi lifecycle
-- **Where:** tools/pi-subagent-bridge/src/pi-port.ts:61, 97, 210; README.md:119
-- **Problem:** Pi liveness is a bare kill(pid, 0) without start time, interrupt uses only the in-process children map, and the host is not spawned detached. A Pi run started from the CLI or before an MCP restart cannot be cancelled (interrupted false), a reused PID shows a dead host as running ahead of its result file, and the host shares the server's process group, contradicting README:119. Proven by code trace.
-- **Recommendation:** Record and verify the Pi host's process start time as Codex and Command Code runs do, spawn it in its own group, and allow a verified signal from any bridge process. Acceptance: a Pi run started in one bridge instance is cancelled from a fresh instance after the identity check.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** M
-
-### USR-111 · P3 · Pre-existing owner end-to-end bridge test fails on this host at HEAD
-
-- **Area:** pi-subagent-bridge · owner protocol
-- **Where:** tools/pi-subagent-bridge/test/owner.test.ts:925
-- **Problem:** On 2026-11-20 the test CLI start never becomes an owner and MCP server + owner CLI work end-to-end with clean shutdown failed in the full suite and alone, both with the working tree and in a clean worktree at 78bea96c: the owner command receipt was rejected with reason not-running instead of accepted for cli-int-1. The host load average was above 60, so a timing dependency is possible but unestablished. npm test therefore reports failure for every bridge change.
-- **Recommendation:** Reproduce on a quiet host, then find whether the owner endpoint is not yet running when the command is sent or has shut down early, and fix the cause rather than widening timeouts. Acceptance: the test passes repeatedly under load and on a quiet host.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-117 · P3 · make test and CI omit 29 registered checks, one red at HEAD
-
-- **Area:** Tests · tier shape
-- **Where:** tools/sync/checks.py:236 (SUITE); Makefile:35; .github/workflows/ci.yml; AGENTS.md:58
-- **Problem:** 29 registered behavior checks outside SUITE run only through sh sync check --changed, which CI never uses: alpine-provision, instructions, sync-auth, sync-launcher, sync-hosts, mail-mcp, macos-tool, macos-lean, power-policy, skills-tool, cpu-guard, dsh, owned-help, setup-linux and others; dsh fails at HEAD. AGENTS.md flags only todo as outside make test, so the Verification section reads as complete. Running the omitted checks took about 120 s on a busy host.
-- **Recommendation:** Run the changed-file selection against the merge base for pull requests, and mark each tier in AGENTS.md Verification as suite or changed-only. Acceptance: a change touching dotfiles/base/.local/bin/dsh runs the dsh check before merge.
-- **Fix with:** test-pyramid
-- **Effort:** S
-
 ### USR-120 · P3 · Installed runtime generations accumulate with no retention
 
 - **Area:** Sync · operability
-- **Where:** tools/sync/pi_release.py; tools/sync/installer.py:2234, 2253, 2472, 1736; docs/pi.md:14
-- **Problem:** Only gluon, bctl and ffmpeg prune old releases; Pi never prunes pi-runtime/releases and Node removes only the release it replaces. On this Mac on 2026-11-20: 7 Pi generations in 4 days (906 MiB), Pi release cache 145 MiB, legacy ~/.local/share/pi 153 MiB, 3 Node releases 1.6 GiB, 7 python-build trees 329 MiB, 5 git trees 29 MiB, about 3 GiB. The cleanup skill excludes host caches and uninstall is all-or-nothing, so nothing supported reclaims them.
-- **Recommendation:** Apply one retention rule, such as current plus one previous plus anything pinned, in every versioned installer, and document it beside rollback in docs/pi.md. Acceptance: after two upgrades each tool's releases directory holds at most two trees, with a test per installer.
+- **Where:** tools/sync XSH installers for zig, node-build, codex, agent-desktop, player and ghostty; tools/sync/sync_locked.xsh (retain); docs/sync.md
+- **Problem:** Only some versioned installers prune old releases. sync_locked.retain now keeps the selected tree plus one previous for the locked buildlib payloads (python3, git), Pi, ssh, oxish, pnpm and agent-browser, and Node keeps only the selected release; bctl and ffmpeg already pruned. zig, node-build, codex, agent-desktop, player and ghostty still accumulate every installed release, and trees from older syncs are reclaimed only on that tool's next install.
+- **Recommendation:** Apply sync_locked.retain in each remaining versioned installer. Acceptance: after two upgrades each remaining tool's releases directory holds at most two trees, with a test per installer.
 - **Fix with:** single-source-of-truth
-- **Effort:** M
+- **Effort:** S
 
 ### USR-134 · P3 · gpu-gate-ready counts an idle desktop's compositor as GPU contention
 
@@ -180,15 +108,6 @@ Next: 197
 - **Recommendation:** Judge other-process GPU time against device utilization: count a process's share only when utilization is above a small floor, or use a per-process limit that discounts known compositor and terminal clients, and print which rule decided. Acceptance: on an idle desktop with only the terminal and WindowServer active, `gpu-gate-ready -1` exits 0, and it still exits 75 while another process runs a GPU benchmark.
 - **Fix with:** none
 - **Effort:** S
-
-### USR-139 · P3 · Triage first-party Python type diagnostics
-
-- **Area:** Types
-- **Where:** ty.toml; tools/; src/; host/
-- **Problem:** The recorded first-party ty diagnostics were not triaged; current error-level checks leave their causes and impact unclassified.
-- **Recommendation:** Run the configured checker on first-party code, distinguish real type contract defects from false positives, and file or fix actionable findings.
-- **Fix with:** typing-audit
-- **Effort:** L
 
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
@@ -235,15 +154,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** S
 
-### USR-150 · P3 · Install the owned ast-grep build on dev hosts
-
-- **Area:** sync · owned tools
-- **Where:** tools/sync/installer.py; laputa-systems/ast-grep releases
-- **Problem:** stuff's `repomod deps snapshot` (make deps) now parses fleet shell with the owned ast-grep and refuses to run without ast-grep 0.51.3 on PATH or REPOMOD_AST_GREP. laputa-systems/ast-grep publishes static Linux musl and macOS builds (release-ece6c9546dd52b2644d217c66bf107c08b83b87f) and buildlib.tools can install it, but sync installs nothing for it, so a fresh host cannot refresh the dependency inventory.
-- **Recommendation:** Install ast-grep from the pinned owned release in sync (through buildlib.tools once OT11 lands, or the installer's existing bare-archive path until then), with its version pinned to stuff's fleet/policy/command-baseline.toml `ast_grep_version`.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-153 · P3 · Sync installer and integration suites fail on Alpine main
 
 - **Area:** Tests
@@ -251,15 +161,6 @@ Next: 197
 - **Problem:** On an Alpine x86-64 host, main fails test_cli_list_and_single_tool_claims and test_python3_fallback_installs_uv_when_it_is_missing, errors in test_opencode_archive_shim_and_current and test_opencode_upgrades_legacy_install_without_redownload, and test_integration fails test_fleet_doctor_matches_real_probe_exit_codes because its fake repository lacks host/setup-linux. New sync changes cannot show a green suite.
 - **Recommendation:** Root-cause each failure on the Alpine host and repair the fixtures or code; keep the assertions.
 - **Fix with:** root-cause
-- **Effort:** M
-
-### USR-154 · P3 · Owned commands lack a standard terminal version response
-
-- **Area:** Owned-tool CLI
-- **Where:** `tools/decide/src/decide.py`; `tools/decide/tests/test_decide.py`; `tools/mdtool/src/mdtool.py`; `tools/mdtool/tests/mdtool-test.sh`; `tools/todo/src/todo.xsh`; `tools/todo/tests/parity.sh`; `tools/usage/src/usage`; `tools/usage/tests/test_usage.py`; `26ff3aeb4af1`; https://github.com/joshuarli/usr/blob/d90ae42ca55055ff4a665b861168ac77ee87feb9/dotfiles/base/.agents/standards/design-cli.md#owned-tools
-- **Problem:** The provenance-verified macOS installation exited 2 for `decide --version`, `mdtool --version`, `todo --version`, `usage --version` with stdout on a pseudoterminal. Confirm the supported version entry points and any existing short-flag meanings before making changes. Terminal version output is a support discovery path.
-- **Recommendation:** Implement both `--version` and the `version` subcommand. Show the same maintainer footer once in both terminal responses. Preserve the existing redirected and structured version formats. Keep `-v` as an alias only where it already means version, and preserve verbose or other meanings elsewhere. Test both required forms on a PTY and under capture.
-- **Fix with:** none
 - **Effort:** M
 
 ### USR-173 · P3 · The ownership fingerprint spools every header and file body to scratch before hashing
@@ -280,15 +181,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** S
 
-### USR-178 · P3 · What a killed or failed tool install created stays unrecorded
-
-- **Area:** Sync · ownership records
-- **Where:** tools/sync/sync_locked.xsh (missing_dirs); tools/sync/sync_tools.xsh (claim merge when effect.changed)
-- **Problem:** An install records what it created only through the claims merged after it succeeds. A run killed or failed after creating `~/.local/share/<tool>` or its `releases` directory never records those `E` claims, and the next run finds the directories existing and does not claim them. A run killed after a finished activation but before its claims were published (the record write) leaves the tool current, so the next run reports no change and records nothing. Either way uninstall leaves what sync created. Recording the claims of any current, unrecorded install is not a fix: it adopts installs sync never performed, such as an existing devin or opencode, which the harness differentials in test_xsh_tools_harness_a.py reject. test_xsh_recovery.py proves the gap for bctl, ffmpeg and git (directories) and fd (the record write) under SIGKILL with either executor recovering; its `unclaimed` arguments list the claims.
-- **Recommendation:** Record each claim as an intent before creating or activating the path, under the writer lease the run already holds, and prove it after activation. A later run then proves only intents sync recorded, and an E intent for an absent directory is harmless to uninstall. Acceptance: drop the unclaimed arguments from test_xsh_recovery.py and keep the recovery and harness replays passing. USR-177 covers the parents a successful run creates.
-- **Fix with:** durable-state
-- **Effort:** M
-
 ### USR-185 · P3 · Move repeated skill shell procedures into owned XSH commands
 
 - **Area:** Skills · tooling
@@ -297,15 +189,6 @@ Next: 197
 - **Recommendation:** First decide how a user-facing XSH command is launched from dotfiles/*/.local/bin (a POSIX sh entry over bootstrap/xsh-run, as tools/python-allowlist/check.sh does). Then add four commands: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
 - **Fix with:** none
 - **Effort:** M
-
-### USR-190 · P3 · bridge fx.test.ts Scratch.close intermittently fails with ENOTEMPTY
-
-- **Area:** pi-subagent-bridge · tests
-- **Where:** tools/pi-subagent-bridge/test/fx.test.ts (Scratch.close)
-- **Problem:** The registered bridge check failed once on 2026-12-12 with ENOTEMPTY while Scratch.close removed its scratch tree, then passed unchanged on rerun, so a concurrent writer or a leftover child process can still be writing when the tree is removed.
-- **Recommendation:** Make Scratch.close wait for the fixture's child processes before removal, or retry rm on ENOTEMPTY after the children exit; reproduce by looping the fx tests under load. Acceptance: 50 consecutive loaded runs without ENOTEMPTY.
-- **Fix with:** root-cause
-- **Effort:** S
 
 ### USR-191 · P3 · XSH sync children inherit TS_AUTHKEY and other caller secrets
 
@@ -324,6 +207,33 @@ Next: 197
 - **Recommendation:** Carry the key to install.sh through a mode 0600 file or stdin instead of argv. Acceptance: host/setup-test.sh records the as_root argv and asserts it carries no key.
 - **Fix with:** isolate-effects
 - **Effort:** S
+
+### USR-198 · P3 · pi-codex-api-interactive test asserts Pi 1.8.0 and is never selected by a pin bump
+
+- **Area:** Tests · Pi launchers
+- **Where:** dotfiles/pi-codex-api-interactive-test.py:112; tools/sync/checks.py (pi-codex-api-interactive covers)
+- **Problem:** test_help_and_version_are_offline_and_do_not_unlock asserts "Pi 1\.8\.0" but the launcher prints Pi 1.10.0 since 0c4c902c pinned it, so the test fails 4 of 4 runs. The check is outside SUITE and its covers list omits tools/pi/runtime.pin.json, so the pin bump never selected it.
+- **Recommendation:** Read the expected version from tools/pi/runtime.pin.json and add the pin to the check's covers. Acceptance: the test passes, and sh sync check --plan for a pin change selects it.
+- **Fix with:** single-source-of-truth
+- **Effort:** S
+
+### USR-200 · P3 · test_xsh_tools_node defines home_stray but never runs it
+
+- **Area:** Tests · sync node
+- **Where:** tools/sync/test_xsh_tools_node.py:999 (nested case home_stray)
+- **Problem:** The nested case home_stray() is defined but missing from the cases tuple it belongs to, so the stray-home coverage it was written for never runs.
+- **Recommendation:** Add it to the cases tuple or delete it after confirming the behaviour is covered elsewhere. Acceptance: the case runs and passes, or a cited test covers the same behaviour.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-206 · P3 · node-build, uv and several app installers still follow the newest release
+
+- **Area:** Sync · installers and release trust
+- **Where:** tools/sync/sync_bundles.xsh (node-build, uv); bctl, ghostty, fx, agent-desktop and player installers; tools/sync/tools.lock.json (unused node entry)
+- **Problem:** USR-114 pinned ssh, oxish and ffmpeg in tools/sync/build.pin.json, but node-build and uv still install the newest of five tags and bctl, ghostty, fx, agent-desktop and player follow a releases feed or latest with no pin or hold. tools.lock.json carries a node entry no installer reads.
+- **Recommendation:** Extend build.pin.json (or the lock) to these tools, and drop the unused lock entry. Acceptance: each tool installs its pinned digest and a test shows a newer release is ignored.
+- **Fix with:** single-source-of-truth
+- **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
@@ -379,15 +289,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** L
 
-### USR-113 · P4 · Pi path still runs through an OpenCode-shaped port
-
-- **Area:** pi-subagent-bridge · maintainability
-- **Where:** tools/pi-subagent-bridge/src/bridge.ts (OpenCodePort, unbox, DEFAULT_MODEL, USR_PI_SUBAGENT_MODEL); src/pi-port.ts; src/pi-adapter.ts:6
-- **Problem:** pi-port.ts emulates OpenCode's create, prompt, get, active, inbox and messages API, and ownership relies on a usr-worker title prefix; selectedModel, DEFAULT_MODEL and USR_PI_SUBAGENT_MODEL are used only as a default parameter that pi-adapter.ts:6 always overrides (rg finds them only in bridge.ts and its test). Every Pi change passes through this translation layer.
-- **Recommendation:** Replace it with a direct Pi adapter interface and delete the OpenCode-shaped surface. Acceptance: no OpenCodePort references remain and the Pi fixtures pass.
-- **Fix with:** dead-code-archaeology
-- **Effort:** M
-
 ### USR-125 · P4 · check-parallel is a second full runner with different coverage
 
 - **Area:** Tests · tier shape
@@ -396,25 +297,6 @@ Next: 197
 - **Recommendation:** Decide whether check-parallel becomes the documented full tier or is removed once the registry covers every suite. Acceptance: one documented full-suite entrypoint.
 - **Fix with:** simplify
 - **Effort:** S
-
-### USR-140 · P4 · Triage remaining dead-code scanner findings
-
-- **Area:** Maintainability
-- **Where:** tools/; src/; host/
-- **Problem:** The Vulture findings were not individually triaged, so unused owned code may remain alongside legitimate framework callbacks and dynamic consumers.
-- **Recommendation:** Recheck current findings and trace consumers before removing confirmed dead code; retain dynamic entry points.
-- **Fix with:** dead-code-archaeology
-- **Effort:** L
-
-### USR-146 · P4 · Measure test coverage and repeatability
-
-- **Area:** Tests · assessment
-- **Where:** Makefile; tools/sync/checks.py
-- **Problem:** The prior inventory did not measure branch coverage or establish a repeat-run flake baseline, leaving blind spots and intermittent failures uncharacterized.
-- **Recommendation:** Measure branch coverage for the relevant behavior suites and repeat them under stable conditions; investigate actionable gaps or flakes.
-- **Fix with:** test-audit
-- **Effort:** L
-
 ### USR-147 · P4 · Verify macOS setup mutations on a disposable host
 
 - **Area:** Tests · macOS setup
@@ -458,5 +340,104 @@ Next: 197
 - **Problem:** After USR-163 an unchanged tool task reports current, but the mold installer returns changed: true on every run, so a converged home still lists tool:mold as applied. Other installers may under- or over-report the same way; the footprint guard covers launcher and state files only.
 - **Recommendation:** Return changed only when the mold install or its launcher changed. Acceptance: a repeat apply in a scratch home reports tool:mold current.
 - **Fix with:** root-cause
+- **Effort:** S
+
+### USR-199 · P4 · Test files exist that no registered check runs
+
+- **Area:** Tests · registry
+- **Where:** dotfiles/model-attest-test.py; dotfiles/session-supervisor-test.py; tools/hook-fastpath/test_shell.py; tools/sync/checks.py
+- **Problem:** Three test files pass when run directly (6, 27 and 2 tests) but no check in tools/sync/checks.py runs them, so changes to their subjects are never tested. tools/sync/test_xsh_tools_journey.py is excluded deliberately as a live check and also fails to import xsh_prepared when run directly.
+- **Recommendation:** Register each with covers for its subject, and add a test_checks invariant that every tracked *-test.py and test_*.py is registered or listed as deliberately excluded. Acceptance: the invariant passes and fails when a new unregistered test file is added.
+- **Fix with:** single-source-of-truth
+- **Effort:** S
+
+### USR-201 · P4 · mail.py has a type defect that needs a usr-hook release to fix
+
+- **Area:** agent-mail · types
+- **Where:** tools/mail/mail.py:335; tools/sync/usr-hook.pin.json
+- **Problem:** self.server_name, self.server_port = self.server_address[:2] assigns str | bytes | bytearray to str, so the registered ty check fails whenever mail.py changes. The usr-hook binary embeds mail.py and test_usr_hook_release requires the pinned release to match, so any mail.py edit needs a new usr-hook release and pin bump.
+- **Recommendation:** Assign host first and set self.server_name = str(host), then publish usr-hook and bump the pin in the same change. Acceptance: uvx ty check tools/mail/mail.py passes and test_usr_hook_release passes at the new pin.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-202 · P4 · ty results depend on the host platform and on fontTools being importable
+
+- **Area:** Types · configuration
+- **Where:** ty.toml; share/fonts/coverage.py, refine.py; dotfiles/base/.local/bin/sweep:173, 261
+- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics (with --python-platform all, sweep's st_ctime use is flagged as deprecated), and share/fonts imports fontTools, which is not installed, giving 4 import-not-found diagnostics. host/macos/macos-test.py and dotfiles/sweep-test.py still use ty: ignore for the LoaderProtocol gap that other tests handle with cast(Any, loader).
+- **Recommendation:** Pin python-platform (or check both), declare or vendor fontTools for share/fonts, and use one style for the LoaderProtocol gap. Acceptance: uvx ty check over first-party Python reports the same result on macOS and Linux with no fontTools diagnostics.
+- **Fix with:** single-source-of-truth
+- **Effort:** S
+
+### USR-203 · P4 · tools/sync/offline/sitecustomize.py looks like Python-executor residue
+
+- **Area:** Sync · dead code
+- **Where:** tools/sync/offline/sitecustomize.py; tools/sync/xsh_prepared.py; tools/python-allowlist/allowlist.txt
+- **Problem:** The module docstring still says Python sync, xsh_prepared.py references offline/, and the file stays on the Python allowlist after the Python executor was retired.
+- **Recommendation:** Trace its consumers; if only retired paths use it, delete it and its allowlist entry. Acceptance: no caller remains and the allowlist shrinks by one.
+- **Fix with:** dead-code-archaeology
+- **Effort:** S
+
+### USR-204 · P4 · Bridge owner interrupt reports any failure as rejected/not-running
+
+- **Area:** pi-subagent-bridge · owner protocol
+- **Where:** tools/pi-subagent-bridge/src/owner.ts:270 (mapHybridRefusal)
+- **Problem:** Any non-precheck error from interrupt is mapped to rejected/not-running, which hides the real cause; this made the USR-111 owner end-to-end failure hard to diagnose.
+- **Recommendation:** Map only the precheck refusals and surface other errors as failures with their message. Acceptance: a test where interrupt throws an unexpected error reports that error.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-205 · P4 · Bridge experiment typecheck fails on missing Pi declarations
+
+- **Area:** pi-subagent-bridge · types
+- **Where:** tools/pi-subagent-bridge/tsconfig.experiment.json; src/pi-port.ts:395, 531
+- **Problem:** tsrs -p tsconfig.experiment.json --noEmit (the test:fx typecheck) fails at base with two TS7016 errors: no declaration file for @earendil-works/pi-coding-agent. The main tsconfig.json is clean.
+- **Recommendation:** Provide declarations or route the experiment config through the same path mapping as the main config. Acceptance: the experiment typecheck exits 0.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-207 · P4 · Doctor fingerprints every recorded tree on each run
+
+- **Area:** Sync · doctor cost
+- **Where:** tools/sync/sync_doctor.xsh (proofs_row); tools/sync/sync_uninstall.xsh:72; tools/sync/sync_ownership.xsh (fingerprint_input)
+- **Problem:** The uninstall-blocker row added for USR-100 fingerprints every recorded D tree on each doctor run, spooling file contents through TMPDIR and hashing drifted trees twice. Node, Python, Pi and app bundles can make doctor slow and use hundreds of MB of temporary disk; this was not measured.
+- **Recommendation:** Measure doctor on a populated home, then cache proofs by stat identity or hash once per tree. Acceptance: a recorded doctor timing on a full home, and no tree hashed twice per run.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-208 · P4 · Coverage gaps in owned Python tools
+
+- **Area:** Tests · coverage
+- **Where:** dotfiles/darwin/.local/bin/export-cookies.py:99-135, 219-263; tools/close-stale-prs/src/close_stale_prs.py:61-190, 205-353, 395-436; src/wol.py:83-108, 138-177; tools/ci-campaign/ghapi.py:86-342, 850-921
+- **Problem:** The USR-146 measurement found these paths untested: the Chromium Keychain key derivation and decryption in export-cookies (21% covered), close-stale-prs GraphQL batching and gh wrappers (40%), wol send and main (54%), and the ghapi REST and GraphQL wrappers (46%).
+- **Recommendation:** Add fixture tests with a stubbed security command, a fake gh, a loopback socket and a fake transport respectively. Acceptance: each file's branch coverage rises above 70% in the USR-146 measurement.
+- **Fix with:** isolate-effects
+- **Effort:** M
+
+### USR-209 · P4 · harness_b test has a vacuous assertion
+
+- **Area:** Tests · sync harness
+- **Where:** tools/sync/test_xsh_tools_harness_b.py (around line 539)
+- **Problem:** An assertion near line 539 holds whatever the installer does, so the case it belongs to cannot fail on the behaviour it names. Found during the USR-140 dead-code pass.
+- **Recommendation:** Assert the observable outcome the case names, and confirm the test fails against a broken installer. Acceptance: mutating the installer behaviour makes the case fail.
+- **Fix with:** test-audit
+- **Effort:** S
+
+### USR-210 · P4 · Ownership proofs: pycache exclusion is global and dropped-tool intents can block uninstall
+
+- **Area:** Sync · ownership
+- **Where:** tools/sync/sync_ownership.xsh (fingerprint_input); tools/sync/sync_locked.xsh (intend); tools/sync/sync_uninstall.xsh
+- **Problem:** Review of the USR-100/177/178 change left two P3s. The __pycache__ exclusion applies to every D proof, not only Python trees, so drift inside any __pycache__ is invisible. An intent recorded for a tool that is later dropped from the plan stays in the ledger and can keep uninstall reporting a blocker for a payload nothing installs any more.
+- **Recommendation:** Scope the exclusion to Python runtime trees, and have prove or doctor offer to clear intents for tools no longer planned. Acceptance: tests for drift under __pycache__ in a non-Python tree and for a stale intent after a tool is dropped.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-211 · P4 · Several installers record directory intents only
+
+- **Area:** Sync · ownership
+- **Where:** tools/sync/sync_app_tools.xsh; tools/sync/sync_node.xsh; tools/sync/sync_pi.xsh; tools/sync/sync_archive_tools.xsh
+- **Problem:** USR-178 records install intents before writing, but sync_app_tools, the node, Pi and archive installers record intents only for their directories, not for the files they link or write, so an interrupted run there can still leave an unclaimed file.
+- **Recommendation:** Record a file intent at each file write in those installers. Acceptance: an interrupted-install test per installer shows the partial file is claimed.
+- **Fix with:** single-source-of-truth
 - **Effort:** S
 

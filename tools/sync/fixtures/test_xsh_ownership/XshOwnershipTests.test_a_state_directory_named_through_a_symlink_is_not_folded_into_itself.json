@@ -2,6 +2,8 @@
  {
   "claims": [
    "D\t$ROOT/home/.local/share/buildlib/cache/fd/8bd574fdb05c2dc5017188a2f4c32d5b81963e0a33eccba92404e968c665006d",
+   "E\t$ROOT/alias/dl",
+   "E\t$ROOT/home/.local/bin",
    "F\t$ROOT/alias/dl/fd",
    "F\t$ROOT/home/.bashrc",
    "F\t$ROOT/home/.local/bin/fd"

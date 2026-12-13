@@ -18,7 +18,7 @@ before(async () => {
   crashed = commandLane(repo, 2, gone, [toolQueued("Download kernel")], { title: "Crashed lane" })
   running = commandLane(repo, 3, alive, [toolQueued("Waiting")], { title: "Running lane" })
 })
-after(() => { scratch.close(); enabled.close(); disabled.close() })
+after(async () => { await scratch.close(); enabled.close(); disabled.close() })
 
 function run(...args: string[]) {
   return runWith(enabled.cli, ...args)

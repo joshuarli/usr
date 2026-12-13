@@ -25,7 +25,7 @@ proc fetch_release(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
 
 ## The in-process lease that serializes ownership merges while the run holds the writer lease.
 export pure claims_lease(ownership: Path, pid: Int) -> Path {
-  Path(f"{ownership.display()}.{pid}.claims")
+  sync_ownership.claims_lease(ownership, pid)
 }
 
 ## Observe one tool as Python sync's `installed` probe does.
@@ -82,6 +82,7 @@ proc footprint(site: sync_locked.Site, tool: Str) -> Result[List[sync_links.Snap
 
 ## Install one tool and merge its claims under the in-process claims lease.
 export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str) -> Result[Unit, Error] {
+  sync_locked.intend(site, sync_locked.missing_dirs(site.dest) + sync_locked.missing_dirs(site.state))?
   site.dest.mkdir(parents: true)?
   site.state.mkdir(parents: true)?
   let before = footprint(site, tool)?
@@ -109,12 +110,18 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     Err(failure) => { return Err(ToolsError.Invalid(python_message(tool, failure))) }
   }
   let moved = effect.changed or footprint(site, tool)? != before
-  if moved {
+  let proving = !effect.changed and effect.claims.len() > 0
+  if moved or proving {
     let lease_path = claims_lease(ownership, process.current_pid()?)
     let lease = fs.lock(lease_path)?
     defer { fs.unlock(lease)? }
-    if effect.changed { sync_ownership.merge(ownership, effect.claims, effect.removed)? }
-    lease_path.write(lease_path.read_text()? + f"tool:{tool}\n")?
+    if effect.changed {
+      sync_ownership.merge(ownership, effect.claims, effect.removed)?
+    } else if proving {
+      let pending = sync_ownership.unproven(ownership, effect.claims)?
+      if pending.len() > 0 { sync_ownership.merge(ownership, pending, [])? }
+    }
+    if moved { lease_path.write(lease_path.read_text()? + f"tool:{tool}\n")? }
   }
   Ok()
 }

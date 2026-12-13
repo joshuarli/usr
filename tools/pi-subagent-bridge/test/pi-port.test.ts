@@ -32,17 +32,9 @@ setInterval(() => {}, 1000)
   return { worker: join(directory, "sdk-worker-fixture.mjs") }
 }
 
-function data<T>(value: unknown): T {
-  return (value as { data: T }).data
-}
-
 async function admit(repo: Repo, worker: string, cancel?: PiCancelHooks) {
   const port = piPort({ workerPath: worker, cancel })
-  const created = data<{ id: string }>(await port.create({
-    title: "Pi cancellation fixture", agent: "build", model: PI_MODEL,
-    location: { directory: repo.cwd },
-    metadata: { usr_worker_v1: { directory: repo.cwd, model: PI_MODEL } },
-  }))
+  const created = await port.create({ cwd: repo.cwd, label: "Pi cancellation fixture", readOnly: false, model: PI_MODEL })
   await port.prompt({ sessionID: created.id, cwd: repo.cwd, text: "run the process-tree fixture" })
   return { port, id: created.id }
 }
@@ -116,13 +108,13 @@ test("interrupting a Pi run terminates a detached grandchild that survives its p
     assert.equal(pgid(pids.grandchild), pids.grandchild, "the fixture runner is deliberately detached")
     assert.ok(stored(repo, id).run.proc_start, "the run records process start identity")
 
-    const reply = data<{ interrupted: boolean }>(await port.interrupt({ sessionID: id, cwd: repo.cwd }))
+    const reply = await port.interrupt({ sessionID: id, cwd: repo.cwd })
     assert.equal(reply.interrupted, true)
     await waitGone(pids.parent)
     await waitGone(pids.grandchild)
   } finally {
     if (pids) killTree(pids.parent, pids.grandchild)
-    scratch.close()
+    await scratch.close()
   }
 })
 
@@ -138,7 +130,7 @@ test("a fresh port uses recorded start identity and refuses a mismatched PID ide
     first = await fixturePids(repo, original.id)
     // This instance has an empty per-instance child map: admission used `original.port`.
     const fresh = piPort({ workerPath: worker })
-    const reply = data<{ interrupted: boolean }>(await fresh.interrupt({ sessionID: original.id, cwd: repo.cwd }))
+    const reply = await fresh.interrupt({ sessionID: original.id, cwd: repo.cwd })
     assert.equal(reply.interrupted, true)
     await waitGone(first.grandchild)
 
@@ -149,7 +141,7 @@ test("a fresh port uses recorded start identity and refuses a mismatched PID ide
     assert.notEqual(processStartTime(second.parent), "0")
     record.run.proc_start = "0"
     writeStored(repo, mismatched.id, record)
-    const refused = data<{ interrupted: boolean }>(await piPort({ workerPath: worker }).interrupt({ sessionID: mismatched.id, cwd: repo.cwd }))
+    const refused = await piPort({ workerPath: worker }).interrupt({ sessionID: mismatched.id, cwd: repo.cwd })
     assert.equal(refused.interrupted, false)
     await delay(100)
     assert.equal(alive(second.parent), true, "a mismatched/reused PID identity was signaled")
@@ -157,7 +149,7 @@ test("a fresh port uses recorded start identity and refuses a mismatched PID ide
   } finally {
     if (first) killTree(first.parent, first.grandchild)
     if (second) killTree(second.parent, second.grandchild)
-    scratch.close()
+    await scratch.close()
   }
 })
 
@@ -179,23 +171,19 @@ test("interrupt reports false and keeps status running when the tree survives th
         },
       },
     })
-    const created = data<{ id: string }>(await port.create({
-      title: "Pi cancellation survivor fixture", agent: "build", model: PI_MODEL,
-      location: { directory: repo.cwd },
-      metadata: { usr_worker_v1: { directory: repo.cwd, model: PI_MODEL } },
-    }))
+    const created = await port.create({ cwd: repo.cwd, label: "Pi cancellation survivor fixture", readOnly: false, model: PI_MODEL })
     await port.prompt({ sessionID: created.id, cwd: repo.cwd, text: "run the process-tree fixture" })
     pids = await fixturePids(repo, created.id)
 
-    const reply = data<{ interrupted: boolean }>(await port.interrupt({ sessionID: created.id, cwd: repo.cwd }))
+    const reply = await port.interrupt({ sessionID: created.id, cwd: repo.cwd })
     assert.equal(reply.interrupted, false)
     assert.equal(alive(pids.grandchild), true)
     const persisted = stored(repo, created.id)
     assert.ok(persisted.run.tree.some((entry: { pid: number }) => entry.pid === pids!.grandchild))
-    const status = data<{ outcome: string }>(await piPort({ workerPath: worker }).get({ sessionID: created.id, cwd: repo.cwd }))
+    const status = await piPort({ workerPath: worker }).get({ sessionID: created.id, cwd: repo.cwd })
     assert.equal(status.outcome, "running")
   } finally {
     if (pids) killTree(pids.parent, pids.grandchild)
-    scratch.close()
+    await scratch.close()
   }
 })

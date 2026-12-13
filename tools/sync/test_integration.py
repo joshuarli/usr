@@ -382,6 +382,11 @@ class XshToolsFixture(SyncFixture):
         (self.root / "home").mkdir()
         self.seed()
 
+    def claimed_files(self) -> list[str]:
+        """The ownership record's lines other than directory claims: what an install that changed nothing must leave empty."""
+        record = self.root / "home/.local/state/sync/dl-owned"
+        return [line for line in record.read_text().splitlines() if not line.startswith("E\t")] if record.exists() else []
+
     def sync_with(self, executor: str, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
         env = self.xsh_env
         xsh_prepared.verify(env, self.root)
@@ -417,6 +422,52 @@ class XshToolsIntegrationTests(XshToolsFixture):
         self.assertEqual([task["state"] for task in repeat], ["current"] * 4)
         self.assertEqual([(task["name"], task["detail"]) for task in repeat], [(task["name"], task["detail"]) for task in tasks])
         self.assertEqual(self.home_tree(), state)
+
+    def upgrade_locked(self, generation: int, tools: tuple[str, ...]) -> list[str]:
+        """Lock each tool to a new digest whose payload is already cached, as a lock bump followed by a download leaves it; returns the digests."""
+        document = json.loads(self.lock.read_text())
+        cache = self.root / "home/.local/share/buildlib/cache"
+        digests = []
+        for tool in tools:
+            digest = hashlib.sha256(f"{tool}{generation}".encode()).hexdigest()
+            document["tools"][tool]["assets"][self.triple]["sha256"] = digest
+            payload = cache / tool / digest
+            for member in self.BUNDLES[tool]:
+                program = payload / member
+                program.parent.mkdir(parents=True, exist_ok=True)
+                program.write_text("#!/bin/sh\nexit 0\n")
+                program.chmod(0o755)
+            if tool == "cpython":
+                (payload / "bin/python3").symlink_to("python3.15")
+            stamp = 1_700_000_000 + generation * 1000
+            os.utime(payload, (stamp, stamp))
+            digests.append(digest)
+        self.lock.write_text(json.dumps(document))
+        return digests
+
+    def test_locked_payloads_keep_the_current_tree_and_one_previous(self):
+        tools = {"git": "git", "python3": "cpython"}
+        cache = self.root / "home/.local/share/buildlib/cache"
+        stage = cache / "git/.tmp1234"
+        stage.mkdir(parents=True)
+        generations = {tool: [hashlib.sha256(lock.encode()).hexdigest()] for tool, lock in tools.items()}
+        os.utime(cache / "git" / generations["git"][0], (1_700_000_000, 1_700_000_000))
+        os.utime(cache / "cpython" / generations["python3"][0], (1_700_000_000, 1_700_000_000))
+        self.report("xsh", *tools)
+        for generation in (2, 3):
+            digests = self.upgrade_locked(generation, tuple(tools.values()))
+            for tool, digest in zip(tools, digests):
+                generations[tool].append(digest)
+            self.report("xsh", *tools)
+        for tool, lock in tools.items():
+            with self.subTest(tool=tool):
+                kept = sorted(path.name for path in (cache / lock).iterdir() if not path.name.startswith("."))
+                self.assertEqual(kept, sorted(generations[tool][1:]))
+        self.assertTrue(stage.is_dir())
+        owned = (self.root / "home/.local/state/sync/dl-owned").read_text()
+        for tool, lock in tools.items():
+            self.assertNotIn(str(cache / lock / generations[tool][0]), owned)
+            self.assertIn(str(cache / lock / generations[tool][2]), owned)
 
     def test_a_killed_run_leaves_no_claims_lease_behind(self):
         """A claims lease left by a killed run is removed by the next writer, since no live run can own it."""

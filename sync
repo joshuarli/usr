@@ -27,6 +27,9 @@ Commands:
     List executable names for each optional, repeated tool name.
   sh sync uninstall
     Remove sync-managed installations and registrations.
+  sh sync prove [--drifted]
+    Record the ownership proof that uninstall needs for each recorded path
+    that has none; --drifted also accepts paths changed since their proof.
   sh sync check [--plan|--changed] [--json] [--base REV]...
     Run the check suite, or select checks for changed files.
     --plan     Show selected checks without running them.
@@ -89,6 +92,7 @@ Examples:
   sh sync list
   sh sync launchers nodejs
   sh sync uninstall
+  sh sync prove
   sh sync check
   sh sync check --plan --base HEAD
   sh sync check --changed --json
@@ -104,7 +108,7 @@ EOF
 }
 case ${1:-} in
   help|--help|-h) show_help; exit 0 ;;
-  apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|check|check-parallel|layers|hosts)
+  apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|prove|check|check-parallel|layers|hosts)
     for arg do
       case $arg in -h|--help) show_help; exit 0 ;; esac
     done

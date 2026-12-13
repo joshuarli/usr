@@ -112,10 +112,6 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
         self.urls[url] = {"status": status}
         self.publish()
 
-    def forget(self, url: str) -> None:
-        self.urls.pop(url, None)
-        self.publish()
-
     def release(self, repository: str, product: str, version: str, archive: bytes, *, tag: str = TAG,
                 manifest: dict[str, Any] | None = None, listed: str | None = None, served: bytes | None = None) -> SimpleNamespace:
         name = f"{product}-{version}-{self.triple}.tar.xz"

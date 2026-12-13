@@ -2,7 +2,7 @@ import { cancelFxChildren, fxBudget, fxChildren, fxResult, type FxAdapter, type 
 import type { PiAdapter } from "./pi-adapter.ts"
 import { randomUUID } from "node:crypto"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { PreAdmissionError, checkedWorktree } from "./bridge.ts"
 import { LANE_PUSH_PERMISSION } from "./lane-contract.ts"
@@ -10,6 +10,7 @@ import { cancelCommand, commandResult, commandSession, processStartTime, startCo
 import { codexAvailable, codexResult, codexSession, cancelCodex, startCodex } from "./codex.ts"
 import { activeWorktreeOwner, claimWorktree, ensureWorktree, releaseWorktree } from "./worktree-lease.ts"
 import { releaseOwnTerminalLease } from "./inspect.ts"
+import { acquireLock } from "./session-lock.ts"
 
 import { DELEGATION, DEVIN_BRIDGE_DISABLED, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
 import { diagnoseGoModel } from "./optional-pi.ts"
@@ -121,25 +122,17 @@ function recoveredRun(planned: PlannedRun): CommandRun | null {
 async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Session) => Promise<T>): Promise<T> {
   const directory = checkedWorktree(cwd)
   const sessionID = required(id, "session_id", 64)
-  const lock = pathFor(directory, sessionID) + ".lock"
-  try {
-    mkdirSync(lock, { mode: 0o700 })
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
-      const session = load(directory, sessionID)
-      if (session.pending_steer && !callerAlive(session.pending_steer.caller_pid)) {
-        rmdirSync(lock)
-        return withSessionLock(directory, sessionID, work)
-      }
-      if (session.pending_steer) throw new Error("A steer is already pending for this session")
-      throw new Error("Worker session transition in progress or interrupted; inspect and retry safely")
-    }
-    throw error
+  const lock = acquireLock(pathFor(directory, sessionID) + ".lock")
+  if (lock.kind === "busy") {
+    if (lock.holder === "unverified")
+      throw new Error("Worker session lock has no recorded holder; remove " + pathFor(directory, sessionID) + ".lock once no bridge process is running")
+    if (load(directory, sessionID).pending_steer) throw new Error("A steer is already pending for this session")
+    throw new Error("Worker session transition in progress or interrupted; inspect and retry safely")
   }
   try {
     return await work(load(directory, sessionID))
   } finally {
-    rmdirSync(lock)
+    lock.release()
   }
 }
 function cmdAvailable(switches?: HarnessSwitches): boolean {

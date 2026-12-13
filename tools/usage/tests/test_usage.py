@@ -366,6 +366,51 @@ class OwnedHelpTests(unittest.TestCase):
                     self.assertIn(word.split("=", 1)[0], result.stdout.split("\nExamples:\n", 1)[0])
         self.assertTrue(result.stdout.rstrip().endswith("Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"), result.stdout)
 
+    def test_version_flag_and_subcommand_share_one_response(self):
+        import errno
+        import os
+        import pty
+        import re
+        import subprocess
+        import tomllib
+        root = Path(__file__).resolve().parents[3]
+        pyproject = tomllib.loads((root / "tools/usage/pyproject.toml").read_text())
+        line = f"usage {pyproject['project']['version']} (source tree)\n"
+        footer = NS["FOOTER"]
+        self.assertTrue(footer.startswith("Maintained by Joshua Li: https://github.com/joshuarli/usr\n"))
+        shim = str(root / "dotfiles/base/.local/bin/usage")
+        for argv in (["--version"], ["version"]):
+            captured = subprocess.run([shim, *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            self.assertEqual((captured.returncode, captured.stdout, captured.stderr), (0, line, ""), argv)
+            master, slave = pty.openpty()
+            try:
+                child = subprocess.Popen([shim, *argv], stdin=subprocess.DEVNULL, stdout=slave, stderr=subprocess.PIPE)
+                os.close(slave)
+                chunks = []
+                while True:
+                    try:
+                        chunk = os.read(master, 4096)
+                    except OSError as error:
+                        if error.errno == errno.EIO:
+                            break
+                        raise
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                self.assertEqual(child.wait(timeout=10), 0, argv)
+                assert child.stderr is not None
+                self.assertEqual(child.stderr.read(), b"", argv)
+                child.stderr.close()
+            finally:
+                os.close(master)
+            terminal = b"".join(chunks).decode().replace("\r\n", "\n")
+            self.assertEqual(terminal, line + "\n" + footer + "\n", argv)
+            self.assertEqual(len(re.findall("Maintained by Joshua Li", terminal)), 1, argv)
+
+    def test_version_is_a_documented_command(self):
+        self.assertIn("usage version", NS["HELP"])
+        self.assertIn("--version", NS["HELP"])
+
     def test_provider_help_points_to_reference(self):
         import subprocess
         root = Path(__file__).resolve().parents[3]
@@ -379,7 +424,8 @@ class OwnedHelpTests(unittest.TestCase):
         text = NS["HELP"].split("\nExamples:\n", 1)[1]
         for line in text.splitlines():
             if line.startswith("  usage "):
-                self.assertTrue(NS["parse_provider"](shlex.split(line)[1:])[0], line)
+                words = shlex.split(line)[1:]
+                self.assertTrue(words in NS["VERSION_ARGUMENTS"] or NS["parse_provider"](words)[0], line)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,47 @@
+#!/bin/sh
+set -eu
+
+case ${1:-} in
+    -h|--help)
+        printf '%s\n' 'usage: agent-mail-check [--ack]'
+        cat <<'HELP'
+Report whether this session has agent-mail waiting, for harnesses that cannot receive channel notifications.
+
+Prints the pending messages as one compact JSON array on stdout.
+
+  --ack       acknowledge the messages as they are returned, so each wakes the session once
+  -h, --help  show this help
+
+Exit status: 0 nothing pending, 3 mail waiting, 1 agent-mail failed (its message is on stderr), 2 invalid option.
+
+Environment:
+  AGENT_MAIL_SESSION  session name; set it where a launcher hides the harness process from agent-mail
+
+Examples:
+  agent-mail-check
+  agent-mail-check --ack
+HELP
+        cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+        exit 0 ;;
+    '') flag= ;;
+    --ack) flag=--ack ;;
+    *)
+        printf 'agent-mail-check: unknown option: %s (try agent-mail-check -h)\n' "$1" >&2
+        exit 2 ;;
+esac
+[ $# -le 1 ] || {
+    printf 'agent-mail-check: unexpected argument: %s (try agent-mail-check -h)\n' "$2" >&2
+    exit 2
+}
+
+pending=$(agent-mail pending ${flag:+"$flag"} --json) || exit 1
+printf '%s\n' "$pending"
+[ "$pending" = '[]' ] && exit 0
+exit 3

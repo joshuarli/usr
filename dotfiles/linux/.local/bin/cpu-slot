@@ -158,7 +158,7 @@ def signal_group(pgid: int, signum: int) -> None:
         pass
 
 
-def end_group(child: subprocess.Popen, grace: float) -> None:
+def end_group(child: subprocess.Popen[bytes], grace: float) -> None:
     pgid = child.pid
     if child.poll() is None or group_alive(pgid):
         signal_group(pgid, signal.SIGTERM)
@@ -179,7 +179,7 @@ def end_group(child: subprocess.Popen, grace: float) -> None:
 def run(args: argparse.Namespace) -> int:
     if not args.command:
         raise Usage("expected a command after --")
-    if not hasattr(os, "sched_setaffinity"):
+    if sys.platform != "linux":
         raise Usage("cpu-slot needs Linux sched_setaffinity")
     label = args.name or os.path.basename(args.command[0])
 
@@ -190,7 +190,7 @@ def run(args: argparse.Namespace) -> int:
         signal.signal(signum, interrupt)
 
     held: dict[int, int] = {}
-    child: subprocess.Popen | None = None
+    child: subprocess.Popen[bytes] | None = None
     status = 1
     try:
         held = acquire(args.cpus, args.reserve, label)

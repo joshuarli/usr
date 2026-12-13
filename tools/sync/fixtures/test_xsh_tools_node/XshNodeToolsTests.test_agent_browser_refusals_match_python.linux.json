@@ -2,7 +2,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -50,7 +52,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -98,7 +102,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -146,7 +152,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -194,7 +202,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -242,7 +252,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -290,7 +302,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -338,7 +352,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -386,7 +402,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -434,7 +452,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -480,7 +500,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -528,7 +550,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -576,7 +600,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -624,7 +650,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -672,7 +700,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -720,7 +750,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -766,7 +798,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -814,7 +848,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -862,7 +898,11 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -920,7 +960,11 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -980,7 +1024,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1038,7 +1086,11 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1098,7 +1150,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1158,7 +1214,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1218,7 +1278,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1278,7 +1342,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1338,7 +1406,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1398,7 +1470,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1458,7 +1534,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1518,7 +1598,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1578,7 +1662,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1638,7 +1726,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1698,7 +1790,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1758,7 +1854,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1818,7 +1918,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1878,7 +1982,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1938,7 +2046,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1998,7 +2110,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2058,7 +2174,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2118,7 +2238,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2178,7 +2302,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2238,7 +2366,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2298,7 +2430,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2358,7 +2494,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2418,7 +2558,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2478,7 +2622,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2538,7 +2686,11 @@
    "agent-browser --version | "
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2596,7 +2748,11 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2654,7 +2810,11 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2712,7 +2872,11 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2770,7 +2934,11 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/share/agent-browser-native",
+    "E\t<root>/home/.local/share/agent-browser-native/releases",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2828,7 +2996,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -3110,7 +3280,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [

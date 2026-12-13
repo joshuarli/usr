@@ -17,7 +17,9 @@ proc octal(mode: Int) -> Str {
   text
 }
 
-proc fingerprint_input(item: Path, label: Str, sparse: Bool, spool: Path, header: Path, offset: Int) -> Result[Int, Error] {
+const RUNTIME_CACHE = "__pycache__"
+
+proc fingerprint_input(item: Path, label: Str, sparse: Bool, prune: Bool, spool: Path, header: Path, offset: Int) -> Result[Int, Error] {
   let stat = fs.stat(item, follow_symlinks: false)?
   let mode = octal(stat.mode)
   let line = match stat.kind {
@@ -31,7 +33,8 @@ proc fingerprint_input(item: Path, label: Str, sparse: Bool, spool: Path, header
   var end = offset + copied.bytes
   if stat.kind == "dir" {
     for child in fs.children(item, ordered: true)? {
-      end = fingerprint_input(child.path, f"{label}/{child.name}", sparse, spool, header, end)?
+      if prune and child.name == RUNTIME_CACHE and entry_kind(child.path)? == "dir" { continue }
+      end = fingerprint_input(child.path, f"{label}/{child.name}", sparse, prune, spool, header, end)?
     }
   } else if stat.kind == "file" and !sparse {
     let body = bytes.copy_file(item, spool, dest_offset: end, truncate: false)?
@@ -47,8 +50,18 @@ export proc link_fingerprint(item: Path) -> Result[Str, Error] {
   Ok(bytes.from_text(f"L . {octal(stat.mode)} {item.readlink()?}\n").sha256().hex())
 }
 
-## Fingerprint a path as Python sync's manifest does, or null when it is missing or not of the claimed kind.
+## Fingerprint a path as Python sync's manifest does, or null when it is missing or not of the claimed kind. A directory claim leaves out
+## the `__pycache__` directories running an interpreter writes into its release tree, so that use does not change the proof.
 export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
+  fingerprint_tree(item, kind, scratch, kind == "D")
+}
+
+## The fingerprint of a path with every entry counted, as proofs recorded before `fingerprint` left runtime caches out hold it.
+export proc exact_fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
+  fingerprint_tree(item, kind, scratch, false)
+}
+
+proc fingerprint_tree(item: Path, kind: Str, scratch: Path, prune: Bool) -> Result[Str?, Error] {
   let stat = match fs.stat(item, follow_symlinks: false) {
     Ok(found) => found
     Err(failure) => {
@@ -60,7 +73,7 @@ export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Er
   return Ok(null) when kind != "D" and stat.kind == "dir"
   let spool = fp"{scratch}/fingerprint"
   spool.write("")?
-  let _ = fingerprint_input(item, ".", kind == "S", spool, fp"{scratch}/header", 0)?
+  let _ = fingerprint_input(item, ".", kind == "S", prune, spool, fp"{scratch}/header", 0)?
   Ok((hash.sha256(spool)?).hex())
 }
 
@@ -327,11 +340,15 @@ export proc load(ownership: Path) -> Result[Map[Claim], Error] {
   Ok(manifest.entries)
 }
 
+proc recorded_lines(ownership: Path) -> Result[List[Str], Error] {
+  return Ok([]) when !(ownership.is_file() ?? false)
+  Ok(ownership.read_text()?.lines())
+}
+
 ## Whether sync recorded `kind` for `location` and, if it proved the object, the object still matches; a record without a proof is a path-only record from before the manifest and still qualifies.
 export proc owns(ownership: Path, kind: Str, location: Path) -> Result[Bool, Error] {
-  return Ok(false) when !(ownership.is_file() ?? false)
   var recorded = false
-  for line in ownership.read_text()?.lines() {
+  for line in recorded_lines(ownership)? {
     let parts = line.split("\t", maxsplit: 1)
     if parts.len() == 2 and parts[0] == kind and parts[1] != "" and Path(parts[1]).display() == location.display() { recorded = true }
   }
@@ -424,8 +441,12 @@ pure record_line(kind: Str, location: Path) -> Str {
   f"{kind}\t{location.display()}"
 }
 
-## Persist an install's claims and drop superseded paths, then prove the claimed objects; the caller holds the writer lease.
-export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) -> Result[Unit, Error] {
+## The lease that serializes the ownership merges of one run's concurrent tasks while the run holds the writer lease.
+export pure claims_lease(ownership: Path, pid: Int) -> Path {
+  Path(f"{ownership.display()}.{pid}.claims")
+}
+
+proc valid_claims(claimed: List[Owned]) -> Result[List[Owned], Error] {
   let valid = [item for item in claimed if item.kind in RECORD_KINDS]
   for item in valid {
     let name = item.path.display()
@@ -433,30 +454,53 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
       return Err(OwnershipError.Invalid("sync ownership paths cannot contain a line break"))
     }
   }
-  let dropped = [item.display() for item in removed].to_set()
-  let present = ownership.is_file() ?? false
-  var existing: Set[Str] = set.empty()
-  var kept: List[Str] = []
-  var changed = false
-  for line in if present { ownership.read_text()?.lines() } else { [] } {
-    let parts = line.split("\t", maxsplit: 1)
-    if parts.len() == 2 and parts[0] in RECORD_KINDS and parts[1] != "" {
-      existing = existing.add(record_line(parts[0], Path(parts[1])))
-      if Path(parts[1]).display() in dropped {
-        changed = true
-        continue
-      }
+  Ok(valid)
+}
+
+## Record paths an install is about to create or activate, without proving them, so a run killed or failed part way leaves them recorded; the caller holds the writer lease and the claims lease. A file, directory, kache or structure claim with no proof gets an intent proof with an empty fingerprint, which no object matches: only the install's own successful merge replaces it, and `sync prove` and uninstall leave it alone.
+export proc intend(ownership: Path, claimed: List[Owned]) -> Result[Unit, Error] {
+  let valid = valid_claims(claimed)?
+  var manifest = load(ownership)?
+  var added = false
+  for item in valid {
+    if item.kind in ["F", "D", "K", "S"] and item.path.display() not in manifest.keys() {
+      manifest = manifest.set(item.path.display(), Claim(kind: item.kind, fingerprint: ""))
+      added = true
     }
-    kept = kept.push(line)
   }
+  if added {
+    publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
+  }
+  let _ = record_lines_added(ownership, valid, set.empty())?
+  Ok()
+}
+
+## Whether a proof is an install intent: recorded before its install activated the path, so nothing has shown the path is sync's.
+export pure intended(claim: Claim) -> Bool {
+  claim.fingerprint == ""
+}
+
+proc lacks_proof(proofs: Map[Claim], key: Str) -> Bool {
+  match proofs.get(key) {
+    Ok(found) => intended(found)
+    Err(_) => true
+  }
+}
+
+## The claims that are recorded but have no proof, for a current install whose claims a killed run never proved; a claim sync never recorded is left out, so a tool sync did not install is never adopted.
+export proc unproven(ownership: Path, claimed: List[Owned]) -> Result[List[Owned], Error] {
+  var recorded: Set[Str] = set.empty()
+  for line in recorded_lines(ownership)? { recorded = recorded.add(line) }
+  let proofs = load(ownership)?
+  Ok([item for item in claimed if item.kind in ["F", "D", "K", "S"] and record_line(item.kind, item.path) in recorded and lacks_proof(proofs, item.path.display())])
+}
+
+## Persist an install's claims and drop superseded paths, then prove the claimed objects; the caller holds the writer lease.
+export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) -> Result[Unit, Error] {
+  let valid = valid_claims(claimed)?
+  let dropped = [item.display() for item in removed].to_set()
+  let existing = record_lines_added(ownership, valid, dropped)?
   let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
-  let additions = [line for line in wanted.to_list() if line not in existing] |> sort
-  if additions.len() > 0 { changed = true }
-  if changed {
-    ownership.parent().mkdir(parents: true)?
-    let mode = if ownership.exists()? { (fs.stat(ownership)?).mode.bit_and(4095) } else { 420 }
-    publish(ownership, [line + "\n" for line in kept + additions].join(separator: ""), mode)?
-  }
   var manifest = load(ownership)?
   var proved = false
   let scratch = fs.temp_sibling(ownership)?
@@ -476,4 +520,30 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
     publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
   }
   Ok()
+}
+
+proc record_lines_added(ownership: Path, valid: List[Owned], dropped: Set[Str]) -> Result[Set[Str], Error] {
+  var existing: Set[Str] = set.empty()
+  var kept: List[Str] = []
+  var changed = false
+  for line in recorded_lines(ownership)? {
+    let parts = line.split("\t", maxsplit: 1)
+    if parts.len() == 2 and parts[0] in RECORD_KINDS and parts[1] != "" {
+      existing = existing.add(record_line(parts[0], Path(parts[1])))
+      if Path(parts[1]).display() in dropped {
+        changed = true
+        continue
+      }
+    }
+    kept = kept.push(line)
+  }
+  let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
+  let additions = [line for line in wanted.to_list() if line not in existing] |> sort
+  if additions.len() > 0 { changed = true }
+  if changed {
+    ownership.parent().mkdir(parents: true)?
+    let mode = if ownership.exists()? { (fs.stat(ownership)?).mode.bit_and(4095) } else { 420 }
+    publish(ownership, [line + "\n" for line in kept + additions].join(separator: ""), mode)?
+  }
+  Ok(existing)
 }

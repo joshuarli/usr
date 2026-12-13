@@ -10,39 +10,41 @@ from email.message import Message
 _MAP = os.environ.get("SYNC_XSH_OFFLINE_URLS", "")
 
 
-def _describe(response: "_Response | _FileResponse", url: str, headers: dict[str, str] | None) -> None:
-    response.url = url
-    response.status = 200
-    response.headers = Message()
-    for name, value in (headers or {}).items():
-        response.headers[name] = value
+class _Described:
+    url: str
+    status: int
+    headers: Message
 
-
-class _Response(io.BytesIO):
-    def __init__(self, body: bytes, url: str, headers: dict[str, str] | None = None) -> None:
-        super().__init__(body)
-        _describe(self, url, headers)
+    def describe(self, url: str, headers: dict[str, str] | None) -> None:
+        self.url = url
+        self.status = 200
+        self.headers = Message()
+        for name, value in (headers or {}).items():
+            self.headers[name] = value
 
     def geturl(self) -> str:
         return self.url
 
 
-class _FileResponse(io.BufferedReader):
+class _Response(_Described, io.BytesIO):
+    def __init__(self, body: bytes, url: str, headers: dict[str, str] | None = None) -> None:
+        super().__init__(body)
+        self.describe(url, headers)
+
+
+class _FileResponse(_Described, io.BufferedReader):
     """A response whose body is read from its fixture file on demand, so a large fixture costs nothing until it is read."""
 
     def __init__(self, path: str, url: str, headers: dict[str, str] | None = None) -> None:
         super().__init__(io.FileIO(path, "rb"))
-        _describe(self, url, headers)
-
-    def geturl(self) -> str:
-        return self.url
+        self.describe(url, headers)
 
 
-def _urlopen(request, data=None, timeout=None, **_):
-    target = request.full_url if isinstance(request, urllib.request.Request) else str(request)
+def _urlopen(url: str | urllib.request.Request, data: object = None, timeout: float | None = None, **_: object) -> _Response | _FileResponse:
+    target = url.full_url if isinstance(url, urllib.request.Request) else str(url)
     with open(_MAP) as stream:
         fixtures = json.load(stream)
-    for _ in range(10):
+    for _redirect in range(10):
         entry = fixtures.get(target)
         if entry is None:
             raise urllib.error.URLError(f"offline fixture has no {target}")
@@ -59,4 +61,4 @@ def _urlopen(request, data=None, timeout=None, **_):
 
 
 if _MAP:
-    urllib.request.urlopen = _urlopen
+    urllib.request.urlopen = _urlopen  # ty: ignore[invalid-assignment]  # typeshed declares urlopen as a function, which ty treats as unassignable; the offline fixture must replace it

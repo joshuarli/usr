@@ -10,10 +10,11 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 import unittest
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypedDict, Unpack, override
 
@@ -210,9 +211,6 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
     def sha(self) -> str:
         return self.parts["entry"]["sha256"]
 
-    def pi_paths(self, tree: Iterable[str]) -> list[str]:
-        return sorted(name for name in tree if "pi-runtime" in name or name in (".local/bin/pi", ".local/state/dl/pi") or "pi-releases" in name)
-
     def legacy_runtime(self, *, stamp: bool = True, launcher: bool = True) -> Path:
         directory = self.root / "home/.local/share/pi"
         (directory / "bin").mkdir(parents=True)
@@ -287,6 +285,34 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.assertIn("export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1\n", text)
         self.assertIn(' "$@"\nfi\nexec node ', text)
 
+    def test_uninstall_removes_every_managed_path_after_python_runs_and_companions_write_the_cache(self):
+        for relative in ("host/alpine/tools-server.txt", "host/macos/Brewfile"):
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(Path(__file__).resolve().parents[2] / relative, self.root / relative)
+        self._script("bin/brew", "#!/bin/sh\nexit 1\n")
+        self.pin_release()
+        self.reset_home()
+        (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+        self.ready()
+        self.sync_with("xsh", "tools", "python3")
+        self.sync_with("xsh", "tools", "pi")
+        home = self.root / "home"
+        payload = (home / ".local/bin/python3.15").resolve().parent.parent
+        (payload / "bin/__pycache__").mkdir()
+        (payload / "bin/__pycache__/site.cpython-315.pyc").write_bytes(b"written by running python3")
+        cache = home / ".cache/usr/pi-releases"
+        (cache / "companions-mcp.tar.xz").write_bytes(b"archive another tool cached")
+        (cache / "SHA256SUMS").write_text("sums another tool wrote\n")
+        recorded = [line.split("\t", 1) for line in (home / ".local/state/sync/dl-owned").read_text().splitlines()]
+        self.assertIn(["D", str(cache)], recorded)
+        self.assertIn(["D", str(payload)], recorded)
+        xsh_prepared.verify(self.xsh_env, self.root)
+        doctor = subprocess.run(["sh", str(self.root / "sync"), "doctor"], env=self.xsh_env, cwd=self.root, text=True, capture_output=True, timeout=300)
+        self.assertIn("ok: uninstall would remove every recorded path (0 drifted, 0 unverified)", doctor.stdout)
+        self.sync_with("xsh", "uninstall")
+        self.assertEqual([path for kind, path in recorded if kind != "E" and (Path(path).is_symlink() or Path(path).exists())], [])
+        self.assertFalse((home / ".local/state/sync/dl-owned").exists())
+
     @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         name = "XshPiToolsTests.test_install_repeat_and_heal_match_python.json"
@@ -349,6 +375,23 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
                       lambda: marks.append(receipt().stat().st_mtime_ns)], self.prepared())
         self.assertEqual(len(marks), 2)
         self.assertEqual(marks[0], marks[1])
+
+    def test_old_pi_generations_are_pruned_to_the_current_and_one_previous(self):
+        self.reset_home()
+        (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+        self.current_node()
+        shas: list[str] = []
+        runs: list[dict[str, Any]] = []
+        for number in (1, 2, 3):
+            self.pin_release(closure(**{"pi-devin-local/extensions/index.js": f"devin{number}\n".encode()}))
+            shas.append(self.sha())
+            runs.append(self.step("xsh", "pi"))
+        self.assertEqual(len(set(shas)), 3)
+        listed = re.compile(r"\.local/share/pi-runtime/releases/[0-9a-f]{64}")
+        for run, expected in zip(runs, (shas[:1], shas[:2], shas[1:])):
+            self.assertEqual(sorted(name.rsplit("/", 1)[1] for name in run["tree"] if listed.fullmatch(name)), sorted(expected))
+        self.assertEqual(runs[2]["tree"][".local/share/pi-runtime/current"], ("link", f"releases/{shas[2]}"))
+        self.assertNotIn(shas[0], "\n".join(runs[2]["ownership"][0]))
 
     def test_repinning_the_same_archive_rewrites_the_receipt_like_python(self):
         self.pin_release()

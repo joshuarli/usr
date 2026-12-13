@@ -13,6 +13,7 @@
    [
     "D\t<root>/home/.local/share/dsh",
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/dsh",
@@ -281,6 +282,7 @@
    [
     "D\t<root>/home/.local/share/dsh",
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/dsh",
@@ -547,6 +549,7 @@
    [
     "D\t<root>/home/.local/share/dsh",
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/dsh",
@@ -816,6 +819,7 @@
    [
     "D\t<root>/home/.local/share/dsh",
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/dsh",

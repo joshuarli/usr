@@ -5,7 +5,10 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DEFAULT_MODEL, GO_MODEL, checkedWorktree, selectedModel, type OpenCodePort } from "../src/bridge.ts"
+import { checkedWorktree, type PiPort } from "../src/bridge.ts"
+import { GO_TIER_MODELS } from "../src/tier-policy.ts"
+
+const MODEL = GO_TIER_MODELS.worker
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim()
@@ -26,40 +29,29 @@ function fixture() {
 
 function fake(cwd: string) {
   const calls: Array<{ op: string; input: unknown }> = []
-  const info = { id: "ses_fixture", title: "usr-worker: demo", model: DEFAULT_MODEL,
-    location: { directory: cwd }, metadata: { usr_worker_v1: { directory: cwd, model: DEFAULT_MODEL } },
-    outcome: "succeeded", cost: 0.012, tokens: { input: 200, output: 50 } }
+  const info = { id: "ses_fixture", model: MODEL, cwd, outcome: "succeeded", cost: 0.012, tokens: { input: 200, output: 50 } }
   let active = false
   let queued = 0
-  const api: OpenCodePort = {
-    create: async (input) => { calls.push({ op: "create", input }); return { data: { ...info } } },
-    prompt: async (input) => { calls.push({ op: "prompt", input }); return {} },
-    steer: async (input) => { calls.push({ op: "steer", input }); return { data: { delivered: true, deliveryStatus: "delivered" } } },
-    get: async (input) => { calls.push({ op: "get", input }); return { data: info } },
-    active: async () => ({ data: active ? { ses_fixture: {} } : {} }),
-    inbox: async () => ({ data: Array.from({ length: queued }, (_, i) => ({ id: i })) }),
-    messages: async () => ({ data: [
-      { type: "assistant", content: [{ type: "reasoning", text: "secret chain" }, { type: "text", text: "Done; ran tests" }] },
-    ] }),
+  const api: PiPort = {
+    create: async (input) => { calls.push({ op: "create", input }); return { id: info.id } },
+    prompt: async (input) => { calls.push({ op: "prompt", input }) },
+    steer: async (input) => { calls.push({ op: "steer", input }); return { delivered: true, deliveryStatus: "delivered" } },
+    get: async (input) => { calls.push({ op: "get", input }); return info },
+    active: async () => active ? ["ses_fixture"] : [],
+    inbox: async () => queued,
+    messages: async () => ({ text: "Done; ran tests", error: null }),
     interrupt: async (input) => { calls.push({ op: "interrupt", input }); return { interrupted: active } },
-    models: async () => ({ location: { directory: cwd }, data: [{ providerID: "opencode-go", id: "deepseek-v4.1-flash", modelID: "deepseek-v4.1-flash", variants: [{ id: "high" }], enabled: true, status: "active" }] }),
+    models: async () => [{ providerID: "opencode-go", id: "deepseek-v4.1-flash", variants: [{ id: "high" }], enabled: true, status: "active" }],
   }
   return { api, calls, setActive: (value: boolean) => { active = value }, setQueued: (value: number) => { queued = value }, info }
 }
-
-test("model selection is closed; never silently switch providers", () => {
-  assert.deepEqual(selectedModel("go"), GO_MODEL)
-  assert.deepEqual(selectedModel(), GO_MODEL)
-  assert.throws(() => selectedModel("free"), /no silent model fallback/)
-  assert.throws(() => selectedModel("gpt-6"), /no silent model fallback/)
-})
 
 test("native delegation suppresses model probes while preserving observation and cancellation", async () => {
   const f = fixture(), old = process.env.USR_DELEGATION, oldParent = process.env.USR_NATIVE_PARENT
   try {
     const mock = fake(f.cwd)
     let probes = 0
-    const bridge = makeWorkerBridge({ ...mock.api, models: async input => { probes++; return mock.api.models(input) } })
+    const bridge = makeWorkerBridge({ ...mock.api, models: async input => { probes++; return mock.api.models(input) } }, MODEL)
     assert.equal((await bridge.modelCheck(f.cwd)).available, true)
     assert.equal(probes, 1)
     process.env.USR_DELEGATION = "native"
@@ -99,15 +91,15 @@ test("worker session is admitted, observable, resumable, interruptible; model an
   const f = fixture()
   try {
     const mock = fake(f.cwd)
-    const bridge = makeWorkerBridge(mock.api)
-    assert.deepEqual(await bridge.modelCheck(f.cwd), { model: DEFAULT_MODEL, available: true })
+    const bridge = makeWorkerBridge(mock.api, MODEL)
+    assert.deepEqual(await bridge.modelCheck(f.cwd), { model: MODEL, available: true })
     const started = await bridge.start(f.cwd, "demo", "Own README. Add a test. Run node --test. Stop at 1 attempt.")
     assert.equal(started.session_id, "ses_fixture")
     assert.match(JSON.stringify(mock.calls), /Do not spawn subagents/)
     const admission = mock.calls.find((c) => c.op === "prompt")?.input as { text?: string }
     assert.match(String(admission?.text), /must push the reviewed lane branch before terminal handoff/)
     assert.doesNotMatch(String(admission?.text), /switch branches, push/)
-    assert.deepEqual((mock.calls.find((c) => c.op === "create")?.input as { model: unknown }).model, DEFAULT_MODEL)
+    assert.deepEqual((mock.calls.find((c) => c.op === "create")?.input as { model: unknown }).model, MODEL)
     const status = await bridge.status(f.cwd, "ses_fixture")
     assert.equal(status.state, "succeeded")
     assert.equal(status.last_assistant_text, "Done; ran tests")
@@ -136,19 +128,16 @@ test("new sessions reject dirty trees, model absence, cross-directory session re
   const a = fixture(), b = fixture()
   try {
     const mock = fake(a.cwd)
-    const bridge = makeWorkerBridge(mock.api)
+    const bridge = makeWorkerBridge(mock.api, MODEL)
     writeFileSync(join(a.cwd, "new.txt"), "changes")
     await assert.rejects(bridge.start(a.cwd, "dirty", "work"), /clean/)
     rmSync(join(a.cwd, "new.txt"))
-    const noModel = makeWorkerBridge({ ...mock.api, models: async () => [] })
+    const noModel = makeWorkerBridge({ ...mock.api, models: async () => [] }, MODEL)
     await assert.rejects(noModel.start(a.cwd, "missing", "work"), /unavailable/)
     await assert.rejects(bridge.resume(b.cwd, "ses_fixture", "wrong worktree"), /mismatch/)
-    mock.info.title = "unrelated"
-    await assert.rejects(bridge.cancel(a.cwd, "ses_fixture"), /Refusing a session/)
-    mock.info.title = "usr-worker: demo"
-    mock.info.metadata.usr_worker_v1.directory = b.cwd
+    mock.info.cwd = b.cwd
     await assert.rejects(bridge.status(a.cwd, "ses_fixture"), /ownership, worktree, or model mismatch/)
-    await assert.rejects(bridge.status(a.cwd, "wrong-session"), /Invalid OpenCode session ID/)
+    await assert.rejects(bridge.status(a.cwd, "wrong-session"), /Invalid Pi session ID/)
   } finally { a.close(); b.close() }
 })
 
@@ -156,7 +145,7 @@ test("a prompt admission error includes the created session ID for recovery", as
   const f = fixture()
   try {
     const mock = fake(f.cwd)
-    const bridge = makeWorkerBridge({ ...mock.api, prompt: async () => { throw new Error("network dropped") } })
+    const bridge = makeWorkerBridge({ ...mock.api, prompt: async () => { throw new Error("network dropped") } }, MODEL)
     await assert.rejects(bridge.start(f.cwd, "demo", "work"), /ses_fixture created but prompt admission failed/)
   } finally { f.close() }
 })

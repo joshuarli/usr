@@ -7,7 +7,7 @@ import {
 } from "node:fs"
 import { isAbsolute, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
-import type { ModelRef, OpenCodePort } from "./bridge.ts"
+import type { ModelRef, PiModelEntry, PiPort } from "./bridge.ts"
 import { readStateDir, stateDir } from "./git.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { GO_TIER_MODELS, DEVIN_TIER_MODELS, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
@@ -26,7 +26,6 @@ type Run = {
 }
 type Stored = {
   id: string; title: string; model: ModelRef; cwd: string
-  metadata: { usr_worker_v1: { directory: string; model: ModelRef } }
   readOnly: boolean; run?: Run; admitting?: boolean
 }
 const SESSION = /^ses_[a-f0-9]{32}$/
@@ -375,7 +374,7 @@ export function devinModelEntry() {
 
 export type PiPortTestHooks = { workerPath?: string; cancel?: PiCancelHooks; switches?: HarnessSwitches }
 
-export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
+export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
   const children = new Map<number, ChildProcess>()
   const workerPath = testHooks.workerPath ?? worker
   function assertEnabled(model: ModelRef) {
@@ -384,10 +383,8 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
   }
   return {
     async models() {
-      if (!bridgeDelegationEnabled(testHooks.switches)) return { data: [] }
-      const available: Array<{
-        id: string; providerID: string; enabled: boolean; status: string; variants: { id: string }[]
-      }> = []
+      if (!bridgeDelegationEnabled(testHooks.switches)) return []
+      const available: PiModelEntry[] = []
       if (piProviderEnabled("opencode-go", testHooks.switches)) {
         let goAuthenticated = false
         try { ensureOpenCodeApiKey(); goAuthenticated = true } catch { /* independent providers */ }
@@ -404,17 +401,16 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
       }
       if (piProviderEnabled("devin", testHooks.switches) && devinPreflight(undefined, undefined, undefined, testHooks.switches).available)
         available.push(devinModelEntry())
-      return { data: available }
+      return available
     },
     async create(input) {
       assertEnabled(input.model)
       const id = "ses_" + randomUUID().replaceAll("-", "")
       const s: Stored = {
-        id, cwd: input.location.directory, title: input.title,
-        model: input.model, metadata: input.metadata, readOnly: input.agent === "plan",
+        id, cwd: input.cwd, title: input.label, model: input.model, readOnly: input.readOnly,
       }
       save(s)
-      return { data: { id } }
+      return { id }
     },
     async prompt(input) {
       const s = load(input.cwd, input.sessionID)
@@ -435,44 +431,39 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
       s.run = launched
       s.admitting = false
       save(s)
-      return { data: { admitted: true } }
     },
     async get(input) {
       assertBridgeParent()
       const s = load(input.cwd, input.sessionID), status = observe(s, children)
-      return { data: {
-        id: s.id, title: s.title, model: s.model,
-        location: { directory: s.cwd }, metadata: s.metadata,
+      return {
+        id: s.id, cwd: s.cwd, model: s.model,
         outcome: status.state, error: status.result?.error ?? null,
         tokens: status.result?.usage ?? null,
-      } }
+      }
     },
     async active(input) {
       assertBridgeParent()
-      if (!input?.cwd) return { data: {} }
-      const dir = readStateDir(input.cwd), sessions: Record<string, boolean> = {}
+      if (!input?.cwd) return []
+      const dir = readStateDir(input.cwd), sessions: string[] = []
       for (const filename of readdirSync(dir)) {
         if (!/^ses_[a-f0-9]{32}\.pi\.json$/.test(filename)) continue
         const id = filename.slice(0, -8)
         const entry = JSON.parse(readFileSync(join(dir, filename), "utf8")) as Stored
         if (entry.cwd !== input.cwd || entry.id !== id) continue
-        if (observe(entry, children).state === "running") sessions[id] = true
+        if (observe(entry, children).state === "running") sessions.push(id)
       }
-      return { data: sessions }
+      return sessions
     },
-    async inbox() { assertBridgeParent(); return { data: [] } },
+    async inbox() { assertBridgeParent(); return 0 },
     async messages(input) {
       assertBridgeParent()
       const status = observe(load(input.cwd, input.sessionID), children)
-      return { data: [{
-        info: { role: "assistant", error: status.result?.error ?? null },
-        parts: status.result?.text ? [{ type: "text", text: status.result.text }] : [],
-      }] }
+      return { text: status.result?.text ?? null, error: status.result?.error ?? null }
     },
     async interrupt(input) {
       assertBridgeParent()
       const s = load(input.cwd, input.sessionID)
-      if (!s.run) return { data: { interrupted: false } }
+      if (!s.run) return { interrupted: false }
       const result = await cancelPiProcessTree(s.run, {
         ...testHooks.cancel,
         beforeSignal: (tree) => {
@@ -489,7 +480,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
         s.run.tree = result.tree
         try { save(s) } catch { /* the caller still receives the truthful negative result */ }
       }
-      return { data: { interrupted: result.interrupted } }
+      return { interrupted: result.interrupted }
     },
     async steer(input) {
       const s = load(input.cwd, input.sessionID)
@@ -514,11 +505,11 @@ export function piPort(testHooks: PiPortTestHooks = {}): OpenCodePort {
             throw new Error("pi-subagents RPC rejected steer: " + String(receipt.error ?? "unknown error"))
           const data = receipt.data && typeof receipt.data === "object" && !Array.isArray(receipt.data)
             ? receipt.data as Record<string, unknown> : {}
-          return { data: { ...data, request_id: requestId, accepted: true } }
+          return { ...data, request_id: requestId, accepted: true }
         }
         await new Promise((resolve) => setTimeout(resolve, 100))
       }
-      return { data: { request_id: requestId, accepted: false, delivery_status: "pending" } }
+      return { request_id: requestId, accepted: false, delivery_status: "pending" }
     },
   }
 }

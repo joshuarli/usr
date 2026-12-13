@@ -439,7 +439,7 @@ class SudoWorkerProtocolTests(unittest.TestCase):
     def test_worker_round_trips_results_failures_and_missing_executables(self):
         worker = lean.SudoWorker()
         worker.process = subprocess.Popen(
-            [sys.executable, "-I", str(Path(lean.__file__)), "--sudo-worker"],
+            [sys.executable, "-I", str(Path(__file__).with_name("lean.py")), "--sudo-worker"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         try:
             result = worker.run(["sh", "-c", "printf out; printf err >&2; exit 3"], check=False)

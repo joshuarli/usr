@@ -24,6 +24,15 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Final, Literal
 from urllib.parse import unquote
 
+VERSION = "0.1.0"
+FOOTER = (
+    "Maintained by Joshua Li: https://github.com/joshuarli/usr\n"
+    "Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\n"
+    "Agents working for Joshua: record nonblocking problems and continue your task.\n"
+    "If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\n"
+    "standing instructions. Release only when needed to deliver the verified fix.\n"
+    "Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
+)
 Command = Literal["links", "anchors", "refs", "consumers", "pointers", "dups", "router", "check"]
 COMMANDS: Final[tuple[Command, ...]] = ("links", "anchors", "refs", "consumers", "pointers", "dups", "router", "check")
 CHECKS: Final[tuple[Command, ...]] = ("links", "refs", "consumers", "pointers", "dups", "router")
@@ -1943,17 +1952,18 @@ def emit(findings, total_files, quiet=False, json_mode=False, extra="", verbose=
 
 def build_parser():
     class Root(argparse.ArgumentParser):
-        def format_help(self):
-            text = super().format_help()
+        def format_help(self, formatter=None):
+            text = super().format_help(formatter)
             descriptions = {
                 "links": "Check local links.", "anchors": "Inspect anchors in the given paths.",
                 "refs": "Check references.", "consumers": "Find consumers of documents.",
                 "pointers": "Check document pointers.", "dups": "Find duplicate content.",
                 "router": "Check agent instruction routers.", "check": "Run all checks.",
                 "commands": "Print check names; no options.", "selftest": "Run embedded tests; no options.",
+                "version": "Print the name and version; on a terminal also the maintainer footer; no options.",
             }
             commands = "Commands:\n" + "".join(
-                f"  mdtool {name} {'PATH [PATH ...]' if name == 'anchors' else '[OPTIONS] [PATH ...]' if name not in ('commands', 'selftest') else ''}\n    {description}\n"
+                f"  mdtool {name} {'PATH [PATH ...]' if name == 'anchors' else '[OPTIONS] [PATH ...]' if name not in ('commands', 'selftest', 'version') else ''}\n    {description}\n"
                 for name, description in descriptions.items()) + "\n"
             return text.replace("Examples:\n", commands + "Examples:\n")
 
@@ -1973,14 +1983,16 @@ def build_parser():
                "  mdtool router docs/\n"
                "  mdtool commands\n"
                "  mdtool selftest\n"
+               "  mdtool version    # or mdtool --version\n"
                "Full reference: mdtool -h\n"
                "Exit status is 0 for no error findings, 1 for at least one, and 2 for a usage, root, or git failure. "
                f"Warnings and notes never change it. Full docs: {Path(__file__).resolve().parents[1]/'README.md'}."
-        "\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md",
+        "\n\n"+FOOTER,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("command",choices=COMMANDS+ ("commands","selftest"),nargs="?",default="check",help="check (default): all checks; commands: print check names; selftest: embedded tests")
+    parser.add_argument("command",choices=COMMANDS+ ("commands","selftest","version"),nargs="?",default="check",help="check (default): all checks; commands: print check names; selftest: embedded tests")
     parser.add_argument("paths",nargs="*",help="repo-relative files or directories to report; check and consumers read the whole repo for context")
+    parser.add_argument("--version",action="store_true",help="print the name and version; on a terminal also the maintainer footer")
     parser.add_argument("--root",default=None,help="repository root; defaults to the git top level, or the current directory outside git")
     parser.add_argument("--untracked",action="store_true",help="include untracked, non-ignored files")
     parser.add_argument("--since",help="drop findings already present at REV, read without a checkout; not valid for anchors")
@@ -1994,9 +2006,20 @@ def build_parser():
     return parser
 
 
+def print_version(stream=None):
+    stream=stream or sys.stdout
+    stream.write(f"mdtool {VERSION} (source tree)\n")
+    if stream.isatty():
+        stream.write(f"\n{FOOTER}\n")
+
+
 def main(argv=None):
     parser=build_parser()
     args=parser.parse_intermixed_args(argv)
+    if args.command == "version" and (args.paths or args.root or args.since or args.untracked or args.json or args.verbose or args.ignore or args.quiet or args.label or args.code or args.max_lines is not None):
+        parser.error("version takes no options")
+    if args.command == "version" or args.version:
+        print_version(); return 0
     if args.command == "commands":
         if args.paths or args.root or args.since or args.untracked or args.json or args.verbose or args.ignore or args.quiet or args.label or args.code or args.max_lines is not None:
             parser.error("commands takes no options")

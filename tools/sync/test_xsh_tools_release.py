@@ -32,8 +32,6 @@ OWNERS = {"e": ("laputa-systems", "e"), "fz": ("laputa-systems", "fz"), "fasterm
           "mactop": ("joshuarli", "mactop"), "view": ("joshuarli", "view")}
 STATIC = ("ish", "rage", "slsk", "shuck")
 MUSL = ("e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "syncthing", "stuff", "gh")
-PREFIXED = ("vault", "syncthing", "shuck")
-INSTALL_NAMES = {"shuck": "shellcheck", "lz": "less"}
 SHA = "a" * 40
 SEEDED = tuple(f".local/share/buildlib/cache/{tool}" for tool in test_integration.XshToolsFixture.BUNDLES)
 
@@ -761,7 +759,7 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
                 home = step["home"]
                 self.assertEqual(step["commands"], [])
                 self.assertEqual(self.hidden(step), [])
-                self.assertNotIn(".local/state/sync/dl-owned", home)
+                self.assertEqual(self.claimed_files(), [])
                 for tool in tools:
                     self.assertNotIn(f".local/bin/{tool}", home)
                 if name == "bundles":
@@ -1001,7 +999,9 @@ class XshReleaseToolsTests(test_integration.XshToolsIntegrationTests):
                     self.assertEqual(self.hidden(step), [])
                     self.assertEqual(self.app_files(step).keys() - {"Applications", "Library", "Library/LaunchAgents"}, set())
                     self.assertTrue((self.root / f"home/.local/bin/{tool}").exists())
-                    self.assertNotIn(".local/state/sync/dl-owned", step["home"])
+                    recorded = step["home"][".local/state/sync/dl-owned"][2]
+                    self.assertEqual([line for line in recorded if not line.startswith("E\t")], [])
+                    self.assertIn(f"E\t{self.root}/home/.local/state/dl", recorded)
                 for step in steps[:2]:
                     self.assertIn(f"↓ Installing {apps}/{name_app} ...", step["stdout"])
                 if name == "bootstrap":

@@ -400,7 +400,7 @@ proc prepare_agent(site: sync_locked.Site, agent: Path, backup: Path, had: Bool)
 
 proc load_agent(site: sync_locked.Site, app: Path, aside: Path, had_app: Bool) -> Result[List[sync_ownership.Owned], Error] {
   let agent = agent_path(site)
-  var claims = sync_locked.missing_dirs(agent.parent())
+  var claims = sync_locked.claim_dirs(site, agent.parent())?
   let backup = fp"{agent.parent()}/.com.mactop.plist.previous.{suffix()?}"
   let had = sync_locked.lexists(agent)
   match prepare_agent(site, agent, backup, had) {

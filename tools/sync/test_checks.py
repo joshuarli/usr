@@ -314,6 +314,20 @@ class SuiteAndDocsTests(unittest.TestCase):
             recipe.append(line.strip())
         self.assertEqual(["@sh sync check"], recipe)
 
+    def test_pull_request_ci_runs_the_checks_for_the_changed_files(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        ubuntu = workflow[workflow.index("\n  ubuntu:"):workflow.index("\n  macos:")]
+        step = ubuntu[ubuntu.index("- name: Run checks for the files this pull request changes"):]
+        step = step[:step.index("\n      - name:", 1)] if "\n      - name:" in step[1:] else step
+        self.assertIn("if: github.event_name == 'pull_request'", step)
+        self.assertIn("sh sync check --changed --base HEAD^1", step)
+        self.assertIn("fetch-depth: 2", ubuntu)
+
+    def test_a_dsh_launcher_change_selects_the_dsh_check(self):
+        plan = checks.plan([Change("dotfiles/base/.local/bin/dsh")], LINUX, no_shebang)
+        self.assertIn("dsh", ids(plan))
+        self.assertNotIn("dsh", checks.SUITE)
+
     def test_registry_ids_are_unique_and_suite_entries_exist(self):
         self.assertEqual(len(checks.REGISTRY), len(checks.BY_ID))
         self.assertFalse([i for i in checks.SUITE if checks.BY_ID[i].per_file])
