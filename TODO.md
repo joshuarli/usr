@@ -226,15 +226,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** M
 
-### USR-190 · P3 · bridge fx.test.ts Scratch.close intermittently fails with ENOTEMPTY
-
-- **Area:** pi-subagent-bridge · tests
-- **Where:** tools/pi-subagent-bridge/test/fx.test.ts (Scratch.close)
-- **Problem:** The registered bridge check failed once on 2026-12-12 with ENOTEMPTY while Scratch.close removed its scratch tree, then passed unchanged on rerun, so a concurrent writer or a leftover child process can still be writing when the tree is removed.
-- **Recommendation:** Make Scratch.close wait for the fixture's child processes before removal, or retry rm on ENOTEMPTY after the children exit; reproduce by looping the fx tests under load. Acceptance: 50 consecutive loaded runs without ENOTEMPTY.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-191 · P3 · XSH sync children inherit TS_AUTHKEY and other caller secrets
 
 - **Area:** Sync · secrets
