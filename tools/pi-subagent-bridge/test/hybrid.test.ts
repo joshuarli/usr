@@ -16,7 +16,7 @@ import { startCodex, codexAvailable, codexResult, cancelCodex, codexSession } fr
 import type { LaunchRequest } from "../src/launch.ts"
 import { ROOT_PLANS, type CliPin, type RootPlan } from "../src/policy.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
-import type { OpenCodePort } from "../src/bridge.ts"
+import type { PiPort } from "../src/bridge.ts"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
 import { supervisorTempRoot, writeAdmission } from "../src/pi-supervisor.ts"
 import { cancelCommand, commandResult, processStartTime, type CommandRun } from "../src/command.ts"
@@ -58,35 +58,30 @@ function fake(cwd: string) {
   let commandFinalText: string | null = null
   let steerData: Record<string, unknown> = { delivered: true, deliveryStatus: "delivered" }
   let model = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }
-  const api: OpenCodePort = {
+  const api: PiPort = {
     create: async (input) => {
-      model = input.model as typeof model
+      model = { variant: "high", ...input.model }
       calls.push(input)
-      return { data: { id: "ses_fixture" } }
+      return { id: "ses_fixture" }
     },
-    prompt: async (input) => { calls.push(input); return {} },
+    prompt: async (input) => { calls.push(input) },
     steer: async (input) => {
       calls.push({ op: "steer", input })
-      return { data: steerData }
+      return steerData
     },
-    get: async () => ({ data: {
-      id: "ses_fixture", title: "usr-worker: demo",
-      model, location: { directory: cwd },
-      metadata: { usr_worker_v1: { directory: cwd, model } },
-      outcome: piState, error: piError,
-    } }),
-    active: async () => ({ data: {} }),
-    inbox: async () => ({ data: [] }),
-    messages: async () => ({ data: [{ type: "assistant", content: [{ type: "text", text: "PROOF: test exit 0\nACCEPTANCE: met" }] }] }),
-    interrupt: async () => ({ data: { interrupted: true } }),
-    models: async () => ({ data: [
+    get: async () => ({ id: "ses_fixture", model, cwd, outcome: piState, error: piError }),
+    active: async () => [],
+    inbox: async () => 0,
+    messages: async () => ({ text: "PROOF: test exit 0\nACCEPTANCE: met", error: null }),
+    interrupt: async () => ({ interrupted: true }),
+    models: async () => [
       { id: "muse-spark-1.3-contributor", providerID: "opencode-go" },
       { id: "deepseek-v4.1-flash", providerID: "opencode-go" },
       ...(devin ? [{ id: "swe-2.1", providerID: "devin" }] : []),
     ].map(({ id, providerID }) => ({
       id, providerID, variants: variants.map((variant) => ({ id: variant })),
       enabled: true, status: "active",
-    })) }),
+    })),
   }
   const command = {
     available: () => commandAvailable,
@@ -121,7 +116,7 @@ const noCodex = { available: () => false, start: startCodex, status: codexResult
 const commandCalls = (calls: unknown[]) =>
   calls.filter((value): value is ReturnType<typeof recorded> => !!value && typeof value === "object" && "command" in value)
 const piCreates = (calls: unknown[]) =>
-  calls.filter((value) => !!value && typeof value === "object" && "title" in value)
+  calls.filter((value) => !!value && typeof value === "object" && "label" in value)
 
 const admissionPlans: ExecutionPlan[] = [
   { kind: "leaf", target: { executor: "command-code", selection: ROOT_PLANS.worker.command } },
@@ -1144,7 +1139,7 @@ test("a pending Pi delivery remains visible instead of counting as completed", a
     const m = fake(f.cwd)
     m.noCommand()
     m.setPiState("running")
-    m.api.steer = async () => ({ data: { accepted: false, delivery_status: "pending" } })
+    m.api.steer = async () => ({ accepted: false, delivery_status: "pending" })
     const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
     const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
     const receipt = await bridge.steer(f.cwd, task.session_id, "focus")
@@ -1268,7 +1263,7 @@ test("uncertain Pi fallback admission retains lease, never restarts Command", as
   try {
     const m = fake(f.cwd)
     m.noCommand()
-    const api: OpenCodePort = { ...m.api, prompt: async () => { throw new Error("quota exhausted") } }
+    const api: PiPort = { ...m.api, prompt: async () => { throw new Error("quota exhausted") } }
     const bridge = makeHybridBridge(piAdapter(api), m.command, noCodex)
     await assert.rejects(bridge.start(f.cwd, "uncertain", "worker", f.scope, "Edit README"),
       /lease retained for session/)
@@ -1490,10 +1485,10 @@ for (const rejected of ["running", "queued"] as const) {
       const m = fake(f.cwd)
       m.noCommand()
       let active = rejected === "running", queued = rejected === "queued", interrupts = 0
-      const api: OpenCodePort = { ...m.api,
-        active: async () => ({ data: active ? { ses_fixture: {} } : {} }),
-        inbox: async () => ({ data: queued ? [{ text: "pending" }] : [] }),
-        interrupt: async () => { interrupts++; return { data: { interrupted: true } } },
+      const api: PiPort = { ...m.api,
+        active: async () => active ? ["ses_fixture"] : [],
+        inbox: async () => queued ? 1 : 0,
+        interrupt: async () => { interrupts++; return { interrupted: true } },
       }
       const bridge = makeHybridBridge(piAdapter(api), m.command, noCodex)
       const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
@@ -1520,7 +1515,7 @@ test("interrupted Pi resume remains blocked without exposing an old success", as
     const m = fake(f.cwd)
     m.noCommand()
     let prompts = 0
-    const api: OpenCodePort = { ...m.api, prompt: async (input) => {
+    const api: PiPort = { ...m.api, prompt: async (input) => {
       prompts++
       if (prompts === 2) throw new Error("resume admission interrupted")
       return m.api.prompt(input)
@@ -1613,8 +1608,7 @@ for (const tier of ["scout", "mechanic", "worker"] as const) {
         const m = fake(f.cwd)
         const models = m.api.models
         m.api.models = async (input) => {
-          const catalog = await models(input) as { data: Array<{ providerID: string }> }
-          return { data: catalog.data.filter((model) => model.providerID === "opencode-go") }
+          return (await models(input)).filter((model) => model.providerID === "opencode-go")
         }
         const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
         const scope = tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope
@@ -1643,8 +1637,8 @@ for (const route of ["initial", "status"] as const) {
       let queries = 0
       m.api.models = async (input) => {
         queries++
-        const catalog = await models(input) as { data: Array<{ providerID: string }> }
-        return queries === 1 ? catalog : { data: catalog.data.filter((model) => model.providerID === "opencode-go") }
+        const catalog = await models(input)
+        return queries === 1 ? catalog : catalog.filter((model) => model.providerID === "opencode-go")
       }
       const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
       if (route === "initial") m.noCommand()

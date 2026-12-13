@@ -316,15 +316,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** L
 
-### USR-113 · P4 · Pi path still runs through an OpenCode-shaped port
-
-- **Area:** pi-subagent-bridge · maintainability
-- **Where:** tools/pi-subagent-bridge/src/bridge.ts (OpenCodePort, unbox, DEFAULT_MODEL, USR_PI_SUBAGENT_MODEL); src/pi-port.ts; src/pi-adapter.ts:6
-- **Problem:** pi-port.ts emulates OpenCode's create, prompt, get, active, inbox and messages API, and ownership relies on a usr-worker title prefix; selectedModel, DEFAULT_MODEL and USR_PI_SUBAGENT_MODEL are used only as a default parameter that pi-adapter.ts:6 always overrides (rg finds them only in bridge.ts and its test). Every Pi change passes through this translation layer.
-- **Recommendation:** Replace it with a direct Pi adapter interface and delete the OpenCode-shaped surface. Acceptance: no OpenCodePort references remain and the Pi fixtures pass.
-- **Fix with:** dead-code-archaeology
-- **Effort:** M
-
 ### USR-125 · P4 · check-parallel is a second full runner with different coverage
 
 - **Area:** Tests · tier shape
