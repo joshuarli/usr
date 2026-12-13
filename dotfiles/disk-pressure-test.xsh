@@ -216,7 +216,7 @@ proc installed_hooks(harness: Str, config: Config, home: Path) -> Result[Unit, E
     xsh_test.expect(name in expected, f"{harness}: unexpected {name} handler")?
   }
   let first = json.get(config.hooks["SessionStart"], [0, "hooks", 0, "command"], "").require(Str)?
-  xsh_test.has(f"{harness} first hook", first, "agent-instructions.py")
+  xsh_test.has(f"{harness} first hook", first, "agent-instructions")
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {

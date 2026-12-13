@@ -2,11 +2,10 @@ use xsh_test
 
 let source = p".".resolve()?
 let base = fp"{source}/dotfiles/base"
-let hook = fp"{base}/.local/bin/agent-instructions.py"
+let hook = fp"{base}/.local/bin/agent-instructions"
 let normal = fp"{base}/.agents/instructions/AGENTS.md"
 let lean = fp"{base}/.agents/instructions/lean.md"
 let bootstrap = fp"{base}/.agents/instructions/bootstrap.md"
-let python = process.which("python3")?
 let lean_budget_bytes = 9500
 type Broken = {harness: Str, model: Str, relative: Str}
 type Variant = {model: Str, profile: Str}
@@ -14,6 +13,14 @@ type Adapter = {harness: Str, relative: Str}
 type Rule = {owner: Str, text: Str}
 type Models = {claude: Str, codex: Str}
 let models = Models(claude: "claude-opus-5-5", codex: "gpt-6.3-astra")
+
+proc xsh_cache() -> Str {
+  let given = env.get("SYNC_XSH_CACHE") ?? ""
+  if given != "" { return given }
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  if xdg != "" { return f"{xdg}/usr-xsh" }
+  f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
+}
 
 pure harnesses() -> List[Str] {
   ["claude", "codex"]
@@ -36,6 +43,12 @@ pure contract_path(harness: Str, profile: Str) -> Path {
   }
 }
 
+proc home_overlay(home: Path) -> Map[Str] {
+  var overlay = xsh_test.single("HOME", home.display())
+  overlay["SYNC_XSH_CACHE"] = xsh_cache()
+  overlay
+}
+
 proc payload(event: Str, model: Str) -> Result[Str, Error] {
   Ok(f"""{{"hook_event_name": {json.encode(event)?}, "model": {model}}}""")
 }
@@ -46,7 +59,7 @@ proc payload_for(event: Str, model: Str) -> Result[Str, Error] {
 
 proc run_hook(harness: Str, input: Str, script: Path = hook, delegation: Str = "unset", dir: Path = source) -> Result[xsh_test.Run, Error] {
   let overlay: Map[Str] = if delegation == "unset" { {} } else { xsh_test.single("USR_DELEGATION", delegation) }
-  xsh_test.exec([python.display(), "-I", "-S", script.display(), harness], dir, overlay: overlay, drop: if delegation == "unset" { ["USR_DELEGATION"] } else { [] }, input: input, limit: 10s)
+  xsh_test.exec([script.display(), harness], dir, overlay: overlay, drop: if delegation == "unset" { ["USR_DELEGATION"] } else { [] }, input: input, limit: 10s)
 }
 
 proc assert_contract(result: xsh_test.Run, event: Str, location: Path) -> Result[Unit, Error] {
@@ -176,7 +189,7 @@ proc invalid_input_is_bounded_and_does_not_echo_private_payloads() -> Result[Uni
   let sources = ["printf '%s' '{\"PRIVATE_PAYLOAD\":'", "printf null", "printf '[]'", "printf '\"PRIVATE_PAYLOAD\"'",
                  "head -c 2000 /dev/zero | tr '\\000' '['", "head -c 1048577 /dev/zero | tr '\\000' ' '", "printf '\\377'"]
   for feed in sources {
-    let result = shell(f"{feed} | {python.display()} -I -S {hook.display()} claude")?
+    let result = shell(f"{feed} | {hook.display()} claude")?
     xsh_test.same_int(feed, result.code, 1)?
     xsh_test.same(f"{feed} stdout", result.out, "")?
     xsh_test.same(f"{feed} stderr", result.err, "agent-instructions: invalid hook input\n")?
@@ -191,13 +204,17 @@ proc unknown_harness_is_rejected() -> Result[Unit, Error] {
 }
 
 proc missing_empty_oversized_and_non_utf8_contracts_fail_without_partial_output(scratch: Path) -> Result[Unit, Error] {
-  let script = fp"{scratch}/.local/bin/agent-instructions.py"
+  let fake = fp"{scratch}/fake"
+  let script = fp"{fake}/dotfiles/base/.local/bin/agent-instructions"
   script.parent().mkdir(parents: true)?
   script.write(hook.read_text()?)?
+  let prepared = shell(f"chmod 755 '{script.display()}' && ln -s '{source.display()}/bootstrap' '{fake.display()}/bootstrap' && mkdir '{fake.display()}/tools' && ln -s '{source.display()}/tools/agent-instructions' '{fake.display()}/tools/agent-instructions'")?
+  xsh_test.same_int(prepared.err, prepared.code, 0)?
+  let broken = fp"{fake}/dotfiles/base"
   let entries = [Broken(harness: "claude", model: models.claude, relative: ".agents/instructions/lean.claude.md"),
                  Broken(harness: "codex", model: "gpt-6.1-terra", relative: ".agents/instructions/AGENTS.md")]
   for entry in entries {
-    let location = fp"{scratch}/{entry.relative}"
+    let location = fp"{broken}/{entry.relative}"
     location.parent().mkdir(parents: true)?
     for data in ["missing", ": > FILE", "head -c 32769 /dev/zero | tr '\\000' ' ' > FILE", "printf '\\377' > FILE"] {
       if data != "missing" {
@@ -215,14 +232,14 @@ proc missing_empty_oversized_and_non_utf8_contracts_fail_without_partial_output(
 
 proc installed_symlink_resolves_tracked_sources_not_user_input_or_home(scratch: Path) -> Result[Unit, Error] {
   let home = fp"{scratch}/home with spaces"
-  let installed = fp"{home}/.local/bin/agent-instructions.py"
+  let installed = fp"{home}/.local/bin/agent-instructions"
   installed.parent().mkdir(parents: true)?
   let linked = shell(f"ln -s '{hook.display()}' '{installed.display()}'")?
   xsh_test.same_int(linked.err, linked.code, 0)?
   let hostile = fp"{home}/.agents/instructions/lean.claude.md"
   hostile.parent().mkdir(parents: true)?
   hostile.write("UNTRUSTED_HOME_CONTRACT")?
-  let result = xsh_test.exec([python.display(), "-I", "-S", installed.display(), "claude"], home, overlay: xsh_test.single("HOME", home.display()),
+  let result = xsh_test.exec([installed.display(), "claude"], home, overlay: home_overlay(home),
                               input: payload_for("SessionStart", models.claude)?, limit: 10s)?
   assert_contract(result, "SessionStart", contract_path("claude", "lean"))
 }
@@ -231,7 +248,7 @@ proc actual_registered_commands_deliver_one_complete_contract(scratch: Path) -> 
   let claude_config = json.decode(fp"{base}/.claude/settings.json".read_text()?)?
   let codex_config = toml.decode(fp"{base}/.codex/config.toml".read_text()?)?
   let home = fp"{scratch}/home with spaces"
-  let installed = fp"{home}/.local/bin/agent-instructions.py"
+  let installed = fp"{home}/.local/bin/agent-instructions"
   installed.parent().mkdir(parents: true)?
   let linked = shell(f"ln -s '{hook.display()}' '{installed.display()}'")?
   xsh_test.same_int(linked.err, linked.code, 0)?
@@ -244,7 +261,7 @@ proc actual_registered_commands_deliver_one_complete_contract(scratch: Path) -> 
         for handler in json.get(block, ["hooks"], []).require(List[Any])? {
           let command = json.get(handler, ["command"], "").require(Str)?
           xsh_test.lacks(event, command, "agent-model-overlay")?
-          continue when "agent-instructions.py" not in command
+          continue when "agent-instructions" not in command
           xsh_test.expect(event not in found, f"{harness}: {event} is registered twice")?
           found = found + [event]
           xsh_test.same(f"{harness} {event} type", json.get(handler, ["type"], "").require(Str)?, "command")?
@@ -255,7 +272,7 @@ proc actual_registered_commands_deliver_one_complete_contract(scratch: Path) -> 
           }
           let configured = if harness == "codex" { json.get(config, ["model"], "").require(Str)? } else { models.claude }
           for pair in [Variant(model: configured, profile: "lean"), Variant(model: "unknown", profile: "normal")] {
-            let result = xsh_test.exec(["sh", "-c", command], source, overlay: xsh_test.single("HOME", home.display()),
+            let result = xsh_test.exec(["sh", "-c", command], source, overlay: home_overlay(home),
                                        input: payload_for(event, pair.model)?, limit: 10s)?
             assert_contract(result, event, contract_path(harness, pair.profile))?
           }

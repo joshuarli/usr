@@ -115,6 +115,7 @@ MDTOOL = Area("a hook or `mdtool`")
 PERF_GATE = Area("`perf-gate-ready`")
 GPU_GATE = Area("`gpu-gate-ready`")
 WOL = Area("`src/wol.py`")
+WIFI = Area("`wifi` benchmark and SSID profiles (`wifi/`)")
 SETUP_LINUX = Area("`host/setup-linux`")
 MACOS_SYNC = Area("macOS sync side effects")
 POWER = Area("Linux `power-policy` or its test harness")
@@ -304,7 +305,8 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.local/bin/model-attest", "dotfiles/model-attest-test.xsh", *XSH_TEST)),
     Check("sweep", (SWEEP,), xt("sweep"), ("dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.xsh", *XSH_TEST), tmpdir=True),
     Check("export-cookies", (EXPORT_COOKIES,), xt("export-cookies"),
-          ("dotfiles/darwin/.local/bin/export-cookies.py", "dotfiles/export-cookies-test.xsh", *XSH_TEST)),
+          ("tools/export-cookies/", "dotfiles/darwin/.local/bin/export-cookies", "dotfiles/export-cookies-test.xsh", *XSH_TEST),
+          tmpdir=True, platform="darwin"),
     Check("pk", (PK,), xt("pk"), ("dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", *XSH_TEST), tmpdir=True),
     Check("spkill", (SPKILL,), xt("spkill"), ("dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", *XSH_TEST), xsh=True),
     Check("pk-sh-syntax", (PK,), ("sh", "-n", "dotfiles/base/.local/bin/pk"), ("dotfiles/base/.local/bin/pk",)),
@@ -358,7 +360,7 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.agents/skills/orchestrate/", "dotfiles/orchestrate-test.xsh", *XSH_TEST, *CONTRACTS, "tools/policy/policy.generated.json",
            "dotfiles/base/.copilot/", "dotfiles/base/.commandcode/agents/", "dotfiles/base/.codex/config.toml",
            "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json", "dotfiles/base/.config/devin/"), tmpdir=True),
-    Check("instructions", (INSTRUCTIONS,), xt("instructions"), (*CONTRACTS, "dotfiles/base/.local/bin/agent-instructions.py", "dotfiles/instructions-test.xsh", "dotfiles/scratch-check.sh", *XSH_TEST, "harnesses.json"), tmpdir=True),
+    Check("instructions", (INSTRUCTIONS,), xt("instructions"), (*CONTRACTS, "tools/agent-instructions/", "dotfiles/base/.local/bin/agent-instructions", "dotfiles/instructions-test.xsh", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/scratch-check.sh", *XSH_TEST, "harnesses.json"), tmpdir=True),
     Check("reset-agents", (HOOKS,), ("sh", "dotfiles/reset-agents-test.sh"), ("dotfiles/base/.local/bin/reset-agents", "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/reset-agents-test.sh")),
     Check("pre-push", (HOOKS,), ("sh", "pre-push-test.sh"), ("dotfiles/base/.config/git/hooks/", "dotfiles/pre-push-test.sh"), cwd="dotfiles"),
     Check("pre-push-checks", (PUSH_GUARD,), ("sh", ".githooks/pre-push-test.sh"), (".githooks/",), tmpdir=True),
@@ -386,6 +388,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("gpu-gate-ready", (GPU_GATE,), ("sh", "dotfiles/gpu-gate-ready-test.sh"), ("dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/gpu-gate-ready-test.sh")),
     Check("gpu-gate-ready-dash", (GPU_GATE,), ("dash", "dotfiles/gpu-gate-ready-test.sh"), ("dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/gpu-gate-ready-test.sh"), needs=("dash",)),
     Check("wol", (WOL,), py("src/test_wol.py"), ("src/wol.py", "src/test_wol.py"), tmpdir=True),
+    Check("wifi", (WIFI,), xt("wifi"), ("wifi/bin/", "dotfiles/wifi-test.xsh", *XSH_TEST), tmpdir=True, platform="darwin"),
     Check("setup-linux", (SETUP_LINUX,), ("sh", "host/setup-linux-test.sh"), ("host/setup-linux", "host/setup-linux-test.sh")),
     Check("setup-linux-shellcheck", (SETUP_LINUX,), ("shellcheck", "-s", "sh", "host/setup-linux", "host/setup-linux-test.sh"), ("host/setup-linux", "host/setup-linux-test.sh"), needs=("shellcheck",)),
     Check("macos-sync", (MACOS_SYNC,), ("sh", "host/macos/test.sh", "sync-test.xsh"), ("host/macos/", "tools/sync/sync_host.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"), tmpdir=True),
@@ -425,9 +428,10 @@ REGISTRY: tuple[Check, ...] = (
     Check("agent-run", (AGENT_RUN,), ("sh", "tools/agent-run/tests/test.sh"),
           ("tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "tools/sync/sync_json_text.xsh", "tools/policy/policy.generated.json"), tmpdir=True),
-    Check("usage", (USAGE_TOOL,), py("tools/usage/tests/test_usage.py"), ("tools/usage/", "dotfiles/base/.local/bin/usage"), tmpdir=True),
-    Check("close-stale-prs", (CLOSE_STALE_PRS,), py("tools/close-stale-prs/tests/test_close_stale_prs.py"),
-          ("tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs.py"), tmpdir=True),
+    Check("usage", (USAGE_TOOL,), xt("usage"),
+          ("tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", *XSH_TEST), tmpdir=True),
+    Check("close-stale-prs", (CLOSE_STALE_PRS,), xt("close-stale-prs"),
+          ("tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs", "dotfiles/close-stale-prs-test.xsh", *XSH_TEST), tmpdir=True),
     Check("bench", (BENCH,), ("sh", "tools/bench/tests/test.sh"),
           ("tools/bench/", "tools/sync/sync_inventory.xsh", "tools/sync/sync_links.xsh", "tools/sync/sync_ownership.xsh", "bootstrap/xsh-run",
            "bootstrap/xsh-runtime.lock"), tmpdir=True),
@@ -453,7 +457,7 @@ SUITE: tuple[str, ...] = (
     "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider",
     "orchestrate", "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
     "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",
-    "session", "skills", "project-skills", "wol",
+    "session", "skills", "project-skills", "wol", "wifi",
 )
 
 BY_ID = {check.id: check for check in REGISTRY}
