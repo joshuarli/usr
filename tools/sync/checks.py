@@ -338,7 +338,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("project-skills", (SKILLS,), ("node", "tools/skills/skills.ts", "check", "--root", ".agents/skills"), SKILL_PATHS, needs=("node",)),
     Check("skills-tool", (SKILLS,), ("node", "--test", "tools/skills/skills.test.ts"), ("tools/skills/",), needs=("node",)),
     Check("skills-usage", (SKILLS,), py("tools/skills/test_usage.py"), ("tools/skills/", "dotfiles/base/.agents/skills/")),
-    Check("skills-campaign", (SKILLS,), py("dotfiles/skills-campaign-test.py"), (*SKILL_PATHS, *CONTRACTS, "dotfiles/skills-campaign-test.py", "dotfiles/skill-evals/")),
+    Check("skills-campaign", (SKILLS,), xt("skills-campaign"), (*SKILL_PATHS, *CONTRACTS, "dotfiles/skills-campaign-test.xsh", "dotfiles/skill_fixtures.xsh", "dotfiles/skill-evals/", "dotfiles/scratch-check.sh", *XSH_TEST), tmpdir=True),
     Check("standards", (STANDARDS,), ("dotfiles/base/.local/bin/standards", "check"), STANDARDS_INPUTS, tmpdir=True),
     Check("standards-manifest", (STANDARDS,), ("dotfiles/base/.local/bin/standards", "manifest", "--check"), STANDARDS_INPUTS, tmpdir=True),
     Check("standards-xsh", (STANDARDS,), ("sh", "tools/standards/reference-corpus.sh", "check"), STANDARDS_INPUTS),
