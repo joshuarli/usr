@@ -172,15 +172,6 @@ Next: 191
 - **Fix with:** test-pyramid
 - **Effort:** S
 
-### USR-118 · P3 · Suite runner stops at the first failure and records no per-check time
-
-- **Area:** Tests · cost and observability
-- **Where:** tools/sync/checks.py:435 (run_suite); Makefile:36; AGENTS.md:53
-- **Problem:** run_suite returns on the first failing check, hiding later regressions behind one red result after minutes of waiting, and records no durations, so the 230 to 283 s suite time cannot be attributed to any check; execute() already records start and finish times for --changed.
-- **Recommendation:** Run every suite check, print each exit status and duration, and exit nonzero at the end. Acceptance: with one injected failing check the remaining checks still run and a summary lists every duration.
-- **Fix with:** test-pyramid
-- **Effort:** S
-
 ### USR-119 · P3 · The test suite is defined in three places that drift
 
 - **Area:** Tests · duplicated facts
