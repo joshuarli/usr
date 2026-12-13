@@ -78,7 +78,7 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - Changed-only: about 90 registered checks, including `tools/todo/tests/parity.sh`, `dotfiles/dsh-launcher-test.sh`, the `dotfiles/*-test.py` and `*-test.sh` launcher tests, and the skills, standards and power-policy checks. `sh sync check --plan` lists the ones a change selects.
 - Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/` (changed-only); full suite requires its documented development install.
 - Session inspector readers and handoff: `tools/session/tests/test_session.py` (suite).
-- Pi release and runtime formats: `tools/pi/test_release_install.py`, `test_offline.py`, `test_runtime_profiles.py` (suite).
+- Pi release and runtime formats: `tools/pi/test_release_install.py`, `tools/pi/tests/test_offline.xsh`, `tools/pi/tests/test_runtime_profiles.xsh` (suite).
 - Policy generation and projections: `tools/policy/generate.test.ts` (suite); skills metadata: `tools/skills/skills.test.ts` (changed-only).
 - Alpine provisioner CLI and configuration: `host/alpine/tests/test_provision.py`, `test_tuning.py` (changed-only); VM journey is separate.
 - macOS setup sequence: `host/macos/sync-test.py` (suite); macOS utilities: `host/macos/macos-test.py`, `lean-test.py` (changed-only).
