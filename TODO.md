@@ -100,15 +100,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** M
 
-### USR-111 · P3 · Pre-existing owner end-to-end bridge test fails on this host at HEAD
-
-- **Area:** pi-subagent-bridge · owner protocol
-- **Where:** tools/pi-subagent-bridge/test/owner.test.ts:925
-- **Problem:** On 2026-11-20 the test CLI start never becomes an owner and MCP server + owner CLI work end-to-end with clean shutdown failed in the full suite and alone, both with the working tree and in a clean worktree at 78bea96c: the owner command receipt was rejected with reason not-running instead of accepted for cli-int-1. The host load average was above 60, so a timing dependency is possible but unestablished. npm test therefore reports failure for every bridge change.
-- **Recommendation:** Reproduce on a quiet host, then find whether the owner endpoint is not yet running when the command is sent or has shut down early, and fix the cause rather than widening timeouts. Acceptance: the test passes repeatedly under load and on a quiet host.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-120 · P3 · Installed runtime generations accumulate with no retention
 
 - **Area:** Sync · operability
