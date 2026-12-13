@@ -4,18 +4,23 @@
 export type Options = {command: Str, filename: Str?, id: Str?, blocker: Str, priority: Str, as_json: Bool, check_only: Bool}
 
 ## A usage error or a successful request to show help.
-export type Invocation = {options: Options, help: Bool, error: Str}
+export type Invocation = {options: Options, help: Bool, version: Bool, error: Str}
 
-const COMMANDS = ["list", "ready", "tree", "show", "add", "edit", "block", "unblock", "close", "check", "fmt"]
+const COMMANDS = ["list", "ready", "tree", "show", "add", "edit", "block", "unblock", "close", "check", "fmt", "version"]
 
 proc describe(command: Str, message: Str, filename: Str?) -> Invocation {
   Invocation(options: Options(command: command, filename: filename, id: null, blocker: "", priority: "", as_json: false, check_only: false),
-             help: false, error: message)
+             help: false, version: false, error: message)
 }
 
 proc help(command: Str) -> Invocation {
   Invocation(options: Options(command: command, filename: null, id: null, blocker: "", priority: "", as_json: false, check_only: false),
-             help: true, error: "")
+             help: true, version: false, error: "")
+}
+
+proc version_request() -> Invocation {
+  Invocation(options: Options(command: "", filename: null, id: null, blocker: "", priority: "", as_json: false, check_only: false),
+             help: false, version: true, error: "")
 }
 
 ## Use Python's spelling for an argument displayed in an error.
@@ -52,7 +57,7 @@ export proc parse(words: List[Str]) -> Result[Invocation, Error] {
     }
     if !literal and dash_option(word, negative) {
       let supported = match command {
-        "" => ["--help", "--file"]
+        "" => ["--help", "--file", "--version"]
         "list" => ["--help", "--priority", "--json"]
         "fmt" => ["--help", "--check"]
         "ready" | "tree" | "show" | "add" | "edit" | "check" => ["--help", "--json"]
@@ -74,6 +79,7 @@ export proc parse(words: List[Str]) -> Result[Invocation, Error] {
           return Ok(describe(command, f"argument {spelling}: ignored explicit argument {repr(value)}", filename))
         }
         if selected == "--help" { return Ok(help(command)) }
+        if selected == "--version" { return Ok(version_request()) }
         if selected == "--json" { as_json = true }
         if selected == "--check" { check_only = true }
         continue
@@ -127,7 +133,7 @@ export proc parse(words: List[Str]) -> Result[Invocation, Error] {
   let id: Str? = if positionals.is_empty() { null } else { positionals[0] }
   let blocker = positionals.get(1) ?? ""
   Ok(Invocation(options: Options(command: command, filename: filename, id: id, blocker: blocker, priority: priority, as_json: as_json,
-                                 check_only: check_only), help: false, error: ""))
+                                 check_only: check_only), help: false, version: false, error: ""))
 }
 
 ## Read the complete help or the synopsis for a usage error.
