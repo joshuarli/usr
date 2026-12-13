@@ -335,6 +335,120 @@ class XshArchiveToolsTests(release.XshReleaseToolsTests):
                 self.assertIn(f"✓ Installed {self.root}/home/.local/bin/oxish-server", steps[0]["stdout"])
                 self.assertIn(f"· oxish is current (release-{SHA})", steps[1]["stdout"])
 
+    def pin_build(self, tool: str, tag: str, asset: str, sha256: str, repository: str = BUILD):
+        pin = self.root / "build.pin.json"
+        document: dict[str, Any] = json.loads(pin.read_text()) if pin.exists() else {"schema": 1, "tools": {}}
+        document["tools"][tool] = {"repository": repository, "tag": tag, "assets": {self.triple: {"name": asset, "sha256": sha256}}}
+        pin.write_text(json.dumps(document))
+
+    def served_digest(self, tag: str, asset: str, repository: str = BUILD) -> str:
+        return digest(Path(self.fixtures[f"https://github.com/{repository}/releases/download/{tag}/{asset}"]["path"]).read_bytes())
+
+    def test_a_pinned_ffmpeg_release_is_installed_and_a_newer_release_is_ignored(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform):
+                self.use(platform)
+                tags = [(R2, "2026-02-01T00:00:00Z"), (R1, "2026-01-02T00:00:00Z")]
+
+                def pin_held(tags=tags):
+                    spec = self.ffmpeg_release(R1, tags=tags)
+                    self.ffmpeg_release(R2, feed=False, etag='"two"')
+                    self.pin_build("ffmpeg", R1, spec.asset, self.served_digest(R1, spec.asset, FFMPEG), FFMPEG)
+
+                def pin_newer(platform=platform):
+                    spec = RuntimeSpec(platform, R2, "9.0.2")
+                    self.pin_build("ffmpeg", R2, spec.asset, self.served_digest(R2, spec.asset, FFMPEG), FFMPEG)
+
+                steps = self.trace("xsh", ["ffmpeg"], [(pin_held, 0), (lambda: None, 0), (pin_newer, 0)])
+                self.assertEqual(self.states(steps[0]), ["applied"])
+                self.assertEqual(steps[0]["home"][".local/share/ffmpeg/current"][0], "link")
+                self.assertIn(f"{R1}-{self.triple}-runtime", steps[0]["home"][".local/share/ffmpeg/current"][1])
+                self.assertNotIn(f".local/share/ffmpeg/releases/{R2}-{self.triple}-runtime", steps[0]["home"])
+                self.assertEqual(self.states(steps[1]), ["current"])
+                self.assertIn(f"{R2}-{self.triple}-runtime", steps[2]["home"][".local/share/ffmpeg/current"][1])
+                self.assertNotIn(f".local/share/ffmpeg/releases/{R1}-{self.triple}-runtime", steps[2]["home"])
+
+    def test_a_pinned_build_release_is_installed_and_a_newer_release_is_ignored(self):
+        for platform in ("darwin", "linux"):
+            for product in ("ssh", "oxish"):
+                with self.subTest(platform=platform, product=product):
+                    self.pinned_build_release_is_installed_and_a_newer_release_is_ignored(platform, product)
+
+    def pinned_build_release_is_installed_and_a_newer_release_is_ignored(self, platform: str, product: str):
+        self.use(platform)
+        held, newer = f"release-{SHA}", f"release-{OTHER}"
+        tags = [(newer, "2026-02-01T00:00:00Z"), (held, "2026-01-02T00:00:00Z")]
+        home = f"{self.root}/home/.local/share/{product}"
+        record = ".local/state/dl/" + ("ssh" if product == "ssh" else "oxish-server")
+
+        def serve():
+            self.build(product, tag=held, version="1.2.3", tags=tags)
+            self.build(product, tag=newer, version="1.3.0", etag='"two"', feed=False)
+
+        def pin_held():
+            serve()
+            asset = f"{product}-1.2.3-{self.triple}.tar.xz"
+            self.pin_build(product, held, asset, self.served_digest(held, asset))
+
+        def pin_newer():
+            asset = f"{product}-1.3.0-{self.triple}.tar.xz"
+            self.pin_build(product, newer, asset, self.served_digest(newer, asset))
+
+        steps = self.trace("xsh", [product], [(pin_held, 1 if product == "oxish" else 0), (lambda: None, 1 if product == "oxish" else 0),
+                                             (pin_newer, 1 if product == "oxish" else 0)])
+        self.assertEqual(steps[0]["home"][f".local/share/{product}/current"], ("link", f"{home}/releases/{held}-{self.triple}"))
+        self.assertNotIn(f".local/share/{product}/releases/{newer}-{self.triple}", steps[0]["home"])
+        self.assertEqual(steps[0]["home"][record], ("record", '"one"\n'))
+        self.assertNotIn("1.3.0", "".join(steps[0]["stdout"]))
+        self.assertEqual(steps[1]["home"], steps[0]["home"])
+        self.assertIn(f"{product} is current ({held})", "\n".join(steps[1]["stdout"]))
+        self.assertEqual(steps[2]["home"][f".local/share/{product}/current"], ("link", f"{home}/releases/{newer}-{self.triple}"))
+        self.assertEqual(steps[2]["home"][record], ("record", '"two"\n'))
+
+    def test_a_pinned_build_release_that_differs_from_its_pin_is_refused(self):
+        self.use("linux")
+        held = f"release-{SHA}"
+        asset = f"ssh-1.2.3-{self.triple}.tar.xz"
+
+        def serve(pinned: str, name: str = asset, document: str | None = None):
+            def prepare():
+                (self.root / "build.pin.json").unlink(missing_ok=True)
+                self.build(tag=held, version="1.2.3")
+                self.pin_build("ssh", held, name, pinned or self.served_digest(held, asset))
+                if document is not None:
+                    (self.root / "build.pin.json").write_text(document)
+            return prepare
+
+        refusals = {
+            "wrong digest": (serve("0" * 64), f"pinned ssh release {held} lists {asset} with sha256"),
+            "wrong asset": (serve("", f"ssh-9.9.9-{self.triple}.tar.xz"), f"pinned ssh release {held} lists {asset} with sha256"),
+            "not json": (serve("", document="{"), "build.pin.json is not valid"),
+            "wrong shape": (serve("", document='{"schema": 1, "tools": {"ssh": []}}'), "build.pin.json is not valid"),
+            "unknown schema": (serve("", document='{"schema": 2, "tools": {}}'), "build.pin.json is not valid"),
+        }
+        for name, (prepare, fragment) in refusals.items():
+            with self.subTest(refusal=name):
+                step = self.trace("xsh", ["ssh"], [(prepare, 1)])[0]
+                self.expect_failure(step, fragment)
+                self.assertNotIn(".local/bin/ssh", step["home"], name)
+                self.assertNotIn(".local/state/dl/ssh", step["home"], name)
+
+    def test_a_pinned_build_release_that_is_not_served_keeps_the_installed_release(self):
+        self.use("linux")
+        held = f"release-{SHA}"
+        asset = f"ssh-1.2.3-{self.triple}.tar.xz"
+
+        def installed():
+            self.build(tag=held, version="1.2.3")
+            self.pin_build("ssh", held, asset, self.served_digest(held, asset))
+
+        def unserved():
+            self.unserve(f"https://github.com/{BUILD}/releases/download/{held}/SHA256SUMS")
+
+        steps = self.trace("xsh", ["ssh"], [(installed, 0), (unserved, 0)])
+        self.assertIn("keeping installed ssh (no release found; will retry next run)", "\n".join(steps[1]["stderr"]))
+        self.assertEqual(steps[1]["home"], steps[0]["home"])
+
     def test_bundle_refusals_match_python(self):
         for platform in ("darwin", "linux"):
             with self.subTest(platform=platform):

@@ -15,6 +15,7 @@ const BCTL_COMMANDS = ["bctl"]
 const BCTL_REPOSITORY = "joshuarli/bctl"
 const BUILD_REPOSITORY = "laputa-systems/ssh-build"
 const BUILD_RELEASE_CANDIDATES = 5
+const BUILD_PIN = "build.pin.json"
 const CTRS_REPOSITORY = "joshuarli/ctrs"
 const CTRS_GUEST_FILES = ["Image", "initramfs.cpio", "data.img"]
 const PLAYER_REPOSITORY = "joshuarli/play"
@@ -37,6 +38,9 @@ type Own = {ok: Bool, claims: List[sync_ownership.Owned]}
 type Release = {tag: Str, asset: Str, version: Str, base: Str, sums: Str}
 type Ran = {code: Int, stdout: Str, stderr: Str}
 type Asset = {archive: Str, sha256: Str}
+type PinnedAsset = {name: Str, sha256: Str}
+type PinnedRelease = {repository: Str, tag: Str, assets: Map[PinnedAsset]}
+type BuildPin = {schema: Int, tools: Map[PinnedRelease]}
 type Member = {name: Str, kind: Str, size: Int, link: Str}
 
 error RuntimeArchiveError = Invalid
@@ -434,7 +438,47 @@ proc validate_bctl(site: sync_locked.Site, spec: Spec, staged: Path) -> Result[B
   Ok(true)
 }
 
-proc build_release(repository: Str, product: Str, triple: Str) -> Result[Release?, Error] {
+proc pinned_release(site: sync_locked.Site, tool: Str) -> Result[PinnedRelease?, Error] {
+  let location = fp"{site.lock.parent()}/{BUILD_PIN}"
+  let text = match location.read_text() {
+    Ok(found) => found
+    Err(failure) => {
+      return Ok(null) when failure.errno == 2
+      return Err(sync_locked.skip(site, tool, f"cannot read {location}: {failure.message}"))
+    }
+  }
+  let invalid = f"{location} is not valid: it needs schema 1 and a tools map of repository, tag and assets"
+  let decoded = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, invalid)) }
+  }
+  let pin = match decoded.require(BuildPin) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, invalid)) }
+  }
+  return Err(sync_locked.skip(site, tool, invalid)) when pin.schema != 1
+  match pin.tools.get(tool) {
+    Ok(found) => Ok(found)
+    Err(_) => Ok(null)
+  }
+}
+
+proc pinned_build_release(site: sync_locked.Site, tool: Str, held: PinnedRelease, repository: Str, product: Str, triple: Str) -> Result[Release?, Error] {
+  return Err(sync_locked.skip(site, tool, f"{BUILD_PIN} pins {tool} to {held.repository}, not {repository}")) when held.repository != repository
+  let wanted = match held.assets.get(triple) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, f"{BUILD_PIN} pins no {triple} asset for {tool}")) }
+  }
+  let base = f"https://github.com/{repository}/releases/download/{held.tag}"
+  let found = if let listing = sync_release.release_listing(base, product, triple, "")? { listing } else { return Ok(null) }
+  if found.asset != wanted.name or found.sha256 != wanted.sha256 {
+    return Err(sync_locked.skip(site, tool, f"pinned {tool} release {held.tag} lists {found.asset} with sha256 {found.sha256}, not the pinned {wanted.name} with sha256 {wanted.sha256}"))
+  }
+  Ok(Release(tag: held.tag, asset: found.asset, version: found.version, base: base, sums: found.sums))
+}
+
+proc build_release(site: sync_locked.Site, tool: Str, repository: Str, product: Str, triple: Str) -> Result[Release?, Error] {
+  if let held = pinned_release(site, tool)? { return pinned_build_release(site, tool, held, repository, product, triple) }
   let tags = sync_release.release_tags(f"https://github.com/{repository}/releases.atom", "release-", "")?
   var examined = 0
   for tag in tags {
@@ -460,7 +504,7 @@ pure build_triple(platform: Str, arch: Str) -> Str {
 proc install_build_tool(site: sync_locked.Site, tool: Str) -> Result[sync_locked.Effect, Error] {
   let triple = build_triple(site.platform, arch_of(site))
   return Err(sync_locked.skip(site, tool, f"no ssh-build release for {site.platform}/{arch_of(site)}")) when triple == ""
-  let found = if let release = build_release(BUILD_REPOSITORY, tool, triple)? { release } else {
+  let found = if let release = build_release(site, tool, BUILD_REPOSITORY, tool, triple)? { release } else {
     return unchecked(site, tool, "no release found")
   }
   let home = if tool == "ssh" { home_of(site, "SSH_HOME", "ssh")? } else { home_of(site, "OXISH_HOME", "oxish")? }
@@ -1617,7 +1661,7 @@ proc activate_ffmpeg_release(site: sync_locked.Site, home: Path, release_dir: Pa
 proc install_ffmpeg(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let triple = build_triple(site.platform, arch_of(site))
   return Err(sync_locked.skip(site, "ffmpeg", f"no ffmpeg-build release for {site.platform}/{arch_of(site)}")) when triple == ""
-  let found = if let release = build_release(FFMPEG_REPOSITORY, "ffmpeg-runtime", triple)? { release } else {
+  let found = if let release = build_release(site, "ffmpeg", FFMPEG_REPOSITORY, "ffmpeg-runtime", triple)? { release } else {
     return unchecked(site, "ffmpeg", "no release found")
   }
   let home = home_of(site, "FFMPEG_HOME", "ffmpeg")?
