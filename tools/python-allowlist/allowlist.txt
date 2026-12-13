@@ -16,9 +16,6 @@ share/fonts/coverage.py
 share/fonts/refine.py
 src/test_wol.py
 src/wol.py
-tools/ci-campaign/ci_campaign.py
-tools/ci-campaign/ghapi.py
-tools/ci-campaign/tests/test_ci_campaign.py
 tools/close-stale-prs/src/close_stale_prs.py
 tools/close-stale-prs/tests/test_close_stale_prs.py
 tools/code-mode/admission.py
