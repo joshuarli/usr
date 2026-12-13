@@ -8,7 +8,6 @@ dotfiles/darwin/.local/bin/test_export_cookies.py
 dotfiles/orchestrate-test.py
 dotfiles/skill-evals/fixtures.py
 dotfiles/skills-campaign-test.py
-dotfiles/worktree-retire-test.py
 host/alpine/provision.py
 host/alpine/tests/test_provision.py
 host/alpine/tests/test_tuning.py

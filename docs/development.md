@@ -69,7 +69,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `sync doctor` and default tool inventory | `python3 -I tools/sync/test_capabilities.py` |
 | `orchestrate` skill | `python3 -I dotfiles/orchestrate-test.py` |
 | instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instructions` |
-| git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-prepare`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh disk-pressure`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh` |
+| git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-retire`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-prepare`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh disk-pressure`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh` |
 | the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
 | a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
 | an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`) | `sh tools/xsh-fs-lint/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh` |

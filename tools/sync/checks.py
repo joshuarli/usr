@@ -362,7 +362,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("xsh-fs-lint", (XSH_FS_LINT,), ("sh", "tools/xsh-fs-lint/check.sh"), ("tools/sync/*.xsh", "tools/xsh-fs-lint/"), lint=True),
     Check("xsh-fs-lint-test", (XSH_FS_LINT,), ("sh", "tools/xsh-fs-lint/check-test.sh"), ("tools/xsh-fs-lint/",), tmpdir=True),
     Check("worktree-remove", (HOOKS,), ("sh", "worktree-remove-test.sh"), ("dotfiles/base/.local/bin/worktree-remove", "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-remove-test.sh"), cwd="dotfiles"),
-    Check("worktree-retire", (HOOKS,), py("dotfiles/worktree-retire-test.py"), ("dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-retire-test.py")),
+    Check("worktree-retire", (HOOKS,), xt("worktree-retire"), ("dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-retire-test.xsh", *XSH_TEST), tmpdir=True),
     Check("worktree-prepare", (HOOKS,), xt("worktree-prepare"), ("dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-prepare", "dotfiles/worktree-prepare-test.xsh", *XSH_TEST, "docs/worktree-cow.md", "docs/sync.md"), tmpdir=True),
     Check("disk-pressure", (HOOKS,), xt("disk-pressure"), ("dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/disk-pressure-test.xsh", *XSH_TEST, "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "docs/agent-disk-pressure.md"), tmpdir=True),
     Check("pi-disk-pressure", (HOOKS,), ("node", "dotfiles/pi-disk-pressure-test.mjs"), ("dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/pi-disk-pressure-test.mjs"), needs=("node",)),
