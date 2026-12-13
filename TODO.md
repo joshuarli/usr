@@ -451,12 +451,3 @@ Next: 191
 - **Fix with:** none
 - **Effort:** S
 
-### USR-182 · P4 · ruff B023 in the Player archive differential fails ./lint
-
-- **Area:** Sync · XSH differential tests
-- **Where:** tools/sync/test_xsh_tools_archive.py: the dated-declaration loop at the end of the Player tests (closures over `dated` and `prepare`)
-- **Problem:** uvx ruff check reports three B023 errors (function definitions that do not bind loop variables `dated` and `prepare`), so ./lint fails on origin/main 781377e9. ty also reports pre-existing diagnostics in the same file (build() argument types, a None subscript).
-- **Recommendation:** Bind the loop variables as default arguments in the nested functions and narrow build()'s members type to what callers pass. Acceptance: uvx ruff check and uvx ty check report nothing for the file.
-- **Fix with:** gardening
-- **Effort:** S
-
