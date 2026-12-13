@@ -114,8 +114,8 @@ proc invoke(work: Work, tools: List[Str], lane: Str, phase: Str, partial: Str, e
   Ok(tasks)
 }
 
-proc claim(location: Path, kind: Str) -> Result[Map[Str], Error] {
-  Ok({kind: kind, fingerprint: xp.fingerprint(location, kind)? ?? ""})
+proc claim(location: Path, kind: xp.ClaimKind) -> Result[Map[Str], Error] {
+  Ok({kind: f"{kind}", fingerprint: xp.fingerprint(location, kind)? ?? ""})
 }
 
 proc run_journey(runtime: Path, entry: Path, tools: List[Str]) -> Result[Str, Error] {
@@ -158,9 +158,9 @@ proc run_journey(runtime: Path, entry: Path, tools: List[Str]) -> Result[Str, Er
     let launcher = fp"{home}/.local/bin/{tool}"
     let state = fp"{home}/.local/state/dl/{tool}"
     xp.expect(launcher.readlink()? == fp"{cache}/{tool}" and state.read_text()?.trim() == pin, f"wrong launcher target or state digest for {tool}")?
-    claims = claims.set(cache.display(), claim(cache, "D")?)
-    claims = claims.set(launcher.display(), claim(launcher, "F")?)
-    claims = claims.set(state.display(), claim(state, "F")?)
+    claims = claims.set(cache.display(), claim(cache, .Directory)?)
+    claims = claims.set(launcher.display(), claim(launcher, .File)?)
+    claims = claims.set(state.display(), claim(state, .File)?)
     xp.expect([item.name for item in fs.children(fp"{cache}/..")? |> collect()] == [pin], f"cache contains unexpected {tool} entries")?
     let version = xp.exec([launcher.display(), "--version"], {PATH: SYSTEM_PATH, HOME: home.display()}, work.dir, limit: 5s)?
     xp.expect(version.code == 0, f"{tool} --version: {version.err}")?

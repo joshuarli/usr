@@ -10,11 +10,16 @@ use sync_xsh_lock
 
 const USAGE = "usage: xsh_lock.xsh runtime|library RELEASE [--lock PATH]"
 
-proc rows_for(kind: Str, release: Str) -> Result[List[Str], Error] {
-  if kind == "runtime" { sync_xsh_lock.runtime_rows(release) } else { sync_xsh_lock.library_rows(release, Path("tools/sync")) }
+enum LockKind: Str { Runtime = "runtime", Library = "library" }
+
+proc rows_for(kind: LockKind, release: Str) -> Result[List[Str], Error] {
+  match kind {
+    Runtime => sync_xsh_lock.runtime_rows(release)
+    Library => sync_xsh_lock.library_rows(release, Path("tools/sync"))
+  }
 }
 
-proc fill(kind: Str, release: Str, lock: Path) -> Result[Unit, Error] {
+proc fill(kind: LockKind, release: Str, lock: Path) -> Result[Unit, Error] {
   sync_xsh_lock.write_lock(lock, rows_for(kind, release)?)
 }
 
@@ -46,10 +51,14 @@ proc entry(words: List[Str]) -> Int {
     }
   }
   return usage_error("the following arguments are required: kind, release") when positional.len() < 2
-  return usage_error(f"argument kind: invalid choice: {positional[0]} (choose from runtime, library)") when positional[0] != "runtime" and positional[0] != "library"
+  let kind = match positional[0] {
+    "runtime" => Runtime
+    "library" => Library
+    else => { return usage_error(f"argument kind: invalid choice: {positional[0]} (choose from runtime, library)") }
+  }
   return usage_error("unrecognized arguments: " + positional[2..positional.len()].join(separator: " ")) when positional.len() > 2
-  let lock = if let given = chosen { Path(given) } else { Path(f"bootstrap/xsh-{positional[0]}.lock") }
-  match fill(positional[0], positional[1], lock) {
+  let lock = if let given = chosen { Path(given) } else { Path(f"bootstrap/xsh-{kind}.lock") }
+  match fill(kind, positional[1], lock) {
     Ok(_) => 0
     Err(failure) => {
       eprint f"xsh_lock: {failure.message}"

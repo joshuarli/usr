@@ -486,19 +486,22 @@ proc sorted_lines(data: Bytes) -> Result[Bytes, Error] {
   Ok(bytes.from_text((kept |> sort() |> collect()).join(separator: "")))
 }
 
-proc visit(item: Path, label: Str, kind: Str, exact: Bool) -> Result[List[Bytes], Error] {
+## What an ownership claim covers: a whole file, a directory tree, a key file, or a file's mode and size.
+export enum ClaimKind: Str { File = "F", Directory = "D", Key = "K", Shape = "S" }
+
+proc visit(item: Path, label: Str, kind: ClaimKind, exact: Bool) -> Result[List[Bytes], Error] {
   let found = fs.stat(item)?
   let mode = octal(found.mode.bit_and(4095))
   if found.kind == "symlink" { return Ok([bytes.from_text(f"L {label} {mode} {item.readlink()?.display()}\n")]) }
   if found.kind == "file" {
     let header = bytes.from_text(f"F {label} {mode} {found.size}\n")
-    return Ok(if kind == "S" { [header] } else { [header, item.read_bytes()?] })
+    return Ok(if kind == .Shape { [header] } else { [header, item.read_bytes()?] })
   }
   return Err(oops(f"unverifiable special file: {item}")) when found.kind != "dir"
   var chunks = [bytes.from_text(f"D {label} {mode}\n")]
   let children = fs.children(item)? |> sort-by { |entry| entry.name } |> collect()
   for child in children {
-    continue when kind == "D" and !exact and child.name == "__pycache__" and child.kind == "dir"
+    continue when kind == .Directory and !exact and child.name == "__pycache__" and child.kind == "dir"
     chunks = chunks + visit(child.path, f"{label}/{child.name}", kind, exact)?
   }
   Ok(chunks)
@@ -507,11 +510,11 @@ proc visit(item: Path, label: Str, kind: Str, exact: Bool) -> Result[List[Bytes]
 ## The fingerprint the ownership manifest records for location claimed as kind: the test's reference for that format.
 ##
 ## It covers content, modes, relative paths and symlink destinations without following links; an "S" claim covers a file's mode and size, never its content, and a "D" claim leaves out `__pycache__` directories unless exact counts them, as proofs recorded before that did. Null when the location is absent or of the wrong kind.
-export proc fingerprint(location: Path, kind: Str, exact: Bool = false) -> Result[Str?, Error] {
+export proc fingerprint(location: Path, kind: ClaimKind, exact: Bool = false) -> Result[Str?, Error] {
   let present = kind_at(location)
   return Ok(null) when present == ""
-  return Ok(null) when kind == "D" and present != "dir"
-  return Ok(null) when (kind == "F" or kind == "K" or kind == "S") and present == "dir"
+  return Ok(null) when kind == .Directory and present != "dir"
+  return Ok(null) when kind != .Directory and present == "dir"
   Ok(hash.sha256(bytes.concat(visit(location, ".", kind, exact)?)).hex())
 }
 
@@ -535,7 +538,13 @@ export proc verdicts(text: Str) -> Result[Str, Error] {
     Err(_) => {}
   }
   for pair in listed {
-    let found = fingerprint(Path(pair.key), text_field(pair.value, "kind"))?
+    let found = match pair.value.get("kind") {
+      Ok(recorded) => match recorded.require(ClaimKind) {
+        Ok(kind) => fingerprint(Path(pair.key), kind)?
+        Err(_) => null
+      }
+      Err(_) => null
+    }
     let verdict = if found != null and found == text_field(pair.value, "fingerprint") { "current" } else { "stale" }
     judged = judged.set(pair.key, pair.value.set("fingerprint", verdict))
   }

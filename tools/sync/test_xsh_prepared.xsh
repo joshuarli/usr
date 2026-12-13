@@ -151,7 +151,7 @@ proc build_home(c: xp.Case, setgid: Bool) -> Result[Path, Error] {
   fp"{home}/link".symlink(to: tool)?
   fp"{home}/blob".write(bytes.from_ints([255, 0])?, mode: 0o644)?
   fp"{home}/big".write(filler(xp.TEXT_LIMIT + 1), mode: 0o644)?
-  let current = xp.fingerprint(tool, "F")? ?? ""
+  let current = xp.fingerprint(tool, .File)? ?? ""
   let zeros = filler(64).replace("x", with: "0")
   fp"{home}/dl-owned.verified.json".write(f"{{\"schema\": 1, \"entries\": {{{json.encode(tool.display())?}: {{\"kind\": \"F\", \"fingerprint\": \"{current}\"}}, {json.encode(f"{home}/link")?}: {{\"kind\": \"F\", \"fingerprint\": \"{zeros}\"}}}}}}", mode: 0o644)?
   let mode = if setgid { "2755" } else { "755" }
@@ -219,19 +219,19 @@ proc fingerprints_follow_their_claim_kind(c: xp.Case) -> Result[Unit, Error] {
   fp"{directory}/__pycache__".mkdir(parents: true)?
   fp"{directory}/a.txt".write("one", mode: 0o644)?
   fp"{directory}/__pycache__/a.pyc".write("cache", mode: 0o644)?
-  xp.expect(xp.fingerprint(fp"{directory}/missing", "F")? == null, "an absent path has a fingerprint")?
-  xp.expect(xp.fingerprint(directory, "F")? == null, "a directory has a file fingerprint")?
-  xp.expect(xp.fingerprint(fp"{directory}/a.txt", "D")? == null, "a file has a directory fingerprint")?
-  let plain = xp.fingerprint(directory, "D")? ?? ""
-  let exact = xp.fingerprint(directory, "D", true)? ?? ""
+  xp.expect(xp.fingerprint(fp"{directory}/missing", .File)? == null, "an absent path has a fingerprint")?
+  xp.expect(xp.fingerprint(directory, .File)? == null, "a directory has a file fingerprint")?
+  xp.expect(xp.fingerprint(fp"{directory}/a.txt", .Directory)? == null, "a file has a directory fingerprint")?
+  let plain = xp.fingerprint(directory, .Directory)? ?? ""
+  let exact = xp.fingerprint(directory, .Directory, true)? ?? ""
   xp.expect(plain != "" and exact != "" and plain != exact, "the exact fingerprint counts __pycache__")?
   fp"{directory}/__pycache__/a.pyc".write("changed", mode: 0o644)?
-  xp.same("pycache ignored", xp.fingerprint(directory, "D")? ?? "", plain)?
-  let file = xp.fingerprint(fp"{directory}/a.txt", "F")? ?? ""
-  let sized = xp.fingerprint(fp"{directory}/a.txt", "S")? ?? ""
+  xp.same("pycache ignored", xp.fingerprint(directory, .Directory)? ?? "", plain)?
+  let file = xp.fingerprint(fp"{directory}/a.txt", .File)? ?? ""
+  let sized = xp.fingerprint(fp"{directory}/a.txt", .Shape)? ?? ""
   fp"{directory}/a.txt".write("two", mode: 0o644)?
-  xp.expect((xp.fingerprint(fp"{directory}/a.txt", "F")? ?? "") != file, "a file fingerprint ignores content")?
-  xp.same("size claim", xp.fingerprint(fp"{directory}/a.txt", "S")? ?? "", sized)
+  xp.expect((xp.fingerprint(fp"{directory}/a.txt", .File)? ?? "") != file, "a file fingerprint ignores content")?
+  xp.same("size claim", xp.fingerprint(fp"{directory}/a.txt", .Shape)? ?? "", sized)
 }
 
 proc fixture_update_preserves_inputs_and_replays_staged_observations(c: xp.Case) -> Result[Unit, Error] {

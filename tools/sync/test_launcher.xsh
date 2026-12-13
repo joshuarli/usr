@@ -10,7 +10,6 @@ const HOST_ROOT = "LauncherTests.test_a_relative_host_root_exits_2_before_any_ex
 const RUNNERS = "LauncherTests.test_developer_runners_stay_on_the_buildlib_python"
 const COMMANDS = ["apply", "plan", "doctor", "links", "tools", "bridge", "list", "launchers", "uninstall", "check", "check docs",
                   "check-parallel", "layers", "hosts", "hosts pull", "hosts plan", "hosts doctor", "hosts apply"]
-const MINIMAL_PATH = "/usr/bin:/bin"
 const FULL_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 proc launcher() -> Result[Path, Error] {
@@ -42,7 +41,7 @@ proc help_arguments() -> List[List[Str]] {
 proc help_pages_are_side_effect_free(c: xp.Case) -> Result[Unit, Error] {
   let home = empty_home(c)?
   fp"{c.root}/tmp".mkdir(parents: true)?
-  let found: Map[Str] = {HOME: home.display(), TMPDIR: f"{c.root}/tmp", PATH: MINIMAL_PATH}
+  let found: Map[Str] = {HOME: home.display(), TMPDIR: f"{c.root}/tmp", PATH: FULL_PATH}
   var reference = ""
   for arguments in help_arguments() {
     let ran = sync_run(c, launcher()?, arguments, found)?
