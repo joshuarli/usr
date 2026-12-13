@@ -78,7 +78,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `gpu-gate-ready` | `sh dotfiles/gpu-gate-ready-test.sh` and `dash dotfiles/gpu-gate-ready-test.sh` |
 | `src/wol.py` | `TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py` |
 | `host/setup-linux` | `sh host/setup-linux-test.sh` and `shellcheck -s sh host/setup-linux host/setup-linux-test.sh` |
-| macOS sync side effects | `python3 -I host/macos/sync-test.py` |
+| macOS sync side effects | `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh sync-test.xsh` |
 | Linux `power-policy` or its test harness | `sh dotfiles/power-policy-test.sh`, `dash dotfiles/power-policy-test.sh`, `busybox ash dotfiles/power-policy-test.sh`, and `shellcheck -s sh dotfiles/linux/.local/bin/power-policy dotfiles/power-policy-test.sh` |
 | a shell script | `shellcheck -S warning -e SC3013 -s sh FILE` for each changed match |
 | a Python script | `uvx ruff@0.17.7 check FILE` for each changed match and `uvx ty@1.4.0 check FILE` for each changed match; both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint` |

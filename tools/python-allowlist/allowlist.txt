@@ -37,7 +37,6 @@ host/alpine/tuning.py
 host/macos/lean-test.py
 host/macos/lean.py
 host/macos/macos-test.py
-host/macos/sync-test.py
 share/fonts/coverage.py
 share/fonts/refine.py
 src/test_wol.py
