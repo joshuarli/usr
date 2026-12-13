@@ -279,7 +279,7 @@ cd tools/pi-subagent-bridge
 npm test
 cd ../..
 sh dotfiles/xsh-test.sh pi
-python3 -I dotfiles/orchestrate-test.py
+sh dotfiles/xsh-test.sh orchestrate
 python3 -I tools/sync/claude-worker-test.py
 python3 -I tools/sync/pi-worker-test.py
 TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_bridges.py

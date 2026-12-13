@@ -5,7 +5,6 @@ dotfiles/base/.local/bin/shift_srt.py
 dotfiles/cpu-slot-test.py
 dotfiles/darwin/.local/bin/export-cookies.py
 dotfiles/darwin/.local/bin/test_export_cookies.py
-dotfiles/orchestrate-test.py
 dotfiles/skill-evals/fixtures.py
 dotfiles/skills-campaign-test.py
 host/alpine/provision.py
