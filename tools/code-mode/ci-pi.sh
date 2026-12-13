@@ -1,15 +1,15 @@
 #!/bin/sh
 # Pi Code Mode qualification gate for CI: install the pinned Pi runtime, then run
-# `probe.py check --pi` against it.
+# `probe check --pi` against it.
 #
 #   sh tools/code-mode/ci-pi.sh host                   # this host: macOS arm64, or Linux musl
 #   sh tools/code-mode/ci-pi.sh linux/amd64|linux/arm64  # a pinned Alpine container (needs docker)
 #
 # `host` installs Node from tools/sync/tools.lock.json (buildlib, digest-verified) and
-# the Pi runtime from tools/pi/runtime.pin.json (pi_release.install, digest-verified),
-# then runs the probe with python3 and that Node. It needs sh, curl, tar with xz, git, bash (Pi's bash tool),
-# python3 3.11+, procps (the tests call ps -A -o pid=,ppid=), and on Linux musl >= 1.2.5
-# (bootstrap/buildlib-run's requirement).
+# the Pi runtime from tools/pi/runtime.pin.json (ci_pi_install, digest-verified),
+# then runs the XSH probe with that Node. It needs sh, curl, tar with xz, git, bash (Pi's bash tool),
+# procps (the tests call ps -A -o pid=,ppid=), and on Linux musl >= 1.2.5
+# (bootstrap/buildlib-run's requirement, which installs the locked Node).
 #
 # The container form exists because GitHub's JavaScript actions need glibc: checkout happens on
 # the glibc host, and the musl builds the pin ships run in a pinned Alpine image with the
@@ -39,9 +39,9 @@ host() {
     PATH="$bindir:$PATH"; export PATH
     node_path=$(command -v node)
     [ "$node_path" = "$bindir/node" ] || fail "node resolves to $node_path, not the locked build in $bindir"
-    runtime=$(sh "$root/bootstrap/buildlib-run" -- -P -s "$here/ci_pi_install.py" "$work/pi-runtime" "$target" "$work/pi-cache")
-    printf 'ci-pi: target %s\nci-pi: node %s (%s)\nci-pi: %s\nci-pi: runtime %s\n' "$target" "$(node --version)" "$node_path" "$(python3 --version)" "$runtime"
-    TMPDIR="$work/tmp" USR_PI_RUNTIME_DIR="$runtime" exec python3 -I "$here/probe.py" check --pi
+    runtime=$(sh "$here/ci_pi_install" "$work/pi-runtime" "$target" "$work/pi-cache")
+    printf 'ci-pi: target %s\nci-pi: node %s (%s)\nci-pi: runtime %s\n' "$target" "$(node --version)" "$node_path" "$runtime"
+    TMPDIR="$work/tmp" USR_PI_RUNTIME_DIR="$runtime" exec sh "$here/probe" check --pi
 }
 
 in_container() {

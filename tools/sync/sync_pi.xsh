@@ -616,7 +616,8 @@ proc extract_release(archive_path: Path, stage: Path) -> Result[Unit, Error] {
   sync_node.normalize_modes(stage, false)
 }
 
-proc install_release(prefix: Path, pin: Pin, target: Str, cache: Path) -> Result[Path, Error] {
+## Install the pinned release for one target under a prefix and return its release directory.
+export proc install_release(prefix: Path, pin: Pin, target: Str, cache: Path) -> Result[Path, Error] {
   let entry = pin_entry(pin, target)?
   prefix.parent().mkdir(parents: true)?
   let lock = fs.lock(fp"{prefix.parent()}/{prefix.basename()}.install.lock")?

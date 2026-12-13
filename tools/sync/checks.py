@@ -136,7 +136,7 @@ USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
 HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
                      "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
 CODE_MODE = Area("Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
-                 "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; "
+                 "run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; "
                  "`sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
 EXPORT_COOKIES = Area("`export-cookies`")
 DEVIN_PROVIDER = Area("Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`)")
@@ -406,15 +406,15 @@ REGISTRY: tuple[Check, ...] = (
     Check("usr-hook-notices", (USR_HOOK,), py("tools/usr-hook/test_notices.py"), ("tools/usr-hook/",), tmpdir=True, needs=("cargo",)),
     Check("usr-hook-standards", (USR_HOOK, STANDARDS), py("tools/standards/test_native.py"),
           ("tools/usr-hook/", "tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/"), tmpdir=True, needs=("cargo",)),
-    Check("code-mode-toggle", (CODE_MODE,), py("tools/code-mode/test_toggle.py"),
-          ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude"), tmpdir=True),
-    Check("code-mode-admission", (CODE_MODE,), py("tools/code-mode/test_admission.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-probe", (CODE_MODE,), py("tools/code-mode/test_probe.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-journey", (CODE_MODE,), py("tools/code-mode/test_journey.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-lifecycle", (CODE_MODE,), py("tools/code-mode/test_lifecycle.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-matrix", (CODE_MODE,), py("tools/code-mode/test_matrix.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-tools", (CODE_MODE,), py("tools/code-mode/test_tools.py"),
-          ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
+    Check("code-mode-toggle", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "toggle"),
+          ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude", *XSH_TEST), tmpdir=True),
+    Check("code-mode-admission", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "admission"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-probe", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "probe"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-journey", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "journey"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-lifecycle", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "lifecycle"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-matrix", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "matrix"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-tools", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "tools"),
+          ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo", *XSH_TEST), tmpdir=True),
     Check("todo", (TODO,), ("sh", "tools/todo/tests/parity.sh"),
           ("tools/todo/", "dotfiles/base/.local/bin/todo", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "tools/sync/sync_json_text.xsh"), tmpdir=True),
