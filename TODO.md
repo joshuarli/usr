@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 190
+Next: 191
 
 ### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
 
@@ -504,6 +504,15 @@ Next: 190
 - **Recommendation:** First decide how a user-facing XSH command is launched from dotfiles/*/.local/bin (a POSIX sh entry over bootstrap/xsh-run, as tools/python-allowlist/check.sh does). Then add four commands: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-190 · P3 · bridge fx.test.ts Scratch.close intermittently fails with ENOTEMPTY
+
+- **Area:** pi-subagent-bridge · tests
+- **Where:** tools/pi-subagent-bridge/test/fx.test.ts (Scratch.close)
+- **Problem:** The registered bridge check failed once on 2026-12-12 with ENOTEMPTY while Scratch.close removed its scratch tree, then passed unchanged on rerun, so a concurrent writer or a leftover child process can still be writing when the tree is removed.
+- **Recommendation:** Make Scratch.close wait for the fixture's child processes before removal, or retry rm on ENOTEMPTY after the children exit; reproduce by looping the fx tests under load. Acceptance: 50 consecutive loaded runs without ENOTEMPTY.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
