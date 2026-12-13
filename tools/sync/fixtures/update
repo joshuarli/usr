@@ -11,7 +11,21 @@ case "$module" in
     test_*) ;;
     *) printf '%s\n' "$usage" >&2; exit 2 ;;
 esac
-test -f "$repo/tools/sync/$module.py" || { echo "update: no tools/sync/$module.py; $usage" >&2; exit 2; }
+if [ -f "$repo/tools/sync/$module.xsh" ]; then
+    kind=xsh
+elif [ -f "$repo/tools/sync/$module.py" ]; then
+    kind=python
+else
+    echo "update: no tools/sync/$module.xsh or $module.py; $usage" >&2
+    exit 2
+fi
+run_module() {
+    if [ "$kind" = xsh ]; then
+        sh "tools/sync/run-xsh.sh" "$module" "$@"
+    else
+        sh bootstrap/buildlib-run -- -P -s "tools/sync/$module.py" "$@"
+    fi
+}
 : "${TMPDIR:?update: set TMPDIR to a scratch directory, such as $repo/.work/tmp}"
 staging=$(mktemp -d "$TMPDIR/update.XXXXXX")
 pending=
@@ -31,10 +45,10 @@ trap 'interrupted TERM' TERM
 trap 'interrupted HUP' HUP
 trap 'interrupted QUIT' QUIT
 cd "$repo"
-SYNC_UPDATE_FIXTURES=$staging sh bootstrap/buildlib-run -- -P -s "tools/sync/$module.py" "$@"
+(SYNC_UPDATE_FIXTURES=$staging; export SYNC_UPDATE_FIXTURES; run_module "$@")
 updated=$staging/$module
 test -d "$updated" || { echo "update: $module produced no observation" >&2; exit 1; }
-SYNC_FIXTURE_OVERLAY=$staging sh bootstrap/buildlib-run -- -P -s "tools/sync/$module.py" "$@"
+(SYNC_FIXTURE_OVERLAY=$staging; export SYNC_FIXTURE_OVERLAY; run_module "$@")
 target=tools/sync/fixtures/$module
 mkdir -p "$target"
 for fixture in "$updated"/*.json; do

@@ -22,11 +22,11 @@ WORK = ROOT / ".work" / "tmp"
 ALL = frozenset({"node", "npm", "dash", "shellcheck", "uvx", "busybox"})
 LINUX = Host("linux", ALL, lambda: None, lambda: False)
 DARWIN = Host("darwin", ALL, lambda: None, lambda: False)
-PER_PUSH_XSH = {"xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
+PER_PUSH_XSH = {"xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
 SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
-REPLAYED_XSH = {"xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release", "xsh-uninstall"}
+REPLAYED_XSH = {"xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text", "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release", "xsh-uninstall"}
 
 
 def no_shebang(_: str) -> str:
@@ -224,21 +224,31 @@ class PlannerTests(unittest.TestCase):
         self.assertNotIn("xsh-json-text", fixture)
 
     def test_each_xsh_test_module_selects_its_own_check(self):
-        modules = {"test_json_text.py": "xsh-json-text", "test_xsh_host.py": "xsh-host", "test_xsh_tools_pi.py": "xsh-tools-pi",
+        modules = {"test_json_text.xsh": "xsh-json-text", "test_xsh_host.py": "xsh-host", "test_xsh_tools_pi.py": "xsh-tools-pi",
                    "test_links.py": "xsh-links", "test_xsh_acquire.py": "xsh-acquire", "test_xsh_concurrency.py": "xsh-concurrency",
                    "test_xsh_bridges.py": "xsh-bridges"}
         for module, check_id in modules.items():
             with self.subTest(module=module):
                 self.assertIn(check_id, ids(checks.plan([Change(f"tools/sync/{module}")], LINUX, no_shebang)))
-        registered = {arg.removeprefix("tools/sync/") for check in checks.REGISTRY if check.xsh for arg in check.argv}
-        present = {path.name for path in (ROOT / "tools/sync").glob("test_xsh_*.py")} - {"test_xsh_lock.py", "test_xsh_tools_journey.py"}
-        self.assertLessEqual(present | {"test_json_text.py", "test_links.py", "test_integration.py"}, registered)
+        registered = {Path(arg).stem for check in checks.REGISTRY if check.xsh for arg in check.argv}
+        sources = (ROOT / "tools/sync").glob("test_xsh_*.[px][ys]*")
+        present = {path.stem for path in sources if path.suffix in {".py", ".xsh"}} - {"test_xsh_tools_journey"}
+        self.assertLessEqual(present | {"test_json_text", "test_links", "test_integration"}, registered)
+
+    def test_an_xsh_hosted_test_module_follows_its_launcher_harness_and_recordings(self):
+        for path in ("tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh", "tools/sync/test_xsh_capabilities.xsh",
+                     "tools/sync/fixtures/update"):
+            with self.subTest(path=path):
+                selected = ids(checks.plan([Change(path)], LINUX, no_shebang))
+                self.assertLessEqual({"xsh-prepared", "xsh-capabilities"}, set(selected))
+        argv = next(c.argv for c in checks.REGISTRY if c.id == "xsh-capabilities")
+        self.assertEqual(("sh", "tools/sync/run-xsh.sh", "test_xsh_capabilities"), argv)
 
     def test_a_replayed_module_follows_its_fixtures(self):
         for check_id in sorted(REPLAYED_XSH):
             with self.subTest(check=check_id):
                 check = next(c for c in checks.REGISTRY if c.id == check_id)
-                module = next(Path(arg).stem for arg in check.argv if arg.endswith(".py") and "/test_" in arg)
+                module = next(Path(arg).stem for arg in check.argv if Path(arg).stem.startswith("test_"))
                 recorded = checks.plan([Change(f"tools/sync/fixtures/{module}/Tests.test_a_case.json")], LINUX, no_shebang)
                 self.assertEqual([check_id], [i for i in ids(recorded) if i.startswith("xsh-")])
                 self.assertEqual((), recorded.unmapped)
@@ -250,7 +260,7 @@ class PlannerTests(unittest.TestCase):
         skips = {p.check.id: p.skip for p in plan.checks}
         self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-host"])
         self.assertEqual('slow; run `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_bridges.py` before merging', skips["xsh-bridges"])
-        self.assertIsNone(skips["xsh-lock"])
+        self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-lock"])
         self.assertEqual(len(PER_PUSH_XSH), len(asked))
         self.assertEqual([], [p.check.id for p in checks.plan([Change("tools/decide/new.txt")], offline, no_shebang).checks if p.check.xsh])
         self.assertEqual(len(PER_PUSH_XSH), len(asked))

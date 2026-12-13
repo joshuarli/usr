@@ -1,0 +1,160 @@
+##! Behavior of the POSIX `sync` launcher.
+
+use xsh_prepared as xp
+
+const MODULE = "test_launcher"
+const HELP = "LauncherTests.test_help_reference_and_command_pages_are_side_effect_free"
+const DEFAULT = "LauncherTests.test_default_runs_xsh_and_spawns_no_python"
+const SELECTOR = "LauncherTests.test_a_nonempty_executor_selector_exits_2"
+const HOST_ROOT = "LauncherTests.test_a_relative_host_root_exits_2_before_any_executor_starts"
+const RUNNERS = "LauncherTests.test_developer_runners_stay_on_the_buildlib_python"
+const COMMANDS = ["apply", "plan", "doctor", "links", "tools", "bridge", "list", "launchers", "uninstall", "check", "check docs",
+                  "check-parallel", "layers", "hosts", "hosts pull", "hosts plan", "hosts doctor", "hosts apply"]
+const FULL_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+
+proc launcher() -> Result[Path, Error] {
+  Ok(fp"{xp.repository()?}/sync")
+}
+
+proc sync_run(c: xp.Case, launched: Path, arguments: List[Str], found: Map[Str]) -> Result[xp.Run, Error] {
+  xp.exec(["/bin/sh", launched.display()] + arguments, found, xp.repository()?)
+}
+
+proc empty_home(c: xp.Case) -> Result[Path, Error] {
+  let home = fp"{c.root}/home"
+  home.mkdir(parents: true)?
+  Ok(home)
+}
+
+proc no_entries(label: Str, directory: Path) -> Result[Unit, Error] {
+  xp.same_json(label, [entry.name for entry in fs.children(directory)?], [])
+}
+
+proc help_arguments() -> List[List[Str]] {
+  var found: List[List[Str]] = [["-h"], ["--help"], ["help"]]
+  for command in COMMANDS {
+    for flag in ["-h", "--help"] { found = found.push(command.split(" ") + [flag]) }
+  }
+  found
+}
+
+proc help_pages_are_side_effect_free(c: xp.Case) -> Result[Unit, Error] {
+  let home = empty_home(c)?
+  fp"{c.root}/tmp".mkdir(parents: true)?
+  let found: Map[Str] = {HOME: home.display(), TMPDIR: f"{c.root}/tmp", PATH: FULL_PATH}
+  var reference = ""
+  for arguments in help_arguments() {
+    let ran = sync_run(c, launcher()?, arguments, found)?
+    let label = arguments.join(separator: " ")
+    xp.same_int(f"{label} exit", ran.code, 0)?
+    xp.same(f"{label} stderr", ran.err, "")?
+    if reference == "" { reference = ran.out }
+    xp.same(f"{label} stdout", ran.out, reference)?
+  }
+  for command in COMMANDS { xp.has(command, reference, "sh sync " + command)? }
+  for option in ["--all", "--show-all", "--json", "--plan", "--changed", "--base REV", "--check"] { xp.has(option, reference, option)? }
+  let halves = reference.split("Examples:\n", maxsplit: 1)
+  xp.expect(halves.len() == 2, "the help page has no Examples section")?
+  let examples = halves[1].lines()
+  xp.expect(examples.len() > 0, "the help page lists no examples")?
+  let option_form = regex.compile("^--[A-Za-z0-9_-]+")?
+  for example in examples {
+    xp.expect(example.starts_with("  sh sync "), f"example {example} does not start with sh sync")?
+    for word in example.fields() {
+      for found_option in option_form.find(word) { xp.has(f"option of {example}", halves[0], found_option.text)? }
+    }
+  }
+  no_entries("home", home)
+}
+
+proc forbidden_python(directory: Path, log: Path) -> Result[Unit, Error] {
+  directory.mkdir(parents: true)?
+  for name in ["python3", "python"] {
+    fp"{directory}/{name}".write("#!/bin/sh\necho \"" + "$" + "0\" >> " + log.display() + "\nexit 1\n", mode: 0o755)?
+  }
+  Ok()
+}
+
+proc default_runs_xsh_and_spawns_no_python(c: xp.Case) -> Result[Unit, Error] {
+  if (env.get("SYNC_LINKS_XSH") ?? "") != "" or (env.get("SYNC_LINKS_XSH_BUILDLIB") ?? "") != "" {
+    print "note: the launcher runs the pinned runtime, not SYNC_LINKS_XSH; this case does not run with the overrides"
+    return Ok()
+  }
+  let home = empty_home(c)?
+  let log = fp"{c.root}/host-python.log"
+  let path_dir = fp"{c.root}/path"
+  forbidden_python(fp"{home}/.local/bin", log)?
+  forbidden_python(path_dir, log)?
+  let known = xp.runtime()?
+  let cache = fp"{c.root}/xsh-cache"
+  cache.mkdir(parents: true)?
+  let _ = fs.copy_file(Path(known.exe), fp"{cache}/{Path(known.exe).name()}", mode: 0o755)?
+  let _ = fs.copy_tree(Path(known.library), fp"{cache}/{Path(known.library).name()}")?
+  let forbidden = fp"{c.root}/forbidden-python-cache"
+  let found = xp.environment(c.root, {SYNC_XSH_CACHE: cache.display(), BUILDLIB_CACHE: forbidden.display()}, home: home, search: [path_dir])?
+  let ran = sync_run(c, launcher()?, ["list"], found)?
+  xp.expect(ran.code == 0, f"sync list exited {ran.code}: {ran.err}")?
+  xp.expect("fd" in ran.out.fields(), "sync list does not name fd")?
+  xp.expect(!xp.has_entry(log), "sync ran a host python3")?
+  xp.expect(!xp.has_entry(forbidden), "sync bootstrapped the buildlib Python")
+}
+
+proc a_nonempty_executor_selector_exits_2(c: xp.Case) -> Result[Unit, Error] {
+  let home = empty_home(c)?
+  for selector in ["python", "xsh", "fast"] {
+    let ran = sync_run(c, launcher()?, ["list"], {HOME: home.display(), PATH: FULL_PATH, SYNC_EXECUTOR: selector})?
+    xp.same_int(f"{selector} exit", ran.code, 2)?
+    xp.same(f"{selector} stdout", ran.out, "")?
+    xp.same(f"{selector} stderr", ran.err, "sync: SYNC_EXECUTOR is retired: XSH is the only sync executor\n")?
+  }
+  no_entries("home", home)
+}
+
+proc a_relative_host_root_exits_2(c: xp.Case) -> Result[Unit, Error] {
+  let home = empty_home(c)?
+  let ran = sync_run(c, launcher()?, ["plan"], {HOME: home.display(), PATH: FULL_PATH, SYNC_HOST_ROOT: "host-root"})?
+  xp.same_int("exit", ran.code, 2)?
+  xp.same("stdout", ran.out, "")?
+  xp.same("stderr", ran.err, "sync: set SYNC_HOST_ROOT to an absolute path\n")?
+  no_entries("home", home)
+}
+
+proc developer_runners_stay_on_the_buildlib_python(c: xp.Case) -> Result[Unit, Error] {
+  let checkout = fp"{c.root}/checkout"
+  fp"{checkout}/bootstrap".mkdir(parents: true)?
+  fp"{c.root}/bin".mkdir(parents: true)?
+  let copy = fp"{checkout}/sync"
+  copy.write(launcher()?.read_text()?, mode: 0o755)?
+  let log = fp"{c.root}/calls.log"
+  for target in [fp"{checkout}/bootstrap/buildlib-run", fp"{c.root}/bin/uvx"] {
+    target.write("#!/bin/sh\nprintf \"%s\\n\" \"" + target.name() + " $*\" >> " + log.display() + "\nexit 0\n", mode: 0o755)?
+  }
+  let found: Map[Str] = {HOME: c.root.display(), PATH: f"{c.root}/bin:{FULL_PATH}"}
+  let lists: List[List[Str]] = [["check"], ["check", "docs", "--check"], ["check", "--plan", "--base", "HEAD"], ["check-parallel"]]
+  for arguments in lists {
+    let ran = sync_run(c, copy, arguments, found)?
+    xp.same_int(arguments.join(separator: " ") + " exit", ran.code, 0)?
+    xp.same(arguments.join(separator: " ") + " stderr", ran.err, "")?
+  }
+  xp.same_json("calls", log.read_text()?.split("\n") |> where { |line| line != "" } |> collect(), [
+    f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py",
+    f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py docs --check",
+    f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py --plan --base HEAD",
+    "uvx --python 3.15 --with joshuarli-pytest-parallel==0.4.0 pytest tools dotfiles host/macos",
+  ])
+}
+
+const CASES = [HELP, DEFAULT, SELECTOR, HOST_ROOT, RUNNERS]
+
+proc dispatch(c: xp.Case) -> Result[Unit, Error] {
+  match c.name {
+    "LauncherTests.test_help_reference_and_command_pages_are_side_effect_free" => help_pages_are_side_effect_free(c)
+    "LauncherTests.test_default_runs_xsh_and_spawns_no_python" => default_runs_xsh_and_spawns_no_python(c)
+    "LauncherTests.test_a_nonempty_executor_selector_exits_2" => a_nonempty_executor_selector_exits_2(c)
+    "LauncherTests.test_a_relative_host_root_exits_2_before_any_executor_starts" => a_relative_host_root_exits_2(c)
+    "LauncherTests.test_developer_runners_stay_on_the_buildlib_python" => developer_runners_stay_on_the_buildlib_python(c)
+    else => xp.fail(f"unknown case: {c.name}")
+  }
+}
+
+exit xp.suite(MODULE, CASES, [], dispatch, args)
