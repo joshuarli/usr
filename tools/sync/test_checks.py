@@ -187,8 +187,7 @@ class PlannerTests(unittest.TestCase):
             "dotfiles/base/.local/bin/close-stale-prs.py": "close-stale-prs",
             "tools/sync/checks.py": "sync-checks",
             "tools/sync/test_checks.py": "sync-checks",
-            "tools/sync/test_kache_archive.py": "kache-archive",
-            "dotfiles/setup-kache-test.py": "kache-archive",
+            "dotfiles/setup-kache-test.xsh": "setup-kache",
             "tools/pi/test_runtime_profiles.py": "pi-runtime-profiles",
         }
         for path, check_id in pins.items():

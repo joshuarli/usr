@@ -42,7 +42,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Private tool installer | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_usr_hook_release.py` |
 | owned shell tool help | `sh dotfiles/owned-help-test.sh` |
 | `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh ctrs-docker` |
-| `kache` setup | `python3 -I dotfiles/setup-kache-test.py`, `python3 -I tools/sync/test_kache_archive.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
+| `kache` setup | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh setup-kache` and `sh dotfiles/cargo-wrappers-test.sh` |
 | GitHub Actions workflows and lockfile | `gh actions-lock --verify-local --fail-on-warning` |
 | `workflow-lint` and GitHub Actions workflow and action metadata | `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh parity` and `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh default` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
