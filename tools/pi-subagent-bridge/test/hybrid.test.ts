@@ -1562,7 +1562,7 @@ test("a real Codex refusal stream fails the run and falls back to Command Code b
     process.env.PATH = bin + ":" + oldPath
     const m = fake(f.cwd)
     const codex = { ...noCodex, available: () => true }
-    const plan: ExecutionPlan = { kind: "fallback", codex: ROOT_PLANS.worker.codex, command: ROOT_PLANS.worker.command, pi: ROOT_PLANS.worker.pi }
+    const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.17" } }
     const bridge = makeHybridBridge(piAdapter(m.api), m.command, codex, () => plan)
     const started = await bridge.start(f.cwd, "repair", "worker", f.scope, "Do scoped work")
     assert.equal(started.backend, "codex")
