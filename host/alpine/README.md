@@ -90,8 +90,8 @@ wget -O - https://17166969.xyz/setup.sh | INSTALL_MODE=server sh
 ```
 
 For an unattended server install, pass a Tailscale auth key and a GitHub
-token with the `admin:public_key` scope. Run the bootstrap as the setup user;
-a root run uses `su -l` and drops `GH_TOKEN`:
+token with the `admin:public_key` scope. A root run passes `GH_TOKEN` to the
+setup user's GitHub steps on stdin, not in argv or the environment of `su`:
 
 ```sh
 wget -O - https://17166969.xyz/setup.sh | \
@@ -175,7 +175,8 @@ encoded key material and ignores the comment, so an existing valid pair passes
 regardless of either comment.
 The `setup.sh` bootstrap logs in with `gh` when needed and uploads the public
 key as an authentication key. Set `GH_TOKEN` to a token with the
-`admin:public_key` scope to skip the device login. GitHub CLI stores its token
+`admin:public_key` scope to skip the device login; with `GH_TOKEN` set, a rejected
+token or a skipped upload fails the run instead of printing the login command. GitHub CLI stores its token
 in `~/.config/gh/hosts.yml` with mode `0600`; without a credential store, the
 token is plain text. A setup run without a terminal prints the login command
 instead.
