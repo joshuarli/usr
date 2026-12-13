@@ -224,7 +224,7 @@
    {
     "detail": "installed",
     "name": "tool:agent-browser",
-    "state": "applied"
+    "state": "current"
    }
   ],
   "stderr": [],

@@ -17,7 +17,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: refusing foreign Pi release prefix: <root>/home/.local/share/pi-runtime",
@@ -137,7 +137,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: refusing foreign Pi release prefix: <root>/home/.local/share/pi-runtime",
@@ -253,7 +253,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: refusing foreign symlink in Pi release prefix",
@@ -373,7 +373,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: refusing foreign symlink in Pi release prefix",
@@ -493,7 +493,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: refusing foreign Pi selection",
@@ -622,7 +622,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -773,7 +773,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -924,7 +924,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: existing Pi release is modified; preserve and inspect before retry",
@@ -1071,7 +1071,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: refusing foreign Pi release prefix: <root>/home/.local/share/pi-runtime",

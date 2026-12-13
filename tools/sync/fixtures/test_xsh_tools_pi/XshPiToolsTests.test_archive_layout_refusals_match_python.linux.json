@@ -17,7 +17,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive member: other/file",
@@ -159,7 +159,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive member: stray",
@@ -301,7 +301,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive member: node_modules/dup",
@@ -443,7 +443,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive member: node_modules/h",
@@ -585,7 +585,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive member path: '../x'",
@@ -727,7 +727,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive member path: '/etc/x'",
@@ -869,7 +869,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive member path: 'node_modules/../x'",
@@ -1011,7 +1011,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive link target: '/etc/passwd'",
@@ -1153,7 +1153,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: archive link escapes the root: '../../x'",
@@ -1295,7 +1295,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: unsafe archive link target: ''",
@@ -1437,7 +1437,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe or chained Pi archive link: node_modules/l",
@@ -1579,7 +1579,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe or chained Pi archive link: node_modules/l",
@@ -1721,7 +1721,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe or chained Pi archive link: node_modules/a",
@@ -1863,7 +1863,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi archive traverses a link: node_modules/l/x",
@@ -2005,7 +2005,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi archive traverses a link: node_modules/f/g",
@@ -2147,7 +2147,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: unsafe Pi release archive: 2336bd6d461fc537b6459586a62450a4f7c9deb8bed4ec7fb14a1b2f65b67043.tar.xz: unsupported member type b'6' in 'node_modules/q'",
@@ -2289,7 +2289,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
@@ -2431,7 +2431,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
@@ -2573,7 +2573,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
@@ -2715,7 +2715,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
@@ -2857,7 +2857,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
@@ -2999,7 +2999,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
@@ -3141,7 +3141,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
@@ -3283,7 +3283,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
@@ -3425,7 +3425,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release missing required runtime packages",
