@@ -95,12 +95,12 @@ An enabled switch means configuration and routing participation, not that every 
 | Claude Code | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
 | Codex | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
 | Pi | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
-| Claude Code | History | `tools/session/tests/test_session.py` |
-| Codex | History | `tools/session/tests/test_session.py` |
-| Pi | History | `tools/session/tests/test_session.py` |
-| OpenCode | History | `tools/session/tests/test_session.py` |
-| Devin | History | `tools/session/tests/test_session.py` |
-| Antigravity | History | `tools/session/tests/test_session.py` |
+| Claude Code | History | `tools/session/tests/test.sh` |
+| Codex | History | `tools/session/tests/test.sh` |
+| Pi | History | `tools/session/tests/test.sh` |
+| OpenCode | History | `tools/session/tests/test.sh` |
+| Devin | History | `tools/session/tests/test.sh` |
+| Antigravity | History | `tools/session/tests/test.sh` |
 | Claude Code | Mail | `tools/mail/test_mail.py` |
 <!-- policy:end capability-evidence -->
 
