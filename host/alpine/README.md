@@ -114,15 +114,16 @@ doas env INSTALL_MODE=desktop sh usr/host/alpine/install.sh
 The bootstrap and a direct `install.sh` invocation both default to `josh` when
 `USER_NAME` is unset or empty; use `doas env USER_NAME=other sh usr/host/alpine/install.sh` to override it.
 
-`install.sh` installs `curl` if it is missing and hands off to `provision.py`
-through `bootstrap/buildlib-run`, which fetches the pinned Python and buildlib.
-The provisioner builds a task graph for the chosen mode and runs it with the
-same dependency executor as `sync` (`buildlib.dag`). Each task probes
+`install.sh` installs `curl` if it is missing and hands off to `provision.xsh`
+through `provision.sh` and `bootstrap/xsh-run`, which fetches the pinned XSH
+runtime. The provisioner builds a task graph for the chosen mode and runs it
+with the dependency executor in `dag.xsh` (the ordering, concurrency limits
+and resource locks `buildlib.dag` gave it). Each task probes
 its current state, applies only when the probe shows a change, and then checks
 its postcondition. All probes run before the first change; any conflict stops
 the run with an explanation and nothing changed. A failed task blocks the tasks
 that depend on it. Preview a rerun without changing anything with
-`doas sh usr/bootstrap/buildlib-run -- -P -s usr/host/alpine/provision.py plan server`
+`doas sh usr/host/alpine/provision.sh plan server`
 (or `desktop`).
 
 The server install:

@@ -15,7 +15,7 @@ if [ "${1:-}" = tuning ]; then
 	exit
 fi
 [ -s tools-server.txt ] || { echo 'static: tools-server.txt is missing or empty' >&2; exit 1; }
-scripts='install.sh verify.sh build/dwl.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh config/power-policy.start'
+scripts='install.sh verify.sh provision.sh build/dwl.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh config/power-policy.start'
 services=services/home-runtime
 carried=services/ctrs
 
@@ -25,7 +25,7 @@ for script in $scripts $services $carried; do
 done
 sh tests/profile-test.sh
 tuning
-sh ../../bootstrap/buildlib-run -- -P -s tests/test_provision.py
+sh provision.sh --test
 if command -v shellcheck >/dev/null; then
 	for script in $scripts; do
 		shellcheck -s sh -S warning "$script"

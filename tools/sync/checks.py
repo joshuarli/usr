@@ -212,7 +212,7 @@ REGISTRY: tuple[Check, ...] = (
           (*HARNESS_SWITCHES, "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/test_provider_switches.mjs"),
           needs=("node",), note="requires bridge development install; no provider requests"),
     Check("alpine-tuning", (ALPINE,), ("sh", "host/alpine/tests/static.sh", "tuning"), ("host/alpine/tuning.xsh", "host/alpine/tuning-test.xsh", "host/alpine/tests/static.sh", "host/alpine/config/sysctl.conf", *XSH_RUNTIME), tmpdir=True),
-    Check("alpine-provision", (ALPINE,), bl("host/alpine/tests/test_provision.py"), ("host/alpine/*.py", "host/alpine/*.xsh", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs_release.py", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", *BOOTSTRAP, *XSH_RUNTIME, "tools/sync/report.py", "host/alpine/tests/test_provision.py"), tmpdir=True),
+    Check("alpine-provision", (ALPINE,), ("sh", "host/alpine/provision.sh", "--test"), ("host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "sync", "tools/sync/*.xsh", "tools/sync/tools.lock.json", *XSH_RUNTIME), tmpdir=True),
     Check("cpu-guard", (CPUGUARD,), py("dotfiles/cpu-guard-test.py"), ("dotfiles/base/.local/bin/cpu-guard", "dotfiles/cpu-guard-test.py")),
     Check("cpu-slot", (CPUSLOT,), py("dotfiles/cpu-slot-test.py"), ("dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.py", "docs/cpu-slot.md"), tmpdir=True, platform="linux"),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
