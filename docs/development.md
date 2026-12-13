@@ -25,7 +25,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | --- | --- |
 | `sync check` planner and check registry | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_checks.py` |
 | `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx` and on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx --live` |
-| `sync` DAG/bootstrap | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests`, `sh -n sync`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_launcher.py` |
+| `sync` DAG/bootstrap | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests`, `sh -n sync`, and `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_launcher` |
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" sh tools/decide/tests/test.sh` |
 | Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |
 | Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_offline.py`, and `python3 -I tools/pi/test_runtime_profiles.py` |
