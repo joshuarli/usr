@@ -75,15 +75,16 @@ guesses.
 | Devin | `$DEVIN_SESSIONS_DIR` or `$XDG_DATA_HOME/devin/cli/transcripts`; `sessions.db` supplies metadata | root `session_id` |
 | Antigravity | `$ANTIGRAVITY_HOME/brain` (default `~/.gemini/antigravity-cli/brain`) | conversation directory name |
 
-SQLite databases are opened read-only. JSONL files are read as bytes and parsed
+SQLite databases are opened read-only through the runtime's `sqlite` module. JSONL files are read as bytes and parsed
 one record at a time, so a malformed line is counted and skipped instead of
 hiding the rest of the session.
 
 ## Checks
 
 ```sh
-TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py
+TMPDIR="$PWD/.work/tmp" sh tools/session/tests/test.sh
 sh sync check --changed
 ```
 
-The registry runs `ruff` and `ty` at the versions pinned in `bootstrap/python-lint.pin`.
+The tool is XSH on the runtime pinned in `bootstrap/xsh-runtime.lock`; the tests run the shipped
+`session-inspect` launcher against scratch homes, with SQLite fixtures built by the runtime's `sqlite` module.
