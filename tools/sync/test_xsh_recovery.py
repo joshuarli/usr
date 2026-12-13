@@ -345,7 +345,7 @@ class XshRecoveryTests(XshRecoveryFixture):
 
     def interrupted(self, command: list[str], task: str, prepare: Callable[[], None], arm: Callable[[], str],
                     stranded: Callable[[dict[str, tuple[Any, ...]], dict[str, dict[str, str]]], None],
-                    unclaimed: tuple[tuple[str, str], ...] = ()):
+                    unclaimed: tuple[tuple[str, str], ...] = (), recovered: str = "applied"):
         """After the kill nothing partial is current; one rerun by either executor converges to an uninterrupted run's home.
 
         The killed run, the recovering run and the other executor's rerun, which changes nothing, hand the home on through
@@ -360,15 +360,15 @@ class XshRecoveryTests(XshRecoveryFixture):
                     self.reset_home()
                     prepare()
                     self.relay([(killed, functools.partial(self.interrupt, killed, command, arm)),
-                                (recovering, functools.partial(self.recover, recovering, command, task, stranded, references)),
+                                (recovering, functools.partial(self.recover, recovering, command, task, stranded, references, recovered)),
                                 (self.other(recovering), functools.partial(self.rerun, self.other(recovering), command, task))])
 
     def recover(self, executor: str, command: list[str], task: str,
                 stranded: Callable[[dict[str, tuple[Any, ...]], dict[str, dict[str, str]]], None],
-                references: dict[str, dict[str, tuple[Any, ...]]]):
+                references: dict[str, dict[str, tuple[Any, ...]]], recovered: str):
         stranded(self.snapshot(), self.tasks(executor, "plan"))
         abandoned = self.scratch_files()
-        self.assertEqual(self.tasks(executor, *command)[task]["state"], "applied")
+        self.assertEqual(self.tasks(executor, *command)[task]["state"], recovered)
         self.assertEqual(self.leftovers(), [])
         self.assertEqual(self.scratch_files(), abandoned)
         self.assertEqual(self.snapshot(), references[executor])
@@ -486,7 +486,7 @@ class XshRecoveryTests(XshRecoveryFixture):
             self.assertEqual([line for lines in records for line in lines if line.endswith("/.local/bin/fd")], [])
 
         self.interrupted(["tools", "fd"], "tool:fd", lambda: None, arm, stranded,
-                         unclaimed=(("F", ".local/bin/fd"), ("F", ".local/state/dl/fd"), ("D", ".local/share/buildlib/cache/fd")))
+                         unclaimed=(("F", ".local/bin/fd"), ("F", ".local/state/dl/fd"), ("D", ".local/share/buildlib/cache/fd")), recovered="current")
 
     def test_links_mid_apply(self):
         """The first link exists and is journaled, but not yet recorded."""

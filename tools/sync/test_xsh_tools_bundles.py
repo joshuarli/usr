@@ -251,7 +251,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
 
         fresh, repeat, reused, refused = self.parity(steps)
         self.assertEqual([item["report"][0]["state"] for item in (fresh, repeat, reused, refused)],
-                         ["applied", "applied", "applied", "failed"])
+                         ["applied", "current", "applied", "failed"])
         self.assertEqual(repeat["stdout"], [f"· zig is current ({TAG})"])
         self.assertIn(f"✓ Installed {self.home('.local/bin/zig')} ({TAG})", fresh["stdout"])
         self.assertIn(f"✓ Installed {self.home('.local/bin/zig')} ({TAG})", reused["stdout"])
@@ -678,7 +678,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             return [fresh, kept]
 
         fresh, kept = self.parity(steps, prepare=self.zig)
-        self.assertEqual(kept["report"][0]["state"], "applied")
+        self.assertEqual(kept["report"][0]["state"], "current")
         self.assertEqual([line for line in kept["stderr"] if line.startswith("!")],
                          [f"! Warning: keeping installed zig ({TAG} lists no zig asset for {self.triple}; will retry next run)"])
 
@@ -799,7 +799,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             return [fresh, repeat, reused]
 
         fresh, repeat, reused = self.parity(steps)
-        self.assertEqual([item["report"][0]["state"] for item in (fresh, repeat, reused)], ["applied"] * 3)
+        self.assertEqual([item["report"][0]["state"] for item in (fresh, repeat, reused)], ["applied", "current", "applied"])
         self.assertIn(f"↓ Downloading node-build {TAG} ({self.triple}) ...", fresh["stdout"])
         self.assertEqual(repeat["stdout"], [f"· node-build is current ({TAG})"])
         self.assertEqual(sum(line.startswith("↓") for line in reused["stdout"]), 0)
@@ -862,7 +862,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             return [fresh, self.run_tool(executor, "node-build")]
 
         _, kept = self.parity(steps, prepare=self.node)
-        self.assertEqual(kept["report"][0]["state"], "applied")
+        self.assertEqual(kept["report"][0]["state"], "current")
         self.assertEqual(kept["stderr"], ["! Warning: keeping installed node-build (no release found; will retry next run)"])
 
     def test_node_build_manifest_download_and_archive_refusals_match_python(self):
@@ -954,7 +954,8 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
             return [fresh, repeat, reinstalled, restored, refreshed]
 
         fresh, repeat, reinstalled, restored, refreshed = self.parity(steps)
-        self.assertEqual([item["report"][0]["state"] for item in (fresh, repeat, reinstalled, restored, refreshed)], ["applied"] * 5)
+        self.assertEqual([item["report"][0]["state"] for item in (fresh, repeat, reinstalled, restored, refreshed)],
+                         ["applied", "current", "applied", "applied", "applied"])
         self.assertEqual([line for line in fresh["stdout"] if line.startswith("✓ Installed ")],
                          [f"✓ Installed {self.home('.local/bin', name)}" for name in ("uv", "uvx")])
         for name, body in (("uv", UV), ("uvx", uvx)):
@@ -1148,7 +1149,7 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
 
         _, kept = self.parity(steps, prepare=self.uv)
         self.assertEqual(kept["stderr"], ["! Warning: keeping installed uv (no release found; will retry next run)"])
-        self.assertEqual(kept["report"][0]["state"], "applied")
+        self.assertEqual(kept["report"][0]["state"], "current")
 
     def test_zig_node_build_and_uv_probe_reports_match_python(self):
         self.require_triple("aarch64-apple-darwin", "x86_64-unknown-linux-musl")

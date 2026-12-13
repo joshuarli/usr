@@ -149,7 +149,7 @@
    {
     "detail": "installed",
     "name": "tool:pnpm",
-    "state": "applied"
+    "state": "current"
    }
   ],
   "stderr": [],

@@ -262,15 +262,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-163 · P3 · sync apply reports every tool task as applied even when its installer changed nothing
-
-- **Area:** sync
-- **Where:** tools/sync/sync_tools.xsh; sh sync apply and sync hosts apply summaries
-- **Problem:** Repeated `sh sync apply` runs on a converged Mac report about 40 'applied' tool tasks (ctrs, gh, rg, ...) while the installer prints that each is current and `sync plan` shows them up to date. A real install cannot be told from a no-op in the per-host summary, which hides what a fleet apply actually changed.
-- **Recommendation:** Have the installer report whether it changed the tool (state file or exit status) and label unchanged tool tasks current.
-- **Fix with:** tool task status
-- **Effort:** S
-
 ### USR-173 · P3 · The ownership fingerprint spools every header and file body to scratch before hashing
 
 - **Area:** Sync, hashing

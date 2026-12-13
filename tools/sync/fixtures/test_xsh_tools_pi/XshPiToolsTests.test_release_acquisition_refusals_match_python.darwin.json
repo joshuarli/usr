@@ -13,7 +13,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot download the pinned Pi release from https://pi.example.test/release/ (offline fixture has no https://pi.example.test/release/provenance.json); the existing Pi installation is unchanged",
@@ -133,7 +133,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot download the pinned Pi release from https://pi.example.test/release/ (Not Found); the existing Pi installation is unchanged",
@@ -253,7 +253,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot download the pinned Pi release from https://pi.example.test/release/ (Not Found); the existing Pi installation is unchanged",
@@ -373,7 +373,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot download the pinned Pi release from https://pi.example.test/release/ (Not Found); the existing Pi installation is unchanged",
@@ -493,7 +493,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot download the pinned Pi release from https://pi.example.test/release/ (offline fixture has no https://pi.example.test/release/pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz); the existing Pi installation is unchanged",
@@ -613,7 +613,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi provenance digest mismatch",
@@ -733,7 +733,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
@@ -853,7 +853,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Expecting value: line 1 column 1 (char 0)",
@@ -973,7 +973,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "AttributeError: 'list' object has no attribute 'get'",
@@ -1091,7 +1091,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "AttributeError: 'NoneType' object has no attribute 'get'",
@@ -1209,7 +1209,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "AttributeError: 'int' object has no attribute 'get'",
@@ -1327,7 +1327,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "AttributeError: 'str' object has no attribute 'get'",
@@ -1445,7 +1445,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "AttributeError: 'bool' object has no attribute 'get'",
@@ -1563,7 +1563,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release asset exceeds pinned size",
@@ -1683,7 +1683,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi provenance identity mismatch",
@@ -1803,7 +1803,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi provenance identity mismatch",
@@ -1923,7 +1923,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi provenance identity mismatch",
@@ -2043,7 +2043,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi provenance identity mismatch",
@@ -2163,7 +2163,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "AttributeError: 'list' object has no attribute 'get'",
@@ -2281,7 +2281,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "AttributeError: 'NoneType' object has no attribute 'get'",
@@ -2399,7 +2399,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi provenance identity mismatch",
@@ -2519,7 +2519,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi provenance identity mismatch",
@@ -2639,7 +2639,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi provenance identity mismatch",
@@ -2759,7 +2759,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release SHA256SUMS disagrees with pin",
@@ -2879,7 +2879,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release SHA256SUMS disagrees with pin",
@@ -2999,7 +2999,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release SHA256SUMS disagrees with pin",
@@ -3119,7 +3119,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release SHA256SUMS disagrees with pin",
@@ -3239,7 +3239,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release asset exceeds pinned size",
@@ -3359,7 +3359,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release archive hash or size mismatch",
@@ -3479,7 +3479,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: Pi release archive hash or size mismatch",
@@ -3599,7 +3599,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: refusing symlinked Pi cache",

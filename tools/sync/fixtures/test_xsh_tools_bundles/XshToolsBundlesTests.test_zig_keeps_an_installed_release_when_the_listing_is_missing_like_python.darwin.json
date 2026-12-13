@@ -62,7 +62,7 @@
     {
      "detail": "installed",
      "name": "tool:zig",
-     "state": "applied"
+     "state": "current"
     }
    ],
    "stderr": [

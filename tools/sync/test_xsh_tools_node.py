@@ -288,7 +288,8 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
         new = f".local/share/nodejs/{self.release('new')}"
         installed, current, healed = self.journey([(("nodejs",), 0), (("nodejs",), 0),
                                                    lambda: (self.root / "home/.local/bin/npx").unlink(), (("nodejs",), 0)])
-        self.assertEqual([task["state"] for task in installed["report"] + current["report"] + healed["report"]], ["applied"] * 3)
+        self.assertEqual([task["state"] for task in installed["report"] + current["report"] + healed["report"]],
+                         ["applied", "current", "applied"])
         self.assertEqual(installed["stdout"], [f"↓ Downloading Node.js {self.node_version} ({self.target}) ...",
                                                f"✓ Installed <root>/home/.local/bin/node ({self.node_version}, npm 11.1.0)"])
         self.assertEqual(installed["tree"][new], ("dir", 0o700))

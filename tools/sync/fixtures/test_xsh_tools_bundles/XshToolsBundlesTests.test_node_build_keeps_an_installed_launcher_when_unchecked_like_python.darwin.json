@@ -49,7 +49,7 @@
     {
      "detail": "installed",
      "name": "tool:node-build",
-     "state": "applied"
+     "state": "current"
     }
    ],
    "stderr": [

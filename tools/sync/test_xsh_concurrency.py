@@ -118,7 +118,7 @@ class XshConcurrencyTests(XshRecoveryFixture):
             return "download"
 
         self.serialized(["tools", "fd", "bctl"], ["tools", "git", "fd"], prepare, arm,
-                        ({"tool:fd": "applied", "tool:bctl": "applied"}, {"tool:fd": "applied", "tool:git": "applied"}))
+                        ({"tool:fd": "applied", "tool:bctl": "applied"}, {"tool:fd": "current", "tool:git": "applied"}))
 
     def test_a_killed_links_holder_is_recovered_by_the_waiter(self):
         """The holder dies with its first link journaled but unrecorded; the waiter recovers it."""

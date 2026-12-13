@@ -105,9 +105,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -118,7 +118,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -233,9 +233,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -246,7 +246,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -361,9 +361,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -374,7 +374,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -489,9 +489,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -502,7 +502,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -617,9 +617,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -630,7 +630,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -1666,9 +1666,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -1679,7 +1679,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -1791,9 +1791,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -1804,7 +1804,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -1916,9 +1916,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -1929,7 +1929,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -2041,9 +2041,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -2054,7 +2054,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
@@ -2166,9 +2166,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -2179,7 +2179,7 @@
     {
      "detail": "installed",
      "name": "tool:fx",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },

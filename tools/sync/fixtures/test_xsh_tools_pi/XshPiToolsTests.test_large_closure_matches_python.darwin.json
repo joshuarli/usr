@@ -40,7 +40,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -20488,12 +20488,12 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
     "name": "tool:pi",
-    "state": "applied"
+    "state": "current"
    }
   ],
   "stderr": [],

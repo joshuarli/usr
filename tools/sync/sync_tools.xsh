@@ -71,10 +71,20 @@ proc python_message(tool: Str, failure: Error) -> Str {
   f"{kind}: {failure.message}"
 }
 
+proc footprint(site: sync_locked.Site, tool: Str) -> Result[List[sync_links.Snapshot], Error] {
+  var found: List[sync_links.Snapshot] = []
+  for name in sync_inventory.executables(tool) + [tool] {
+    found = found.push(sync_links.snapshot(fp"{site.dest}/{name}")?)
+    found = found.push(sync_links.snapshot(fp"{site.state}/{name}")?)
+  }
+  Ok(found)
+}
+
 ## Install one tool and merge its claims under the in-process claims lease.
 export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str) -> Result[Unit, Error] {
   site.dest.mkdir(parents: true)?
   site.state.mkdir(parents: true)?
+  let before = footprint(site, tool)?
   let installed = if tool == "usr-hook" {
     sync_usr_hook.install(site, root, ownership, fetch_release)
   } else if tool in sync_bundles.TOOLS {
@@ -98,12 +108,27 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     Ok(found) => found
     Err(failure) => { return Err(ToolsError.Invalid(python_message(tool, failure))) }
   }
-  if effect.changed {
-    let lease = fs.lock(claims_lease(ownership, process.current_pid()?))?
+  let moved = effect.changed or footprint(site, tool)? != before
+  if moved {
+    let lease_path = claims_lease(ownership, process.current_pid()?)
+    let lease = fs.lock(lease_path)?
     defer { fs.unlock(lease)? }
-    sync_ownership.merge(ownership, effect.claims, effect.removed)?
+    if effect.changed { sync_ownership.merge(ownership, effect.claims, effect.removed)? }
+    lease_path.write(lease_path.read_text()? + f"tool:{tool}\n")?
   }
   Ok()
+}
+
+proc changed_tasks(claims: Path) -> Result[Set[Str], Error] {
+  Ok(set.from([line for line in claims.read_text()?.split("\n") if line != ""]))
+}
+
+pure settled(outcome: check_graph.Outcome, changed: Set[Str]) -> check_graph.Outcome {
+  if outcome.state == "applied" and outcome.name.starts_with("tool:") and outcome.name not in changed {
+    check_graph.Outcome(name: outcome.name, state: "current", detail: outcome.detail)
+  } else {
+    outcome
+  }
 }
 
 proc jobs() -> Result[Int, Error] {
@@ -194,7 +219,9 @@ export proc execute(command: Str, arguments: List[Str], writer: Path, ownership:
   return Err(ToolsError.Invalid(f"symlinked claims lease: {claims}")) when claims.is_symlink() ?? false
   claims.write("")?
   defer { claims.remove()? }
-  let outcomes = check_graph.reconcile(graph, tasks, count)?
+  let reconciled = check_graph.reconcile(graph, tasks, count)?
+  let changed = changed_tasks(claims)?
+  let outcomes = [settled(outcome, changed) for outcome in reconciled]
   var finished: Map[check_graph.Outcome] = {}
   for outcome in outcomes {
     finished = finished.set(outcome.name, outcome)

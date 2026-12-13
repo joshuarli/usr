@@ -413,7 +413,9 @@ class XshToolsIntegrationTests(XshToolsFixture):
         state = self.home_tree()
         self.fixture.check((tasks, state))
         self.assertEqual([task["state"] for task in tasks], ["applied"] * 4)
-        self.assertEqual(self.report("xsh", *tools), tasks)
+        repeat = self.report("xsh", *tools)
+        self.assertEqual([task["state"] for task in repeat], ["current"] * 4)
+        self.assertEqual([(task["name"], task["detail"]) for task in repeat], [(task["name"], task["detail"]) for task in tasks])
         self.assertEqual(self.home_tree(), state)
 
     def test_a_killed_run_leaves_no_claims_lease_behind(self):
