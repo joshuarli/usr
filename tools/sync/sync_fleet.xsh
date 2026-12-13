@@ -389,8 +389,15 @@ proc render(command: Str, outcomes: List[Outcome], show_all: Bool) -> Result[Boo
       cell = sync_report.paint(error, "31", color)
     } else if let lines = outcome.sync {
       let tally = sync_report.counts(lines, states)
-      let mark = if sync_healthy(outcome, command) { sync_report.paint("✓", "32", color) } else { sync_report.paint("✗", "31", color) }
-      cell = f"{mark} {sync_report.summary(tally, color)}"
+      let preview = count_of(outcome.repo, "behind") > 0 and field(outcome.repo, "pull", "") != "updated"
+      let mark = if !sync_healthy(outcome, command) {
+        sync_report.paint("✗", "31", color)
+      } else if preview {
+        sync_report.paint("~", "33", color)
+      } else {
+        sync_report.paint("✓", "32", color)
+      }
+      cell = f"{mark} {sync_report.summary(tally, color)}" + (if preview { f" (preview of {revision})" } else { "" })
       let shown = sync_report.rows(lines, show_all, color)
       if shown.len() > 0 { details = details.push(Detail(name: outcome.host.name, shown: shown)) }
     } else {

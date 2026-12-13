@@ -246,7 +246,7 @@ class FleetReportTests(FleetFixture):
         self.assertRegex(out, r"(?m)^  down +- +unreachable$")
         self.assertRegex(out, r"(?m)^  gone +- +no ~/usr +skipped$")
         self.assertRegex(out, r"(?m)^  nojson +abc1234 +up to date +sync plan: sync: no working Python$")
-        self.assertRegex(out, r"(?m)^  busy +abc1234 +2 behind, 1 local change +✓ 1 to apply · 1 signed out · 2 up to date$")
+        self.assertRegex(out, r"(?m)^  busy +abc1234 +2 behind, 1 local change +~ 1 to apply · 1 signed out · 2 up to date \(preview of abc1234\)$")
         self.assertIn("1 conflict", out)
         self.assertIn("\nbusy\n  apply     tool:agent-browser  3 changes\n", out)
         self.assertIn("sync plan: sync: no working Python", out)
@@ -258,6 +258,15 @@ class FleetReportTests(FleetFixture):
         self.assertRegex(out, r"(?m)^  partial +abc1234 +up to date +✓ 2 up to date$")
         self.assertRegex(out, r"(?m)^  weird +- +on None, not main +✓ 2 up to date$")
         self.assertRegex(out, r"(?m)^  ahead +abc1234 +2 unpushed, 3 local changes ")
+
+    def test_a_behind_host_is_a_preview_of_its_old_revision_never_a_green_tick(self):
+        out = self.hosts("plan", status=1).stdout
+        self.assertNotRegex(out, r"(?m)^  busy .*✓")
+        self.assertRegex(out, r"(?m)^  ok +abc1234 +up to date +✓ 2 up to date$")
+        self.assertEqual(sorted(re.findall(r"(?m)^  (\w+) .*preview of abc1234\)$", out)), ["blocked", "busy", "diverged"])
+        applied = self.hosts("apply", status=1).stdout
+        self.assertRegex(applied, r"(?m)^  ok +def5678 +updated abc1234→def5678 +✓ 2 up to date$")
+        self.assertNotRegex(applied, r"(?m)^  \w+ .*(updated .*preview of|✓.*preview of)")
 
     def test_default_command_is_plan_and_show_all_lists_quiet_tasks(self):
         plain = self.hosts(status=1).stdout
@@ -439,7 +448,7 @@ class FleetLocalHostTests(FleetFixture):
 
     def test_local_host_plan_runs_in_the_checkout(self):
         found = self.hosts("plan", prepare=self.reset(), status=0)
-        self.assertRegex(found.stdout, r"(?m)^  work\* +[0-9a-f]{7} +1 behind +✓ 1 to apply · 1 up to date$")
+        self.assertRegex(found.stdout, r"(?m)^  work\* +[0-9a-f]{7} +1 behind +~ 1 to apply · 1 up to date \(preview of [0-9a-f]{7}\)$")
         self.assertIn("\n  * this machine\n", found.stdout)
         _, logs = self.lane("xsh", "hosts", "plan")
         self.assertEqual(logs["local.sync.argv"], "plan\n--json\n")

@@ -15,6 +15,6 @@
     "· work done in Ns"
    ]
   },
-  "stdout": "sync hosts plan\n  host   revision  repo        sync\n  work*  <BASE>   1 behind    ✓ 1 to apply · 1 up to date\n  ok     abc1234   up to date  ✓ 2 up to date\n  * this machine\n\nwork\n  apply     tool:fd  missing fd\n"
+  "stdout": "sync hosts plan\n  host   revision  repo        sync\n  work*  <BASE>   1 behind    ~ 1 to apply · 1 up to date (preview of <BASE>)\n  ok     abc1234   up to date  ✓ 2 up to date\n  * this machine\n\nwork\n  apply     tool:fd  missing fd\n"
  }
 ]

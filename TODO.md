@@ -334,15 +334,6 @@ Next: 191
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-162 · P3 · sync hosts plan previews a behind host's old checkout as up to date
-
-- **Area:** sync
-- **Where:** tools/sync/sync_fleet.xsh (plan and doctor fetch but run sync at the host's current HEAD)
-- **Problem:** On 2026-11-30 `sync hosts plan --all` reported m1-max 19 behind and '✓ 52 up to date' and threadripper 17 behind and '✓ 25 up to date'. The preview ran the old checkout, so it showed none of the pending changes (the darwin docker link, the ctrs install, the agent-mail registration); the following `apply` then applied 41 tasks on m1-max and failed one. A reader sees a green fleet that is not current.
-- **Recommendation:** When a host is behind, mark its sync cell as a preview of the old revision (or preview origin/main in a temporary worktree), and never print ✓ for a behind host.
-- **Fix with:** tools/sync/sync_fleet.xsh and tools/sync/test_xsh_fleet.py
-- **Effort:** S
-
 ### USR-163 · P3 · sync apply reports every tool task as applied even when its installer changed nothing
 
 - **Area:** sync
