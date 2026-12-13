@@ -50,7 +50,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `session-supervisor` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh session-supervisor` |
 | `model-attest` | `sh dotfiles/xsh-test.sh model-attest` |
 | `sweep` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sweep` |
-| `export-cookies` | `sh dotfiles/xsh-test.sh export-cookies` |
+| `export-cookies` | on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh export-cookies` |
 | `pk` process picker | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pk`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
 | `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |

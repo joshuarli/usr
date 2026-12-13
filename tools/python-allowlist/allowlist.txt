@@ -1,6 +1,4 @@
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
-dotfiles/darwin/.local/bin/export-cookies.py
-dotfiles/darwin/.local/bin/test_export_cookies.py
 host/alpine/provision.py
 host/alpine/tests/test_provision.py
 host/alpine/tests/test_tuning.py
