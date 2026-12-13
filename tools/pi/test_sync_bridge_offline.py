@@ -6,6 +6,8 @@ Use a disposable checkout to avoid disturbing an existing developer setup.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -16,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 BRIDGE_LINK = ROOT / "tools/pi-subagent-bridge/node_modules"
@@ -41,6 +44,16 @@ def node_release_matches(version: str) -> bool:
     return version == read_node_pin()
 
 
+def skip_reason(node: str | None, version: str, link: Path) -> str | None:
+    if not node:
+        return "Node.js unavailable"
+    if not node_release_matches(version):
+        return f"Requires Node.js {read_node_pin()}; found {version}"
+    if link.exists() or link.is_symlink():
+        return f"Refusing to change the existing developer bridge installation {link}; run this test in a disposable checkout to exercise the no-npm journey"
+    return None
+
+
 class NodeReleaseSelection(unittest.TestCase):
     def test_rejects_other_node_releases(self) -> None:
         self.assertTrue(node_release_matches(read_node_pin()))
@@ -48,17 +61,33 @@ class NodeReleaseSelection(unittest.TestCase):
         self.assertFalse(node_release_matches("27.0.0"))
 
 
+class SkipReporting(unittest.TestCase):
+    def test_existing_installation_is_named_as_the_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            reason = skip_reason("/bin/node", read_node_pin(), Path(scratch))
+        self.assertIsNotNone(reason)
+        self.assertIn("existing developer bridge installation", str(reason))
+        self.assertIn(scratch, str(reason))
+
+    def test_a_skipped_journey_prints_why_to_stderr(self) -> None:
+        printed = io.StringIO()
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.object(sys.modules[__name__], "BRIDGE_LINK", Path(scratch)), \
+                contextlib.redirect_stderr(printed):
+            result = unittest.TextTestRunner(stream=io.StringIO()).run(
+                unittest.defaultTestLoader.loadTestsFromTestCase(BridgeOfflineEndToEnd))
+        self.assertEqual(1, len(result.skipped))
+        self.assertEqual(f"SKIPPED test_sync_bridge_offline: {result.skipped[0][1]}\n", printed.getvalue())
+
+
 class BridgeOfflineEndToEnd(unittest.TestCase):
     def test_fresh_home_and_second_sync_do_not_invoke_npm(self) -> None:
         node = shutil.which("node")
-        if not node:
-            self.skipTest("Node.js unavailable")
         version = subprocess.run([node, "-p", "process.versions.node"],
-                                 capture_output=True, text=True, check=True).stdout.strip()
-        if not node_release_matches(version):
-            self.skipTest(f"Requires Node.js {read_node_pin()}; found {version}")
-        if BRIDGE_LINK.exists() or BRIDGE_LINK.is_symlink():
-            self.skipTest("Refusing to change an existing developer bridge installation")
+                                 capture_output=True, text=True, check=True).stdout.strip() if node else ""
+        if reason := skip_reason(node, version, BRIDGE_LINK):
+            print(f"SKIPPED test_sync_bridge_offline: {reason}", file=sys.stderr)
+            self.skipTest(reason)
+        assert node
         xsh, buildlib = xsh_prepared.runtime()
         self.assertTrue(xsh, xsh_prepared.unavailable())
         scratch_root = ROOT / ".work/tmp"
