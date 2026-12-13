@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Callable, Iterable, Literal, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import usr_hook_release  # noqa: E402
 import xsh_prepared  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,7 +155,8 @@ GENERATED_POLICY = (*CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/l
                     "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md", "docs/agent-setup.md")
 HARNESS_SWITCHES = ("harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled")
 DEVIN_GUARD = Area("Devin native bridge guard")
-USR_HOOK_RELEASE_INPUTS = tuple("tools/usr-hook/" if path == "tools/usr-hook" else path for path in usr_hook_release.RELEASE_INPUTS)
+USR_HOOK_RELEASE_INPUTS = tuple("tools/usr-hook/" if path == "tools/usr-hook" else path
+                                for path in (ROOT / "tools/sync/usr-hook-release-inputs.txt").read_text().split())
 STANDARDS_INPUTS = ("tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
                     "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")
 BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
@@ -254,7 +254,11 @@ REGISTRY: tuple[Check, ...] = (
           ("sh", "tools/pi-subagent-bridge/experiment/fx/run-xsh.sh", "node-mirror-test.xsh"),
           ("tools/pi-subagent-bridge/experiment/fx/", "tools/sync/sync_node.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"),
           tmpdir=True, xsh=True),
-    Check("usr-hook-release", (INSTALLER,), py("tools/sync/test_usr_hook_release.py"), ("tools/sync/usr_hook_release.py", "tools/sync/test_usr_hook_release.py", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml", ".github/scripts/require-green-ci.mts", *USR_HOOK_RELEASE_INPUTS), tmpdir=True),
+    Check("usr-hook-release", (INSTALLER,), ("sh", "tools/sync/usr-hook-release.sh", "--test"),
+          ("tools/sync/usr-hook-release.sh", "tools/sync/usr_hook_release.xsh", "tools/sync/usr_hook_release_cli.xsh", "tools/sync/test_usr_hook_release.xsh",
+           "tools/sync/usr-hook-release-inputs.txt", "tools/sync/sync_usr_hook.xsh", "tools/sync/usr-hook.pin.json", ".github/workflows/usr-hook-release.yml",
+           ".github/scripts/require-green-ci.mts", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run",
+           *USR_HOOK_RELEASE_INPUTS), tmpdir=True, xsh=True),
     Check("owned-help", (OWNED_HELP,), ("sh", "dotfiles/owned-help-test.sh"), (
         "dotfiles/base/.local/bin/drive-artifacts",
         "dotfiles/base/.local/bin/pk",

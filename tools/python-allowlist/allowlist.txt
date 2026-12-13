@@ -76,7 +76,6 @@ tools/sync/test_integration.py
 tools/sync/test_json_text.py
 tools/sync/test_launcher.py
 tools/sync/test_links.py
-tools/sync/test_usr_hook_release.py
 tools/sync/test_xsh_acquire.py
 tools/sync/test_xsh_auth.py
 tools/sync/test_xsh_bridges.py
@@ -99,7 +98,6 @@ tools/sync/test_xsh_tools_node.py
 tools/sync/test_xsh_tools_pi.py
 tools/sync/test_xsh_tools_release.py
 tools/sync/test_xsh_uninstall.py
-tools/sync/usr_hook_release.py
 tools/sync/xsh_lock.py
 tools/sync/xsh_prepared.py
 tools/usage/tests/test_usage.py
