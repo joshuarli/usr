@@ -1,6 +1,19 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+tuning() {
+	case "$(uname -sm)" in
+		Darwin\ arm64) target=aarch64-apple-darwin ;;
+		Linux\ x86_64) target=x86_64-unknown-linux-musl ;;
+		Linux\ aarch64|Linux\ arm64) target=aarch64-unknown-linux-musl ;;
+		*) printf 'static: no pinned XSH runtime for %s\n' "$(uname -sm)" >&2; return 2 ;;
+	esac
+	sh ../../bootstrap/xsh-run "$target" ../../bootstrap/xsh-runtime.lock tuning-test.xsh "$PWD"
+}
+if [ "${1:-}" = tuning ]; then
+	tuning
+	exit
+fi
 [ -s tools-server.txt ] || { echo 'static: tools-server.txt is missing or empty' >&2; exit 1; }
 scripts='install.sh verify.sh build/dwl.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh config/power-policy.start'
 services=services/home-runtime
@@ -11,7 +24,7 @@ for script in $scripts $services $carried; do
 	! command -v dash >/dev/null || dash -n "$script"
 done
 sh tests/profile-test.sh
-python3 -I tests/test_tuning.py
+tuning
 sh ../../bootstrap/buildlib-run -- -P -s tests/test_provision.py
 if command -v shellcheck >/dev/null; then
 	for script in $scripts; do

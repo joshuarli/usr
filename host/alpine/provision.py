@@ -29,7 +29,6 @@ sys.path.insert(0, str(HERE))
 from buildlib.dag import Graph, Probe, Result, Task  # noqa: E402
 import ctrs_release  # noqa: E402
 import report  # noqa: E402
-import tuning  # noqa: E402
 
 USR_URL = "https://github.com/joshuarli/usr"
 USR_ORIGINS = {USR_URL, USR_URL + ".git", "git@github.com:joshuarli/usr", "git@github.com:joshuarli/usr.git"}
@@ -50,6 +49,32 @@ SECRET_ENV = ("TS_AUTHKEY",)
 
 class Refusal(Exception):
     """A precondition the operator must fix; no change has been made for it."""
+
+
+class UnsafeTuning(ValueError):
+    """Kernel or sysctl configuration that cannot be edited safely."""
+
+
+def tuning_query(operation: str, **request):
+    host = os.uname()
+    if host.sysname == "Darwin" and host.machine == "arm64":
+        target = "aarch64-apple-darwin"
+    elif host.sysname == "Linux" and host.machine in ("aarch64", "arm64", "x86_64"):
+        arch = "aarch64" if host.machine == "arm64" else host.machine
+        target = f"{arch}-unknown-linux-musl"
+    else:
+        raise RuntimeError(f"Alpine tuning requires a pinned XSH runtime for {host.sysname} {host.machine}")
+    bootstrap = USR / "bootstrap"
+    command = ["sh", str(bootstrap / "xsh-run"), target, str(bootstrap / "xsh-runtime.lock"),
+               str(HERE / "tuning-query.xsh"), operation]
+    env = {key: value for key, value in os.environ.items() if key not in SECRET_ENV}
+    result = subprocess.run(command, input=json.dumps(request), encoding="utf-8", env=env,
+                            cwd=HERE, capture_output=True, check=False)
+    if result.returncode == 4:
+        raise UnsafeTuning(result.stderr.strip())
+    if result.returncode != 0:
+        raise RuntimeError(f"Alpine tuning {operation} exited {result.returncode}: {result.stderr.strip()}")
+    return json.loads(result.stdout)
 
 
 def run(args: list[str], *, check: bool = True, env: dict[str, str] | None = None,
@@ -132,11 +157,20 @@ class User:
 
 
 @dataclass(frozen=True)
+class Cpu:
+    arch: str
+    flags: list[str]
+    hypervisor: bool
+    stable_tsc: bool
+    required: list[str]
+
+
+@dataclass(frozen=True)
 class Context:
     mode: str
     user: User
     arch: str
-    cpu: tuning.Cpu
+    cpu: Cpu
     authkey: str
 
 
@@ -642,7 +676,7 @@ def modules_task() -> Task:
     path = Path("/etc/modules")
 
     def probe() -> Probe:
-        missing = tuning.modules_missing(read(path) or "", MODULES)
+        missing = tuning_query("modules", text=read(path) or "", wanted=MODULES)
         if missing:
             return Probe(False, f"{path} lacks " + " ".join(missing))
         inactive = [m for m in MODULES if not module_active(m)]
@@ -651,7 +685,7 @@ def modules_task() -> Task:
         return service_probe("modules", "boot", False)
 
     def apply() -> None:
-        missing = tuning.modules_missing(read(path) or "", MODULES)
+        missing = tuning_query("modules", text=read(path) or "", wanted=MODULES)
         if missing:
             text = read(path) or ""
             with path.open("a") as handle:
@@ -666,12 +700,17 @@ def modules_task() -> Task:
 
 def sysctl_task() -> Task:
     file = Managed(Path("/etc/sysctl.d/90-home.conf"), 0o644, source=HERE / "config/sysctl.conf")
-    wanted = tuning.parse_sysctl(file.content().decode())
+    text = file.content().decode()
+    sources = tuning_query("sysctl-sources", text=text)
 
     def live() -> Probe:
-        values = {key: read(Path(tuning.sysctl_path(key))) for key in wanted}
-        drift = tuning.sysctl_drift(wanted, values)
-        return Probe(not drift, "; ".join(drift) if drift else f"{len(wanted)} values live")
+        values = {}
+        for source in sources:
+            actual = read(Path(source["source"]))
+            if actual is not None:
+                values[source["key"]] = actual
+        drift = tuning_query("sysctl-drift", text=text, live=values)
+        return Probe(not drift, "; ".join(drift) if drift else f"{len(sources)} values live")
 
     def apply() -> None:
         file.apply()
@@ -737,18 +776,22 @@ def microcode_images() -> list[str]:
 def boot_task(ctx: Context) -> Task:
     """Kernel options in the bootloader defaults, then a generated boot menu that carries them and the microcode."""
 
+    def options_update(loader: BootLoader):
+        return tuning_query("boot-options", text=loader.defaults.read_text(), key=loader.key,
+                            arch=ctx.cpu.arch, flags=ctx.cpu.flags)
+
     def options_probe() -> Probe:
-        if not tuning.required_options(ctx.cpu):
+        if not ctx.cpu.required:
             return Probe(True, "no kernel options required")
         loader = bootloader()
         if loader is None:
             return Probe(False, "no /etc/default/grub or /etc/update-extlinux.conf; add "
-                         + " ".join(tuning.required_options(ctx.cpu)) + " to the kernel command line by hand", conflict=True)
+                         + " ".join(ctx.cpu.required) + " to the kernel command line by hand", conflict=True)
         try:
-            options = tuning.parse_options(loader.defaults.read_text(), loader.key, ctx.cpu)
-        except tuning.OptionsError as exc:
+            options = options_update(loader)
+        except UnsafeTuning as exc:
             return Probe(False, f"{loader.defaults}: {exc}; fix {loader.key}, then rerun", conflict=True)
-        missing = options.missing(ctx.cpu)
+        missing = options["missing"]
         return Probe(not missing, f"{loader.key} lacks " + " ".join(missing) if missing else f"{loader.key} keeps TSC")
 
     def menu_probe() -> Probe:
@@ -758,18 +801,18 @@ def boot_task(ctx: Context) -> Task:
         if not loader.generated.is_file():
             return Probe(False, f"{loader.generated} is missing; {loader.defaults} does not configure the installed bootloader",
                          conflict=True)
-        lacking = tuning.boot_config_stale(loader.generated.read_text(), ctx.cpu,
-                                           microcode_images() if loader.microcode else [])
+        lacking = tuning_query("boot-menu", text=loader.generated.read_text(), arch=ctx.cpu.arch, flags=ctx.cpu.flags,
+                               microcode=microcode_images() if loader.microcode else [])
         return Probe(not lacking, f"{loader.generated} lacks " + " ".join(lacking) if lacking else f"{loader.generated} current")
 
     def apply() -> None:
         loader = bootloader()
         assert loader is not None
         if not options_probe().current:
-            options = tuning.parse_options(loader.defaults.read_text(), loader.key, ctx.cpu)
+            options = options_update(loader)
             mode = stat.S_IMODE(loader.defaults.stat().st_mode)
-            write_atomic(loader.defaults, options.with_required(ctx.cpu).encode(), mode)
-            print(f"home: added {' '.join(options.missing(ctx.cpu))} to {loader.key} in {loader.defaults}")
+            write_atomic(loader.defaults, options["content"].encode(), mode)
+            print(f"home: added {' '.join(options['missing'])} to {loader.key} in {loader.defaults}")
         if not menu_probe().current:
             run(list(loader.regenerate))
             print(f"home: regenerated {loader.generated}")
@@ -780,7 +823,7 @@ def boot_task(ctx: Context) -> Task:
 
 def reboot_needed(ctx: Context) -> str:
     """Why the running kernel lacks the boot configuration, or empty when it matches."""
-    missing = tuning.cmdline_missing(read(Path("/proc/cmdline")) or "", ctx.cpu)
+    missing = tuning_query("cmdline", text=read(Path("/proc/cmdline")) or "", arch=ctx.cpu.arch, flags=ctx.cpu.flags)
     if missing:
         return "the running kernel was booted without " + " ".join(missing)
     clock = (read(CLOCKSOURCE) or "").strip()
@@ -1222,7 +1265,7 @@ def preflight(mode: str, user_name: str) -> Context:
             if len(fields) > 2 and fields[0] == "tty0" and fields[2] == "respawn":
                 raise Refusal("a getty on tty0 shares the tty1 console with the desktop login; comment out the tty0 line "
                               "in /etc/inittab and run: kill -HUP 1")
-    cpu = tuning.parse_cpuinfo(arch, read(Path("/proc/cpuinfo")) or "")
+    cpu = Cpu(**tuning_query("cpuinfo", arch=arch, text=read(Path("/proc/cpuinfo")) or ""))
     return Context(mode, user, arch, cpu, os.environ.get("TS_AUTHKEY", ""))
 
 

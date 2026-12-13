@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import provision  # noqa: E402
 import ctrs_release  # noqa: E402
-import tuning  # noqa: E402
 from buildlib.dag import Graph, Probe, Task  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -39,7 +38,8 @@ def scratch() -> Path:
 
 
 def context(mode: str, arch: str = "x86_64") -> provision.Context:
-    cpu = tuning.Cpu(arch, frozenset({"constant_tsc", "nonstop_tsc"}) if arch == "x86_64" else frozenset(), False)
+    facts = "flags: constant_tsc nonstop_tsc\n" if arch == "x86_64" else ""
+    cpu = provision.Cpu(**provision.tuning_query("cpuinfo", arch=arch, text=facts))
     return provision.Context(mode, provision.User("josh", 1000, 1000, Path("/home/josh")), arch, cpu, "")
 
 
