@@ -18,7 +18,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/claude/versions/2.0.0\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -63,7 +63,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/claude/versions/2.0.0\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -113,7 +113,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/claude/versions/2.0.0\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -164,7 +164,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/claude/versions/2.0.0\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -211,7 +211,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/claude": "file 644 text:kept\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/claude/versions/2.0.0\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -257,7 +257,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/claude": "file 644 text:claude-1.0.0\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:F\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/claude\nF\t$ROOT/home/.local/share/claude/versions/2.0.0\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/claude\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/claude/versions/2.0.0\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    "elsewhere": "dir 755",

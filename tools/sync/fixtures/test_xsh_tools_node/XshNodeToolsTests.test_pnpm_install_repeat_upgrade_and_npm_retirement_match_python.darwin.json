@@ -6,6 +6,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/pnpm"
@@ -119,6 +120,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/pnpm"
@@ -233,6 +235,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/pnpm"
@@ -362,6 +365,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/pnpm"
@@ -478,6 +482,7 @@
   "ownership": [
    [
     "D\t<root>/home/.local/share/pnpm-native",
+    "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pnpm",
     "F\t<root>/home/.local/share/pnpm-native/bin/pnpm",
     "F\t<root>/home/.local/state/dl/pnpm"

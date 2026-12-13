@@ -360,7 +360,7 @@ proc bundle(site: sync_locked.Site, spec: Spec) -> Result[sync_locked.Effect, Er
     let release = spec.release
     sync_release.check_release_manifest(site, spec.tool, release.base, release.tag, spec.product, spec.triple, release.version, spec.asset, release.sums)?
   }
-  claims = claims + sync_locked.missing_dirs(releases)
+  claims = claims + sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   sync_locked.fetching(site, f"Downloading {spec.asset} ...")
   let scratch = fs.tempdir()?
@@ -881,7 +881,7 @@ proc install_ctrs(site: sync_locked.Site, root: Path) -> Result[sync_locked.Effe
   var guest_home = p"/"
   if site.platform == "darwin" {
     guest_home = guest_directory(site)?
-    claims = claims + sync_locked.missing_dirs(guest_home)
+    claims = claims + sync_locked.claim_dirs(site, guest_home)?
     guest_home.mkdir(parents: true)?
     let stage = fs.tempdir_in(guest_home.parent())?
     defer { let _ = stage.close() }
@@ -1544,7 +1544,7 @@ proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: 
     return Err(sync_locked.skip(site, tool, f"{release_dir} is not a release directory"))
   }
   let resolved = runtime_asset(site, tool, tag, triple, upstream)?
-  let claims = sync_locked.missing_dirs(releases)
+  let claims = sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   sync_locked.fetching(site, f"Downloading {resolved.asset} ...")
   let staged = fs.temp_sibling(fp"{releases}/ffmpeg")?
@@ -1718,7 +1718,7 @@ proc write_ffmpeg_pin(site: sync_locked.Site, home: Path, tool: Str, tags: List[
   var claims: List[sync_ownership.Owned] = []
   var changed = false
   if ffmpeg_pinned_tags(site, pin)? != tags {
-    claims = sync_locked.missing_dirs(pins)
+    claims = sync_locked.claim_dirs(site, pins)?
     pins.mkdir(parents: true)?
     var text = ""
     for tag in tags { text += tag + "\n" }
@@ -1921,7 +1921,7 @@ proc install_player_app(site: sync_locked.Site, archive_path: Path, tag: Str, re
   let launcher = fp"{site.dest}/player"
   let executable_path = fp"{app_path}/Contents/MacOS/player"
   let launcher_target = sync_locked.link_text(launcher)
-  var claims = sync_locked.missing_dirs(apps)
+  var claims = sync_locked.claim_dirs(site, apps)?
   apps.mkdir(parents: true)?
   let stage = fs.tempdir_in(apps)?
   defer { let _ = stage.close() }
@@ -2022,7 +2022,7 @@ proc install_player_tarball(site: sync_locked.Site, archive_path: Path, asset: S
   if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !(releases.is_dir() ?? false)) {
     return Err(sync_locked.skip(site, "player", f"{releases} is not a directory"))
   }
-  var claims = sync_locked.missing_dirs(releases)
+  var claims = sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   let release_dir = fp"{releases}/{tag}-{digest[0..12]}"
   let stage = fs.tempdir_in(releases)?

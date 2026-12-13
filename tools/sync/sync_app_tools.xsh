@@ -464,7 +464,7 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   }
   let expected = sync_release.sums_for(sums.utf8() ?? "", GHOSTTY_ASSET)
   if expected.count_chars() != 64 or hash.sha256(image)?.hex() != expected { return Err(sync_locked.skip(site, tool, "checksum mismatch")) }
-  var claims = sync_locked.missing_dirs(apps)
+  var claims = sync_locked.claim_dirs(site, apps)?
   apps.mkdir(parents: true)?
   let holder = fs.tempdir_in(apps)?
   let staged = holder.host_path()?
@@ -674,7 +674,7 @@ proc desktop_release(arch: Str) -> Result[Release?, Error] {
 
 proc prepare_directory(site: sync_locked.Site, directory: Path) -> Result[Unit, Error] {
   var missing: List[Path] = []
-  for claim in sync_locked.missing_dirs(directory) {
+  for claim in sync_locked.claim_dirs(site, directory)? {
     missing = missing.push(claim.path)
   }
   var position = missing.len()
@@ -910,9 +910,9 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   if sync_locked.lexists(release_dir) {
     return Err(sync_locked.skip(site, tool, f"{release_dir} already exists but is not a complete current install; move it aside and rerun 'sh sync tools agent-desktop'"))
   }
-  let data_claims = sync_locked.missing_dirs(site.data)
+  let data_claims = sync_locked.claim_dirs(site, site.data)?
   prepare_directory(site, site.data)?
-  let tree_claims = sync_locked.missing_dirs(releases)
+  let tree_claims = sync_locked.claim_dirs(site, releases)?
   var created: List[Path] = []
   for claim in tree_claims {
     if claim.path == releases or claim.path == root { created = created.push(claim.path) }

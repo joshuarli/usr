@@ -689,7 +689,7 @@ proc reconcile_pin(site: sync_locked.Site, root: Path, pi_root: Path, cache: Pat
   var claims: List[sync_ownership.Owned] = []
   var discarded: List[Path] = []
   if !unchanged {
-    claims = sync_locked.missing_dirs(pi_root.parent()) + sync_locked.missing_dirs(cache.parent())
+    claims = sync_locked.claim_dirs(site, pi_root.parent())? + sync_locked.claim_dirs(site, cache.parent())?
     sync_locked.fetching(site, f"Installing Pi runtime {entry.archive} from {pin.release_url} ...")
     match install_release(pi_root, pin, key, cache) {
       Ok(_) => {}

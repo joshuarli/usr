@@ -6,7 +6,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -144,7 +148,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -282,7 +290,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -420,7 +432,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -558,7 +574,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -696,7 +716,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -834,7 +858,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -972,7 +1000,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1110,7 +1142,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1248,7 +1284,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1386,7 +1426,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1524,7 +1568,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1662,7 +1710,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1800,7 +1852,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -1938,7 +1994,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2076,7 +2136,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2214,7 +2278,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2352,7 +2420,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2490,7 +2562,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2628,7 +2704,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2766,7 +2846,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -2904,7 +2988,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -3042,7 +3130,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -3180,7 +3272,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [
@@ -3318,7 +3414,11 @@
    "node -p process.versions.node | <root>/home/.local/share/nodejs/current/bin"
   ],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.cache",
+    "E\t<root>/home/.cache/usr",
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [

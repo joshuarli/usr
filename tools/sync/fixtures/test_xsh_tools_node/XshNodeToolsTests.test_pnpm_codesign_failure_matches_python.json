@@ -2,7 +2,9 @@
  {
   "log": [],
   "ownership": [
-   null,
+   [
+    "E\t<root>/home/.local/state/dl"
+   ],
    null
   ],
   "report": [

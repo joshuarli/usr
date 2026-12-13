@@ -3,6 +3,8 @@
   {
    "owned": [
     [
+     "E\t$ROOT/home/.local/bin",
+     "E\t$ROOT/home/.local/state/dl",
      "F\t$ROOT/home/.local/bin/uv",
      "F\t$ROOT/home/.local/bin/uvx",
      "F\t$ROOT/home/.local/state/dl/uv",
@@ -35,6 +37,8 @@
   {
    "owned": [
     [
+     "E\t$ROOT/home/.local/bin",
+     "E\t$ROOT/home/.local/state/dl",
      "F\t$ROOT/home/.local/bin/uv",
      "F\t$ROOT/home/.local/bin/uvx",
      "F\t$ROOT/home/.local/state/dl/uv",

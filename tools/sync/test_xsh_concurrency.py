@@ -85,11 +85,14 @@ class XshConcurrencyTests(XshRecoveryFixture):
                     self.reset_home()
                     prepare()
                     self.relay([(pair[0], functools.partial(self.interrupt, pair[0], command, arm)),
-                                (pair[1], functools.partial(self.take_over, pair[1], command, task, reference))])
+                                (pair[1], functools.partial(self.take_over, pair[1], pair[0], command, task, reference))])
 
-    def take_over(self, executor: str, command: list[str], task: str, reference: dict[str, tuple[object, ...]]):
+    def take_over(self, executor: str, killed: str, command: list[str], task: str, reference: dict[str, tuple[object, ...]]):
+        lost = self.unrecorded(self.snapshot(), reference, ("E",))
+        if killed == "xsh":
+            self.assertEqual(lost, ())
         self.assertEqual(self.tasks(executor, *command)[task]["state"], "applied")
-        self.took_over(executor, task, reference)
+        self.took_over(executor, task, self.without_claims(reference, lost))
 
     def took_over(self, executor: str, task: str, reference: dict[str, tuple[object, ...]]):
         self.assertEqual(self.snapshot(), reference)

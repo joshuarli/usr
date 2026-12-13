@@ -1,15 +1,6 @@
 Prefix: USR
 Next: 197
 
-### USR-100 · P2 · sync uninstall refuses to remove anything once managed trees have been used
-
-- **Area:** Sync · ownership and uninstall
-- **Where:** tools/sync/sync_uninstall.xsh; tools/sync/sync_ownership.xsh; tools/sync/test_xsh_uninstall.py
-- **Problem:** Uninstall verifies every recorded path before removing any and aborts on one unverified or changed proof. Whole-directory (D) proofs hash entire trees that normal use rewrites: the managed Python writes __pycache__ into its release tree, companions-mcp writes archives and SHA256SUMS into the shared Pi cache without re-recording its proof, and records older than the proof file never get one. A read-only replay of uninstall's check on this Mac's live dl-owned reported 9 drifted and 106 unverified paths (Pi cache, Node.js and pnpm-npm roots, two python-build releases, ish, srv, stuff, opencode); a unit reproduction with merge_claims, capture_new and _uninstall_locked raised unverified or modified managed path for the Pi cache. sync doctor reports none of it.
-- **Recommendation:** Stop proving runtime-mutated trees by whole-tree hash: verify each release payload against its own manifest, or record caches as disposable. Give companions their own cache or re-record its proof. Add a doctor row counting paths uninstall would refuse, and a supported way to record proofs for existing records. Acceptance: an integration case that installs python3, runs it once, installs pi and companions, then uninstalls removes every managed path, and doctor reports drifted and unverified counts beforehand.
-- **Fix with:** durable-state
-- **Effort:** M
-
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
 - **Area:** pi-subagent-bridge · test isolation
@@ -45,15 +36,6 @@ Next: 197
 - **Recommendation:** Reclaim stale staging under the writer lease at the start of the next XSH run: buildlib's cache staging (BLIB-13) and sync's installer staging. The next install already removes stale stages for a launcher, current link or single-binary release tool, and ffmpeg prunes its .ffmpeg.* stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
 - **Fix with:** durable-state
 - **Effort:** M
-
-### USR-177 · P2 · `sync tools` does not claim the parent directories it creates
-
-- **Area:** Sync · ownership
-- **Where:** tools/sync/installer.py and tools/sync/sync_tools.xsh claims; tools/sync/ownership.py merge_claims; tools/sync/sync_ownership.xsh merge
-- **Problem:** When `tools` creates a missing parent such as `~/.local/share` or `~/.local/bin`, neither executor records it in the ownership record. The record after a fresh home therefore depends on which command takes the writer lease first: `tools` then `links` records different directory entries from `links` then `tools`. The XS-5 journey's phase 7 accepts either serial order for this reason.
-- **Recommendation:** Claim the directories XSH sync tools creates. Acceptance: qualification phase 7 compares every concurrent home with one serial reference.
-- **Fix with:** durable-state
-- **Effort:** S
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -189,15 +171,6 @@ Next: 197
 - **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give both executors the same small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch, with the same message; test it with a loopback fixture that fails the first attempt.
 - **Fix with:** none
 - **Effort:** S
-
-### USR-178 · P3 · What a killed or failed tool install created stays unrecorded
-
-- **Area:** Sync · ownership records
-- **Where:** tools/sync/sync_locked.xsh (missing_dirs); tools/sync/sync_tools.xsh (claim merge when effect.changed)
-- **Problem:** An install records what it created only through the claims merged after it succeeds. A run killed or failed after creating `~/.local/share/<tool>` or its `releases` directory never records those `E` claims, and the next run finds the directories existing and does not claim them. A run killed after a finished activation but before its claims were published (the record write) leaves the tool current, so the next run reports no change and records nothing. Either way uninstall leaves what sync created. Recording the claims of any current, unrecorded install is not a fix: it adopts installs sync never performed, such as an existing devin or opencode, which the harness differentials in test_xsh_tools_harness_a.py reject. test_xsh_recovery.py proves the gap for bctl, ffmpeg and git (directories) and fd (the record write) under SIGKILL with either executor recovering; its `unclaimed` arguments list the claims.
-- **Recommendation:** Record each claim as an intent before creating or activating the path, under the writer lease the run already holds, and prove it after activation. A later run then proves only intents sync recorded, and an E intent for an absent directory is harmless to uninstall. Acceptance: drop the unclaimed arguments from test_xsh_recovery.py and keep the recovery and harness replays passing. USR-177 covers the parents a successful run creates.
-- **Fix with:** durable-state
-- **Effort:** M
 
 ### USR-185 · P3 · Move repeated skill shell procedures into owned XSH commands
 

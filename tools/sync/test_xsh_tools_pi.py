@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 import unittest
@@ -283,6 +284,34 @@ class XshPiToolsTests(node_tests.XshNodeToolsTests):
         self.assertTrue(text.startswith("#!/bin/sh\n# Bundled in usr;"))
         self.assertIn("export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1\n", text)
         self.assertIn(' "$@"\nfi\nexec node ', text)
+
+    def test_uninstall_removes_every_managed_path_after_python_runs_and_companions_write_the_cache(self):
+        for relative in ("host/alpine/tools-server.txt", "host/macos/Brewfile"):
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(Path(__file__).resolve().parents[2] / relative, self.root / relative)
+        self._script("bin/brew", "#!/bin/sh\nexit 1\n")
+        self.pin_release()
+        self.reset_home()
+        (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+        self.ready()
+        self.sync_with("xsh", "tools", "python3")
+        self.sync_with("xsh", "tools", "pi")
+        home = self.root / "home"
+        payload = (home / ".local/bin/python3.15").resolve().parent.parent
+        (payload / "bin/__pycache__").mkdir()
+        (payload / "bin/__pycache__/site.cpython-315.pyc").write_bytes(b"written by running python3")
+        cache = home / ".cache/usr/pi-releases"
+        (cache / "companions-mcp.tar.xz").write_bytes(b"archive another tool cached")
+        (cache / "SHA256SUMS").write_text("sums another tool wrote\n")
+        recorded = [line.split("\t", 1) for line in (home / ".local/state/sync/dl-owned").read_text().splitlines()]
+        self.assertIn(["D", str(cache)], recorded)
+        self.assertIn(["D", str(payload)], recorded)
+        xsh_prepared.verify(self.xsh_env, self.root)
+        doctor = subprocess.run(["sh", str(self.root / "sync"), "doctor"], env=self.xsh_env, cwd=self.root, text=True, capture_output=True, timeout=300)
+        self.assertIn("ok: uninstall would remove every recorded path (0 drifted, 0 unverified)", doctor.stdout)
+        self.sync_with("xsh", "uninstall")
+        self.assertEqual([path for kind, path in recorded if kind != "E" and (Path(path).is_symlink() or Path(path).exists())], [])
+        self.assertFalse((home / ".local/state/sync/dl-owned").exists())
 
     @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):

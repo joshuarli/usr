@@ -10,6 +10,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -236,6 +237,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".opencode": "dir 755",
    ".opencode/bin": "dir 755",
@@ -278,6 +280,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    "elsewhere": "dir 755",
    "elsewhere/opencode": "file 755 text:#!/bin/sh\necho harness\n"
@@ -319,6 +322,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".opencode": "dir 755",
    ".opencode/bin": "dir 755",
@@ -403,6 +407,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".opencode": "dir 755",
    ".opencode/bin": "dir 755",
@@ -449,6 +454,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.opencode\nE\t$ROOT/home/.opencode/bin\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".opencode": "dir 755",
    ".opencode/bin": "dir 755",

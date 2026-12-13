@@ -426,7 +426,8 @@ class XshHarnessATests(test_integration.XshHomeFixture):
         self.assertEqual(steps[4]["stdout"], ["· claude is installed"])
         self.assertTrue(steps[4]["home"][".local/state/dl/claude"].startswith("file "))
         owned = self.owned(steps[0]["home"])
-        self.assertEqual(owned, [f"F\t{launcher}", f"F\t{self.root}/home/{versions}/2.0.0"])
+        self.assertEqual(owned, [f"E\t{self.root}/home/.local/bin", f"E\t{self.root}/home/.local/state/dl", f"F\t{launcher}",
+                                 f"F\t{self.root}/home/{versions}/2.0.0"])
 
     def test_claude_ownership_of_a_link_target_matches_python(self):
         self.use("linux")
@@ -448,7 +449,7 @@ class XshHarnessATests(test_integration.XshHomeFixture):
             self.assertEqual(self.states(steps[0]), ["applied"], name)
             owned = self.owned(steps[0]["home"])
             expected = {"versions": 2, "claude home": 2}.get(name, 1)
-            self.assertEqual(len(owned), expected, (name, owned))
+            self.assertEqual(len([line for line in owned if not line.startswith("E\t")]), expected, (name, owned))
 
     def test_claude_installer_failures_match_python(self):
         launcher = f"{self.root}/home/.local/bin/claude"

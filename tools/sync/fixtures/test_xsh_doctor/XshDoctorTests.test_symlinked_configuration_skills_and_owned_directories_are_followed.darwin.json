@@ -21,6 +21,7 @@
    "  ✗ 1 conflict · 7 to apply · 15 up to date",
    "owned paths:",
    "ok: recorded files and installations exist",
+   "ok: uninstall would remove every recorded path (0 drifted, 0 unverified)",
    "default tools:",
    "ok: default tool launchers exist",
    "agent configuration:",

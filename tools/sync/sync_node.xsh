@@ -339,7 +339,7 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
       return Ok(sync_locked.Effect(claims: claims, removed: swept, changed: relinked or swept.len() > 0))
     }
   }
-  claims = claims + sync_locked.missing_dirs(root)
+  claims = claims + sync_locked.claim_dirs(site, root)?
   root.mkdir(parents: true)?
   let staged = make_stage(root, ".nodejs.")?
   defer { discard(staged) }
@@ -446,7 +446,7 @@ proc npm_tool(site: sync_locked.Site, tool: Str, root: Path, package: Str, bin_n
     return Ok(sync_locked.Effect(claims: [sync_locked.owned("D", root), sync_locked.owned("F", launcher), sync_locked.owned("F", state)],
                                  removed: [], changed: false))
   }
-  var claims = sync_locked.missing_dirs(root.parent())
+  var claims = sync_locked.claim_dirs(site, root.parent())?
   root.parent().mkdir(parents: true)?
   var prefix = root
   var staged: Path? = null
@@ -678,7 +678,7 @@ proc install_pnpm(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   if sync_locked.lexists(release_dir) {
     return Err(sync_locked.skip(site, "pnpm", f"{release_dir} already exists; refusing to overwrite it"))
   }
-  var claims = sync_locked.missing_dirs(site.data)
+  var claims = sync_locked.claim_dirs(site, site.data)?
   site.data.mkdir(parents: true)?
   let staged = make_stage(site.data, ".pnpm.")?
   defer { discard(staged) }
@@ -903,7 +903,7 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
   if sync_locked.lexists(release_dir) {
     return Err(sync_locked.skip(site, "agent-browser", f"{release_dir} already exists; refusing to overwrite it"))
   }
-  var claims = sync_locked.missing_dirs(releases)
+  var claims = sync_locked.claim_dirs(site, releases)?
   releases.mkdir(parents: true)?
   let staged = make_stage(releases, ".agent-browser.")?
   defer { discard(staged) }
@@ -1040,7 +1040,7 @@ proc install_dsh(site: sync_locked.Site, root: Path) -> Result[sync_locked.Effec
       return Err(sync_locked.skip(site, "dsh", f"{dsh_root} already exists without dl install records"))
     }
   } else {
-    claims = sync_locked.missing_dirs(dsh_root.parent())
+    claims = sync_locked.claim_dirs(site, dsh_root.parent())?
     claims = claims.push(sync_locked.owned("D", dsh_root))
   }
   sync_locked.fetching(site, f"Installing dsh ({version}) and dsh-tui ({tui_version}) ...")

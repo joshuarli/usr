@@ -702,7 +702,7 @@ fi
         self.fixture.check({"stdout": stdout, "stderr": [self.normalize(line) for line in result.stderr.splitlines() if not line.startswith(("sh: ", "bash: "))]})
         self.assertIn("Skipping ghostty-custom: no prerelease found", result.stderr)
         self.assertNotIn("does not support", result.stderr)
-        self.assertFalse((self.root / "home/.local/state/sync/dl-owned").exists())
+        self.assertEqual(self.claimed_files(), [])
         self.assertFalse(apps.exists() and any(apps.iterdir()))
 
     def desktop_payload(self, version: str = "1.3.1", *, bad_skill: bool = False, target: str = "aarch64", system: str = "macos", skill: str = "",

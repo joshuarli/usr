@@ -4,6 +4,8 @@ use sync_bridges
 use sync_capabilities
 use sync_host
 use sync_inventory
+use sync_ownership
+use sync_uninstall
 
 const BRIDGE = "pi-subagent-bridge"
 const BRIDGE_TABLE = "^\\[mcp_servers.pi-subagent-bridge\\]"
@@ -178,7 +180,46 @@ proc owned_section(ctx: Context, log: Log) -> Result[Log, Error] {
     next = say(next, f"missing: {recorded}")
     missing += 1
   }
-  Ok(if missing == 0 { ok(next, "recorded files and installations exist") } else { problem(next, f"{missing} recorded paths are missing or broken") })
+  next = if missing == 0 { ok(next, "recorded files and installations exist") } else { problem(next, f"{missing} recorded paths are missing or broken") }
+  proofs_row(ctx, next)
+}
+
+proc proofs_row(ctx: Context, log: Log) -> Result[Log, Error] {
+  let inventory = sync_uninstall.records(ctx.owned)?
+  let manifest = match sync_ownership.load(ctx.owned) {
+    Ok(found) => found
+    Err(failure) => { return Ok(warn(log, f"uninstall cannot read the ownership proofs: {failure.message}")) }
+  }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let findings = match sync_uninstall.audit(inventory, manifest, sync_uninstall.releases_cache(env.path("HOME")?)?, scratch.host_path()?) {
+    Ok(found) => found
+    Err(failure) => { return Ok(warn(log, f"uninstall cannot check the ownership proofs: {failure.message}")) }
+  }
+  let drifted = [found for found in findings if found.state == "drifted"]
+  let unverified = [found for found in findings if found.state == "unverified"]
+  let intents = [found for found in findings if found.state == "intent"]
+  let counts = f"{drifted.len()} drifted, {unverified.len()} unverified"
+  return Ok(ok(log, f"uninstall would remove every recorded path ({counts})")) when findings.len() == 0
+  let refused = drifted.len() + unverified.len()
+  var next = if refused > 0 {
+    warn(log, f"uninstall would refuse {refused} recorded paths ({counts})")
+  } else {
+    warn(log, f"uninstall would leave {intents.len()} unproven install intents in place ({counts})")
+  }
+  for found in findings {
+    next = say(next, f"{found.state}: {found.item.path.display()}")
+  }
+  if unverified.len() > 0 {
+    next = say(next, f"sh sync prove records the missing proofs for the {unverified.len()} unverified paths")
+  }
+  if drifted.len() > 0 {
+    next = say(next, f"sh sync prove --drifted would also accept the {drifted.len()} drifted paths listed above as sync's own whatever changed in them, and uninstall would then delete them; use it only for paths you know sync installed")
+  }
+  if intents.len() > 0 {
+    next = say(next, "run sh sync tools to finish the interrupted install; until then uninstall leaves the intent in place")
+  }
+  Ok(next)
 }
 
 proc tools_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] {

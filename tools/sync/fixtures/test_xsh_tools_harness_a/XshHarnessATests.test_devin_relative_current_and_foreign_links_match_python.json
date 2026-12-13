@@ -71,7 +71,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/devin": "file 644 text:devin-1.2.3-aarch64-apple-darwin\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3\nF\t$ROOT/home/.local/bin/devin\nF\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\nF\t$ROOT/home/.local/state/dl/devin\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nD\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3\nF\t$ROOT/home/.local/bin/devin\nF\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\nF\t$ROOT/home/.local/state/dl/devin\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/devin\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/devin/cli/_versions/1.2.3\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/devin\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -159,6 +159,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    "elsewhere": "dir 755",
    "elsewhere/devin": "file 755 text:#!/bin/sh\necho harness\n"
@@ -211,7 +212,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/devin": "file 644 text:devin-1.2.3-aarch64-apple-darwin\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3\nE\t$ROOT/home/.local/share/devin\nE\t$ROOT/home/.local/share/devin/cli\nE\t$ROOT/home/.local/share/devin/cli/_versions\nF\t$ROOT/home/.local/bin/devin\nF\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\nF\t$ROOT/home/.local/state/dl/devin\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/devin\nE\t$ROOT/home/.local/share/devin/cli\nE\t$ROOT/home/.local/share/devin/cli/_versions\nD\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3\nF\t$ROOT/home/.local/bin/devin\nF\t$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\nF\t$ROOT/home/.local/state/dl/devin\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/devin\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/devin/cli/_versions/1.2.3\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/devin/cli/_versions/1.2.3/distribution\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/devin\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -253,6 +254,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -296,6 +298,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -339,6 +342,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -380,6 +384,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -421,6 +426,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -463,6 +469,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {
@@ -505,6 +512,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": {

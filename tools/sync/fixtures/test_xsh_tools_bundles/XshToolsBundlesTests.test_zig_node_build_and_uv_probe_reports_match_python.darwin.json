@@ -5,8 +5,10 @@
     "owned": [
      [
       "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+      "E\t$ROOT/home/.local/bin",
       "E\t$ROOT/home/.local/share/zig",
       "E\t$ROOT/home/.local/share/zig/releases",
+      "E\t$ROOT/home/.local/state/dl",
       "F\t$ROOT/home/.local/bin/zig",
       "F\t$ROOT/home/.local/share/zig/current",
       "F\t$ROOT/home/.local/share/zig/releases/.release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin.json",
@@ -51,9 +53,11 @@
      [
       "D\t$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc",
       "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+      "E\t$ROOT/home/.local/bin",
       "E\t$ROOT/home/.local/share/node-build",
       "E\t$ROOT/home/.local/share/zig",
       "E\t$ROOT/home/.local/share/zig/releases",
+      "E\t$ROOT/home/.local/state/dl",
       "F\t$ROOT/home/.local/bin/node-build",
       "F\t$ROOT/home/.local/bin/zig",
       "F\t$ROOT/home/.local/share/zig/current",
@@ -108,9 +112,11 @@
      [
       "D\t$ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc",
       "D\t$ROOT/home/.local/share/zig/releases/release-cccccccccccccccccccccccccccccccccccccccc-aarch64-apple-darwin",
+      "E\t$ROOT/home/.local/bin",
       "E\t$ROOT/home/.local/share/node-build",
       "E\t$ROOT/home/.local/share/zig",
       "E\t$ROOT/home/.local/share/zig/releases",
+      "E\t$ROOT/home/.local/state/dl",
       "F\t$ROOT/home/.local/bin/node-build",
       "F\t$ROOT/home/.local/bin/uv",
       "F\t$ROOT/home/.local/bin/uvx",

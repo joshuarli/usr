@@ -221,6 +221,56 @@ class XshDoctorTests(XshHomeFixture):
         self.environment(DL_OWNED_FILE=str(self.write("custom-owned", f"F\t{self.root}/home/custom-absent\n")))
         self.assertIn("custom-absent", self.compare().stdout)
 
+    def test_uninstall_blockers_are_counted_and_listed(self):
+        self.healthy()
+        home = self.root / "home"
+        steady, changed, bare = (self.write(f"home/{name}", "x") for name in ("steady", "changed", "bare"))
+        tree = home / "tree"
+        tree.mkdir()
+        (tree / "member").write_text("x")
+        records = [("F", steady), ("F", changed), ("F", bare), ("D", tree)]
+        self.write("home/.local/state/sync/dl-owned", "".join(f"{kind}\t{path}\n" for kind, path in records))
+        proofs = {str(path): {"kind": kind, "fingerprint": xsh_prepared.fingerprint(path, kind)} for kind, path in records[:2]}
+        self.write("home/.local/state/sync/dl-owned.verified.json", json.dumps({"schema": 1, "entries": proofs}))
+        changed.write_text("modified after its proof")
+        stdout = self.xsh_doctor().stdout
+        self.assertIn("warn: uninstall would refuse 3 recorded paths (1 drifted, 2 unverified)", stdout)
+        self.assertIn(f"drifted: {changed}", stdout)
+        self.assertIn(f"unverified: {bare}", stdout)
+        self.assertIn(f"unverified: {tree}", stdout)
+        self.assertNotIn(f"drifted: {steady}", stdout)
+        self.assertNotIn(f"unverified: {steady}", stdout)
+        self.assertIn("sh sync prove records the missing proofs for the 2 unverified paths", stdout)
+        self.assertIn("sh sync prove --drifted would also accept the 1 drifted paths listed above as sync's own whatever changed in them, "
+                      "and uninstall would then delete them", stdout)
+        self.sync_with("xsh", "prove", "--drifted")
+        self.assertIn("ok: uninstall would remove every recorded path (0 drifted, 0 unverified)", self.xsh_doctor().stdout)
+
+    def test_a_drifted_path_alone_does_not_offer_the_plain_prove(self):
+        self.healthy()
+        changed = self.write("home/changed", "x")
+        self.write("home/.local/state/sync/dl-owned", f"F\t{changed}\n")
+        proof = {str(changed): {"kind": "F", "fingerprint": xsh_prepared.fingerprint(changed, "F")}}
+        self.write("home/.local/state/sync/dl-owned.verified.json", json.dumps({"schema": 1, "entries": proof}))
+        changed.write_text("modified after its proof")
+        stdout = self.xsh_doctor().stdout
+        self.assertIn(f"drifted: {changed}", stdout)
+        self.assertNotIn("sh sync prove records the missing proofs", stdout)
+        self.assertIn("sh sync prove --drifted would also accept the 1 drifted paths", stdout)
+
+    def test_unproven_install_intents_are_listed_apart_and_never_offered_to_prove(self):
+        self.healthy()
+        launched = self.write("home/launched", "x")
+        self.write("home/.local/state/sync/dl-owned", f"F\t{launched}\n")
+        self.write("home/.local/state/sync/dl-owned.verified.json",
+                   json.dumps({"schema": 1, "entries": {str(launched): {"kind": "F", "fingerprint": ""}}}))
+        stdout = self.xsh_doctor().stdout
+        self.assertIn("warn: uninstall would leave 1 unproven install intents in place (0 drifted, 0 unverified)", stdout)
+        self.assertIn(f"intent: {launched}", stdout)
+        self.assertIn("run sh sync tools to finish the interrupted install", stdout)
+        self.assertNotIn("sh sync prove", stdout)
+        self.assertNotIn("uninstall would refuse", stdout)
+
     def test_doctor_reports_recorded_harness_versions_without_a_release_lookup(self):
         self.environment(DL_PROFILE="desktop")
         self.stub("codex", "opencode")
