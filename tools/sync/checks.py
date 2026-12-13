@@ -296,7 +296,7 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.local/bin/session-supervisor", "dotfiles/session-supervisor-test.xsh", *XSH_TEST), tmpdir=True),
     Check("model-attest", (MODEL_ATTEST,), xt("model-attest"),
           ("dotfiles/base/.local/bin/model-attest", "dotfiles/model-attest-test.xsh", *XSH_TEST)),
-    Check("sweep", (SWEEP,), py("dotfiles/sweep-test.py"), ("dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.py"), tmpdir=True),
+    Check("sweep", (SWEEP,), xt("sweep"), ("dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.xsh", *XSH_TEST), tmpdir=True),
     Check("export-cookies", (EXPORT_COOKIES,), xt("export-cookies"),
           ("dotfiles/darwin/.local/bin/export-cookies.py", "dotfiles/export-cookies-test.xsh", *XSH_TEST)),
     Check("pk", (PK,), xt("pk"), ("dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", *XSH_TEST), tmpdir=True),

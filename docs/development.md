@@ -49,7 +49,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cleanup-sessions` |
 | `session-supervisor` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh session-supervisor` |
 | `model-attest` | `sh dotfiles/xsh-test.sh model-attest` |
-| `sweep` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sweep-test.py` |
+| `sweep` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sweep` |
 | `export-cookies` | `sh dotfiles/xsh-test.sh export-cookies` |
 | `pk` process picker | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pk`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
 | `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
