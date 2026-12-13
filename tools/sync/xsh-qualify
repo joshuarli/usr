@@ -25,6 +25,7 @@
 ##   XSH_QUALIFY_XSH_REVISION 40-hex source revision of the runtime, reported as declared
 ##   XSH_QUALIFY_PATH         PATH for sync runs (default: the system directories)
 ##   DL_PROFILE               host profile for sync runs (default: server)
+##   GITHUB_TOKEN             passed to sync runs, which send it only to api.github.com
 ##
 ## Linux needs strace and `unshare --map-current-user --net`; macOS uses
 ## sandbox-exec. Phases that lack their isolation tool fail rather than skip.
@@ -152,7 +153,8 @@ invoke() {
   else
     set -- BUILDLIB_CACHE="$S/py-bootstrap" "$@"
   fi
-  set -- env -i HOME="$inv_home" TMPDIR="$S/tmp" LANG=C.UTF-8 DL_PROFILE="$profile" XSH_PREPARED_CACHE="$S/xsh-prepared" "$@"
+  set -- env -i HOME="$inv_home" TMPDIR="$S/tmp" LANG=C.UTF-8 DL_PROFILE="$profile" XSH_PREPARED_CACHE="$S/xsh-prepared" \
+    ${GITHUB_TOKEN:+GITHUB_TOKEN="$GITHUB_TOKEN"} "$@"
   (cd "$inv_home" && isolate "$inv_executor" "$inv_network" "$@") > "$S/log/$inv_label.out" 2> "$S/log/$inv_label.err"
   inv_rc=$?
   printf '%s\n' "$inv_rc" > "$S/log/$inv_label.rc"
