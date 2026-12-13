@@ -566,6 +566,44 @@ class WorktreeRetireTests(unittest.TestCase):
         self.assertIn("canonical lane worktree path", result.stderr)
         self.assertTrue(path.exists())
 
+    def cherry_lane(self, name, picked):
+        body = "".join(f"line {number}\n" for number in range(20))
+        self.commit(self.repo, "shared", body)
+        path = self.lane(name)
+        self.commit(path, "shared", body.replace("line 0\n", "head\n"))
+        self.commit(path, "shared", (path / "shared").read_text().replace("line 19\n", "tail\n"))
+        self.commit(self.repo, "shared", body.replace("line 10\n", "middle\n"))
+        for rev in picked:
+            self.git(self.repo, "cherry-pick", f"{name}{rev}")
+        return path
+
+    def test_equal_patch_lane_is_retired_with_branch_kept(self):
+        path = self.cherry_lane("picked", ("~1", ""))
+        self.assertNotEqual(self.git(path, "rev-parse", "HEAD:shared"), self.git(self.repo, "rev-parse", "HEAD:shared"))
+        result = self.retire(path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("equal-patch of main", result.stdout)
+        self.assertIn("kept branch picked (not an ancestor of main)", result.stdout)
+        self.assertFalse(path.exists())
+        self.assertIn("picked", self.branches())
+
+    def test_lane_with_one_unmatched_commit_is_still_refused(self):
+        path = self.cherry_lane("partial", ("~1",))
+        result = self.retire(path)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("not integrated", result.stderr)
+        self.assertTrue(path.exists())
+
+    def test_dry_run_reports_integration_refusal_before_ignored_files(self):
+        path = self.lane("open-ignored")
+        self.commit(path, "feature", "x\n")
+        (path / "build").mkdir()
+        (path / "build/out.bin").write_text("x")
+        result = self.retire(path, "--dry-run")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("not integrated", result.stderr)
+        self.assertNotIn("--discard-ignored", result.stderr)
+
     def test_dry_run_changes_nothing(self):
         path = self.lane("dry")
         result = self.retire(path, "--dry-run")
