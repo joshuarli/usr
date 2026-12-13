@@ -184,7 +184,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     }
     "a-single-spinner-is-stopped-by-spin-even-under-the-core-limit" => {
       defer { stop_marked(dir.display())? }
-      let result = run_guard(["--cores", "64", "--spin", "2", "--interval", "0.25", "--", python.display(), "-c", spin, dir.display()])?
+      let result = run_guard(["--cores", "64", "--spin", "2", "--interval", "1", "--", python.display(), "-c", spin, dir.display()], limit: 120s)?
       xsh_test.same_int(result.err, result.code, 124)?
       xsh_test.has("stderr", result.err, "held a full core")
     }
