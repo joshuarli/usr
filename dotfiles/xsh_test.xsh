@@ -60,6 +60,40 @@ export proc exec(argv: List[Str], dir: Path, overlay: Map[Str] = {}, drop: List[
   Ok(Run(code: status.exit_code()?, out: out.read_text()?, err: err.read_text()?))
 }
 
+## Starts a quiet process whose command line ends in marker, ignoring the named signals, and returns once it runs.
+export proc hold(marker: Str, ignored: List[Str] = []) -> Result[ProcessHandle, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let ready = fp"{scratch.host_path()?}/ready"
+  let traps = if ignored.len() == 0 { "" } else { f"trap '' {ignored.join(separator: " ")}; " }
+  let child = spawn process.command_argv("sh", ["sh", "-c", traps + "echo ready; exec sleep \"$1\"", "sh", marker],
+                                          stdin: p"/dev/null", stdout: ready, stderr: p"/dev/null")?
+  for _ in range(1000) {
+    return Ok(child) when ready.exists()? and ready.read_text()? == "ready\n"
+    time.sleep(10ms)?
+  }
+  Err(TestError.Failed(f"{marker} never became ready"))
+}
+
+## Waits up to limit for one of the handles to exit and returns its status.
+export proc reaped(children: List[ProcessHandle], limit: Duration) -> Result[Status, Error] {
+  let done = process.wait_timeout(children, limit)?
+  guard let finished = done else { return Err(TestError.Failed("process did not exit")) }
+  Ok(finished.status)
+}
+
+## Fails unless status shows a death by the signal.
+export proc killed_by(label: Str, status: Status, signal: Int) -> Result[Unit, Error] {
+  expect(status.signaled(), f"{label}: not signaled")?
+  same_int(label, status.signal_number()?, signal)
+}
+
+## Fails unless the process is still running.
+export proc running(label: Str, child: ProcessHandle) -> Result[Unit, Error] {
+  let done = process.wait_timeout([child], 200ms)?
+  expect(done == null, f"{label}: exited")
+}
+
 ## Writes an executable file.
 export proc write_exec(location: Path, text: Str) -> Result[Unit, Error] {
   location.write(text, mode: 0o755)?

@@ -25,7 +25,6 @@ dotfiles/session-supervisor-test.py
 dotfiles/setup-kache-test.py
 dotfiles/skill-evals/fixtures.py
 dotfiles/skills-campaign-test.py
-dotfiles/spkill-test.py
 dotfiles/sweep-test.py
 dotfiles/worktree-prepare-test.py
 dotfiles/worktree-retire-test.py
