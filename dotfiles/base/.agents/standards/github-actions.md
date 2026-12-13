@@ -1,6 +1,6 @@
 +++
 name = "github-actions"
-summary = "GitHub Actions steps put logic in github-script modules or stdlib Python, pin action dependencies, and pass pinact lint with least privilege."
+summary = "GitHub Actions steps put logic in github-script modules or stdlib Python, pin action dependencies, and pass workflow-lint with least privilege."
 
 [[trigger]]
 paths = ["/.github/workflows/**", "/.github/actions/**", "action.yml", "action.yaml"]
@@ -83,35 +83,35 @@ Fix (run `gh actions-lock` to record the tag's commit for an onboarded workflow)
 
 ### Least privilege
 
-Every touched workflow and action passes `pinact lint` (the `default` profile) with no findings except the lockfile-covered pins described below. Fix a finding in the change instead of working around it. Also run `--profile=strict` on touched files and resolve its permission findings for the jobs you touched.
+Run `workflow-lint --profile=default -- FILE...` on touched workflows and action metadata. Resolve its findings, allowing `unpinned-uses` for dependencies covered by a verified lockfile. Also run `workflow-lint --profile=strict -- FILE...` and resolve its permission findings for the jobs you touched.
 
 | Rule | Source | Requirement |
 |---|---|---|
-| Explicit permissions | `pinact` `excessive-permissions`, `missing-permissions` (strict) | Set `permissions: contents: read` (or `{}`) at the top of the workflow, and give each job its own `permissions:` block with only the scopes that job uses |
-| Checkout credentials | `pinact` `checkout-credentials` | Check out with `persist-credentials: false`, unless the job pushes, fetches, or calls an action that needs the token on disk |
-| No template injection | `pinact` `template-injection` | Never put `${{ }}` in `run:` or `script:`. Pass it through `env:` |
-| Safe triggers | `pinact` `dangerous-trigger` | A `pull_request_target`, `workflow_run`, or `issue_comment` workflow never checks out or runs PR code |
-| No secret leaks | `pinact` `credential-exposure` | A secret or token never reaches logs, outputs, artifacts, or untrusted steps |
-| Pinned actions | `gh actions-lock --verify` or `pinact` `unpinned-uses` | Every external action is pinned, as above. For onboarded workflows the lock verification owns this rule. The legacy linter still reports covered tags as `unpinned-uses`. |
+| Explicit permissions | `workflow-lint` `excessive-permissions`, `missing-permissions` (strict) | Set `permissions: contents: read` (or `{}`) at the top of the workflow, and give each job its own `permissions:` block with only the scopes that job uses |
+| Checkout credentials | `workflow-lint` `checkout-credentials` | Check out with `persist-credentials: false`, unless the job pushes, fetches, or calls an action that needs the token on disk |
+| No template injection | `workflow-lint` `template-injection` | Never put `${{ }}` in `run:` or `script:`. Pass it through `env:` |
+| Safe triggers | `workflow-lint` `dangerous-trigger` | A `pull_request_target`, `workflow_run`, or `issue_comment` workflow never checks out or runs PR code |
+| No secret leaks | `workflow-lint` `credential-exposure` | A secret or token never reaches logs, outputs, artifacts, or untrusted steps |
+| Pinned actions | `gh actions-lock --verify` or `workflow-lint` `unpinned-uses` | Every external action is pinned, as above. Verify lock coverage for tags the linter reports as `unpinned-uses`. |
 | Scoped app tokens | review | Scope every `actions/create-github-app-token` with `permission-*` inputs, so the token does not get every permission the app has |
 | Named secrets | review | Name each secret. A computed lookup such as `secrets[matrix.name]` loads every repository secret into the runner |
 
 - Give a write token only to the job that writes. Scan or build in a separate read-only job, and hand the result over as an artifact. Validate the artifact before acting on it with the write token.
 - Run a `pull_request` trigger only for jobs that need no secrets. Gate write jobs on the event and ref, such as `github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)`.
-- `pinact` has no suppression mechanism. When an intentional design trips a rule, state the reason in the PR body. When the rule is wrong, file the false positive in the `pinact` repository and keep the finding visible.
+- When an intentional design trips a `workflow-lint` rule, state the reason in the PR body. If a rule produces a false positive, file it with the `workflow-lint` maintainer and keep the finding visible.
 - A permission change in a job that runs only after merge, such as on schedule, release, or `pull_request_target`, is not exercised by the PR's CI. Name those jobs in the PR body. When narrowing permissions across many workflows, use one PR per workflow so each can be reverted alone.
 
 ### Verify
 
 - Run the module's tests with `node --test` or the repo's Python test runner.
 - Run `gh actions-lock --verify-local --fail-on-warning` offline for onboarded workflows and `gh actions-lock --verify` in CI. Run `pinact --check` for workflows that use inline pins.
-- Run `pinact lint` on every touched workflow and action, plus any other workflow linters the repo has, such as actionlint.
+- Run the `workflow-lint` profiles above on every touched workflow and action, plus any other workflow linters the repo has, such as actionlint.
 - Import the module the way `script:` does, with the same Node major version, to catch syntax that cannot be stripped.
 
 ## Adoption
 
 Apply these only when bringing a whole repository up to this standard with `/standardize`, not at the completion gate.
 
-- Run `gh actions-lock` to onboard workflows and add a verification step to CI. Keep `pinact lint` for workflow linting.
+- Run `gh actions-lock` to onboard workflows and add a verification step to CI. Run `workflow-lint` for workflow linting.
 - Move each shell step's logic into `actions/github-script` modules or stdlib Python scripts, one workflow per change.
 - Narrow permissions one workflow per PR, so each can be reverted alone.
