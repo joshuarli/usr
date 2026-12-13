@@ -114,7 +114,7 @@ test("interrupting a Pi run terminates a detached grandchild that survives its p
     await waitGone(pids.grandchild)
   } finally {
     if (pids) killTree(pids.parent, pids.grandchild)
-    scratch.close()
+    await scratch.close()
   }
 })
 
@@ -149,7 +149,7 @@ test("a fresh port uses recorded start identity and refuses a mismatched PID ide
   } finally {
     if (first) killTree(first.parent, first.grandchild)
     if (second) killTree(second.parent, second.grandchild)
-    scratch.close()
+    await scratch.close()
   }
 })
 
@@ -184,6 +184,6 @@ test("interrupt reports false and keeps status running when the tree survives th
     assert.equal(status.outcome, "running")
   } finally {
     if (pids) killTree(pids.parent, pids.grandchild)
-    scratch.close()
+    await scratch.close()
   }
 })
