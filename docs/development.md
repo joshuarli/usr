@@ -93,7 +93,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/close-stale-prs/tests/test_close_stale_prs.py` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/bench/test_bench.py`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |
-| `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" python3 -I tools/ci-campaign/tests/test_ci_campaign.py` |
+| `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" sh tools/ci-campaign/tests/test.sh` |
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/macos-test.py`, `TMPDIR="$PWD/.work/tmp" python3 -I host/macos/lean-test.py`, and `uvx ruff@0.17.7 check host/macos/macos host/macos/macos-test.py host/macos/lean.py host/macos/lean-test.py` |
 <!-- checks:end -->

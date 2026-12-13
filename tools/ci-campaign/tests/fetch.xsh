@@ -1,0 +1,406 @@
+use harness
+use jv
+
+const FIXTURES_DIR = "tools/ci-campaign/tests"
+const FETCH_RUN = 100
+const FETCH_START = "2026-12-02T00:43:00Z"
+const EXTERNAL_APP_ID = 66573
+
+type Route = {key: Str, status: Int, headers: List[Str], body: Any}
+
+proc fetch_job(id: Int, name: Str) -> Result[Map[Any], Error] {
+  var spec = harness.job_spec(id, name, harness.SHA_A, FETCH_RUN, "2026-12-02T00:43:11Z", "2026-12-02T00:43:20Z", "2026-12-02T00:44:20Z")
+  spec.id = id
+  var row = harness.job_row(spec)
+  row = row.set("runner_name", "runner-1")
+  row = row.set("html_url", null)
+  row = row.set("workflow_name", "backend")
+  Ok(row)
+}
+
+pure check_run_node(database_id: Int, name: Str, app_id: Int, slug: Str) -> Map[Any] {
+  {
+    __typename: "CheckRun",
+    databaseId: database_id,
+    name: name,
+    status: "COMPLETED",
+    conclusion: "SUCCESS",
+    startedAt: "2026-12-02T00:43:20Z",
+    completedAt: "2026-12-02T00:45:00Z",
+    detailsUrl: null,
+    checkSuite: {databaseId: database_id + 1, app: {databaseId: app_id, slug: slug, name: slug}, workflowRun: null},
+  }
+}
+
+pure rollup_reply(nodes: List[Any], total: Int, cursor: Str?) -> Map[Any] {
+  let contexts: Map[Any] = {totalCount: total, pageInfo: {hasNextPage: cursor != null, endCursor: cursor}, nodes: nodes}
+  {data: {repository: {object: {statusCheckRollup: {contexts: contexts}}}}}
+}
+
+proc github_routes(base: Str) -> Result[List[Route], Error] {
+  let jobs_path = f"repos/{harness.REPO}/actions/runs/{FETCH_RUN}/jobs"
+  let second_page = f"repositories/1/actions/runs/{FETCH_RUN}/jobs?filter=all&per_page=100&page=2"
+  let status: Map[Any] = {
+    __typename: "StatusContext",
+    context: "deploy",
+    state: "ERROR",
+    targetUrl: null,
+    createdAt: "2026-12-02T00:43:30Z",
+    updatedAt: "2026-12-02T00:44:00Z",
+    creator: {__typename: "Bot", login: "deployer"},
+  }
+  let required_checks: List[Any] = [
+    {context: "Backend", integration_id: 15368},
+    {context: "getsentry / backend", integration_id: EXTERNAL_APP_ID},
+    {context: "deploy"},
+  ]
+  let rule: Map[Any] = {
+    type: "required_status_checks",
+    ruleset_id: 9,
+    ruleset_source_type: "Repository",
+    parameters: {strict_required_status_checks_policy: false, required_status_checks: required_checks},
+  }
+  let first_nodes: List[Any] = [check_run_node(10, "Backend", 15368, "github-actions"), check_run_node(900, "getsentry / backend", EXTERNAL_APP_ID, "getsantry")]
+  let second_nodes: List[Any] = [status]
+  let pull_requests: List[Any] = [{number: 3, base: {ref: "stacked-base", sha: harness.SHA_B}, head: {ref: "feature", sha: harness.SHA_A}}]
+  let first_jobs: List[Any] = [fetch_job(10, "Backend")?, fetch_job(11, "select tests")?]
+  let second_jobs: List[Any] = [fetch_job(12, "backend test (1)")?]
+  let repository: Map[Any] = {
+    id: 1,
+    name: "repo",
+    full_name: harness.REPO,
+    owner: {login: "example"},
+    private: false,
+    default_branch: "main",
+    archived: false,
+    fork: false,
+    html_url: "https://github.invalid/" + harness.REPO,
+  }
+  let run_document: Map[Any] = {
+    id: FETCH_RUN,
+    name: "backend",
+    workflow_id: 5,
+    path: ".github/workflows/backend.yml",
+    run_number: 7,
+    run_attempt: 1,
+    event: "pull_request",
+    status: "completed",
+    conclusion: "success",
+    head_sha: harness.SHA_A,
+    head_branch: "feature",
+    created_at: FETCH_START,
+    updated_at: "2026-12-02T00:46:00Z",
+    run_started_at: FETCH_START,
+    html_url: "https://github.invalid/run",
+    url: harness.run_url(harness.REPO, FETCH_RUN),
+    pull_requests: pull_requests,
+  }
+  let branch_document: Map[Any] = {
+    name: "main",
+    protected: true,
+    protection: {enabled: false, required_status_checks: {enforcement_level: "off", contexts: [], checks: []}},
+  }
+  Ok([
+    Route(key: "GET repos/" + harness.REPO, status: 200, headers: [], body: repository),
+    Route(key: "GET repos/" + harness.REPO + "/actions/runs/" + f"{FETCH_RUN}", status: 200, headers: [], body: run_document),
+    Route(key: "GET " + jobs_path + "?filter=all&per_page=100", status: 200, headers: ["Link: <" + base + "/" + second_page + ">; rel=\"next\""], body: {total_count: 3, jobs: first_jobs}),
+    Route(key: "GET " + second_page, status: 200, headers: [], body: {total_count: 3, jobs: second_jobs}),
+    Route(key: "POST graphql#None", status: 200, headers: [], body: rollup_reply(first_nodes, 3, "c1")),
+    Route(key: "POST graphql#c1", status: 200, headers: [], body: rollup_reply(second_nodes, 3, null)),
+    Route(key: "GET repos/" + harness.REPO + "/rules/branches/main?per_page=100", status: 200, headers: [], body: [rule]),
+    Route(key: "GET repos/" + harness.REPO + "/branches/main", status: 200, headers: [], body: branch_document),
+  ])
+}
+
+proc route_name(key: Str) -> Result[Str, Error] {
+  Ok(regex.compile("[^A-Za-z0-9]")?.replace(key, with: "_"))
+}
+
+proc install_routes(directory: Path, routes: List[Route]) -> Result[Unit, Error] {
+  let table = fp"{directory}/routes"
+  table.mkdir(parents: true)?
+  for route in routes {
+    let name = route_name(route.key)?
+    fp"{table}/{name}.status".write(f"{route.status}")?
+    var header_text = ""
+    for line in route.headers { header_text += line + "\n" }
+    fp"{table}/{name}.headers".write(header_text)?
+    fp"{table}/{name}.body".write(harness.jtext(route.body)?)?
+  }
+  Ok()
+}
+
+proc without_route(routes: List[Route], key: Str) -> List[Route] {
+  [route for route in routes if route.key != key]
+}
+
+proc install_gh(ctx: harness.Ctx, routes: List[Route]) -> Result[Path, Error] {
+  let bin = fp"{ctx.tmp}/bin"
+  bin.mkdir(parents: true)?
+  install_routes(bin, routes)?
+  let gh = fp"{bin}/gh"
+  gh.write(fp"{ctx.suite.root}/{FIXTURES_DIR}/fake_gh.sh".read_text()?)?
+  gh.chmod(493)?
+  Ok(bin)
+}
+
+proc fetch_args(out: Path, run_id: Str) -> List[Str] {
+  ["fetch", "--repo", harness.REPO, "--run-id", run_id, "--out", out.display()]
+}
+
+proc fetch_with_gh(ctx: harness.Ctx, routes: List[Route]) -> Result[Path, Error] {
+  let bin = install_gh(ctx, routes)?
+  let out = fp"{ctx.tmp}/receipts.json"
+  let result = harness.invoke_in(ctx.suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: bin.display()})?
+  harness.succeeded("fetch through gh", result)?
+  Ok(out)
+}
+
+proc default_routes() -> Result[List[Route], Error] {
+  github_routes("https://api.github.com")
+}
+
+proc collect_receipts(ctx: harness.Ctx, receipts: Path, extra: List[Str], head: Str) -> Result[harness.Cli, Error] {
+  harness.invoke(ctx, ["collect", "--receipts", receipts.display(), "--scenario", "backend-selected", "--repo", harness.REPO, "--run-id", f"{FETCH_RUN}", "--head", head, "--out", f"{ctx.tmp}/evidence.json"] + extra)
+}
+
+proc evidence_of(ctx: harness.Ctx) -> Result[Any, Error] {
+  harness.jread(fp"{ctx.tmp}/evidence.json")
+}
+
+proc test_fetch_through_gh_feeds_collect(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-gh")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  harness.eq_str("transport", harness.at_str(bundle, ["transport"])?, "gh")?
+  harness.eq_str("branch", harness.at_str(bundle, ["branch"])?, "main")?
+  var ids: List[Int] = []
+  for job in harness.at_list(bundle, ["jobs", "jobs"])? { ids = ids.push(harness.at_int(job, ["id"])?) }
+  harness.eq_json("job ids", ids, [10, 11, 12])?
+  harness.eq_int("rollup nodes", harness.at_list(bundle, ["rollup", "nodes"])?.len(), 3)?
+  let requests = fp"{ctx.tmp}/bin/requests.log".read_text()?
+  harness.lacks("requests avoid the stacked base", requests.replace("\n", with: " "), "stacked-base")?
+
+  let result = collect_receipts(ctx, receipts, [], harness.SHA_A)?
+  harness.succeeded("collect", result)?
+  let evidence = evidence_of(ctx)?
+  harness.eq_str("trigger", harness.at_str(evidence, ["trigger"])?, FETCH_START)?
+  harness.eq_str("Backend via", harness.at_str(evidence, ["gates", "Backend", "via"])?, "actions")?
+  harness.eq_str("external required_app", harness.at_str(evidence, ["gates", "getsentry / backend", "required_app"])?, "getsantry")?
+  harness.eq_str("external state", harness.at_str(evidence, ["gates", "getsentry / backend", "state"])?, "success")?
+  harness.eq_str("deploy state", harness.at_str(evidence, ["gates", "deploy", "state"])?, "failure")?
+  harness.eq_json("failed", harness.at(evidence, ["failed"])?, ["deploy"])?
+  harness.eq_bool("complete_run", harness.at_bool(evidence, ["complete_run"])?, false)?
+  for item in harness.at_list(evidence, ["collections"])? {
+    harness.check("collection complete", harness.at_bool(item, ["complete"])?)?
+  }
+  harness.finish(ctx)
+}
+
+proc test_fetch_without_gh_uses_the_api_with_the_environment_token(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-http")?
+  let port = 20000 + time.now() / 1000000 % 20000
+  let base = f"http://127.0.0.1:{port}"
+  let server_dir = fp"{ctx.tmp}/server"
+  server_dir.mkdir(parents: true)?
+  install_routes(server_dir, github_routes(base)?)?
+  let script = f"{suite.root}/{FIXTURES_DIR}/fake_github_server.sh"
+  let server = spawn process.command_argv("/bin/sh", ["sh", script, server_dir.display(), f"{port}"], stdin: p"/dev/null", stdout: fp"{ctx.tmp}/server.out", stderr: fp"{ctx.tmp}/server.err", new_session: true)?
+  defer { let _ = process.kill_group(server.pid, "TERM") }
+  time.sleep(500ms)?
+  let empty = fp"{ctx.tmp}/empty-path"
+  empty.mkdir(parents: true)?
+  let out = fp"{ctx.tmp}/receipts.json"
+  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: empty.display(), GITHUB_API_URL: base, GH_TOKEN: "test-token"})?
+  harness.succeeded("fetch over http", result)?
+  harness.eq_str("transport", harness.at_str(harness.jread(out)?, ["transport"])?, "http")?
+  var tokens: List[Str] = []
+  for line in fp"{server_dir}/requests.log".read_text()?.lines() {
+    let parts = line.split("\t")
+    let seen = if parts.len() > 1 { parts[1] } else { "" }
+    if !(seen in tokens) { tokens = tokens.push(seen) }
+  }
+  harness.eq_json("tokens", tokens, ["Bearer test-token"])?
+  let gh_dir = fp"{ctx.tmp}/gh"
+  gh_dir.mkdir(parents: true)?
+  let gh_ctx = harness.Ctx(suite: suite, tmp: gh_dir, record: fp"{gh_dir}/campaign.json")
+  let gh_bundle = harness.jread(fetch_with_gh(gh_ctx, default_routes()?)?)?
+  let http_bundle = harness.jread(out)?
+  let gh_table = jv.as_object(gh_bundle, "gh bundle")?
+  let http_table = jv.as_object(http_bundle, "http bundle")?
+  for name in gh_table.keys() {
+    if name == "transport" or name == "fetched_at" { continue }
+    harness.check("http bundle has " + name, name in http_table)?
+    harness.eq_json("bundle member " + name, jv.member(http_table, name), jv.member(gh_table, name))?
+  }
+  for name in http_table.keys() {
+    if name == "transport" or name == "fetched_at" { continue }
+    harness.check("gh bundle has " + name, name in gh_table)?
+  }
+  harness.finish(ctx)
+}
+
+proc test_fetch_reports_github_errors(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-errors")?
+  let routes = without_route(default_routes()?, "GET repos/" + harness.REPO + "/rules/branches/main?per_page=100")
+  let bin = install_gh(ctx, routes)?
+  let out = fp"{ctx.tmp}/receipts.json"
+  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: bin.display()})?
+  harness.exited("fetch", result, 1)?
+  harness.has("HTTP 404", result.stderr, "HTTP 404")?
+  harness.check("no receipts written", !out.exists()?)?
+  harness.finish(ctx)
+}
+
+proc test_receipts_schema_must_be_the_integer_version(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-schema")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  harness.edit_json(receipts, {schema: true})?
+  let result = collect_receipts(ctx, receipts, [], harness.SHA_A)?
+  harness.exited("collect", result, 2)?
+  harness.has("schema message", result.stderr, "has schema true")?
+  harness.finish(ctx)
+}
+
+proc test_fetch_rejects_a_non_numeric_run_id(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-run-id")?
+  let result = harness.invoke(ctx, fetch_args(fp"{ctx.tmp}/r.json", "abc"))?
+  harness.exited("fetch", result, 2)?
+  harness.has("int message", result.stderr, "invalid int value")?
+  harness.lacks("no traceback", result.stderr, "Traceback")?
+  harness.finish(ctx)
+}
+
+proc test_receipts_must_match_the_selectors(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-selectors")?
+  let result = collect_receipts(ctx, fetch_with_gh(ctx, default_routes()?)?, [], harness.SHA_B)?
+  harness.check("collect refused", result.code != 0)?
+  harness.has("head message", result.stderr, "--head names " + harness.SHA_B)?
+  harness.finish(ctx)
+}
+
+proc test_receipts_replace_the_dump_flags(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-dump-flags")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let result = collect_receipts(ctx, receipts, ["--jobs", receipts.display()], harness.SHA_A)?
+  harness.check("collect refused", result.code != 0)?
+  harness.has("drop message", result.stderr, "drop --jobs")?
+  harness.finish(ctx)
+}
+
+proc test_receipts_are_validated_against_the_github_schemas(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-validation")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  var jobs = harness.at_list(bundle, ["jobs", "jobs"])?
+  let first = harness.with_members(jobs[0], {run_attempt: "1"})?
+  jobs[0] = first
+  let jobs_page = harness.with_members(harness.at(bundle, ["jobs"])?, {jobs: jobs})?
+  harness.edit_json(receipts, {jobs: jobs_page})?
+  let result = collect_receipts(ctx, receipts, [], harness.SHA_A)?
+  harness.check("collect refused", result.code != 0)?
+  harness.has("schema message", result.stderr, "jobs.jobs[0].run_attempt: expected an integer")?
+  harness.finish(ctx)
+}
+
+proc test_receipts_without_required_checks_are_refused(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-no-required")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  harness.edit_json(receipts, {rules: []})?
+  let result = collect_receipts(ctx, receipts, [], harness.SHA_A)?
+  harness.check("collect refused", result.code != 0)?
+  harness.has("required message", result.stderr, "no required checks")?
+  harness.finish(ctx)
+}
+
+proc test_receipts_can_use_explicit_gates_when_the_branch_has_none(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-explicit-gates")?
+  let policy = fp"{ctx.tmp}/gates.json"
+  harness.jwrite(policy, [{context: "Backend", app: "github-actions"}])?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  harness.edit_json(receipts, {rules: []})?
+  let result = collect_receipts(ctx, receipts, ["--required", policy.display()], harness.SHA_A)?
+  harness.succeeded("collect", result)?
+  let evidence = evidence_of(ctx)?
+  harness.eq_json("gate names", harness.at_map(evidence, ["gates"])?.keys(), ["Backend"])?
+  harness.eq_str("required_app", harness.at_str(evidence, ["gates", "Backend", "required_app"])?, "github-actions")?
+  harness.eq_str("state", harness.at_str(evidence, ["gates", "Backend", "state"])?, "success")?
+  harness.finish(ctx)
+}
+
+proc test_explicit_gates_cannot_replace_github_required_checks(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-replace-gates")?
+  let policy = fp"{ctx.tmp}/gates.json"
+  harness.jwrite(policy, [{context: "Backend", app: "github-actions"}])?
+  let result = collect_receipts(ctx, fetch_with_gh(ctx, default_routes()?)?, ["--required", policy.display()], harness.SHA_A)?
+  harness.exited("collect", result, 2)?
+  harness.has("replace message", result.stderr, "cannot replace required checks from GitHub")?
+  harness.check("no evidence written", !fp"{ctx.tmp}/evidence.json".exists()?)?
+  harness.finish(ctx)
+}
+
+proc test_required_app_absent_from_the_rollup_stays_unobserved(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-absent-app")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  var kept: List[Any] = []
+  for node in harness.at_list(bundle, ["rollup", "nodes"])? {
+    let name = jv.opt_str_field(jv.as_object(node, "node")?, "name")
+    if name != "getsentry / backend" { kept = kept.push(node) }
+  }
+  let rollup = harness.with_members(harness.at(bundle, ["rollup"])?, {nodes: kept, total_count: kept.len()})?
+  harness.edit_json(receipts, {rollup: rollup})?
+  let result = collect_receipts(ctx, receipts, [], harness.SHA_A)?
+  harness.succeeded("collect", result)?
+  let evidence = evidence_of(ctx)?
+  harness.eq_str("required_app", harness.at_str(evidence, ["gates", "getsentry / backend", "required_app"])?, f"app-id:{EXTERNAL_APP_ID}")?
+  harness.check("unobserved", "getsentry / backend" in harness.at_strs(evidence, ["unobserved"])?)?
+  harness.finish(ctx)
+}
+
+proc test_incomplete_rollup_is_not_complete_evidence(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-incomplete-rollup")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  let rollup = harness.with_members(harness.at(bundle, ["rollup"])?, {complete: false})?
+  harness.edit_json(receipts, {rollup: rollup})?
+  let result = collect_receipts(ctx, receipts, [], harness.SHA_A)?
+  harness.succeeded("collect", result)?
+  let evidence = evidence_of(ctx)?
+  var flags: List[Bool] = []
+  for item in harness.at_list(evidence, ["collections"])? {
+    if harness.at_str(item, ["endpoint"])? == "status_check_rollup" { flags = flags.push(harness.at_bool(item, ["complete"])?) }
+  }
+  harness.eq_json("rollup complete flags", flags, [false])?
+  harness.eq_bool("results_known", harness.at_bool(evidence, ["readiness", "results_known"])?, false)?
+  harness.finish(ctx)
+}
+
+proc main_tests(suite: harness.Suite) -> Int {
+  var failures = 0
+  failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
+  failures += harness.report("fetch without gh uses the API with the environment token", test_fetch_without_gh_uses_the_api_with_the_environment_token(suite))
+  failures += harness.report("fetch reports GitHub errors", test_fetch_reports_github_errors(suite))
+  failures += harness.report("receipts schema must be the integer version", test_receipts_schema_must_be_the_integer_version(suite))
+  failures += harness.report("fetch rejects a non-numeric run id", test_fetch_rejects_a_non_numeric_run_id(suite))
+  failures += harness.report("receipts must match the selectors", test_receipts_must_match_the_selectors(suite))
+  failures += harness.report("receipts replace the dump flags", test_receipts_replace_the_dump_flags(suite))
+  failures += harness.report("receipts are validated against the GitHub schemas", test_receipts_are_validated_against_the_github_schemas(suite))
+  failures += harness.report("receipts without required checks are refused", test_receipts_without_required_checks_are_refused(suite))
+  failures += harness.report("receipts can use explicit gates when the branch has none", test_receipts_can_use_explicit_gates_when_the_branch_has_none(suite))
+  failures += harness.report("explicit gates cannot replace GitHub required checks", test_explicit_gates_cannot_replace_github_required_checks(suite))
+  failures += harness.report("required app absent from the rollup stays unobserved", test_required_app_absent_from_the_rollup_stays_unobserved(suite))
+  failures += harness.report("incomplete rollup is not complete evidence", test_incomplete_rollup_is_not_complete_evidence(suite))
+  failures
+}
+
+match harness.open_suite(args) {
+  Ok(suite) => {
+    let failures = main_tests(suite)
+    exit if failures == 0 { 0 } else { 1 }
+  }
+  Err(failure) => {
+    eprint f"FAIL: {failure.message}"
+    exit 1
+  }
+}

@@ -417,9 +417,9 @@ Next: 213
 ### USR-208 · P4 · Coverage gaps in owned Python tools
 
 - **Area:** Tests · coverage
-- **Where:** dotfiles/darwin/.local/bin/export-cookies.py:99-135, 219-263; tools/close-stale-prs/src/close_stale_prs.py:61-190, 205-353, 395-436; src/wol.py:83-108, 138-177; tools/ci-campaign/ghapi.py:86-342, 850-921
-- **Problem:** The USR-146 measurement found these paths untested: the Chromium Keychain key derivation and decryption in export-cookies (21% covered), close-stale-prs GraphQL batching and gh wrappers (40%), wol send and main (54%), and the ghapi REST and GraphQL wrappers (46%).
-- **Recommendation:** Add fixture tests with a stubbed security command, a fake gh, a loopback socket and a fake transport respectively. Acceptance: each file's branch coverage rises above 70% in the USR-146 measurement.
+- **Where:** dotfiles/darwin/.local/bin/export-cookies.py:99-135, 219-263; tools/close-stale-prs/src/close_stale_prs.py:61-190, 205-353, 395-436; src/wol.py:83-108, 138-177
+- **Problem:** The USR-146 measurement found these paths untested: the Chromium Keychain key derivation and decryption in export-cookies (21% covered), close-stale-prs GraphQL batching and gh wrappers (40%), and wol send and main (54%).
+- **Recommendation:** Add fixture tests with a stubbed security command, a fake gh and a loopback socket respectively. Acceptance: each file's branch coverage rises above 70% in the USR-146 measurement.
 - **Fix with:** isolate-effects
 - **Effort:** M
 
