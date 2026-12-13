@@ -1,0 +1,705 @@
+usage: ci-campaign [-h] [--version]
+                   COMMAND ...
+
+Collect GitHub Actions evidence and
+track CI experiments. Exit 0 for a
+completed command (inspect the
+verdict), 1 for a negative verdict or
+failed operation, and 2 for invalid
+input. SIGINT, SIGTERM, SIGHUP, and
+SIGQUIT stop the current operation and
+preserve committed files (130 or 143
+in a shell). A second signal can
+interrupt cleanup.
+
+positional arguments:
+  COMMAND
+
+options:
+  -h, --help  show this help message
+              and exit
+  --version   print the source version
+
+init
+usage: ci-campaign init
+                        --record RECORD
+                        --campaign CAMPAIGN
+                        --objective OBJECTIVE
+                        [--force]
+
+Create a campaign record.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --campaign CAMPAIGN
+                  campaign name
+  --objective OBJECTIVE
+                  pipeline outcome to
+                  improve
+  --force         replace an existing
+                  campaign record
+                  (default: False)
+
+Example: ci-campaign init --record campaign.json --campaign pr-ci --objective 'Shorten PR CI'
+
+add-experiment
+usage: ci-campaign add-experiment
+       --record RECORD --id ID
+       --hypothesis HYPOTHESIS
+       --mechanism MECHANISM
+       --scenario SCENARIO
+       --baseline BASELINE
+       [--contract-digest CONTRACT_DIGEST]
+       [--owner OWNER]
+       [--budget-runs BUDGET_RUNS]
+       [--owned-paths OWNED_PATHS]
+       [--shared-resources SHARED_RESOURCES]
+       [--depends-on DEPENDS_ON]
+       [--competes-with COMPETES_WITH]
+
+Register an experiment family.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --id ID         experiment ID
+  --hypothesis HYPOTHESIS
+                  change and
+                  improvement you
+                  expect
+  --mechanism MECHANISM
+                  work that should
+                  disappear or overlap
+  --scenario SCENARIO
+                  workload scenario
+                  name
+  --baseline BASELINE
+                  starting revision
+  --contract-digest CONTRACT_DIGEST
+                  identity of the
+                  evaluation contract
+                  (default: None)
+  --owner OWNER   experiment owner
+                  (default: None)
+  --budget-runs BUDGET_RUNS
+                  maximum planned
+                  provider runs
+                  (default: 10)
+  --owned-paths OWNED_PATHS
+                  comma-separated
+                  paths reserved for
+                  the experiment
+                  (default: None)
+  --shared-resources SHARED_RESOURCES
+                  comma-separated
+                  shared resources to
+                  coordinate (default:
+                  None)
+  --depends-on DEPENDS_ON
+                  comma-separated
+                  prerequisite
+                  experiment IDs
+                  (default: None)
+  --competes-with COMPETES_WITH
+                  comma-separated
+                  alternative
+                  experiment IDs
+                  (default: None)
+
+Example: ci-campaign add-experiment --record campaign.json --id cache --hypothesis 'Restore dependencies' --mechanism 'Skip repeated downloads' --scenario pr --baseline aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+set-branch
+usage: ci-campaign set-branch
+       --record RECORD
+       --experiment EXPERIMENT
+       --name NAME --base BASE
+       --head HEAD [--pr PR]
+       [--repo-url REPO_URL]
+       [--parent PARENT]
+       [--merge-revision MERGE_REVISION]
+       [--stack-trunk STACK_TRUNK]
+       [--stack-registered {true,false,unknown}]
+       [--frozen {true,false}]
+       [--clear-pull-request]
+
+Record a branch composition.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --experiment EXPERIMENT
+                  experiment ID
+  --name NAME     branch name
+  --base BASE     base revision
+  --head HEAD     head commit SHA
+  --pr PR         pull request number
+                  (default: None)
+  --repo-url REPO_URL
+                  repository URL for
+                  the pull request
+                  (default: None)
+  --parent PARENT
+                  direct parent in the
+                  stack (default:
+                  None)
+  --merge-revision MERGE_REVISION
+                  revision produced by
+                  merging head with
+                  base (default: None)
+  --stack-trunk STACK_TRUNK
+                  trunk of the pull
+                  request stack
+                  (default: None)
+  --stack-registered {true,false,unknown}
+                  whether the provider
+                  registered the stack
+                  (default: None)
+  --frozen {true,false}
+                  whether the branch
+                  composition is
+                  frozen (default:
+                  None)
+  --clear-pull-request
+                  drop recorded PR and
+                  stack metadata
+                  (default: False)
+
+Example: ci-campaign set-branch --record campaign.json --experiment cache --name ci/cache --base aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+propose
+usage: ci-campaign propose
+                           --record RECORD
+                           --experiment EXPERIMENT
+                           --candidate-rev CANDIDATE_REV
+                           --base-rev BASE_REV
+                           [--hypothesis HYPOTHESIS]
+                           [--patch PATCH]
+                           [--treatment TREATMENT]
+                           [--repo REPO]
+                           [--as-branch AS_BRANCH]
+
+Propose a candidate against the accepted revision.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --experiment EXPERIMENT
+                  experiment ID
+  --candidate-rev CANDIDATE_REV
+                  candidate commit SHA
+  --base-rev BASE_REV
+                  revision the
+                  candidate was
+                  developed against
+  --hypothesis HYPOTHESIS
+                  change and
+                  improvement you
+                  expect (default:
+                  None)
+  --patch PATCH   candidate patch
+                  identity (default:
+                  None)
+  --treatment TREATMENT
+                  workload dimension
+                  the experiment
+                  deliberately changes
+                  (repeatable)
+                  (default: None)
+  --repo REPO     worktree for read-
+                  only lineage checks
+                  (default: None)
+  --as-branch AS_BRANCH
+                  new independent
+                  experiment ID for a
+                  stale proposal
+                  (default: None)
+
+Example: ci-campaign propose --record campaign.json --experiment cache --repo . --base-rev aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --candidate-rev bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+record-run
+usage: ci-campaign record-run
+       --record RECORD
+       --experiment EXPERIMENT
+       --attempt ATTEMPT
+       --run-id RUN_ID --side SIDE
+       --evidence EVIDENCE
+       [--branch BRANCH]
+       [--conclusion CONCLUSION]
+
+Attach provider evidence to an attempt.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --experiment EXPERIMENT
+                  experiment ID
+  --attempt ATTEMPT
+                  campaign attempt
+                  number
+  --run-id RUN_ID
+                  campaign label for
+                  this execution
+  --side SIDE     baseline or
+                  candidate
+  --evidence EVIDENCE
+                  normalized evidence
+                  JSON file
+  --branch BRANCH
+                  recorded branch for
+                  this execution
+                  (default: None)
+  --conclusion CONCLUSION
+                  recorded provider
+                  conclusion (default:
+                  None)
+
+Example: ci-campaign record-run --record campaign.json --experiment cache --attempt 1 --run-id candidate-1 --side candidate --evidence evidence.json
+
+decide
+usage: ci-campaign decide
+                          --record RECORD
+                          --experiment EXPERIMENT
+                          --attempt ATTEMPT
+                          [--plan {screening,confirmation}]
+                          [--metric METRIC]
+                          [--kind {wall_time,exact}]
+                          [--direction {min,max}]
+                          [--improvement-rel IMPROVEMENT_REL]
+                          [--improvement-abs IMPROVEMENT_ABS]
+                          [--equivalence-rel EQUIVALENCE_REL]
+
+Decide an attempt from recorded runs.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --experiment EXPERIMENT
+                  experiment ID
+  --attempt ATTEMPT
+                  campaign attempt
+                  number
+  --plan {screening,confirmation}
+                  decision phase
+                  (default: screening)
+  --metric METRIC
+                  metric key to
+                  compare (default:
+                  wall_s)
+  --kind {wall_time,exact}
+                  statistical timing
+                  comparison or exact
+                  comparison (default:
+                  wall_time)
+  --direction {min,max}
+                  which direction
+                  improves the metric
+                  (default: min)
+  --improvement-rel IMPROVEMENT_REL
+                  minimum relative
+                  improvement
+                  (default: 0.05)
+  --improvement-abs IMPROVEMENT_ABS
+                  minimum absolute
+                  improvement
+                  (default: 0.0)
+  --equivalence-rel EQUIVALENCE_REL
+                  relative equivalence
+                  margin (default:
+                  0.0)
+
+Example: ci-campaign decide --record campaign.json --experiment cache --attempt 1
+
+register-confirmation
+usage: ci-campaign register-confirmation
+       --record RECORD
+       --experiment EXPERIMENT
+       --attempt ATTEMPT
+       [--metric METRIC]
+       [--kind {wall_time,exact}]
+       [--direction {min,max}]
+       [--improvement-rel IMPROVEMENT_REL]
+       [--improvement-abs IMPROVEMENT_ABS]
+       [--equivalence-rel EQUIVALENCE_REL]
+       [--samples SAMPLES]
+
+Register a fresh confirmation plan.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --experiment EXPERIMENT
+                  experiment ID
+  --attempt ATTEMPT
+                  campaign attempt
+                  number
+  --metric METRIC
+                  metric key to
+                  compare (default:
+                  wall_s)
+  --kind {wall_time,exact}
+                  statistical timing
+                  comparison or exact
+                  comparison (default:
+                  wall_time)
+  --direction {min,max}
+                  which direction
+                  improves the metric
+                  (default: min)
+  --improvement-rel IMPROVEMENT_REL
+                  minimum relative
+                  improvement
+                  (default: 0.05)
+  --improvement-abs IMPROVEMENT_ABS
+                  minimum absolute
+                  improvement
+                  (default: 0.0)
+  --equivalence-rel EQUIVALENCE_REL
+                  relative equivalence
+                  margin (default:
+                  0.0)
+  --samples SAMPLES
+                  confirmation runs
+                  per side the
+                  decision uses
+                  (default 3)
+                  (default: 3)
+
+Example: ci-campaign register-confirmation --record campaign.json --experiment cache --attempt 1 --samples 3
+
+fetch
+usage: ci-campaign fetch --repo REPO
+                         --run-id RUN_ID
+                         [--branch BRANCH]
+                         --out OUT
+
+Read one workflow run's GitHub receipts into a bundle.
+
+options:
+  --repo REPO     owner/name
+  --run-id RUN_ID
+                  workflow run ID
+  --branch BRANCH
+                  branch whose
+                  required checks
+                  define the gates
+                  (default: the
+                  repository's default
+                  branch) (default:
+                  None)
+  --out OUT       receipts bundle to
+                  write
+
+Example: ci-campaign fetch --repo OWNER/REPO --run-id 123 --out receipts.json
+Uses gh api when gh is on PATH. With the HTTP transport, set GH_TOKEN or GITHUB_TOKEN; GITHUB_API_URL defaults to https://api.github.com. The bundle is written after all requests succeed.
+
+collect
+usage: ci-campaign collect
+                           [--receipts RECEIPTS]
+                           [--jobs JOBS]
+                           [--attempt-jobs ATTEMPT_JOBS]
+                           [--checks CHECKS]
+                           [--statuses STATUSES]
+                           [--required REQUIRED]
+                           [--trigger TRIGGER]
+                           --scenario SCENARIO
+                           --repo REPO
+                           --run-id RUN_ID
+                           [--run-attempt RUN_ATTEMPT]
+                           --head HEAD
+                           --out OUT
+                           [--total-jobs TOTAL_JOBS]
+                           [--total-checks TOTAL_CHECKS]
+                           [--total-statuses TOTAL_STATUSES]
+                           [--contract-digest CONTRACT_DIGEST]
+                           [--base BASE]
+                           [--merge-revision MERGE_REVISION]
+                           [--runner-class RUNNER_CLASS]
+                           [--cache CACHE]
+                           [--coverage COVERAGE]
+                           [--balancer BALANCER]
+                           [--selection SELECTION]
+                           [--shards SHARDS]
+                           [--components COMPONENTS]
+                           [--metrics METRICS]
+                           [--expected-work EXPECTED_WORK]
+                           [--executed-tests EXECUTED_TESTS]
+                           [--correctness CORRECTNESS]
+
+Normalize fetched receipts or provider dumps into evidence.
+
+options:
+  --receipts RECEIPTS
+                  bundle written by
+                  fetch; replaces the
+                  dump flags (default:
+                  None)
+  --jobs JOBS     page of an all-
+                  attempt jobs listing
+                  (filter=all); its
+                  total_count covers
+                  every attempt
+                  (default: None)
+  --attempt-jobs ATTEMPT_JOBS
+                  page of one
+                  attempt's jobs
+                  listing (runs/N/atte
+                  mpts/M/jobs); its
+                  total covers that
+                  attempt (default:
+                  None)
+  --checks CHECKS
+                  check-runs dump for
+                  the head (required
+                  without --receipts)
+                  (default: None)
+  --statuses STATUSES
+                  commit statuses dump
+                  (required without
+                  --receipts)
+                  (default: None)
+  --required REQUIRED
+                  JSON list of
+                  {context, app} gates
+                  for dumps or a
+                  branch with no
+                  required GitHub
+                  checks (default:
+                  None)
+  --trigger TRIGGER
+                  ISO time the
+                  measured change was
+                  pushed (default with
+                  --receipts: run
+                  start) (default:
+                  None)
+  --scenario SCENARIO
+                  workload scenario
+                  name
+  --repo REPO     GitHub repository in
+                  owner/name form
+  --run-id RUN_ID
+                  provider workflow
+                  run ID
+  --run-attempt RUN_ATTEMPT
+                  provider run attempt
+                  number (default:
+                  None)
+  --head HEAD     head commit SHA
+  --out OUT       output JSON file
+  --total-jobs TOTAL_JOBS
+                  provider job count
+                  for the supplied
+                  jobs dump (default:
+                  None)
+  --total-checks TOTAL_CHECKS
+                  provider check run
+                  count for the
+                  supplied check runs
+                  dump (default: None)
+  --total-statuses TOTAL_STATUSES
+                  provider status
+                  count for the
+                  supplied statuses
+                  dump (default: None)
+  --contract-digest CONTRACT_DIGEST
+                  identity of the
+                  evaluation contract
+                  (default: None)
+  --base BASE     base revision
+                  (default: None)
+  --merge-revision MERGE_REVISION
+                  revision produced by
+                  merging head with
+                  base (default: None)
+  --runner-class RUNNER_CLASS
+                  runner class,
+                  including relevant
+                  platform and
+                  architecture
+                  (default: None)
+  --cache CACHE   cache regime or key
+                  identity (default:
+                  None)
+  --coverage COVERAGE
+                  coverage artifact
+                  identity (default:
+                  None)
+  --balancer BALANCER
+                  balancer artifact
+                  identity (default:
+                  None)
+  --selection SELECTION
+                  test selection input
+                  or selected-test
+                  digest (default:
+                  None)
+  --shards SHARDS
+                  shard assignment
+                  identity (default:
+                  None)
+  --components COMPONENTS
+                  JSON file with
+                  additional timing
+                  components (default:
+                  None)
+  --metrics METRICS
+                  JSON file with
+                  additional finite
+                  numeric metrics
+                  (default: None)
+  --expected-work EXPECTED_WORK
+                  JSON {"jobs": [name,
+                  {"match": glob,
+                  "instances": N}, or
+                  [alternatives]]};
+                  every expected
+                  instance must
+                  succeed (default:
+                  None)
+  --executed-tests EXECUTED_TESTS
+                  JSON list of
+                  executed test IDs
+                  (default: None)
+  --correctness CORRECTNESS
+                  JSON {"oracle":
+                  NAME, "passed":
+                  BOOL} (default:
+                  None)
+
+Example: ci-campaign collect --receipts receipts.json --repo OWNER/REPO --run-id 123 --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --scenario pr --out evidence.json
+
+compare
+usage: ci-campaign compare
+                           --baseline BASELINE
+                           --candidate CANDIDATE
+                           [--allow-differing ALLOW_DIFFERING]
+                           [--out OUT]
+
+Judge two evidence files comparable or not.
+
+options:
+  --baseline BASELINE
+                  baseline evidence
+                  JSON file
+  --candidate CANDIDATE
+                  candidate evidence
+                  JSON file
+  --allow-differing ALLOW_DIFFERING
+                  declared treatment
+                  (repeatable)
+                  (default: None)
+  --out OUT       output JSON file
+                  (default: None)
+
+Example: ci-campaign compare --baseline baseline.json --candidate evidence.json
+
+combine
+usage: ci-campaign combine
+                           --record RECORD
+                           --experiment EXPERIMENT
+                           --from-experiment FROM_EXPERIMENT
+                           --base BASE
+                           --candidate-rev CANDIDATE_REV
+                           [--repo REPO]
+                           [--branch BRANCH]
+
+Record a composition of accepted changes.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --experiment EXPERIMENT
+                  experiment ID
+  --from-experiment FROM_EXPERIMENT
+                  source experiment ID
+                  (repeatable)
+  --base BASE     base revision
+  --candidate-rev CANDIDATE_REV
+                  candidate commit SHA
+  --repo REPO     worktree for read-
+                  only lineage checks
+                  (default: None)
+  --branch BRANCH
+                  branch holding the
+                  composed candidate
+                  (default: None)
+
+Example: ci-campaign combine --record campaign.json --experiment cache --from-experiment setup --repo . --base aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --candidate-rev bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+resolve-combination
+usage: ci-campaign resolve-combination
+       --record RECORD --index INDEX
+       --verdict {selected,rejected}
+       [--attempt ATTEMPT]
+       [--reason REASON]
+
+Close a proposed combination.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+  --index INDEX   combination index
+  --verdict {selected,rejected}
+                  final disposition
+  --attempt ATTEMPT
+                  accepted
+                  confirmation attempt
+                  that measured the
+                  composition
+                  (default: None)
+  --reason REASON
+                  reason for the final
+                  disposition
+                  (default: None)
+
+Example: ci-campaign resolve-combination --record campaign.json --index 1 --verdict selected --attempt 2
+
+status
+usage: ci-campaign status
+                          --record RECORD
+
+Resume brief for the campaign record.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+
+Example: ci-campaign status --record campaign.json
+
+context
+usage: ci-campaign context
+                           --record RECORD
+
+One-screen continuation brief.
+
+options:
+  --record RECORD
+                  path to the campaign
+                  record
+
+Example: ci-campaign context --record campaign.json
+
+version
+usage: ci-campaign version
+
+Print the source version.
+
+Example: ci-campaign version
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
