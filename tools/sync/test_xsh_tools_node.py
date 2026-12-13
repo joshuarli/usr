@@ -305,6 +305,34 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
         self.assertIn(new, upgraded["tree"])
         self.assertNotIn(self.release("old"), "\n".join(upgraded["ownership"][0]))
 
+    def test_stale_node_releases_are_removed_when_the_selected_release_is_installed_or_current(self):
+        self.node_archive()
+        new = self.release("new")
+        old = [f"{version}-npm10.0.0-{self.target}" for version in ("26.11.0", "26.12.0")]
+
+        def stale():
+            for release in old:
+                self.node_home(release, link=None, launchers=False)
+
+        def installed():
+            self.node_home(f"26.13.0-npm10.0.0-{self.target}")
+            stale()
+
+        def current():
+            self.node_home(new, npm="11.1.0", version=self.node_version)
+            stale()
+
+        listed = re.compile(r"\.local/share/nodejs/[0-9][^/]+")
+        for name, prepare in (("upgrade", installed), ("current", current)):
+            with self.subTest(case=name):
+                self.reset_home()
+                (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+                prepare()
+                run = self.step("xsh", "nodejs")
+                self.assertEqual(sorted(entry.rsplit("/", 1)[1] for entry in run["tree"] if listed.fullmatch(entry)), [new])
+                self.assertEqual([task["state"] for task in run["report"]], ["applied"])
+                self.assertEqual(self.step("xsh", "nodejs")["report"][0]["state"], "current")
+
     @unittest.skipIf(xsh_prepared.updating(), "replays a recorded fixture")
     def test_a_corrupted_fixture_fails_the_replay(self):
         name = "XshNodeToolsTests.test_nodejs_install_repeat_heal_and_upgrade_match_python.json"
@@ -891,6 +919,22 @@ class XshNodeToolsTests(test_integration.XshToolsFixture):
         self.assertNotIn(".local/share/agent-browser", retired["tree"])
         kept = self.journey([(("agent-browser",), 0)], lambda: (self.browser(), self.legacy_browser(extra=True)))[0]
         self.assertIn("Warning: leaving <root>/home/.local/share/agent-browser; it holds files the npm install did not create", "\n".join(kept["stderr"]))
+
+    def test_old_native_releases_are_pruned_to_the_current_and_one_previous(self):
+        for tool, serve, root, versions in (("pnpm", self.pnpm, "pnpm-native", ("v10.1.0", "v10.2.0", "v10.3.0")),
+                                            ("agent-browser", self.browser, "agent-browser-native", ("v0.50.0", "v0.51.0", "v0.52.0"))):
+            with self.subTest(tool=tool):
+                self.reset_home()
+                (self.root / "home/.local/bin").mkdir(parents=True, exist_ok=True)
+                listed = re.compile(rf"\.local/share/{root}/releases/(v[0-9.]+)-[0-9a-f]{{12}}")
+                runs = []
+                for version in versions:
+                    serve(version)
+                    runs.append(self.step("xsh", tool))
+                for run, expected in zip(runs, (versions[:1], versions[:2], versions[1:])):
+                    found = sorted(match[1] for name in run["tree"] if (match := listed.fullmatch(name)))
+                    self.assertEqual(found, sorted(expected))
+                self.assertNotIn(f"{versions[0]}-", "\n".join(runs[2]["ownership"][0]))
 
     def test_agent_browser_refusals_match_python(self):
         asset = BROWSER_ASSETS[self.target]
