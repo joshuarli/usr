@@ -10,15 +10,6 @@ Next: 197
 - **Fix with:** durable-state
 - **Effort:** M
 
-### USR-105 · P2 · A worker that leaves a background process stays running and cannot be cancelled
-
-- **Area:** pi-subagent-bridge · process lifecycle
-- **Where:** tools/pi-subagent-bridge/src/command.ts:73, 150; src/codex.ts:67; src/hybrid.ts:148
-- **Problem:** workerAlive treats a Codex or Command Code run as alive while any member of the leader's process group lives, but cancel verifies only the leader's identity and refuses to signal once it has exited. The worker prompt tells workers to detach slow commands, so one leftover server or sleep & keeps the session running with a success receipt on disk, holds the worktree lease, and worker_cancel returns interrupted false. A scratch test spawning sh -c 'sleep 20 & exit 0' with a success result printed state after leader exit: running and cancel signaled: false.
-- **Recommendation:** While the recorded process group still exists, let cancel signal the group (a pgid cannot be reused while the group lives), or report a distinct state for a leader that exited with a receipt while descendants remain, so the lease and the parent's next step are clear. Acceptance: that fixture can be cancelled through worker_cancel and status then leaves running.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** M
-
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
 - **Area:** pi-subagent-bridge · test isolation
