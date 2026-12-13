@@ -79,6 +79,14 @@ jobs:
           TMPDIR: ${{ github.workspace }}/.work/tmp
         run: make lint
 
+      - name: Install the bridge development tooling
+        if: github.event_name == 'pull_request'
+        env:
+          HOME: ${{ github.workspace }}/.work/ci-home
+          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
+          TMPDIR: ${{ github.workspace }}/.work/tmp
+        run: sh tools/pi-subagent-bridge/dev-install.sh
+
       - name: Run checks for the files this pull request changes
         if: github.event_name == 'pull_request'
         env:
