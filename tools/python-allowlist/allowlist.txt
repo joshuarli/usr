@@ -83,8 +83,6 @@ tools/pi/test_runtime_profiles.py
 tools/pi/test_sync_bridge_offline.py
 tools/session/session.py
 tools/session/tests/test_session.py
-tools/skills/test_usage.py
-tools/skills/usage.py
 tools/standards/test_native.py
 tools/sync/capabilities.py
 tools/sync/checks.py
