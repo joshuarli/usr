@@ -104,6 +104,7 @@ PUSH_GUARD = Area("the repository pre-push hook (`.githooks`)")
 PY_ALLOWLIST = Area("a Python file or the Python allowlist (`tools/python-allowlist`)")
 XSH_FS_LINT = Area("an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`)")
 ZSH = Area("zsh shim")
+SH_SHIM = Area("`sh` shim and shared shell environment")
 MDTOOL = Area("a hook or `mdtool`")
 PERF_GATE = Area("`perf-gate-ready`")
 GPU_GATE = Area("`gpu-gate-ready`")
@@ -345,6 +346,7 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.local/bin/codex-campaign-closeout", "dotfiles/base/.local/bin/codex_campaign_closeout.xsh",
            "dotfiles/codex-campaign-closeout-test.sh", "dotfiles/codex-campaign-closeout-test.xsh",
            "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"), tmpdir=True),
+    Check("sh-shim", (SH_SHIM,), ("sh", "dotfiles/sh-shim-test.sh"), ("dotfiles/base/.local/bin/sh", "dotfiles/base/.config/sh/config.sh", "dotfiles/sh-shim-test.sh", "dotfiles/dsh-launcher-test.sh", "dotfiles/base/.local/bin/dsh")),
     Check("zshenv", (ZSH,), ("sh", "zshenv-test.sh"), ("dotfiles/base/.zshenv", "dotfiles/base/.zprofile", "dotfiles/base/.config/sh/config.sh", "dotfiles/zshenv-test.sh"), cwd="dotfiles"),
     Check("zsh-shim", (ZSH,), ("sh", "zsh-shim-test.sh"), ("dotfiles/darwin/.local/bin/zsh", "dotfiles/base/.local/bin/bash", "dotfiles/base/.config/sh/config.sh", "dotfiles/zsh-shim-test.sh"), cwd="dotfiles"),
     Check("mdtool-selftest", (MDTOOL,), py("tools/mdtool/src/mdtool.py", "selftest"), ("tools/mdtool/", "dotfiles/base/.local/bin/mdtool")),
