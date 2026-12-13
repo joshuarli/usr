@@ -83,10 +83,10 @@ remain visible until a later successful write or a hub restart.
 When writes repeatedly change the store while a read is being assembled, the
 hub returns a busy-store response after eight attempts.
 
-## Claude hooks and MCP
+## Hooks and MCP
 
 Run `agent-mail hook PostToolUse` and `agent-mail hook UserPromptSubmit` as
-Claude hooks. On enrolled hosts, each event reads pending mail synchronously
+Claude or Codex hooks. On enrolled hosts, each event reads pending mail synchronously
 under the per-identity lock and emits previously unsurfaced messages in
 `hookSpecificOutput.additionalContext`. The hook emits context before advancing
 its cursor. A `Stop` hook reads open asks synchronously and reports them as a
@@ -94,6 +94,14 @@ blocking decision. Unconfigured hosts make no hub requests. Hook surfacing uses
 a separate per-session cursor under
 `${XDG_STATE_HOME:-$HOME/.local/state}/agent-mail/`, with private permissions.
 Acknowledging mailbox delivery does not advance this cursor.
+
+`agent-mail-check [--ack]` is the shared check for harnesses without hooks. It
+runs `agent-mail pending --json`, prints the pending messages as one JSON array,
+and reports through its exit status: 0 nothing pending, 3 mail waiting, 1
+`agent-mail` failed, 2 invalid option. With `--ack` it acknowledges what it
+returns, so each message wakes a session once. It is a separate launcher so the
+hook reference `tools/mail/mail.py` stays byte-identical to the one the native
+`usr-hook` embeds.
 
 Run `agent-mail mcp` as a stdio MCP server. It implements JSON-RPC 2.0 and MCP
 protocol version `2025-06-18`. Its tools are `send`, `ask`, `reply`, `pending`,
@@ -103,19 +111,34 @@ poll cursor is local to the server process, so restarting the server can emit
 older messages again. Hook and MCP surfacing are independent.
 
 **Delivery is not implied by tool registration.** Only Claude Code consumes the
-`claude/channel` notification automatically. Every other harness has the MCP
-tools and must establish an explicit polling path: call `pending` (without
-`--ack`) at the start of a turn or before reporting completion, then
-`pending --ack` once the messages are handled. A harness that neither receives
-a channel notification nor polls can still send mail, but it will not wake for
-incoming mail on its own. This is a documented capability difference, not a
-promise that every MCP client processes channel messages.
+`claude/channel` notification. Every other harness has the MCP tools and gets
+its wakeup from one of the paths below. A harness with none of them can still
+send mail, but it will not wake for incoming mail on its own. This is a
+documented capability difference, not a promise that every MCP client processes
+channel messages.
+
+| Harness | Wakeup path |
+| --- | --- |
+| Claude Code | Channel notification, plus the tracked `PostToolUse`, `UserPromptSubmit` and `Stop` hooks |
+| Codex | The tracked `UserPromptSubmit`, `PostToolUse` and `Stop` hooks in `~/.codex/config.toml`, the same commands as Claude's, with trusted hashes kept by `python3 -I tools/hook-fastpath/replay.py codex-trust --write` |
+| Pi | The `agent-mail.js` extension runs `agent-mail-check --ack` before each agent run and adds the messages as a context message when the exit status is 3; scoped workers skip it |
+| OpenCode | No hook runs. Poll explicitly: call `pending` (without `ack`) at the start of each turn and before reporting completion, then `pending` with `ack` once the messages are handled. `agent-mail-check` is the shell form |
+| Devin, Antigravity, Copilot, fx, Muse | No `agent-mail` registration; these harnesses neither send nor receive mail |
+
+`tools/mail/test_mail.py` proves each row offline against a scratch hub: it runs
+the registered Claude and Codex hook commands, runs the Pi extension against a
+fake Pi API, checks the OpenCode registration and its poll step, runs `agent-mail-check`,
+and fails when `harnesses.json` enables a harness the table does not declare.
 
 The same distinction applies to identity. The session name is derived from the
 nearest ancestor agent process, including Claude, Codex, Pi, OpenCode, Devin,
-Command Code, Antigravity, DeepSeek, fx and Muse; a harness boundary that starts
-an agent under a different executable should set `AGENT_MAIL_SESSION` explicitly
-so its mailbox stays stable across restarts.
+Command Code, Antigravity, DeepSeek, fx and Muse. A harness boundary that starts
+an agent under a different executable (a `node` launcher around Pi, for
+instance) must set `AGENT_MAIL_SESSION` explicitly, and the MCP server and the
+wakeup path must see the same value, so the mailbox stays stable and they agree.
+The code-mode lifecycle and Pi mail checks set it explicitly. The `pi-codex-api`
+profiles use a private agent directory without an `agent-mail` registration, so
+they receive no mail.
 
 ## Harness registration
 
@@ -129,7 +152,7 @@ configures:
 | Codex | the tracked `[mcp_servers.agent-mail]` entry in `~/.codex/config.toml` |
 | OpenCode | the tracked `mcp.servers.agent-mail` entry in `~/.config/opencode/opencode.json` |
 
-The tracked Claude hooks in `dotfiles/base/.claude/settings.json` run
+The tracked Claude hooks in `dotfiles/base/.claude/settings.json` and Codex hooks in `dotfiles/base/.codex/config.toml` run
 `usr-hook mail PostToolUse`, `usr-hook mail UserPromptSubmit` and
 `usr-hook mail Stop` when `~/.local/bin/usr-hook` is installed, and otherwise
 `agent-mail hook PostToolUse`, `agent-mail hook UserPromptSubmit` and

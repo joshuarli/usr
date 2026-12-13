@@ -9,6 +9,7 @@ mkdir "$scratch/bin" "$scratch/home" "$scratch/tmp"
 ln -s /bin/cat "$scratch/bin/cat"
 
 for script in \
+    dotfiles/base/.local/bin/agent-mail-check \
     dotfiles/base/.local/bin/docker-killall \
     dotfiles/base/.local/bin/drive-artifacts \
     dotfiles/base/.local/bin/pk \
