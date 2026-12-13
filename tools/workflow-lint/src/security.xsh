@@ -13,6 +13,11 @@ const UNTRUSTED = [
   "github.event.head_commit.author.name", "github.event.head_commit.author.email", "github.event.commits",
   "github.event.pull_request.head.ref", "github.event.pull_request.head.label", "github.head_ref",
   "github.ref", "github.event.pull_request.head.sha",
+  "github.event.workflow_run.head_branch", "github.event.workflow_run.display_title",
+  "github.event.workflow_run.head_commit.message", "github.event.workflow_run.head_commit.author.name",
+  "github.event.workflow_run.head_commit.author.email", "github.event.workflow_run.head_commit.committer.name",
+  "github.event.workflow_run.head_commit.committer.email", "github.event.workflow_run.head_repository.description",
+  "github.event.workflow_run.pull_requests.head.ref",
 ]
 const SAFE = [
   "github.event.pull_request.number", "github.event.issue.number", "github.event.pull_request.base.sha",
@@ -273,6 +278,14 @@ export pure findings(doc: model.Document, is_action: Bool) -> List[rules.Diagnos
     if source != "" {
       out = out.push(rules.report(script, .TemplateInjection,
         f"untrusted context '{source}' flows into 'run:'; interpolation runs before the shell so quoting does not sanitize (report only; reroute through 'env:' instead)"))
+    }
+    if uses.step_repository(doc, step) == "actions/github-script" {
+      let code = model.get(doc, model.get(doc, step, "with"), "script")
+      let script_source = first_untrusted(expressions.inners(code.text))
+      if script_source != "" {
+        out = out.push(rules.report(code, .TemplateInjection,
+          f"untrusted context '{script_source}' flows into 'with.script' of actions/github-script; interpolation runs before the script so escaping does not sanitize (report only; reroute through 'env:' and read process.env instead)"))
+      }
     }
     out = out + credentials(doc, step, script, inners)
     if ![marker for marker in REMOVED_COMMANDS if marker in script.text].is_empty() {
