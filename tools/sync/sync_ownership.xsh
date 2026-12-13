@@ -17,7 +17,9 @@ proc octal(mode: Int) -> Str {
   text
 }
 
-proc fingerprint_input(item: Path, label: Str, sparse: Bool, spool: Path, header: Path, offset: Int) -> Result[Int, Error] {
+const RUNTIME_CACHE = "__pycache__"
+
+proc fingerprint_input(item: Path, label: Str, sparse: Bool, prune: Bool, spool: Path, header: Path, offset: Int) -> Result[Int, Error] {
   let stat = fs.stat(item, follow_symlinks: false)?
   let mode = octal(stat.mode)
   let line = match stat.kind {
@@ -31,7 +33,8 @@ proc fingerprint_input(item: Path, label: Str, sparse: Bool, spool: Path, header
   var end = offset + copied.bytes
   if stat.kind == "dir" {
     for child in fs.children(item, ordered: true)? {
-      end = fingerprint_input(child.path, f"{label}/{child.name}", sparse, spool, header, end)?
+      if prune and child.name == RUNTIME_CACHE and entry_kind(child.path)? == "dir" { continue }
+      end = fingerprint_input(child.path, f"{label}/{child.name}", sparse, prune, spool, header, end)?
     }
   } else if stat.kind == "file" and !sparse {
     let body = bytes.copy_file(item, spool, dest_offset: end, truncate: false)?
@@ -47,8 +50,18 @@ export proc link_fingerprint(item: Path) -> Result[Str, Error] {
   Ok(bytes.from_text(f"L . {octal(stat.mode)} {item.readlink()?}\n").sha256().hex())
 }
 
-## Fingerprint a path as Python sync's manifest does, or null when it is missing or not of the claimed kind.
+## Fingerprint a path as Python sync's manifest does, or null when it is missing or not of the claimed kind. A directory claim leaves out
+## the `__pycache__` directories running an interpreter writes into its release tree, so that use does not change the proof.
 export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
+  fingerprint_tree(item, kind, scratch, kind == "D")
+}
+
+## The fingerprint of a path with every entry counted, as proofs recorded before `fingerprint` left runtime caches out hold it.
+export proc exact_fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
+  fingerprint_tree(item, kind, scratch, false)
+}
+
+proc fingerprint_tree(item: Path, kind: Str, scratch: Path, prune: Bool) -> Result[Str?, Error] {
   let stat = match fs.stat(item, follow_symlinks: false) {
     Ok(found) => found
     Err(failure) => {
@@ -60,7 +73,7 @@ export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Er
   return Ok(null) when kind != "D" and stat.kind == "dir"
   let spool = fp"{scratch}/fingerprint"
   spool.write("")?
-  let _ = fingerprint_input(item, ".", kind == "S", spool, fp"{scratch}/header", 0)?
+  let _ = fingerprint_input(item, ".", kind == "S", prune, spool, fp"{scratch}/header", 0)?
   Ok((hash.sha256(spool)?).hex())
 }
 

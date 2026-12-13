@@ -52,32 +52,83 @@ proc lenient_resolve(location: Path, hops: Int) -> Path {
   }
 }
 
-proc proven(manifest: Map[sync_ownership.Claim], item: Entry, identity: Str) -> Result[Bool, Error] {
+## The directory sync's caches live under, `${XDG_CACHE_HOME:-$HOME/.cache}/usr`.
+export proc cache_root(home: Path) -> Result[Path, Error] {
+  let configured = env.get_or("XDG_CACHE_HOME", "")?
+  Ok(fp"{if configured.starts_with("/") { configured } else { fp"{home}/.cache".display() }}/usr")
+}
+
+proc disposable(item: Entry, cache: Path) -> Bool {
+  item.kind == "D" and item.path != cache and item.path.starts_with(cache)
+}
+
+proc judged(manifest: Map[sync_ownership.Claim], item: Entry, identity: Str, cache: Path, scratch: Path) -> Result[Str, Error] {
+  return Ok("ok") when disposable(item, cache)
   let key = item.path.display()
-  return Ok(false) when key not in manifest.keys()
+  return Ok("unverified") when key not in manifest.keys()
   let claim = manifest.get(key)?
-  Ok(claim.kind == item.kind and claim.fingerprint == identity)
+  return Ok("drifted") when claim.kind != item.kind
+  return Ok("ok") when claim.fingerprint == identity
+  if item.kind == "D" and (sync_ownership.exact_fingerprint(item.path, "D", scratch)? ?? "") == claim.fingerprint { return Ok("ok") }
+  Ok("drifted")
+}
+
+## One recorded path and why uninstall would refuse it.
+export type Finding = {item: Entry, state: Str}
+
+## The present recorded files, directories, kache and structure claims uninstall would refuse, in record order: `unverified` when no proof exists, `drifted` when the object no longer matches it. A directory under the cache root needs no proof, because tools besides sync write into it, and a directory proof recorded before runtime caches were left out still counts.
+export proc audit(inventory: List[Entry], manifest: Map[sync_ownership.Claim], cache: Path, scratch: Path) -> Result[List[Finding], Error] {
+  var found: List[Finding] = []
+  for item in inventory {
+    if item.kind == "E" or disposable(item, cache) { continue }
+    if let identity = sync_ownership.fingerprint(item.path, item.kind, scratch)? {
+      let state = judged(manifest, item, identity, cache, scratch)?
+      if state != "ok" { found = found.push(Finding(item: item, state: state)) }
+    }
+  }
+  Ok(found)
+}
+
+proc screen(home: Path, resolved_home: Path, kache: Path, item: Entry) -> Result[Unit, Error] {
+  if item.kind == "K" and item.path != kache {
+    return Err(UninstallError.Refused(f"unrecognized kache ownership path: {item.path.display()}"))
+  }
+  let absolute = item.path.display().starts_with("/")
+  let allowed = absolute and (item.path.starts_with(home) or item.path.starts_with(p"/Applications"))
+  if !allowed or ".." in item.path.display().split("/") {
+    return Err(UninstallError.Refused(f"unsafe recorded uninstall path: {item.path.display()}"))
+  }
+  let parent = lenient_resolve(item.path.parent(), 0)
+  if !(parent.starts_with(resolved_home) or parent.starts_with(p"/Applications")) {
+    return Err(UninstallError.Refused(f"recorded uninstall path escapes its owner: {item.path.display()}"))
+  }
+  Ok()
+}
+
+## Refuse unless every recorded path lies in `home` or `/Applications` and a kache record names `kache`.
+export proc screened(home: Path, kache: Path, inventory: List[Entry]) -> Result[Unit, Error] {
+  let resolved_home = lenient_resolve(home, 0)
+  for item in inventory { screen(home, resolved_home, kache, item)? }
+  Ok()
+}
+
+## Record the proof of each unverified path, and of each drifted one when `drifted` is set, under the writer lease; returns what it recorded.
+export proc prove(ownership: Path, findings: List[Finding], drifted: Bool) -> Result[List[Entry], Error] {
+  let chosen = [found.item for found in findings if found.state == "unverified" or (drifted and found.state == "drifted")]
+  let claims = [sync_ownership.Owned(kind: item.kind, path: item.path) for item in chosen]
+  sync_ownership.merge(ownership, claims, [])?
+  Ok(chosen)
 }
 
 ## Refuse unless every recorded path lies in `home` or `/Applications`, a kache record names `kache`, and each present object matches its verified fingerprint.
 export proc verify(home: Path, kache: Path, inventory: List[Entry], manifest: Map[sync_ownership.Claim], scratch: Path) -> Result[Unit, Error] {
   let resolved_home = lenient_resolve(home, 0)
+  let cache = cache_root(home)?
   for item in inventory {
-    if item.kind == "K" and item.path != kache {
-      return Err(UninstallError.Refused(f"unrecognized kache ownership path: {item.path.display()}"))
-    }
-    let absolute = item.path.display().starts_with("/")
-    let allowed = absolute and (item.path.starts_with(home) or item.path.starts_with(p"/Applications"))
-    if !allowed or ".." in item.path.display().split("/") {
-      return Err(UninstallError.Refused(f"unsafe recorded uninstall path: {item.path.display()}"))
-    }
-    let parent = lenient_resolve(item.path.parent(), 0)
-    if !(parent.starts_with(resolved_home) or parent.starts_with(p"/Applications")) {
-      return Err(UninstallError.Refused(f"recorded uninstall path escapes its owner: {item.path.display()}"))
-    }
-    if item.kind == "E" { continue }
+    screen(home, resolved_home, kache, item)?
+    if item.kind == "E" or disposable(item, cache) { continue }
     if let identity = sync_ownership.fingerprint(item.path, item.kind, scratch)? {
-      if !proven(manifest, item, identity)? {
+      if judged(manifest, item, identity, cache, scratch)? != "ok" {
         return Err(UninstallError.Refused(f"unverified or modified managed path: {item.path.display()}; preserving all files"))
       }
     }
@@ -111,14 +162,14 @@ proc by_depth(items: List[Entry], deepest_first: Bool) -> List[Entry] {
 
 ## Remove the verified directories, files and kache (through `remove_kache`, which returns its exit status), then the empty `E` directories and both ownership records; the bridges are already removed.
 export proc remove(ownership: Path, manifest_file: Path, inventory: List[Entry], manifest: Map[sync_ownership.Claim], scratch: Path,
-                   remove_kache: RemoveKache) -> Result[Unit, Error] {
+                   cache: Path, remove_kache: RemoveKache) -> Result[Unit, Error] {
   var removed: List[Path] = []
   let directories = by_depth([item for item in inventory if item.kind == "D"], false)
   for item in directories {
     if removed_under(item.path, removed) { continue }
     if real_dir(item.path) {
-      let identity = sync_ownership.fingerprint(item.path, "D", scratch)? ?? ""
-      return Err(UninstallError.Refused(f"changed during uninstall: {item.path.display()}")) when !proven(manifest, item, identity)?
+      let identity = if disposable(item, cache) { "" } else { sync_ownership.fingerprint(item.path, "D", scratch)? ?? "" }
+      return Err(UninstallError.Refused(f"changed during uninstall: {item.path.display()}")) when judged(manifest, item, identity, cache, scratch)? != "ok"
       item.path.remove()?
       removed = removed.push(item.path)
     }
@@ -127,7 +178,7 @@ export proc remove(ownership: Path, manifest_file: Path, inventory: List[Entry],
     if removed_under(item.path, removed) { continue }
     if item.kind in ["F", "K", "S"] {
       if let identity = sync_ownership.fingerprint(item.path, item.kind, scratch)? {
-        return Err(UninstallError.Refused(f"changed during uninstall: {item.path.display()}")) when !proven(manifest, item, identity)?
+        return Err(UninstallError.Refused(f"changed during uninstall: {item.path.display()}")) when judged(manifest, item, identity, cache, scratch)? != "ok"
         if item.kind == "K" {
           let status = remove_kache()?
           return Err(UninstallError.Refused(f"kache uninstall failed with status {status}")) when status != 0

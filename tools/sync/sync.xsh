@@ -445,7 +445,41 @@ proc uninstall() -> Result[Int, Error] {
   bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
   bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?
   bridge_removal(sync_bridges.mail_remove(mail_env()?), "agent-mail and Intercom removal")?
-  sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, scratch, remove_kache)?
+  sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, scratch, sync_uninstall.cache_root(home()?)?, remove_kache)?
+  Ok(0)
+}
+
+proc prove() -> Result[Int, Error] {
+  for location in [home()?, link_target()?] {
+    return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
+  }
+  return Err(DispatchError.Failed("prove cannot record proofs with TARGET different from HOME")) when !same_home()?
+  let unknown = [name for name in arguments if name != "--drifted"]
+  return Err(DispatchError.Usage(f"prove does not take {unknown[0]}")) when unknown.len() > 0
+  settle_state()?
+  let state = ownership_file()?
+  state.parent().mkdir(parents: true)?
+  let lease_path = Path(state.display() + ".lock")
+  return Err(DispatchError.Failed(f"symlinked ownership lease: {lease_path}")) when lease_path.is_symlink() ?? false
+  sync_ownership.private_lease(lease_path)?
+  let lease = fs.lock(lease_path)?
+  defer { fs.unlock(lease)? }
+  sync_ownership.discard_abandoned(state)?
+  let manifest = sync_ownership.load(state)?
+  let inventory = sync_uninstall.records(state)?
+  let stage = fs.tempdir()?
+  defer { stage.close()? }
+  let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
+  sync_uninstall.screened(home()?, kache, inventory)?
+  let findings = sync_uninstall.audit(inventory, manifest, sync_uninstall.cache_root(home()?)?, stage.host_path()?)?
+  let accepting = "--drifted" in arguments
+  let chosen = sync_uninstall.prove(state, findings, accepting)?
+  for item in chosen {
+    print f"proved: {item.path.display()}"
+  }
+  for found in findings {
+    if found.item not in chosen { print f"{found.state}: {found.item.path.display()}" }
+  }
   Ok(0)
 }
 
@@ -465,6 +499,7 @@ proc dispatch() -> Result[Int, Error] {
     "apply" => home_command()
     "bridge" => home_command()
     "uninstall" => uninstall()
+    "prove" => prove()
     "layers" => {
       sync_links.layers(root, platform)?
       Ok(0)
