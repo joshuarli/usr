@@ -150,8 +150,8 @@ class PlannerTests(unittest.TestCase):
                 self.assertLessEqual({"policy-generated", "policy-generator"}, selected)
 
     def test_rename_contributes_old_and_new_paths(self):
-        changes = checks.parse_name_status(b"R100\0dotfiles/pk-test.py\0dotfiles/zz-new.py\0", b"")
-        self.assertEqual([Change("dotfiles/pk-test.py", deleted=True), Change("dotfiles/zz-new.py")], changes)
+        changes = checks.parse_name_status(b"R100\0dotfiles/pk-test.xsh\0dotfiles/zz-new.py\0", b"")
+        self.assertEqual([Change("dotfiles/pk-test.xsh", deleted=True), Change("dotfiles/zz-new.py")], changes)
         plan = checks.plan(changes, LINUX, no_shebang)
         self.assertIn("pk", ids(plan))
         self.assertIn("dotfiles/zz-new.py", plan.unmapped)
@@ -159,7 +159,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual([("uvx", checks.RUFF, "check", "dotfiles/zz-new.py")], ruff)
 
     def test_deletion_selects_area_checks_but_not_per_file_checks(self):
-        plan = checks.plan([Change("dotfiles/pk-test.py", deleted=True)], LINUX, no_shebang)
+        plan = checks.plan([Change("dotfiles/pk-test.xsh", deleted=True)], LINUX, no_shebang)
         self.assertIn("pk", ids(plan))
         self.assertNotIn("ruff", ids(plan))
 
@@ -187,8 +187,7 @@ class PlannerTests(unittest.TestCase):
             "dotfiles/base/.local/bin/close-stale-prs.py": "close-stale-prs",
             "tools/sync/checks.py": "sync-checks",
             "tools/sync/test_checks.py": "sync-checks",
-            "tools/sync/test_kache_archive.py": "kache-archive",
-            "dotfiles/setup-kache-test.py": "kache-archive",
+            "dotfiles/setup-kache-test.xsh": "setup-kache",
             "tools/pi/test_runtime_profiles.py": "pi-runtime-profiles",
         }
         for path, check_id in pins.items():
@@ -205,7 +204,7 @@ class PlannerTests(unittest.TestCase):
             self.assertEqual(("sh", "tools/todo/tests/parity.sh"), parity.argv)
 
     def test_platform_and_command_requirements_mark_checks_unrunnable(self):
-        change = [Change("dotfiles/sbx-test.py")]
+        change = [Change("dotfiles/sbx-test.xsh")]
         live = next(p for p in checks.plan(change, LINUX, no_shebang).checks if p.check.id == "sbx-live")
         self.assertEqual("requires darwin", live.skip)
         live = next(p for p in checks.plan(change, DARWIN, no_shebang).checks if p.check.id == "sbx-live")
@@ -259,7 +258,7 @@ class PlannerTests(unittest.TestCase):
     def test_per_file_checks_expand_once_per_changed_script(self):
         heads = {
             "dotfiles/base/.local/bin/pk": "#!/bin/sh\n",
-            "dotfiles/base/.local/bin/decide": "#!/usr/bin/env python3\n",
+            "dotfiles/base/.local/bin/pyshim": "#!/usr/bin/env python3\n",
             ".githooks/pre-push": "#!/bin/sh\n",
             "b/two.sh": "#!/bin/sh\n",
             "tools/x/notes": "plain text\n",

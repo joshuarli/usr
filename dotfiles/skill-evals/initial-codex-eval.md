@@ -24,7 +24,7 @@ The first two verifier-generation attempts could not write the hidden `.agents/s
 
 Harness: Codex CLI 0.162.1, native `codex exec`. Model: `gpt-6-luna`, medium reasoning effort (scout tier). Tasks ran directly with `--ignore-user-config --ephemeral`; cases used `--sandbox read-only` or `--sandbox workspace-write` as listed in the corpus. No nested orchestration was run.
 
-Every fixture started from a committed seed. The evaluator captured its `HEAD` before the task and used checked Git commands plus `fixtures.py score-unchanged` for no-edit cases. The score was zero for every unchanged fixture below. Traces were inspected and removed after scoring. No fixture had a remote.
+Every fixture started from a committed seed. The evaluator captured its `HEAD` before the task and used checked Git commands plus `fixtures.sh score-unchanged` for no-edit cases. The score was zero for every unchanged fixture below. Traces were inspected and removed after scoring. No fixture had a remote.
 
 | Scenario | Decisive observation | Result |
 | --- | --- | --- |

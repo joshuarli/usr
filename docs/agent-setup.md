@@ -80,8 +80,8 @@ An enabled switch means configuration and routing participation, not that every 
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 | Harness | Capability | Named check |
 | --- | --- | --- |
-| Claude Code | Contract | `dotfiles/instructions-test.py` |
-| Codex | Contract | `dotfiles/instructions-test.py` |
+| Claude Code | Contract | `dotfiles/instructions-test.xsh` |
+| Codex | Contract | `dotfiles/instructions-test.xsh` |
 | Claude Code | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |
 | Codex | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |
 | Pi | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |

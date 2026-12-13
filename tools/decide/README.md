@@ -1,6 +1,6 @@
 # decide
 
-A small standard-library CLI for **bounded advisory classification** with Cloudflare's **Clef-flash only**. No Worker to deploy, no agent framework, and no authority over tool permissions or execution. Installed as `decide` through `dotfiles/base/.local/bin/decide`.
+A small XSH CLI for **bounded advisory classification** with Cloudflare's **Clef-flash only**. No Worker to deploy, no agent framework, and no authority over tool permissions or execution. Installed as `decide` through `dotfiles/base/.local/bin/decide`.
 
 ## Authentication
 
