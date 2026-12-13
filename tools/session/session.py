@@ -37,7 +37,6 @@ SESSION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 HARNESSES = ("claude", "codex", "pi", "opencode", "devin", "antigravity")
 TEXT_LIMIT = 20000
 TOOL_LIMIT = 4000
-HANDOFF_EVENTS = 40
 
 
 class SessionError(Exception):

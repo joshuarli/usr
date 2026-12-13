@@ -30,15 +30,6 @@ class CtrsTarget(TypedDict, total=False):
     init: CtrsAsset
 
 
-class CtrsPin(TypedDict):
-    schema: int
-    repo: str
-    tag: str
-    release_url: str
-    targets: dict[str, CtrsTarget]
-    guest: CtrsAsset
-
-
 def asset_problem(value: object, forms: tuple[str, ...]) -> str:
     if not isinstance(value, dict) or set(value) != {"archive", "sha256"}:
         return "each asset needs exactly an archive and a sha256"
@@ -137,8 +128,3 @@ def binary_payload(path: Path, archive: str) -> bytes | None:
             return stream.read() if stream is not None else None
     except (KeyError, tarfile.TarError, OSError, EOFError):
         return None
-
-
-def guest_unpack_flag(archive: str) -> str:
-    """The tar flags that unpack a guest archive of either form."""
-    return "-xJf" if archive.endswith(".tar.xz") else "-xzf"

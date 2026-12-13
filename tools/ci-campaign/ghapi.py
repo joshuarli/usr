@@ -261,16 +261,6 @@ class GraphQLResult:
     data: dict[str, object]
     errors: tuple[GraphQLError, ...]
 
-    def errors_by_root(self, roots: set[str]) -> dict[str, str]:
-        messages: dict[str, list[str]] = {root: [] for root in roots}
-        for error in self.errors:
-            path = error.get("path")
-            root = path[0] if path is not None and len(path) > 0 else None
-            affected = {root} if isinstance(root, str) and root in roots else roots
-            for name in affected:
-                messages[name].append(error["message"])
-        return {root: "; ".join(dict.fromkeys(found)) for root, found in messages.items() if found}
-
 
 class Client:
     def __init__(
@@ -464,73 +454,6 @@ class Repository(TypedDict):
     allow_auto_merge: NotRequired[bool]
 
 
-class Account(TypedDict):
-    login: str
-    type: str
-
-
-class ListedRepositoryOwner(TypedDict):
-    login: NotRequired[str]
-
-
-class ListedRepository(TypedDict):
-    full_name: NotRequired[str]
-    archived: bool
-    owner: ListedRepositoryOwner
-
-
-class Topics(TypedDict):
-    names: list[str]
-
-
-class Release(TypedDict):
-    tag_name: str
-    target_commitish: str
-    html_url: str
-    published_at: str | None
-    draft: bool
-    prerelease: bool
-
-
-class Tag(TypedDict):
-    name: str
-
-
-class Commit(TypedDict):
-    sha: str
-
-
-class Comparison(TypedDict):
-    status: Literal["identical", "ahead", "behind", "diverged"]
-    ahead_by: int
-    behind_by: int
-
-
-class PullRequestHeadRepository(TypedDict):
-    full_name: str
-
-
-class PullRequestHead(TypedDict):
-    ref: str
-    sha: str
-    repo: PullRequestHeadRepository | None
-
-
-class PullRequest(TypedDict):
-    number: int
-    node_id: str
-    html_url: str
-    draft: NotRequired[bool]
-    merged_at: str | None
-    auto_merge: dict[str, object] | None
-    head: PullRequestHead
-
-
-class PullRequestMerge(TypedDict):
-    merged: bool
-    sha: NotRequired[str]
-
-
 class PullRequestBranch(TypedDict):
     ref: str
     sha: str
@@ -560,11 +483,6 @@ class WorkflowRun(TypedDict):
     html_url: str
     url: str
     pull_requests: list[WorkflowRunPullRequest]
-
-
-class WorkflowRuns(TypedDict):
-    total_count: int
-    workflow_runs: list[WorkflowRun]
 
 
 class WorkflowStep(TypedDict):
@@ -609,14 +527,6 @@ class ProtectionStatusChecks(TypedDict):
     enforcement_level: NotRequired[str]
     contexts: list[str]
     checks: list[RequiredStatusCheck]
-
-
-class BranchProtection(TypedDict):
-    required_status_checks: NotRequired[ProtectionStatusChecks]
-
-
-class ReviewProtection(TypedDict):
-    required_approving_review_count: int
 
 
 class BranchProtectionSummary(TypedDict):
@@ -717,106 +627,7 @@ class RollupContexts(TypedDict):
     nodes: list[RollupContext]
 
 
-class RollupStatus(TypedDict):
-    contexts: RollupContexts
-
-
-class RollupCommit(TypedDict):
-    statusCheckRollup: RollupStatus | None
-
-
-class RollupRepository(TypedDict):
-    object: RollupCommit | None
-
-
-class CommitOid(TypedDict):
-    oid: NotRequired[str]
-
-
-class DefaultBranchRef(TypedDict):
-    name: str
-    target: CommitOid | None
-
-
-class ParentRepository(TypedDict):
-    nameWithOwner: str
-    defaultBranchRef: DefaultBranchRef | None
-
-
-class RepositoryMetadata(TypedDict):
-    isArchived: NotRequired[bool]
-    isPrivate: NotRequired[bool]
-    defaultBranchRef: DefaultBranchRef | None
-    parent: NotRequired[ParentRepository | None]
-
-
-class RepositoryTopicName(TypedDict):
-    name: str
-
-
-class RepositoryTopic(TypedDict):
-    topic: RepositoryTopicName
-
-
-class RepositoryTopicConnection(TypedDict):
-    nodes: list[RepositoryTopic]
-
-
-class TopicsRepository(TypedDict):
-    repositoryTopics: RepositoryTopicConnection
-
-
-class OpenPullRequestNode(TypedDict):
-    number: int
-    url: str
-    mergeable: str
-    mergeStateStatus: str
-    title: str
-    isDraft: bool
-
-
-class OpenPullRequestConnection(TypedDict):
-    nodes: list[OpenPullRequestNode]
-
-
-class OpenPullRequestsRepository(TypedDict):
-    pullRequests: OpenPullRequestConnection
-
-
-class RefName(TypedDict):
-    name: str
-
-
-class RefConnection(TypedDict):
-    nodes: list[RefName]
-    pageInfo: PageInfo
-
-
-class RefsRepository(TypedDict):
-    refs: RefConnection
-
-
 RefTarget = TypedDict("RefTarget", {"__typename": str, "oid": str, "target": NotRequired[object]})
-
-
-class TagRef(TypedDict):
-    target: RefTarget | None
-
-
-class TagRefRepository(TypedDict):
-    ref: TagRef | None
-
-
-class AutoMergePullRequest(TypedDict):
-    url: str
-
-
-class EnablePullRequestAutoMergePayload(TypedDict):
-    pullRequest: AutoMergePullRequest
-
-
-class EnablePullRequestAutoMerge(TypedDict):
-    enablePullRequestAutoMerge: EnablePullRequestAutoMergePayload
 
 
 ROLLUP_CONTEXT_FIELDS = (

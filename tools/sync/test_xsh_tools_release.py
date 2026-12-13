@@ -32,8 +32,6 @@ OWNERS = {"e": ("laputa-systems", "e"), "fz": ("laputa-systems", "fz"), "fasterm
           "mactop": ("joshuarli", "mactop"), "view": ("joshuarli", "view")}
 STATIC = ("ish", "rage", "slsk", "shuck")
 MUSL = ("e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "syncthing", "stuff", "gh")
-PREFIXED = ("vault", "syncthing", "shuck")
-INSTALL_NAMES = {"shuck": "shellcheck", "lz": "less"}
 SHA = "a" * 40
 SEEDED = tuple(f".local/share/buildlib/cache/{tool}" for tool in test_integration.XshToolsFixture.BUNDLES)
 

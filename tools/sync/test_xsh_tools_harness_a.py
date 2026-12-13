@@ -129,10 +129,6 @@ class XshHarnessATests(test_integration.XshHomeFixture):
     def setenv(self, name: str, value: str):
         self.env[name] = self.xsh_env[name] = value
 
-    def unsetenv(self, name: str):
-        self.env.pop(name, None)
-        self.xsh_env.pop(name, None)
-
     def use(self, platform: str):
         """Set the host identity that the launcher reads from `uname`."""
         self.platform = platform
