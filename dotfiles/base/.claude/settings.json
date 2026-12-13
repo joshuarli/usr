@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I -S \"$HOME/.local/bin/agent-instructions.py\" claude",
+            "command": "\"$HOME/.local/bin/agent-instructions\" claude",
             "timeout": 5
           }
         ]

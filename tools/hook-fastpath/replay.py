@@ -103,8 +103,8 @@ def native_command(component: str, event: str) -> str:
 
 SESSION_HOOKS = {
     "worktree-create", "worktree-remove",
-    'python3 -I -S "$HOME/.local/bin/agent-instructions.py" claude',
-    'python3 -I -S "$HOME/.local/bin/agent-instructions.py" codex',
+    '"$HOME/.local/bin/agent-instructions" claude',
+    '"$HOME/.local/bin/agent-instructions" codex',
     '"$HOME/.local/bin/codex-campaign-closeout" hook',
 }
 SESSION_EVENTS = {"SessionStart", "SubagentStart", "WorktreeCreate", "WorktreeRemove", "Stop", "UserPromptSubmit"}
