@@ -72,7 +72,6 @@ Run with `TMPDIR="$PWD/.work/tmp"`; interpreter and Node requirements are in [de
 - Tool-call hook conformance and baseline: `tools/hook-fastpath/test_replay.py`; `python3 -I tools/hook-fastpath/replay.py check --reference` (offline) and `bench --reference` (timed, separate from tests).
 - `sync` installers and archives: `tools/sync/test_xsh_tools_*.py`; agent-mail MCP registration and Intercom retirement: `tools/sync/test_xsh_bridges.py`.
 - GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline and `gh actions-lock --verify` with GitHub authentication.
-- `pinact` CLI and workflow YAML lint fixtures: `tools/pinact/test_pinact.py`, `tools/pinact/tests/`.
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh`; `decide` CLI and JSON: `tools/decide/tests/test_decide.py`.
 - Many registered checks, including `tools/todo/tests/parity.sh`, run through `sh sync check --changed` rather than `make test`.
 - Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/`; full suite requires its documented development install.
@@ -83,6 +82,5 @@ Run with `TMPDIR="$PWD/.work/tmp"`; interpreter and Node requirements are in [de
 - macOS setup sequence: `host/macos/sync-test.py`; macOS utilities: `host/macos/macos-test.py`, `lean-test.py`.
 - `src/wol.py` CLI: `src/test_wol.py`; font utilities, `src/su-exec.c`: none.
 - Network endpoints and live provider behavior: none; fixture checks do not establish live service behavior.
-- Performance workloads: `make bench` times validated `sync links`, `sync plan`, `pinact`, `mdtool` and `todo` journeys on scratch fixtures under `.work/bench` (see [benchmarks](docs/development.md#benchmarks)); `cd tools/pi-subagent-bridge && npm run bench:runtime` compares local adapter/bridge samples.
-- Vendored PyYAML revision and source: `tools/pinact/src/pinact/_vendor/yaml/PROVENANCE.txt`.
+- Performance workloads: `make bench` times validated `sync links`, `sync plan`, `mdtool` and `todo` journeys on scratch fixtures under `.work/bench` (see [benchmarks](docs/development.md#benchmarks)); `cd tools/pi-subagent-bridge && npm run bench:runtime` compares local adapter/bridge samples.
 - Further component commands, platform prerequisites and fixture limits: `docs/development.md`.

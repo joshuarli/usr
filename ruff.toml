@@ -1,5 +1,4 @@
 target-version = "py315"
-extend-exclude = ["tools/pinact/src/pinact/_vendor/yaml/**"]
 force-exclude = true
 
 [lint]

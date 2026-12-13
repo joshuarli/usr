@@ -67,7 +67,7 @@ proc measure(repo: Path, reference: List[Str], candidate: List[Str]) -> Result[U
   Ok()
 }
 
-proc corpus(scratch: Path, repo: Path, launcher: List[Str]) -> Result[List[Observation], Error] {
+proc corpus(scratch: Path, repo: Path, source: Path, launcher: List[Str]) -> Result[List[Observation], Error] {
   let outputs = fp"{scratch}/outputs"
   outputs.mkdir()?
   let cache = fp"{scratch}/cache"
@@ -79,6 +79,11 @@ proc corpus(scratch: Path, repo: Path, launcher: List[Str]) -> Result[List[Obser
   let absent_manifest = fp"{outputs}/manifest.json"
   let negative = fp"{scratch}/negative"
   let example = fp"{scratch}/example"
+  let standards = "dotfiles/base/.agents/standards"
+  let listing = fp"{scratch}/listing"
+  run cp -R ${repo}/$standards $listing
+  let github_actions = fp"{source}/{standards}/github-actions.md".read_text()?
+  fp"{listing}/github-actions.md".write(github_actions)?
   negative.mkdir()?
   example.mkdir()?
   let header = "+++\nname='t'\nsummary='Test'\n[[trigger]]\npaths=['*.x']\n[examples]\nmatch=['a.y']\nskip=['b.x']\n+++\n## Code\n"
@@ -93,8 +98,8 @@ proc corpus(scratch: Path, repo: Path, launcher: List[Str]) -> Result[List[Obser
     Case(name: "gate-no-base", argv: ["gate"], stdin: "", outputs: []),
     Case(name: "gate-invalid", argv: ["gate", "--base", "missing-ref"], stdin: "", outputs: []),
     Case(name: "bare", argv: [], stdin: "", outputs: []),
-    Case(name: "list-text", argv: ["list"], stdin: "", outputs: []),
-    Case(name: "list-json", argv: ["list", "--json"], stdin: "", outputs: []),
+    Case(name: "list-text", argv: ["--dir", listing.display(), "list"], stdin: "", outputs: []),
+    Case(name: "list-json", argv: ["--dir", listing.display(), "list", "--json"], stdin: "", outputs: []),
     Case(name: "check-all-examples", argv: ["check"], stdin: "", outputs: []),
     Case(name: "check-invalid-frontmatter", argv: ["--dir", broken.display(), "check"], stdin: "", outputs: []),
     Case(name: "select-clean", argv: ["select"], stdin: "", outputs: []),
@@ -198,7 +203,7 @@ proc main() -> Result[Unit, Error] {
     if args == ["measure"] {
       measure(repo, reference, candidate)?
     } else {
-      let observations = corpus(scratch, repo, if args == ["record"] { reference } else { candidate })?
+      let observations = corpus(scratch, repo, source, if args == ["record"] { reference } else { candidate })?
       let fixture = fp"{source}/tools/standards/reference-corpus.jsonl"
       let lines = [json.encode(observation)? for observation in observations]
       assert observations.len() == 59, "expected 39 CLI cases and 20 history ranges"

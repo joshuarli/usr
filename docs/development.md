@@ -40,7 +40,6 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | owned shell tool help | `sh dotfiles/owned-help-test.sh` |
 | `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/ctrs-docker-test.py` |
 | `kache` setup | `python3 -I dotfiles/setup-kache-test.py`, `python3 -I tools/sync/test_kache_archive.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
-| `pinact` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_yaml.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_lint_rules.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_expressions.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py` |
 | GitHub Actions workflows and lockfile | `gh actions-lock --verify-local --fail-on-warning` |
 | `workflow-lint` and GitHub Actions workflow and action metadata | `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh parity` and `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh default` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
@@ -132,12 +131,8 @@ The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>
 | `sync-links-converged.xsh` | `sh sync links` on an already linked scratch home | it exits 0, reports the links task current, and leaves every path, byte, mode, inode and mtime of the home unchanged |
 | `sync-tools-warm.xsh`, `sync-tools-mixed.xsh` | `sh sync tools` for four locked tools from a seeded cache, with all missing and with two current and two missing | it exits 0, reports each tool task applied, and leaves exactly the seeded payloads, each launcher's exact link target, the per-tool receipts and ownership records with matching fingerprints, and the sentinel, with no staging leftovers |
 | `sync-plan.xsh` | `sh sync plan --json` for the server profile on a linked scratch home | it exits 0 and reports exactly the server profile's task inventory, each task once and in an expected state, with the links task current, matching counts and no conflicts |
-| `pinact-check` | `pinact --check` over the repository workflows | it exits 0 and prints no findings |
-| `pinact-lint` | `pinact lint --format json` over copies of the workflows plus one added unpinned workflow | it exits 1 with exactly one `unpinned-uses` finding, at the added step |
 | `mdtool-check` | `mdtool check --json` over a Git copy of the tracked tree with one added note containing a broken link | it exits 1, reports `L001` for that link, and checked files |
 | `todo-list`, `todo-check`, `todo-add` | `todo list --json`, `todo check --json`, and `todo add` on a 200-ticket backlog built from the ticket bodies in `TODO.md` | they return all 200 tickets, report no errors, and write the new ticket with `Next` advanced |
-
-The two legacy `pinact` workloads expect inline SHA pins and fail against workflows that use `actions.lock`. USR-188 tracks their retirement with the XSH workflow linter.
 
 Each sync row is checked after the timed run, outside the timer, against an expectation built from the fixture and its declared inputs, never from another run's output. Hosts differ only where declared: `host:alpine` and `host:mac-packages` states, and the empty `.local/state/dl` directory that `sync plan` creates. `test_bench.py` fails if a row named for an executor does not launch that executor's runtime.
 

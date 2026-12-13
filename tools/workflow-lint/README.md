@@ -20,10 +20,9 @@ must be regular UTF-8 files up to 16 MiB. Explicit symlinks are rejected.
 The CLI reads `.github/workflows/actions.lock` from the Git root, or from the
 current directory outside Git. A mutable reference produces an `unpinned-uses`
 finding unless it invokes an action and its workflow lists the dependency's pin
-in the lock. Reusable workflow calls still require a full commit SHA.
-A malformed
-or unsupported lockfile exits 2. Use `gh actions-lock --verify-local --fail-on-warning`
-for lock verification. The linter reads the
+in the lock. Reusable workflow calls still require a full commit SHA. A malformed
+or unsupported lockfile exits 2. Use
+`gh actions-lock --verify-local --fail-on-warning` for lock verification. The linter reads the
 [v0.0.3 lockfile schema](https://github.com/github/actions-lockfile/blob/main/schema/lockfile-v0.0.3.json).
 
 ## Verify
@@ -34,19 +33,13 @@ From the repository root:
 mkdir -p .work/tmp
 TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh parity
 TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh default
-TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh --reference
 ```
 
-The first two checks run in the registry. The last also runs the legacy pinact
-CLI offline on the corpus. All three use the installed
-workflow-lint launch path and require a runtime with `yaml.compose`.
-
-`sources.jsonl` preserves source bytes and logical paths from pinact's checked-in
-corpus and YAML inputs exercised by its lint, expression, security, parser, and
-fix tests. Test names in the paths identify the original inputs. The
-`fixtures/composer` paths exercise additional YAML composition differences.
-The corpus includes usr and repomod workflows, a laputa-systems release
-workflow, and examples from actionlint, jactionlint, and zizmor.
+Both checks run in the registry using the launcher and the pinned runtime.
+Parity materializes the source bytes and logical paths in `sources.jsonl` and
+compares the CLI with recorded findings. The corpus includes usr and repomod
+workflows, a laputa-systems release workflow, and examples from actionlint,
+jactionlint, and zizmor.
 
 `pinact-findings.jsonl` records strict findings with `fixable` normalized to false
 and the catalog-only rule removed. YAML syntax findings compare by file, rule ID,

@@ -72,7 +72,7 @@ test: ## Run the repository and policy test suites
 lint: ## Run repository lint checks
 	@./lint
 
-bench: ## Time representative sync, pinact, mdtool and todo journeys (BENCH_ARGS=--rounds N)
+bench: ## Time representative sync, mdtool and todo journeys (BENCH_ARGS=--rounds N)
 	@mkdir -p .work/tmp
 	@TMPDIR="$$PWD/.work/tmp" python3 -I tools/bench/bench.py $(BENCH_ARGS)
 

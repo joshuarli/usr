@@ -46,7 +46,7 @@ Judge `pi-subagent-bridge` and harness MCP registrations from what sessions did,
 
 ## Custom tools
 
-Judge the CLI tools the contract tells agents to use from the tool calls that ran them, not from contract text or a file's own docs. A skill listing names every skill in every session; likewise every session loads the contract line naming `fastermod`, `standards`, `todo`, `pinact` and their kin. Count command strings, and exclude sessions whose only mention is an injected instruction or a tool output.
+Judge the CLI tools the contract tells agents to use from the tool calls that ran them, not from contract text or a file's own docs. A skill listing names every skill in every session; likewise every session loads the contract line naming `fastermod`, `standards`, `todo` and their kin. Count command strings, and exclude sessions whose only mention is an injected instruction or a tool output.
 
 1. **Count.** Per tool, count invocations and their mode flags in the window. Compare against the contract's guidance: a tool the contract names but agents never invoke is an adoption question, not a success.
 2. **Sample outcomes.** Read up to 5 invocations per tool. Note date, harness, project, mode, whether output was suppressed, and the next action. Classify each as right, wrong (guessed flag, silent fallback, bypassed for `sed`/`perl`), or forced. A guessed flag that exits non-zero and is followed by a manual edit is a defect, not a papercut.

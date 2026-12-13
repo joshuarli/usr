@@ -25,7 +25,6 @@ ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "dotfiles/base/.local/bin"
 WORK = ROOT / ".work/bench"
 TICKETS = 200
-UNPINNED = "name: added\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n"
 BROKEN_LINK = "missing-bench-target.md"
 EDITED_DOC = "bench-notes.md"
 MAXRSS_BYTES = 1 if sys.platform == "darwin" else 1024
@@ -171,6 +170,44 @@ def digest(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def fingerprints(paths: Mapping[str, str]) -> dict[str, str | None]:
+    if not paths:
+        return {}
+    host = os.uname()
+    targets = {
+        ("Darwin", "arm64"): "aarch64-apple-darwin",
+        ("Linux", "x86_64"): "x86_64-unknown-linux-musl",
+        ("Linux", "aarch64"): "aarch64-unknown-linux-musl",
+        ("Linux", "arm64"): "aarch64-unknown-linux-musl",
+    }
+    triple = targets.get((host.sysname, host.machine))
+    if triple is None:
+        raise Invalid(f"unsupported XSH host: {host.sysname} {host.machine}")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as request:
+        json.dump(paths, request)
+        request.flush()
+        try:
+            result = subprocess.run(
+                ("sh", ROOT / "bootstrap/xsh-run", triple, ROOT / "bootstrap/xsh-runtime.lock",
+                 ROOT / "tools/bench/fingerprints.xsh", "--", request.name),
+                env=dict(os.environ, XSH_MODULE_PATH=str(ROOT / "tools/sync")),
+                capture_output=True, text=True, timeout=120,
+            )
+        except subprocess.TimeoutExpired as error:
+            raise Invalid("ownership fingerprint check timed out") from error
+    if result.returncode != 0:
+        raise Invalid(f"ownership fingerprint check exited {result.returncode}: {result.stderr.strip()}")
+    decoded: object = parse_json(result.stdout)
+    if not isinstance(decoded, dict) or decoded.keys() != paths.keys():
+        raise Invalid("ownership fingerprint response does not match the requested paths")
+    values: dict[str, str | None] = {}
+    for path, value in decoded.items():
+        if not isinstance(path, str) or (value is not None and not isinstance(value, str)):
+            raise Invalid(f"invalid ownership fingerprint for {path}")
+        values[path] = value
+    return values
+
+
 def observe(root: Path) -> dict[str, Entry]:
     seen: dict[str, Entry] = {}
     for base, dirs, files in os.walk(root):
@@ -234,12 +271,12 @@ def ownership_problems(home: Path, records: Mapping[str, str]) -> list[str]:
         assert value.get("schema") == 1 and isinstance(entries, dict)
     except (ValueError, KeyError, AssertionError):
         return problems + ["ownership manifest is not a schema 1 object"]
-    fingerprint = sync_module("ownership").fingerprint
     proven = {str(home / rel): kind for rel, kind in records.items() if kind in ("F", "D")}
     problems += [f"verified manifest missing {path}" for path in sorted(proven.keys() - entries.keys())]
     problems += [f"verified manifest unexpected {path}" for path in sorted(str(path) for path in entries.keys() - proven.keys())]
-    for path in sorted(proven.keys() & entries.keys()):
-        if entries[path] != {"kind": proven[path], "fingerprint": fingerprint(Path(path), proven[path])}:
+    present = {path: proven[path] for path in sorted(proven.keys() & entries.keys())}
+    for path, fingerprint in fingerprints(present).items():
+        if entries[path] != {"kind": present[path], "fingerprint": fingerprint}:
             problems.append(f"verified manifest entry for {path} does not match the live object")
     return problems
 
@@ -598,14 +635,6 @@ class Fixture:
             self.check_links(home)
         return self.once("linked-home", build)
 
-    def workflows(self) -> list[str]:
-        def build(path: Path) -> None:
-            for rel in tracked(ROOT):
-                if rel.startswith(".github/workflows/") and rel.endswith(".yml"):
-                    shutil.copy2(ROOT / rel, path / Path(rel).name)
-            (path / "added.yml").write_text(UNPINNED, encoding="utf-8")
-        return sorted(str(p) for p in self.once("workflows", build).glob("*.yml"))
-
     def docs(self) -> Path:
         def build(path: Path) -> None:
             copy_tracked(ROOT, path)
@@ -694,17 +723,6 @@ def sync_workloads(f: Fixture) -> tuple[Workload, ...]:
 
 
 def workloads(f: Fixture) -> tuple[Workload, ...]:
-    def pins_valid(r: Result) -> None:
-        expect_exit(r, 0)
-        expect(r.stdout.strip() == "", f"pinact --check printed findings: {r.stdout[:400]}")
-
-    def lint_valid(r: Result) -> None:
-        expect_exit(r, 1)
-        findings = parse_json(r.stdout)
-        unpinned = [x for x in findings if x.get("id") == "unpinned-uses"]
-        expect(len(unpinned) == 1 and unpinned[0].get("filepath", "").endswith("added.yml") and unpinned[0].get("line") == 7,
-               f"expected one unpinned-uses finding at added.yml:7, got {unpinned}")
-
     def docs_valid(r: Result) -> None:
         expect_exit(r, 1)
         findings = [parse_json(line) for line in r.stdout.splitlines() if line.strip()]
@@ -732,12 +750,8 @@ def workloads(f: Fixture) -> tuple[Workload, ...]:
         expect(f"Next: {TICKETS + 2}\n" in text and f"### {expected} · P2 ·" in text, "todo add did not write the ticket and advance Next")
 
     env = dict(os.environ, NO_COLOR="1")
-    pinact, mdtool, todo = str(BIN / "pinact"), str(BIN / "mdtool"), str(BIN / "todo")
+    mdtool, todo = str(BIN / "mdtool"), str(BIN / "todo")
     return sync_workloads(f) + (
-        Workload("pinact-check", "offline pin check of the repository workflows",
-                 lambda: Run(("python3", "-I", pinact, "--check"), ROOT, env), pins_valid),
-        Workload("pinact-lint", "lint the repository workflows plus one added unpinned workflow",
-                 lambda: Run(("python3", "-I", pinact, "lint", "--format", "json", *f.workflows()), f.scratch, env), lint_valid),
         Workload("mdtool-check", "audit a copy of the tracked tree after a doc edit adds a broken link",
                  lambda: Run(("python3", "-I", mdtool, "check", "--json", "--root", str(f.docs())), f.docs(), env), docs_valid),
         Workload("todo-list", f"list a {TICKETS}-ticket backlog as JSON",
@@ -791,7 +805,7 @@ def render(rows: list[dict[str, object]]) -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="bench.py", description="Time representative sync, pinact, mdtool and todo journeys on scratch fixtures under --work (default .work/bench); every run's output is validated.")
+    parser = argparse.ArgumentParser(prog="bench.py", description="Time representative sync, mdtool and todo journeys on scratch fixtures under --work (default .work/bench); every run's output is validated.")
     parser.add_argument("--rounds", type=int, default=5, help="interleaved rounds per workload (default: 5)")
     parser.add_argument("--only", default="", help="comma-separated workload names to run")
     parser.add_argument("--json", action="store_true", help="print one JSON object instead of a table")

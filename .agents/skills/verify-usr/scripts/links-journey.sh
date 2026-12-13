@@ -55,7 +55,6 @@ cp "$repo/sync" "$repo/harnesses.json" "$fixture" || fail 'cannot stage the sync
 cp "$repo/bootstrap/xsh-run" "$repo/bootstrap/xsh-library-run" "$repo"/bootstrap/xsh-*.lock "$fixture/bootstrap" ||
     fail 'cannot stage the XSH bootstrap'
 cp "$repo"/tools/sync/*.xsh "$repo/tools/sync/tools.lock.json" "$fixture/tools/sync" || fail 'cannot stage the sync modules'
-cp "$repo/dotfiles/migrate-pinact.sh" "$fixture/dotfiles" || fail 'cannot stage the pinact migration'
 printf 'fixture setting\n' > "$fixture/dotfiles/base/.config/app.conf" || fail 'cannot write source fixture'
 isolated git init -q "$fixture" || fail 'cannot initialize isolated fixture'
 isolated git -C "$fixture" add dotfiles/base/.config/app.conf || fail 'cannot register source fixture'

@@ -80,7 +80,6 @@ INSTALLER = Area("Private tool installer")
 OWNED_HELP = Area("owned shell tool help")
 CTRS = Area("`docker` (ctrs) launcher, ctrs install, or shell PATH")
 KACHE = Area("`kache` setup")
-PINACT = Area("`pinact`")
 WORKFLOW_LOCK = Area("GitHub Actions workflows and lockfile")
 WORKFLOW_LINT = Area("`workflow-lint` and GitHub Actions workflow and action metadata")
 YTDLP = Area("`yt-dlp` shim")
@@ -265,12 +264,6 @@ REGISTRY: tuple[Check, ...] = (
           ("tools/sync/test_kache_archive.py", "dotfiles/setup-kache-test.py", "dotfiles/base/.local/bin/setup-kache")),
     Check("cargo-wrappers", (KACHE,), ("sh", "dotfiles/cargo-wrappers-test.sh"),
           ("dotfiles/cargo-wrappers-test.sh", "dotfiles/base/.cargo/config.toml")),
-    Check("pinact", (PINACT,), py("tools/pinact/test_pinact.py"), ("tools/pinact/", "dotfiles/base/.local/bin/pinact"), tmpdir=True),
-    Check("pinact-yaml", (PINACT,), py("tools/pinact/tests/test_yaml.py"), ("tools/pinact/",), tmpdir=True),
-    Check("pinact-lint-rules", (PINACT,), py("tools/pinact/tests/test_lint_rules.py"), ("tools/pinact/",), tmpdir=True),
-    Check("pinact-expressions", (PINACT,), py("tools/pinact/tests/test_expressions.py"), ("tools/pinact/",), tmpdir=True),
-    Check("pinact-security", (PINACT,), py("tools/pinact/tests/test_security.py"), ("tools/pinact/",), tmpdir=True),
-    Check("pinact-fix", (PINACT,), py("tools/pinact/tests/test_fix.py"), ("tools/pinact/",), tmpdir=True),
     Check("actions-lock", (WORKFLOW_LOCK,), ("gh", "actions-lock", "--verify-local", "--fail-on-warning"),
           (".github/workflows/",), needs=("gh",)),
     Check("workflow-lint-parity", (WORKFLOW_LINT,), ("sh", "tools/workflow-lint/check.sh", "parity"),
@@ -423,8 +416,7 @@ SUITE: tuple[str, ...] = (
     "xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery", "xsh-rollback",
     "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release",
     "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration",
-    "pi-git-guard", "pinact", "pinact-yaml", "pinact-lint-rules", "pinact-expressions", "pinact-security",
-    "pinact-fix", "actions-lock", "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
+    "pi-git-guard", "actions-lock", "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
     "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint", "xsh-fs-lint-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
     "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "wol",
 )

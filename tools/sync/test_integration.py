@@ -197,7 +197,6 @@ class SyncFixture(unittest.TestCase):
         (self.root / "bootstrap").mkdir()
         self._script("bootstrap/buildlib-run", '#!/bin/sh\necho python-attempted >&2\nexit 99\n')
         self._script("bin/uname", '#!/bin/sh\nprintf "Linux\\n"\n')
-        self._script("dotfiles/migrate-pinact.sh", "#!/bin/sh\nexit 0\n")
         self.env = xsh_prepared.environment(self.root, path=[self.root / "bin"],
                                             DL_PROFILE="server", TARGET=str(self.root / "home"), SYNC_HOST_ROOT=str(self.host_root))
 

@@ -4,8 +4,7 @@ type SyntaxFinding = {filepath: Str, id: rules.Rule, severity: rules.Severity}
 enum Compared { Syntax(SyntaxFinding), Full(rules.Finding) }
 type Snapshot = {filepath: Str, finding: Compared}
 
-enum Linter { WorkflowLint, Pinact }
-enum CatalogRule: Str { UnapprovedPin = "unapproved-pin" }
+enum Mode: Str { Default = "default", Parity = "parity" }
 enum DivergenceKind: Str {
   AnchorSpan = "anchor-span",
   DuplicateAnchor = "duplicate-anchor",
@@ -40,8 +39,8 @@ error CheckError =
   ExcessDivergences(count: Int, total: Int) |
   StaleDivergence(file: Str) |
   UnknownFindingFile(file: Str) |
-  LinterExited(linter: Linter, code: Int, stderr: Str) |
-  InconsistentStatus(linter: Linter) |
+  LinterExited(code: Int, stderr: Str) |
+  InconsistentStatus |
   UnexpectedFixable(file: Str) |
   InvalidSyntaxFinding(file: Str) |
   FindingMismatch(comparison: Str, file: Str, expected: List[Snapshot], actual: List[Snapshot]) |
@@ -51,9 +50,7 @@ error CheckError =
   CliContract(case: CliCase)
 
 type Source = {filepath: Str, source: Str}
-type RuleHeader = {id: Str}
 type Divergence = {filepath: Str, kind: DivergenceKind}
-type Capture = {stdout: Str, stderr: Str, status: Status}
 
 proc snapshots(file: Path) -> Result[List[Snapshot], Error] {
   var entries: List[Snapshot] = []
@@ -98,14 +95,6 @@ proc divergences(fixtures: Path, files: List[Str]) -> Result[List[Divergence], E
   Ok(found)
 }
 
-pure status(captured: Capture, linter: Linter) -> Result[Int, Error] {
-  let code = captured.status.exit_code()?
-  if !(code in [0, 1]) or captured.stderr != "" {
-    return Err(CheckError.LinterExited(linter: linter, code: code, stderr: captured.stderr))
-  }
-  Ok(code)
-}
-
 pure compare(name: Str, actual: List[Snapshot], expected: List[Snapshot]) -> Result[Unit, Error] {
   if actual == expected { return Ok() }
   let inputs = [row.filepath for row in actual] + [row.filepath for row in expected]
@@ -135,40 +124,18 @@ pure normalize(rows: List[rules.Finding]) -> Result[List[Snapshot], CheckError] 
   Ok(found)
 }
 
-pure decode_findings(output: List[Any], linter: Linter) -> Result[List[rules.Finding], Error] {
-  var findings: List[rules.Finding] = []
-  for value in output {
-    if linter == Pinact {
-      let header = value.require(RuleHeader)?
-      if let Ok(_) = header.id.require(CatalogRule) { continue }
-    }
-    let row = value.require(rules.Finding)?
-    if linter == WorkflowLint and row.fixable { return Err(CheckError.UnexpectedFixable(row.filepath)) }
-    findings = findings.push(if row.fixable {
-      rules.Finding(filepath: row.filepath, line: row.line, column: row.column, id: row.id,
-        severity: row.severity, message: row.message, fixable: false)
-    } else { row })
-  }
-  Ok(findings)
-}
-
-proc findings(root: Path, cwd: Path, files: List[Str], profile: rules.Profile,
-  linter: Linter = WorkflowLint) -> Result[List[rules.Finding], Error] {
+proc findings(root: Path, cwd: Path, files: List[Str], profile: rules.Profile) -> Result[List[rules.Finding], Error] {
   let launcher = fp"{root}/dotfiles/base/.local/bin/workflow-lint"
-  let pinact = fp"{root}/dotfiles/base/.local/bin/pinact"
   let argv = [f"--profile={profile}", "--format=json", "--"] + files
-  let result = cd (cwd) {
-    match linter {
-      Pinact => run.capture --text python3 -I -B $pinact lint @(argv)
-      WorkflowLint => run.capture --text $launcher @(argv)
-    }
-  }?
-  let code = status(result, linter)?
-  let output = json.decode(result.stdout)?.require(List[Any])?
-  if code == 0 != output.is_empty() {
-    return Err(CheckError.InconsistentStatus(linter))
+  let result = cd (cwd) { run.capture --text $launcher @(argv) }?
+  let code = result.status.exit_code()?
+  if !(code in [0, 1]) { return Err(CheckError.LinterExited(code, stderr: result.stderr)) }
+  let output = json.decode(result.stdout)?.require(List[rules.Finding])?
+  if code == 0 != output.is_empty() { return Err(CheckError.InconsistentStatus()) }
+  for row in output {
+    if row.fixable { return Err(CheckError.UnexpectedFixable(row.filepath)) }
   }
-  decode_findings(output, linter)
+  Ok(output)
 }
 
 proc verify_usr(root: Path) -> Result[Unit, Error] {
@@ -181,16 +148,12 @@ proc verify_usr(root: Path) -> Result[Unit, Error] {
   Ok()
 }
 
-proc negative_control(root: Path, cwd: Path, reference: Bool) -> Result[Unit, Error] {
+proc negative_control(root: Path, cwd: Path) -> Result[Unit, Error] {
   let fixture = "tools/workflow-lint/fixtures/corpus/zizmor/template-injection.yml"
   let result = findings(root, cwd, [fixture], .Strict)?
   let injection = [row for row in result if row.id == .TemplateInjection]
   if injection.len() != 1 or injection[0].line != 8 or injection[0].column != 14 {
     return Err(CheckError.NegativeControl(injection))
-  }
-  if reference {
-    compare("negative control", normalize(result)?,
-      normalize(findings(root, cwd, [fixture], .Strict, linter: Pinact)?)?)?
   }
   print "negative control: template-injection 8:14"
   Ok()
@@ -312,7 +275,7 @@ dependencies:
   Ok()
 }
 
-proc parity(root: Path, reference: Bool) -> Result[Unit, Error] {
+proc parity(root: Path) -> Result[Unit, Error] {
   let fixtures = fp"{root}/tools/workflow-lint"
   let folder = fs.tempdir()?
   defer { folder.close()? }
@@ -339,31 +302,24 @@ proc parity(root: Path, reference: Bool) -> Result[Unit, Error] {
   }
   compare("corpus", [row for row in actual if !(row.filepath in paths)], [row for row in baseline if !(row.filepath in paths)])?
   compare("composer divergences", [row for row in actual if row.filepath in paths], composer)?
-  if reference {
-    let oracle = normalize(findings(root, cwd, files, .Strict, linter: Pinact)?)?
-    compare("recorded pinact output", oracle, baseline)?
-  }
-  negative_control(root, cwd, reference)?
+  negative_control(root, cwd)?
   cli_contract(root, folder)?
   lock_contract(root, folder)?
   let kinds = [entry.kind for entry in exceptions] |> sort-by { f"{.}" } |> unique-by .
   let counts = [f"{kind}={[entry for entry in exceptions if entry.kind == kind].len()}" for kind in kinds].join(separator: ", ")
-  print f"workflow-lint strict corpus parity: {files.len()} files, {baseline.len()} pinact findings, {actual.len()} workflow-lint findings, {paths.len()} divergences ({counts})"
+  print f"workflow-lint strict corpus parity: {files.len()} files, {baseline.len()} frozen findings, {actual.len()} workflow-lint findings, {paths.len()} divergences ({counts})"
   Ok()
 }
 
 proc check() -> Result[Unit, Error] {
   if args.len() != 2 { return Err(CheckError.Usage()) }
   let root = Path(args[0])
-  match args[1] {
-    "default" => verify_usr(root)
-    "parity" => parity(root, false)
-    "--reference" => parity(root, true)
-    else => Err(CheckError.Usage())
+  let mode = args[1].require(Mode) ?? { |_| return Err(CheckError.Usage()) }
+  match mode {
+    Default => verify_usr(root)
+    Parity => parity(root)
   }
 }
-
-pure describe_linter(linter: Linter) -> Str { if linter == Pinact { "pinact" } else { "workflow-lint" } }
 
 pure dump(rows: List[Snapshot]) -> Result[Str, Error] {
   var lines: List[Str] = []
@@ -383,7 +339,7 @@ pure describe_finding(row: rules.Finding) -> Str {
 
 pure describe_error(problem: Error) -> Str {
   match problem {
-    CheckError.Usage => "usage: check.sh parity|--reference|default"
+    CheckError.Usage => "usage: check.sh parity|default"
     CheckError.DuplicateSource {file} => f"duplicate corpus input: {file}"
     CheckError.InvalidDivergence {row} => f"invalid divergence entry: {row}"
     CheckError.UnknownDivergenceKind {value} => f"unknown divergence kind: {value}"
@@ -392,8 +348,8 @@ pure describe_error(problem: Error) -> Str {
     CheckError.ExcessDivergences {count, total} => f"{count} composer divergences exceed 10% of the {total}-file corpus"
     CheckError.StaleDivergence {file} => f"stale divergence entry: {file}"
     CheckError.UnknownFindingFile {file} => f"finding for an unknown fixture or composer divergence: {file}"
-    CheckError.LinterExited {linter, code, stderr} => f"{describe_linter(linter)} exited {code}: {stderr}"
-    CheckError.InconsistentStatus {linter} => f"{describe_linter(linter)} exit status does not match its findings"
+    CheckError.LinterExited {code, stderr} => f"workflow-lint exited {code}: {stderr}"
+    CheckError.InconsistentStatus => "workflow-lint exit status does not match its findings"
     CheckError.UnexpectedFixable {file} => f"{file}: workflow-lint reported a fixable finding"
     CheckError.InvalidSyntaxFinding {file} => f"{file}: expected a single positioned yaml-syntax finding"
     CheckError.FindingMismatch {comparison, file, expected, actual} => {
