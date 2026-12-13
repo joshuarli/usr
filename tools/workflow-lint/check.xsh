@@ -26,6 +26,8 @@ enum CliCase: Str {
   UncoveredUse = "lock coverage is specific to a reference",
   OtherWorkflow = "lock coverage is specific to a workflow",
   ReusableWorkflow = "reusable workflow calls require inline pins",
+  SameRepositoryUse = "$/ same-repository actions need no pin",
+  InvalidSameRepositoryUse = "$/ paths reject empty, . and .. segments",
   MalformedLock = "malformed lock exit status",
 }
 
@@ -239,6 +241,12 @@ proc lock_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
   let workflow = "on: push\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: example/action@v1\n"
   fp"{cwd}/{covered}".write(workflow)?
   fp"{cwd}/{other}".write(workflow)?
+  let same_repository = "on: push\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: $/.github/actions/build\n"
+  let local_action = ".github/workflows/local.yml"
+  fp"{cwd}/{local_action}".write(same_repository)?
+  if !(findings(root, cwd, [local_action], .Default)?).is_empty() {
+    return Err(CheckError.CliContract(.SameRepositoryUse))
+  }
   let document = """
 version: 'v0.0.3'
 workflows:
@@ -252,6 +260,16 @@ dependencies:
     repo_id: 2
 """
   lock.write(document)?
+  if !(findings(root, cwd, [local_action], .Default)?).is_empty() {
+    return Err(CheckError.CliContract(.SameRepositoryUse))
+  }
+  for reference in ["$/../outside", "$/.github//build", "$/./build"] {
+    fp"{cwd}/{local_action}".write(same_repository.replace("$/.github/actions/build", with: reference))?
+    let rejected = findings(root, cwd, [local_action], .Default)?
+    if [row.id for row in rejected] != [rules.InvalidUses] or [row.line for row in rejected] != [7] {
+      return Err(CheckError.CliContract(.InvalidSameRepositoryUse))
+    }
+  }
   let subdirectory = fp"{cwd}/.github/workflows"
   if !(findings(root, cwd, [covered], .Default)?).is_empty() or
     !(findings(root, subdirectory, ["covered.yml", f"{cwd}/{covered}"], .Default)?).is_empty() {
@@ -280,7 +298,7 @@ dependencies:
       return Err(CheckError.CliContract(.MalformedLock))
     }
   }
-  print "workflow-lint actions.lock: covered 0, uncovered 1, other workflow 1, reusable workflow 1, malformed 2"
+  print "workflow-lint actions.lock: covered 0, uncovered 1, other workflow 1, reusable workflow 1, $/ action 0, invalid $/ path 1, malformed 2"
   Ok()
 }
 
