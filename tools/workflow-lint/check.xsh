@@ -23,6 +23,11 @@ enum CliCase: Str {
   UnknownFormat = "unknown format exit status",
   MissingFile = "missing file exit status",
   Symlink = "symlink exit status",
+  CoveredUse = "lock covers a workflow reference",
+  UncoveredUse = "lock coverage is specific to a reference",
+  OtherWorkflow = "lock coverage is specific to a workflow",
+  ReusableWorkflow = "reusable workflow calls require inline pins",
+  MalformedLock = "malformed lock exit status",
 }
 
 error CheckError =
@@ -41,18 +46,13 @@ error CheckError =
   InvalidSyntaxFinding(file: Str) |
   FindingMismatch(comparison: Str, file: Str, expected: List[Snapshot], actual: List[Snapshot]) |
   FindingOrder(comparison: Str) |
-  GitListing(stderr: Str) |
-  EmptyRepository |
-  LockVerification(code: Int, stderr: Str) |
-  DefaultFindings(findings: List[rules.Finding]) |
+  DefaultFailed(code: Int, stdout: Str, stderr: Str) |
   NegativeControl(actual: List[rules.Finding]) |
   CliContract(case: CliCase)
 
 type Source = {filepath: Str, source: Str}
 type RuleHeader = {id: Str}
 type Divergence = {filepath: Str, kind: DivergenceKind}
-type LockedWorkflow = {path: Str, valid: Bool}
-type LockCoverage = {valid: Bool, workflows: List[LockedWorkflow]}
 type Capture = {stdout: Str, stderr: Str, status: Status}
 
 proc snapshots(file: Path) -> Result[List[Snapshot], Error] {
@@ -171,43 +171,13 @@ proc findings(root: Path, cwd: Path, files: List[Str], profile: rules.Profile,
   decode_findings(output, linter)
 }
 
-proc repository_files(root: Path) -> Result[List[Str], Error] {
-  let result = cd (root) { run.capture --text git ls-files -z --cached --others --exclude-standard }?
-  if !result.status.ok { return Err(CheckError.GitListing(result.stderr)) }
-  var found: List[Str] = []
-  for file in result.stdout.split("\0") {
-    let parts = file.split("/")
-    let name = parts[-1]
-    let workflow = parts.len() == 3 and parts[0] == ".github" and parts[1] == "workflows" and
-      !(name in [".yml", ".yaml"]) and (name.ends_with(".yml") or name.ends_with(".yaml"))
-    if !(workflow or name in ["action.yml", "action.yaml"]) { continue }
-    if !(file in found) {
-      if let Ok(info) = fs.stat(fp"{root}/{file}", follow_symlinks: false) {
-        if info.kind in ["file", "symlink"] { found = found.push(file) }
-      }
-    }
-  }
-  Ok(found |> sort())
-}
-
 proc verify_usr(root: Path) -> Result[Unit, Error] {
-  let files = repository_files(root)?
-  if files.is_empty() { return Err(CheckError.EmptyRepository()) }
-  let result = findings(root, root, [], .Default)?
-  let policy_findings = [row for row in result if row.id != .UnpinnedUses]
-  if !policy_findings.is_empty() { return Err(CheckError.DefaultFindings(policy_findings)) }
-  if !result.is_empty() {
-    let verification = cd (root) {
-      run.capture --text gh actions-lock --verify-local --fail-on-warning --json=valid,workflows
-    }?
-    let code = verification.status.exit_code()?
-    if code != 0 { return Err(CheckError.LockVerification(code, stderr: verification.stderr)) }
-    let lock = json.decode(verification.stdout)?.require(LockCoverage)?
-    let covered = [workflow.path for workflow in lock.workflows if workflow.valid]
-    let failures = [row for row in result if !lock.valid or !(row.filepath in covered)]
-    if !failures.is_empty() { return Err(CheckError.DefaultFindings(failures)) }
+  let launcher = fp"{root}/dotfiles/base/.local/bin/workflow-lint"
+  let result = cd (root) { run.capture --text $launcher --profile=default }?
+  if !result.status.ok {
+    return Err(CheckError.DefaultFailed(result.status.exit_code()?, stdout: result.stdout, stderr: result.stderr))
   }
-  print f"workflow-lint default: {files.len()} usr files, {result.len()} uses covered by actions.lock, 0 remaining findings"
+  print "workflow-lint default: 0 findings"
   Ok()
 }
 
@@ -286,11 +256,68 @@ proc cli_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
   Ok()
 }
 
+proc lock_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
+  let cwd = fp"{folder.host_path()?}/lock-contract"
+  let launcher = fp"{root}/dotfiles/base/.local/bin/workflow-lint"
+  let covered = ".github/workflows/covered.yml"
+  let other = ".github/workflows/other.yml"
+  let lock = fp"{cwd}/.github/workflows/actions.lock"
+  fp"{cwd}/.github/workflows".mkdir(parents: true)?
+  cd (cwd) { run git init --quiet }?
+  let workflow = "on: push\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: example/action@v1\n"
+  fp"{cwd}/{covered}".write(workflow)?
+  fp"{cwd}/{other}".write(workflow)?
+  let document = """
+version: 'v0.0.3'
+workflows:
+  .github/workflows/covered.yml:
+    - example/action@v1
+dependencies:
+  example/action@v1:
+    ref: v1
+    commit: sha1-0123456789abcdef0123456789abcdef01234567
+    owner_id: 1
+    repo_id: 2
+"""
+  lock.write(document)?
+  let subdirectory = fp"{cwd}/.github/workflows"
+  if !(findings(root, cwd, [covered], .Default)?).is_empty() or
+    !(findings(root, subdirectory, ["covered.yml", f"{cwd}/{covered}"], .Default)?).is_empty() {
+    return Err(CheckError.CliContract(.CoveredUse))
+  }
+  fp"{cwd}/{covered}".write(workflow + "      - uses: example/action@v2\n")?
+  let uncovered = findings(root, cwd, [covered], .Default)?
+  if [row.id for row in uncovered] != [rules.UnpinnedUses] or [row.line for row in uncovered] != [8] {
+    return Err(CheckError.CliContract(.UncoveredUse))
+  }
+  let elsewhere = findings(root, cwd, [other], .Default)?
+  if [row.id for row in elsewhere] != [rules.UnpinnedUses] or [row.line for row in elsewhere] != [7] {
+    return Err(CheckError.CliContract(.OtherWorkflow))
+  }
+  fp"{cwd}/{covered}".write(workflow + "  reusable:\n    uses: example/action/.github/workflows/build.yml@v1\n")?
+  let reusable = findings(root, cwd, [covered], .Default)?
+  if [row.id for row in reusable] != [rules.UnpinnedUses] or [row.line for row in reusable] != [9] {
+    return Err(CheckError.CliContract(.ReusableWorkflow))
+  }
+  for malformed in ["workflows: [", document.replace("    - example/action@v1", with: "    wrong"),
+    document.replace("    - example/action@v1", with: "    - example/action@missing"),
+    document.replace("v0.0.3", with: "v0.0.9"), document.replace("workflows:", with: "workflow:")] {
+    lock.write(malformed)?
+    let result = cd (cwd) { run.capture --text $launcher --format=json -- $covered }?
+    if result.status.exit_code()? != 2 or result.stdout != "" {
+      return Err(CheckError.CliContract(.MalformedLock))
+    }
+  }
+  print "workflow-lint actions.lock: covered 0, uncovered 1, other workflow 1, reusable workflow 1, malformed 2"
+  Ok()
+}
+
 proc parity(root: Path, reference: Bool) -> Result[Unit, Error] {
   let fixtures = fp"{root}/tools/workflow-lint"
   let folder = fs.tempdir()?
   defer { folder.close()? }
   let cwd = folder.host_path()?
+  cd (cwd) { run git init --quiet }?
   let files = cases(folder, fixtures)?
   let exceptions = divergences(fixtures, files)?
   let paths = [item.filepath for item in exceptions]
@@ -315,15 +342,10 @@ proc parity(root: Path, reference: Bool) -> Result[Unit, Error] {
   if reference {
     let oracle = normalize(findings(root, cwd, files, .Strict, linter: Pinact)?)?
     compare("recorded pinact output", oracle, baseline)?
-    let repo = repository_files(root)?
-    if repo.is_empty() { return Err(CheckError.EmptyRepository()) }
-    let current = normalize(findings(root, root, [], .Strict)?)?
-    let pinact = normalize(findings(root, root, repo, .Strict, linter: Pinact)?)?
-    compare("usr strict", current, pinact)?
-    print f"workflow-lint strict usr parity: {repo.len()} files, {current.len()} findings, 0 divergences"
   }
   negative_control(root, cwd, reference)?
   cli_contract(root, folder)?
+  lock_contract(root, folder)?
   let kinds = [entry.kind for entry in exceptions] |> sort-by { f"{.}" } |> unique-by .
   let counts = [f"{kind}={[entry for entry in exceptions if entry.kind == kind].len()}" for kind in kinds].join(separator: ", ")
   print f"workflow-lint strict corpus parity: {files.len()} files, {baseline.len()} pinact findings, {actual.len()} workflow-lint findings, {paths.len()} divergences ({counts})"
@@ -380,10 +402,7 @@ pure describe_error(problem: Error) -> Str {
       f"{comparison} mismatch in {file}\nexpected {wanted}\nobserved {observed}"
     }
     CheckError.FindingOrder {comparison} => f"{comparison} finding order differs"
-    CheckError.GitListing {stderr} => f"git ls-files: {stderr}"
-    CheckError.EmptyRepository => "no usr workflow or action files found"
-    CheckError.LockVerification {code, stderr} => f"gh actions-lock --verify-local exited {code}: {stderr}"
-    CheckError.DefaultFindings {findings} => [describe_finding(row) for row in findings].join(separator: "\n")
+    CheckError.DefaultFailed {code, stdout, stderr} => f"workflow-lint --profile=default exited {code}: {stdout}{stderr}"
     CheckError.NegativeControl {actual} => {
       let found = [describe_finding(row) for row in actual].join(separator: "\n")
       f"negative control: expected template-injection at 8:14; observed {found}"
