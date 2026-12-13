@@ -32,6 +32,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Pi bridge installation or MCP registration | `sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py` (in a disposable checkout), `python3 -I tools/sync/claude-worker-test.py`, and `python3 -I tools/sync/pi-worker-test.py` |
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` |
 | `tools/pi-subagent-bridge` | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` and `(export TMPDIR="$PWD/.work/tmp"; cd tools/pi-subagent-bridge && npm test)`; run `./dev-install.sh` once first |
+| Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`) | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts` |
 | Pi profile and extensions | `sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
 | Alpine provisioner (`host/alpine`) | `python3 -I host/alpine/tests/test_tuning.py` and `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s host/alpine/tests/test_provision.py`; run `sh host/alpine/tests/vm.sh` for behavior changes |
 | `cpu-guard` | `python3 -I dotfiles/cpu-guard-test.py` |
@@ -47,6 +48,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cleanup-sessions-test.py` |
 | `sweep` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sweep-test.py` |
+| `export-cookies` | `python3 -I dotfiles/export-cookies-test.py` |
 | `pk` process picker | `python3 -I dotfiles/pk-test.py`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
 | `spkill` safe pkill | `python3 -I dotfiles/spkill-test.py` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
@@ -61,7 +63,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `drive-artifacts` Drive-staged artifact registry | `sh dotfiles/drive-artifacts-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/drive-artifacts dotfiles/drive-artifacts-test.sh` |
 | a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, `python3 -I tools/skills/test_usage.py`, and `python3 -I dotfiles/skills-campaign-test.py`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |
 | coding standards or the `standards` selector | `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards check`, `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards manifest --check`, `sh tools/standards/reference-corpus.sh check`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/standards/test_native.py` |
-| model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts`, `python3 -I tools/sync/test_capabilities.py`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
+| model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts tools/policy/claim.test.ts`, `python3 -I tools/sync/test_capabilities.py`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
 | `sync doctor` and default tool inventory | `python3 -I tools/sync/test_capabilities.py` |
 | `orchestrate` skill | `python3 -I dotfiles/orchestrate-test.py` |
 | instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py` |

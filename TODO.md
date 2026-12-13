@@ -172,15 +172,6 @@ Next: 191
 - **Fix with:** test-pyramid
 - **Effort:** S
 
-### USR-119 · P3 · The test suite is defined in three places that drift
-
-- **Area:** Tests · duplicated facts
-- **Where:** Makefile:37; tools/sync/checks.py:236; tools/sync/test_checks.py:100
-- **Problem:** make test runs nine inline commands besides sh sync check, eight duplicating registry checks (pi-release-install, pi-sync-bridge-offline, opencode-worker, pk, pk-sh-syntax, policy-generator, pi-offline, pi-runtime-profiles). test_checks.py:100 hard-codes a second copy of SUITE's rendered commands, so every suite change edits two lists; on 2026-11-20 adding the wol check broke it.
-- **Recommendation:** Move the Makefile commands into SUITE, registering runtime-profiles, reduce test to sh sync check, and replace the hard-coded list with invariants such as uniqueness and existence. Acceptance: make test runs the same commands and SUITE is the only list.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-120 · P3 · Installed runtime generations accumulate with no retention
 
 - **Area:** Sync · operability

@@ -132,6 +132,8 @@ HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpa
 CODE_MODE = Area("Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
                  "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; "
                  "`sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
+EXPORT_COOKIES = Area("`export-cookies`")
+DEVIN_PROVIDER = Area("Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`)")
 MARKDOWN = Area("Markdown", "see below for `mdtool refs`, `router`, and `check`")
 XSH = Area("XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment",
            "a check is skipped when the pinned XSH runtime cannot be obtained, and `--changed` names a slow one instead of running it: "
@@ -195,6 +197,9 @@ REGISTRY: tuple[Check, ...] = (
            "tools/pi-subagent-bridge/src/codex.ts", "tools/pi-subagent-bridge/src/command.ts",
            "tools/pi-subagent-bridge/test/worker-env.test.ts"), needs=("node",)),
     Check("bridge", (BRIDGE,), ("npm", "test"), ("tools/pi-subagent-bridge/", "harnesses.json"), cwd="tools/pi-subagent-bridge", tmpdir=True, needs=("npm",)),
+    Check("devin-provider", (DEVIN_PROVIDER,), ("node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/devin-provider.test.ts"),
+          ("harnesses.json", "tools/pi-subagent-bridge/src/devin-provider.ts", "tools/pi-subagent-bridge/src/harnesses.ts",
+           "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/pi-subagent-bridge/test/devin-provider.test.ts"), needs=("node",)),
     Check("pi-profile", (PI_PROFILE,), bl("dotfiles/pi-test.py"), ("dotfiles/base/.pi/", "dotfiles/pi-test.py", "tools/policy/policy.generated.json", "dotfiles/base/.agents/skills/orchestrate/")),
     Check("pi-provider-switches", (PI_PROFILE,), ("node", "dotfiles/pi-provider-switches-test.mjs"),
           (*HARNESS_SWITCHES, "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "dotfiles/pi-provider-switches-test.mjs"), needs=("node",)),
@@ -277,6 +282,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("yt-dlp-shellcheck", (YTDLP,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"), ("dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"), needs=("shellcheck",)),
     Check("cleanup-sessions", (CLEANUP_SESSIONS,), py("dotfiles/cleanup-sessions-test.py"), ("dotfiles/base/.local/bin/cleanup-sessions", "dotfiles/cleanup-sessions-test.py"), tmpdir=True),
     Check("sweep", (SWEEP,), py("dotfiles/sweep-test.py"), ("dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.py"), tmpdir=True),
+    Check("export-cookies", (EXPORT_COOKIES,), py("dotfiles/export-cookies-test.py"),
+          ("dotfiles/darwin/.local/bin/export-cookies.py", "dotfiles/export-cookies-test.py")),
     Check("pk", (PK,), py("dotfiles/pk-test.py"), ("dotfiles/base/.local/bin/pk", "dotfiles/pk-test.py")),
     Check("spkill", (SPKILL,), py("dotfiles/spkill-test.py"), ("dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.py")),
     Check("pk-sh-syntax", (PK,), ("sh", "-n", "dotfiles/base/.local/bin/pk"), ("dotfiles/base/.local/bin/pk",)),
@@ -321,7 +328,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("standards-manifest", (STANDARDS,), ("dotfiles/base/.local/bin/standards", "manifest", "--check"), STANDARDS_INPUTS, tmpdir=True),
     Check("standards-xsh", (STANDARDS,), ("sh", "tools/standards/reference-corpus.sh", "check"), STANDARDS_INPUTS),
     Check("policy-generated", (POLICY,), ("node", "tools/policy/generate.ts", "--check"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", *GENERATED_POLICY), needs=("node",)),
-    Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
+    Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts", "tools/policy/claim.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
     Check("capability-inventory", (POLICY, DOCTOR), py("tools/sync/test_capabilities.py"), ("tools/sync/capabilities.py", "tools/sync/test_capabilities.py", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
     Check("policy-visualization", (POLICY,), ("node", "tools/policy/subagent-visualization.ts", "--check"),
           ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "docs/subagents.html"), needs=("node",)),
@@ -415,12 +422,13 @@ REGISTRY: tuple[Check, ...] = (
 )
 
 SUITE: tuple[str, ...] = (
+    "pi-release-install", "pi-sync-bridge-offline", "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "pi-offline",
     "macos-sync", "claude-worker", "pi-worker", "mail",
     "sync-integration",
     "xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery", "xsh-rollback",
     "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi", "xsh-tools-release",
     "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration",
-    "pi-git-guard", "actions-lock", "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "orchestrate", "instructions", "sbx",
+    "pi-git-guard", "actions-lock", "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate", "instructions", "sbx",
     "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint", "xsh-fs-lint-test", "worktree-remove", "worktree-retire", "disk-pressure", "pi-disk-pressure", "campaign-closeout",
     "zsh-shim", "zshenv", "harness-lean", "mdtool-suite", "decide", "experiment", "ci-campaign", "session", "skills", "project-skills", "skills-campaign", "wol",
 )
