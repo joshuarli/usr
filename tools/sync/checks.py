@@ -175,6 +175,13 @@ def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] 
         suite = (*suite, f"tools/sync/fixtures/{Path(module).stem}/", "tools/sync/fixtures/update")
     return Check(check_id, (XSH,), run(path, *tests), (*suite, *fixture, path), tmpdir=True, xsh=True, slow=slow)
 
+XSH_TEST = ("dotfiles/xsh-test.sh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock")
+
+
+def xt(name: str) -> tuple[str, ...]:
+    return ("sh", "dotfiles/xsh-test.sh", name)
+
+
 REGISTRY: tuple[Check, ...] = (
     Check("sync-checks", (CHECK_PLANNING,), py("tools/sync/test_checks.py"), ("tools/sync/checks.py", "tools/sync/test_checks.py", "bootstrap/python-lint.pin"), tmpdir=True),
     Check("sbx", (SBX,), py("dotfiles/sbx-test.py"), ("dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.py", "docs/sbx-spec.md"), tmpdir=True),
@@ -316,8 +323,8 @@ REGISTRY: tuple[Check, ...] = (
            "dotfiles/base/.config/sh/config.sh", "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/xshi/config.ini")),
     Check("harness-shims-shellcheck", (HARNESS_SHIMS,), ("shellcheck", "-s", "sh", "{file}"),
           ("dotfiles/base/.local/lib/harness-shims/*",), needs=("shellcheck",), per_file=True),
-    Check("devin-guard", (DEVIN_GUARD,), py("dotfiles/devin-guard-test.py"),
-          ("dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/devin/hooks/", "dotfiles/devin-guard-test.py")),
+    Check("devin-guard", (DEVIN_GUARD,), xt("devin-guard"),
+          ("dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/devin/hooks/", "dotfiles/devin-guard-test.xsh", *XSH_TEST), xsh=True),
     Check("ghostty-fda", (GHOSTTY,), ("sh", "dotfiles/ghostty-fda-test.sh"), ("dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh")),
     Check("ghostty-fda-shellcheck", (GHOSTTY,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"), ("dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"), needs=("shellcheck",)),
     Check("drive-artifacts", (DRIVE_ARTIFACTS,), ("sh", "dotfiles/drive-artifacts-test.sh"), ("dotfiles/base/.local/bin/drive-artifacts", "dotfiles/drive-artifacts-test.sh")),

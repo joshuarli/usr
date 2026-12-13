@@ -58,7 +58,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/pi-codex-api-test.py` and `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/pi-codex-api-interactive-test.py` |
 | CLI failure propagation | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cli-status-test.py` |
 | Lean harness launchers and shell PATH | `python3 -I dotfiles/harness-lean-test.py` and `shellcheck -s sh FILE` for each changed match |
-| Devin native bridge guard | `python3 -I dotfiles/devin-guard-test.py` |
+| Devin native bridge guard | `sh dotfiles/xsh-test.sh devin-guard` |
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |
 | `drive-artifacts` Drive-staged artifact registry | `sh dotfiles/drive-artifacts-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/drive-artifacts dotfiles/drive-artifacts-test.sh` |
 | a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, `python3 -I tools/skills/test_usage.py`, and `python3 -I dotfiles/skills-campaign-test.py`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |

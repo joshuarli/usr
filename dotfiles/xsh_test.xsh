@@ -1,0 +1,81 @@
+##! Shared helpers for the XSH tests of the dotfiles scripts.
+
+## Raised when a test expectation does not hold.
+export error TestError = Failed
+
+## Exit code, standard output and standard error of one process.
+export type Run = {code: Int, out: Str, err: Str}
+
+## Fails with detail unless condition holds.
+export proc expect(condition: Bool, detail: Str) -> Result[Unit, Error] {
+  return Err(TestError.Failed(detail)) when !condition
+  Ok()
+}
+
+## Fails unless both strings are equal.
+export proc same(label: Str, got: Str, want: Str) -> Result[Unit, Error] {
+  expect(got == want, f"{label}: expected {json.encode(want)?}, got {json.encode(got)?}")
+}
+
+## Fails unless both integers are equal.
+export proc same_int(label: Str, got: Int, want: Int) -> Result[Unit, Error] {
+  expect(got == want, f"{label}: expected {want}, got {got}")
+}
+
+## Fails unless text contains needle.
+export proc has(label: Str, text: Str, needle: Str) -> Result[Unit, Error] {
+  expect(needle in text, f"{label}: expected {json.encode(needle)?} in {json.encode(text)?}")
+}
+
+## Fails when text contains needle.
+export proc lacks(label: Str, text: Str, needle: Str) -> Result[Unit, Error] {
+  expect(needle not in text, f"{label}: unexpected {json.encode(needle)?} in {json.encode(text)?}")
+}
+
+## Builds a one-entry map from a computed key.
+export pure single(key: Str, value: Str) -> Map[Str] {
+  var table: Map[Str] = {}
+  table[key] = value
+  table
+}
+
+pure overlay_bytes(overlay: Map[Str]) -> Map[Bytes] {
+  {key: bytes.from_text(value) for {key, value} in overlay}
+}
+
+pure unset_arguments(names: List[Str]) -> List[Str] {
+  [word for name in names for word in ["-u", name]]
+}
+
+## Runs argv in dir with overlay added to the environment and the names in drop removed, feeding input on standard input.
+export proc exec(argv: List[Str], dir: Path, overlay: Map[Str] = {}, drop: List[Str] = [], input: Str = "", limit: Duration = 60s) -> Result[Run, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let temp = scratch.host_path()?
+  let out = fp"{temp}/stdout"
+  let err = fp"{temp}/stderr"
+  let words = if drop.len() == 0 { argv } else { ["/usr/bin/env"] + unset_arguments(drop) + argv }
+  let status = process.run(process.command_argv(words[0], words, cwd: dir, env: overlay_bytes(overlay),
+                                                 stdin: bytes.from_text(input), stdout: out, stderr: err, timeout: limit))?
+  Ok(Run(code: status.exit_code()?, out: out.read_text()?, err: err.read_text()?))
+}
+
+## Writes an executable file.
+export proc write_exec(location: Path, text: Str) -> Result[Unit, Error] {
+  location.write(text, mode: 0o755)?
+  Ok()
+}
+
+## Prints the outcome of one named case and says whether it passed.
+export proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
+  match outcome {
+    Ok(_) => {
+      print f"PASS {name}"
+      true
+    }
+    Err(failure) => {
+      eprint f"FAIL {name}: {failure.message}"
+      false
+    }
+  }
+}
