@@ -107,6 +107,33 @@ export proc send_signal(pid: Int, name: Str) -> Result[Unit, Error] {
   same_int(f"kill -{name} {pid}", status.exit_code()?, 0)
 }
 
+## A child process reaped through unix.reap_child_events.
+export type Reaped = {pid: Int, status: Status}
+
+## Text read from a pseudo-terminal, and whether the terminal closed.
+export type Tty = {text: Str, closed: Bool}
+
+## Reads a pseudo-terminal master until seen appears in the output (any text when seen is empty), the terminal closes, or polls 50 ms waits pass.
+export proc pty_read(master: Int, seen: Str, polls: Int, before: Str = "") -> Result[Tty, Error] {
+  var text = before
+  for _ in range(polls) {
+    return Ok(Tty(text: text, closed: false)) when !seen.is_empty() and seen in text
+    let events = unix.poll_fd(master, ["readable"], 50)?
+    if "readable" in events {
+      match unix.read_fd(master, 65536) {
+        Ok(chunk) => {
+          return Ok(Tty(text: text, closed: true)) when chunk.is_empty()
+          text += chunk.utf8()?
+        }
+        Err(_) => { return Ok(Tty(text: text, closed: true)) }
+      }
+    } else if "hangup" in events {
+      return Ok(Tty(text: text, closed: true))
+    }
+  }
+  Ok(Tty(text: text, closed: false))
+}
+
 ## Prints the outcome of one named case and says whether it passed.
 export proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   match outcome {

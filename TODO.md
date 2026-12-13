@@ -217,15 +217,6 @@ Next: 213
 - **Fix with:** isolate-effects
 - **Effort:** S
 
-### USR-198 · P3 · pi-codex-api-interactive test asserts Pi 1.8.0 and is never selected by a pin bump
-
-- **Area:** Tests · Pi launchers
-- **Where:** dotfiles/pi-codex-api-interactive-test.py:112; tools/sync/checks.py (pi-codex-api-interactive covers)
-- **Problem:** test_help_and_version_are_offline_and_do_not_unlock asserts "Pi 1\.8\.0" but the launcher prints Pi 1.10.0 since 0c4c902c pinned it, so the test fails 4 of 4 runs. The check is outside SUITE and its covers list omits tools/pi/runtime.pin.json, so the pin bump never selected it.
-- **Recommendation:** Read the expected version from tools/pi/runtime.pin.json and add the pin to the check's covers. Acceptance: the test passes, and sh sync check --plan for a pin change selects it.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-200 · P3 · test_xsh_tools_node defines home_stray but never runs it
 
 - **Area:** Tests · sync node
