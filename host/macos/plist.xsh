@@ -1,4 +1,4 @@
-##! XML property list codec compatible with the plistlib subset macos uses: dict, array, string, integer, real, boolean, date and data values, binary input through plutil, and XML output with sorted keys.
+##! XML property list codec compatible with the plistlib subset macos uses: dict, array, string, integer, real, boolean, date and data values, binary input, and XML output with sorted keys.
 
 ## A property list value; integers, reals, booleans, dates and data stay distinct types.
 export enum Value {
@@ -28,7 +28,6 @@ type Leaf = {text: Str, next: Int}
 const HEADER = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n"
 const CONTROL = rx"[\x00-\x08\x0b\x0c\x0e-\x1f]"
 const DATE_PREFIX = rx"^([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2})(?:T([0-9]{2})(?::([0-9]{2})(?::([0-9]{2}))?)?)?)?)?Z"
-const PLUTIL = "/usr/bin/plutil"
 
 pure tag_of(name: Str) -> Tag {
   match name {
@@ -441,22 +440,194 @@ proc parse_document(text: Str) -> Result[Value, Error] {
   }
 }
 
-proc binary_to_xml(data: Bytes) -> Result[Bytes, Error] {
-  let staging = fs.tempdir()?
-  let staged = fp"{staging.host_path()?.display()}/input.plist"
-  staged.write(data, 384)?
-  let converted = run.capture --bytes /usr/bin/plutil -convert xml1 -o - $staged
-  if !converted.status.ok {
-    fail f"cannot convert binary property list: {converted.stderr.utf8() ?? ""}"
-  }
-  Ok(converted.stdout)
+type BinaryLayout = {offset_size: Int, ref_size: Int, count: Int, top: Int, table: Int}
+
+type Sized = {size: Int, start: Int}
+
+const EPOCH_2001_DAYS = 11323
+
+proc be_at(data: Bytes, offset: Int, width: Int) -> Result[Int, Error] {
+  if width < 1 or width > 8 or offset < 0 or offset + width > data.len() { fail "invalid binary property list" }
+  bytes.unpack_be(data, width, offset)
 }
 
-## Decode an XML or binary (through plutil) property list.
+pure civil_date(days: Int) -> Str {
+  let z = days + 719468
+  let era = if z >= 0 { z / 146097 } else { (z - 146096) / 146097 }
+  let doe = z - era * 146097
+  let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+  let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+  let mp = (5 * doy + 2) / 153
+  let day = doy - (153 * mp + 2) / 5 + 1
+  let month = if mp < 10 { mp + 3 } else { mp - 9 }
+  let year = yoe + era * 400 + (if month <= 2 { 1 } else { 0 })
+  let digits = f"{year}"
+  let padded = if digits.byte_len() < 4 { repeat_text("0", 4 - digits.byte_len()) + digits } else { digits }
+  f"{padded}-{two(month)}-{two(day)}"
+}
+
+proc binary_date(seconds: Float) -> Result[Value, Error] {
+  let whole = seconds.floor() ?? 0
+  if whole < -63113904000 or whole > 252423993599 { fail "invalid binary property list date" }
+  let days = if whole >= 0 { whole / 86400 } else { (whole - 86399) / 86400 }
+  let rest = whole - days * 86400
+  let clock = f"{two(rest / 3600)}:{two(rest / 60 % 60)}:{two(rest % 60)}"
+  Ok(Date(f"{civil_date(days + EPOCH_2001_DAYS)}T{clock}Z"))
+}
+
+proc utf16_text(data: Bytes, start: Int, units: Int) -> Result[Str, Error] {
+  var out: List[Int] = []
+  var at = 0
+  while at < units {
+    let unit = be_at(data, start + at * 2, 2)?
+    at += 1
+    if unit >= 55296 and unit <= 56319 {
+      if at >= units { fail "invalid binary property list string" }
+      let low = be_at(data, start + at * 2, 2)?
+      if low < 56320 or low > 57343 { fail "invalid binary property list string" }
+      at += 1
+      let code = 65536 + (unit - 55296) * 1024 + (low - 56320)
+      out += [240 + code / 262144, 128 + code / 4096 % 64, 128 + code / 64 % 64, 128 + code % 64]
+    } else if unit >= 56320 and unit <= 57343 {
+      fail "invalid binary property list string"
+    } else if unit < 128 {
+      out += [unit]
+    } else if unit < 2048 {
+      out += [192 + unit / 64, 128 + unit % 64]
+    } else {
+      out += [224 + unit / 4096, 128 + unit / 64 % 64, 128 + unit % 64]
+    }
+  }
+  bytes.from_ints(out)?.utf8()
+}
+
+pure width_of(exponent: Int) -> Int {
+  match exponent {
+    0 => 1
+    1 => 2
+    2 => 4
+    3 => 8
+    else => 16
+  }
+}
+
+proc binary_size(data: Bytes, low: Int, at: Int) -> Result[Sized, Error] {
+  if low != 15 { return Ok(Sized(size: low, start: at)) }
+  let huge = data.len()
+  if at >= data.len() { fail "invalid binary property list" }
+  let marker = data.byte_at(at) ?? 0
+  if marker / 16 != 1 { fail "invalid binary property list" }
+  let width = width_of(marker % 16)
+  if width > 8 { fail "invalid binary property list" }
+  let size = be_at(data, at + 1, width)?
+  if size < 0 or size > huge { fail "invalid binary property list" }
+  Ok(Sized(size: size, start: at + 1 + width))
+}
+
+proc binary_ref(data: Bytes, layout: BinaryLayout, at: Int) -> Result[Int, Error] {
+  let index = be_at(data, at, layout.ref_size)?
+  if index >= layout.count { fail "invalid binary property list" }
+  Ok(index)
+}
+
+proc binary_object(data: Bytes, layout: BinaryLayout, index: Int, trail: List[Int]) -> Result[Value, Error] {
+  if index in trail { fail "invalid binary property list: recursive structure" }
+  let offset = be_at(data, layout.table + index * layout.offset_size, layout.offset_size)?
+  if offset < 8 or offset >= data.len() { fail "invalid binary property list" }
+  let marker = data.byte_at(offset) ?? 0
+  let high = marker / 16
+  let low = marker % 16
+  match high {
+    0 => {
+      if low == 8 { return Ok(Flag(false)) }
+      if low == 9 { return Ok(Flag(true)) }
+      fail "unsupported binary property list object"
+    }
+    1 => {
+      if low > 3 { fail "unsupported binary property list integer" }
+      Ok(Integer(be_at(data, offset + 1, width_of(low))?))
+    }
+    2 => {
+      if low == 2 { return Ok(Real(bytes.unpack_float(data, offset + 1, "binary32", "big")?)) }
+      if low == 3 { return Ok(Real(bytes.unpack_float(data, offset + 1, "binary64", "big")?)) }
+      fail "unsupported binary property list real"
+    }
+    3 => {
+      if low != 3 { fail "unsupported binary property list date" }
+      binary_date(bytes.unpack_float(data, offset + 1, "binary64", "big")?)
+    }
+    4 => {
+      let sized = binary_size(data, low, offset + 1)?
+      if sized.start + sized.size > data.len() { fail "invalid binary property list" }
+      Ok(Blob(data.slice(sized.start, sized.size)))
+    }
+    5 => {
+      let sized = binary_size(data, low, offset + 1)?
+      if sized.start + sized.size > data.len() { fail "invalid binary property list" }
+      let raw = data.slice(sized.start, sized.size)
+      for position in range(raw.len()) {
+        if (raw.byte_at(position) ?? 0) > 127 { fail "invalid binary property list string" }
+      }
+      match raw.utf8() {
+        Ok(text) => Ok(Text(text))
+        Err(_) => fail "invalid binary property list string"
+      }
+    }
+    6 => {
+      let sized = binary_size(data, low, offset + 1)?
+      if sized.start + sized.size * 2 > data.len() { fail "invalid binary property list" }
+      Ok(Text(utf16_text(data, sized.start, sized.size)?))
+    }
+    10 => {
+      let sized = binary_size(data, low, offset + 1)?
+      let inner = trail + [index]
+      var items: List[Value] = []
+      for slot in range(sized.size) {
+        let child = binary_ref(data, layout, sized.start + slot * layout.ref_size)?
+        items += [binary_object(data, layout, child, inner)?]
+      }
+      Ok(Array(items))
+    }
+    13 => {
+      let sized = binary_size(data, low, offset + 1)?
+      let inner = trail + [index]
+      var entries: Map[Value] = {}
+      for slot in range(sized.size) {
+        let key_index = binary_ref(data, layout, sized.start + slot * layout.ref_size)?
+        let value_index = binary_ref(data, layout, sized.start + (sized.size + slot) * layout.ref_size)?
+        let key = binary_object(data, layout, key_index, inner)?
+        match key {
+          Text(name) => { entries = entries.set(name, binary_object(data, layout, value_index, inner)?) }
+          else => { fail "invalid binary property list: dictionary key is not a string" }
+        }
+      }
+      Ok(Dict(entries))
+    }
+    else => { fail "unsupported binary property list object" }
+  }
+}
+
+proc binary_loads(data: Bytes) -> Result[Value, Error] {
+  if data.len() < 41 { fail "invalid binary property list" }
+  let trailer = data.len() - 32
+  let layout = BinaryLayout(
+    offset_size: be_at(data, trailer + 6, 1)?,
+    ref_size: be_at(data, trailer + 7, 1)?,
+    count: be_at(data, trailer + 8, 8)?,
+    top: be_at(data, trailer + 16, 8)?,
+    table: be_at(data, trailer + 24, 8)?
+  )
+  if layout.offset_size < 1 or layout.ref_size < 1 or layout.count < 1 or layout.top >= layout.count { fail "invalid binary property list" }
+  if layout.offset_size > 8 or layout.ref_size > 8 or layout.count > data.len() or layout.table > trailer { fail "invalid binary property list" }
+  if layout.table < 8 or layout.table + layout.count * layout.offset_size > trailer { fail "invalid binary property list" }
+  binary_object(data, layout, layout.top, [])
+}
+
+## Decode an XML or binary property list.
 export proc loads(data: Bytes) -> Result[Value, Error] {
   let body = if data.starts_with(bytes.from_text("\u{FEFF}")) { data.slice(3) } else { data }
   if data.starts_with(bytes.from_text("bplist00")) {
-    return loads(binary_to_xml(data)?)
+    return binary_loads(data)
   }
   if !(body.starts_with(bytes.from_text("<?xml")) or body.starts_with(bytes.from_text("<plist"))) {
     fail "Invalid file"

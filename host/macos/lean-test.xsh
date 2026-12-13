@@ -1128,6 +1128,8 @@ proc scenario_command_line_output(lab: Lab) -> Result[Unit, Error] {
   expect_str("usage error text", error_text(sb)?, "usage: macos lean [-h] [--dry-run | --audit | --revert]\nmacos lean: error: argument --audit: not allowed with argument --dry-run\n")
 }
 
+const BINARY_LABEL_PLIST = [98, 112, 108, 105, 115, 116, 48, 48, 209, 1, 2, 85, 76, 97, 98, 101, 108, 95, 16, 18, 99, 111, 109, 46, 101, 120, 97, 109, 112, 108, 101, 46, 98, 105, 110, 97, 114, 121, 8, 11, 17, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 38]
+
 proc scenario_label_index(lab: Lab) -> Result[Unit, Error] {
   let sb = sandbox(lab, "label-index")?
   let agents = fp"{sb.fixtures}/agents"
@@ -1135,7 +1137,7 @@ proc scenario_label_index(lab: Lab) -> Result[Unit, Error] {
   agents.mkdir(parents: true)?
   daemons.mkdir(parents: true)?
   fp"{agents}/xml.plist".write(label_plist("com.example.xml"))?
-  fp"{agents}/binary.plist".write(label_plist("com.example.binary"))?
+  fp"{agents}/binary.plist".write(bytes.from_ints(BINARY_LABEL_PLIST)?)?
   fp"{agents}/garbage.plist".write("this is not a property list\n")?
   fp"{agents}/empty.plist".write("")?
   fp"{agents}/nolabel.plist".write(keys_plist(["Other"]))?
@@ -1145,10 +1147,9 @@ proc scenario_label_index(lab: Lab) -> Result[Unit, Error] {
   fp"{agents}/.hidden.plist".write(label_plist("com.example.hidden"))?
   fp"{agents}/notes.txt".write(label_plist("com.example.ignored"))?
   fp"{daemons}/daemon.plist".write(label_plist("com.example.daemon"))?
-  let convert = ["plutil", "-convert", "binary1", f"{agents}/binary.plist"]
-  let converted = run.capture --text @convert
-  expect("fixture converted to binary", converted.status.ok)?
   expect("fixture is a binary plist", fp"{agents}/binary.plist".read_bytes()?.starts_with(b"bplist00"))?
+  let extractor = "#!/bin/sh\n[ \"$1 $2 $3\" = \"-extract Label raw\" ] || exit 64\nlabel=$(sed -n 's|.*<key>Label</key><integer>\\([0-9]*\\)</integer>.*|\\1|p' \"$4\" 2>/dev/null)\n[ -n \"$label\" ] || exit 1\nprintf '%s\\n' \"$label\"\n"
+  fp"{sb.bin}/plutil".write(extractor, 493)?
   let host = capture_host(sb, null)
   let dirs = [agents.display(), fp"{sb.fixtures}/missing".display(), daemons.display()]
   let found = env (sb.variables) {
@@ -1162,6 +1163,11 @@ proc scenario_label_index(lab: Lab) -> Result[Unit, Error] {
     lean.build_label_index(host, "TEST1", dirs, sb.cache.display())?
   }?
   expect("a cached index is reused", cached == found)?
+  fp"{sb.bin}/plutil".remove()?
+  let bare = env (sb.variables.set("PATH", sb.bin.display())) {
+    lean.build_label_index(host, "TEST3", dirs, sb.cache.display())?
+  }?
+  expect_lines("without plutil an integer label is not indexed", bare.to_list() |> sort(), ["com.example.binary", "com.example.changed", "com.example.daemon", "com.example.hidden"])?
   let empty = env (sb.variables) {
     lean.build_label_index(host, "TEST2", [fp"{sb.fixtures}/missing".display()], sb.cache.display())?
   }?

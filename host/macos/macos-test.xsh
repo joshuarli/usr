@@ -399,22 +399,38 @@ proc test_plist_load_rejects_malformed_documents(ctx: Ctx) -> Result[Unit, Error
   Ok()
 }
 
-proc test_plist_binary_input_goes_through_plutil(ctx: Ctx) -> Result[Unit, Error] {
-  let source = fp"{ctx.scratch}/binary-source.plist"
-  let converted = fp"{ctx.scratch}/binary.plist"
-  let wanted = dct({
+const BINARY_PLIST = [98, 112, 108, 105, 115, 116, 48, 48, 216, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 81, 98, 81, 100, 84, 100, 97, 116, 97, 81, 101, 84, 108, 105, 115, 116, 81, 110, 81, 114, 81, 115, 9, 51, 65, 200, 103, 19, 5, 128, 0, 0, 67, 1, 2, 3, 100, 0, 97, 216, 61, 222, 0, 0, 122, 162, 14, 15, 16, 1, 209, 16, 17, 81, 107, 8, 16, 7, 35, 64, 4, 0, 0, 0, 0, 0, 0, 97, 0, 233, 8, 25, 27, 29, 34, 36, 41, 43, 45, 47, 48, 57, 61, 70, 73, 75, 78, 80, 81, 83, 92, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 95]
+
+proc binary_wanted() -> Result[plist.Value, Error] {
+  Ok(dct({
     n: num(7),
     r: plist.Real(2.5),
     b: yes(),
     s: txt("é"),
+    e: txt("a\u{1F600}z"),
     d: plist.Date("2026-12-13T01:02:03Z"),
     data: plist.Blob(bytes.from_ints([1, 2, 3])?),
     list: plist.Array([num(1), dct({k: no()})]),
-  })
-  source.write(plist.dumps(wanted)?)?
-  run /usr/bin/plutil -convert binary1 -o $converted $source
-  expect("converted file is binary", converted.read_bytes()?.starts_with(bytes.from_text("bplist00")))?
-  expect_value("binary plist", plist.loads(converted.read_bytes()?)?, wanted)?
+  }))
+}
+
+proc test_plist_binary_input_is_decoded_natively(ctx: Ctx) -> Result[Unit, Error] {
+  let wanted = binary_wanted()?
+  let fixture = bytes.from_ints(BINARY_PLIST)?
+  expect("fixture is a binary plist", fixture.starts_with(bytes.from_text("bplist00")))?
+  expect_value("binary plist", plist.loads(fixture)?, wanted)?
+  let truncated = fixture.slice(0, fixture.len() - 10)
+  expect("a truncated binary plist is refused", plist.loads(truncated) is Err(_))?
+  let damaged = bytes.concat([fixture.slice(0, 8), bytes.from_ints([255])?, fixture.slice(9)])
+  expect("an unknown object marker is refused", plist.loads(damaged) is Err(_))?
+  if fp"/usr/bin/plutil".exists()? {
+    let source = fp"{ctx.scratch}/binary-source.plist"
+    let converted = fp"{ctx.scratch}/binary.plist"
+    source.write(plist.dumps(wanted)?)?
+    run /usr/bin/plutil -convert binary1 -o $converted $source
+    expect("converted file is binary", converted.read_bytes()?.starts_with(bytes.from_text("bplist00")))?
+    expect_value("plutil binary plist", plist.loads(converted.read_bytes()?)?, wanted)?
+  }
   Ok()
 }
 
@@ -1129,11 +1145,25 @@ proc launch(ctx: Ctx, found: Fixture, command: Path, words: List[Str]) -> Result
   Ok(Cli(code: answer.status.exit_code()?, stdout: answer.stdout, stderr: answer.stderr))
 }
 
+proc on_macos() -> Result[Bool, Error] {
+  Ok(system.uname()?.sysname == "Darwin")
+}
+
+proc launcher_refuses_elsewhere(ctx: Ctx, found: Fixture, launcher: Path, words: List[Str]) -> Result[Unit, Error] {
+  let refused = launch(ctx, found, launcher, words)?
+  expect_int("status elsewhere", refused.code, 2)?
+  expect_str("stderr elsewhere", refused.stderr, "macos requires macOS\n")?
+  expect_str("stdout elsewhere", refused.stdout, "")?
+  expect("nothing was written elsewhere", !fp"{found.work}/snap.plist".exists()? and !fp"{found.work}/rollback.plist".exists()?)?
+  Ok()
+}
+
 proc test_launcher_is_executable_and_runs_snapshot_end_to_end(ctx: Ctx) -> Result[Unit, Error] {
   let found = fresh(ctx, "launcher-snapshot")?
   let launcher = fp"{ctx.root}/host/macos/macos"
   expect_int("owner permissions", mode_of(launcher)? / 64, 7)?
   let output_path = fp"{found.work}/snap.plist"
+  if !on_macos()? { return launcher_refuses_elsewhere(ctx, found, launcher, ["snapshot", output_path.display()]) }
   set_domains(found, macos_prefs.ScopeUser, "com.apple.dock")?
   seed(found, macos_prefs.ScopeUser, DOCK, {autohide: yes()})?
   let outcome = launch(ctx, found, launcher, ["snapshot", output_path.display()])?
@@ -1151,6 +1181,7 @@ proc test_launcher_applies_and_rolls_back_end_to_end(ctx: Ctx) -> Result[Unit, E
   let manifest_path = fp"{found.work}/manifest.plist"
   let backup_path = fp"{found.work}/rollback.plist"
   manifest_of(manifest_path, {"com.apple.dock": dct({autohide: yes()})})?
+  if !on_macos()? { return launcher_refuses_elsewhere(ctx, found, launcher, ["apply", manifest_path.display(), "--backup", backup_path.display()]) }
   set_domains(found, macos_prefs.ScopeUser, "com.apple.dock")?
   seed(found, macos_prefs.ScopeUser, DOCK, {autohide: no(), other: num(1)})?
   mark(found, "running.com.apple.dock")?
@@ -1229,8 +1260,8 @@ proc run_suite(ctx: Ctx) -> Result[Unit, Error] {
   print "ok: plist types stay distinct"
   test_plist_load_rejects_malformed_documents(ctx)?
   print "ok: plist load rejects malformed documents"
-  test_plist_binary_input_goes_through_plutil(ctx)?
-  print "ok: plist binary input goes through plutil"
+  test_plist_binary_input_is_decoded_natively(ctx)?
+  print "ok: plist binary input is decoded natively"
   test_arguments_match_the_argparse_grammar(ctx)?
   print "ok: arguments match the argparse grammar"
   test_sensitive_key_names_are_recognised_by_shape(ctx)?
