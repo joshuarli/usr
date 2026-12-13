@@ -693,5 +693,53 @@ class UserDefault(unittest.TestCase):
         self.assertEqual(apply.call_args.args[1], "ada")
 
 
+class AuthKeyHandling(unittest.TestCase):
+    KEY = "tskey-auth-kSECRET123-0123456789abcdef"
+
+    def test_children_do_not_inherit_the_key(self) -> None:
+        user = context("server").user
+        seen = []
+
+        def capture(args, **kwargs):
+            seen.append(kwargs["env"])
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with mock.patch.dict(os.environ, {"TS_AUTHKEY": self.KEY}), mock.patch.object(subprocess, "run", side_effect=capture):
+            provision.as_user(user, "true")
+            provision.run(["true"])
+            provision.run(["true"], env={**os.environ, "USER_NAME": "josh"})
+        self.assertEqual(len(seen), 3)
+        for env in seen:
+            self.assertIsNotNone(env)
+            self.assertNotIn("TS_AUTHKEY", env)
+        self.assertEqual(seen[2]["USER_NAME"], "josh")
+
+    def test_tailscale_up_reads_the_key_from_a_private_file_not_argv(self) -> None:
+        ctx = provision.Context("server", context("server").user, "x86_64", context("server").cpu, self.KEY)
+        task = provision.tailscale_task(ctx)
+        argvs = []
+        files = []
+
+        def fake_run(args, **kwargs):
+            argvs.append(list(args))
+            if args[:3] == ["tailscale", "status", "--json"]:
+                return subprocess.CompletedProcess(args, 0, '{"BackendState": "NeedsLogin"}', "")
+            for arg in args:
+                if arg.startswith("--auth-key=file:"):
+                    path = Path(arg.split("file:", 1)[1])
+                    files.append((path.read_text(), stat.S_IMODE(path.stat().st_mode), path))
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with mock.patch.object(provision, "run", side_effect=fake_run), \
+                mock.patch.object(provision, "ensure_service"), \
+                mock.patch.object(Path, "is_socket", return_value=True):
+            task.apply()
+        ups = [args for args in argvs if args[:2] == ["tailscale", "up"]]
+        self.assertEqual(len(ups), 1)
+        self.assertNotIn(self.KEY, " ".join(" ".join(args) for args in argvs))
+        self.assertEqual([(text, mode) for text, mode, _ in files], [(self.KEY, 0o600)])
+        self.assertFalse(files[0][2].exists())
+
+
 if __name__ == "__main__":
     unittest.main()
