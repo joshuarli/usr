@@ -87,6 +87,7 @@ PK = Area("`pk` process picker")
 SPKILL = Area("`spkill` safe pkill")
 DSH = Area("DeepSeek launcher")
 CLAUDE_API = Area("Claude API launcher")
+CLAUDE_GATEWAYS = Area("Claude gateway launchers (`claude-or`, `claude-ds`)")
 CODEX_API = Area("Codex API launcher")
 PI_CODEX_API = Area("Pi direct OpenAI API launcher")
 CLI_STATUS = Area("CLI failure propagation")
@@ -285,6 +286,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("dsh-shellcheck", (DSH,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"), ("dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"), needs=("shellcheck",)),
     Check("claude-api", (CLAUDE_API,), ("sh", "dotfiles/claude-api-test.sh"), ("dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh")),
     Check("claude-api-shellcheck", (CLAUDE_API,), ("shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"), ("dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"), needs=("shellcheck",)),
+    Check("claude-gateways", (CLAUDE_GATEWAYS,), ("sh", "dotfiles/claude-gateways-test.sh"), ("dotfiles/base/.local/bin/claude-or", "dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh")),
     Check("codex-api", (CODEX_API,), py("dotfiles/codex-api-test.py"),
           ("dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.py", "tools/policy/policy.generated.json"), tmpdir=True),
     Check("pi-codex-api", (PI_CODEX_API,), py("dotfiles/pi-codex-api-test.py"),

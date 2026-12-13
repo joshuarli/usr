@@ -49,6 +49,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `spkill` safe pkill | `python3 -I dotfiles/spkill-test.py` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
+| Claude gateway launchers (`claude-or`, `claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
 | Codex API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-api-test.py` |
 | Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/pi-codex-api-test.py` and `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/pi-codex-api-interactive-test.py` |
 | CLI failure propagation | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cli-status-test.py` |
