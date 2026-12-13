@@ -148,7 +148,7 @@ Next: 213
 ### USR-144 · P3 · Qualify live provider and usage integrations
 
 - **Area:** Tests · providers
-- **Where:** tools/decide/tests/test_decide.py; tools/usage/tests/test_usage.py; tools/pi-subagent-bridge/test/
+- **Where:** tools/decide/tests/test.xsh; tools/usage/tests/test_usage.py; tools/pi-subagent-bridge/test/
 - **Problem:** Fixture coverage does not establish live provider requests, account usage responses or bridge provider behavior.
 - **Recommendation:** Exercise each supported integration with authorized accounts and bounded requests, distinguishing provider failures from fixture regressions.
 - **Fix with:** none

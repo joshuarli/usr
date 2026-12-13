@@ -61,8 +61,6 @@ tools/code-mode/test_probe.py
 tools/code-mode/test_toggle.py
 tools/code-mode/test_tools.py
 tools/code-mode/toggle.py
-tools/decide/src/decide.py
-tools/decide/tests/test_decide.py
 tools/hook-fastpath/harness.py
 tools/hook-fastpath/replay.py
 tools/hook-fastpath/shell.py
