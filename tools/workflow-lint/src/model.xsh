@@ -104,7 +104,7 @@ export pure unique(values: List[Str]) -> List[Str] {
   distinct
 }
 
-## Quote text in diagnostics using the pinact message convention.
+## Quote text for diagnostics.
 export pure repr(text: Str) -> Str {
   let quote = if "'" in text and !("\"" in text) { "\"" } else { "'" }
   var out = quote

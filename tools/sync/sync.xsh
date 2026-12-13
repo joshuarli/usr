@@ -108,10 +108,6 @@ proc observe_links() -> Result[check_graph.Probe, Error] {
 
 proc reconcile_links() -> Result[Unit, Error] {
   let state = link_state()?
-  let migration = process.run(process.command_argv("sh", ["sh", fp"{root}/dotfiles/migrate-pinact.sh", link_target()?, state], cwd: root))?
-  if !migration.exited_with(0) {
-    return Err(DispatchError.Failed(f"pinact migration failed with status {migration.shell_code()?}"))
-  }
   let plan = plan_links()?
   if plan.conflicts.len() > 0 {
     return Err(sync_links.LinkError.Apply("link conflicts: " + plan.conflicts.join(separator: "; ")))

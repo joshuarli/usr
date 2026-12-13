@@ -154,15 +154,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-188 · P2 · Remove pinact after the workflow-lint cutover
-
-- **Area:** GitHub Actions · workflow lint
-- **Where:** tools/pinact/; dotfiles/base/.local/bin/pinact; dotfiles/migrate-pinact.sh and its call in tools/sync/sync.xsh; tools/bench/bench.py; tools/bench/test_bench.py; tools/sync/checks.py; tools/sync/test_checks.py; tools/python-allowlist/allowlist.txt
-- **Problem:** Pinact still ships alongside `gh actions-lock` and the XSH workflow linter. The legacy benchmark rows require inline SHAs, and the GitHub Actions standard still names pinact for legacy catalog and inline pin checks.
-- **Recommendation:** Qualify the port with the released XSH runtime, then remove pinact, its launcher and migration, both benchmark rows and their tests, the pinact-only checks and docs references, and the allowlist entries for deleted Python files. Retain the recorded corpus check and remove its live pinact comparison mode. The retained composer divergences cover recursive aliases, duplicate anchors, YAML 1.1 directives, and spans that begin after anchors or tags. YAML syntax messages and positions come from XSH.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
@@ -208,11 +199,11 @@ Next: 191
 - **Fix with:** security
 - **Effort:** S
 
-### USR-103 · P3 · pinact template-injection check misses workflow_run fields and github-script
+### USR-103 · P3 · workflow-lint template-injection misses workflow_run fields and github-script
 
-- **Area:** pinact · security lint
-- **Where:** tools/pinact/src/pinact/security.py:73, 409; tools/pinact/README.md:62
-- **Problem:** UNTRUSTED_PREFIXES omits github.event.workflow_run head and display fields although workflow_run is a high-risk trigger at security.py:69, and only run: bodies are scanned, not with.script on actions/github-script. pinact lint --profile=strict on a scratch workflow reported only github.event.issue.title in run:, and passed workflow_run.head_branch, workflow_run.head_commit.message and an interpolation in github-script with.script.
+- **Area:** workflow-lint · security lint
+- **Where:** tools/workflow-lint/src/security.xsh (UNTRUSTED and step scanning)
+- **Problem:** The untrusted context list omits workflow_run head and display fields. Step scanning reads run bodies and does not inspect with.script on actions/github-script. The XSH port still misses workflow_run.head_branch, workflow_run.head_commit.message, and interpolation in github-script with.script.
 - **Recommendation:** Add the workflow_run head and display fields to the untrusted set and scan with.script on actions/github-script. Acceptance: each of those three cases yields one template-injection finding and existing negative cases still pass.
 - **Fix with:** security
 - **Effort:** S
@@ -373,7 +364,7 @@ Next: 191
 ### USR-143 · P3 · Qualify external GitHub and download integrations
 
 - **Area:** Tests · external services
-- **Where:** tools/close-stale-prs/tests/test_close_stale_prs.py; tools/pinact/tests/; tools/sync/test_installer.py
+- **Where:** tools/close-stale-prs/tests/test_close_stale_prs.py; tools/sync/test_installer.py
 - **Problem:** Local fixtures and mocks do not establish GitHub branch operations, remote action metadata or live installer download behavior.
 - **Recommendation:** Run bounded checks against disposable GitHub resources and authorized download endpoints, preserving destructive-operation safeguards.
 - **Fix with:** none
@@ -418,8 +409,8 @@ Next: 191
 ### USR-154 · P3 · Owned commands lack a standard terminal version response
 
 - **Area:** Owned-tool CLI
-- **Where:** `tools/decide/src/decide.py`; `tools/decide/tests/test_decide.py`; `tools/mdtool/src/mdtool.py`; `tools/mdtool/tests/mdtool-test.sh`; `tools/pinact/src/pinact/pinning.py`; `tools/pinact/test_pinact.py`; `tools/todo/src/todo.xsh`; `tools/todo/tests/parity.sh`; `tools/usage/src/usage`; `tools/usage/tests/test_usage.py`; `26ff3aeb4af1`; https://github.com/joshuarli/usr/blob/d90ae42ca55055ff4a665b861168ac77ee87feb9/dotfiles/base/.agents/standards/design-cli.md#owned-tools
-- **Problem:** The provenance-verified macOS installation exited 2 for `decide --version`, `mdtool --version`, `pinact --version`, `todo --version`, `usage --version` with stdout on a pseudoterminal. Confirm the supported version entry points and any existing short-flag meanings before making changes. Terminal version output is a support discovery path.
+- **Where:** `tools/decide/src/decide.py`; `tools/decide/tests/test_decide.py`; `tools/mdtool/src/mdtool.py`; `tools/mdtool/tests/mdtool-test.sh`; `tools/todo/src/todo.xsh`; `tools/todo/tests/parity.sh`; `tools/usage/src/usage`; `tools/usage/tests/test_usage.py`; `26ff3aeb4af1`; https://github.com/joshuarli/usr/blob/d90ae42ca55055ff4a665b861168ac77ee87feb9/dotfiles/base/.agents/standards/design-cli.md#owned-tools
+- **Problem:** The provenance-verified macOS installation exited 2 for `decide --version`, `mdtool --version`, `todo --version`, `usage --version` with stdout on a pseudoterminal. Confirm the supported version entry points and any existing short-flag meanings before making changes. Terminal version output is a support discovery path.
 - **Recommendation:** Implement both `--version` and the `version` subcommand. Show the same maintainer footer once in both terminal responses. Preserve the existing redirected and structured version formats. Keep `-v` as an alias only where it already means version, and preserve verbose or other meanings elsewhere. Test both required forms on a PTY and under capture.
 - **Fix with:** none
 - **Effort:** M

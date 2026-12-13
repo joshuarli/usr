@@ -33,7 +33,7 @@ Apply this when a change adds or changes a step in `.github/workflows/` or `.git
 ### Pinning
 
 - For workflows onboarded to `.github/workflows/actions.lock`, use exact release tags where available and run `gh actions-lock` after editing `uses:`. Review the locked commits and commit the generated lockfile with the workflows.
-- Use full commit SHAs for external reusable workflows and for actions in workflows without lockfile coverage. Where inline pins use an approved catalog, also run `pinact lint --catalog CATALOG` and pin with `pinact fix --catalog CATALOG`.
+- Use full commit SHAs for external reusable workflows and for actions in workflows without lockfile coverage.
 
 ### `actions/github-script`
 
@@ -104,7 +104,7 @@ Run `workflow-lint --profile=default -- FILE...` on touched workflows and action
 ### Verify
 
 - Run the module's tests with `node --test` or the repo's Python test runner.
-- Run `gh actions-lock --verify-local --fail-on-warning` offline for onboarded workflows and `gh actions-lock --verify` in CI. Run `pinact --check` for workflows that use inline pins.
+- Run `gh actions-lock --verify-local --fail-on-warning` offline for onboarded workflows and `gh actions-lock --verify` in CI.
 - Run the `workflow-lint` profiles above on every touched workflow and action, plus any other workflow linters the repo has, such as actionlint.
 - Import the module the way `script:` does, with the same Node major version, to catch syntax that cannot be stripped.
 

@@ -97,13 +97,13 @@ class XshConcurrencyTests(XshRecoveryFixture):
         self.assertEqual(self.unverified(), [])
         self.settled(executor, [task])
 
-    def pinact(self) -> str:
-        """Block the links task in its pre-link migration, which both executors run under the writer lease."""
-        self._script("dotfiles/migrate-pinact.sh", f"#!/bin/sh\n{self.gate('pinact')}\nexit 0\n")
-        return "pinact"
+    def hold_link_transaction(self) -> str:
+        self.gate("link")
+        self.inject("sync_links.xsh", 'owner = own(owner, "F", action.path)?', "link", before=True)
+        return "link"
 
     def test_links_runs_serialize(self):
-        self.serialized(["links"], ["links"], lambda: None, self.pinact, ({"links": "applied"}, {"links": "current"}))
+        self.serialized(["links"], ["links"], lambda: None, self.hold_link_transaction, ({"links": "applied"}, {"links": "current"}))
 
     def test_tools_runs_with_overlapping_selections_serialize(self):
         """The holder stalls downloading bctl after installing fd; the waiter then finds fd current and installs git."""
@@ -122,12 +122,7 @@ class XshConcurrencyTests(XshRecoveryFixture):
 
     def test_a_killed_links_holder_is_recovered_by_the_waiter(self):
         """The holder dies with its first link journaled but unrecorded; the waiter recovers it."""
-        def arm():
-            self.gate("link")
-            self.inject("sync_links.xsh", 'owner = own(owner, "F", action.path)?', "link", before=True)
-            return "link"
-
-        self.killed_holder(["links"], "links", lambda: None, arm)
+        self.killed_holder(["links"], "links", lambda: None, self.hold_link_transaction)
 
     def test_a_killed_tools_holder_is_recovered_by_the_waiter(self):
         """The holder dies with fastermod staged in `~/.local/bin`; the waiter installs it and removes the stage."""

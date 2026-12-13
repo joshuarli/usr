@@ -1,6 +1,6 @@
-##! Match the Unicode character categories used in pinact diagnostics and expression tokens.
+##! Match the Unicode character categories used in diagnostics and expression tokens.
 
-# The ranges use the pinact reference interpreter's Unicode 17.0.0 character data.
+# These ranges use Unicode 17.0.0 character data.
 const LETTERS = [
   65, 91, 97, 123, 170, 171, 181, 182, 186, 187, 192, 215,
   216, 247, 248, 706, 710, 722, 736, 741, 748, 749, 750, 751,

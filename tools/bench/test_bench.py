@@ -37,9 +37,9 @@ def materialize(home: Path, files: dict[str, bench.Entry], records: dict[str, st
         else:
             path.write_bytes(entry.data or b"")
             path.chmod(0o755 if entry.executable else 0o644)
-    fingerprint = bench.sync_module("ownership").fingerprint
     (home / bench.OWNED).write_text("".join(f"{kind}\t{home / rel}\n" for rel, kind in sorted(records.items())), encoding="utf-8")
-    proven = {str(home / rel): {"kind": kind, "fingerprint": fingerprint(home / rel, kind)} for rel, kind in records.items() if kind in ("F", "D")}
+    claims = {str(home / rel): kind for rel, kind in records.items() if kind in ("F", "D")}
+    proven = {path: {"kind": claims[path], "fingerprint": value} for path, value in bench.fingerprints(claims).items()}
     (home / (bench.OWNED + ".verified.json")).write_text(json.dumps({"schema": 1, "entries": proven}), encoding="utf-8")
 
 
@@ -73,13 +73,22 @@ class BenchTests(unittest.TestCase):
             copy = Path(tmp)
             (copy / "tools/bench").mkdir(parents=True)
             shutil.copy2(BENCH, copy / "tools/bench/bench.py")
-            shim = copy / "dotfiles/base/.local/bin/pinact"
+            (copy / "TODO.md").write_text((ROOT / "TODO.md").read_text(encoding="utf-8"), encoding="utf-8")
+            shim = copy / "dotfiles/base/.local/bin/todo"
             shim.parent.mkdir(parents=True)
-            shim.write_text("print('.github/workflows/ci.yml:7: actions/checkout@v4')\n", encoding="utf-8")
-            result = run(copy / "tools/bench/bench.py", "--only", "pinact-check", "--rounds", "1")
+            shim.write_text(
+                '#!/bin/sh\n'
+                'case "$1" in\n'
+                '    check) printf \'%s\\n\' \'{"ok":true,"errors":[]}\' ;;\n'
+                '    list) printf \'%s\\n\' \'{"tickets":[],"next":1}\' ;;\n'
+                'esac\n',
+                encoding="utf-8",
+            )
+            shim.chmod(0o755)
+            result = run(copy / "tools/bench/bench.py", "--only", "todo-list", "--rounds", "1")
             self.assertEqual(1, result.returncode, result.stderr)
-            self.assertIn("pinact-check round 1: pinact --check printed findings", result.stderr)
-            self.assertNotIn("pinact-check", result.stdout)
+            self.assertIn("todo-list round 1: todo list returned 0 tickets and Next 1", result.stderr)
+            self.assertNotIn("todo-list", result.stdout)
             self.assertEqual([], os.listdir(copy / ".work/bench"))
 
     def test_valid_runs_report_interleaved_wall_cpu_and_rss(self):
