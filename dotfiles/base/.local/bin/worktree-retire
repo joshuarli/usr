@@ -8,7 +8,12 @@ must be unlocked, clean and free of a bridge lease. Its HEAD must be an ancestor
 of REV, REV must contain the exact net changes of a lane with no unique merge
 commits, or every lane commit must have an equal patch on REV (git cherry) with
 no later REV commit touching the lane's paths; such a lane keeps its branch. The
-integration check runs before the ignored-files check. REV resolves against the current directory when it belongs to this
+integration check runs before the ignored-files check. Before removing anything,
+every path under the checkout must be owned by the caller, with owner rwx on
+directories; otherwise the lane is kept with the offending paths and the chmod
+or container chown that fixes them. A directory whose Git registration is
+already gone (an interrupted removal) is finished by a rerun, which deletes the
+directory and leaves branches alone. REV resolves against the current directory when it belongs to this
 repository, otherwise against the primary checkout. Ignored files are listed
 and block removal unless --discard-ignored is given. A branch is deleted only
 when its history is in the integration revision, a surviving ref retains that
@@ -30,6 +35,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -320,11 +326,102 @@ def delete_branch(primary: Path, path: Path, branch: str, head: str, into: str, 
     return f"deleted branch {name}"
 
 
+def blocked_paths(root: Path) -> list[str]:
+    euid = os.geteuid()
+    if euid == 0:
+        return []
+    blocked: list[str] = []
+    pending = [root]
+    while pending:
+        current = pending.pop()
+        try:
+            info = current.lstat()
+        except OSError as exc:
+            blocked.append(f"{current} ({exc.strerror})")
+            continue
+        if info.st_uid != euid:
+            blocked.append(f"{current} (owned by uid {info.st_uid})")
+        if not stat.S_ISDIR(info.st_mode):
+            continue
+        if info.st_uid == euid and info.st_mode & 0o700 != 0o700:
+            blocked.append(f"{current} (mode {info.st_mode & 0o777:03o} lacks owner rwx)")
+        try:
+            with os.scandir(current) as entries:
+                pending.extend(Path(entry.path) for entry in entries)
+        except OSError as exc:
+            if info.st_uid == euid and info.st_mode & 0o700 == 0o700:
+                blocked.append(f"{current} ({exc.strerror})")
+    return sorted(blocked)
+
+
+def unremovable_message(path: Path, blocked: list[str]) -> str:
+    shown = ", ".join(blocked[:10])
+    more = f" and {len(blocked) - 10} more" if len(blocked) > 10 else ""
+    target = shlex.quote(str(path))
+    return (f"kept {path}: {len(blocked)} path(s) cannot be deleted by uid {os.geteuid()}, so nothing was removed: "
+            f"{shown}{more}. Make them removable, then rerun: chmod -R u+rwX {target} for read-only paths; "
+            f"for paths owned by another uid (such as root-owned container output) "
+            f"docker run --rm -v {target}:/fix alpine chown -R {os.geteuid()}:{os.getegid()} /fix")
+
+
+def leftover_gitdir(path: Path) -> Path | None:
+    gitfile = path / ".git"
+    try:
+        if not stat.S_ISREG(gitfile.lstat().st_mode):
+            return None
+        text = gitfile.read_text()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not text.startswith("gitdir: ") or text.count("\n") > 1:
+        return None
+    return Path(os.path.normpath(path / text.removeprefix("gitdir: ").strip()))
+
+
+def half_removed_primary(path: Path) -> Path | None:
+    primary = path.parent.parent.parent
+    if path.parent.name != "wt" or path.parent.parent.name != ".work" or not (primary / ".git").is_dir():
+        return None
+    gitdir = leftover_gitdir(path)
+    if gitdir is None or gitdir.parent != primary.resolve() / ".git/worktrees" or gitdir.exists():
+        return None
+    entries = worktree_entries(primary)
+    if not entries or "bare" in entries[0] or Path(entries[0]["worktree"]).resolve() != primary.resolve():
+        return None
+    if any(Path(entry["worktree"]).resolve() == path for entry in entries):
+        return None
+    return primary
+
+
+def finish_half_removed(path: Path, dry_run: bool) -> list[str]:
+    stale = []
+    for current, dirs, files in os.walk(path):
+        if current != str(path) and ".git" in files:
+            nested = leftover_gitdir(Path(current))
+            if nested is None or nested.exists():
+                stale.append(current)
+        dirs[:] = [name for name in dirs if not Path(current, name).is_symlink()]
+    if stale:
+        raise Kept(f"kept {path}: registration is gone but nested worktree {stale[0]} is still registered or unreadable; "
+                    "retire it first")
+    blocked = blocked_paths(path)
+    if blocked:
+        raise Kept(unremovable_message(path, blocked))
+    note = "its branch was not examined and is kept"
+    if dry_run:
+        return [f"would finish removing {path} (registration already gone; {note})"]
+    shutil.rmtree(path)
+    return [f"finished removing {path} (registration already gone; {note})"]
+
+
 def retire(request: Path, into: str | None, discard_ignored: bool = False, dry_run: bool = False) -> list[str]:
     path = request.resolve(strict=True)
     if Path(os.path.abspath(request)) != path:
         raise Kept(f"refusing {request}: use the canonical lane worktree path {path}")
     caller = Path.cwd()
+    if caller.is_relative_to(path):
+        raise Kept(f"refusing {path}: current directory is inside the worktree")
+    if half_removed_primary(path) is not None:
+        return finish_half_removed(path, dry_run)
     primary, entry = registered_lane(path, caller)
     if "locked" in entry:
         raise Kept(f"kept {path}: worktree is locked")
@@ -369,6 +466,9 @@ def retire(request: Path, into: str | None, discard_ignored: bool = False, dry_r
     if ignored and not discard_ignored:
         raise Kept(f"kept {path}: review ignored files, then pass --discard-ignored: " + ", ".join(ignored))
     check_bridge_lease(primary, path)
+    blocked = blocked_paths(path)
+    if blocked:
+        raise Kept(unremovable_message(path, blocked))
     if dry_run:
         lines = [f"would remove {sub} (submodule worktree)" for sub, _common in submodules]
         lines.append(f"would remove {path}{detail}")
