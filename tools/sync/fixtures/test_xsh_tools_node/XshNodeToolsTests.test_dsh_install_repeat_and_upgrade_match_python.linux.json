@@ -58,7 +58,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -327,17 +327,17 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
     "name": "tool:pnpm",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
     "name": "tool:dsh",
-    "state": "applied"
+    "state": "current"
    }
   ],
   "stderr": [],
@@ -594,12 +594,12 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
     "name": "tool:pnpm",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -864,7 +864,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",

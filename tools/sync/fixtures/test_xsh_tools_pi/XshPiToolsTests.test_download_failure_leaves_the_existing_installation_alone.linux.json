@@ -41,7 +41,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -326,7 +326,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot download the pinned Pi release from https://pi.example.test/release/ (offline fixture has no https://pi.example.test/release/provenance.json); the existing Pi installation is unchanged",

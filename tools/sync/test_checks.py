@@ -366,6 +366,62 @@ class SuiteAndDocsTests(unittest.TestCase):
             self.assertRegex(line, r"\(\d+\.\d{2}s\)$")
         self.assertIn("check failed: fake-bad: ", errors.getvalue())
 
+    def run_fake_suite(self, scripts, jobs):
+        area = Area("fake")
+        fakes = tuple(Check(name, (area,), ("sh", "-c", script), ()) for name, script in scripts.items())
+        output, errors = io.StringIO(), io.StringIO()
+        with mock.patch.object(checks, "SUITE", tuple(scripts)), mock.patch.dict(checks.BY_ID, {c.id: c for c in fakes}), \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            code = checks.run_suite(ROOT, jobs)
+        return code, output.getvalue(), errors.getvalue()
+
+    def test_suite_runs_independent_checks_concurrently(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        scratch = Path(tempfile.mkdtemp(dir=WORK, prefix="suite-concurrent-"))
+        try:
+            def meet(mine, other):
+                return (f"touch {scratch}/{mine}; i=0; while [ ! -e {scratch}/{other} ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done; "
+                        f"test -e {scratch}/{other}")
+
+            code, _, errors = self.run_fake_suite({"fake-a": meet("a", "b"), "fake-b": meet("b", "c"), "fake-c": meet("c", "a")}, 3)
+        finally:
+            shutil.rmtree(scratch)
+        self.assertEqual(0, code, errors)
+
+    def test_suite_job_limit_bounds_concurrency(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        scratch = Path(tempfile.mkdtemp(dir=WORK, prefix="suite-bounded-"))
+        try:
+            def alone(name):
+                return (f"mkdir {scratch}/{name}; sleep 0.2; test \"$(ls {scratch} | wc -l | tr -d ' ')\" = 1; status=$?; "
+                        f"rmdir {scratch}/{name}; exit $status")
+
+            code, _, errors = self.run_fake_suite({f"fake-{n}": alone(n) for n in "abc"}, 1)
+        finally:
+            shutil.rmtree(scratch)
+        self.assertEqual(0, code, errors)
+
+    def test_suite_keeps_each_checks_output_together_and_summarises_in_suite_order(self):
+        def lines(name):
+            return f"for n in 1 2 3; do echo {name}$n; sleep 0.05; done"
+
+        code, output, errors = self.run_fake_suite({"fake-slow": "sleep 0.5; " + lines("s"), "fake-fast": lines("f")}, 2)
+        self.assertEqual(0, code)
+        self.assertIn("== fake-slow\ns1\ns2\ns3\n", output)
+        self.assertIn("== fake-fast\nf1\nf2\nf3\n", output)
+        self.assertLess(output.index("== fake-fast"), output.index("== fake-slow"))
+        summary = errors.splitlines()
+        self.assertEqual(["  fake-slow: exit 0", "  fake-fast: exit 0"], [line.split(" (")[0] for line in summary[summary.index("suite summary:") + 1:]])
+
+    def test_suite_job_count_comes_from_the_environment_or_the_cpu_count(self):
+        with mock.patch.dict(os.environ, {"SYNC_CHECK_JOBS": "3"}):
+            self.assertEqual(3, checks.suite_jobs())
+        with mock.patch.dict(os.environ, {"SYNC_CHECK_JOBS": ""}), mock.patch("os.cpu_count", return_value=7):
+            self.assertEqual(7, checks.suite_jobs())
+        for bad in ("0", "-1", "two", "1.5"):
+            with mock.patch.dict(os.environ, {"SYNC_CHECK_JOBS": bad}), self.assertRaises(SystemExit):
+                checks.suite_jobs()
+
     def test_docs_render_is_deterministic_and_check_detects_drift(self):
         WORK.mkdir(parents=True, exist_ok=True)
         root = Path(tempfile.mkdtemp(dir=WORK, prefix="checks-docs-"))

@@ -41,7 +41,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "installed",
@@ -300,7 +300,7 @@
    {
     "detail": "installed",
     "name": "tool:nodejs",
-    "state": "applied"
+    "state": "current"
    },
    {
     "detail": "RuntimeError: install pi skipped: cannot read Pi release pin <root>/tools/pi/runtime.pin.json: [Errno 2] No such file or directory: '<root>/tools/pi/runtime.pin.json'",
