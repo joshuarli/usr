@@ -241,7 +241,7 @@ class XshLinksIntegrationTests(SyncFixture):
 
     def test_links_report_and_state(self):
         result = self.invoke("links", "--json")
-        report = json.loads(result.stdout)
+        report = json.loads(xsh_prepared.host_text(result.stdout))
         progress = xsh_prepared.host_text(result.stderr).splitlines()
         self.fixture.check((progress, report, self.home_state()))
         lease = (self.root / "home/.local/state/sync/dl-owned.lock").stat()
