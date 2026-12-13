@@ -23,6 +23,8 @@ match = ["tools/cli.py", { path = "bin/run", text = "#!/bin/sh\n" }]
 skip = ["gen/a_pb2.py", "README.md"]
 ```
 
+Use [trigger syntax shared by XSH and Rust](../tools/standards/README.md) for `content` and `shebang`. Look-around and backreferences fail validation. Regenerate `tools/standards/hook-manifest.json` with `standards manifest` after any standard edit and verify it with `standards manifest --check`.
+
 `content` regexes run in multiline mode over a file's added lines (its whole text for untracked files and `--tree`), so `^` and `$` anchor at line boundaries; prefer `[ \t]` over `\s` where a match must not cross a line break. `paths` are matched against the repository-relative path. A broad code trigger should exclude data files (`!*.json`, `!*.jsonl`, `!*.log`, and similar) so fixtures and logs do not select it.
 
 The body needs a `## Code` section: the rules the gate applies to touched code. Put repository-wide work, such as adopting a tool or migrating every file, under `## Adoption`; only an explicit `/standardize` applies it. Run `standards check`, and `standards explain FILE` to see why a trigger matched or missed. Prefer a lint or test that rejects a violation mechanically; a standard covers what a tool cannot check.

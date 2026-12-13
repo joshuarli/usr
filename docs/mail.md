@@ -86,9 +86,12 @@ hub returns a busy-store response after eight attempts.
 ## Claude hooks and MCP
 
 Run `agent-mail hook PostToolUse` and `agent-mail hook UserPromptSubmit` as
-Claude hooks. Each event emits previously unsurfaced messages in
-`hookSpecificOutput.additionalContext`. A `Stop` hook reports open asks as a
-blocking decision. Hook surfacing uses a separate per-session cursor under
+Claude hooks. On enrolled hosts, each event reads pending mail synchronously
+under the per-identity lock and emits previously unsurfaced messages in
+`hookSpecificOutput.additionalContext`. The hook emits context before advancing
+its cursor. A `Stop` hook reads open asks synchronously and reports them as a
+blocking decision. Unconfigured hosts make no hub requests. Hook surfacing uses
+a separate per-session cursor under
 `${XDG_STATE_HOME:-$HOME/.local/state}/agent-mail/`, with private permissions.
 Acknowledging mailbox delivery does not advance this cursor.
 

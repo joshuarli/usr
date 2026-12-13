@@ -34,7 +34,9 @@ RELEASE_INPUTS = (
     "dotfiles/base/.local/bin/agent-disk-pressure",
     "dotfiles/base/.config/devin/hooks/pi-bridge-guard.py",
     "tools/mail/mail.py",
-    "tools/standards/standards.py",
+    "tools/standards/standards.xsh",
+    "tools/standards/manifest.xsh",
+    "tools/sync/sync_json_text.xsh",
     "dotfiles/base/.local/bin/standards",
     "dotfiles/base/.local/bin/agent-mail",
 )

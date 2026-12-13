@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable, Iterable, Literal, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import usr_hook_release  # noqa: E402
 import xsh_prepared  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -145,8 +146,9 @@ GENERATED_POLICY = (*CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/l
                     "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md", "docs/agent-setup.md")
 HARNESS_SWITCHES = ("harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled")
 DEVIN_GUARD = Area("Devin native bridge guard")
-USR_HOOK_RELEASE_INPUTS = ("tools/usr-hook/", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.config/devin/hooks/pi-bridge-guard.py",
-                           "tools/mail/mail.py", "tools/standards/standards.py", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail")
+USR_HOOK_RELEASE_INPUTS = tuple("tools/usr-hook/" if path == "tools/usr-hook" else path for path in usr_hook_release.RELEASE_INPUTS)
+STANDARDS_INPUTS = ("tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
+                    "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")
 BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
 WORKER_REG = ("tools/sync/claude-worker.py", "tools/sync/pi-worker.py", "tools/pi/sync_bridge.py")
 XSH_RUNTIME = ("bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
@@ -312,9 +314,9 @@ REGISTRY: tuple[Check, ...] = (
     Check("skills-tool", (SKILLS,), ("node", "--test", "tools/skills/skills.test.ts"), ("tools/skills/",), needs=("node",)),
     Check("skills-usage", (SKILLS,), py("tools/skills/test_usage.py"), ("tools/skills/", "dotfiles/base/.agents/skills/")),
     Check("skills-campaign", (SKILLS,), py("dotfiles/skills-campaign-test.py"), (*SKILL_PATHS, *CONTRACTS, "dotfiles/skills-campaign-test.py", "dotfiles/skill-evals/")),
-    Check("standards", (STANDARDS,), py("tools/standards/test_standards.py"), ("tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/base/.agents/instructions/coding-standards.md"), tmpdir=True),
-    Check("standards-xsh", (STANDARDS,), ("sh", "tools/standards/reference-corpus.sh", "check"),
-          ("tools/standards/", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")),
+    Check("standards", (STANDARDS,), ("dotfiles/base/.local/bin/standards", "check"), STANDARDS_INPUTS, tmpdir=True),
+    Check("standards-manifest", (STANDARDS,), ("dotfiles/base/.local/bin/standards", "manifest", "--check"), STANDARDS_INPUTS, tmpdir=True),
+    Check("standards-xsh", (STANDARDS,), ("sh", "tools/standards/reference-corpus.sh", "check"), STANDARDS_INPUTS),
     Check("policy-generated", (POLICY,), ("node", "tools/policy/generate.ts", "--check"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", *GENERATED_POLICY), needs=("node",)),
     Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
     Check("capability-inventory", (POLICY, DOCTOR), py("tools/sync/test_capabilities.py"), ("tools/sync/capabilities.py", "tools/sync/test_capabilities.py", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
@@ -367,7 +369,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("hook-fastpath", (HOOK_FASTPATH,), py("tools/hook-fastpath/test_replay.py"),
           ("tools/hook-fastpath/", "harnesses.json", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml",
            "dotfiles/base/.config/devin/", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards",
-           "dotfiles/base/.local/bin/agent-mail", "tools/mail/mail.py", "tools/standards/standards.py",
+           "dotfiles/base/.local/bin/agent-mail", "tools/mail/mail.py", "tools/standards/",
            "dotfiles/base/.agents/standards/"), tmpdir=True),
     Check("workflow-scripts", (WORKFLOW_SCRIPTS,), ("node", "--test", ".github/scripts/pnpm-release.test.mts", ".github/scripts/require-green-ci.test.mts"),
           (".github/scripts/",), needs=("node",)),

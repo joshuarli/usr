@@ -1,7 +1,7 @@
-//! Native port of `standards hook` (tools/standards/standards.py).
+//! Native port of `standards hook` (tools/standards/standards.xsh).
 //!
 //! Trigger metadata comes from `tools/standards/hook-manifest.json`, which the
-//! Python tool generates from the canonical Markdown standards. Every call
+//! XSH tool generates from the canonical Markdown standards. Every call
 //! verifies the manifest against the standards directory by file set and
 //! SHA-256, so an edited, added or removed standard runs the reference instead.
 //! Text the two regex engines could read differently (anything outside printable
@@ -448,11 +448,11 @@ fn verified_standards(directory: &Path, manifest: &Path) -> Native<Vec<Standard>
 }
 
 /// Where the reference finds its standards: the installed wrapper resolves to the repository, whose
-/// `tools/standards/standards.py` names the standards directory and holds the manifest.
+/// `tools/standards/standards.xsh` names the standards directory and holds the manifest.
 fn locate(home: &std::ffi::OsStr) -> Native<(PathBuf, PathBuf)> {
     let wrapper = std::fs::canonicalize(Path::new(home).join(".local/bin/standards"))?;
     let root = wrapper.ancestors().nth(5).ok_or(Fallback)?;
-    let script = std::fs::canonicalize(root.join("tools/standards/standards.py"))?;
+    let script = std::fs::canonicalize(root.join("tools/standards/standards.xsh"))?;
     let repository = script.ancestors().nth(3).ok_or(Fallback)?;
     let directory = repository.join("dotfiles/base/.agents/standards");
     directory.to_str().ok_or(Fallback)?;

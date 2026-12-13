@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Differential proof that `usr-hook standards` selects exactly what the Python reference selects.
-
-Every probe is one PostToolUse edit event. The native binary and the reference hook each run it in
-a fresh cache; the announced standards must equal Python's `select` (same names, same order), the
-stdout and state file must be byte-identical, and a native run that starts python3 is a declared
-fallback that is only allowed where the native port cannot prove equivalence.
-"""
+"""Compare usr-hook with XSH selection, hook output, exit status and session state."""
 from __future__ import annotations
 
 import hashlib
@@ -13,20 +7,24 @@ import json
 import os
 import random
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import tomllib
 import unittest
+from collections.abc import Iterator
+from itertools import batched
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CRATE = ROOT / "tools/usr-hook"
 WRAPPER = ROOT / "dotfiles/base/.local/bin/standards"
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import standards  # noqa: E402
+STANDARDS = ROOT / "dotfiles/base/.agents/standards"
+CACHE = os.environ.get("SYNC_XSH_CACHE", str(ROOT / ".work/tmp/standards-xsh-cache"))
 
 PLAIN = frozenset(range(0x20, 0x7F)) | frozenset(range(9, 14))
 PATHS = (
@@ -74,7 +72,7 @@ def build() -> Path:
 
 
 class Probe:
-    """One scratch home whose standards link is the real one, with a python3 shim that counts interpreter starts."""
+    """One scratch home whose standards link is the real one, with a uname shim that counts launcher starts."""
 
     def __init__(self, root: Path, binary: Path, wrapper: Path = WRAPPER) -> None:
         self.root = root
@@ -85,14 +83,17 @@ class Probe:
         (self.home / "tmp").mkdir()
         self.shim = root / "shim"
         self.shim.mkdir()
-        python = self.shim / "python3"
-        python.write_text(f'#!/bin/sh\necho x >> "$SPAWN_LOG"\nexec "{sys.executable}" "$@"\n')
-        python.chmod(0o755)
+        uname = self.shim / "uname"
+        real = shutil.which("uname")
+        if real is None:
+            raise RuntimeError("uname is not on PATH")
+        uname.write_text(f'#!/bin/sh\nif [ -n "$SPAWN_LOG" ]; then echo x >> "$SPAWN_LOG"; fi\nexec {shlex.quote(real)} "$@"\n')
+        uname.chmod(0o755)
         self.counter = 0
         self.lock = threading.Lock()
 
     def env(self, cache: Path, log: Path | None) -> dict[str, str]:
-        env = {"HOME": str(self.home), "XDG_CACHE_HOME": str(cache), "TMPDIR": str(self.home / "tmp"), "LC_ALL": "C",
+        env = {"SYNC_XSH_CACHE": CACHE, "HOME": str(self.home), "XDG_CACHE_HOME": str(cache), "TMPDIR": str(self.home / "tmp"), "LC_ALL": "C",
                "PATH": f"{self.shim}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}"}
         if log:
             env["SPAWN_LOG"] = str(log)
@@ -103,23 +104,23 @@ class Probe:
         log = self.root / "logs" / name
         log.parent.mkdir(exist_ok=True)
         process = subprocess.run(command, input=json.dumps(event).encode(), env=self.env(cache, log if shim else None),
-                                 capture_output=True, cwd=ROOT)
+                                 capture_output=True, cwd=ROOT, timeout=30)
+        if process.returncode:
+            raise AssertionError(f"{command} exited {process.returncode}: {process.stderr!r}")
         spawns = len(log.read_text().split()) if log.exists() else 0
         states = sorted(cache.glob("standards-hook/*")) if cache.exists() else []
         state = states[0].read_bytes() if states else b""
         return process.stdout, process.returncode, state, spawns
 
-    def compare(self, event: dict[str, object], reference_run: bool = True) -> tuple[bytes, int]:
+    def compare(self, event: dict[str, object]) -> tuple[bytes, int]:
         with self.lock:
             self.counter += 1
             name = f"p{self.counter}"
         event = {**event, "session_id": name}
         native = self.run([str(self.binary), "standards"], event, "n-" + name, True)
-        if not reference_run:
-            return native[0], native[3]
-        reference = self.run([sys.executable, "-I", "-S", str(self.home / ".local/bin/standards"), "hook"], event, "r-" + name, False)
-        if native[:3] != reference[:3] or native[2] != reference[2]:
-            raise AssertionError(f"native and reference differ for {event['tool_input']}:\n native {native[:3]}\n python {reference[:3]}")
+        reference = self.run([str(self.home / ".local/bin/standards"), "hook"], event, "r-" + name, False)
+        if native[:3] != reference[:3]:
+            raise AssertionError(f"native and reference differ for {event['tool_input']}:\n native {native[:3]}\n xsh {reference[:3]}")
         return native[0], native[3]
 
 
@@ -130,15 +131,31 @@ def announced(stdout: bytes) -> list[str]:
     return [str(name) for name in re.findall(r"`([a-z0-9-]+)` \(", text)]
 
 
-def expected(path: Path, directory: Path = standards.DEFAULT_DIR) -> list[str]:
-    resolved = path.resolve()
-    change = standards.whole(standards.repo_relative(resolved), standards.read_text(path))
-    return [s.standard.name for s in standards.select(standards.load(directory), [change])]
+def examples() -> Iterator[tuple[str, int, str, str]]:
+    for standard in sorted(STANDARDS.glob("*.md")):
+        data = tomllib.loads(standard.read_text().split("+++", 2)[1])
+        for index, item in enumerate(data["examples"]["match"] + data["examples"].get("skip", [])):
+            path, text = (item, "") if isinstance(item, str) else (item["path"], item.get("text", ""))
+            if not isinstance(path, str) or not isinstance(text, str):
+                raise ValueError(f"invalid example in {standard}")
+            yield standard.stem, index, path, text
+
+
+def expected(files: list[Path], cwd: Path, directory: Path) -> dict[Path, list[str]]:
+    selected: dict[Path, list[str]] = {file.resolve(): [] for file in files}
+    for batch in batched(selected, 48, strict=False):
+        result = subprocess.run([str(WRAPPER), "--dir", str(directory), "select", "--json", "--",
+                                 *(str(file.relative_to(cwd)) for file in batch)], cwd=cwd, check=True,
+                                env={**os.environ, "SYNC_XSH_CACHE": CACHE}, capture_output=True, timeout=30)
+        for standard in json.loads(result.stdout):
+            for file in {cwd / reason["file"] for reason in standard["reasons"]}:
+                selected[file].append(standard["name"])
+    return {file: selected[file.resolve()] for file in files}
 
 
 def is_plain(path: Path) -> bool:
     data = path.read_bytes()
-    return len(data) <= standards.MAX_TEXT and all(byte in PLAIN for byte in data)
+    return len(data) <= (1 << 20) and all(byte in PLAIN for byte in data)
 
 
 def tracked() -> list[str]:
@@ -175,9 +192,10 @@ class DifferentialTests(unittest.TestCase):
             stdout, spawns = self.probe.compare(self.edit(file, cwd))
             return file, stdout, spawns
 
+        selections = expected(files, cwd, STANDARDS)
         fallbacks = 0
         for file, stdout, spawns in self.pool.map(one, files):
-            self.assertEqual(expected(file), announced(stdout), f"{file}")
+            self.assertEqual(selections[file], announced(stdout), f"{file}")
             fallbacks += spawns
             if spawns and must_stay_native:
                 self.assertFalse(is_plain(file), f"{file}: printable ASCII text ran the reference")
@@ -189,31 +207,23 @@ class DifferentialTests(unittest.TestCase):
         path.write_text(text, encoding="utf-8", newline="")
         return path
 
-    def test_every_tracked_file_selects_what_python_selects(self) -> None:
+    def test_every_tracked_file_selects_what_xsh_selects(self) -> None:
         files = [ROOT / name for name in tracked()]
         fallbacks = self.check_files(files, ROOT)
         print(f"\n{len(files)} tracked files, {fallbacks} reference fallbacks", file=sys.stderr)
 
-    def test_every_standards_example_selects_what_python_selects(self) -> None:
-        files = []
-        for standard in standards.load(standards.DEFAULT_DIR):
-            for example in standard.examples:
-                text = "\n".join(example.change.added)
-                files.append(self.write(example.change.path, text))
-        self.check_files(files, self.repo)
+    def test_every_standards_example_selects_what_xsh_selects(self) -> None:
+        self.check_files([self.write(path, text) for _, _, path, text in examples()], self.repo)
 
-    def test_example_text_variants_select_what_python_selects(self) -> None:
+    def test_example_text_variants_select_what_xsh_selects(self) -> None:
         files = []
-        for standard in standards.load(standards.DEFAULT_DIR):
-            for index, example in enumerate(standard.examples):
-                text = "\n".join(example.change.added)
-                if not text:
-                    continue
+        for name, index, path, text in examples():
+            if text:
                 for number, variant in enumerate(VARIANTS):
-                    files.append(self.write(f"v{number}/{index}-{standard.name}/{example.change.path}", variant(text)))
+                    files.append(self.write(f"v{number}/{index}-{name}/{path}", variant(text)))
         self.check_files(files, self.repo)
 
-    def test_path_and_text_matrix_selects_what_python_selects(self) -> None:
+    def test_path_and_text_matrix_selects_what_xsh_selects(self) -> None:
         files = []
         for number, text in enumerate(TEXTS):
             for index, path in enumerate(PATHS):
@@ -221,10 +231,10 @@ class DifferentialTests(unittest.TestCase):
                     files.append(self.write(f"m{number}-{index}/{path}", text))
         self.check_files(files, self.repo)
 
-    def test_paths_alone_select_what_python_selects(self) -> None:
+    def test_paths_alone_select_what_xsh_selects(self) -> None:
         self.check_files([self.write(f"paths{index}/{path}", "x\n") for index, path in enumerate(PATHS)], self.repo)
 
-    def test_random_texts_select_what_python_selects(self) -> None:
+    def test_random_texts_select_what_xsh_selects(self) -> None:
         manifest = json.loads((ROOT / "tools/standards/hook-manifest.json").read_text())
         words = sorted({word for entry in manifest["standards"] for trigger in entry["triggers"]
                         for pattern in trigger["content"] + trigger["shebang"] for word in re.findall(r"[A-Za-z_][A-Za-z0-9_]+", pattern)})
@@ -241,13 +251,7 @@ class DifferentialTests(unittest.TestCase):
             path = generator.choice(("x.py", "a.rs", "bin/run", "Cargo.toml", "x.sh", "a.ts", "Makefile", "docs/x.txt"))
             files.append(self.write(f"fuzz{number}/{path}", "".join(pieces)))
 
-        def one(file: Path) -> tuple[Path, bytes, int]:
-            stdout, spawns = self.probe.compare(self.edit(file, self.repo), reference_run=False)
-            return file, stdout, spawns
-
-        for file, stdout, spawns in self.pool.map(one, files):
-            self.assertEqual(expected(file), announced(stdout), f"{file}: {file.read_text()!r}")
-            self.assertEqual(0, spawns, f"{file}: printable ASCII text ran the reference")
+        self.assertEqual(0, self.check_files(files, self.repo))
 
     def test_relative_paths_and_nested_directories(self) -> None:
         self.write("rel/a/b.py", "x = 1\n")
@@ -289,7 +293,7 @@ CONTENTS = (
     "(a|b)+c?d", "x\\n", "a\\sb", "\\d{2}", "(?i)\\bfoo\\B", "[a-c]+\\s+[^\\s]", "(?:ab)*$", "^#!\\s*\\S*/(env\\s+)?sh\\b", "a.*b", "a.+?b",
     "\\x41", "[\\x41-\\x43]y", "[\\s]x", "[\\w-]+$", "^ ", " $", "\\t$", "^\\t",
 )
-UNPROVEN_CONTENTS = ("(?=x)y", "(?s)a.b", "a*+", "(x)\\1", "\\Aa", "a\\Z", "caf\u00e9", "(?P<n>a)b", "[]a]x", "a{,2}")
+UNPROVEN_CONTENTS = ("(?s)a.b", "a*+", "\\Aa", "caf\u00e9", "(?P<n>a)b", "[]a]x")
 TOKENS = ("a", "b", "c", "d", "x", "y", "foo", "bar", "ABC", "A", "1", "22", ".", "_", "-", " ", "  ", "\n", "\r\n", "\t", "\x0b", "#!/bin/sh", "env ")
 
 
@@ -304,7 +308,7 @@ def synthetic_standard(name: str, paths: list[str] | None, content: list[str] | 
 
 
 class SyntheticTests(unittest.TestCase):
-    """The glob and regex ports against Python on rules that no checked-in standard uses."""
+    """The glob and regex ports against XSH on rules that no checked-in standard uses."""
 
     scratch: tempfile.TemporaryDirectory[str]
 
@@ -324,7 +328,8 @@ class SyntheticTests(unittest.TestCase):
 
     def mini(self, name: str, rules: list[tuple[list[str] | None, list[str] | None]]) -> tuple[Probe, Path]:
         mini = self.root / name
-        for relative in ("tools/standards/standards.py", "dotfiles/base/.local/bin/standards"):
+        for relative in ("tools/standards/standards.xsh", "tools/standards/help.xsh", "tools/standards/manifest.xsh",
+                         "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "dotfiles/base/.local/bin/standards"):
             (mini / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, mini / relative)
         directory = mini / "dotfiles/base/.agents/standards"
@@ -332,22 +337,23 @@ class SyntheticTests(unittest.TestCase):
         for index, (paths, content) in enumerate(rules):
             (directory / f"g{index:02d}.md").write_text(synthetic_standard(f"g{index:02d}", paths, content), encoding="utf-8")
         wrapper = mini / "dotfiles/base/.local/bin/standards"
-        done = subprocess.run((sys.executable, "-I", str(wrapper), "manifest"), capture_output=True, text=True)
+        done = subprocess.run((str(wrapper), "manifest"), env={**os.environ, "SYNC_XSH_CACHE": CACHE}, capture_output=True, text=True, timeout=30)
         self.assertEqual((0, ""), (done.returncode, done.stderr))
         repo = self.root / f"{name}-repo"
         (repo / ".git").mkdir(parents=True)
         probe = Probe(self.root / f"{name}-probe", self.binary, wrapper)
         return probe, directory
 
-    def run_probes(self, probe: Probe, directory: Path, files: list[Path]) -> int:
+    def run_probes(self, name: str, probe: Probe, directory: Path, files: list[Path]) -> int:
         def one(file: Path) -> tuple[Path, bytes, int]:
             event: dict[str, object] = {"hook_event_name": "PostToolUse", "cwd": str(file.parent), "tool_input": {"file_path": str(file)}}
-            stdout, spawns = probe.compare(event, reference_run=False)
+            stdout, spawns = probe.compare(event)
             return file, stdout, spawns
 
+        selections = expected(files, self.root / f"{name}-repo", directory)
         spawned = 0
         for file, stdout, spawns in self.pool.map(one, files):
-            self.assertEqual(expected(file, directory), announced(stdout), str(file))
+            self.assertEqual(selections[file], announced(stdout), str(file))
             spawned += spawns
         return spawned
 
@@ -369,7 +375,7 @@ class SyntheticTests(unittest.TestCase):
                 continue
             files.append(self.write("globs", name, "x\n"))
         files = [file for file in files if file.is_file()]
-        self.assertEqual(0, self.run_probes(probe, directory, files))
+        self.assertEqual(0, self.run_probes("globs", probe, directory, files))
         self.assertGreater(len(files), 300)
 
     def test_contents(self) -> None:
@@ -377,7 +383,7 @@ class SyntheticTests(unittest.TestCase):
         generator = random.Random(11)
         files = [self.write("contents", f"t{number}/f.txt", "".join(generator.choice(TOKENS) for _ in range(generator.randint(0, 10))))
                  for number in range(500)]
-        self.assertEqual(0, self.run_probes(probe, directory, files))
+        self.assertEqual(0, self.run_probes("contents", probe, directory, files))
 
     def test_unproven_rules_run_the_reference(self) -> None:
         cases: list[tuple[str, list[tuple[list[str] | None, list[str] | None]]]] = [
@@ -387,12 +393,37 @@ class SyntheticTests(unittest.TestCase):
         for name, rules in cases:
             probe, directory = self.mini(name, rules)
             files = [self.write(name, f"f{number}.txt", text) for number, text in enumerate(("abc", "x\n", "ay", "ab", "A"))]
-            self.assertEqual(len(files), self.run_probes(probe, directory, files), name)
+            self.assertEqual(len(files), self.run_probes(name, probe, directory, files), name)
 
 
 class Manifest(unittest.TestCase):
+    def test_unsupported_patterns_fail_before_writing_state_or_manifest(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT / ".work/tmp") as scratch:
+            directory = Path(scratch)
+            manifest = directory / "out.json"
+            rule = directory / "bad.md"
+            event = {"session_id": "invalid", "hook_event_name": "PostToolUse", "tool_input": {"file_path": str(rule)}}
+            for field, pattern in (("content", "(?=x)x"), ("shebang", r"(x)\1"), ("content", r"a\Z"), ("content", "a{,2}")):
+                rule.write_text(synthetic_standard("bad", None, [pattern]).replace("content =", f"{field} ="))
+                for args in (["manifest", "--out", str(manifest)], ["manifest", "--check"], ["hook"]):
+                    with self.subTest(pattern=pattern, args=args):
+                        result = subprocess.run([str(WRAPPER), "--dir", scratch, *args], input=json.dumps(event),
+                                                env={**os.environ, "SYNC_XSH_CACHE": CACHE, "XDG_CACHE_HOME": scratch}, capture_output=True, text=True, timeout=30)
+                        self.assertEqual(result.returncode, 2)
+                        self.assertIn("bad.md", result.stderr)
+                        self.assertIn(pattern, result.stderr)
+                        self.assertEqual("", result.stdout)
+                        self.assertFalse(manifest.exists())
+                        self.assertFalse((directory / "standards-hook").exists())
+
+    def test_unavailable_standards_remain_silent_for_hook(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT / ".work/tmp") as empty:
+            result = subprocess.run([str(WRAPPER), "--dir", empty, "hook"], input="{}",
+                                    env={**os.environ, "SYNC_XSH_CACHE": CACHE}, capture_output=True, text=True, timeout=30)
+            self.assertEqual((0, "", ""), (result.returncode, result.stdout, result.stderr))
+
     def test_manifest_matches_the_standards_directory(self) -> None:
-        result = subprocess.run((sys.executable, "-I", str(WRAPPER), "manifest", "--check"), capture_output=True, text=True)
+        result = subprocess.run((str(WRAPPER), "manifest", "--check"), env={**os.environ, "SYNC_XSH_CACHE": CACHE}, capture_output=True, text=True, timeout=30)
         self.assertEqual((0, ""), (result.returncode, result.stderr))
 
 

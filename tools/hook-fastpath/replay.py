@@ -78,7 +78,7 @@ class Registration:
 
 REFERENCE_COMMANDS = {
     "disk": 'python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook',
-    "standards": 'python3 -I -S "$HOME/.local/bin/standards" hook',
+    "standards": '"$HOME/.local/bin/standards" hook',
     "guard": 'python3 "$HOME/.config/devin/hooks/pi-bridge-guard.py"',
     "shellrule": "true",
 }
@@ -390,6 +390,7 @@ def mail_hub(scratch: str) -> Generator[Hub, None, None]:
 def minimal_env(home: str) -> dict[str, str]:
     return {
         "HOME": home,
+        "SYNC_XSH_CACHE": os.environ.get("SYNC_XSH_CACHE", os.path.join(ROOT, ".work/tmp/standards-xsh-cache")),
         "PATH": os.path.join(home, ".local/bin") + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin"),
         "XDG_CONFIG_HOME": os.path.join(home, ".config"),
         "XDG_STATE_HOME": os.path.join(home, ".local/state"),
@@ -419,15 +420,17 @@ class World:
             os.symlink(native, os.path.join(self.home, ".local/bin/usr-hook"))
 
     def count_python(self) -> None:
-        """Put a python3 first on PATH that records each start, so native paths can prove they spawn none."""
-        real = shutil.which("python3")
+        self.count_starts("python3")
+
+    def count_starts(self, program: str) -> None:
+        real = shutil.which(program)
         if not real:
-            raise Invalid("python3 is not on PATH")
+            raise Invalid(f"{program} is not on PATH")
         shim = os.path.join(self.root, "shim")
         os.makedirs(shim)
-        with open(os.path.join(shim, "python3"), "w", encoding="utf-8") as stream:
-            stream.write(f'#!/bin/sh\necho x >> "{self.python_log}"\nexec "{real}" "$@"\n')
-        os.chmod(os.path.join(shim, "python3"), 0o755)
+        with open(os.path.join(shim, program), "w", encoding="utf-8") as stream:
+            stream.write(f'#!/bin/sh\necho x >> {shlex.quote(self.python_log)}\nexec {shlex.quote(real)} "$@"\n')
+        os.chmod(os.path.join(shim, program), 0o755)
         self.env["PATH"] = shim + os.pathsep + self.env["PATH"]
 
     def python_spawns(self) -> int:
@@ -750,7 +753,10 @@ def standards_notice_for(event: str, *pairs: tuple[str, str]) -> OutputRule:
 
 
 STANDARDS_RELATIVE = "dotfiles/base/.agents/standards"
-MINI = ("tools/standards/standards.py", "tools/standards/hook-manifest.json", "dotfiles/base/.local/bin/standards")
+STANDARDS_MANIFEST = "tools/standards/hook-manifest.json"
+MINI = ("bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh",
+        "tools/standards/standards.xsh", "tools/standards/help.xsh", "tools/standards/manifest.xsh",
+        STANDARDS_MANIFEST, "dotfiles/base/.local/bin/standards")
 
 
 def mini_repo(world: World, edit: Callable[[str], None] | None = None) -> str:
@@ -829,7 +835,7 @@ def standards_cases() -> list[Case]:
         os.makedirs(os.path.join(world.home, standards_dir("s1")))
 
     def drop_manifest(mini: str) -> None:
-        os.unlink(os.path.join(mini, MINI[1]))
+        os.unlink(os.path.join(mini, STANDARDS_MANIFEST))
 
     def add_standard(mini: str) -> None:
         source = os.path.join(mini, STANDARDS_RELATIVE)
@@ -1279,10 +1285,11 @@ def mail_cases() -> list[Case]:
              requests=1, mailbox="hub", session="m-stopbusy"),
         staged(Case("mail/unset-session", "mail", "PostToolUse", payload, context("PostToolUse", "]: hello unset"),
                     holds(recorded, ".lock", ".json"), both(cursor(recorded, 1, True), private_state(recorded)),
-                    setup=single[0], requests=2, mailbox="hub", fallback=sys.platform != "darwin"),
+                    setup=single[0], requests=2, mailbox="hub", fallback=sys.platform not in ("darwin", "linux")),
                wrap=single[1], env=single[2]),
         staged(Case("mail/unset-session-nearest", "mail", "PostToolUse", payload, context("PostToolUse", "]: hello nested"),
-                    holds(recorded, ".lock", ".json"), cursor(recorded, 1, True), setup=nested[0], requests=2, mailbox="hub", fallback=sys.platform != "darwin"),
+                    holds(recorded, ".lock", ".json"), cursor(recorded, 1, True), setup=nested[0], requests=2, mailbox="hub",
+                    fallback=sys.platform not in ("darwin", "linux")),
                wrap=nested[1], env=nested[2]),
         Case("mail/https-reference", "mail", "PostToolUse", payload, silent, holds("m-tls", ".lock"), exit_code=1,
              stderr=refusal_prefix(b"agent-mail: "), setup=configure(url=f"https://127.0.0.1:{free_port()}"),
@@ -1497,7 +1504,7 @@ def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: 
     if variant == "stale-reference":
         stale_reference(world, case.component)
     if variant in ("native", "stale-reference"):
-        world.count_python()
+        world.count_starts("uname" if case.component == "standards" else "python3")
     if case.native_only and variant != "native":
         case = replace(case, output=silent)
     command = case.command(variant)
@@ -1516,7 +1523,7 @@ def run_case(case: Case, root: str, hub: Hub, mutate: Mutation | None, variant: 
     if variant == "native":
         spawned = world.python_spawns()
         if spawned != int(case.fallback):
-            raise Invalid(f"native path started python {spawned} times, expected {int(case.fallback)}")
+            raise Invalid(f"native path started the reference {spawned} times, expected {int(case.fallback)}")
     if variant == "stale-reference" and world.python_spawns() != 1:
         raise Invalid(f"usr-hook answered against a changed reference ({world.python_spawns()} python starts, expected 1)")
     return result
@@ -1730,7 +1737,6 @@ def bench_arms() -> list[Arm]:
         reference("standards/no-match"),
         reference("standards/announced-repeat"),
         reference("standards/first-match", fresh=True),
-        import_arm("standards", "dotfiles/base/.local/bin/standards"),
         reference("mail/unconfigured"),
         reference("mail/empty"),
         Arm("mail/unconfigured-direct-python", "profile",
@@ -1959,9 +1965,6 @@ def apportion(rows: list[ArmSummary]) -> list[Part]:
         ("python site import (guard runs without -I -S)", "floor/python", "floor/python-I-S"),
         ("disk module import", "disk/import-only", "floor/python-I-S"),
         ("disk hook body", "disk/healthy-production", "disk/import-only"),
-        ("standards module import", "standards/import-only", "floor/python-I-S"),
-        ("standards no-match body", "standards/no-match", "standards/import-only"),
-        ("standards repeat body (file read, rule parse, selection)", "standards/announced-repeat", "standards/import-only"),
         ("mail sh launcher", "mail/unconfigured", "mail/unconfigured-direct-python"),
         ("mail module import", "mail/import-only", "floor/python-I-S"),
         ("mail enrolled body (config, lock, hub round trip)", "mail/empty", "mail/unconfigured"),
@@ -2148,7 +2151,7 @@ def main(argv: list[str] | None = None) -> int:
     trust.add_argument("--write", action="store_true", help="rewrite stale trusted_hash entries in the Codex config")
     check = commands.add_parser("check", help="offline conformance of the reference hooks; exit 1 on any mismatch")
     target = check.add_mutually_exclusive_group(required=True)
-    target.add_argument("--reference", action="store_true", help="judge the Python reference hooks")
+    target.add_argument("--reference", action="store_true", help="judge the reference hooks")
     target.add_argument("--slice", choices=(*COMPONENTS, "shell"), action="append",
                         help="judge a component's production command with usr-hook installed and missing, or the shell shims (repeatable)")
     target.add_argument("--all", action="store_true", help="every component slice")

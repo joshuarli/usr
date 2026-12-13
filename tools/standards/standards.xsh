@@ -2,7 +2,7 @@ use help
 use manifest
 use sync_json_text
 
-error StandardError = Invalid | Usage
+error StandardError = Invalid | Usage | InvalidPattern
 type Change = {file: Str, first: Str, text: Str}
 type Pattern = {source: Str, compiled: Regex}
 type Trigger = {rule: manifest.Rule, paths: List[Pattern], shebang: List[Pattern], content: List[Pattern]}
@@ -38,7 +38,7 @@ proc glob_pattern(source: Str, glob: manifest.Glob) -> Result[Pattern, Error] {
       expression += "(?:.*/)?"
       rest = rest[3..]
     } else if rest.starts_with("**") {
-      expression += ".*"
+      expression += if glob.anchored { ".*" } else { "[^/\n]*" }
       rest = rest[2..]
     } else if char == "\\" and rest.count_chars() > 1 {
       expression += literal(rest[1..2])
@@ -70,7 +70,7 @@ proc patterns(sources: List[Str], context: Str) -> Result[List[Pattern], Error] 
   var result: List[Pattern] = []
   for source in sources {
     let compiled = regex.compile("(?m)" + source) ?? {
-      return Err(invalid(f"{context} regex '{source}': {.message}"))
+      return Err(StandardError.InvalidPattern(f"{context} regex '{source}': {.message}"))
     }
     result = result.push(Pattern(source: source, compiled: compiled))
   }
@@ -102,7 +102,7 @@ proc trigger(location: Path, index: Int, value: Any) -> Result[Trigger, Error] {
     return Err(invalid(detail + ": empty pattern")) when body == ""
     let glob = manifest.Glob(anchored: anchored, body: body, dir: dir, negated: negated)
     globs = globs.push(glob)
-    let compiled = glob_pattern(source, glob) ?? { return Err(invalid(f"{detail}: {.message}")) }
+    let compiled = glob_pattern(source, glob) ?? { return Err(StandardError.InvalidPattern(f"{detail}: {.message}")) }
     paths = paths.push(compiled)
   }
   return Err(invalid(f"{context} paths need at least one positive pattern")) when paths.len() > 0 and !positive
@@ -436,7 +436,7 @@ proc relative(location: Path) -> Result[Str, Error] {
   Ok(location.display())
 }
 
-proc hook(directory: Path) -> Result[Unit, Error] {
+proc hook(standards: List[Standard]) -> Result[Unit, Error] {
   var chunks: List[Bytes] = []
   var size = 0
   while size <= 1048576 {
@@ -454,19 +454,21 @@ proc hook(directory: Path) -> Result[Unit, Error] {
   var changes: List[Change] = []
   for name in edited(event.get("tool_input")?)? {
     let location = if name.starts_with("/") { Path(name) } else { fp"{root}/{name}" }
-    if location.is_file() ?? false {
-      changes = changes.push(whole(relative(location.resolve()?)?, read(location)?))
+    let resolved = location.resolve() ?? location
+    if resolved.is_file() ?? false {
+      changes = changes.push(whole(relative(resolved)?, read(resolved)?))
     }
   }
   return Ok() when changes.len() == 0
   let cache = env.get("XDG_CACHE_HOME") ?? ""
   let base = if cache != "" { Path(cache) } else { fp"{env.get("HOME")?}/.cache" }
-  let key = bytes.from_text(session + "\u{0}" + string_field(event, "agent_id")).sha256().hex()
+  let agent = if "agent_id" in event and json.encode(event["agent_id"])? == "null" { "None" } else { string_field(event, "agent_id") }
+  let key = bytes.from_text(session + "\u{0}" + agent).sha256().hex()
   let folder = fp"{base}/standards-hook"
   let state = fp"{folder}/{key}"
   var announced = if state.exists()? { state.read_text()?.words().to_set() } else { set.empty() }
   var fresh: List[Str] = []
-  for item in select(load(directory)?, changes, true) {
+  for item in select(standards, changes, true) {
     let s = item.standard
     if s.name in announced { continue }
     announced = announced.add(s.name)
@@ -657,18 +659,18 @@ proc dispatch(pending: Path, argv: List[Str]) -> Result[Int, Error] {
   if command == "gate" and base == null { return Err(usage(command, "the following arguments are required: --base")) }
   if command == "explain" and files.len() == 0 { return Err(usage(command, "the following arguments are required: FILE")) }
   if files.len() > 0 and (tree or base != null) { return Err(usage("", "files cannot be combined with --base or --tree")) }
-  if command == "hook" {
-    let _ = hook(directory)
-    return Ok(0)
-  }
   let standards = load(directory) ?? { |failure|
+    if command == "hook" and !(failure is StandardError.InvalidPattern) { return Ok(0) }
     if command == "check" {
       eprint f"standards: {failure.message}"
       return Ok(1)
     }
     return Err(failure)
   }
-  if command == "check" {
+  if command == "hook" {
+    let _ = hook(standards)
+    return Ok(0)
+  } else if command == "check" {
     return Ok(check(standards))
   } else if command == "manifest" {
     return write_manifest(standards, directory, output, verify)

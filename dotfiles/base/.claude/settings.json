@@ -82,7 +82,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" standards; exec python3 -I -S \"$HOME/.local/bin/standards\" hook",
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" standards; exec \"$HOME/.local/bin/standards\" hook",
             "timeout": 5
           }
         ]

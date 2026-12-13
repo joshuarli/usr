@@ -164,7 +164,8 @@ proc main() -> Result[Unit, Error] {
   let repo = fp"{scratch}/usr"
   let home = fp"{scratch}/home"
   let reference = ["python3", fp"{repo}/{LAUNCHER}".display()]
-  let candidate = [env.get("STANDARDS_XSH")?, fp"{repo}/tools/standards/standards.xsh".display()]
+  let entry = fp"{scratch}/candidate/{LAUNCHER}"
+  let candidate = [entry.display()]
   home.mkdir()?
   env ({
     HOME: home.display(),
@@ -182,6 +183,11 @@ proc main() -> Result[Unit, Error] {
       run git read-tree --reset -u $BASE
     }
     if args != ["record"] {
+      entry.parent().mkdir(parents: true)?
+      entry.write(fp"{source}/{LAUNCHER}".read_text()?)?
+      entry.chmod(493)?
+      run ln -s ${repo}/tools ${scratch}/candidate/tools
+      run ln -s ${source}/bootstrap ${scratch}/candidate/bootstrap
       let exclude = fp"{repo}/.git/info/exclude"
       for name in ["standards.xsh", "help.xsh", "manifest.xsh", "xsht-config.ini"] {
         let relative = f"tools/standards/{name}"
