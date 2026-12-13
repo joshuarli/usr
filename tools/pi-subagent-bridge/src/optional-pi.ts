@@ -1,7 +1,7 @@
 import { assertBridgeEnabled, assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { piAdapter } from "./pi-adapter.ts"
 import { existsSync } from "node:fs"
-import type { ModelRef, OpenCodePort } from "./bridge.ts"
+import type { ModelRef, PiPort } from "./bridge.ts"
 
 export function piInstalled(switches?: HarnessSwitches): boolean {
   if (!harnessEnabled("pi", switches)) return false
@@ -9,13 +9,13 @@ export function piInstalled(switches?: HarnessSwitches): boolean {
 }
 
 /** Pi state and credentials are opened only by an operation requiring Pi. */
-export function optionalPiPort(switches?: HarnessSwitches): OpenCodePort {
-  let loaded: Promise<OpenCodePort> | undefined
+export function optionalPiPort(switches?: HarnessSwitches): PiPort {
+  let loaded: Promise<PiPort> | undefined
   const load = (requirement: "sdk" | "files" = "files") => {
     if (requirement === "sdk") { assertBridgeEnabled(switches); assertHarnessEnabled("pi", switches) }
     if (requirement === "sdk" && !piInstalled(switches)) throw new Error("Optional Pi adapter is not installed; install the pinned Pi runtime")
     const modulePath: string = "./pi-port.ts"
-    return loaded ??= import(modulePath).then((module: { piPort(hooks?: { switches?: HarnessSwitches }): OpenCodePort }) => module.piPort({ switches }))
+    return loaded ??= import(modulePath).then((module: { piPort(hooks?: { switches?: HarnessSwitches }): PiPort }) => module.piPort({ switches }))
   }
   return {
     create: async input => {
@@ -30,7 +30,7 @@ export function optionalPiPort(switches?: HarnessSwitches): OpenCodePort {
     messages: async input => (await load()).messages(input),
     interrupt: async input => (await load()).interrupt(input),
     models: async input => !piProviderEnabled("opencode-go", switches) && !piProviderEnabled("devin", switches)
-      ? { data: [] } : (await load("sdk")).models(input),
+      ? [] : (await load("sdk")).models(input),
   }
 }
 
