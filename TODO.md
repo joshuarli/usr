@@ -46,15 +46,6 @@ Next: 191
 - **Fix with:** root-cause
 - **Effort:** M
 
-### USR-133 · P2 · worktree-retire leaves a half-removed worktree when a delete fails
-
-- **Area:** Worktree lifecycle
-- **Where:** worktree-retire submodule and main worktree removal
-- **Problem:** On 2026-11-21 retiring laputa's `.work/wt/kernel-rebase` hit root-owned build outputs (written by Docker builds) and read-only Go module cache directories. `git worktree remove` deregistered the submodule worktree, then failed to delete its files with "Permission denied", and later did the same for the main worktree. Each rerun then refused with `gitfile does not point to a valid repository`, so the lane could only be finished by hand: chown through a container, chmod u+w, recreate the empty submodule directory, and remove the deregistered leftovers.
-- **Recommendation:** Before removing anything, check that every path under the worktree is owned by the caller and writable, and refuse with the offending paths (and the container chown that fixes them) when not. Treat a worktree whose registration is already gone but whose directory remains as resumable rather than as an error. Acceptance: a fixture worktree with a root-owned file and a read-only directory is refused before any deregistration, and a fixture left half-removed is finished by a rerun.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-136 · P2 · setup-kache verifies under a stale default nightly, not the toolchain the target repo pins
 
 - **Area:** Dotfiles · setup-kache
