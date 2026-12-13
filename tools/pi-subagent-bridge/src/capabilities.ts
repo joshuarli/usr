@@ -36,8 +36,8 @@ export const CAPABILITIES: readonly Capability[] = [
     detail: "Loads a generated instruction projection at session start.",
     status: statuses("manual", { claude: "verified", codex: "verified" }),
     evidence: {
-      claude: "dotfiles/instructions-test.py",
-      codex: "dotfiles/instructions-test.py",
+      claude: "dotfiles/instructions-test.xsh",
+      codex: "dotfiles/instructions-test.xsh",
     },
   },
   {

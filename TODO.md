@@ -217,15 +217,6 @@ Next: 213
 - **Fix with:** isolate-effects
 - **Effort:** S
 
-### USR-198 · P3 · pi-codex-api-interactive test asserts Pi 1.8.0 and is never selected by a pin bump
-
-- **Area:** Tests · Pi launchers
-- **Where:** dotfiles/pi-codex-api-interactive-test.py:112; tools/sync/checks.py (pi-codex-api-interactive covers)
-- **Problem:** test_help_and_version_are_offline_and_do_not_unlock asserts "Pi 1\.8\.0" but the launcher prints Pi 1.10.0 since 0c4c902c pinned it, so the test fails 4 of 4 runs. The check is outside SUITE and its covers list omits tools/pi/runtime.pin.json, so the pin bump never selected it.
-- **Recommendation:** Read the expected version from tools/pi/runtime.pin.json and add the pin to the check's covers. Acceptance: the test passes, and sh sync check --plan for a pin change selects it.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-200 · P3 · test_xsh_tools_node defines home_stray but never runs it
 
 - **Area:** Tests · sync node
@@ -354,9 +345,9 @@ Next: 213
 ### USR-199 · P4 · Test files exist that no registered check runs
 
 - **Area:** Tests · registry
-- **Where:** dotfiles/model-attest-test.py; dotfiles/session-supervisor-test.py; tools/hook-fastpath/test_shell.py; tools/sync/checks.py
-- **Problem:** Three test files pass when run directly (6, 27 and 2 tests) but no check in tools/sync/checks.py runs them, so changes to their subjects are never tested. tools/sync/test_xsh_tools_journey.py is excluded deliberately as a live check and also fails to import xsh_prepared when run directly.
-- **Recommendation:** Register each with covers for its subject, and add a test_checks invariant that every tracked *-test.py and test_*.py is registered or listed as deliberately excluded. Acceptance: the invariant passes and fails when a new unregistered test file is added.
+- **Where:** tools/hook-fastpath/test_shell.py; tools/sync/checks.py
+- **Problem:** One test file passes when run directly (2 tests) but no check in tools/sync/checks.py runs it, so changes to its subject are never tested. tools/sync/test_xsh_tools_journey.py is excluded deliberately as a live check and also fails to import xsh_prepared when run directly.
+- **Recommendation:** Register it with covers for its subject, and add a test_checks invariant that every tracked *-test.py and test_*.py is registered or listed as deliberately excluded. Acceptance: the invariant passes and fails when a new unregistered test file is added.
 - **Fix with:** single-source-of-truth
 - **Effort:** S
 
@@ -373,7 +364,7 @@ Next: 213
 
 - **Area:** Types · configuration
 - **Where:** ty.toml; share/fonts/coverage.py, refine.py; dotfiles/base/.local/bin/sweep:173, 261
-- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics (with --python-platform all, sweep's st_ctime use is flagged as deprecated), and share/fonts imports fontTools, which is not installed, giving 4 import-not-found diagnostics. host/macos/macos-test.py and dotfiles/sweep-test.py still use ty: ignore for the LoaderProtocol gap that other tests handle with cast(Any, loader).
+- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics (with --python-platform all, sweep's st_ctime use is flagged as deprecated), and share/fonts imports fontTools, which is not installed, giving 4 import-not-found diagnostics. host/macos/macos-test.py still uses ty: ignore for the LoaderProtocol gap that other tests handle with cast(Any, loader).
 - **Recommendation:** Pin python-platform (or check both), declare or vendor fontTools for share/fonts, and use one style for the LoaderProtocol gap. Acceptance: uvx ty check over first-party Python reports the same result on macOS and Linux with no fontTools diagnostics.
 - **Fix with:** single-source-of-truth
 - **Effort:** S

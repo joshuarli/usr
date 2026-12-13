@@ -127,7 +127,7 @@ case $platform in
         awk -v ps="$pagesize" -v ram="$ram" -v swap="$swap" \
             -v procount="$procount" -v procmb="$procmb" -v topmb="$topmb" \
             -v toppid="$toppid" -v topname="$topname" \
-            -v host="$host" -v now="$now" -v up="$up" -v load="$load" '
+            -v host="$host" -v now="$now" -v up="$up" -v loadavg="$load" '
         NR > 1 {
             key = $0
             sub(/:.*/, "", key)
@@ -171,7 +171,7 @@ case $platform in
             swapTotal = num(field[2]) / 1024
             swapUsed = num(field[4]) / 1024
 
-            printf "memtop  %s  %s  up %s  load %s\n\n", host, now, up, load
+            printf "memtop  %s  %s  up %s  load %s\n\n", host, now, up, loadavg
 
             printf "memory map  %.2f GiB total, %.2f GiB free\n", total, free
             row("wired", wired, total)
@@ -235,7 +235,7 @@ EOF
         awk \
             -v procount="$procount" -v procmb="$procmb" -v topmb="$topmb" \
             -v toppid="$toppid" -v topname="$topname" -v compressed="$compressed" \
-            -v host="$host" -v now="$now" -v up="$up" -v load="$load" '
+            -v host="$host" -v now="$now" -v up="$up" -v loadavg="$load" '
         {
             key = $1
             sub(/:$/, "", key)
@@ -273,7 +273,7 @@ EOF
                 if (key ~ /^workingset_refault/) refault += val[key]
             }
 
-            printf "memtop  %s  %s  up %s  load %s\n\n", host, now, up, load
+            printf "memtop  %s  %s  up %s  load %s\n\n", host, now, up, loadavg
 
             printf "memory map  %.2f GiB total, %.2f GiB available\n", total, available
             row("used", used, total, "  ")

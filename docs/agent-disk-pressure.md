@@ -84,7 +84,7 @@ Useful checks:
 ```sh
 agent-disk-pressure status
 agent-disk-pressure notify
-python3 -I dotfiles/disk-pressure-test.py
+sh dotfiles/xsh-test.sh disk-pressure
 node dotfiles/pi-disk-pressure-test.mjs
 ```
 
