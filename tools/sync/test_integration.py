@@ -240,8 +240,10 @@ class XshLinksIntegrationTests(SyncFixture):
         return xsh_prepared.tree(self.root / "home", self.root, read_file=xsh_prepared.sorted_ownership)
 
     def test_links_report_and_state(self):
-        lines = xsh_prepared.host_text(self.invoke("links", "--json").stdout).splitlines()
-        self.fixture.check((lines[:-1], json.loads(lines[-1]), self.home_state()))
+        result = self.invoke("links", "--json")
+        report = json.loads(xsh_prepared.host_text(result.stdout))
+        progress = xsh_prepared.host_text(result.stderr).splitlines()
+        self.fixture.check((progress, report, self.home_state()))
         lease = (self.root / "home/.local/state/sync/dl-owned.lock").stat()
         repeat = json.loads(self.invoke("links", "--json").stdout)
         self.assertEqual([(task["name"], task["state"]) for task in repeat["tasks"]], [("links", "current")])

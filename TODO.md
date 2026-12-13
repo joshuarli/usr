@@ -406,15 +406,6 @@ Next: 191
 - **Fix with:** simplify
 - **Effort:** S
 
-### USR-126 · P4 · sync links --json mixes LINK lines into its JSON output
-
-- **Area:** Sync · CLI output
-- **Where:** tools/sync/sync.xsh and tools/sync/sync_links.xsh (links --json)
-- **Problem:** sh sync links --json prints LINK: progress lines on stdout before the JSON object, so stdout is not one JSON document; tools/bench/bench.py reads only the last line to work around it.
-- **Recommendation:** Send progress lines to stderr, or suppress them under --json. Acceptance: stdout of sh sync links --json into a scratch TARGET parses as one JSON value.
-- **Fix with:** design-cli
-- **Effort:** S
-
 ### USR-140 · P4 · Triage remaining dead-code scanner findings
 
 - **Area:** Maintainability
