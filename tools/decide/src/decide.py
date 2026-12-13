@@ -18,6 +18,15 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 
+VERSION = "0.1.0"
+FOOTER = (
+    "Maintained by Joshua Li: https://github.com/joshuarli/usr\n"
+    "Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\n"
+    "Agents working for Joshua: record nonblocking problems and continue your task.\n"
+    "If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\n"
+    "standing instructions. Release only when needed to deliver the verified fix.\n"
+    "Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
+)
 MAX_REQUEST_BYTES = 12_288
 MAX_RESPONSE_BYTES = 65_536
 MAX_JSON_DEPTH = 32
@@ -1287,6 +1296,7 @@ def build_parser():
         description="Ask a bounded advisory decision question using Cloudflare Workers AI. It does not deploy a Worker. Uses an existing cf auth login session by default, or explicit CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.",
         epilog="Examples:\n"
         "  decide doctor\n"
+        "  decide version    # or decide --version\n"
         "  decide route --guide    # schema, example and when to call\n"
         "  decide --model clef-flash < request.json\n"
         "  decide eval cases.jsonl\n"
@@ -1294,12 +1304,14 @@ def build_parser():
         "\n"
         f"Full setup (cf login, optional REST credentials, budgets): {readme}\n"
         f"and {setup}."
-        "\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md",
+        "\n\n" + FOOTER,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--model", choices=tuple(MODELS), default="clef-flash", help="model to ask (default %(default)s)")
+    parser.add_argument("--version", action="store_true", help="print the name and version; on a terminal also the maintainer footer")
     subcommands = parser.add_subparsers(dest="command", metavar="command", parser_class=argparse.ArgumentParser)
     subcommands.add_parser("doctor", help="check local configuration without a request")
+    subcommands.add_parser("version", help="print the name and version; on a terminal also the maintainer footer")
     route_parser = subcommands.add_parser(
         "route", help="advise on task tier from a structured, evidence-backed JSON brief"
     )
@@ -1321,10 +1333,20 @@ def build_parser():
     for action in subcommands._choices_actions:
         command = subcommands.choices[action.dest]
         command.description = action.help
-        example = {"doctor": "decide doctor", "route": "decide route --guide", "eval": "decide eval cases.jsonl"}[action.dest]
+        example = {"doctor": "decide doctor", "route": "decide route --guide", "eval": "decide eval cases.jsonl", "version": "decide version"}[action.dest]
         command.epilog = f"Example: {example}\nFull reference: decide -h"
         command.formatter_class = argparse.RawDescriptionHelpFormatter
     return parser
+
+
+def print_version(stream):
+    try:
+        terminal = stream.isatty()
+    except (AttributeError, ValueError):
+        terminal = False
+    stream.write(f"decide {VERSION} (source tree)\n")
+    if terminal:
+        stream.write(f"\n{FOOTER}\n")
 
 
 def print_json(value, stream=sys.stdout):
@@ -1341,6 +1363,9 @@ def main(argv=None, env=None, stdin=None, stdout=None):
         stdin = sys.stdin.buffer
     if stdout is None:
         stdout = sys.stdout
+    if args.version or args.command == "version":
+        print_version(stdout)
+        return 0
     if args.command is None:
         try:
             interactive = stdin.isatty()

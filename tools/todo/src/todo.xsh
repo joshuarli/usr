@@ -249,6 +249,17 @@ proc execute(options: arguments.Options, tool_root: Path) -> Result[Int, Error] 
   inspect(location, backlog.parse(backlog.read(location)?)?, options)
 }
 
+const VERSION = "0.1.0"
+const FOOTER_MARK = "Maintained by Joshua Li:"
+
+proc print_version(tool_root: Path) -> Result[Unit, Error] {
+  io.write_stdout(f"todo {VERSION} (source tree)\n")?
+  if !unix.isatty(1) { return Ok() }
+  let reference = arguments.reference(fp"{tool_root}/tools/todo/src", "")?
+  let at = reference.find(FOOTER_MARK) ?? 0
+  io.write_stdout("\n" + reference.byte_slice(at))
+}
+
 proc main() -> Result[Int, Error] {
   let tool_root = Path(args[0])
   let invocation = arguments.parse(args[1..args.len()])?
@@ -264,6 +275,10 @@ proc main() -> Result[Int, Error] {
     eprint f"{program}: error: {invocation.error}"
     eprint "Run `todo -h` for the full reference."
     return Ok(2)
+  }
+  if invocation.version or options.command == "version" {
+    print_version(tool_root)?
+    return Ok(0)
   }
   match execute(options, tool_root) {
     Ok(code) => Ok(code)

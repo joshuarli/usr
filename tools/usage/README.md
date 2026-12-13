@@ -5,4 +5,6 @@ Read subscription quota usage from Claude Code, Command Code, Codex, Muse Code, 
 ```sh
 usage
 usage codex
+usage version
 ```
+`usage --version` and `usage version` print `usage VERSION (source tree)`. On a terminal they add the maintainer footer once; redirected output is the single line. `-v` is not a version alias.

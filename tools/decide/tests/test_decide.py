@@ -1252,6 +1252,49 @@ class OwnedHelpTests(unittest.TestCase):
                     self.assertIn(word.split("=", 1)[0], result.stdout.split("\nExamples:\n", 1)[0])
         self.assertTrue(result.stdout.rstrip().endswith("Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"), result.stdout)
 
+    def test_version_flag_and_subcommand_share_one_response(self):
+        import errno
+        import pty
+        import re
+        import tomllib
+        pyproject = tomllib.loads((ROOT / "tools/decide/pyproject.toml").read_text())
+        line = f"decide {pyproject['project']['version']} (source tree)\n"
+        footer = DECIDE.FOOTER
+        self.assertTrue(footer.startswith("Maintained by Joshua Li: https://github.com/joshuarli/usr\n"))
+        for argv in (["--version"], ["version"]):
+            captured = subprocess.run([str(SHIM), *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            self.assertEqual((captured.returncode, captured.stdout, captured.stderr), (0, line, ""), argv)
+            master, slave = pty.openpty()
+            try:
+                child = subprocess.Popen([str(SHIM), *argv], stdin=subprocess.DEVNULL, stdout=slave, stderr=subprocess.PIPE)
+                os.close(slave)
+                chunks = []
+                while True:
+                    try:
+                        chunk = os.read(master, 4096)
+                    except OSError as error:
+                        if error.errno == errno.EIO:
+                            break
+                        raise
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                self.assertEqual(child.wait(timeout=10), 0, argv)
+                self.assertEqual(child.stderr.read(), b"", argv)
+                child.stderr.close()
+            finally:
+                os.close(master)
+            terminal = b"".join(chunks).decode().replace("\r\n", "\n")
+            self.assertEqual(terminal, line + "\n" + footer + "\n", argv)
+            self.assertEqual(len(re.findall("Maintained by Joshua Li", terminal)), 1, argv)
+
+    def test_version_is_a_documented_command(self):
+        result = subprocess.run([str(SHIM), "--help"], capture_output=True, text=True)
+        self.assertIn("decide version", result.stdout)
+        self.assertIn("--version", result.stdout)
+        self.assertEqual(subprocess.run([str(SHIM), "version", "extra"], capture_output=True, text=True).returncode, 2)
+
+
     def test_bare_terminal_invocation_prints_the_reference(self):
         class Terminal(io.BytesIO):
             def isatty(self):
