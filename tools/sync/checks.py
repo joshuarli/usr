@@ -66,6 +66,10 @@ def bl(*args: str) -> tuple[str, ...]:
     return ("sh", "bootstrap/buildlib-run", "--", "-P", "-s", *args)
 
 
+def xs(path: str, *tests: str) -> tuple[str, ...]:
+    return ("sh", "tools/sync/run-xsh.sh", Path(path).stem, *tests)
+
+
 SBX = Area("`dotfiles/base/.local/bin/sbx` or its policy spec")
 DECIDE = Area("`tools/decide`")
 DOCTOR = Area("`sync doctor` and default tool inventory")
@@ -174,6 +178,8 @@ def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] 
               replayed: bool = False) -> Check:
     path = f"tools/sync/{module}"
     suite = ("sync", *XSH_RUNTIME, "tools/sync/*.xsh")
+    if run is xs:
+        suite = (*suite, "tools/sync/run-xsh.sh")
     if replayed:
         suite = (*suite, f"tools/sync/fixtures/{Path(module).stem}/", "tools/sync/fixtures/update")
     return Check(check_id, (XSH,), run(path, *tests), (*suite, *fixture, path), tmpdir=True, xsh=True, slow=slow)
@@ -228,7 +234,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("xsh-lock", (DAG,), py("tools/sync/test_xsh_lock.py"), ("tools/sync/xsh_lock.py", "tools/sync/test_xsh_lock.py", "tools/sync/offline/sitecustomize.py", "tools/sync/*.xsh")),
     Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), ("sync", *BOOTSTRAP, *XSH_RUNTIME, "tools/sync/test_launcher.py")),
     xsh_check("xsh-json-text", "test_json_text.py"),
-    xsh_check("xsh-capabilities", "test_xsh_capabilities.py", replayed=True),
+    xsh_check("xsh-prepared", "test_xsh_prepared.xsh", run=xs, replayed=True),
+    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", run=xs, replayed=True),
     xsh_check("xsh-auth", "test_xsh_auth.py", replayed=True),
     xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.py", replayed=True),
     xsh_check("xsh-host", "test_xsh_host.py", replayed=True),
@@ -443,7 +450,7 @@ SUITE: tuple[str, ...] = (
     "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign",
     "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline",
     "pi-release-install", "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "claude-worker", "pi-worker",
-    "sync-integration", "xsh-json-text", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock",
+    "sync-integration", "xsh-json-text", "xsh-prepared", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock",
     "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider",
     "orchestrate", "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
     "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",

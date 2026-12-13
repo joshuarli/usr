@@ -77,7 +77,6 @@ tools/sync/test_usr_hook_release.py
 tools/sync/test_xsh_acquire.py
 tools/sync/test_xsh_auth.py
 tools/sync/test_xsh_bridges.py
-tools/sync/test_xsh_capabilities.py
 tools/sync/test_xsh_concurrency.py
 tools/sync/test_xsh_doctor.py
 tools/sync/test_xsh_fleet.py
