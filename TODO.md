@@ -37,15 +37,6 @@ Next: 197
 - **Fix with:** none
 - **Effort:** M
 
-### USR-169 · P2 · Only Claude consumes mail channel notifications
-
-- **Area:** agent-mail · harness delivery
-- **Where:** tools/mail/mail.py:515; docs/mail.md; dotfiles/base/.codex/config.toml; dotfiles/base/.pi/agent/mcp.json
-- **Problem:** Registering the same MCP server gives every configured harness callable mail tools, but only Claude processes claude/channel notifications. Other harnesses have a documented pending poll and no automatic turn-boundary invocation, so a message can sit unread until the agent chooses to poll.
-- **Recommendation:** Add a shared mail check operation with JSON and meaningful exit status, wire it to each harness's supported turn or stop hook where one exists, and otherwise state the explicit polling step in that harness contract. Add a conformance check proving the wakeup path, and keep AGENT_MAIL_SESSION explicit at harness boundaries that rename their process.
-- **Fix with:** single-source-of-truth
-- **Effort:** M
-
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
 - **Area:** Sync · tools and doctor
