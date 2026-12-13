@@ -91,15 +91,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** M
 
-### USR-156 · P2 · intercom and companion files fail the existing ty check
-
-- **Area:** Types · Intercom and sync
-- **Where:** tools/intercom-tailnet/intercom_tailnet.py, tools/intercom-tailnet/test_intercom_tailnet.py, tools/sync/companions.py, tools/sync/test_companions.py
-- **Problem:** At base revision 1eddc847e729b7dfd51dcef570cae2191c0776e2, uvx ty check reports 48 diagnostics across these four files, so the changed-file check fails for otherwise valid changes.
-- **Recommendation:** Repair the pre-existing type contracts and validation in these files without suppressing diagnostics, then run their behavior tests and the changed-file checks.
-- **Fix with:** typing-audit
-- **Effort:** M
-
 ### USR-169 · P2 · Only Claude consumes mail channel notifications
 
 - **Area:** agent-mail · harness delivery
