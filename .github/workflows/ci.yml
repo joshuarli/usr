@@ -39,7 +39,7 @@ jobs:
             test -e "$loader"
           fi
 
-      - uses: laputa-systems/buildlib/setup@v0.13.0
+      - uses: laputa-systems/buildlib/setup@v0.15.0
         with:
           tools: node
           lock: tools/sync/tools.lock.json
