@@ -298,15 +298,6 @@ Next: 197
 - **Fix with:** dead-code-archaeology
 - **Effort:** L
 
-### USR-146 · P4 · Measure test coverage and repeatability
-
-- **Area:** Tests · assessment
-- **Where:** Makefile; tools/sync/checks.py
-- **Problem:** The prior inventory did not measure branch coverage or establish a repeat-run flake baseline, leaving blind spots and intermittent failures uncharacterized.
-- **Recommendation:** Measure branch coverage for the relevant behavior suites and repeat them under stable conditions; investigate actionable gaps or flakes.
-- **Fix with:** test-audit
-- **Effort:** L
-
 ### USR-147 · P4 · Verify macOS setup mutations on a disposable host
 
 - **Area:** Tests · macOS setup
