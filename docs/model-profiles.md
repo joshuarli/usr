@@ -67,7 +67,7 @@ Other harnesses retain their normal adapters. A harness that imports Claude hook
 
 ## Verify
 
-Run `python3 -I -S dotfiles/instructions-test.py`. The scratch guard requires `.work/` in `.git/info/exclude` and rejects symlinked scratch paths. Tests cover exact selection, complete normal fallback, rebuild events, no per-prompt/switch output, child models, bounded malformed input, file errors, installed symlinks, actual registered commands, and the lean entry-point budget. The lean contract plus bootstrap must stay under the byte budget in that test; this is not a tokenizer measurement.
+Run `sh dotfiles/xsh-test.sh instructions`. The scratch guard requires `.work/` in `.git/info/exclude` and rejects symlinked scratch paths. Tests cover exact selection, complete normal fallback, rebuild events, no per-prompt/switch output, child models, bounded malformed input, file errors, installed symlinks, actual registered commands, and the lean entry-point budget. The lean contract plus bootstrap must stay under the byte budget in that test; this is not a tokenizer measurement.
 
 Also run the named `SkillCampaignTests.test_global_instruction_adapters_resolve_to_their_selected_entry_points`, `test_claude_skips_instruction_adapters_while_working_in_this_repo`, and `test_claude_finds_no_nested_skills_directory_in_this_repo` cases in `dotfiles/skills-campaign-test.py`, plus `DecideTests.test_all_coding_harnesses_share_one_routing_policy` in `tools/decide/tests/test_decide.py`.
 

@@ -352,7 +352,7 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.agents/skills/orchestrate/", "dotfiles/orchestrate-test.py", *CONTRACTS, "tools/policy/policy.generated.json",
            "dotfiles/base/.copilot/", "dotfiles/base/.commandcode/agents/", "dotfiles/base/.codex/config.toml",
            "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json", "dotfiles/base/.config/devin/")),
-    Check("instructions", (INSTRUCTIONS,), py("dotfiles/instructions-test.py"), (*CONTRACTS, "dotfiles/base/.local/bin/agent-instructions.py", "dotfiles/instructions-test.py"), tmpdir=True),
+    Check("instructions", (INSTRUCTIONS,), xt("instructions"), (*CONTRACTS, "dotfiles/base/.local/bin/agent-instructions.py", "dotfiles/instructions-test.xsh", "dotfiles/scratch-check.sh", *XSH_TEST, "harnesses.json"), tmpdir=True),
     Check("reset-agents", (HOOKS,), ("sh", "dotfiles/reset-agents-test.sh"), ("dotfiles/base/.local/bin/reset-agents", "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/reset-agents-test.sh")),
     Check("pre-push", (HOOKS,), ("sh", "pre-push-test.sh"), ("dotfiles/base/.config/git/hooks/", "dotfiles/pre-push-test.sh"), cwd="dotfiles"),
     Check("pre-push-checks", (PUSH_GUARD,), ("sh", ".githooks/pre-push-test.sh"), (".githooks/",), tmpdir=True),

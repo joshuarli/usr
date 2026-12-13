@@ -6,7 +6,6 @@ dotfiles/cpu-slot-test.py
 dotfiles/darwin/.local/bin/export-cookies.py
 dotfiles/darwin/.local/bin/test_export_cookies.py
 dotfiles/harness-lean-test.py
-dotfiles/instructions-test.py
 dotfiles/orchestrate-test.py
 dotfiles/sbx-test.py
 dotfiles/session-supervisor-test.py

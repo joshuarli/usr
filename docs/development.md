@@ -67,7 +67,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts tools/policy/claim.test.ts`, `python3 -I tools/sync/test_capabilities.py`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
 | `sync doctor` and default tool inventory | `python3 -I tools/sync/test_capabilities.py` |
 | `orchestrate` skill | `python3 -I dotfiles/orchestrate-test.py` |
-| instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py` |
+| instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instructions` |
 | git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `python3 -I dotfiles/worktree-prepare-test.py`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh disk-pressure`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh` |
 | the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
 | a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
