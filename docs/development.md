@@ -103,6 +103,8 @@ Under `tools/sync/fixtures/MODULE/`, each `CLASS.TEST.json` file holds ordered o
 
 When the journey differs between macOS arm64 and Linux x86_64, use a pair of files named `CLASS.TEST.darwin.json` and `CLASS.TEST.linux.json`. To split a shared recording, rename it for the host that produced it and run the updater on the other host. Replay requires both files and rejects a shared file alongside them. The updater replaces only the running platform's branch. Tests that run on only one platform use the ordinary `CLASS.TEST.json` name.
 
+The Linux bundle tests set the set-group-ID bit on the private scratch root before recreating the test home. Zig receipts hash the installed directory modes, including that inherited bit. This keeps the exact receipt checks independent of the caller's `TMPDIR` mode.
+
 For an intended behavior change, update the affected fixture from XSH:
 
 ```sh

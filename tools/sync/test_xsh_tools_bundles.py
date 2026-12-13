@@ -88,6 +88,8 @@ class XshToolsBundlesTests(base.XshToolsIntegrationTests):
 
     def setUp(self):
         super().setUp()
+        if sys.platform == "linux":
+            self.root.chmod(0o2700)
         self.fixture = xsh_prepared.Fixture(self, self.root)
         self.urls: dict[str, dict[str, Any]] = {}
         self.served = self.root / "served"
