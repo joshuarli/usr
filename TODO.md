@@ -244,15 +244,6 @@ Next: 191
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
-### USR-121 · P3 · claude-or and claude-ds read one vault secret for two providers
-
-- **Area:** Dotfiles · provider launchers
-- **Where:** dotfiles/base/.local/bin/claude-or:7; dotfiles/base/.local/bin/claude-ds:14; dotfiles/base/.local/bin/dsh
-- **Problem:** Both launchers run vault ANTHROPIC_AUTH_TOKEN -- claude against different base URLs (OpenRouter and api.deepseek.com), so whichever provider's key is stored under that name is sent to the other provider too; dsh already names the DeepSeek key DEEPSEEK_API_KEY. Neither forwards its arguments or has a test, and a missing entry fails with a hex-encoded file name. The shared name is proven; no host here has the entry, so an actual leak is unproven.
-- **Recommendation:** Use one vault name per provider (OPENROUTER_API_KEY, DEEPSEEK_API_KEY) mapped to ANTHROPIC_AUTH_TOKEN inside each launcher, and forward "$@". Acceptance: a stub-vault test shows each launcher requests only its own provider's entry and passes its arguments through.
-- **Fix with:** security
-- **Effort:** S
-
 ### USR-122 · P3 · ruff and ty run unpinned through uvx in lint and checks
 
 - **Area:** Build · lint dependencies
