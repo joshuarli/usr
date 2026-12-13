@@ -194,7 +194,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("claude-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/claude-worker-test.py"), ("tools/sync/claude-worker.py", "tools/sync/claude-worker-test.py")),
     Check("pi-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/pi-worker-test.py"), ("tools/sync/pi-worker.py", "tools/sync/pi-worker-test.py")),
     Check("mail", (MAIL_CLIENT,), ("python3", "-m", "unittest", "discover", "-s", "tools/mail"),
-          ("tools/mail/", "dotfiles/base/.local/bin/agent-mail", "docs/mail.md"), tmpdir=True),
+          ("tools/mail/", "dotfiles/base/.local/bin/agent-mail", "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "harnesses.json"), tmpdir=True),
     Check("worker-env", (BRIDGE,), ("node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/worker-env.test.ts"),
           ("tools/pi-subagent-bridge/src/worker-env.ts", "tools/pi-subagent-bridge/src/pi-port.ts", "tools/pi-subagent-bridge/src/sdk-worker.ts",
            "tools/pi-subagent-bridge/src/codex.ts", "tools/pi-subagent-bridge/src/command.ts",
