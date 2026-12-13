@@ -285,6 +285,30 @@ class XshUninstallTests(XshHomeFixture):
         self.sync_with("xsh", "uninstall")
         self.assertFalse(launcher.is_symlink())
 
+    def test_a_cache_directory_through_a_symlinked_parent_keeps_its_tree(self):
+        self.reset_home()
+        self.sync_with("xsh", "tools", "fd")
+        real = self.root / "home/real-cache/usr/pi-releases"
+        real.mkdir(parents=True)
+        (real / "pinned.tar.xz").write_text("archive")
+        (self.root / "home/.cache").symlink_to(self.root / "home/real-cache")
+        self.record(f"D\t{self.root}/home/.cache/usr/pi-releases")
+        self.sync_with("xsh", "uninstall", status=1)
+        self.assertEqual((real / "pinned.tar.xz").read_text(), "archive")
+
+    def test_a_changed_directory_under_the_cache_other_than_pi_releases_is_refused(self):
+        tree = self.root / "home/.cache/usr/other"
+
+        def owned() -> None:
+            tree.mkdir(parents=True)
+            (tree / "file").write_text("x")
+            self.record(f"D\t{tree}")
+            self.seal()
+            (tree / "added").write_text("y")
+        before, after, result = self.compare_without_fixture(status=1, prepare=owned)
+        self.assertEqual(after, before)
+        self.assertIn("unverified or modified managed path", result.stderr)
+
     def test_refuses_a_target_other_than_home(self):
         other = self.root / "other"
         other.mkdir()

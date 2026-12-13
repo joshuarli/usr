@@ -445,7 +445,7 @@ proc uninstall() -> Result[Int, Error] {
   bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
   bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?
   bridge_removal(sync_bridges.mail_remove(mail_env()?), "agent-mail and Intercom removal")?
-  sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, scratch, sync_uninstall.cache_root(home()?)?, remove_kache)?
+  sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, scratch, sync_uninstall.releases_cache(home()?)?, remove_kache)?
   Ok(0)
 }
 
@@ -471,7 +471,7 @@ proc prove() -> Result[Int, Error] {
   defer { stage.close()? }
   let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
   sync_uninstall.screened(home()?, kache, inventory)?
-  let findings = sync_uninstall.audit(inventory, manifest, sync_uninstall.cache_root(home()?)?, stage.host_path()?)?
+  let findings = sync_uninstall.audit(inventory, manifest, sync_uninstall.releases_cache(home()?)?, stage.host_path()?)?
   let accepting = "--drifted" in arguments
   let chosen = sync_uninstall.prove(state, findings, accepting)?
   for item in chosen {

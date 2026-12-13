@@ -58,11 +58,23 @@ export proc cache_root(home: Path) -> Result[Path, Error] {
   Ok(fp"{if configured.starts_with("/") { configured } else { fp"{home}/.cache".display() }}/usr")
 }
 
-proc disposable(item: Entry, cache: Path) -> Bool {
-  item.kind == "D" and item.path != cache and item.path.starts_with(cache)
+## The Pi releases cache, `${XDG_CACHE_HOME:-$HOME/.cache}/usr/pi-releases`, when no directory between `home` and it is a symlink; null otherwise.
+export proc releases_cache(home: Path) -> Result[Path?, Error] {
+  let releases = fp"{cache_root(home)?}/pi-releases"
+  return Ok(null) when !releases.starts_with(home) or releases == home
+  var walked = home
+  for name in releases.components()[home.components().len()..] {
+    walked = fp"{walked}/{name}"
+    return Ok(null) when (walked.is_symlink() ?? false)
+  }
+  Ok(releases)
 }
 
-proc judged(manifest: Map[sync_ownership.Claim], item: Entry, identity: Str, cache: Path, scratch: Path) -> Result[Str, Error] {
+proc disposable(item: Entry, cache: Path?) -> Bool {
+  if let releases = cache { item.kind == "D" and item.path == releases } else { false }
+}
+
+proc judged(manifest: Map[sync_ownership.Claim], item: Entry, identity: Str, cache: Path?, scratch: Path) -> Result[Str, Error] {
   return Ok("ok") when disposable(item, cache)
   let key = item.path.display()
   return Ok("unverified") when key not in manifest.keys()
@@ -77,8 +89,8 @@ proc judged(manifest: Map[sync_ownership.Claim], item: Entry, identity: Str, cac
 ## One recorded path and why uninstall would refuse it.
 export type Finding = {item: Entry, state: Str}
 
-## The present recorded files, directories, kache and structure claims uninstall would refuse or leave, in record order: `unverified` when no proof exists, `drifted` when the object no longer matches it, `intent` when an install recorded the path before activating it and never proved it, which uninstall leaves in place. A directory under the cache root needs no proof, because tools besides sync write into it, and a directory proof recorded before runtime caches were left out still counts.
-export proc audit(inventory: List[Entry], manifest: Map[sync_ownership.Claim], cache: Path, scratch: Path) -> Result[List[Finding], Error] {
+## The present recorded files, directories, kache and structure claims uninstall would refuse or leave, in record order: `unverified` when no proof exists, `drifted` when the object no longer matches it, `intent` when an install recorded the path before activating it and never proved it, which uninstall leaves in place. The Pi releases cache needs no proof, because tools besides sync write into it, and a directory proof recorded before runtime caches were left out still counts.
+export proc audit(inventory: List[Entry], manifest: Map[sync_ownership.Claim], cache: Path?, scratch: Path) -> Result[List[Finding], Error] {
   var found: List[Finding] = []
   for item in inventory {
     if item.kind == "E" or disposable(item, cache) { continue }
@@ -124,7 +136,7 @@ export proc prove(ownership: Path, findings: List[Finding], drifted: Bool) -> Re
 ## Refuse unless every recorded path lies in `home` or `/Applications`, a kache record names `kache`, and each present object matches its verified fingerprint.
 export proc verify(home: Path, kache: Path, inventory: List[Entry], manifest: Map[sync_ownership.Claim], scratch: Path) -> Result[Unit, Error] {
   let resolved_home = lenient_resolve(home, 0)
-  let cache = cache_root(home)?
+  let cache = releases_cache(home)?
   for item in inventory {
     screen(home, resolved_home, kache, item)?
     if item.kind == "E" or disposable(item, cache) { continue }
@@ -164,7 +176,7 @@ proc by_depth(items: List[Entry], deepest_first: Bool) -> List[Entry] {
 
 ## Remove the verified directories, files and kache (through `remove_kache`, which returns its exit status), then the empty `E` directories and both ownership records; the bridges are already removed.
 export proc remove(ownership: Path, manifest_file: Path, inventory: List[Entry], manifest: Map[sync_ownership.Claim], scratch: Path,
-                   cache: Path, remove_kache: RemoveKache) -> Result[Unit, Error] {
+                   cache: Path?, remove_kache: RemoveKache) -> Result[Unit, Error] {
   var removed: List[Path] = []
   let directories = by_depth([item for item in inventory if item.kind == "D"], false)
   for item in directories {

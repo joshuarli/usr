@@ -192,7 +192,7 @@ proc proofs_row(ctx: Context, log: Log) -> Result[Log, Error] {
   }
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
-  let findings = match sync_uninstall.audit(inventory, manifest, sync_uninstall.cache_root(env.path("HOME")?)?, scratch.host_path()?) {
+  let findings = match sync_uninstall.audit(inventory, manifest, sync_uninstall.releases_cache(env.path("HOME")?)?, scratch.host_path()?) {
     Ok(found) => found
     Err(failure) => { return Ok(warn(log, f"uninstall cannot check the ownership proofs: {failure.message}")) }
   }
@@ -210,8 +210,11 @@ proc proofs_row(ctx: Context, log: Log) -> Result[Log, Error] {
   for found in findings {
     next = say(next, f"{found.state}: {found.item.path.display()}")
   }
-  if refused > 0 {
-    next = say(next, "run sh sync prove to record the missing proofs, or sh sync prove --drifted to accept the drifted paths too")
+  if unverified.len() > 0 {
+    next = say(next, f"sh sync prove records the missing proofs for the {unverified.len()} unverified paths")
+  }
+  if drifted.len() > 0 {
+    next = say(next, f"sh sync prove --drifted would also accept the {drifted.len()} drifted paths listed above as sync's own whatever changed in them, and uninstall would then delete them; use it only for paths you know sync installed")
   }
   if intents.len() > 0 {
     next = say(next, "run sh sync tools to finish the interrupted install; until then uninstall leaves the intent in place")
