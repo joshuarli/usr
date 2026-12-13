@@ -79,6 +79,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |
 | `gpu-gate-ready` | `sh dotfiles/gpu-gate-ready-test.sh` and `dash dotfiles/gpu-gate-ready-test.sh` |
 | `src/wol.py` | `TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py` |
+| `wifi` benchmark and SSID profiles (`wifi/`) | on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh wifi` |
 | `host/setup-linux` | `sh host/setup-linux-test.sh` and `shellcheck -s sh host/setup-linux host/setup-linux-test.sh` |
 | macOS sync side effects | `python3 -I host/macos/sync-test.py` |
 | Linux `power-policy` or its test harness | `sh dotfiles/power-policy-test.sh`, `dash dotfiles/power-policy-test.sh`, `busybox ash dotfiles/power-policy-test.sh`, and `shellcheck -s sh dotfiles/linux/.local/bin/power-policy dotfiles/power-policy-test.sh` |

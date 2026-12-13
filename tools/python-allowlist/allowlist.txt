@@ -101,4 +101,3 @@ tools/sync/xsh_prepared.py
 tools/usage/tests/test_usage.py
 tools/usr-hook/notices.py
 tools/usr-hook/test_notices.py
-wifi/bin/wifi.py

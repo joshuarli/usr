@@ -116,6 +116,7 @@ MDTOOL = Area("a hook or `mdtool`")
 PERF_GATE = Area("`perf-gate-ready`")
 GPU_GATE = Area("`gpu-gate-ready`")
 WOL = Area("`src/wol.py`")
+WIFI = Area("`wifi` benchmark and SSID profiles (`wifi/`)")
 SETUP_LINUX = Area("`host/setup-linux`")
 MACOS_SYNC = Area("macOS sync side effects")
 POWER = Area("Linux `power-policy` or its test harness")
@@ -383,6 +384,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("gpu-gate-ready", (GPU_GATE,), ("sh", "dotfiles/gpu-gate-ready-test.sh"), ("dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/gpu-gate-ready-test.sh")),
     Check("gpu-gate-ready-dash", (GPU_GATE,), ("dash", "dotfiles/gpu-gate-ready-test.sh"), ("dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/gpu-gate-ready-test.sh"), needs=("dash",)),
     Check("wol", (WOL,), py("src/test_wol.py"), ("src/wol.py", "src/test_wol.py"), tmpdir=True),
+    Check("wifi", (WIFI,), xt("wifi"), ("wifi/bin/", "dotfiles/wifi-test.xsh", *XSH_TEST), tmpdir=True, platform="darwin"),
     Check("setup-linux", (SETUP_LINUX,), ("sh", "host/setup-linux-test.sh"), ("host/setup-linux", "host/setup-linux-test.sh")),
     Check("setup-linux-shellcheck", (SETUP_LINUX,), ("shellcheck", "-s", "sh", "host/setup-linux", "host/setup-linux-test.sh"), ("host/setup-linux", "host/setup-linux-test.sh"), needs=("shellcheck",)),
     Check("macos-sync", (MACOS_SYNC,), py("host/macos/sync-test.py"), ("host/macos/", "tools/sync/sync_host.xsh")),
@@ -447,7 +449,7 @@ SUITE: tuple[str, ...] = (
     "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider",
     "orchestrate", "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
     "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",
-    "session", "skills", "project-skills", "wol",
+    "session", "skills", "project-skills", "wol", "wifi",
 )
 
 BY_ID = {check.id: check for check in REGISTRY}
