@@ -233,7 +233,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
     Check("xsh-lock", (DAG,), py("tools/sync/test_xsh_lock.py"), ("tools/sync/xsh_lock.py", "tools/sync/test_xsh_lock.py", "tools/sync/offline/sitecustomize.py", "tools/sync/*.xsh")),
     Check("sync-launcher", (DAG,), bl("tools/sync/test_launcher.py"), ("sync", *BOOTSTRAP, *XSH_RUNTIME, "tools/sync/test_launcher.py")),
-    xsh_check("xsh-json-text", "test_json_text.py"),
+    xsh_check("xsh-json-text", "test_json_text.xsh", run=xs, replayed=True),
     xsh_check("xsh-prepared", "test_xsh_prepared.xsh", run=xs, replayed=True),
     xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", run=xs, replayed=True),
     xsh_check("xsh-auth", "test_xsh_auth.xsh", run=xs, replayed=True),

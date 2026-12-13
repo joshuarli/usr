@@ -70,7 +70,6 @@ tools/sync/report.py
 tools/sync/test_capabilities.py
 tools/sync/test_checks.py
 tools/sync/test_integration.py
-tools/sync/test_json_text.py
 tools/sync/test_launcher.py
 tools/sync/test_links.py
 tools/sync/test_usr_hook_release.py
