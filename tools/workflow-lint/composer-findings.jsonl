@@ -1,0 +1,11 @@
+{"column":1,"filepath":"tools/workflow-lint/fixtures/composer/anchor-span.yml","fixable":false,"id":"missing-permissions","line":1,"message":"workflow sets no 'permissions'; pin an explicit minimum (e.g. 'permissions: {}' or 'contents: read')","severity":"warning"}
+{"column":1,"filepath":"tools/workflow-lint/fixtures/composer/anchor-span.yml","fixable":false,"id":"suggest-permissions","line":1,"message":"consider setting explicit 'permissions' for the workflow","severity":"warning"}
+{"column":12,"filepath":"tools/workflow-lint/fixtures/composer/anchor-span.yml","fixable":false,"id":"invalid-event","line":1,"message":"unknown trigger event 'typo'","severity":"error"}
+{"column":1,"filepath":"tools/workflow-lint/fixtures/composer/duplicate-anchor.yml","fixable":false,"id":"missing-permissions","line":1,"message":"workflow sets no 'permissions'; pin an explicit minimum (e.g. 'permissions: {}' or 'contents: read')","severity":"warning"}
+{"column":1,"filepath":"tools/workflow-lint/fixtures/composer/duplicate-anchor.yml","fixable":false,"id":"suggest-permissions","line":1,"message":"consider setting explicit 'permissions' for the workflow","severity":"warning"}
+{"column":1,"filepath":"tools/workflow-lint/fixtures/composer/tag-span.yml","fixable":false,"id":"missing-permissions","line":1,"message":"workflow sets no 'permissions'; pin an explicit minimum (e.g. 'permissions: {}' or 'contents: read')","severity":"warning"}
+{"column":1,"filepath":"tools/workflow-lint/fixtures/composer/tag-span.yml","fixable":false,"id":"suggest-permissions","line":1,"message":"consider setting explicit 'permissions' for the workflow","severity":"warning"}
+{"column":11,"filepath":"tools/workflow-lint/fixtures/composer/tag-span.yml","fixable":false,"id":"invalid-event","line":1,"message":"unknown trigger event 'typo'","severity":"error"}
+{"filepath":"tools/workflow-lint/fixtures/composer/yaml-1.1.yml","id":"yaml-syntax","severity":"error"}
+{"filepath":"tools/workflow-lint/fixtures/unit/test_yaml/recursive_alias_terminates_compose_and_scan/1/compose.yml","id":"yaml-syntax","severity":"error"}
+{"filepath":"tools/workflow-lint/fixtures/unit/test_yaml/recursive_alias_terminates_compose_and_scan/2/case.yml","id":"yaml-syntax","severity":"error"}

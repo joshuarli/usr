@@ -42,6 +42,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `kache` setup | `python3 -I dotfiles/setup-kache-test.py`, `python3 -I tools/sync/test_kache_archive.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
 | `pinact` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/test_pinact.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_yaml.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_lint_rules.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_expressions.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py` |
 | GitHub Actions workflows and lockfile | `gh actions-lock --verify-local --fail-on-warning` |
+| `workflow-lint` and GitHub Actions workflow and action metadata | `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh parity` and `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh default` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cleanup-sessions-test.py` |
 | `sweep` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sweep-test.py` |

@@ -37,6 +37,22 @@ def ids(plan: checks.Plan) -> list[str]:
 
 
 class PlannerTests(unittest.TestCase):
+    def test_workflow_lint_checks_follow_sources_and_workflow_changes(self):
+        for path, parity in (
+            (".github/workflows/ci.yml", False),
+            (".github/workflows/actions.lock", False),
+            ("action.yml", False),
+            ("actions/setup/action.yaml", False),
+            ("tools/workflow-lint/src/main.xsh", True),
+            ("dotfiles/base/.local/bin/workflow-lint", True),
+            ("bootstrap/xsh-runtime.lock", True),
+        ):
+            with self.subTest(path=path):
+                plan = checks.plan([Change(path)], LINUX, no_shebang)
+                commands = {item.check.argv for item in plan.checks if not item.skip}
+                self.assertIn(("sh", "tools/workflow-lint/check.sh", "default"), commands)
+                self.assertEqual(parity, ("sh", "tools/workflow-lint/check.sh", "parity") in commands)
+
     def test_standards_changes_run_xsh_against_the_recorded_corpus(self):
         for path in ("tools/standards/standards.xsh", "tools/standards/manifest.xsh",
                      "tools/standards/reference-corpus.jsonl", "dotfiles/base/.local/bin/standards"):
@@ -294,6 +310,8 @@ class SuiteAndDocsTests(unittest.TestCase):
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_security.py',
             'TMPDIR="$PWD/.work/tmp" python3 -I tools/pinact/tests/test_fix.py',
             "gh actions-lock --verify-local --fail-on-warning",
+            'TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh parity',
+            'TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh default',
             "sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py",
             "node tools/policy/generate.ts --check",
             "node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts",
