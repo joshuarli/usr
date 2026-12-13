@@ -62,6 +62,11 @@ pure basename(relative: Str) -> Str {
   relative.split("/")[-1]
 }
 
+pure app_lock(relative: Str) -> Bool {
+  let name = basename(relative)
+  name.starts_with(".") and name.ends_with(".lock") and name.byte_len() > 5
+}
+
 pure inside(location: Path, directory: Path) -> Bool {
   location == directory or location.starts_with(directory)
 }
@@ -279,7 +284,7 @@ proc listing(layer: Path, git_toplevel: Bool, scratch: Path) -> Result[Listing, 
       top = top.add(marker)
     }
   }
-  Ok(Listing(names: set.from([name for name in names if basename(name) != ".sym-dir"]), markers: top))
+  Ok(Listing(names: set.from([name for name in names if basename(name) != ".sym-dir" and !app_lock(name)]), markers: top))
 }
 
 proc add(specs: Map[Spec], spec: Spec) -> Result[Map[Spec], Error] {

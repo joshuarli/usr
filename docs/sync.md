@@ -351,7 +351,7 @@ The retired Intercom trees under `~/.local/share/agent-intercom` keep no ownersh
 
 ## Link reconciliation implementation
 
-The XSH link manager in `tools/sync/sync_links.xsh` discovers files through Git when available and recognizes `.sym-dir` directory ownership. A single plan compares desired and observed state across all sync layers. The `links` task re-plans and verifies convergence after applying changes.
+The XSH link manager in `tools/sync/sync_links.xsh` discovers files through Git when available and recognizes `.sym-dir` directory ownership. It skips hidden application lock files (`.NAME.lock`, such as Muse's `.settings.json.lock`), which an application writes beside a linked file it resolved into the layer. A single plan compares desired and observed state across all sync layers. The `links` task re-plans and verifies convergence after applying changes.
 
 Before mutation, the planner checks duplicate or overlapping destinations, foreign content, symlink-parent escapes, and ownership-based pruning. The applier checks live snapshots again, operates with directory file descriptors under the physical target root, and uses exclusive symlink creation. The ownership manifest fingerprints new links; preexisting correct foreign links stay unclaimed. Recovery runs per action using the journal and destination identity described below. Run `sh .agents/skills/verify-usr/scripts/links-journey.sh` to exercise creation, repeat, and conflict through the launcher, or run the [replay tests](#replay-tests).
 

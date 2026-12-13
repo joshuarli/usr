@@ -221,6 +221,21 @@ class XshLinkTests(unittest.TestCase):
         self.assertTrue((self.home / ".cfg/café").is_symlink())
         self.assertFalse((self.home / ".cfg/skip.log").exists())
 
+    def test_75_hidden_lock_files_are_never_linked(self):
+        self.source(".config/muse/settings.json", "{}")
+        self.source(".config/muse/.settings.json.lock", "")
+        self.source(".config/muse/.lock", "")
+        self.source(".config/muse/notes.lock", "")
+        self.track()
+        plan = self.sync()
+        self.assertFalse(plan.conflicts)
+        self.assertTrue((self.home / ".config/muse/settings.json").is_symlink())
+        self.assertTrue((self.home / ".config/muse/notes.lock").is_symlink())
+        self.assertTrue((self.home / ".config/muse/.lock").is_symlink())
+        self.assertFalse(os.path.lexists(self.home / ".config/muse/.settings.json.lock"))
+        (self.home / ".config/muse/.settings.json.lock").write_text("held by muse")
+        self.assertTrue(self.plan().converged)
+
     def test_17_non_git_discovery(self):
         # A source outside every Git worktree must use filesystem discovery.
         with tempfile.TemporaryDirectory(prefix="non-git-links-") as external:
