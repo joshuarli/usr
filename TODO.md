@@ -424,15 +424,6 @@ Next: 191
 - **Fix with:** none
 - **Effort:** L
 
-### USR-112 · P4 · Bridge fallback notices name OpenCode Go for Devin fallbacks
-
-- **Area:** pi-subagent-bridge · notices
-- **Where:** tools/pi-subagent-bridge/src/inspect.ts:144, 285
-- **Problem:** continuedOn and the inherited Pi notice choose between Muse and OpenCode Go only, but devin/swe-2.1 is a production fallback for scout, mechanic and worker, so a Devin fallback tells the parent the wrong provider. Proven by code trace.
-- **Recommendation:** Derive provider labels from the policy's provider table. Acceptance: a Devin fallback notice names Devin.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-113 · P4 · Pi path still runs through an OpenCode-shaped port
 
 - **Area:** pi-subagent-bridge · maintainability
