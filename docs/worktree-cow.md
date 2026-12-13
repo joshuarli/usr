@@ -116,7 +116,7 @@ p95 probe of 54.8 ms against 29.0 ms idle (max 100.6 ms). It still handles only
 tracked files, so it does not address the ignored build caches that dominate
 duplication, and it adds a second checkout/index implementation.
 
-`worktree-prepare-test.py` passes all 23 tests on APFS, Btrfs, XFS, ext4 and
+`worktree-prepare-test.xsh` passes all 23 cases on APFS, Btrfs, XFS, ext4 and
 Alpine musl on overlayfs. On ext4 the default run exits 0 after skipping every
 cache path without writing bytes; only the explicit fallback copied 272 MB.
 

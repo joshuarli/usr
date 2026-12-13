@@ -24,7 +24,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Changed | Run |
 | --- | --- |
 | `sync check` planner and check registry | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_checks.py` |
-| `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py` and on macOS `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sbx-test.py --live` |
+| `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx` and on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx --live` |
 | `sync` DAG/bootstrap | `sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py HermeticEnvironmentTests FixtureTreeTests`, `sh -n sync`, `python3 -I tools/sync/test_xsh_lock.py`, and `sh bootstrap/buildlib-run -- -P -s tools/sync/test_launcher.py` |
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" sh tools/decide/tests/test.sh` |
 | Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |
@@ -33,41 +33,43 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` |
 | `tools/pi-subagent-bridge` | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` and `(export TMPDIR="$PWD/.work/tmp"; cd tools/pi-subagent-bridge && npm test)`; run `./dev-install.sh` once first |
 | Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`) | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts` |
-| Pi profile and extensions | `sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
+| Pi profile and extensions | `sh dotfiles/xsh-test.sh pi`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
 | Alpine provisioner (`host/alpine`) | `TMPDIR="$PWD/.work/tmp" sh host/alpine/tests/static.sh tuning` and `TMPDIR="$PWD/.work/tmp" sh host/alpine/provision.sh --test`; run `sh host/alpine/tests/vm.sh` for behavior changes |
-| `cpu-guard` | `python3 -I dotfiles/cpu-guard-test.py` |
-| `cpu-slot` | on Linux `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cpu-slot-test.py` |
+| `cpu-guard` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cpu-guard` |
+| `cpu-slot` | on Linux `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cpu-slot` |
 | XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment | `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_json_text.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_capabilities.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_auth.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_pi_tasks.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_host.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_fleet.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_uninstall.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_recovery.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_rollback.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_bundles.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_harness_a.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_harness_b.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_node.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_pi.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_release.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_ownership.py`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_concurrency.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_xsh_acquire.py`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_links.py XshLinkTests`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py XshLinksIntegrationTests XshToolsIntegrationTests XshHomeIntegrationTests`, `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_bridges.py` (slow), `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_doctor.py` (slow), and `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_tools_archive.py` (slow); a check is skipped when the pinned XSH runtime cannot be obtained, and `--changed` names a slow one instead of running it: run those before merging an executor change |
 | FX Alpine Node mirror pins | `TMPDIR="$PWD/.work/tmp" sh tools/pi-subagent-bridge/experiment/fx/run-xsh.sh node-mirror-test.xsh` |
 | Private tool installer | `TMPDIR="$PWD/.work/tmp" python3 -I tools/sync/test_usr_hook_release.py` |
 | owned shell tool help | `sh dotfiles/owned-help-test.sh` |
-| `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/ctrs-docker-test.py` |
-| `kache` setup | `python3 -I dotfiles/setup-kache-test.py`, `python3 -I tools/sync/test_kache_archive.py`, and `sh dotfiles/cargo-wrappers-test.sh` |
+| `docker` (ctrs) launcher, ctrs install, or shell PATH | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh ctrs-docker` |
+| `kache` setup | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh setup-kache` and `sh dotfiles/cargo-wrappers-test.sh` |
 | GitHub Actions workflows and lockfile | `gh actions-lock --verify-local --fail-on-warning` |
 | `workflow-lint` and GitHub Actions workflow and action metadata | `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh parity` and `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh default` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
-| `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cleanup-sessions-test.py` |
-| `sweep` | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/sweep-test.py` |
-| `export-cookies` | `python3 -I dotfiles/export-cookies-test.py` |
-| `pk` process picker | `python3 -I dotfiles/pk-test.py`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
-| `spkill` safe pkill | `python3 -I dotfiles/spkill-test.py` |
+| `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cleanup-sessions` |
+| `session-supervisor` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh session-supervisor` |
+| `model-attest` | `sh dotfiles/xsh-test.sh model-attest` |
+| `sweep` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sweep` |
+| `export-cookies` | `sh dotfiles/xsh-test.sh export-cookies` |
+| `pk` process picker | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pk`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
+| `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
 | Claude gateway launchers (`claude-or`, `claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
-| Codex API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/codex-api-test.py` |
-| Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/pi-codex-api-test.py` and `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/pi-codex-api-interactive-test.py` |
-| CLI failure propagation | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/cli-status-test.py` |
-| Lean harness launchers and shell PATH | `python3 -I dotfiles/harness-lean-test.py` and `shellcheck -s sh FILE` for each changed match |
-| Devin native bridge guard | `python3 -I dotfiles/devin-guard-test.py` |
+| Codex API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh codex-api` |
+| Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api-interactive` |
+| CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` |
+| Lean harness launchers and shell PATH | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh harness-lean` and `shellcheck -s sh FILE` for each changed match |
+| Devin native bridge guard | `sh dotfiles/xsh-test.sh devin-guard` |
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |
 | `drive-artifacts` Drive-staged artifact registry | `sh dotfiles/drive-artifacts-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/drive-artifacts dotfiles/drive-artifacts-test.sh` |
-| a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, `python3 -I tools/skills/test_usage.py`, and `python3 -I dotfiles/skills-campaign-test.py`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |
+| a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, `python3 -I tools/skills/test_usage.py`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh skills-campaign`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |
 | coding standards or the `standards` selector | `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards check`, `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards manifest --check`, `sh tools/standards/reference-corpus.sh check`, and `TMPDIR="$PWD/.work/tmp" python3 -I tools/standards/test_native.py` |
 | model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts tools/policy/claim.test.ts`, `python3 -I tools/sync/test_capabilities.py`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
 | `sync doctor` and default tool inventory | `python3 -I tools/sync/test_capabilities.py` |
-| `orchestrate` skill | `python3 -I dotfiles/orchestrate-test.py` |
-| instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" python3 -I dotfiles/instructions-test.py` |
-| git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `python3 -I dotfiles/worktree-retire-test.py`, `python3 -I dotfiles/worktree-prepare-test.py`, `python3 -I dotfiles/disk-pressure-test.py`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh` |
+| `orchestrate` skill | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh orchestrate` |
+| instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instructions` |
+| git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-retire`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-prepare`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh disk-pressure`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh` |
 | the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
 | a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
 | an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`) | `sh tools/xsh-fs-lint/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh` |
@@ -93,7 +95,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" python3 -I tools/close-stale-prs/tests/test_close_stale_prs.py` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/bench/test_bench.py`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" python3 -I tools/experiment/tests/test_experiment.py`; run `experiment run --hypothesis TEXT` |
-| `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" python3 -I tools/ci-campaign/tests/test_ci_campaign.py` |
+| `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" sh tools/ci-campaign/tests/test.sh` |
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" python3 -I tools/session/tests/test_session.py` |
 | macOS tools | `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh macos-test.xsh` and `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh lean-test.xsh` |
 <!-- checks:end -->

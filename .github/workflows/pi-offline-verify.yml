@@ -6,7 +6,9 @@ on:
       - "tools/sync/**"
       - "bootstrap/**"
       - "tools/pi/**"
-      - "dotfiles/pi-test.py"
+      - "dotfiles/pi-test.xsh"
+      - "dotfiles/xsh-test.sh"
+      - "dotfiles/xsh_test.xsh"
       - "dotfiles/doctor-test.sh"
       - "dotfiles/base/.pi/**"
       - "dotfiles/base/.local/lib/harness-shims/**"
@@ -50,7 +52,7 @@ jobs:
           TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py
           sh bootstrap/buildlib-run -- -P -s tools/pi/test_offline.py
           sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py
-          sh bootstrap/buildlib-run -- -P -s dotfiles/pi-test.py
+          sh dotfiles/xsh-test.sh pi
           python3 -I tools/sync/pi-worker-test.py
           python3 -I tools/sync/claude-worker-test.py
           # The full repository suite expects no system PyYAML C extension; isolate it

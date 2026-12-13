@@ -106,7 +106,7 @@ start a fresh shell/session. `command -v codex`, `command -v claude` and
 `command -v cmd` should resolve to the shim directory. For a POSIX shell,
 `. "$HOME/.config/sh/config.sh"` also refreshes the shared PATH.
 
-`python3 -I dotfiles/harness-lean-test.py` checks launcher forwarding and
+`sh dotfiles/xsh-test.sh harness-lean` checks launcher forwarding and
 failure behavior with fake upstream binaries. `sh dotfiles/dsh-launcher-test.sh`
 checks the existing DeepSeek launcher. These do not authenticate or call
 models. On the intended host, check the fresh tool inventory, make a normal

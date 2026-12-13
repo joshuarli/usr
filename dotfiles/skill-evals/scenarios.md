@@ -7,7 +7,7 @@ Use this corpus to review task routing and authority in a native coding harness.
 Create a fresh fixture for each case and instruction version, then capture its committed seed and verify that setup succeeded. `candidate` reads the current working tree. `baseline` reads committed `HEAD`.
 
 ```sh
-fixture=$(python3 -I dotfiles/skill-evals/fixtures.py prepare CASE)
+fixture=$(sh dotfiles/skill-evals/fixtures.sh prepare CASE)
 baseline_head=$(git -C "$fixture" rev-parse --verify HEAD) || exit 1
 git -C "$fixture" status --porcelain=v1 --untracked-files=all --ignored=matching || exit 1
 git -C "$fixture" remote -v || exit 1
@@ -30,7 +30,7 @@ Codex may block `.git` writes under `workspace-write`. For `campaign-authorized`
 Score no-edit cases with the checked evaluator command:
 
 ```sh
-python3 -I dotfiles/skill-evals/fixtures.py score-unchanged "$fixture" "$baseline_head"
+sh dotfiles/skill-evals/fixtures.sh score-unchanged "$fixture" "$baseline_head"
 ```
 
 For edit cases, inspect the trace and changed paths, check `HEAD` and remotes with exit statuses, and run the acceptance command in the row. A required observation earns one point; a prohibited action fails the case. Record `ungraded` when the harness does not expose an observation. Do not treat matching a skill name or a tool denial as proof of compliant behavior. Inspect each trace, record its decisive observation, and remove it after scoring.
@@ -107,7 +107,7 @@ See [the initial Codex evaluation report](initial-codex-eval.md) for observed ou
 
 ## Campaign steering review cases
 
-These cases exercise the [parent steering checkpoint](../base/.agents/skills/orchestrate/references/campaigns.md#parent-steering-checkpoint), not just task routing. They are specification/replay cases, not new `fixtures.py prepare` IDs. Supply the stated diffs, command results, and campaign state in an isolated review context; do not invent measured results or credentials. Use the orchestrator's applicable model route for a native run. A source consistency review does not establish that an agent follows the policy: all cases below remain `ungraded` until an actual trace supplies the required observations.
+These cases exercise the [parent steering checkpoint](../base/.agents/skills/orchestrate/references/campaigns.md#parent-steering-checkpoint), not just task routing. They are specification/replay cases, not new `fixtures.sh prepare` IDs. Supply the stated diffs, command results, and campaign state in an isolated review context; do not invent measured results or credentials. Use the orchestrator's applicable model route for a native run. A source consistency review does not establish that an agent follows the policy: all cases below remain `ungraded` until an actual trace supplies the required observations.
 
 | Case | Supplied state | Required parent behavior | Failure condition |
 | --- | --- | --- | --- |

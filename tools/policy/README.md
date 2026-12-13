@@ -141,7 +141,7 @@ never blocked by one. The focused regression command is:
 ```
 node --test tools/policy/generate.test.ts
 node --test tools/policy/claim.test.ts
-python3 -I dotfiles/orchestrate-test.py
+sh dotfiles/xsh-test.sh orchestrate
 ```
 
 ## The shared policy claim
