@@ -100,12 +100,12 @@ export const CAPABILITIES: readonly Capability[] = [
     status: statuses("manual", { claude: "verified", codex: "verified", pi: "verified", opencode: "verified",
       devin: "verified", antigravity: "verified", copilot: "unsupported" }),
     evidence: {
-      claude: "tools/session/tests/test_session.py",
-      codex: "tools/session/tests/test_session.py",
-      pi: "tools/session/tests/test_session.py",
-      opencode: "tools/session/tests/test_session.py",
-      devin: "tools/session/tests/test_session.py",
-      antigravity: "tools/session/tests/test_session.py",
+      claude: "tools/session/tests/test.sh",
+      codex: "tools/session/tests/test.sh",
+      pi: "tools/session/tests/test.sh",
+      opencode: "tools/session/tests/test.sh",
+      devin: "tools/session/tests/test.sh",
+      antigravity: "tools/session/tests/test.sh",
     },
   },
   {

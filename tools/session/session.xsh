@@ -1,0 +1,216 @@
+##! session-inspect: read one local coding-agent session into a normalized record, or render its handoff draft.
+
+use handoff
+use help
+use readers
+use transcript
+
+## What the command line asks for.
+enum Action { Inspect, Handoff }
+
+type Invocation = {command: Action, harness: transcript.Harness, identifier: Str, home: Str?, as_json: Bool, output: Str?}
+
+## The outcome of parsing: text to show, a usage error, or a request to run.
+enum Parsed { Show(Str), Usage(Str, Str), Run(Invocation) }
+
+const HARNESSES = "'claude', 'codex', 'pi', 'opencode', 'devin', 'antigravity'"
+const SESSION_ID = rx"^[A-Za-z0-9][A-Za-z0-9._-]*$"
+
+proc harness_of(name: Str) -> transcript.Harness? {
+  match name {
+    "claude" => transcript.Claude
+    "codex" => transcript.Codex
+    "pi" => transcript.Pi
+    "opencode" => transcript.Opencode
+    "devin" => transcript.Devin
+    "antigravity" => transcript.Antigravity
+    else => null
+  }
+}
+
+proc usage_of(command: Action) -> Str {
+  match command {
+    Inspect => help.INSPECT_USAGE
+    Handoff => help.HANDOFF_USAGE
+  }
+}
+
+proc help_of(command: Action) -> Str {
+  match command {
+    Inspect => help.INSPECT_HELP
+    Handoff => help.HANDOFF_HELP
+  }
+}
+
+proc quoted(value: Str) -> Str { "'" + value + "'" }
+
+## Whether the argument spells the long option, as argparse accepts any unique prefix.
+pure abbreviates(word: Str, option: Str) -> Bool {
+  word.starts_with("--") and word.byte_len() > 2 and option.starts_with(word)
+}
+
+proc parse_command(command: Action, words: List[Str]) -> Parsed {
+  var positionals: List[Str] = []
+  var home: Str? = null
+  var as_json = false
+  var output: Str? = null
+  var literal = false
+  var index = 0
+  var extras: List[Str] = []
+  let specific = if command == Inspect { "--json" } else { "--output" }
+  while index < words.len() {
+    let word = words[index]
+    index += 1
+    if literal or !word.starts_with("-") or word == "-" {
+      positionals = positionals + [word]
+      continue
+    }
+    if word == "--" {
+      literal = true
+      continue
+    }
+    let parts = word.split("=", 1)
+    let flag = parts[0]
+    let attached: Str? = if parts.len() > 1 and flag.starts_with("--") { parts[1] } else { null }
+    if word == "-h" or abbreviates(flag, "--help") {
+      return Show(help_of(command))
+    }
+    let takes_value = abbreviates(flag, "--home") or (command == Handoff and abbreviates(flag, "--output"))
+    if takes_value {
+      let name = if abbreviates(flag, "--home") { "--home" } else { "--output" }
+      let value = if let given = attached { given } else {
+        if index >= words.len() or (words[index].starts_with("-") and words[index] != "-") {
+          return Usage(usage_of(command), f"argument {name}: expected one argument")
+        }
+        index += 1
+        words[index - 1]
+      }
+      if name == "--home" { home = value } else { output = value }
+      continue
+    }
+    if command == Inspect and abbreviates(flag, "--json") {
+      if attached != null { return Usage(usage_of(command), f"argument --json: ignored explicit argument {quoted(attached ?? "")}") }
+      as_json = true
+      continue
+    }
+    extras = extras + [word]
+  }
+  let missing = [name for name in ["agent", "session_id"][0..2] if positionals.len() < (if name == "agent" { 1 } else { 2 })]
+  if !missing.is_empty() {
+    return Usage(usage_of(command), "the following arguments are required: " + missing.join(separator: ", "))
+  }
+  let harness = harness_of(positionals[0])
+  if harness == null {
+    return Usage(usage_of(command), f"argument agent: invalid choice: {quoted(positionals[0])} (choose from {HARNESSES})")
+  }
+  let leftover = extras + positionals[2..positionals.len()]
+  if !leftover.is_empty() {
+    return Usage(help.USAGE, "unrecognized arguments: " + leftover.join(separator: " "))
+  }
+  Run(Invocation(command: command, harness: harness ?? transcript.Claude, identifier: positionals[1], home: home, as_json: as_json, output: output))
+}
+
+proc parse(words: List[Str]) -> Parsed {
+  if words.is_empty() { return Show(help.HELP) }
+  var index = 0
+  while index < words.len() {
+    let word = words[index]
+    if word == "-h" or abbreviates(word, "--help") { return Show(help.HELP) }
+    if abbreviates(word, "--version") { return Show(help.VERSION) }
+    if word.starts_with("-") and word != "-" {
+      return Usage(help.USAGE, f"unrecognized arguments: {word}")
+    }
+    let command = match word {
+      "inspect" => Inspect
+      "handoff" => Handoff
+      else => {
+        return Usage(help.USAGE, f"argument command: invalid choice: {quoted(word)} (choose from 'inspect', 'handoff')")
+      }
+    }
+    return parse_command(command, words[index + 1..words.len()])
+  }
+  Usage(help.USAGE, "the following arguments are required: command")
+}
+
+proc home_of(value: Str?) -> Result[Path, Error] {
+  if let given = value {
+    if given == "~" or given.starts_with("~/") {
+      return Ok(fp"{env.get("HOME")?}{given.byte_slice(1)}")
+    }
+    return Ok(Path(given))
+  }
+  Ok(Path(env.get("HOME")?))
+}
+
+proc session_id(value: Str) -> Result[Str, Error] {
+  if !SESSION_ID.matches(value) or ".." in value {
+    return Err(transcript.SessionError.Invalid(f"invalid session ID: {value}"))
+  }
+  Ok(value)
+}
+
+proc show(session: transcript.Transcript) -> Result[Unit, Error] {
+  let relation = match session.relation {
+    transcript.Root => "root"
+    transcript.Child => "child"
+    transcript.Subagent => "subagent"
+  }
+  let lines = [f"harness: {transcript.harness_name(session.harness)}", f"session: {session.id}",
+               f"workspace: {session.workspace ?? "unknown"}", f"transcript: {session.transcript}",
+               f"events: {session.events.len()}", f"lineage: {relation}",
+               "unknowns: " + (if session.unknowns.is_empty() { "none" } else { session.unknowns.join(separator: "; ") })]
+  io.write_stdout(lines.join(separator: "\n") + "\n")
+}
+
+proc execute(invocation: Invocation) -> Result[Unit, Error] {
+  let identifier = session_id(invocation.identifier)?
+  let session = readers.read(invocation.harness, home_of(invocation.home)?, identifier)?
+  if invocation.command == Inspect {
+    if invocation.as_json { return io.write_stdout(transcript.render(session)? + "\n") }
+    return show(session)
+  }
+  let draft = handoff.render(session)?
+  if let output = invocation.output {
+    let destination = home_of_output(output)?
+    handoff.write_private(destination, draft)?
+    return io.write_stdout(destination.display() + "\n")
+  }
+  io.write_stdout(draft)
+}
+
+proc home_of_output(value: Str) -> Result[Path, Error] {
+  if value == "~" or value.starts_with("~/") { return Ok(fp"{env.get("HOME")?}{value.byte_slice(1)}") }
+  Ok(Path(value))
+}
+
+proc dispatch(words: List[Str]) -> Int {
+  match parse(words) {
+    Show(text) => {
+      let _ = io.write_stdout(text)
+      0
+    }
+    Usage(usage, message) => {
+      let _ = io.write_stderr(usage + "\nsession-inspect: error: " + message + "\n")
+      2
+    }
+    Run(invocation) => {
+      match execute(invocation) {
+        Ok(_) => 0
+        Err(transcript.SessionError.Invalid {message}) => {
+          let _ = io.write_stderr(f"session-inspect: {message}\n")
+          2
+        }
+        Err(transcript.SessionError.Failed {message}) => {
+          let _ = io.write_stderr(f"session-inspect: {message}\n")
+          1
+        }
+        Err(error) => {
+          let _ = io.write_stderr(f"session-inspect: cannot read session state: {error.message}\n")
+          1
+        }
+      }
+    }
+  }
+}
+
+exit dispatch(args)
