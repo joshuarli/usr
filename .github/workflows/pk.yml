@@ -5,12 +5,20 @@ on:
     branches: [main]
     paths:
       - 'dotfiles/base/.local/bin/pk'
-      - 'dotfiles/pk-test.py'
+      - 'dotfiles/pk-test.xsh'
+      - 'dotfiles/xsh-test.sh'
+      - 'dotfiles/xsh_test.xsh'
+      - 'bootstrap/xsh-run'
+      - 'bootstrap/xsh-runtime.lock'
       - '.github/workflows/pk.yml'
   pull_request:
     paths:
       - 'dotfiles/base/.local/bin/pk'
-      - 'dotfiles/pk-test.py'
+      - 'dotfiles/pk-test.xsh'
+      - 'dotfiles/xsh-test.sh'
+      - 'dotfiles/xsh_test.xsh'
+      - 'bootstrap/xsh-run'
+      - 'bootstrap/xsh-runtime.lock'
       - '.github/workflows/pk.yml'
   workflow_dispatch:
 
@@ -40,7 +48,9 @@ jobs:
       - name: Shell syntax and process-safety tests
         run: |
           sh -n dotfiles/base/.local/bin/pk
-          python3 -I dotfiles/pk-test.py
+          # bootstrap/xsh-run fetches and verifies the pinned XSH runtime from
+          # bootstrap/xsh-runtime.lock on first use; no other setup is needed.
+          sh dotfiles/xsh-test.sh pk
       - name: ShellCheck
         if: runner.os == 'Linux'
         run: shellcheck -s sh dotfiles/base/.local/bin/pk
