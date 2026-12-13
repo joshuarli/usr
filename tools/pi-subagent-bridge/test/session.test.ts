@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { OpenCodePort } from "../src/bridge.ts"
+import type { PiPort } from "../src/bridge.ts"
 import { codexSession } from "../src/codex.ts"
 import type { LaunchRequest } from "../src/launch.ts"
 import { makeHybridBridge } from "./harness-fixtures.ts"
@@ -240,7 +240,7 @@ const scratch = new Scratch()
 after(() => scratch.close())
 
 function recordingApi(calls: string[]) {
-  return new Proxy({}, { get: (_target, name) => () => { calls.push(String(name)); throw new Error("Pi must not be touched") } }) as OpenCodePort
+  return new Proxy({}, { get: (_target, name) => () => { calls.push(String(name)); throw new Error("Pi must not be touched") } }) as PiPort
 }
 
 // Fields copied from a real record written by a bridge process that predates schema_version.

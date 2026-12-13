@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os"
 import { dirname, join, relative } from "node:path"
 import { pathToFileURL } from "node:url"
-import type { OpenCodePort } from "../src/bridge.ts"
+import type { PiPort } from "../src/bridge.ts"
 import type { CommandRun } from "../src/command.ts"
 import { readStateDir, stateDir } from "../src/git.ts"
 import { ALL_HARNESSES, makeHybridBridge } from "./harness-fixtures.ts"
@@ -198,78 +198,57 @@ function makeFakePiPort(initialState: "running" | "completed" = "running") {
   let cancelCalls = 0
   let resumeCalls = 0
   let steerReceipt: Record<string, unknown> = { accepted: true, delivery_status: "delivered" }
-  const sessions = new Map<string, {
-    id: string
-    title: string
-    model: { id: string; providerID: string; variant?: string }
-    location: { directory: string }
-    metadata: Record<string, unknown>
-  }>()
+  const sessions = new Map<string, { id: string; cwd: string; model: { id: string; providerID: string; variant?: string } }>()
 
   const workerPlan = ROOT_PLANS.worker
   if (workerPlan.kind !== "codex-last") throw new Error("Expected codex-last plan for worker")
 
-  const port: OpenCodePort = {
+  const port: PiPort = {
     async models() {
-      return {
-        data: workerPlan.pi.map((m) => ({
-          id: m.id,
-          providerID: m.providerID,
-          variants: m.variant ? [{ id: m.variant }] : undefined,
-          enabled: true,
-        })),
-      }
+      return workerPlan.pi.map((m) => ({
+        id: m.id,
+        providerID: m.providerID,
+        variants: m.variant ? [{ id: m.variant }] : undefined,
+        enabled: true,
+      }))
     },
     async create(input) {
       sessionCounter++
       const id = "ses_" + String(sessionCounter).padStart(32, "0")
-      sessions.set(id, { id, title: input.title, model: input.model, location: input.location, metadata: input.metadata })
-      return { data: { id, title: input.title } }
+      sessions.set(id, { id, model: input.model, cwd: input.cwd })
+      return { id }
     },
     async prompt() {
       if (outcome !== "running") resumeCalls++
       outcome = "running"
-      return { data: { admitted: true } }
     },
     async get({ sessionID }) {
       const stored = sessions.get(sessionID)
       return {
-        data: {
-          id: sessionID,
-          title: stored?.title ?? "usr-worker: t",
-          model: stored?.model ?? workerPlan.pi[0],
-          location: stored?.location ?? { directory: "" },
-          metadata: stored?.metadata ?? {},
-          outcome,
-          error: null,
-          tokens: null,
-        },
+        id: sessionID,
+        model: stored?.model ?? workerPlan.pi[0],
+        cwd: stored?.cwd ?? "",
+        outcome,
+        error: null,
+        tokens: null,
       }
     },
     async active() {
-      if (outcome !== "running") return { data: {} }
-      const map: Record<string, boolean> = {}
-      for (const id of sessions.keys()) map[id] = true
-      return { data: map }
+      return outcome === "running" ? [...sessions.keys()] : []
     },
-    async inbox() { return { data: [] } },
+    async inbox() { return 0 },
     async messages() {
-      return {
-        data: [{
-          info: { role: "assistant", error: null },
-          parts: outcome === "completed" ? [{ type: "text", text: "done\nACCEPTANCE: met" }] : [],
-        }],
-      }
+      return { text: outcome === "completed" ? "done\nACCEPTANCE: met" : null, error: null }
     },
     async interrupt() {
       cancelCalls++
       const wasRunning = outcome === "running"
       if (wasRunning) outcome = "cancelled"
-      return { data: { interrupted: wasRunning } }
+      return { interrupted: wasRunning }
     },
     async steer() {
       steerCalls++
-      return { data: { request_id: "req-" + steerCalls, ...steerReceipt } }
+      return { request_id: "req-" + steerCalls, ...steerReceipt }
     },
   }
 
