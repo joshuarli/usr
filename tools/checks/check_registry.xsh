@@ -301,7 +301,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("yt-dlp", [YTDLP], ["sh", "dotfiles/yt-dlp-shim-test.sh"], ["dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"]),
     chk("yt-dlp-shellcheck", [YTDLP], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"],
       ["dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"], needs: ["shellcheck"]),
-    chk("cleanup-sessions", [CLEANUP_SESSIONS], xt("cleanup-sessions", []), ["dotfiles/base/.local/bin/cleanup-sessions",
+    chk("cleanup-sessions", [CLEANUP_SESSIONS], xt("cleanup-sessions", []), ["tools/cleanup-sessions/", "dotfiles/base/.local/bin/cleanup-sessions",
       "dotfiles/cleanup-sessions-test.xsh", @XSH_TEST], tmpdir: true),
     chk("session-supervisor", [SESSION_SUPERVISOR], xt("session-supervisor", []), ["dotfiles/base/.local/bin/session-supervisor",
       "dotfiles/session-supervisor-test.xsh", @XSH_TEST], tmpdir: true),
