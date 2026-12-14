@@ -65,7 +65,7 @@ proc arm_bundle_staged(c: xp.Case) -> Result[Str, Error] {
 
 proc arm_binary_staged(c: xp.Case) -> Result[Str, Error] {
   let _ = rc.gate(c, "staged")?
-  rc.inject(c, "sync_release_tools.xsh", "staged.chmod(457)?", "staged")?
+  rc.inject(c, "sync_release_tools.xsh", "let launcher = fp\"{site.dest}/{name}\"", "staged", before: true)?
   Ok("staged")
 }
 

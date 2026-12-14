@@ -5,6 +5,7 @@
 use xsh_prepared as xp
 use xsh_tools_rig as rig
 use sync_json_text
+use sync_ownership
 
 ## The name a link journal's device and inode take when neither the stage nor the destination has them.
 export const GONE = "$GONE"
@@ -184,13 +185,13 @@ export proc snapshot_of(listing: Any) -> Result[Snapshot, Error] {
 
 proc write_entry(location: Path, mode: Int, content: Str, prefix: Str) -> Result[Unit, Error] {
   if content.starts_with("text:") {
-    location.write(content["text:".byte_len()..content.byte_len()].replace(xp.ROOT_TOKEN, with: prefix))?
+    location.write(content["text:".byte_len()..content.byte_len()].replace(xp.ROOT_TOKEN, with: prefix), mode)?
   } else {
     let data = content["base64:".byte_len()..content.byte_len()].base64_decode()?
     xp.expect(bytes.from_text(xp.ROOT_TOKEN) not in data, f"{location} holds the root token in bytes that are not text")?
-    location.write(data)?
+    location.write(data, mode)?
   }
-  location.chmod(mode)
+  Ok()
 }
 
 proc text_of(content: Str, prefix: Str) -> Str {
@@ -216,8 +217,7 @@ proc restore_journal(item: Deferred, prefix: Str) -> Result[Unit, Error] {
   let destination = journal.get("path")?.require(Str)?
   var location = item.location
   if location.name() == journal_name(destination.replace(prefix, with: xp.ROOT_TOKEN)) { location = fp"{location.parent()}/{journal_name(destination)}" }
-  location.write(sync_json_text.render_flat(sync_json_text.tokens(json.encode(journal)?)?, true)? + "\n")?
-  location.chmod(item.mode)
+  location.write(sync_json_text.render_flat(sync_json_text.tokens(json.encode(journal)?)?, true)? + "\n", item.mode)
 }
 
 proc restore_manifest(item: Deferred) -> Result[Unit, Error] {
@@ -230,8 +230,7 @@ proc restore_manifest(item: Deferred) -> Result[Unit, Error] {
     proofs = proofs.set(pair.key, pair.value.set("fingerprint", sum))
   }
   manifest = manifest.set("entries", proofs)
-  item.location.write(json.encode(manifest)?)?
-  item.location.chmod(item.mode)
+  item.location.write(json.encode(manifest)?, item.mode)
 }
 
 ## Replaces home with the one listing, a decoded capture() taken under any test root, describes, rebuilt under root.
@@ -246,7 +245,6 @@ export proc restore(listing: Any, home: Path, root: Path) -> Result[Unit, Error]
   }
   home.remove()?
   home.mkdir()?
-  let inherited = fs.stat(home)?.mode.bit_and(SETGID)
   var modes: Map[Int] = {}
   var journals: List[Deferred] = []
   var manifests: List[Deferred] = []
@@ -257,7 +255,7 @@ export proc restore(listing: Any, home: Path, root: Path) -> Result[Unit, Error]
     let rest = kind[1]
     if kind[0] == "dir" {
       location.mkdir()?
-      modes = modes.set(location.display(), octal_of(rest)?.bit_or(inherited))
+      modes = modes.set(location.display(), octal_of(rest)?)
     } else if kind[0] == "link" {
       location.symlink(to: Path(rest.replace(xp.ROOT_TOKEN, with: prefix)))?
     } else {
@@ -277,7 +275,7 @@ export proc restore(listing: Any, home: Path, root: Path) -> Result[Unit, Error]
   let places = modes.keys() |> sort() |> collect()
   for index in range(places.len()) {
     let place = places[places.len() - 1 - index]
-    Path(place).chmod(modes.get(place)?)?
+    sync_ownership.set_directory_mode(Path(place), modes.get(place)?)?
   }
   for item in manifests { restore_manifest(item)? }
   Ok()
