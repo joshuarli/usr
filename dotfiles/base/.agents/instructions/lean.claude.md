@@ -9,6 +9,7 @@
 
 ## Execution
 
+- Before non-trivial implementation in a GitHub repo, check remote branches, open PRs and issues, and TODO or roadmap records for in-flight work on the topic; piggyback on a match instead of duplicating it. One cheap read-only pass; skip for trivial edits or a user-named branch or PR. In Code Mode, batch the git and gh reads as parallel nested calls in one script returning compact JSON.
 - Use useful task-specific skills; don't load `do` solely for substantive work. Follow requested workflows. Explicit skills require the named workflow or outcome; reading a procedure grants no additional scope or authority.
 - Finish authorized work in scope; try another in-scope approach if one fails. Honor permissions, explicit stops and binding warnings. State reasonable reversible assumptions. Ask only when missing facts, scope changes or ungranted consequential actions block progress. Verify outcomes; report failed/skipped checks and blockers.
 <!-- policy:begin delegation -->
