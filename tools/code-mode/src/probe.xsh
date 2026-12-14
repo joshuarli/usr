@@ -16,7 +16,7 @@ const USAGE = """    sh tools/code-mode/probe inventory           # read-only fa
 const KNOWN_FLAGS = ["--toggle", "--claude", "--native", "--tools", "--pi", "--all"]
 const PI_CHECKS = [["codemode", "test_pi_codemode.mjs"], ["mail", "test_pi_mail.mjs"], ["subagents", "test_pi_subagents.mjs"], ["bench", "test_bench_pi.mjs"]]
 const MAIL_TEST = ["python3", "-m", "unittest", "discover", "-s", "tools/mail"]
-const BRIDGE_TEST = ["sh", "bootstrap/buildlib-run", "--", "-P", "-s", "tools/sync/test_xsh_bridges.py"]
+const BRIDGE_TEST = ["sh", "tools/sync/run-xsh.sh", "test_xsh_bridges"]
 
 ## The outcome of one command bounded in time: its exit code (negative for a signal) and output.
 export type Bounded = {code: Int, stdout: Str, stderr: Str}
@@ -105,7 +105,7 @@ proc check_tools(root: Path) -> Result[Verdict, Error] {
   let registration = settled(BRIDGE_TEST, overlay, TOOLS_TIMEOUT, root)?
   let todo = group_check(root, "tools")?
   let registration_detail = report_line(registration)
-  let registration_ok = registration.code == 0 and registration_detail == "OK"
+  let registration_ok = registration.code == 0 and registration_detail.ends_with(" cases passed")
   let shown = if registration_detail == "" { "no result" } else { registration_detail }
   Ok(Verdict(ok: mail.code == 0 and registration_ok and todo.ok, detail: f"agent-mail MCP {last_line(mail.stderr)}; registration {shown}; todo journey {todo.detail}"))
 }
