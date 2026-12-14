@@ -63,6 +63,7 @@ Choose checks from the diff and the affected consumers. Import, registration, sc
 - Batch independent reads, searches, and edits into one turn. A slice that takes over a hundred turns is mis-sized or mis-briefed. Stop and report.
 - Report the changed files, the exact commands and their results, and what is left for integration. The parent checks the evidence, not the claim.
 - Shared files have one writer. Manifests, lockfiles, and registries need coordinator review. Dependencies need authorization.
+- Claim a fleet issue or pull request before working it: `uv run fleet claim acquire OWNER/REPO#N --as NAME --branch BRANCH --summary TEXT` from the Stuff checkout. Exit 3 means another claimant holds it: stop and report. Renew while working and release at handoff. See [claiming](https://github.com/laputa-systems/stuff/blob/main/docs/fleet.md#claiming-issues-and-pull-requests).
 
 ## Close or pause
 
