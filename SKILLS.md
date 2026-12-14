@@ -19,11 +19,9 @@ You rarely need to name a skill. Auto skills load from an ordinary request. Name
 
 ## Steer the agent
 
-Use `/p` for prompt refinement: it combines intent recovery, domain vocabulary, professional rigor and a self-contained handoff. It honors a narrower request for just a restatement, deeper methods or a portable prompt.
-
 | Skill | Mode | Use it to |
 | --- | --- | --- |
-| `p` | Explicit | Turn a rough request into a grounded, domain-expert prompt, teach the terms that matter, and sharpen the method and proof without changing intent or authority: `/p <rough prompt>`. |
+| `p` | Explicit | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Can also restate intent only. |
 | `eli5` | Explicit | Give a short, simple, technically correct version of the topic, or of your last reply, without dumbing it down. |
 | `yea` | Explicit | Approve everything in the agent's last reply: it continues, does every recommendation in full, and settles each open question as it recommended. Nothing the reply did not name is approved. |
 | `hurry-up` | Explicit | Tell the agent to finish and cut verification. Run it with `/hurry-up`. |

@@ -196,6 +196,7 @@ proc changed_skills_reconcile_automatic_and_explicit_host_metadata() -> Result[U
     xsh_test.has(name, content, "opencode/autoinvoke: \"false\"")?
     xsh_test.has(name, text_of(fp"{skill}/agents/openai.yaml")?, "allow_implicit_invocation: false")?
   }
+  xsh_test.has("p", text_of(fp"{skills_source}/p/SKILL.md")?, "opencode/slash: \"true\"")?
   for skill in [verify_skill, fp"{root}/.agents/skills/agent-config-refresh"] {
     let content = text_of(fp"{skill}/SKILL.md")?
     xsh_test.has(skill.display(), content, "disable-model-invocation: true")?
