@@ -220,7 +220,7 @@ class PlannerTests(unittest.TestCase):
                 skipped = {p.check.id for p in plan.checks if p.skip}
                 self.assertEqual(SLOW_XSH, skipped & (PER_PUSH_XSH | SLOW_XSH))
         fixture = set(ids(checks.plan([Change("tools/sync/test_integration.py")], LINUX, no_shebang)))
-        self.assertLessEqual({"sync-integration", "xsh-integration", "xsh-fleet", "xsh-doctor", "xsh-recovery", "xsh-tools-node"}, fixture)
+        self.assertLessEqual({"sync-integration", "xsh-integration", "xsh-fleet", "xsh-doctor", "xsh-recovery", "xsh-ownership"}, fixture)
         self.assertNotIn("xsh-json-text", fixture)
 
     def test_each_xsh_test_module_selects_its_own_check(self):
