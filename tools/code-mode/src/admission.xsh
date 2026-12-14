@@ -10,6 +10,7 @@ const UNAVAILABLE_PATTERN = "CodeMode\\(experimental\\)isn['’]tavailable[^⚠�
 const CURSOR_REQUEST = "\x1b[6n"
 const CURSOR_REPLY = "\x1b[1;1R"
 const RETAINED = 4194304
+const FIRST = 1048576
 const MILLIS = 1000000
 
 ## How the session's startup screen classified.
@@ -92,8 +93,8 @@ export proc classify(screen: Str) -> Result[Admission?, Error] {
   Ok(null)
 }
 
-## A process on a pseudo terminal: the master descriptor (negative once closed), the child's pid, the retained output and whether the child exited.
-export type Terminal = {master: Int, pid: Int, chunks: List[Bytes], held: Int, exited: Bool}
+## A process on a pseudo terminal: the master descriptor (negative once closed), the child's pid, the retained output and whether the child exited. The output kept is its first FIRST bytes, where a startup banner appears, and the most recent RETAINED bytes after them; `first_held` counts the first part and `held` the recent part, and `gap` says output between them was dropped.
+export type Terminal = {master: Int, pid: Int, first: List[Bytes], first_held: Int, chunks: List[Bytes], held: Int, gap: Bool, exited: Bool}
 
 ## Milliseconds on the monotonic clock.
 export proc now_millis() -> Result[Int, Error] {
@@ -105,17 +106,24 @@ proc drain_events(terminal: Terminal) -> Result[Terminal, Error] {
   for event in unix.reap_child_events()? {
     if event.pid == terminal.pid { exited = true }
   }
-  Ok(Terminal(master: terminal.master, pid: terminal.pid, chunks: terminal.chunks, held: terminal.held, exited: exited))
+  Ok(Terminal(master: terminal.master, pid: terminal.pid, first: terminal.first, first_held: terminal.first_held, chunks: terminal.chunks, held: terminal.held, gap: terminal.gap, exited: exited))
 }
 
-proc append(terminal: Terminal, chunk: Bytes) -> Terminal {
+## Adds one read to the retained output of a terminal.
+export proc append(terminal: Terminal, chunk: Bytes) -> Terminal {
+  if terminal.first_held < FIRST and terminal.chunks.len() == 0 {
+    return Terminal(master: terminal.master, pid: terminal.pid, first: terminal.first + [chunk], first_held: terminal.first_held + chunk.len(),
+                    chunks: terminal.chunks, held: terminal.held, gap: terminal.gap, exited: terminal.exited)
+  }
   var chunks = terminal.chunks + [chunk]
   var held = terminal.held + chunk.len()
+  var gap = terminal.gap
   while held > RETAINED and chunks.len() > 1 {
     held -= chunks[0].len()
     chunks = chunks[1..]
+    gap = true
   }
-  Terminal(master: terminal.master, pid: terminal.pid, chunks: chunks, held: held, exited: terminal.exited)
+  Terminal(master: terminal.master, pid: terminal.pid, first: terminal.first, first_held: terminal.first_held, chunks: chunks, held: held, gap: gap, exited: terminal.exited)
 }
 
 ## Reads the terminal until the monotonic clock reaches limit milliseconds, the child exits or the terminal closes; a cursor position request is answered.
@@ -144,7 +152,8 @@ export proc pump(start: Terminal, limit: Int) -> Result[Terminal, Error] {
 
 ## The terminal text seen so far, as text_of reads it.
 export proc screen_of(terminal: Terminal) -> Result[Str, Error] {
-  text_of(bytes.concat(terminal.chunks))
+  if terminal.gap { return Ok(text_of(bytes.concat(terminal.first))? + text_of(bytes.concat(terminal.chunks))?) }
+  text_of(bytes.concat(terminal.first + terminal.chunks))
 }
 
 ## Types text at the terminal.
@@ -181,7 +190,7 @@ export proc finish(start: Terminal) -> Result[Terminal, Error] {
   let waited = await_exit(stopped)
   let _ = unix.close_fd(stopped.master)
   let last = waited?
-  Ok(Terminal(master: -1, pid: last.pid, chunks: last.chunks, held: last.held, exited: last.exited))
+  Ok(Terminal(master: -1, pid: last.pid, first: last.first, first_held: last.first_held, chunks: last.chunks, held: last.held, gap: last.gap, exited: last.exited))
 }
 
 ## Starts argv on a 50 by 160 pseudo terminal in its own session with overlay added to the environment.
@@ -191,7 +200,7 @@ export proc start(argv: List[Str], cwd: Path, overlay: Map[Str]) -> Result[Termi
   let command = process.command_argv(argv[0], argv, cwd: cwd, env: {key: bytes.from_text(value) for {key, value} in overlay})
   let child = unix.spawn_with_tty(command, pty.name)?
   unix.close_fd(pty.replica)?
-  Ok(Terminal(master: pty.master, pid: child.pid, chunks: [], held: 0, exited: false))
+  Ok(Terminal(master: pty.master, pid: child.pid, first: [], first_held: 0, chunks: [], held: 0, gap: false, exited: false))
 }
 
 ## argv run without the CLAUDE_CODE_ and CLAUDECODE variables this process inherited.

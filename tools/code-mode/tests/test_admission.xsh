@@ -62,6 +62,35 @@ proc test_a_child_that_floods_output_is_still_reaped(base: Path) -> Result[Unit,
   xsh_test.expect(probed.admission.state == .On, "the banner is classified before the flood")
 }
 
+proc silent_terminal() -> admission.Terminal {
+  admission.Terminal(master: -1, pid: 0, first: [], first_held: 0, chunks: [], held: 0, gap: false, exited: false)
+}
+
+proc flooded(start: admission.Terminal, chunks: Int) -> admission.Terminal {
+  var terminal = start
+  let filler = bytes.from_text(["x" for _ in range(65536)].join(""))
+  for _ in range(chunks) { terminal = admission.append(terminal, filler) }
+  terminal
+}
+
+proc test_the_banner_outlives_a_flood_beyond_the_retained_window() -> Result[Unit, Error] {
+  let whole = bytes.from_text("Code Mode (experimental) is on é")
+  var terminal = admission.append(silent_terminal(), whole.slice(0, whole.len() - 1))
+  terminal = admission.append(terminal, whole.slice(whole.len() - 1, whole.len()))
+  terminal = flooded(terminal, 200)
+  xsh_test.expect(terminal.gap, "the flood dropped output between the first read and the most recent")?
+  xsh_test.expect(terminal.held <= 4194304 + 65536, f"the recent output is bounded, held {terminal.held}")?
+  expect_state("after the flood", admission.screen_of(terminal)?, .On)
+}
+
+proc test_a_short_session_keeps_every_read_whole() -> Result[Unit, Error] {
+  let whole = bytes.from_text("Code Mode (experimental) is on é")
+  var terminal = admission.append(silent_terminal(), whole.slice(0, whole.len() - 1))
+  terminal = admission.append(terminal, whole.slice(whole.len() - 1, whole.len()))
+  xsh_test.expect(!terminal.gap, "nothing was dropped")?
+  xsh_test.same("screen", admission.screen_of(terminal)?, "Code Mode (experimental) is on é")
+}
+
 proc test_no_banner_times_out(base: Path) -> Result[Unit, Error] {
   let probed = run_fake(base, "silent", "sleep 60\n", 1000)?
   xsh_test.expect(probed.admission.state == .NoBanner, "silence classifies as no banner")
@@ -77,13 +106,16 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "ansi-and-cursor-moves-are-removed" => test_ansi_and_cursor_moves_are_removed()
     "reports-confirmation-without-answering-it" => test_reports_confirmation_without_answering_it(base)
     "a-child-that-floods-output-is-still-reaped" => test_a_child_that_floods_output_is_still_reaped(base)
+    "the-banner-outlives-a-flood-beyond-the-retained-window" => test_the_banner_outlives_a_flood_beyond_the_retained_window()
+    "a-short-session-keeps-every-read-whole" => test_a_short_session_keeps_every_read_whole()
     "no-banner-times-out" => test_no_banner_times_out(base)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
 const CASES = ["states", "unavailable-keeps-its-reason", "ansi-and-cursor-moves-are-removed", "reports-confirmation-without-answering-it",
-  "a-child-that-floods-output-is-still-reaped", "no-banner-times-out"]
+  "a-child-that-floods-output-is-still-reaped", "the-banner-outlives-a-flood-beyond-the-retained-window",
+  "a-short-session-keeps-every-read-whole", "no-banner-times-out"]
 
 let selected = if args.len() > 1 { args[1..] } else { CASES }
 var failures = 0
