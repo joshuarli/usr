@@ -890,8 +890,72 @@ proc shallow_clone_skips_the_reference_corpus() -> Result[Unit, Error] {
   xsh_test.expect(!("SKIP" in replayed.out), f"full clone skipped: {replayed.out}")
 }
 
+proc deletion_review_is_opt_in() -> Result[Unit, Error] {
+  let dir = fs.tempdir()?
+  defer { dir.close()? }
+  let scratch = dir.host_path()?
+  let repo = fp"{scratch}/repo"
+  let rules = fp"{scratch}/rules"
+  repo.mkdir()?
+  rules.mkdir()?
+  fp"{rules}/executable-contracts.md".write(fp"{standards}/executable-contracts.md".read_text()?)?
+  fp"{rules}/legacy.md".write(synthetic_standard("legacy", ["*.md"], [])?)?
+  let conditional = synthetic_standard("conditional", ["*.md"], ["^$"])?
+  fp"{rules}/conditional.md".write(conditional.replace("[[trigger]]", with: "review_deletions = true\n[[trigger]]"))?
+  let made = xsh_test.exec(["sh", "-c", "set -e; git init -q; git config user.name Fixture; git config user.email fixture@example.invalid; mkdir -p docs tests vendor src; printf contract > docs/a.md; echo check > tests/test_demo.rs; echo vendor > vendor/ignored.md; echo ordinary > src/math.rs; git add .; git commit -qm base"], repo)?
+  xsh_test.expect(made.code == 0, f"fixture setup: {made.err}")?
+  let command = [wrapper.display(), "--dir", rules.display(), "select", "--json"]
+  let existing = xsh_test.exec(command + ["docs/a.md"], repo)?
+  xsh_test.same_int("existing path exit", existing.code, 0)?
+  let selected = json.decode(existing.out)?.require(List[Selected])?
+  xsh_test.same("existing path standards", [s.name for s in selected].join(separator: ","), "executable-contracts,legacy")?
+  fp"{repo}/docs/a.md".unlink()?
+  for phase in ["unstaged", "staged", "committed"] {
+    if phase == "staged" {
+      let staged = xsh_test.exec(["git", "add", "-u"], repo)?
+      xsh_test.same_int("stage deletion", staged.code, 0)?
+    } else if phase == "committed" {
+      let committed = xsh_test.exec(["git", "commit", "-qm", "remove contract"], repo)?
+      xsh_test.same_int("commit deletion", committed.code, 0)?
+    }
+    let args = if phase == "committed" { ["--base", "HEAD^"] } else { [] }
+    let ran = xsh_test.exec(command + args, repo)?
+    xsh_test.expect(ran.code == 0, f"{phase}: {ran.err}")?
+    let hits = json.decode(ran.out)?.require(List[Selected])?
+    xsh_test.same(f"{phase} standards", [s.name for s in hits].join(separator: ","), "executable-contracts")?
+    xsh_test.same(f"{phase} reason", hits[0].reasons[0].file, "docs/a.md")?
+  }
+  fp"{repo}/tests/test_demo.rs".unlink()?
+  let gate = xsh_test.exec([wrapper.display(), "--dir", rules.display(), "gate", "--base", "HEAD^", "--json"], repo)?
+  xsh_test.expect(gate.code == 0, f"deletion gate: {gate.err}")?
+  let result = json.decode(gate.out)?.require(Map[Any])?
+  xsh_test.same("gate standards", result["standards"].require(List[Str])?.join(separator: ","), "executable-contracts")?
+  xsh_test.same("dirty deletion", result["unreviewed"].require(List[Str])?.join(separator: ","), "tests/test_demo.rs")?
+  let brief = Path(result["brief"].require(Str)?).read_text()?
+  xsh_test.has("review includes standard", brief, "## Standard: executable-contracts")?
+  xsh_test.has("review includes deleted file", brief, "deleted file mode")?
+  xsh_test.has("review includes removed claim", brief, "-contract")?
+  let restored = xsh_test.exec(["git", "restore", "tests/test_demo.rs"], repo)?
+  xsh_test.same_int("restore dirty deletion", restored.code, 0)?
+  fp"{repo}/vendor/ignored.md".unlink()?
+  fp"{repo}/src/math.rs".unlink()?
+  let skipped = xsh_test.exec(command, repo)?
+  xsh_test.same_int("unrelated deletion exit", skipped.code, 0)?
+  xsh_test.same_int("unrelated deletion matches", json.decode(skipped.out)?.require(List[Selected])?.len(), 0)?
+  let move = xsh_test.exec(["git", "mv", "tests/test_demo.rs", "src/moved.rs"], repo)?
+  xsh_test.same_int("rename", move.code, 0)?
+  fp"{repo}/docs/new.md".write("new contract")?
+  let mixed = xsh_test.exec(command, repo)?
+  xsh_test.expect(mixed.code == 0, f"mixed add and delete: {mixed.err}")?
+  let mixed_hits = json.decode(mixed.out)?.require(List[Selected])?
+  xsh_test.same("mixed standards", [s.name for s in mixed_hits].join(separator: ","), "executable-contracts,legacy")?
+  xsh_test.same("rename old side and added doc", ([reason.file for reason in mixed_hits[0].reasons] |> sort()).join(separator: ","), "docs/new.md,tests/test_demo.rs")?
+  Ok()
+}
+
 proc run_case(name: Str, binary: Path, scratch: Path, probe: Probe, repo: Path) -> Result[Unit, Error] {
   match name {
+    "deletion-review-is-opt-in" => deletion_review_is_opt_in()
     "shallow-clone-skips-the-reference-corpus" => shallow_clone_skips_the_reference_corpus()
     "unusable-toolchain-skips-binary-cases" => unusable_toolchain_skips_binary_cases()
     "failing-build-still-fails" => failing_build_still_fails()
@@ -929,7 +993,7 @@ let cases = if args.len() > 0 { args } else { [
   "globs-select-what-xsh-selects", "contents-select-what-xsh-selects", "unproven-rules-run-the-reference",
   "unsupported-patterns-fail-before-writing-state-or-manifest", "unavailable-standards-remain-silent-for-hook",
   "manifest-matches-the-standards-directory", "unusable-toolchain-skips-binary-cases", "failing-build-still-fails",
-  "shallow-clone-skips-the-reference-corpus",
+  "shallow-clone-skips-the-reference-corpus", "deletion-review-is-opt-in",
 ] }
 const NEEDS_BINARY = [
   "every-tracked-file-selects-what-xsh-selects", "every-standards-example-selects-what-xsh-selects",

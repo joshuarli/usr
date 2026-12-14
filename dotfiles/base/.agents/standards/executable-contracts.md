@@ -2,25 +2,27 @@
 name = "executable-contracts"
 summary = "Put behavioral guarantees in executable contracts and verification, not prose alone; prove replacements reject violations before deleting written rules."
 
+review_deletions = true
+
 [[trigger]]
-paths = ["*.md","*.rst","AGENTS","*.lean","*.proto","*.schema.json","*.schema.yaml","*.schema.yml","schema/","schemas/","spec/","specs/","contracts/","*contract*","*conformance*",".github/workflows/","!.git/","!vendor/","!node_modules/"]
+paths = ["*.md","*.rst","*.mdc","*.adoc","AGENTS","*.lean","*.proto","*.wit","*.tla","*.graphql","*.schema.json","*.schema.yaml","*.schema.yml","schema/","schemas/","spec/","specs/","contracts/","*contract*","*conformance*","test/","tests/","checks/","test_*","test-*","*_test.*","*-test.*","*.test.*","*.spec.*","*.bats",".github/workflows/","!.git/","!vendor/","!node_modules/"]
 
 [examples]
-match = ["AGENTS.md", "docs/api.md", "docs/spec.rst", "formal/Semantics.lean", "api/v1.proto", "api/request.schema.json", "schemas/config.json", "src/contracts/parser.rs", "tests/test_conformance.xsh", ".github/workflows/ci.yml"]
-skip = ["src/math.rs", "assets/photo.png", "fixtures/output.json", "vendor/specs/grammar.md", "node_modules/package/README.md"]
+match = ["AGENTS.md", "docs/api.md", "docs/spec.rst", ".cursor/rules/core.mdc", "formal/Semantics.lean", "api/v1.proto", "api/request.schema.json", "schemas/config.json", "src/contracts/parser.rs", "tests/test_conformance.xsh", "src/math_test.rs", "src/parser.test.ts", "tools/checks/verify.xsh", "dotfiles/standards-native-test.xsh", ".github/workflows/ci.yml"]
+skip = ["src/math.rs", "assets/photo.png", "fixtures/output.json", "vendor/specs/grammar.md", "vendor/tests/test_foo.rs", "node_modules/package/README.md", "web/.github/workflows/nested.yml"]
 +++
 
 # Executable Contracts
 
-Deleting a prose-only Markdown file must not change what software accepts, rejects, or guarantees. The objective is reliable behavior without relying on an agent reading or remembering prose, not a ban on documentation.
+A prose-only file must not be the sole source of an enforceable behavioral guarantee. Deleting it must not change what software accepts, rejects, or guarantees. The goal is reliable behavior without relying on an agent remembering prose, not a ban on documentation.
 
 ## Code
 
-- **One authoritative contract.** Put new or changed mechanically enforceable behavior in types, schemas with actual boundary validation, executable specifications, assertions, tests, or deterministic checks. Use the smallest mechanism that expresses the invariant soundly. A schema or proof that no production path or verification step consumes is not enforcement.
-- **Separate specification from conformance.** Where a formal model exists (for example XSH's Lean language rules), it owns the specified semantics; implementation conformance needs its own evidence, such as independently derived cases or differential tests. A proof about the model is not a proof about an unconnected implementation. A test suite is not automatically a complete specification.
+- **One authoritative contract.** Put new or changed mechanically enforceable behavior in types, schemas with actual boundary validation, executable specifications, assertions, tests, or deterministic checks. Use the smallest mechanism that expresses the invariant soundly. A schema or proof that no production path or required verification step consumes is not enforcement. Use an existing compiler, test runner or validator before adding machinery.
+- **Separate specification from conformance.** Where a formal model exists (for example XSH's Lean language rules), it owns the specified semantics; implementation conformance needs its own evidence, such as independently derived cases or differential tests. A proof about the model is not a proof about an unconnected implementation. A test suite is not automatically a complete specification. Keep independent oracles independent: do not generate expected outcomes from the implementation under test.
 - **Prove the replacement before pruning.** When moving a written rule into machinery, demonstrate a real violation: a deliberately invalid input, broken implementation, or negative fixture must fail the relevant check for the intended reason; the corrected case must pass. Restore any deliberate mutation and run the final check. Preserve the old rule until its replacement works and is exercised by the ordinary verification path (CI where available). Do not delete a safety, security, operational, or runtime guardrail on the strength of a design sketch.
-- **Keep prose for what it does well.** Retain rationale, examples, user-facing explanations, design trade-offs, judgment calls, and operational or safety instructions not yet enforced. Generate reference material from the authority when practical; otherwise point to it rather than maintain a second normative specification. Do not introduce formalism, a new toolchain, or a duplicate validation layer merely to satisfy this rule.
-- **Scope to the touched contract.** Inspect changed requirements and the relevant enforcement and callers, not every document in the repository. Plain explanation, editorial changes, and unrelated code require no migration or ablation. A deletion or weakening of a contract or its check requires the same scrutiny as an addition. Report a specific enforcement gap if verification cannot run; do not claim the migration is complete.
+- **Keep prose for what it does well.** Retain rationale, examples, user-facing explanations, design trade-offs, judgment calls, and operational or safety instructions not yet enforced. Keep public API documentation and independently useful examples even when they describe enforced behavior; generate reference material or check it against the authority when practical. Remove redundant agent instructions, not the documentation users need. Do not introduce formalism, a new toolchain, or a duplicate validation layer merely to satisfy this rule.
+- **Scope to the touched contract.** Inspect changed requirements and the relevant enforcement and callers, not every document in the repository. Selection is a review lead, not a finding. Plain explanation, editorial changes, ordinary tests and unrelated code require no migration or ablation. A deletion or weakening of a contract or its check requires the same scrutiny as an addition. Report a specific enforcement gap if verification cannot run; do not claim the migration is complete.
 
 **The test:** would a deliberately wrong implementation or invalid input still pass if the explanatory text disappeared?
 
@@ -36,7 +38,7 @@ Inventory first-party agent instructions, specifications, architecture and opera
 
 Consolidate duplicates into the actual authority. Convert enforceable claims in coherent batches, preserving public behavior. Verify each replacement before removing the obsolete normative prose; retain useful explanation and guardrails with no working replacement. Connect checks to existing verification; if CI changes need authorization, report the gap instead of calling the migration complete.
 
-For a substantial always-on instruction set whose residual value is genuinely uncertain, optionally run a blinded ablation: predeclare the tasks, objective probes and retention threshold, compare isolated runs differing only in the text, audit leaks and grade artifacts without condition labels. Use the result to prune or encode recurring failures. Do not require ablation for ordinary changes or short, necessary instructions.
+For a substantial always-on instruction set whose residual value is genuinely uncertain, optionally run a blinded ablation: predeclare representative tasks, objective probes, replicates and retention threshold; compare isolated runs differing only in the text; audit leaks and grade artifacts without condition labels. Use the result to prune or encode recurring failures. Do not require ablation for ordinary changes or short, necessary instructions.
 
 ### Verify
 

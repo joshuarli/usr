@@ -21,6 +21,10 @@ are skipped, with the reason printed, when `USR_HOOK_BIN` is unset and
 `cargo --version` fails because the host has no usable toolchain; a usable
 cargo whose build fails still fails the suite.
 
+## Deletion review
+
+Standards may opt in with `review_deletions = true` in their frontmatter. `select` and `gate` match deleted paths against their path-only triggers, without reading removed blobs or treating deleted lines as added content. The edit hook and native manifest retain their existing-file semantics. The gate includes the committed deletion in its normal diff evidence. Other standards retain their historical selection behavior.
+
 ## Reference corpus
 
 The CLI at usr revision `a12914ec9a47b04aa0236191ebf562b29b19b017`, run with Python 3.15.1, produced

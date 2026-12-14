@@ -16,6 +16,8 @@ Write `dotfiles/base/.agents/standards/<name>.md`. The file opens with TOML fron
 name = "<name>"                 # the file name
 summary = "One line."
 
+review_deletions = true         # optional; removed paths can select path-only triggers
+
 [[trigger]]                     # a standard fires when any trigger fires
 paths = ["*.py", "!*_pb2.py"]   # gitignore rules: last match wins, "/" anchors, "**" spans directories, a trailing "/" means a directory
 content = ['\bargparse\b']    # conditions in one trigger must all hold: paths, shebang (first line), content (added lines)
@@ -26,6 +28,8 @@ skip = ["gen/a_pb2.py", "README.md"]
 ```
 
 Use [trigger syntax shared by XSH and Rust](../tools/standards/README.md) for `content` and `shebang`. Look-around and backreferences fail validation. Regenerate `tools/standards/hook-manifest.json` with `standards manifest` after any standard edit and verify it with `standards manifest --check`.
+
+`review_deletions` defaults to false. When true, `select` and `gate` include deleted paths (including the old side of a rename) for path-only triggers; removed content is not treated as added lines, and edit hooks still inspect existing files. Other standards keep their existing behavior.
 
 `content` regexes run in multiline mode over a file's added lines (its whole text for untracked files and `--tree`), so `^` and `$` anchor at line boundaries; prefer `[ \t]` over `\s` where a match must not cross a line break. `paths` are matched against the repository-relative path. A broad code trigger should exclude data files (`!*.json`, `!*.jsonl`, `!*.log`, and similar) so fixtures and logs do not select it.
 

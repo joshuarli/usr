@@ -3,11 +3,11 @@ use manifest
 use sync_json_text
 
 error StandardError = Invalid | Usage | InvalidPattern
-type Change = {file: Str, first: Str, text: Str}
+type Change = {file: Str, first: Str, text: Str, deleted: Bool}
 type Pattern = {source: Str, compiled: Regex}
 type Trigger = {rule: manifest.Rule, paths: List[Pattern], shebang: List[Pattern], content: List[Pattern]}
 type Example = {change: Change, positive: Bool}
-type Standard = {name: Str, location: Path, summary: Str, triggers: List[Trigger], examples: List[Example], digest: Str}
+type Standard = {name: Str, location: Path, summary: Str, triggers: List[Trigger], examples: List[Example], digest: Str, review_deletions: Bool}
 type Condition = {kind: Str, pattern: Str?}
 type Reason = {file: Str, trigger: Int, conditions: List[Condition]}
 type Selected = {standard: Standard, reasons: List[Reason]}
@@ -22,7 +22,7 @@ proc string_field(table: Map[Any], key: Str) -> Str {
 }
 
 proc whole(file: Str, text: Str) -> Change {
-  Change(file: file, first: text.split("\n")[0], text: text)
+  Change(file: file, first: text.split("\n")[0], text: text, deleted: false)
 }
 
 proc literal(char: Str) -> Str {
@@ -146,11 +146,14 @@ proc load_one(location: Path) -> Result[Standard, Error] {
   let header = lines[1..end].join(separator: "\n")
   let decoded = toml.decode(header) ?? { return Err(invalid(f"{location}: invalid TOML frontmatter: {.message}")) }
   let data = decoded.require(Map[Any])?
-  let keys = [k for k in data.keys() if !(k in ["name", "summary", "trigger", "examples"])]
+  let keys = [k for k in data.keys() if !(k in ["name", "summary", "trigger", "examples", "review_deletions"])]
   if keys.len() > 0 {
     let names = keys.join(separator: "', '")
-    return Err(invalid(f"{location}: unknown frontmatter keys ['{names}']; allowed: examples, name, summary, trigger"))
+    return Err(invalid(f"{location}: unknown frontmatter keys ['{names}']; allowed: examples, name, review_deletions, summary, trigger"))
   }
+  let review_deletions = if "review_deletions" in data {
+    data["review_deletions"].require(Bool) ?? { |_| return Err(invalid(f"{location}: review_deletions must be a boolean")) }
+  } else { false }
   let name = string_field(data, "name")
   let stem = location.name()[0..location.name().count_chars() - 3]
   if name != stem or !regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$")?.matches(name) {
@@ -165,7 +168,7 @@ proc load_one(location: Path) -> Result[Standard, Error] {
   if !("## Code" in [line.trim() for line in lines[end + 1..]]) {
     return Err(invalid(f"{location}: body needs a '## Code' section"))
   }
-  Ok(Standard(name: name, location: location, summary: summary, triggers: triggers, examples: tests, digest: raw.sha256().hex()))
+  Ok(Standard(name: name, location: location, summary: summary, triggers: triggers, examples: tests, digest: raw.sha256().hex(), review_deletions: review_deletions))
 }
 
 proc load(directory: Path) -> Result[List[Standard], Error] {
@@ -211,8 +214,11 @@ proc select(standards: List[Standard], changes: List[Change], first: Bool) -> Li
   for standard in standards {
     var reasons: List[Reason] = []
     for change in changes {
+      if change.deleted and !standard.review_deletions { continue }
       for i in range(standard.triggers.len()) {
-        let conditions = evaluate(standard.triggers[i], change, false)
+        let trigger = standard.triggers[i]
+        if change.deleted and (trigger.paths.len() == 0 or trigger.content.len() > 0 or trigger.shebang.len() > 0) { continue }
+        let conditions = evaluate(trigger, change, false)
         if conditions.len() > 0 {
           reasons = reasons.push(Reason(file: change.file, trigger: i + 1, conditions: conditions))
           if first { break }
@@ -365,10 +371,10 @@ proc listed(root: Path, tree: Bool) -> Result[List[Change], Error] {
 
 proc from_diff(root: Path, base: Str, head: Str?) -> Result[List[Change], Error] {
   let revisions = if let rev = head { [base, rev] } else { [base] }
-  let options = ["--no-renames", "--diff-filter=d", "--no-ext-diff", "--no-textconv"] + revisions + ["--"]
+  let options = ["--no-renames", "--no-ext-diff", "--no-textconv"] + revisions + ["--"]
   let status = git_text(root, ["diff", "--name-status", "-z"] + options)?
   let fields = [field for field in status.split("\u{0}") if field != ""]
-  let patch_text = git_text(root, ["diff", "-U0", "--no-color"] + options)?
+  let patch_text = git_text(root, ["diff", "-U0", "--no-color", "--diff-filter=d"] + options)?
   var sections: List[Str] = []
   var lines: List[Str] = []
   var hunk = false
@@ -390,6 +396,7 @@ proc from_diff(root: Path, base: Str, head: Str?) -> Result[List[Change], Error]
   var expected = count
   for i in range(count) {
     if fields[i * 2] == "T" { expected += 1 }
+    if fields[i * 2] == "D" { expected -= 1 }
   }
   if expected != sections.len() {
     return Err(invalid(f"git diff listed {count} files ({expected} patches) but printed {sections.len()} patches"))
@@ -398,9 +405,13 @@ proc from_diff(root: Path, base: Str, head: Str?) -> Result[List[Change], Error]
   var at = 0
   for i in range(count) {
     let name = fields[i * 2 + 1]
+    if fields[i * 2] == "D" {
+      changes = changes.push(Change(file: name, first: "", text: "", deleted: true))
+      continue
+    }
     let text = if let rev = head { decode(git(root, ["cat-file", "blob", f"{rev}:{name}"])?) } else { read(fp"{root}/{name}")? }
     if fields[i * 2] == "T" { at += 1 }
-    changes = changes.push(Change(file: name, first: text.split("\n")[0], text: sections[at]))
+    changes = changes.push(Change(file: name, first: text.split("\n")[0], text: sections[at], deleted: false))
     at += 1
   }
   if head == null { changes = changes + listed(root, false)? }
