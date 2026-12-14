@@ -324,7 +324,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("claude-gateways", [CLAUDE_GATEWAYS], ["sh", "dotfiles/claude-gateways-test.sh"], ["dotfiles/base/.local/bin/claude-or",
       "dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh"]),
     chk("codex-api", [CODEX_API], xt("codex-api", []), ["dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.xsh", @XSH_TEST,
-      "tools/policy/policy.generated.json"], tmpdir: true),
+      "tools/api-launchers/", "tools/policy/policy.generated.json", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("pi-codex-api", [PI_CODEX_API], xt("pi-codex-api", []), ["dotfiles/base/.local/bin/pi-codex-api", "dotfiles/pi-codex-api-test.xsh",
       "dotfiles/pi_launcher.xsh", @XSH_TEST, "tools/pi/runtime.pin.json", "tools/pi/codex-api*.mjs", "tools/sync/pi_offline.py",
       "tools/sync/pi_release.py", "harnesses.json"], tmpdir: true),
