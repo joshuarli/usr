@@ -261,7 +261,7 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-integration", "test_integration.xsh", run=xs, replayed=True),
     xsh_check("xsh-bridges", "test_xsh_bridges.xsh", run=xs, slow=True, replayed=True),
     xsh_check("xsh-doctor", "test_xsh_doctor.xsh", run=xs, slow=True, replayed=True),
-    xsh_check("xsh-tools-archive", "test_xsh_tools_archive.py", fixture=ARCHIVE_FIXTURE, slow=True, replayed=True),
+    xsh_check("xsh-tools-archive", "test_xsh_tools_archive.xsh", run=xs, fixture=("tools/sync/build.pin.json",), slow=True, replayed=True),
     Check("fx-node-mirror", (Area("FX Alpine Node mirror pins"),),
           ("sh", "tools/pi-subagent-bridge/experiment/fx/run-xsh.sh", "node-mirror-test.xsh"),
           ("tools/pi-subagent-bridge/experiment/fx/", "tools/sync/sync_node.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"),

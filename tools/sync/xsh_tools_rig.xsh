@@ -331,7 +331,25 @@ proc overrides(c: xp.Case) -> Result[Map[Str], Error] {
 ## Sets (or with an empty value, blanks) a variable in every later sync run of this case.
 export proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
   let found = overrides(c)?
-  fp"{c.root}/env-overrides.json".write(json.encode(found.set(name, value))?)
+  fp"{c.root}/env-overrides.json".write(json.encode(found.set(name, value))?)?
+  let gone = dropped(c)?
+  if name in gone { fp"{c.root}/env-drops.json".write(json.encode([each for each in gone if each != name])?)? }
+  Ok()
+}
+
+proc dropped(c: xp.Case) -> Result[List[Str], Error] {
+  let location = fp"{c.root}/env-drops.json"
+  if !xp.has_file(location) { return Ok([]) }
+  Ok(json.read(location)?.require(List[Str])?)
+}
+
+## Removes a variable from every later sync run of this case, as if the host never set it.
+export proc unsetenv(c: xp.Case, name: Str) -> Result[Unit, Error] {
+  let found = overrides(c)?
+  fp"{c.root}/env-overrides.json".write(json.encode(found.remove(name))?)?
+  let gone = dropped(c)?
+  if name not in gone { fp"{c.root}/env-drops.json".write(json.encode(gone.push(name))?)? }
+  Ok()
 }
 
 ## The child environment: hermetic, with the fixture's lock and profile and the pinned runtime, and the case's overrides last.
@@ -340,7 +358,7 @@ export proc environment(c: xp.Case) -> Result[Map[Str], Error] {
   var variables: Map[Str] = {DL_PROFILE: "server", TARGET: f"{c.root}/home", USR_BUILDLIB_LOCK: f"{c.root}/tools.lock.json", SYNC_JOBS: "4",
                              SYNC_FD_XSH: known.exe, SYNC_FD_XSH_ENTRY: f"{known.library}/install.xsh"}
   for pair in overrides(c)? { variables = variables.set(pair.key, pair.value) }
-  let found = xp.environment(c.root, variables, search: [fp"{c.root}/bin"])?
+  let found = xp.environment(c.root, variables, drop: dropped(c)?, search: [fp"{c.root}/bin"])?
   let cache = Path(found.get("XSH_PREPARED_CACHE")?)
   if fs.stat(cache)?.mode.bit_and(4095) != 0o700 { change_mode(c, "700", cache, found)? }
   Ok(found)
