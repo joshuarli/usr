@@ -68,7 +68,7 @@ Test tiers are local unit and CLI fixture tests, subprocess integration tests, a
 
 Run with `TMPDIR="$PWD/.work/tmp"`; interpreter and Node requirements are in [development checks](docs/development.md).
 
-Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools/sync/checks.py`), which CI runs on every pull request. *Changed-only* checks run only through `sh sync check --changed`: CI runs it on pull requests against the merge base, and `.githooks/pre-push` runs it before a push. *Direct* checks run in neither; run them yourself.
+Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools/checks/check_registry.xsh`), which CI runs on every pull request. *Changed-only* checks run only through `sh sync check --changed`: CI runs it on pull requests against the merge base, and `.githooks/pre-push` runs it before a push. *Direct* checks run in neither; run them yourself.
 - `make test` and `make lint`: the Pi offline SDK check isolates coordinator role markers from the invoking worker.
 - `sync` CLI, links and ownership formats (suite): `tools/sync/test_links.xsh`, `test_integration.xsh`, `test_xsh_ownership.xsh`, `test_xsh_uninstall.xsh`.
 - Tool-call hook conformance and baseline: `tools/hook-fastpath/test_replay.py` (changed-only); `python3 -I tools/hook-fastpath/replay.py check --reference` (offline) and `bench --reference` (timed, separate from tests).

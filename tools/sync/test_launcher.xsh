@@ -7,7 +7,8 @@ const HELP = "LauncherTests.test_help_reference_and_command_pages_are_side_effec
 const DEFAULT = "LauncherTests.test_default_runs_xsh_and_spawns_no_python"
 const SELECTOR = "LauncherTests.test_a_nonempty_executor_selector_exits_2"
 const HOST_ROOT = "LauncherTests.test_a_relative_host_root_exits_2_before_any_executor_starts"
-const RUNNERS = "LauncherTests.test_developer_runners_stay_on_the_buildlib_python"
+const RUNNERS = "LauncherTests.test_check_runs_the_xsh_driver_and_check_parallel_stays_on_uvx"
+const TRIPLES = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
 const COMMANDS = ["apply", "plan", "doctor", "links", "tools", "bridge", "list", "launchers", "uninstall", "check", "check docs",
                   "check-parallel", "layers", "hosts", "hosts pull", "hosts plan", "hosts doctor", "hosts apply"]
 const FULL_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
@@ -119,14 +120,14 @@ proc a_relative_host_root_exits_2(c: xp.Case) -> Result[Unit, Error] {
   no_entries("home", home)
 }
 
-proc developer_runners_stay_on_the_buildlib_python(c: xp.Case) -> Result[Unit, Error] {
+proc check_runs_the_xsh_driver_and_check_parallel_stays_on_uvx(c: xp.Case) -> Result[Unit, Error] {
   let checkout = fp"{c.root}/checkout"
   fp"{checkout}/bootstrap".mkdir(parents: true)?
   fp"{c.root}/bin".mkdir(parents: true)?
   let copy = fp"{checkout}/sync"
   copy.write(launcher()?.read_text()?, mode: 0o755)?
   let log = fp"{c.root}/calls.log"
-  for target in [fp"{checkout}/bootstrap/buildlib-run", fp"{c.root}/bin/uvx"] {
+  for target in [fp"{checkout}/bootstrap/xsh-run", fp"{c.root}/bin/uvx"] {
     target.write("#!/bin/sh\nprintf \"%s\\n\" \"" + target.name() + " $*\" >> " + log.display() + "\nexit 0\n", mode: 0o755)?
   }
   let found: Map[Str] = {HOME: c.root.display(), PATH: f"{c.root}/bin:{FULL_PATH}"}
@@ -136,12 +137,17 @@ proc developer_runners_stay_on_the_buildlib_python(c: xp.Case) -> Result[Unit, E
     xp.same_int(arguments.join(separator: " ") + " exit", ran.code, 0)?
     xp.same(arguments.join(separator: " ") + " stderr", ran.err, "")?
   }
-  xp.same_json("calls", log.read_text()?.split("\n") |> where { |line| line != "" } |> collect(), [
-    f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py",
-    f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py docs --check",
-    f"buildlib-run -- -P -s {checkout}/tools/sync/checks.py --plan --base HEAD",
-    "uvx --python 3.15 --with joshuarli-pytest-parallel==0.4.0 pytest tools dotfiles host/macos",
-  ])
+  let calls = log.read_text()?.split("\n") |> where { |line| line != "" } |> collect()
+  xp.same_int("call count", calls.len(), 4)?
+  let driver = f"{checkout}/bootstrap/xsh-runtime.lock {checkout}/tools/checks/checks.xsh --"
+  let rest: List[Str] = ["", " docs --check", " --plan --base HEAD"]
+  for index in range(3) {
+    let words = calls[index].split(" ", maxsplit: 2)
+    xp.same(f"call {index} program", words[0], "xsh-run")?
+    xp.expect(words[1] in TRIPLES, f"call {index} named the runtime target {words[1]}")?
+    xp.same(f"call {index} arguments", words[2], driver + rest[index])?
+  }
+  xp.same("check-parallel", calls[3], "uvx --python 3.15 --with joshuarli-pytest-parallel==0.4.0 pytest tools dotfiles host/macos")
 }
 
 const CASES = [HELP, DEFAULT, SELECTOR, HOST_ROOT, RUNNERS]
@@ -152,7 +158,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "LauncherTests.test_default_runs_xsh_and_spawns_no_python" => default_runs_xsh_and_spawns_no_python(c)
     "LauncherTests.test_a_nonempty_executor_selector_exits_2" => a_nonempty_executor_selector_exits_2(c)
     "LauncherTests.test_a_relative_host_root_exits_2_before_any_executor_starts" => a_relative_host_root_exits_2(c)
-    "LauncherTests.test_developer_runners_stay_on_the_buildlib_python" => developer_runners_stay_on_the_buildlib_python(c)
+    "LauncherTests.test_check_runs_the_xsh_driver_and_check_parallel_stays_on_uvx" => check_runs_the_xsh_driver_and_check_parallel_stays_on_uvx(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
