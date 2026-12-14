@@ -2,7 +2,7 @@
 name: instabox-snapshots
 description: Use when the user wants to save an instabox box's state and load it later — "save a snapshot", "checkpoint this box", "restore/load from a snapshot", "start a new box from my setup", "clone this box", "a box from my Docker image". Covers instabox snapshot save/import/ls/files/rm, create --snapshot and fork.
 metadata:
-  installed-by: instabox
+  installed-by: "instabox"
 ---
 
 # instabox snapshots: save and load

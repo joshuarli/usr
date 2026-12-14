@@ -2,7 +2,7 @@
 name: instabox-move-repo
 description: Use when the user wants to move the repo they are working in onto instabox — "move this repo to instabox", "migrate this repo to a box", "continue this work in the cloud", "move my project to a box". Copies the current git repo and all its worktrees exactly (uncommitted, untracked, stashed and unpushed work; no build output or dependencies), moves its Claude Code / Codex conversations so they resume on the box, then installs the project's dependencies there.
 metadata:
-  installed-by: instabox
+  installed-by: "instabox"
 ---
 
 # Move a local repo to instabox

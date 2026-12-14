@@ -27,7 +27,7 @@ export error CliError = Usage(message: Str)
 export type Grant = {path: Str, writable: Bool}
 
 ## The tracked usr skill and instruction sources, all canonical host paths.
-export type Sources = {skills: Str, agent_instructions: Str, instructions: Str, claude_agents: Str?}
+export type Sources = {skills: Str, agent_instructions: Str, instructions: Str, pr_template: Str, claude_agents: Str?}
 
 ## The validated sandbox plan: backend, canonical cwd and home, grants, optional sources, network mode and the command.
 export type Plan = {backend: Str, cwd: Str, home: Str, grants: List[Grant], sources: Sources?, offline: Bool, command: List[Str], explain: Bool}
@@ -146,23 +146,29 @@ proc agent_definitions(base: Str, real_base: Str) -> Result[Str?, Error] {
   Ok(found)
 }
 
+proc tracked_file(location: Str) -> Result[Str, Error] {
+  let resolved = match Path(location).resolve() {
+    Ok(found) => found.display()
+    Err(failure) => { return Err(failed(os_error(location, failure))) }
+  }
+  if !is_file(resolved) { return Err(failed(f"not a file: {resolved}")) }
+  Ok(resolved)
+}
+
 proc get_sources(home: Str, enabled: Bool) -> Result[Sources?, Error] {
   if !enabled { return Ok(null) }
   let base = f"{home}/usr/dotfiles/base"
   if !is_dir(base) { return Ok(null) }
   let skills = canonical_dir(f"{base}/.agents/skills")?
   let agent_instructions = canonical_dir(f"{base}/.agents/instructions")?
-  let target = f"{base}/.agents/instructions/AGENTS.md"
-  let resolved = match Path(target).resolve() {
-    Ok(location) => location.display()
-    Err(failure) => { return Err(failed(os_error(target, failure))) }
-  }
-  if !is_file(resolved) { return Err(failed(f"not a file: {resolved}")) }
+  let resolved = tracked_file(f"{base}/.agents/instructions/AGENTS.md")?
+  let pr_template = tracked_file(f"{base}/.agents/pr.md")?
   let real_base = Path(base).resolve()?.display()
-  for source in [skills, agent_instructions, resolved] {
+  for source in [skills, agent_instructions, resolved, pr_template] {
     if !contained(source, real_base) { return Err(failed("tracked skill or instruction source resolves outside usr")) }
   }
-  Ok(Sources(skills: skills, agent_instructions: agent_instructions, instructions: resolved, claude_agents: agent_definitions(base, real_base)?))
+  Ok(Sources(skills: skills, agent_instructions: agent_instructions, instructions: resolved, pr_template: pr_template,
+             claude_agents: agent_definitions(base, real_base)?))
 }
 
 pure is_flag(word: Str) -> Bool {
@@ -287,7 +293,8 @@ export pure alias_map() -> List[Pair] {
 export pure skill_bindings(sources: Sources, home: Str) -> List[Binding] {
   var bindings = [
     Binding(source: sources.skills, destination: f"{home}/.agents/skills"),
-    Binding(source: sources.agent_instructions, destination: f"{home}/.agents/instructions")
+    Binding(source: sources.agent_instructions, destination: f"{home}/.agents/instructions"),
+    Binding(source: sources.pr_template, destination: f"{home}/.agents/pr.md")
   ]
   let agents = sources.claude_agents
   if agents != null { bindings += [Binding(source: agents ?? "", destination: f"{home}/.claude/agents")] }
@@ -309,7 +316,7 @@ export proc linux_command(plan: Plan, bwrap: Str?) -> Result[List[Str], Error] {
   args += ["--dir", plan.home]
   let sources = plan.sources
   if sources != null {
-    let present = sources ?? Sources(skills: "", agent_instructions: "", instructions: "", claude_agents: null)
+    let present = sources ?? Sources(skills: "", agent_instructions: "", instructions: "", pr_template: "", claude_agents: null)
     var reserved = [binding.destination for binding in skill_bindings(present, plan.home)]
     reserved += [f"{plan.home}/{alias.name}" for alias in alias_map()]
     for grant in plan.grants {
@@ -327,7 +334,7 @@ export proc linux_command(plan: Plan, bwrap: Str?) -> Result[List[Str], Error] {
   if kind_of(protected_git, false) == "symlink" { return Err(failed("refusing symlinked .git metadata")) }
   if kind_of(protected_git, true) != "" { args += ["--ro-bind", protected_git, protected_git] }
   if sources != null {
-    let present = sources ?? Sources(skills: "", agent_instructions: "", instructions: "", claude_agents: null)
+    let present = sources ?? Sources(skills: "", agent_instructions: "", instructions: "", pr_template: "", claude_agents: null)
     for binding in skill_bindings(present, plan.home) {
       args += ["--ro-bind", binding.source, binding.destination]
     }
@@ -358,7 +365,7 @@ export proc macos_profile(plan: Plan, scratch: Str) -> Result[Str, Error] {
   reads += [sbpl_path(scratch, "subpath")?]
   let sources = plan.sources
   if sources != null {
-    let present = sources ?? Sources(skills: "", agent_instructions: "", instructions: "", claude_agents: null)
+    let present = sources ?? Sources(skills: "", agent_instructions: "", instructions: "", pr_template: "", claude_agents: null)
     for binding in skill_bindings(present, f"{scratch}/home") {
       reads += [sbpl_path(binding.source, if is_dir(binding.source) { "subpath" } else { "literal" })?]
     }
@@ -411,7 +418,7 @@ export proc prepare_private_home(plan: Plan, scratch: Str) -> Result[Unit, Error
   Path(f"{scratch}/tmp").chmod(0o700)?
   let sources = plan.sources
   if sources != null {
-    let present = sources ?? Sources(skills: "", agent_instructions: "", instructions: "", claude_agents: null)
+    let present = sources ?? Sources(skills: "", agent_instructions: "", instructions: "", pr_template: "", claude_agents: null)
     for binding in skill_bindings(present, home) {
       let destination = Path(binding.destination)
       destination.parent().mkdir(true)?

@@ -27,7 +27,7 @@ let readme_path = "tools/pi-subagent-bridge/README.md"
 pure native_labels() -> List[Label] {
   [Label(harness: "opencode", label: "OpenCode"), Label(harness: "devin", label: "Devin"),
    Label(harness: "command-code", label: "Command Code"), Label(harness: "antigravity", label: "Antigravity"),
-   Label(harness: "copilot", label: "Copilot CLI")]
+   Label(harness: "copilot", label: "Copilot CLI"), Label(harness: "muse", label: "Muse")]
 }
 
 pure native_contract(name: Str) -> Str {
@@ -36,7 +36,8 @@ pure native_contract(name: Str) -> Str {
     "devin" => "dotfiles/base/.config/devin/AGENTS.md"
     "command-code" => "dotfiles/base/.commandcode/AGENTS.md"
     "antigravity" => "dotfiles/base/.gemini/config/AGENTS.md"
-    else => "dotfiles/base/.copilot/copilot-instructions.md"
+    "copilot" => "dotfiles/base/.copilot/copilot-instructions.md"
+    else => "dotfiles/base/.config/muse/AGENTS.md"
   }
 }
 
@@ -241,7 +242,7 @@ proc route_segments(text: Str) -> Result[List[Segment], Error] {
   var segments: List[Segment] = []
   for part in text.split(";") {
     let words = part.split("`")
-    let valid = words.len() == 5 and words[2] == "(" and words[4].trim() == ")" and words[4].starts_with(")") and !words[0].trim().is_empty()
+    let valid = words.len() == 5 and words[2].trim() == "(" and words[4].trim() == ")" and words[4].starts_with(")") and !words[0].trim().is_empty()
     return Err(xsh_test.TestError.Failed(f"malformed generated route: {part}")) when !valid
     segments = segments + [Segment(label: words[0].trim().lower().replace(" ", with: "-"), model: words[1], effort: words[3])]
   }

@@ -369,7 +369,8 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
   let claude_rule = if enabled { "Claude Code expert work" } else { "Use the Claude Code native tier mappings" }
   let rules = [Rule(owner: "opencode", text: "A top-level OpenCode session"), Rule(owner: "devin", text: "A top-level Devin session"),
                Rule(owner: "command-code", text: "A top-level Command Code session"), Rule(owner: "antigravity", text: "A top-level Antigravity CLI session"),
-               Rule(owner: "copilot", text: "A top-level Copilot CLI session"), Rule(owner: "claude", text: claude_rule)]
+               Rule(owner: "copilot", text: "A top-level Copilot CLI session"), Rule(owner: "muse", text: "A top-level Muse session"),
+               Rule(owner: "claude", text: claude_rule)]
   let reference = blocks_removed(normal.read_text()?)
   for adapter in adapters {
     let harness = adapter.harness
@@ -388,7 +389,7 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
       xsh_test.lacks(harness, text, "`pi-subagent-bridge` by default")?
       xsh_test.lacks(harness, text, "`USR_DELEGATION=native`")?
       xsh_test.expect(!rx"(?:^|\W)worker_(?:model_check|start|status|resume)(?:\W|$)".matches(text), f"{harness}: a bridge worker tool is named")?
-    } else if harness not in ["opencode", "devin", "command-code", "antigravity", "copilot"] {
+    } else if harness not in ["opencode", "devin", "command-code", "antigravity", "copilot", "muse"] {
       xsh_test.has(harness, text, "`pi-subagent-bridge` by default")?
     }
     for each in rules {

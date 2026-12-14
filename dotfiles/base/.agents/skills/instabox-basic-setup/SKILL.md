@@ -2,7 +2,7 @@
 name: instabox-basic-setup
 description: Use when the user wants their instabox setup to use local tokens, git config or editor config — "put my tokens / dotfiles / git config into instabox", "set up my box like my laptop", "move my setup to instabox". Produces a names-only scan and a reviewable plan, saves known API tokens as org Secrets for their service's HTTPS API hosts, selects them on named sandboxes, and copies approved ordinary config files directly to named running sandboxes. It does not put files in the Secret store. Moves no code; for a repo, use instabox-move-repo.
 metadata:
-  installed-by: instabox
+  installed-by: "instabox"
 ---
 
 # Basic setup with org Secrets and sandbox config copies

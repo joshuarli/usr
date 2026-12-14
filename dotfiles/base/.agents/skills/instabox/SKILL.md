@@ -2,7 +2,7 @@
 name: instabox
 description: "Use when the user wants a cloud Linux box (instabox sandbox) from the terminal with the `instabox` CLI — create one, SSH in, run a command in it, read its files, set its idle auto-pause, or delete it, to run a repo's tests in CI (GitHub Actions: a box per job, or a self-hosted runner), or to report a problem with instabox itself (`instabox feedback`). For saving or restoring a box's disks, see instabox-snapshots."
 metadata:
-  installed-by: instabox
+  installed-by: "instabox"
 ---
 
 # instabox CLI
