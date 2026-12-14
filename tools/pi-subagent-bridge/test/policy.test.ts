@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  ANTIGRAVITY_DIRECT, BANNED_MODELS, CODEX_NATIVE, CODEX_TIER_MODELS, COMMAND_TIER_MODELS,
+  ANTIGRAVITY_DIRECT, BANNED_MODELS, CLAUDE_NATIVE, CODEX_NATIVE, CODEX_TIER_MODELS, COMMAND_TIER_MODELS,
   NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, isBannedModel, routesOf, policyForHarnesses,
 } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
@@ -60,6 +60,10 @@ test("bridge fallback covers only the lower tiers and native expert lanes are se
   assert.deepEqual(NATIVE_FALLBACK.codexModels, { scout: "gpt-6-luna", mechanic: "gpt-6-luna", worker: "gpt-6.2-sol" })
   assert.deepEqual(NATIVE_FALLBACK.codexEfforts, { scout: "medium", mechanic: "high", worker: "medium" })
   assert.equal("claudeEffort" in NATIVE_FALLBACK, false)
+  assert.deepEqual(CLAUDE_NATIVE, {
+    scout: { model: "haiku" }, mechanic: { model: "sonnet" }, worker: { model: "sonnet" },
+    expert: { model: "opus", effort: "xhigh" },
+  })
   assert.deepEqual(OPENCODE_NATIVE.models, {
     scout: "opencode/hy4-flash-free", mechanic: "opencode/hy4-flash-free",
     worker: "opencode-go/deepseek-v4.1-flash", expert: "opencode-go/deepseek-v4.1-flash",

@@ -159,6 +159,13 @@ export const NATIVE_FALLBACK = {
     worker: CODEX_TIER_MODELS.worker.effort,
   },
 } as const
+/** Claude Code native pins: the fallback tiers' models, plus expert pinned to Opus at xhigh. Tiers without an effort use the harness default. */
+export const CLAUDE_NATIVE = {
+  scout: { model: NATIVE_FALLBACK.claudeModels.scout },
+  mechanic: { model: NATIVE_FALLBACK.claudeModels.mechanic },
+  worker: { model: NATIVE_FALLBACK.claudeModels.worker },
+  expert: { model: "opus", effort: "xhigh" },
+} as const
 /** Family prefixes are prohibited, including all effort-suffixed variants. */
 export const BANNED_MODELS = [
   "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "gpt-6.1-terra", "claude-fable", "fable",
@@ -199,6 +206,7 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
     copilotNative: COPILOT_NATIVE,
     codexNative: CODEX_NATIVE,
     nativeFallback: NATIVE_FALLBACK,
+    claudeNative: CLAUDE_NATIVE,
     antigravityDirect: ANTIGRAVITY_DIRECT,
     bannedModels: BANNED_MODELS,
     capabilities: CAPABILITIES,
