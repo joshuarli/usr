@@ -213,7 +213,7 @@ The configured harnesses allow unrestricted actions. Claude disables sandboxing 
 
 `codex-api` is the API-billed counterpart to `claude-api`: compose one job in
 `$EDITOR`, or supply a prompt, then stream progress and keep a private JSONL log.
-It requires Python 3.11+, Codex 0.173.0+, `git`, and `vault` on `PATH`. Store the key once:
+It runs on the pinned XSH runtime and requires Codex 0.173.0+, `git`, and `vault` on `PATH`. Store the key once:
 
 ```sh
 vault set CODEX_API_KEY
@@ -323,7 +323,8 @@ pi-codex-api
 ```
 
 The bare invocation opens `$EDITOR`; an argument supplies the prompt directly.
-The Git worktree must be clean. The launcher requires Python 3.11+, Node, Git,
+The Git worktree must be clean. The launcher runs on the pinned XSH runtime with the cached sync library, so `sha256sum`
+must be on `PATH` and the first run acquires the library. It requires Node, Git,
 vault, and the verified Pi 1.10.0 runtime installed by `sh sync tools pi`. It checks
 the installed generation's complete inventory against its release receipt and
 performs an offline SDK/policy preflight before unlocking vault. It never

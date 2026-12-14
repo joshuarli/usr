@@ -30,6 +30,14 @@ const pin_template = r"""{"schema": 1, "release_url": "https://example.invalid/r
 
 const receipt_template = r"""{"pin": PIN, "target": "TARGET", "files": {"fixture": {"sha256": "DIGEST", "mode": 420}}}"""
 
+proc cache_root() -> Str {
+  let given = env.get("SYNC_XSH_CACHE") ?? ""
+  if given != "" { return given }
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  if xdg != "" { return f"{xdg}/usr-xsh" }
+  f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
+}
+
 pure repeated(character: Str, count: Int) -> Str {
   [character for _ in range(count)].join("")
 }
@@ -74,7 +82,7 @@ export proc build(root: Path, node_source: Str) -> Result[Rig, Error] {
   git_in(root, ["-C", repo.display(), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "fixture"])?
   let python = process.which("python3")?.display()
   let base: Map[Str] = {
-    HOME: home.display(), PATH: f"{bin}:{env.get_or("PATH", "/usr/bin:/bin")?}", XDG_DATA_HOME: f"{home}/data", TMPDIR: root.display(),
+    HOME: home.display(), PATH: f"{bin}:{env.get_or("PATH", "/usr/bin:/bin")?}", XDG_DATA_HOME: f"{home}/data", TMPDIR: root.display(), SYNC_XSH_CACHE: cache_root(),
     OPENAI_API_KEY: "inherited-not-the-vault-key", CODEX_API_KEY: "inherited-code-key", OPENAI_BASE_URL: "https://wrong.invalid",
     OPENAI_PROJECT_ID: "wrong-project", OPENAI_ORG_ID: "wrong-organization", OPENAI_IDENTITY_TOKEN_FILE: "/bad-token",
     PI_CODING_AGENT_DIR: f"{home}/wrong-agent", PI_SUBAGENT_DEPTH: "9", PI_SUBAGENTS_EXTRA_AGENT_DIRS: "/wrong-agents",
@@ -110,9 +118,9 @@ export pure environment(rig: Rig, extra: Map[Str] = {}) -> Map[Str] {
   merged
 }
 
-## Runs the launcher with the python interpreter in isolated mode, from the scratch repository.
+## Runs the launcher with the POSIX shell, from the scratch repository.
 export proc invoke(rig: Rig, launcher: Path, argv: List[Str], extra: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec([rig.python, "-I", launcher.display()] + argv, rig.repo, overlay: environment(rig, extra), limit: 60s)
+  xsh_test.exec(["/bin/sh", launcher.display()] + argv, rig.repo, overlay: environment(rig, extra), limit: 60s)
 }
 
 ## Paths of the job logs under the scratch repository.

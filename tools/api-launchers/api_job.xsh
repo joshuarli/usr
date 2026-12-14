@@ -218,6 +218,22 @@ export proc say(text: Str) {
   }
 }
 
+## Write text to standard output exactly as given and flush it.
+export proc raw_say(text: Str) {
+  let _ = try {
+    io.write_stdout(text)?
+    io.flush_stdout()?
+  }
+}
+
+## Write text to standard error exactly as given and flush it.
+export proc raw_complain(text: Str) {
+  let _ = try {
+    io.write_stderr(text)?
+    io.flush_stderr()?
+  }
+}
+
 ## Write a line to standard error and flush it.
 export proc complain(text: Str) {
   let _ = try {
