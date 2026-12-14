@@ -310,7 +310,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("export-cookies", [EXPORT_COOKIES], xt("export-cookies", []), ["tools/export-cookies/", "dotfiles/darwin/.local/bin/export-cookies",
       "dotfiles/export-cookies-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
     chk("pk", [PK], xt("pk", []), ["dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", @XSH_TEST], tmpdir: true),
-    chk("spkill", [SPKILL], xt("spkill", []), ["dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", @XSH_TEST], xsh: true),
+    chk("spkill", [SPKILL], xt("spkill", []), ["tools/spkill/", "dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", @XSH_TEST], xsh: true),
     chk("pk-sh-syntax", [PK], ["sh", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"]),
     chk("pk-dash-syntax", [PK], ["dash", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["dash"]),
     chk("pk-shellcheck", [PK], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["shellcheck"]),
