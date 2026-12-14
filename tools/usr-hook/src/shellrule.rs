@@ -1,6 +1,7 @@
 //! The shell-command rule for Claude Code and Codex PreToolUse: a Bash command whose first command
-//! word is grep, egrep, fgrep, find or jq is denied with the replacement named. Pipe filters
-//! (`... | grep -c x`), words inside quotes and arguments of other tools are allowed.
+//! word is grep, egrep, fgrep, find or jq is denied with the replacement named, and so is `pkill`
+//! with `-f` or `--full`, which spkill replaces. Pipe filters (`... | grep -c x`), words inside
+//! quotes and arguments of other tools are allowed.
 //! There is no Python reference; input that is not a Bash command event is allowed.
 
 use serde_json::{Value, json};
@@ -9,24 +10,76 @@ use crate::guard::{LexError, Rule, Scope, basename, scan};
 use crate::input::Input;
 
 const REPLACEMENTS: [(&str, &str); 5] = [("grep", "rg"), ("egrep", "rg"), ("fgrep", "rg"), ("find", "fd"), ("jq", "jaq")];
+const PKILL_VALUE_OPTIONS: &str = "FGPUgtu";
 
-fn replacement(word: &str) -> Option<(&'static str, &'static str)> {
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Denial {
+    Replaced { name: &'static str, instead: &'static str },
+    FullCommandLineKill,
+}
+
+fn is_signal(cluster: &str) -> bool {
+    let digits = !cluster.is_empty() && cluster.chars().all(|c| c.is_ascii_digit());
+    let named = cluster.len() > 1 && cluster.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+    digits || named
+}
+
+fn kills_by_full_command_line(arguments: &[String]) -> bool {
+    for argument in arguments {
+        if argument == "--" {
+            return false;
+        }
+        if argument == "-" || !argument.starts_with('-') {
+            continue;
+        }
+        if let Some(long) = argument.strip_prefix("--") {
+            if long == "full" {
+                return true;
+            }
+            continue;
+        }
+        let cluster = &argument[1..];
+        if is_signal(cluster) {
+            continue;
+        }
+        for option in cluster.chars() {
+            if option == 'f' {
+                return true;
+            }
+            if PKILL_VALUE_OPTIONS.contains(option) {
+                break;
+            }
+        }
+    }
+    false
+}
+
+fn denial(word: &str, arguments: &[String]) -> Option<Denial> {
     let base = basename(word);
-    REPLACEMENTS.iter().find(|(name, _)| *name == base).copied()
+    if base == "pkill" && kills_by_full_command_line(arguments) {
+        return Some(Denial::FullCommandLineKill);
+    }
+    REPLACEMENTS.iter().find(|(name, _)| *name == base).map(|&(name, instead)| Denial::Replaced { name, instead })
 }
 
-fn reason(name: &str, instead: &str) -> String {
-    format!(
-        "Use {instead} instead of {name}: a command that starts with grep, egrep, fgrep, find or jq is rejected (use rg, fd and jaq). \
-         A pipe filter such as `cmd | {name} ...` is allowed."
-    )
+fn reason(denial: Denial) -> String {
+    match denial {
+        Denial::Replaced { name, instead } => format!(
+            "Use {instead} instead of {name}: a command that starts with grep, egrep, fgrep, find or jq is rejected (use rg, fd and jaq). \
+             A pipe filter such as `cmd | {name} ...` is allowed."
+        ),
+        Denial::FullCommandLineKill => "Use spkill PATTERN instead of pkill -f: pkill -f signals every process whose command line \
+             contains the pattern, including the shell running it and other sessions' processes. spkill matches the same way but \
+             signals only your own processes, never itself or its ancestors (spkill --list previews the matches)."
+            .to_string(),
+    }
 }
 
-fn deny(name: &str, instead: &str) -> Vec<u8> {
+fn deny(denial: Denial) -> Vec<u8> {
     let output = json!({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
-        "permissionDecisionReason": reason(name, instead),
+        "permissionDecisionReason": reason(denial),
     }});
     let mut stdout = serde_json::to_vec(&output).unwrap_or_default();
     stdout.push(b'\n');
@@ -37,9 +90,9 @@ fn decide(data: &Value) -> Vec<u8> {
     let tool = data.get("tool_name").and_then(Value::as_str);
     let command = data.get("tool_input").and_then(|input| input.get("command")).and_then(Value::as_str);
     let (Some("Bash"), Some(command)) = (tool, command) else { return Vec::new() };
-    let rule = Rule { hit: &replacement, scope: Scope::Invocations };
+    let rule = Rule { hit: &denial, scope: Scope::Invocations };
     match scan(command, 0, &rule) {
-        Ok(Some((name, instead))) => deny(name, instead),
+        Ok(Some(found)) => deny(found),
         Ok(None) | Err(LexError) => Vec::new(),
     }
 }
@@ -140,6 +193,62 @@ mod tests {
             "echo 'unterminated grep",
             "ls",
             "",
+        ];
+        for command in allowed {
+            assert_eq!(verdict(command), None, "{command:?}");
+        }
+    }
+
+    #[test]
+    fn pkill_matching_full_command_lines_is_denied_in_favor_of_spkill() {
+        let rejected = [
+            "pkill -f 'qemu-system.*stats'",
+            "pkill --full server",
+            "pkill -9 -f server",
+            "pkill -KILL -f server",
+            "pkill -SIGTERM -f server",
+            "pkill -fl server",
+            "pkill -lf server",
+            "pkill -x -f server",
+            "pkill -u josh -f server",
+            "pkill --signal KILL --full server",
+            "pkill --signal=KILL -f server",
+            "/usr/bin/pkill -f server",
+            "cd x && pkill -f server",
+            "sleep 1; sudo pkill -f server",
+            "sh -c 'pkill -f server'",
+            "nohup pkill -f server &",
+            "pkill server -f",
+            "pkill -q 15 -f server",
+            "pkill -q -f server",
+        ];
+        for command in rejected {
+            let found = verdict(command).unwrap_or_else(|| panic!("{command:?} was allowed"));
+            assert!(found.starts_with("Use spkill PATTERN instead of pkill -f"), "{command:?}: {found}");
+        }
+    }
+
+    #[test]
+    fn pkill_without_full_matching_and_spkill_are_allowed() {
+        let allowed = [
+            "pkill server",
+            "pkill -x server",
+            "pkill -9 server",
+            "pkill -HUP server",
+            "pkill -u josh server",
+            "pkill -F server.pid",
+            "pkill -U fred server",
+            "pkill -G staff -x server",
+            "pkill -- -f",
+            "pkill -ufred server",
+            "pkill -Ffile.pid",
+            "pkill --signal KILL server",
+            "pgrep -f server",
+            "spkill server",
+            "spkill --list 'soak --sessions 8'",
+            "echo 'pkill -f server'",
+            "rg 'pkill -f' docs",
+            "ps ax | pkill -f server",
         ];
         for command in allowed {
             assert_eq!(verdict(command), None, "{command:?}");

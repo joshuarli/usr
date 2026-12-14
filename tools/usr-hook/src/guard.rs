@@ -58,9 +58,10 @@ pub enum Scope {
     Invocations,
 }
 
-/// What a command walk looks for: `hit` judges each command word (after wrappers, assignments and keywords).
+/// What a command walk looks for: `hit` judges each command word (after wrappers, assignments and keywords)
+/// together with the words that follow it in the same simple command.
 pub struct Rule<'a, T> {
-    pub hit: &'a dyn Fn(&str) -> Option<T>,
+    pub hit: &'a dyn Fn(&str, &[String]) -> Option<T>,
     pub scope: Scope,
 }
 
@@ -203,7 +204,7 @@ pub fn basename(word: &str) -> &str {
     word.rsplit_once('/').map_or(word, |(_, base)| base)
 }
 
-fn is_invocation(word: &str) -> Option<()> {
+fn is_invocation(word: &str, _arguments: &[String]) -> Option<()> {
     (basename(word) == "pi-subagent-bridge").then_some(())
 }
 
@@ -252,7 +253,7 @@ fn check_words<T>(words: &[String], depth: u32, rule: &Rule<T>) -> Result<Option
             i += 1;
             continue;
         }
-        if let Some(found) = (rule.hit)(word) {
+        if let Some(found) = (rule.hit)(word, &words[i + 1..]) {
             return Ok(Some(found));
         }
         if base == "eval" {
@@ -265,7 +266,7 @@ fn check_words<T>(words: &[String], depth: u32, rule: &Rule<T>) -> Result<Option
                     return if j + 1 < words.len() { scan(&words[j + 1], depth + 1, rule) } else { Ok(None) };
                 }
                 if !argument.starts_with('-') {
-                    return Ok((rule.hit)(argument));
+                    return Ok((rule.hit)(argument, &words[j + 1..]));
                 }
             }
             return Ok(None);

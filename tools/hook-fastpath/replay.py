@@ -578,7 +578,7 @@ def blocked(reason_prefix: str, *needles: str) -> OutputRule:
     return rule
 
 
-SHELLRULE_REPLACEMENTS = {"grep": "rg", "egrep": "rg", "fgrep": "rg", "find": "fd", "jq": "jaq"}
+SHELLRULE_REPLACEMENTS = {"grep": "rg", "egrep": "rg", "fgrep": "rg", "find": "fd", "jq": "jaq", "pkill -f": "spkill PATTERN"}
 
 
 def shellrule_denied(name: str) -> OutputRule:
@@ -1399,6 +1399,8 @@ def shellrule_cases() -> list[Case]:
         ("subshell", bash("(cd x && grep foo file)"), shellrule_denied("grep")),
         ("grep-feeding-pipe", bash("grep foo file | wc -l"), shellrule_denied("grep")),
         ("grep-before-unclosed-quote", bash("grep foo file; echo 'x"), shellrule_denied("grep")),
+        ("pkill-full", bash("cd x && pkill -9 -f 'qemu-system.*stats'"), shellrule_denied("pkill -f")),
+        ("pkill-exact", bash("pkill -x server"), allow),
         ("pipe-filter-grep", bash("git log --oneline | grep -c fix"), allow),
         ("pipe-filter-jq", bash("curl -s https://example.test | jq ."), allow),
         ("pipe-filter-find", bash("cd x && ls | find . -name a"), allow),
