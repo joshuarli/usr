@@ -4,73 +4,84 @@ type GrantFact = {path: Str, writable: Bool}
 type Facts = {error: Str, command: List[Str], offline: Bool, explain: Bool, grants: List[GrantFact], has_sources: Bool, skills: Str,
               agent_instructions: Str, instructions: Str, claude_agents: Str, argv: List[Str], profile: Str, env: Map[Str], code: Int,
               stdout: Str, called: Bool, bindings: List[List[Str]], read_files: List[Str]}
+type UsageCase = {argv: List[Str], message: Str}
 type Fixture = {root: Path, home: Path, project: Path, ro: Path, rw: Path}
 
 let source = p".".resolve()?
 let script = fp"{source}/dotfiles/base/.local/bin/sbx"
-let python = process.which("python3")?
+let xsh = applet.current_exe()?
 let adapter = r"""
-import contextlib
-import importlib.machinery
-import importlib.util
-import io
-import json
-import os
-import sys
-from pathlib import Path
-from unittest import mock
+use sbx
 
-request = json.loads(sys.argv[1])
-loader = importlib.machinery.SourceFileLoader("sbx", request["script"])
-spec = importlib.util.spec_from_loader("sbx", loader)
-sbx = importlib.util.module_from_spec(spec)
-sys.modules["sbx"] = sbx
-spec.loader.exec_module(sbx)
-home = Path(request["home"])
-cwd = Path(request["cwd"])
+type GrantFact = {path: Str, writable: Bool}
+type Request = {home: Str, cwd: Str, backend: Str, args: List[Str], op: Str, which: Str, scratch: Str}
+type Facts = {error: Str, command: List[Str], offline: Bool, explain: Bool, grants: List[GrantFact], has_sources: Bool, skills: Str,
+              agent_instructions: Str, instructions: Str, claude_agents: Str, argv: List[Str], profile: Str, env: Map[Str], code: Int,
+              stdout: Str, called: Bool, bindings: List[List[Str]], read_files: List[Str]}
 
-def make_plan():
-    return sbx.parse(request["args"], backend=request["backend"], home=home, cwd=cwd)
+pure blank() -> Facts {
+  Facts(error: "", command: [], offline: false, explain: false, grants: [], has_sources: false, skills: "", agent_instructions: "",
+        instructions: "", claude_agents: "", argv: [], profile: "", env: {}, code: 0, stdout: "", called: false, bindings: [], read_files: [])
+}
 
-facts = {"error": "", "command": [], "offline": False, "explain": False, "grants": [], "has_sources": False, "skills": "",
-         "agent_instructions": "", "instructions": "", "claude_agents": "", "argv": [], "profile": "", "env": {}, "code": 0,
-         "stdout": "", "called": False, "bindings": [], "read_files": []}
-try:
-    op = request["op"]
-    if op == "plan":
-        plan = make_plan()
-        facts.update(command=list(plan.command), offline=plan.offline, explain=plan.explain,
-                     grants=[{"path": str(grant.path), "writable": grant.writable} for grant in plan.grants])
-        if plan.sources is not None:
-            sources = plan.sources
-            facts.update(has_sources=True, skills=str(sources.skills), agent_instructions=str(sources.agent_instructions),
-                         instructions=str(sources.instructions),
-                         claude_agents="" if sources.claude_agents is None else str(sources.claude_agents))
-    elif op == "linux":
-        with mock.patch.object(sbx.shutil, "which", return_value=request["which"] or None):
-            facts["argv"] = sbx.linux_command(make_plan())
-    elif op == "bindings":
-        facts["bindings"] = [[str(a), str(b)] for a, b in sbx.skill_bindings(make_plan().sources, home)]
-    elif op == "mac":
-        facts["profile"] = sbx.macos_profile(make_plan(), Path(request["scratch"]))
-        facts["read_files"] = list(sbx.MAC_READ_FILES)
-    elif op == "env":
-        with mock.patch.dict(os.environ, json.loads(request["variables"])):
-            facts["env"] = sbx.environment(home, request["backend"])
-    elif op == "prepare":
-        sbx.prepare_private_home(make_plan(), Path(request["scratch"]))
-    elif op == "main":
-        plan = make_plan()
-        buffer = io.StringIO()
-        with mock.patch.object(sbx, "parse", return_value=plan), \
-             mock.patch.object(sbx.shutil, "which", return_value=request["which"] or None), \
-             mock.patch.object(sbx.subprocess, "call") as call, contextlib.redirect_stdout(buffer):
-            facts["code"] = sbx.main(request["main_argv"])
-        facts.update(stdout=buffer.getvalue(), called=call.called)
-except sbx.SandboxError as exc:
-    facts["error"] = str(exc)
-print(json.dumps(facts))
+proc planned(request: Request) -> Result[sbx.Plan, Error] {
+  let options = sbx.parse_options(request.args)?
+  sbx.plan(options, request.backend, request.home, request.cwd)
+}
+
+proc facts_for(request: Request) -> Result[Facts, Error] {
+  var facts = blank()
+  let plan = planned(request)?
+  if request.op == "plan" {
+    facts.command = plan.command
+    facts.offline = plan.offline
+    facts.explain = plan.explain
+    facts.grants = [GrantFact(path: grant.path, writable: grant.writable) for grant in plan.grants]
+    let sources = plan.sources
+    if sources != null {
+      let found = sources ?? sbx.Sources(skills: "", agent_instructions: "", instructions: "", claude_agents: null)
+      facts.has_sources = true
+      facts.skills = found.skills
+      facts.agent_instructions = found.agent_instructions
+      facts.instructions = found.instructions
+      facts.claude_agents = found.claude_agents ?? ""
+    }
+  } else if request.op == "linux" {
+    facts.argv = sbx.linux_command(plan, if request.which == "" { null } else { request.which })?
+  } else if request.op == "bindings" {
+    let found = plan.sources ?? sbx.Sources(skills: "", agent_instructions: "", instructions: "", claude_agents: null)
+    facts.bindings = [[binding.source, binding.destination] for binding in sbx.skill_bindings(found, request.home)]
+  } else if request.op == "mac" {
+    facts.profile = sbx.macos_profile(plan, request.scratch)?
+    facts.read_files = sbx.mac_read_files()
+  } else if request.op == "env" {
+    var table: Map[Str] = {}
+    for pair in sbx.environment(request.home, request.backend)? { table[pair.name] = pair.value }
+    facts.env = table
+  } else if request.op == "prepare" {
+    sbx.prepare_private_home(plan, request.scratch)?
+  }
+  Ok(facts)
+}
+
+let request = json.decode(args[0])?.require(Request)?
+if request.op == "main" {
+  let options = sbx.parse_options(request.args)?
+  exit sbx.main_flow(options, request.backend, request.home, request.cwd, if request.which == "" { null } else { request.which })
+}
+match facts_for(request) {
+  Ok(found) => print (json.encode(found)?)
+  Err(problem) => {
+    var failure = blank()
+    failure.error = problem.message
+    print (json.encode(failure)?)
+  }
+}
 """
+let adapter_root = fs.tempdir()?
+let adapter_file = fp"{adapter_root.host_path()?}/adapter.xsh"
+adapter_file.write(adapter)?
+let module_path = fp"{source}/tools/sbx".display()
 let footer = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
 
 proc shell(command: Str, dir: Path = source) -> Result[xsh_test.Run, Error] {
@@ -105,12 +116,28 @@ proc make_sources(f: Fixture) -> Result[Path, Error] {
   Ok(base)
 }
 
-proc ask(f: Fixture, op: Str, args: List[Str], backend: Str = "Linux", cwd: Str = "", which: Str = "/usr/bin/bwrap", scratch: Str = "", variables: Str = "{}", main_argv: List[Str] = []) -> Result[Facts, Error] {
-  var request: Map[Any] = {script: script.display(), home: f.home.display(), cwd: if cwd.is_empty() { f.project.display() } else { cwd }, backend: backend, args: args, op: op,
-                           which: which, scratch: scratch, variables: variables, main_argv: main_argv}
-  let result = xsh_test.exec([python.display(), "-I", "-B", "-c", adapter, json.encode(request)?], source, limit: 60s)?
+proc request_for(f: Fixture, op: Str, args: List[Str], backend: Str, cwd: Str, which: Str, scratch: Str) -> Result[Str, Error] {
+  var request: Map[Any] = {home: f.home.display(), cwd: if cwd.is_empty() { f.project.display() } else { cwd }, backend: backend, args: args, op: op,
+                           which: which, scratch: scratch}
+  json.encode(request)
+}
+
+proc adapter_env(variables: Map[Str]) -> Map[Str] {
+  var table = variables
+  table["XSH_MODULE_PATH"] = module_path
+  table
+}
+
+proc ask(f: Fixture, op: Str, args: List[Str], backend: Str = "Linux", cwd: Str = "", which: Str = "/usr/bin/bwrap", scratch: Str = "", variables: Map[Str] = {}) -> Result[Facts, Error] {
+  let result = xsh_test.exec([xsh.display(), adapter_file.display(), request_for(f, op, args, backend, cwd, which, scratch)?], source,
+                             overlay: adapter_env(variables), limit: 60s)?
   xsh_test.same_int(f"{op} {result.err}", result.code, 0)?
   json.decode(result.out)?.require(Facts)
+}
+
+proc ask_main(f: Fixture, args: List[Str], which: Str, backend: Str = "Linux") -> Result[xsh_test.Run, Error] {
+  xsh_test.exec([xsh.display(), adapter_file.display(), request_for(f, "main", args, backend, "", which, "")?], source,
+                overlay: adapter_env({}), limit: 60s)
 }
 
 proc rejected(f: Fixture, args: List[Str], message: Str, cwd: Str = "") -> Result[Unit, Error] {
@@ -230,7 +257,11 @@ proc broken_or_external_skill_source_rejected(f: Fixture) -> Result[Unit, Error]
 }
 
 proc sanitized_environment(f: Fixture) -> Result[Unit, Error] {
-  let injected = "{\"ANTHROPIC_API_KEY\": \"secret\", \"SSH_AUTH_SOCK\": \"/bad\", \"PYTHONPATH\": \"/evil\", \"TERM\": \"xterm\"}"
+  var injected: Map[Str] = {}
+  injected["ANTHROPIC_API_KEY"] = "secret"
+  injected["SSH_AUTH_SOCK"] = "/bad"
+  injected["PYTHONPATH"] = "/evil"
+  injected["TERM"] = "xterm"
   let facts = ask(f, "env", [], variables: injected)?
   xsh_test.same("HOME", facts.env.get("HOME")?, f.home.display())?
   xsh_test.same("TERM", facts.env.get("TERM")?, "xterm")?
@@ -240,12 +271,19 @@ proc sanitized_environment(f: Fixture) -> Result[Unit, Error] {
   Ok()
 }
 
+proc fake_bwrap(f: Fixture, status: Int) -> Result[Path, Error] {
+  let fake = fp"{f.root}/bwrap"
+  xsh_test.write_exec(fake, f"#!/bin/sh\nprintf '%s\\n' \"$*\" > '{f.root}/called'\nexit {status}\n")?
+  Ok(fake)
+}
+
 proc missing_bwrap_fails_closed(f: Fixture) -> Result[Unit, Error] {
   let missing = ask(f, "linux", [], which: "")?
   xsh_test.has("linux_command", missing.error, "required")?
-  let main = ask(f, "main", [], which: "", main_argv: ["--offline"])?
+  let main = ask_main(f, ["--offline"], "")?
   xsh_test.same_int("main status", main.code, 1)?
-  xsh_test.expect(!main.called, "the sandbox command was started without bubblewrap")
+  xsh_test.has("main stderr", main.err, "sbx: bubblewrap (bwrap) is required on Linux; no fallback")?
+  xsh_test.expect(!fp"{f.root}/called".exists()?, "the sandbox command was started without bubblewrap")
 }
 
 proc linux_no_home_bind_and_private_namespaces(f: Fixture) -> Result[Unit, Error] {
@@ -403,16 +441,61 @@ proc installed_contracts_reach_every_referenced_instruction(f: Fixture) -> Resul
 }
 
 proc explain_does_not_execute(f: Fixture) -> Result[Unit, Error] {
-  let facts = ask(f, "main", ["--explain", "--", "echo", "hello"], main_argv: ["--explain"])?
+  let fake = fake_bwrap(f, 5)?
+  let facts = ask_main(f, ["--explain", "--", "echo", "hello"], fake.display())?
   xsh_test.same_int("status", facts.code, 0)?
-  xsh_test.has("explain", facts.stdout, "project (rw):")?
-  xsh_test.has("explain", facts.stdout, "network: unrestricted")?
-  xsh_test.expect(!facts.called, "--explain started the sandbox command")
+  xsh_test.has("explain", facts.out, "project (rw):")?
+  xsh_test.has("explain", facts.out, "network: unrestricted")?
+  xsh_test.has("explain", facts.out, "backend: bubblewrap")?
+  xsh_test.expect(!fp"{f.root}/called".exists()?, "--explain started the sandbox command")
+}
+
+proc launch_runs_backend_and_propagates_status(f: Fixture) -> Result[Unit, Error] {
+  let fake = fake_bwrap(f, 5)?
+  let ran = ask_main(f, ["--offline", "--", "echo", "hello"], fake.display())?
+  xsh_test.same_int(ran.err, ran.code, 5)?
+  let recorded = fp"{f.root}/called".read_text()?
+  xsh_test.has("argv", recorded, "--unshare-all")?
+  xsh_test.has("argv", recorded, "--chdir " + f.project.display() + " -- echo hello")?
+  xsh_test.lacks("argv", recorded, "--share-net")
+}
+
+proc usage_errors_exit_two_with_usage(f: Fixture) -> Result[Unit, Error] {
+  let usage = "usage: sbx [-h] [--ro DIR] [--rw DIR] [--offline] [--no-skills] [--explain]\n           ...\n"
+  let cases = [
+    UsageCase(argv: ["--bogus"], message: "unrecognized arguments: --bogus"),
+    UsageCase(argv: ["--ro"], message: "argument --ro: expected one argument"),
+    UsageCase(argv: ["--ro", "-x"], message: "argument --ro: expected one argument"),
+    UsageCase(argv: ["--r", "x"], message: "ambiguous option: --r could match --ro, --rw"),
+    UsageCase(argv: ["--offline=1"], message: "argument --offline: ignored explicit argument '1'")
+  ]
+  for entry in cases {
+    let result = xsh_test.exec([script.display()] + entry.argv, f.project)?
+    xsh_test.same_int(json.encode(entry.argv)?, result.code, 2)?
+    xsh_test.same("usage error", result.err, usage + f"sbx: error: {entry.message}\n")?
+    xsh_test.same("no output", result.out, "")?
+  }
+  Ok()
+}
+
+proc explain_cli_plans_on_this_host(f: Fixture) -> Result[Unit, Error] {
+  if !is_darwin()? {
+    print "SKIP the Seatbelt plan is macOS-only"
+    return Ok()
+  }
+  let result = xsh_test.exec([script.display(), "--explain", "--offline", "--", "echo", "a b"], f.project)?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.has("backend", result.out, "backend: Seatbelt\n")?
+  xsh_test.has("project", result.out, f"project (rw): {f.project}\n")?
+  xsh_test.has("network", result.out, "network: offline\n")?
+  xsh_test.has("command", result.out, "command: [\"echo\", \"a b\"]\n")?
+  xsh_test.has("profile", result.out, "(deny default)\n")?
+  xsh_test.lacks("profile", result.out, "(allow network*)")
 }
 
 proc help_examples(f: Fixture) -> Result[Unit, Error] {
-  let first = xsh_test.exec([python.display(), "-I", script.display(), "-h"], source)?
-  let second = xsh_test.exec([python.display(), "-I", script.display(), "--help"], source)?
+  let first = xsh_test.exec([script.display(), "-h"], source)?
+  let second = xsh_test.exec([script.display(), "--help"], source)?
   for result in [first, second] {
     xsh_test.same_int(result.err, result.code, 0)?
     xsh_test.same("help output", result.out, first.out)?
@@ -437,80 +520,82 @@ proc primary_help_footer(f: Fixture) -> Result[Unit, Error] {
   xsh_test.expect(result.out.trim().ends_with(footer), f"the help footer differs: {json.encode(result.out)?}")
 }
 
-proc interpreter() -> Result[Str, Error] {
-  for candidate in ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"] {
-    return Ok(candidate) when Path(candidate).exists()?
-  }
-  Ok("")
+proc is_darwin() -> Result[Bool, Error] {
+  Ok(shell("uname -s")?.out.trim() == "Darwin")
 }
 
 proc sandbox(f: Fixture, args: List[Str]) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec([python.display(), script.display()] + args, f.project, limit: 60s)
+  xsh_test.exec([script.display()] + args, f.project, limit: 60s)
 }
 
 proc live_read_write_and_symlink(f: Fixture) -> Result[Unit, Error] {
-  let host_python = interpreter()?
-  if host_python.is_empty() {
-    print "SKIP no python3 interpreter in a system runtime path"
-    return Ok()
-  }
   fp"{f.project}/ok".write("open")?
   fp"{f.ro}/readable".write("read")?
   let secret = fp"{f.root}/private"
   secret.write("secret")?
   link(secret, fp"{f.project}/escape")?
-  let ro = json.encode(f.ro.display())?
-  let code = "from pathlib import Path; p=Path.cwd(); assert (p/'ok').read_text()=='open'; (p/'write').write_text('allowed'); " +
-             f"assert Path({ro}, 'readable').read_text()=='read'; assert not Path({json.encode(secret.display())?}).exists(); " +
-             f"assert not (p/'escape').exists(); assert not Path({ro}, 'no').write_text('x')"
-  let result = sandbox(f, ["--ro", f.ro.display(), "--offline", "--", host_python, "-c", code])?
+  let payload = f"set -e\n[ \"$(cat ok)\" = open ]\necho allowed > write\n[ \"$(cat '{f.ro}/readable')\" = read ]\n[ ! -e '{secret}' ]\n[ ! -e escape ]\necho x > '{f.ro}/no'\n"
+  let result = sandbox(f, ["--ro", f.ro.display(), "--offline", "--", "/bin/sh", "-c", payload])?
   xsh_test.expect(result.code != 0, f"the read-only write did not fail: {result.out}{result.err}")?
-  xsh_test.same("write", fp"{f.project}/write".read_text()?, "allowed")?
+  xsh_test.same("write", fp"{f.project}/write".read_text()?, "allowed\n")?
   xsh_test.expect(!fp"{f.ro}/no".exists()?, "the read-only mount was written")?
   xsh_test.same("secret", secret.read_text()?, "secret")
 }
 
+proc free_port() -> Result[Int, Error] {
+  let start = 41000 + time.now() % 1000
+  for offset in range(200) {
+    let port = start + offset
+    let probe = xsh_test.exec(["nc", "-z", "-w", "1", "127.0.0.1", f"{port}"], source)?
+    return Ok(port) when probe.code != 0
+  }
+  Err(xsh_test.TestError.Failed("no free loopback port"))
+}
+
+proc listener(port: Int) -> Result[ProcessHandle, Error] {
+  let child = spawn process.command_argv("nc", ["nc", "-l", "-k", "127.0.0.1", f"{port}"], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null")?
+  for _ in range(500) {
+    let probe = xsh_test.exec(["nc", "-z", "-w", "1", "127.0.0.1", f"{port}"], source)?
+    return Ok(child) when probe.code == 0
+    time.sleep(10ms)?
+  }
+  Err(xsh_test.TestError.Failed("the listener never accepted a connection"))
+}
+
+proc have_netcat() -> Result[Bool, Error] {
+  Ok(xsh_test.exec(["sh", "-c", "command -v nc"], source)?.code == 0)
+}
+
 proc live_private_path_and_offline_network(f: Fixture) -> Result[Unit, Error] {
-  let host_python = interpreter()?
-  if host_python.is_empty() {
-    print "SKIP no python3 interpreter in a system runtime path"
+  if !have_netcat()? {
+    print "SKIP no nc to listen on loopback"
     return Ok()
   }
   let secret = fp"{f.root}/host-secret"
   secret.write("private")?
-  let announced = fp"{f.root}/port"
-  let listener = spawn process.command_argv(python.display(), [python.display(), "-c",
-    "import socket, time; s = socket.socket(); s.bind(('127.0.0.1', 0)); s.listen(); print(s.getsockname()[1], flush=True); time.sleep(120)"],
-    stdin: p"/dev/null", stdout: announced, stderr: p"/dev/null")?
-  defer { listener.cancel("KILL")? }
-  for _ in range(500) {
-    break when announced.exists()? and announced.read_text()?.ends_with("\n")
-    time.sleep(10ms)?
-  }
-  let port = announced.read_text()?.trim()
-  xsh_test.expect(!port.is_empty(), "the listener never announced a port")?
-  let code = f"import pathlib,socket\nassert not pathlib.Path({json.encode(secret.display())?}).exists()\ns=socket.socket(); s.settimeout(0.5)\ntry: s.connect(('127.0.0.1', {port}))\nexcept OSError: print('blocked')\nelse: raise SystemExit('connected')"
-  let online = sandbox(f, ["--", host_python, "-c", code])?
-  let offline = sandbox(f, ["--offline", "--", host_python, "-c", code])?
-  xsh_test.expect(online.code != 0, f"the online sandbox could not connect: {online.out}{online.err}")?
+  let port = free_port()?
+  let served = listener(port)?
+  defer { served.cancel("KILL")? }
+  let payload = f"[ ! -e '{secret}' ] || exit 9\nif nc -z -w 1 127.0.0.1 {port}; then echo connected; exit 3; fi\necho blocked\n"
+  let online = sandbox(f, ["--", "/bin/sh", "-c", payload])?
+  let offline = sandbox(f, ["--offline", "--", "/bin/sh", "-c", payload])?
+  xsh_test.same_int(f"the online sandbox could not connect: {online.out}{online.err}", online.code, 3)?
   xsh_test.same_int(offline.out + offline.err, offline.code, 0)?
   xsh_test.same("offline output", offline.out.trim(), "blocked")
 }
 
 proc live_online_resolves_localhost(f: Fixture) -> Result[Unit, Error] {
-  let host_python = interpreter()?
-  if host_python.is_empty() {
-    print "SKIP no python3 interpreter in a system runtime path"
+  if !have_netcat()? {
+    print "SKIP no nc to listen on loopback"
     return Ok()
   }
-  let code = "import socket\nassert socket.gethostbyname('localhost') == '127.0.0.1', socket.gethostbyname('localhost')\nprint('resolved')"
-  let result = sandbox(f, ["--", host_python, "-c", code])?
+  let port = free_port()?
+  let served = listener(port)?
+  defer { served.cancel("KILL")? }
+  let payload = f"nc -z -w 2 localhost {port} && echo resolved\n"
+  let result = sandbox(f, ["--", "/bin/sh", "-c", payload])?
   xsh_test.same_int(result.out + result.err, result.code, 0)?
   xsh_test.same("output", result.out.trim(), "resolved")
-}
-
-proc is_darwin() -> Result[Bool, Error] {
-  Ok(shell("uname -s")?.out.trim() == "Darwin")
 }
 
 proc live_mac_pty_ioctl(f: Fixture) -> Result[Unit, Error] {
@@ -518,14 +603,9 @@ proc live_mac_pty_ioctl(f: Fixture) -> Result[Unit, Error] {
     print "SKIP pty ioctl profile is macOS-only"
     return Ok()
   }
-  let host_python = interpreter()?
-  if host_python.is_empty() {
-    print "SKIP no python3 interpreter in a system runtime path"
-    return Ok()
-  }
   let pty = unix.open_pty()?
   defer { unix.close_fd(pty.master)? }
-  let argv = [python.display(), script.display(), "--offline", "--", host_python, "-c", "import termios; termios.tcgetattr(0)"]
+  let argv = [script.display(), "--offline", "--", "/bin/stty", "-g"]
   let child = unix.spawn_with_tty(process.command_argv(argv[0], argv, cwd: f.project), pty.name)?
   unix.close_fd(pty.replica)?
   let output = xsh_test.pty_read(pty.master, "", 1200)?
@@ -555,19 +635,51 @@ proc live_mac_developer_dir_readable(f: Fixture) -> Result[Unit, Error] {
 }
 
 proc live_git_metadata_write_denied(f: Fixture) -> Result[Unit, Error] {
-  let host_python = interpreter()?
-  if host_python.is_empty() {
-    print "SKIP no python3 interpreter in a system runtime path"
-    return Ok()
-  }
   let git = fp"{f.project}/.git"
   git.mkdir()?
   fp"{git}/config".write("original")?
-  let code = "from pathlib import Path\nfor target in ('.git/config', '.git/new'):\n    try: Path(target).write_text('changed')\n    except OSError: pass\n    else: raise SystemExit('wrote ' + target)"
-  let result = sandbox(f, ["--", host_python, "-c", code])?
+  let payload = "for target in .git/config .git/new; do\n  if ( echo changed > \"$target\" ) 2>/dev/null; then echo \"wrote $target\"; exit 1; fi\ndone\n"
+  let result = sandbox(f, ["--", "/bin/sh", "-c", payload])?
   xsh_test.same_int(result.out + result.err, result.code, 0)?
   xsh_test.same("config", fp"{git}/config".read_text()?, "original")?
   xsh_test.expect(!fp"{git}/new".exists()?, ".git/new was created")
+}
+
+proc live_exit_status_propagates_and_command_fails_closed(f: Fixture) -> Result[Unit, Error] {
+  let exited = sandbox(f, ["--offline", "--", "/bin/sh", "-c", "exit 7"])?
+  xsh_test.same_int("exit status", exited.code, 7)?
+  let killed = sandbox(f, ["--offline", "--", "/bin/sh", "-c", "kill -KILL $$"])?
+  xsh_test.same_int("killed child", killed.code, 247)?
+  let missing = sandbox(f, ["--offline", "--", "/nonexistent-command"])?
+  xsh_test.expect(missing.code != 0, "a missing command succeeded")?
+  xsh_test.has("missing command", missing.err, "/nonexistent-command")
+}
+
+proc live_scratch_is_private_and_removed(f: Fixture) -> Result[Unit, Error] {
+  let result = sandbox(f, ["--offline", "--", "/bin/sh", "-c", "ls -ld ~ ~/.. ~/../tmp; echo \"$TMPDIR\""])?
+  xsh_test.same_int(result.out + result.err, result.code, 0)?
+  let lines = result.out.lines()
+  for index in range(3) {
+    xsh_test.expect(lines[index].starts_with("drwx------"), f"not private: {lines[index]}")?
+  }
+  let temporary = Path(lines[3].trim())
+  xsh_test.expect(!temporary.exists()?, f"{temporary} survived the command")?
+  xsh_test.expect(!temporary.parent().exists()?, f"{temporary.parent()} survived the command")
+}
+
+proc live_interrupt_waits_for_child_and_exits_130(f: Fixture) -> Result[Unit, Error] {
+  let output = fp"{f.root}/ready"
+  let argv = [script.display(), "--offline", "--", "/bin/sh", "-c", "trap : INT; echo ready; sleep 2; echo done"]
+  let child = spawn process.command_argv(argv[0], argv, cwd: f.project, stdin: p"/dev/null", stdout: output, stderr: p"/dev/null")?
+  defer { child.cancel("KILL")? }
+  for _ in range(500) {
+    break when output.exists()? and output.read_text()?.starts_with("ready")
+    time.sleep(20ms)?
+  }
+  xsh_test.send_signal(child.pid, "INT")?
+  let status = xsh_test.reaped([child], 20s)?
+  xsh_test.same_int("status", status.exit_code()?, 130)?
+  xsh_test.has("child finished", output.read_text()?, "done")
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {
@@ -605,6 +717,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "private-home-symlinks-reach-tracked-sources" => private_home_symlinks_reach_tracked_sources(f)
     "installed-contracts-reach-every-referenced-instruction" => installed_contracts_reach_every_referenced_instruction(f)
     "explain-does-not-execute" => explain_does_not_execute(f)
+    "launch-runs-backend-and-propagates-status" => launch_runs_backend_and_propagates_status(f)
+    "usage-errors-exit-two-with-usage" => usage_errors_exit_two_with_usage(f)
+    "explain-cli-plans-on-this-host" => explain_cli_plans_on_this_host(f)
     "help-examples" => help_examples(f)
     "primary-help-footer" => primary_help_footer(f)
     "live-read-write-and-symlink" => live_read_write_and_symlink(f)
@@ -613,6 +728,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "live-mac-pty-ioctl" => live_mac_pty_ioctl(f)
     "live-mac-developer-dir-readable" => live_mac_developer_dir_readable(f)
     "live-git-metadata-write-denied" => live_git_metadata_write_denied(f)
+    "live-exit-status-propagates-and-command-fails-closed" => live_exit_status_propagates_and_command_fails_closed(f)
+    "live-scratch-is-private-and-removed" => live_scratch_is_private_and_removed(f)
+    "live-interrupt-waits-for-child-and-exits-130" => live_interrupt_waits_for_child_and_exits_130(f)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -628,11 +746,13 @@ let local_cases = [
   "mac-denies-default-and-limits-keychain-ipc", "mac-writes-only-grants-and-scratch", "mac-symlinks-outside-are-not-whitelisted",
   "mac-escapes-paths-as-literals-not-regex", "mac-allows-pty-ioctl-and-developer-dir-read", "mac-git-protection",
   "private-home-symlinks-reach-tracked-sources", "installed-contracts-reach-every-referenced-instruction", "explain-does-not-execute",
+  "launch-runs-backend-and-propagates-status", "usage-errors-exit-two-with-usage", "explain-cli-plans-on-this-host",
   "help-examples", "primary-help-footer",
 ]
 let live_cases = [
   "live-read-write-and-symlink", "live-private-path-and-offline-network", "live-online-resolves-localhost", "live-mac-pty-ioctl",
-  "live-mac-developer-dir-readable", "live-git-metadata-write-denied",
+  "live-mac-developer-dir-readable", "live-git-metadata-write-denied", "live-exit-status-propagates-and-command-fails-closed",
+  "live-scratch-is-private-and-removed", "live-interrupt-waits-for-child-and-exits-130",
 ]
 let cases = if args.len() == 0 { local_cases } else if args == ["--live"] { local_cases + live_cases } else { args }
 var failures = 0

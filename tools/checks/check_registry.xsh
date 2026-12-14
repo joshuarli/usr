@@ -198,8 +198,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
   Ok([
     chk("sync-checks", [CHECK_PLANNING], ["sh", "tools/checks/tests/test.sh"], ["tools/checks/", "bootstrap/python-lint.pin", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/xsh_test.xsh", "docs/development.md", "Makefile", ".github/workflows/ci.yml", "lint"], tmpdir: true),
-    chk("sbx", [SBX], xt("sbx", []), ["dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true),
-    chk("sbx-live", [SBX], xt("sbx", ["--live"]), ["dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true,
+    chk("sbx", [SBX], xt("sbx", []), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true),
+    chk("sbx-live", [SBX], xt("sbx", ["--live"]), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true,
       platform: Darwin),
     chk("decide", [DECIDE], ["sh", "tools/decide/tests/test.sh"], ["tools/decide/", "dotfiles/base/.local/bin/decide", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", @CONTRACTS, "dotfiles/base/.agents/skills/do/",
