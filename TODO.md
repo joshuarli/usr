@@ -354,8 +354,8 @@ Next: 213
 ### USR-202 · P4 · ty results depend on the host platform and on fontTools being importable
 
 - **Area:** Types · configuration
-- **Where:** ty.toml; share/fonts/coverage.py, refine.py; dotfiles/base/.local/bin/sweep:173, 261
-- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics (with --python-platform all, sweep's st_ctime use is flagged as deprecated), and share/fonts imports fontTools, which is not installed, giving 4 import-not-found diagnostics. host/macos/macos-test.py still uses ty: ignore for the LoaderProtocol gap that other tests handle with cast(Any, loader).
+- **Where:** ty.toml; share/fonts/coverage.py, refine.py
+- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics, and share/fonts imports fontTools, which is not installed, giving 4 import-not-found diagnostics. host/macos/macos-test.py still uses ty: ignore for the LoaderProtocol gap that other tests handle with cast(Any, loader).
 - **Recommendation:** Pin python-platform (or check both), declare or vendor fontTools for share/fonts, and use one style for the LoaderProtocol gap. Acceptance: uvx ty check over first-party Python reports the same result on macOS and Linux with no fontTools diagnostics.
 - **Fix with:** single-source-of-truth
 - **Effort:** S

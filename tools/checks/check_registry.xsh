@@ -306,7 +306,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("session-supervisor", [SESSION_SUPERVISOR], xt("session-supervisor", []), ["dotfiles/base/.local/bin/session-supervisor",
       "dotfiles/session-supervisor-test.xsh", @XSH_TEST], tmpdir: true),
     chk("model-attest", [MODEL_ATTEST], xt("model-attest", []), ["dotfiles/base/.local/bin/model-attest", "dotfiles/model-attest-test.xsh", @XSH_TEST]),
-    chk("sweep", [SWEEP], xt("sweep", []), ["dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("sweep", [SWEEP], xt("sweep", []), ["dotfiles/base/.local/bin/sweep", "tools/sweep/", "dotfiles/sweep-test.xsh", @XSH_TEST], tmpdir: true),
     chk("export-cookies", [EXPORT_COOKIES], xt("export-cookies", []), ["tools/export-cookies/", "dotfiles/darwin/.local/bin/export-cookies",
       "dotfiles/export-cookies-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
     chk("pk", [PK], xt("pk", []), ["dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", @XSH_TEST], tmpdir: true),
