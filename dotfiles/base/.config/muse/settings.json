@@ -2,6 +2,10 @@
   "contributor_mode_disclosure_acknowledged": true,
   "contributor_mode_enabled": true,
   "mcpServers": {
+    "devinfra-mcp": {
+      "type": "streamable-http",
+      "url": "https://devinfra-mcp.getsentry.net/mcp"
+    },
     "hex": {
       "type": "streamable-http",
       "url": "https://app.hex.tech/mcp"
@@ -9,6 +13,10 @@
     "linear": {
       "type": "streamable-http",
       "url": "https://mcp.linear.app/mcp"
+    },
+    "notion": {
+      "type": "streamable-http",
+      "url": "https://mcp.notion.com/mcp"
     }
   },
   "model": "muse-ember-1.1",
