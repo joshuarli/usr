@@ -188,7 +188,7 @@ proc changed_skills_reconcile_automatic_and_explicit_host_metadata() -> Result[U
     xsh_test.expect(!fp"{skill}/agents/openai.yaml".exists()?, f"{name} carries a Codex policy")?
   }
   for name in ["do", "sleep", "burn-down-the-backlog", "campaign-plan", "campaign-preflight", "campaign-winddown", "vacation",
-               "create-verification-skill", "docs-refresh", "double-take", "green", "hillclimb-preflight", "self-contained-prompt",
+               "create-verification-skill", "docs-refresh", "double-take", "green", "hillclimb-preflight", "p", "self-contained-prompt",
                "ultrareview", "ultratriage", "yea"] {
     let skill = fp"{skills_source}/{name}"
     let content = text_of(fp"{skill}/SKILL.md")?

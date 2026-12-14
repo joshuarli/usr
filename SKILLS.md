@@ -19,8 +19,11 @@ You rarely need to name a skill. Auto skills load from an ordinary request. Name
 
 ## Steer the agent
 
+Use `/p` as the default explicit prompt-refinement command: it combines intent recovery, domain vocabulary and professional rigor. The narrower commands remain available for a restatement only, a depth-only rewrite, or a context-only handoff.
+
 | Skill | Mode | Use it to |
 | --- | --- | --- |
+| `p` | Explicit | Turn a rough request into a grounded, domain-expert prompt, teach the terms that matter, and sharpen the method and proof without changing intent or authority: `/p <rough prompt>`. |
 | `in-your-own-words` | Explicit | Make the agent restate what you want and why, before it starts. Use it when you suspect a misread. |
 | `eli5` | Explicit | Give a short, simple, technically correct version of the topic, or of your last reply, without dumbing it down. |
 | `self-contained-prompt` | Explicit | Draft a prompt another agent can follow without this conversation's context. |
