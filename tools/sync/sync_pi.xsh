@@ -7,8 +7,10 @@ use sync_node
 use sync_ownership
 
 const DOLLAR = r"$"
-const LEGACY_STAMP = ".usr-pi-runtime.json"
-const RECEIPT = ".usr-pi-release.json"
+## The file name Python sync gave the legacy Pi runtime stamp.
+export const LEGACY_STAMP = ".usr-pi-runtime.json"
+## The file name inside a Pi release generation that records its pin, target and file inventory.
+export const RECEIPT = ".usr-pi-release.json"
 const PACKAGE_NAMES = ["@earendil-works/pi-coding-agent", "pi-subagents", "pi-muse-subscription", "pi-devin-local"]
 const PACKAGE_VERSIONS = ["1.10.0", "0.90.0", "0.1.0", "0.4.2"]
 const PROVENANCE_LIMIT = 8388608
@@ -336,7 +338,8 @@ proc check_sums(body: Bytes, entry: Artifact) -> Result[Unit, Error] {
   Ok()
 }
 
-proc acquire(pin: Pin, target: Str, cache: Path) -> Result[Path, Error] {
+## Return the verified pinned archive for a target from the cache, downloading and checking it only when the cache lacks it, as `pi_release.acquire` does.
+export proc acquire(pin: Pin, target: Str, cache: Path) -> Result[Path, Error] {
   let entry = pin_entry(pin, target)?
   return Err(refused("refusing symlinked Pi cache")) when cache.is_symlink() ?? false
   cache.mkdir(parents: true)?
@@ -487,7 +490,8 @@ proc package_version(root: Path, name: Str) -> Str? {
   }
 }
 
-proc version_matches(root: Path, profile: Str) -> Bool {
+## Whether a Pi tree holds the pinned package versions and entry points of a profile, as `pi_offline.version_matches` decides.
+export proc version_matches(root: Path, profile: Str) -> Bool {
   return false when profile not in ["full", "headless-usr"]
   var index = 0
   while index < PACKAGE_NAMES.len() {
@@ -502,7 +506,8 @@ proc version_matches(root: Path, profile: Str) -> Bool {
   sync_locked.followed_file(fp"{root}/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js")
 }
 
-pure wrapper(root: Path, profile: Str) -> Str {
+## The `bin/pi` launcher script for a release rooted at `root`, which names only the profile's bundled extensions, as `pi_offline.wrapper` writes it.
+export pure wrapper(root: Path, profile: Str) -> Str {
   let suffix = if profile == "full" { "ts" } else { "js" }
   let sdk = shell_quote(fp"{root}/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js".display())
   let subagent = shell_quote(fp"{root}/node_modules/pi-subagents/index.{suffix}".display())
@@ -596,7 +601,8 @@ proc select(prefix: Path, entry: Artifact) -> Result[Unit, Error] {
   sync_directory(prefix.parent())
 }
 
-proc current(prefix: Path, pin: Pin, target: Str) -> Result[Path?, Error] {
+## The installed generation for the pin and target when its receipt and files are intact, else null, as `pi_release.current` returns.
+export proc current(prefix: Path, pin: Pin, target: Str) -> Result[Path?, Error] {
   let entry = pin_entry(pin, target)?
   let release = fp"{prefix}/releases/{entry.sha256}"
   let pointer = fp"{prefix}/current"
@@ -616,7 +622,8 @@ proc extract_release(archive_path: Path, stage: Path) -> Result[Unit, Error] {
   sync_node.normalize_modes(stage, false)
 }
 
-proc install_release(prefix: Path, pin: Pin, target: Str, cache: Path) -> Result[Path, Error] {
+## Install the pinned release for one target under a prefix and return its release directory.
+export proc install_release(prefix: Path, pin: Pin, target: Str, cache: Path) -> Result[Path, Error] {
   let entry = pin_entry(pin, target)?
   prefix.parent().mkdir(parents: true)?
   let lock = fs.lock(fp"{prefix.parent()}/{prefix.basename()}.install.lock")?

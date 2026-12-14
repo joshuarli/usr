@@ -55,15 +55,6 @@ Next: 213
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-212 · P2 · Pi Code Mode qualification fails its mail check on main
-
-- **Area:** CI · Pi Code Mode
-- **Where:** tools/code-mode/test_pi_mail.mjs:186, 290; .github/workflows (Pi Code Mode qualification, probe.py check --pi)
-- **Problem:** The mail check fails on every platform in the workflow: the script the test sends is rejected with "SyntaxError: unexpected token: 'sh'" at <input>:1:1, after one bash call succeeds. It failed the same way on c155c033 and on 242354e1 (2026-12-13), so it predates the second backlog run; the last success was 328e8d98.
-- **Recommendation:** Reproduce with probe.py check --pi against the pinned runtime, find whether the test, the Pi code-mode extension or the runtime pin changed the expected script form between 328e8d98 and 85800c16, and fix the source. Acceptance: the workflow passes on main.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
@@ -202,7 +193,7 @@ Next: 213
 ### USR-191 · P3 · XSH sync children inherit TS_AUTHKEY and other caller secrets
 
 - **Area:** Sync · secrets
-- **Where:** tools/sync/*.xsh child spawns (process.command_argv with an env map overlays the inherited environment); host/alpine/provision.py SECRET_ENV
+- **Where:** tools/sync/*.xsh child spawns (process.command_argv with an env map overlays the inherited environment); host/alpine/prov_sys.xsh child environment scrubbing
 - **Problem:** A child spawned with process.command_argv(..., env: {PATH: ...}) overlays the inherited environment instead of replacing it. A scratch probe with the cached XSH runtime and TS_AUTHKEY=SECRETKEY exported showed the key in the child env output, so a manual sh sync tools hands provisioning secrets to npm and vendor installers. USR-102 strips it only for provisioner-started runs.
 - **Recommendation:** Drop a fixed set of provisioning secrets (TS_AUTHKEY, GH_TOKEN) from every sync child environment in one place. Acceptance: a fixture that exports TS_AUTHKEY and runs a tool install records no TS_AUTHKEY in the installer child environment.
 - **Fix with:** isolate-effects
@@ -212,7 +203,7 @@ Next: 213
 
 - **Area:** Alpine provisioner · secrets
 - **Where:** host/setup.sh setup_alpine (as_root env NAME=VALUE ... sh install.sh)
-- **Problem:** setup_alpine still runs as_root env "TS_AUTHKEY=..." under doas, sudo or root, so the reusable auth key is on the argv of env and visible to other local users through ps while install.sh runs. USR-102 removed it only from provision.py children and the tailscale argv.
+- **Problem:** setup_alpine still runs as_root env "TS_AUTHKEY=..." under doas, sudo or root, so the reusable auth key is on the argv of env and visible to other local users through ps while install.sh runs. USR-102 removed it only from provisioner children and the tailscale argv.
 - **Recommendation:** Carry the key to install.sh through a mode 0600 file or stdin instead of argv. Acceptance: host/setup-test.sh records the as_root argv and asserts it carries no key.
 - **Fix with:** isolate-effects
 - **Effort:** S
@@ -300,7 +291,7 @@ Next: 213
 ### USR-147 · P4 · Verify macOS setup mutations on a disposable host
 
 - **Area:** Tests · macOS setup
-- **Where:** host/macos/sync-test.py; host/macos/macos-test.py; host/macos/lean-test.py
+- **Where:** host/macos/sync-test.xsh; host/macos/macos-test.xsh; host/macos/lean-test.xsh
 - **Problem:** Fixture tests mock preference writes and host commands, so actual macOS setup mutations and recovery are not established by them.
 - **Recommendation:** Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.
 - **Fix with:** none

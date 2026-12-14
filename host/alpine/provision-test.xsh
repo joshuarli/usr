@@ -1,0 +1,1064 @@
+use dag
+use prov_cli
+use prov_ctrs
+use prov_sys
+use prov_tasks
+use tuning
+
+error TestError = Failed
+
+type Rig = {here: Str, usr: Str, scratch: Str}
+type Sand = {dir: Str, root: Str, bin: Str}
+
+const EDGE = "https://dl-cdn.alpinelinux.org/alpine/edge"
+const GUEST_DIGEST = "0000000000000000000000000000000000000000000000000000000000000000"
+
+proc expect(condition: Bool, detail: Str) -> Result[Unit, Error] {
+  return Err(TestError.Failed(detail)) when !condition
+  Ok()
+}
+
+proc same(label: Str, got: Str, want: Str) -> Result[Unit, Error] {
+  expect(got == want, f"{label}: expected [{want}], got [{got}]")
+}
+
+proc same_list(label: Str, got: List[Str], want: List[Str]) -> Result[Unit, Error] {
+  expect(got == want, f"{label}: expected [{want.join(", ")}], got [{got.join(", ")}]")
+}
+
+proc contains(label: Str, text: Str, needle: Str) -> Result[Unit, Error] {
+  expect(needle in text, f"{label}: expected [{needle}] in [{text}]")
+}
+
+pure index_of(items: List[Str], item: Str) -> Int {
+  for i in range(items.len()) {
+    if items[i] == item { return i }
+  }
+  -1
+}
+
+proc sand(rig: Rig, name: Str) -> Result[Sand, Error] {
+  let dir = fp"{rig.scratch}/{name}"
+  fp"{dir}/root".mkdir(parents: true)?
+  fp"{dir}/bin".mkdir(parents: true)?
+  Ok(Sand(dir: dir.display(), root: fp"{dir}/root".display(), bin: fp"{dir}/bin".display()))
+}
+
+proc put(box: Sand, location: Str, text: Str) -> Result[Unit, Error] {
+  let target = Path(box.root + location)
+  target.parent().mkdir(parents: true)?
+  target.write(text)?
+  Ok()
+}
+
+proc fake(box: Sand, name: Str, body: Str) -> Result[Unit, Error] {
+  fp"{box.bin}/{name}".write("#!/bin/sh\n" + body, 0o755)?
+  Ok()
+}
+
+proc fake_su(box: Sand) -> Result[Unit, Error] {
+  fake(box, "su", "exec /bin/sh -c \"$5\"\n")
+}
+
+proc path_with(box: Sand) -> Result[Map[Str], Error] {
+  Ok({PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"})
+}
+
+proc context(rig: Rig, root: Str, mode: Str, arch: Str) -> Result[prov_sys.Context, Error] {
+  let facts = if arch == "x86_64" { "flags: constant_tsc nonstop_tsc\n" } else { "" }
+  let me = unix.id()?
+  Ok(prov_sys.Context(mode: mode, user: prov_sys.Account(name: "josh", uid: 1000, gid: 1000, home: p"/home/josh"), arch: arch,
+                      cpu: tuning.parse_cpuinfo(arch, facts), authkey: "", root: root, usr: rig.usr, here: rig.here,
+                      owner_uid: me.uid, owner_gid: me.gid, pause: 0ms))
+}
+
+proc host_for(rig: Rig, box: Sand, name: Str) -> Result[prov_cli.Host, Error] {
+  let me = unix.id()?
+  Ok(prov_cli.Host(root: box.root, usr: fp"{box.dir}/usr".display(), here: rig.here, euid: 0, min_uid: 0, reflink: false,
+                   owner_uid: me.uid, owner_gid: me.gid, pause: 0ms))
+}
+
+proc scripted(box: Sand, name: Str, needs: List[Str], state: Str) -> Result[dag.Task, Error] {
+  let log = fp"{box.dir}/applied.log"
+  let probe = fp"{box.dir}/{name}.probe.sh"
+  let apply = fp"{box.dir}/{name}.apply.sh"
+  probe.write(f"if [ -e '{state}' ]; then echo current; exit 0; fi\necho pending\nexit 1\n")?
+  apply.write(f"echo {name} >> '{log}'\n: > '{state}'\n")?
+  Ok(dag.task(name, needs, "scripted", [probe.display(), apply.display(), probe.display()]))
+}
+
+proc applied_names(box: Sand) -> Result[List[Str], Error] {
+  let log = fp"{box.dir}/applied.log"
+  if !(log.exists() ?? false) { return Ok([]) }
+  Ok(log.read_text()?.lines())
+}
+
+proc graph_names(rig: Rig, mode: Str, arch: Str) -> Result[List[Str], Error] {
+  let c = context(rig, rig.scratch, mode, arch)?
+  Ok([t.name for t in dag.order(prov_tasks.graph(c)?)])
+}
+
+proc before(order: List[Str], first: Str, then: Str) -> Result[Unit, Error] {
+  expect(index_of(order, first) < index_of(order, then), f"{first} must run before {then}")
+}
+
+proc graph_shape(rig: Rig) -> Result[Unit, Error] {
+  let server = graph_names(rig, "server", "x86_64")?
+  for name in ["packages", "sysctl", "boot-config", "cpu-policy", "kernel-modules", "tools", "tailscale", "sudo-shim", "ctrs"] {
+    expect(name in server, f"server graph lacks {name}")?
+  }
+  for name in ["desktop-packages", "dwl", "ghostty", "seat", "bridge"] {
+    expect(name not in server, f"server graph has desktop task {name}")?
+  }
+  print "ok: the server graph has no desktop tasks"
+
+  let desktop = graph_names(rig, "desktop", "x86_64")?
+  expect([name for name in server if name not in desktop].is_empty() and desktop.len() > server.len(), "the desktop graph does not layer on the server graph")?
+  print "ok: the desktop graph layers on the server graph"
+
+  before(desktop, "apk-index", "packages")?
+  before(desktop, "packages", "clang-config")?
+  before(desktop, "packages", "boot-config")?
+  before(desktop, "doas", "sudo-shim")?
+  before(desktop, "kernel-modules", "sysctl")?
+  before(desktop, "install-mode", "dotfiles")?
+  before(desktop, "dotfiles", "tools")?
+  before(desktop, "rustup", "tools")?
+  before(desktop, "tools", "login-hook")?
+  before(desktop, "packages", "ctrs")?
+  before(desktop, "dwl", "seat")?
+  same("the last task", desktop[desktop.len() - 1], "tailscale")?
+  print "ok: tasks run in dependency order and tailscale runs last"
+
+  let specs = prov_sys.packages(context(rig, rig.scratch, "server", "x86_64")?)?
+  expect("amd-ucode" in specs and "intel-ucode" in specs, "microcode must ship for both x86 vendors")?
+  expect("amd-ucode" not in prov_sys.packages(context(rig, rig.scratch, "server", "aarch64")?)?, "aarch64 must not install amd-ucode")?
+  print "ok: microcode ships for both x86 vendors"
+  Ok()
+}
+
+proc failed_probe_is_a_failed_check(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "failed-probe")?
+  fake(box, "su", "echo boom >&2\nexit 1\n")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let task = dag.task("tools", [], "tools", [])
+  env (path_with(box)?) {
+    let want = prov_sys.Probe(current: false, detail: "RuntimeError: su exited 1: boom", conflict: false)
+    expect(prov_tasks.probe_guarded(c, task) == want, f"probe: {prov_tasks.probe_guarded(c, task).detail}")?
+    expect(prov_tasks.verify_guarded(c, task) == want, f"verify: {prov_tasks.verify_guarded(c, task).detail}")?
+  }?
+  print "ok: a failed probe command is a failed check"
+  Ok()
+}
+
+proc preflight_in(box: Sand, host: prov_cli.Host) -> Result[prov_sys.Context, Error] {
+  env (path_with(box)?) { prov_cli.preflight(host, "server", "josh")? }
+}
+
+proc recognizes_a_checkout(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "preflight")?
+  let me = unix.id()?
+  let home = fp"{box.dir}/home"
+  home.mkdir()?
+  put(box, "/etc/os-release", "ID=alpine\n")?
+  put(box, "/etc/apk/repositories", f"{EDGE}/main\n{EDGE}/community\n")?
+  put(box, "/proc/mounts", "/dev/root / xfs rw 0 0\n")?
+  put(box, "/etc/shadow", "josh:$fixture:\n")?
+  put(box, "/etc/passwd", f"josh:x:{me.uid}:{me.gid}::{home}:/bin/sh\n")?
+  fp"{box.dir}/usr/tools/sync".mkdir(parents: true)?
+  fp"{box.dir}/usr/sync".touch()?
+  fp"{box.dir}/usr/tools/sync/sync.xsh".touch()?
+  fake(box, "apk", "case \"$1\" in --print-arch) echo x86_64 ;; *) exit 1 ;; esac\n")?
+  fake(box, "git", "case \"$*\" in *rev-parse*) echo false ;; *get-url*) echo https://github.com/joshuarli/usr ;; esac\n")?
+  fake_su(box)?
+  let host = host_for(rig, box, "preflight")?
+  let found = preflight_in(box, host)?
+  same("the user", found.user.name, "josh")?
+  expect(found.user.uid == me.uid and found.user.home == home, "the resolved user is not the passwd entry")?
+  expect(found.arch == "x86_64", "the architecture is not read from apk")?
+  print "ok: preflight recognizes a checkout with the XSH executor"
+  Ok()
+}
+
+proc exec(cwd: Str, argv: List[Str]) -> Result[prov_sys.Ran, Error] {
+  let out = cd (Path(cwd)) { run.capture --text @argv < /dev/null }?
+  Ok(prov_sys.Ran(code: out.status.shell_code()?, stdout: out.stdout, stderr: out.stderr))
+}
+
+proc git(dir: Str, args: List[Str]) -> Result[Unit, Error] {
+  let found = exec(dir, ["git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.com", "-c", "commit.gpgsign=false"] + args)?
+  expect(found.code == 0, f"git {args.join(" ")} failed: {found.stderr}")
+}
+
+proc rebased(c: prov_sys.Context, usr: Str, here: Str, uid: Int, gid: Int) -> prov_sys.Context {
+  prov_sys.Context(mode: c.mode, user: c.user, arch: c.arch, cpu: c.cpu, authkey: c.authkey, root: c.root, usr: usr, here: here,
+                   owner_uid: uid, owner_gid: gid, pause: c.pause)
+}
+
+proc isolated(rig: Rig, box: Sand, mode: Str, arch: Str) -> Result[prov_sys.Context, Error] {
+  let c = context(rig, box.root, mode, arch)?
+  let usr = fp"{box.dir}/usr"
+  fp"{usr}/host/alpine/config".mkdir(parents: true)?
+  Ok(rebased(c, usr.display(), fp"{usr}/host/alpine".display(), c.owner_uid, c.owner_gid))
+}
+
+proc fixed(box: Sand, name: Str, needs: List[Str], probe_out: Str, probe_code: Int, verify_out: Str, verify_code: Int) -> Result[dag.Task, Error] {
+  let log = fp"{box.dir}/applied.log"
+  let probe = fp"{box.dir}/{name}.probe.sh"
+  let apply = fp"{box.dir}/{name}.apply.sh"
+  let verify = fp"{box.dir}/{name}.verify.sh"
+  probe.write(f"printf '%s' '{probe_out}'\nexit {probe_code}\n")?
+  verify.write(f"printf '%s' '{verify_out}'\nexit {verify_code}\n")?
+  apply.write(f"echo {name} >> '{log}'\n")?
+  Ok(dag.task(name, needs, "scripted", [probe.display(), apply.display(), verify.display()]))
+}
+
+proc lines_of(named: Str) -> Result[List[Str], Error] {
+  let location = Path(named)
+  if !(location.exists() ?? false) { return Ok([]) }
+  Ok(location.read_text()?.lines())
+}
+
+proc check_before_change(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "check-before-change")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let first = fixed(box, "first", [], "pending", 1, "ok", 0)?
+  let later = fixed(box, "later", ["first"], "foreign file", 2, "ok", 0)?
+  expect(prov_cli.apply_with(c, [first, later], false)? == 1, "a conflict must exit 1")?
+  expect(applied_names(box)?.is_empty(), "nothing may be applied while a conflict stands")?
+  print "ok: any conflict stops before the first apply"
+
+  let clean = sand(rig, "clean-plan")?
+  let quiet = context(rig, clean.root, "server", "aarch64")?
+  let state = fp"{clean.dir}/state"
+  state.mkdir()?
+  let one = scripted(clean, "first", [], f"{state}/first")?
+  let two = scripted(clean, "later", ["first"], f"{state}/later")?
+  expect(prov_cli.apply_with(quiet, [two, one], false)? == 0, "a clean plan must exit 0")?
+  same_list("applied order", applied_names(clean)?, ["first", "later"])?
+  print "ok: a clean plan applies in dependency order"
+  Ok()
+}
+
+proc managed_files(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "managed")?
+  let c = isolated(rig, box, "server", "x86_64")?
+  let absent = prov_sys.Managed(path: fp"{box.dir}/absent", mode: 0o644, source: "", rendered: "x\n")
+  expect(prov_sys.managed_probe(c, absent)? == prov_sys.Probe(current: false, detail: f"{box.dir}/absent is missing", conflict: false), "a missing file is pending")?
+  print "ok: a missing file is pending"
+
+  let source = fp"{c.here}/config/profile.sh"
+  source.write("echo current\n")?
+  let foreign = fp"{box.dir}/home-session.sh"
+  foreign.write("echo unmanaged\n")?
+  let clash = prov_sys.managed_probe(c, prov_sys.Managed(path: foreign, mode: 0o644, source: source.display(), rendered: ""))?
+  expect(clash.conflict, "foreign content must conflict")?
+  contains("foreign content", clash.detail, "was not installed by home")?
+  print "ok: foreign content is a conflict"
+
+  git(c.usr, ["init", "-q"])?
+  source.write("echo old\n")?
+  git(c.usr, ["add", "."])?
+  git(c.usr, ["commit", "-q", "-m", "old"])?
+  let older = fp"{box.dir}/older.sh"
+  older.write("echo old\n")?
+  source.write("echo new\n")?
+  git(c.usr, ["commit", "-q", "-a", "-m", "new"])?
+  let update = prov_sys.managed_probe(c, prov_sys.Managed(path: older, mode: 0o644, source: source.display(), rendered: ""))?
+  expect(!update.conflict and !update.current, "an older committed version is a pending update")?
+  contains("older version", update.detail, "older version")?
+  print "ok: an older committed version is an update"
+
+  let target = fp"{box.dir}/conf"
+  target.write("x\n", 0o644)?
+  let me = unix.id()?
+  let as_root = rebased(c, c.usr, c.here, 0, 0)
+  let matching = prov_sys.managed_probe(as_root, prov_sys.Managed(path: target, mode: 0o644, rendered: "x\n", source: ""))?
+  expect(matching.current == (me.euid == 0), "matching content is current only when owned by the managed-file owner")?
+  expect(!matching.conflict, "matching content is not a conflict")?
+  print "ok: matching content needs root ownership"
+
+  let link = fp"{box.dir}/link"
+  link.symlink(to: fp"{box.dir}/elsewhere")?
+  expect(prov_sys.managed_probe(c, prov_sys.Managed(path: link, mode: 0o644, rendered: "x\n", source: ""))?.conflict, "a symlink must conflict")?
+  print "ok: a symlink is a conflict"
+  Ok()
+}
+
+proc sudo_shim_tests(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "sudo")?
+  let shim = fp"{rig.here}/config/sudo"
+  let args = fp"{box.dir}/args"
+  fake(box, "doas", f"printf '%s\\n' \"$@\" > '{args}'\n")?
+  let ran = env (path_with(box)?) { exec(box.dir, ["/bin/sh", shim.display(), "-n", "apk", "add", "curl"])? }?
+  expect(ran.code == 0, f"the shim failed: {ran.stderr}")?
+  same_list("forwarded arguments", args.read_text()?.lines(), ["-n", "apk", "add", "curl"])?
+  print "ok: the shim forwards arguments to doas"
+
+  let c = context(rig, box.root, "server", "x86_64")?
+  let installed = fp"{box.root}/usr/local/bin/sudo"
+  installed.parent().mkdir(parents: true)?
+  installed.write(shim.read_bytes()?, 0o755)?
+  let code = fp"{box.dir}/su.code"
+  fake(box, "su", f"exit \"$(cat '{code}')\"\n")?
+  let task = [t for t in prov_tasks.graph(c)? if t.name == "sudo-shim"][0]
+  env (path_with(box)?) {
+    code.write("1")?
+    expect(!prov_tasks.verify_guarded(c, task).current, "verify must fail when doas cannot run a command")?
+    code.write("0")?
+    expect(prov_tasks.verify_guarded(c, task).current, "verify must pass when doas runs a command")?
+  }?
+  print "ok: verify checks doas, not only the file"
+  Ok()
+}
+
+proc cache_dir() -> Result[Str, Error] {
+  let given = env.get_or("SYNC_XSH_CACHE", "")?
+  if given != "" { return Ok(given) }
+  let xdg = env.get_or("XDG_CACHE_HOME", "")?
+  Ok((if xdg != "" { xdg } else { env.get_or("HOME", "")? + "/.cache" }) + "/usr-xsh")
+}
+
+proc tool_launchers(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "launchers")?
+  let me = unix.id()?
+  let home = fp"{box.dir}/home"
+  fp"{home}/.local/bin".mkdir(parents: true)?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let ctx = prov_sys.Context(mode: c.mode, user: prov_sys.Account(name: "fixture", uid: me.uid, gid: me.gid, home: home), arch: c.arch,
+                             cpu: c.cpu, authkey: "", root: c.root, usr: rig.usr, here: rig.here, owner_uid: me.uid, owner_gid: me.gid, pause: 0ms)
+  fake_su(box)?
+  let silent = fp"{box.dir}/silent-sh"
+  silent.mkdir()?
+  fp"{silent}/sh".write("#!/bin/sh\nexit 0\n", 0o755)?
+  let base = {HOME: home.display(), XDG_STATE_HOME: fp"{box.dir}/state".display(), SYNC_XSH_CACHE: cache_dir()?, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"}
+  env (base) {
+    let tools = prov_sys.as_user(ctx, prov_tasks.sync_cmd(ctx, "list", true))?.stdout.fields()
+    expect(!tools.is_empty(), "sync list printed no tools")?
+    let listed = prov_sys.as_user(ctx, prov_tasks.sync_cmd(ctx, f"launchers {tools.join(" ")}", false))?.stdout
+    var launchers: Map[List[Str]] = {}
+    for line in listed.lines() {
+      let names = line.fields()
+      if !names.is_empty() and names[0] != "agy" { launchers[names[0]] = names[1..] }
+    }
+    for tool in launchers.keys() {
+      for name in launchers.get(tool)? { fp"{home}/.local/bin/{name}".write("#!/bin/sh\nexit 0\n", 0o755)? }
+    }
+
+    env ({PATH: f"{silent}:{base.get("PATH")?}"}) {
+      match prov_tasks.missing_tools(ctx) {
+        Ok(_) => { return Err(TestError.Failed("an unusable sync must be an error, not an empty profile")) }
+        Err(failure) => { contains("unusable sync", failure.message, "printed no tools")? }
+      }
+    }?
+    print "ok: an unusable sync is an error, not an empty profile"
+
+    expect("shuck" in launchers.keys(), "the default tools no longer include shuck")?
+    same_list("a complete profile", prov_tasks.missing_tools(ctx)?, [])?
+    print "ok: a complete profile needs nothing"
+
+    let removed = fp"{box.dir}/removed"
+    for tool in launchers.keys() {
+      for name in launchers.get(tool)? {
+        let launcher = fp"{home}/.local/bin/{name}"
+        launcher.rename(to: removed, overwrite: false)?
+        let found = prov_tasks.missing_tools(ctx)
+        removed.rename(to: launcher, overwrite: false)?
+        same_list(f"missing launcher {name} of {tool}", found?, [tool])?
+      }
+    }
+    print "ok: each missing launcher selects its tool"
+  }?
+  Ok()
+}
+
+proc keygen(box: Sand, name: Str, kind: Str, passphrase: Str, comment: Str) -> Result[Str, Error] {
+  let location = fp"{box.dir}/{name}"
+  let made = exec(box.dir, ["ssh-keygen", "-q", "-t", kind, "-N", passphrase, "-f", location.display(), "-C", comment])?
+  expect(made.code == 0, f"ssh-keygen failed: {made.stderr}")?
+  Ok(location.display())
+}
+
+proc pub_file(box: Sand, name: Str, text: Str) -> Result[Str, Error] {
+  let location = fp"{box.dir}/{name}"
+  location.write(text)?
+  Ok(location.display())
+}
+
+proc matches(c: prov_sys.Context, private: Str, public: Str) -> Result[Bool, Error] {
+  prov_tasks.public_key_matches(c, Path(private), Path(public))
+}
+
+proc github_key_match(rig: Rig) -> Result[Unit, Error] {
+  if process.which("ssh-keygen") is Err(_) {
+    print "skip: ssh-keygen is required for the GitHub key tests"
+    return Ok()
+  }
+  let box = sand(rig, "github-key")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let key = keygen(box, "github", "ed25519", "", "original")?
+  let public_text = Path(key + ".pub").read_text()?
+  let parts = public_text.fields()
+  let material = parts[0] + " " + parts[1]
+  expect(matches(c, key, key + ".pub")?, "a key matches its own public file")?
+  expect(matches(c, key, pub_file(box, "bare.pub", material + "\n")?)?, "a bare public key matches")?
+  expect(matches(c, key, pub_file(box, "other.pub", material + " a different comment\n")?)?, "a different comment matches")?
+  let bare = keygen(box, "nocomment", "ed25519", "", "")?
+  expect(matches(c, bare, bare + ".pub")?, "a key without a comment matches")?
+  print "ok: comments are ignored"
+
+  let other = keygen(box, "other", "ed25519", "", "original")?
+  let kind = parts[0]
+  let tail = parts[1][parts[1].byte_len() - 1..]
+  let flipped = parts[1].byte_slice(0, length: parts[1].byte_len() - 1) + (if tail == "A" { "B" } else { "A" })
+  let rsa = keygen(box, "rsa", "rsa", "", "original")?
+  let encrypted = keygen(box, "encrypted", "ed25519", "secret", "original")?
+  expect(!matches(c, key, other + ".pub")?, "another key's public file must be refused")?
+  expect(!matches(c, key, pub_file(box, "tampered.pub", f"{kind} {flipped}\n")?)?, "tampered material must be refused")?
+  expect(!matches(c, rsa, key + ".pub")?, "a different key type must be refused")?
+  expect(!matches(c, encrypted, encrypted + ".pub")?, "an encrypted key must be refused")?
+  expect(!matches(c, key, pub_file(box, "garbage.pub", "not a public key\n")?)?, "garbage must be refused")?
+  expect(!matches(c, key, pub_file(box, "empty.pub", "")?)?, "an empty public file must be refused")?
+  print "ok: mismatches are refused"
+  Ok()
+}
+
+proc desktop_checks(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "desktop-checks")?
+  let c = context(rig, box.root, "desktop", "aarch64")?
+  fake(box, "su", "echo ffmpeg ghostty\n")?
+  let names = env (path_with(box)?) { [check.label for check in prov_tasks.checks(c)?] }?
+  expect("player reports version" not in names, "a player check appears without the player")?
+  expect("player shared libraries resolve" not in names, "a player library check appears without the player")?
+  fake(box, "su", "echo ffmpeg player\n")?
+  let listed = env (path_with(box)?) { [check.label for check in prov_tasks.checks(c)?] }?
+  expect("player reports version" in listed and "player shared libraries resolve" in listed, "the player checks are missing when it is listed")?
+  print "ok: the player is checked only when listed"
+  Ok()
+}
+
+
+proc build_env(box: Sand) -> Result[Map[Str], Error] {
+  fp"{box.dir}/home".mkdir(parents: true)?
+  Ok({HOME: fp"{box.dir}/home".display(), TMPDIR: box.dir, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"})
+}
+
+proc version_of(rig: Rig, box: Sand, name: Str) -> Result[prov_sys.Ran, Error] {
+  let build = fp"{box.dir}/build"
+  build.mkdir(parents: true)?
+  let script = fp"{build}/{name}.sh"
+  script.write(fp"{rig.here}/build/{name}.sh".read_bytes()?, 0o644)?
+  env (build_env(box)?) { exec(box.dir, ["sh", script.display(), "--version"])? }
+}
+
+proc build_version_commands(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "build-versions")?
+  fake(box, "apk", "printf '%s\\n' x86_64\n")?
+  for pair in [["ghostty", "release-abc"], ["helium", "helium-123"]] {
+    let name = pair[0]
+    let tag = pair[1]
+    let feed = f"<entry>\n<updated>2026-01-01</updated>\n<link href=\"https://example/releases/tag/{tag}\"\n</entry>\n"
+    fake(box, "curl", f"cat <<'EOF'\n{feed}EOF\nexit 7\n")?
+    let broken = version_of(rig, box, name)?
+    expect(broken.code != 0, f"{name}: a failed feed must fail the version: {broken.stdout}")?
+    expect(tag not in broken.stdout, f"{name}: a failed feed returned the partial tag")?
+    fake(box, "curl", f"cat <<'EOF'\n{feed}EOF\n")?
+    let good = version_of(rig, box, name)?
+    expect(good.code == 0, f"{name}: {good.stderr}")?
+    same(f"{name} version", good.stdout.trim(), tag)?
+  }
+  print "ok: a release feed failure does not return a partial tag"
+
+  let config = fp"{box.dir}/config"
+  config.mkdir()?
+  fp"{config}/dwl.h".write("configuration\n")?
+  let missing = version_of(rig, box, "dwl")?
+  expect(missing.code != 0, f"dwl without its patch must fail: {missing.stdout}")?
+  fp"{config}/dwl-relative-tags.patch".write("patch\n")?
+  let result = version_of(rig, box, "dwl")?
+  expect(result.code == 0, f"dwl: {result.stderr}")?
+  let inputs = bytes.concat([fp"{box.dir}/build/dwl.sh".read_bytes()?, fp"{config}/dwl.h".read_bytes()?, fp"{config}/dwl-relative-tags.patch".read_bytes()?])
+  let digest = hash.sha256(inputs).hex()
+  same("the dwl version", result.stdout.trim(), f"dwl 0.9-home.{digest.byte_slice(0, length: 12)}")?
+  print "ok: the dwl version requires all build inputs"
+  Ok()
+}
+
+proc dwl_interrupt(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "dwl-interrupt")?
+  let vars = build_env(box)?
+  let build = fp"{box.dir}/build"
+  build.mkdir(parents: true)?
+  let script = fp"{build}/dwl.sh"
+  script.write(fp"{rig.here}/build/dwl.sh".read_bytes()?, 0o644)?
+  fake(box, "cat", "printf 'ready\\n' >&2\nsleep 30\n")?
+  let log = fp"{box.dir}/stderr.log"
+  let home = vars.get("HOME")?
+  let tmp = vars.get("TMPDIR")?
+  let path_value = vars.get("PATH")?
+  let child = spawn run HOME=$home TMPDIR=$tmp PATH=$path_value sh $script --version > /dev/null 2> $log?
+  var reached = false
+  for _ in range(50) {
+    if (log.exists() ?? false) and "ready" in log.read_text()? {
+      reached = true
+      break
+    }
+    time.sleep(100ms)?
+  }
+  if !reached {
+    process.kill_group(child.pid, "KILL")?
+    let _ = wait child?
+    return Err(TestError.Failed("fixture did not reach the input read"))
+  }
+  process.kill_group(child.pid, "TERM")?
+  let status = wait child?
+  expect(status.signaled() and status.signal_number()? == 15, "the interrupted script must retain the TERM signal")?
+  let leftovers = [entry.name for entry in fs.children(Path(box.dir))? if entry.name.starts_with("tmp.")]
+  same_list("staged inputs left behind", leftovers, [])?
+  print "ok: a dwl interrupt removes staged inputs and retains the signal"
+  Ok()
+}
+
+proc edge_repositories() -> Result[Unit, Error] {
+  same("edge main and community", prov_cli.repository_refusal(f"# mirror\n{EDGE}/main\n{EDGE}/community/\n"), "")?
+  print "ok: edge main and community are accepted"
+  let stable = "https://dl-cdn.alpinelinux.org/alpine/v3.25"
+  let cases = [
+    ["", "empty"],
+    [f"{stable}/main\n{stable}/community\n", "only edge"],
+    [f"{EDGE}/main\n{stable}/community\n", "only edge"],
+    [f"{EDGE}/main\n", "community"],
+  ]
+  for entry in cases {
+    let refusal = prov_cli.repository_refusal(entry[0])
+    expect(refusal != "", f"[{entry[0]}] must be refused")?
+    contains(f"[{entry[0]}]", refusal, entry[1])?
+  }
+  print "ok: stable and partial repositories are refused"
+  Ok()
+}
+
+proc reflink_home(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "reflink")?
+  let home = fp"{box.dir}/home"
+  home.mkdir()?
+  let message = prov_cli.reflink_refusal(home, "Operation not supported")
+  contains("the refusal", message, "ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1'")?
+  contains("the refusal", message, f"the filesystem holding {home} cannot share file extents (Operation not supported)")?
+  match prov_cli.ensure_reflink(home) {
+    Ok(_) => print "note: this filesystem shares file extents"
+    Err(failure) => contains("a refusal", failure.message, "ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1'")?
+  }
+  expect([entry.name for entry in fs.children(home)?].is_empty(), "the probe left files behind")?
+  let tmpfs = fp"/dev/shm/usr-py3-reflink"
+  if fs.stat(Path("/dev/shm"), follow_symlinks: true) is Ok(_) {
+    tmpfs.mkdir(parents: true)?
+    let outcome = prov_cli.ensure_reflink(tmpfs)
+    let leftovers = [entry.name for entry in fs.children(tmpfs)?]
+    tmpfs.remove()?
+    match outcome {
+      Ok(_) => { return Err(TestError.Failed("a tmpfs without shared extents must be refused")) }
+      Err(failure) => contains("the tmpfs refusal", failure.message, "ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1'")?
+    }
+    expect(leftovers.is_empty(), "the tmpfs probe left files behind")?
+    print "ok: a home without shared extents is refused and left empty"
+  } else {
+    print "skip: no tmpfs at /dev/shm; the unsupported-filesystem refusal is checked by message only"
+  }
+  print "ok: the reflink probe leaves nothing in the home"
+  Ok()
+}
+
+const TAG = "release-2222222222222222222222222222222222222222"
+const TRIPLE = "x86_64-unknown-linux-musl"
+
+proc le(value: Int, width: Int) -> Result[Bytes, Error] {
+  bytes.pack_le(value, width)
+}
+
+proc zip_of(member: Str, payload: Bytes) -> Result[Bytes, Error] {
+  let label = bytes.from_text(member)
+  let crc = hash.crc32(payload)
+  let size = payload.len()
+  let member_record = bytes.concat([le(67324752, 4)?, le(20, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(33, 2)?, le(crc, 4)?, le(size, 4)?, le(size, 4)?,
+                            le(label.len(), 2)?, le(0, 2)?, label, payload])
+  let central = bytes.concat([le(33639248, 4)?, le(20, 2)?, le(20, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(33, 2)?, le(crc, 4)?, le(size, 4)?,
+                              le(size, 4)?, le(label.len(), 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(0o100755 * 65536, 4)?, le(0, 4)?, label])
+  let tail = bytes.concat([le(101010256, 4)?, le(0, 2)?, le(0, 2)?, le(1, 2)?, le(1, 2)?, le(central.len(), 4)?, le(member_record.len(), 4)?, le(0, 2)?])
+  Ok(bytes.concat([member_record, central, tail]))
+}
+
+proc archive_of(box: Sand, name: Str, member: Str, payload: Str, form: Str) -> Result[Unit, Error] {
+  let dest = fp"{box.dir}/serve/{name}"
+  if dest.exists() ?? false { dest.remove()? }
+  if form == "zip" {
+    dest.write(zip_of(member, bytes.from_text(payload))?)?
+    return Ok()
+  }
+  let tree = fp"{box.dir}/tree-{name}"
+  tree.mkdir(parents: true)?
+  fp"{tree}/{member}".write(payload, 0o755)?
+  archive.create(dest, tree, [Path(member)], .Tar, .Xz)?
+  Ok()
+}
+
+proc digest_of(location: Str) -> Result[Str, Error] {
+  Ok(hash.digest_file(Path(location), "sha256")?.hex())
+}
+
+proc offline_map(box: Sand, base: Str, names: List[Str]) -> Result[Unit, Error] {
+  let entries = [f"\"{base}/{name}\": {{\"path\": \"{box.dir}/serve/{name}\"}}" for name in names]
+  fp"{box.dir}/offline.json".write("{" + entries.join(", ") + "}")?
+  Ok()
+}
+
+proc release(box: Sand, tag: Str, binary: Str, init: Str, mismatch: Str, form: Str, only_sums: Bool) -> Result[Unit, Error] {
+  fp"{box.dir}/serve".mkdir(parents: true)?
+  let base = f"https://ctrs.test/releases/download/{tag}"
+  let binary_name = f"ctrs-{TRIPLE}.{form}"
+  let init_name = f"ctrs-init-{TRIPLE}.{form}"
+  archive_of(box, binary_name, f"ctrs-{TRIPLE}", binary, form)?
+  archive_of(box, init_name, f"ctrs-init-{TRIPLE}", init, form)?
+  let binary_digest = digest_of(f"{box.dir}/serve/{binary_name}")?
+  let init_digest = digest_of(f"{box.dir}/serve/{init_name}")?
+  let pinned_init = if mismatch == "sums" { "1111111111111111111111111111111111111111111111111111111111111111" } else { init_digest }
+  fp"{box.dir}/ctrs.pin.json".write(f"{{\"schema\": 1, \"repo\": \"joshuarli/ctrs\", \"tag\": \"{tag}\", \"release_url\": \"{base}/\", \"targets\": {{\"{TRIPLE}\": {{\"binary\": {{\"archive\": \"{binary_name}\", \"sha256\": \"{binary_digest}\"}}, \"init\": {{\"archive\": \"{init_name}\", \"sha256\": \"{pinned_init}\"}}}}}}, \"guest\": {{\"archive\": \"ctrs-guest-aarch64.tar.gz\", \"sha256\": \"{GUEST_DIGEST}\"}}}}")?
+  fp"{box.dir}/serve/SHA256SUMS".write(f"{binary_digest}  {binary_name}\n{init_digest}  {init_name}\n")?
+  if mismatch == "archive" { archive_of(box, init_name, f"ctrs-init-{TRIPLE}", "tampered\n", form)? }
+  offline_map(box, base, if only_sums { ["SHA256SUMS"] } else { ["SHA256SUMS", binary_name, init_name] })
+}
+
+proc ctrs_box(rig: Rig, name: Str) -> Result[Sand, Error] {
+  let box = sand(rig, name)?
+  put(box, "/etc/group", "ctrs:x:101:josh\n")?
+  fp"{box.dir}/info".write("/var/lib/ctrs\n")?
+  fake(box, "su", f"cat '{box.dir}/info'\n")?
+  fake(box, "rc-update", "if [ \"$1\" = show ]; then echo ctrs; fi\nexit 0\n")?
+  for name in ["rc-service", "getent", "addgroup"] { fake(box, name, "exit 0\n")? }
+  release(box, TAG, "engine\n", "agent\n", "", "zip", false)?
+  Ok(box)
+}
+
+proc ctrs_env(box: Sand) -> Result[Map[Str], Error] {
+  Ok({PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}", USR_CTRS_RELEASE_PIN: f"{box.dir}/ctrs.pin.json", SYNC_XSH_OFFLINE_URLS: f"{box.dir}/offline.json"})
+}
+
+proc ctrs_task() -> dag.Task {
+  dag.task("ctrs", ["packages"], "ctrs", [])
+}
+
+proc ctrs_state(box: Sand, c: prov_sys.Context) -> Result[Str, Error] {
+  let packages = fixed(box, "packages", [], "installed", 0, "installed", 0)?
+  let results = env (ctrs_env(box)?) { prov_tasks.run_graph(c, [packages, ctrs_task()], 1)? }?
+  let ours = [f"{item.name}:{item.state}" for item in results if item.name == "ctrs"]
+  Ok(ours.join(","))
+}
+
+proc libexec_of(box: Sand) -> Str {
+  box.root + "/usr/local/libexec/ctrs"
+}
+
+proc mode_of(location: Str) -> Result[Int, Error] {
+  Ok(prov_sys.owned_by(Path(location))?.mode)
+}
+
+proc ctrs_probe_of(box: Sand, c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  env (ctrs_env(box)?) { prov_tasks.probe_of(c, ctrs_task())? }
+}
+
+proc ctrs_engine(rig: Rig) -> Result[Unit, Error] {
+  let box = ctrs_box(rig, "ctrs-missing")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let libexec = libexec_of(box)
+  let want = prov_sys.Probe(current: false, detail: f"{libexec} is empty", conflict: false)
+  let found = env (ctrs_env(box)?) { prov_ctrs.binaries_probe(c, prov_ctrs.release_for(c)?)? }?
+  expect(found == want, f"the engine probe: {found.detail}")?
+  expect(ctrs_probe_of(box, c)? == want, "the task probe must report the missing engine")?
+  print "ok: the probe reports the missing engine"
+
+  let applied = ctrs_box(rig, "ctrs-apply")?
+  let ac = context(rig, applied.root, "server", "x86_64")?
+  let dir = libexec_of(applied)
+  same("the first run", ctrs_state(applied, ac)?, "ctrs:applied")?
+  same("the engine", fp"{dir}/ctrs".read_text()?, "engine\n")?
+  same("the agent", fp"{dir}/ctrs-init".read_text()?, "agent\n")?
+  expect(mode_of(f"{dir}/ctrs")? == 0o755 and mode_of(f"{dir}/ctrs-init")? == 0o755, "the binaries must be mode 755")?
+  let source = env (ctrs_env(applied)?) { prov_ctrs.release_for(ac)? }?
+  same("the release record", fp"{dir}/release".read_text()?, prov_ctrs.record_of(source) + "\n")?
+  expect(fp"{applied.root}/etc/init.d/ctrs".read_bytes()? == fp"{rig.here}/services/ctrs".read_bytes()?, "the service is not the managed one")?
+  expect(fp"{applied.root}/usr/local/bin/docker".read_bytes()? == fp"{rig.usr}/dotfiles/base/.local/bin/docker".read_bytes()?, "the launcher is not the managed one")?
+  offline_map(applied, "https://ctrs.test/releases/download/" + TAG, [])?
+  same("the rerun", ctrs_state(applied, ac)?, "ctrs:current")?
+  print "ok: apply installs the pinned engine and a rerun requests nothing"
+
+  let only_archives = ctrs_box(rig, "ctrs-first-request")?
+  let oc = context(rig, only_archives.root, "server", "x86_64")?
+  offline_map(only_archives, "https://ctrs.test/releases/download/" + TAG, [f"ctrs-{TRIPLE}.zip", f"ctrs-init-{TRIPLE}.zip"])?
+  match env (ctrs_env(only_archives)?) { prov_ctrs.install(oc) }? {
+    Ok(_) => { return Err(TestError.Failed("the install must request SHA256SUMS first")) }
+    Err(failure) => contains("the first request", failure.message, "SHA256SUMS")?
+  }
+  print "ok: the first request is SHA256SUMS"
+  Ok()
+}
+
+proc ctrs_variants(rig: Rig) -> Result[Unit, Error] {
+  let box = ctrs_box(rig, "ctrs-xz")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let dir = libexec_of(box)
+  same("the zip install", ctrs_state(box, c)?, "ctrs:applied")?
+  release(box, TAG, "xz engine\n", "xz agent\n", "", "tar.xz", false)?
+  contains("the swapped pin", ctrs_probe_of(box, c)?.detail, f"holds {TAG}, not the pinned {TAG}")?
+  same("the tar.xz install", ctrs_state(box, c)?, "ctrs:applied")?
+  same("the engine", fp"{dir}/ctrs".read_text()?, "xz engine\n")?
+  same("the agent", fp"{dir}/ctrs-init".read_text()?, "xz agent\n")?
+  expect(mode_of(f"{dir}/ctrs-init")? == 0o755, "the agent must be mode 755")?
+  contains("the release record", fp"{dir}/release".read_text()?, f"ctrs-init-{TRIPLE}.tar.xz=")?
+  offline_map(box, "https://ctrs.test/releases/download/" + TAG, [])?
+  same("the rerun", ctrs_state(box, c)?, "ctrs:current")?
+  print "ok: a tar.xz pin replaces a zip install of the same tag"
+
+  let tampered = ctrs_box(rig, "ctrs-tampered")?
+  let tc = context(rig, tampered.root, "server", "x86_64")?
+  let held = libexec_of(tampered)
+  same("the first install", ctrs_state(tampered, tc)?, "ctrs:applied")?
+  let before = fp"{held}/ctrs".read_text()?
+  release(tampered, "release-3333333333333333333333333333333333333333", "engine\n", "agent\n", "archive", "zip", false)?
+  let refused = env (ctrs_env(tampered)?) { prov_ctrs.install(tc) }?
+  match refused {
+    Ok(_) => { return Err(TestError.Failed("a tampered archive must be refused")) }
+    Err(failure) => contains("the tampered archive", failure.message, "not the pinned")?
+  }
+  same("the kept engine", fp"{held}/ctrs".read_text()?, before)?
+  same("the kept agent", fp"{held}/ctrs-init".read_text()?, "agent\n")?
+  print "ok: a tampered archive is refused and keeps the installed engine"
+
+  let sums = ctrs_box(rig, "ctrs-sums")?
+  let sc = context(rig, sums.root, "server", "x86_64")?
+  release(sums, TAG, "engine\n", "agent\n", "sums", "zip", true)?
+  let mismatch = env (ctrs_env(sums)?) { prov_ctrs.install(sc) }?
+  match mismatch {
+    Ok(_) => { return Err(TestError.Failed("a SHA256SUMS mismatch must be refused")) }
+    Err(failure) => {
+      contains("the SHA256SUMS mismatch", failure.message, "SHA256SUMS does not list ctrs-init-")?
+      contains("the SHA256SUMS mismatch", failure.message, " with the pinned digest")?
+    }
+  }
+  expect(!(Path(libexec_of(sums)).exists() ?? false), "nothing may be installed after a SHA256SUMS mismatch")?
+  print "ok: a SHA256SUMS mismatch is refused before any download"
+
+  let pins = ctrs_box(rig, "ctrs-pins")?
+  let pc = context(rig, pins.root, "server", "x86_64")?
+  let pin = fp"{pins.dir}/ctrs.pin.json"
+  pin.write(pin.read_text()?.replace(TAG, with: "0000000000000000000000000000000000000000"))?
+  contains("the bad tag", ctrs_probe_of(pins, pc)?.detail, "tag must be a release-<commit> prerelease")?
+  release(pins, TAG, "engine\n", "agent\n", "", "zip", false)?
+  let riscv = context(rig, pins.root, "server", "riscv64")?
+  contains("the unpinned target", ctrs_probe_of(pins, riscv)?.detail, "pins no ctrs engine and agent for riscv64")?
+  print "ok: pin errors and unpinned targets are failed probes"
+
+  let verify = ctrs_box(rig, "ctrs-verify")?
+  let vc = context(rig, verify.root, "server", "x86_64")?
+  same("the install", ctrs_state(verify, vc)?, "ctrs:applied")?
+  let task = ctrs_task()
+  fp"{verify.dir}/info".write("/var/lib/docker\n")?
+  let failed = env (ctrs_env(verify)?) { prov_tasks.verify_of(vc, task)? }?
+  expect(!failed.current, "docker info for another engine must fail verify")?
+  contains("the failed verify", failed.detail, "does not reach the ctrs engine")?
+  fp"{verify.dir}/info".write("/var/lib/ctrs\n")?
+  let passed = env (ctrs_env(verify)?) { prov_tasks.verify_of(vc, task)? }?
+  expect(passed.current, "docker info reaching the engine must pass verify")?
+  contains("the passed verify", passed.detail, "docker info reached it as josh")?
+  print "ok: verify proves docker info reaches the ctrs engine"
+
+  let resume = ctrs_box(rig, "ctrs-resume")?
+  let rc = context(rig, resume.root, "server", "x86_64")?
+  same("the install", ctrs_state(resume, rc)?, "ctrs:applied")?
+  fp"{libexec_of(resume)}/ctrs-init".remove()?
+  let partial = ctrs_probe_of(resume, rc)?
+  expect(!partial.conflict, "an interrupted install must not conflict")?
+  contains("the interrupted install", partial.detail, "ctrs-init is missing")?
+  same("the resume", ctrs_state(resume, rc)?, "ctrs:applied")?
+  same("the agent", fp"{libexec_of(resume)}/ctrs-init".read_text()?, "agent\n")?
+  print "ok: an interrupted install resumes instead of conflicting"
+
+  let foreign = ctrs_box(rig, "ctrs-foreign")?
+  let fc = context(rig, foreign.root, "server", "x86_64")?
+  same("the install", ctrs_state(foreign, fc)?, "ctrs:applied")?
+  let service = fp"{foreign.root}/etc/init.d/ctrs"
+  service.write("#!/sbin/openrc-run\necho foreign\n")?
+  let clash = ctrs_probe_of(foreign, fc)?
+  expect(clash.conflict, "a foreign service must conflict")?
+  contains("the foreign service", clash.detail, "was not installed by home")?
+  service.write(fp"{rig.here}/services/ctrs".read_bytes()?, 0o755)?
+  fp"{libexec_of(foreign)}/release".remove()?
+  let stray = ctrs_probe_of(foreign, fc)?
+  expect(stray.conflict, "binaries without a release record must conflict")?
+  contains("the unrecorded binaries", stray.detail, f"{libexec_of(foreign)} was not installed by home")?
+  print "ok: foreign files are a conflict"
+  Ok()
+}
+
+proc ctrs_launcher_and_service(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "ctrs-launcher")?
+  let mocks = fp"{box.dir}/mock"
+  mocks.mkdir()?
+  fp"{mocks}/uname".write("#!/bin/sh\nprintf '%s\\n' Linux\n", 0o755)?
+  let argv = fp"{box.dir}/argv"
+  let host = fp"{box.dir}/host"
+  let stub = fp"{mocks}/ctrs"
+  stub.write(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{argv}'\nprintf '%s\\n' \"${{DOCKER_HOST-}}\" > '{host}'\n", 0o755)?
+  let launched = env ({HOME: box.dir, PATH: f"{mocks}:/usr/bin:/bin", CTRS_BIN: stub.display(), DOCKER_HOST: "", DOCKER_CONTEXT: ""}) {
+    exec(box.dir, ["/bin/sh", f"{rig.usr}/dotfiles/base/.local/bin/docker", "--help"])?
+  }?
+  expect(launched.code == 0, f"the launcher exited {launched.code}: {launched.stderr}")?
+  same_list("the ctrs arguments", argv.read_text()?.lines(), ["client", "--help"])?
+  same("the Docker host", host.read_text()?.trim(), "unix:///run/ctrs/docker.sock")?
+  expect(launched.stdout.trim().ends_with("Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"),
+         f"the launcher footer is missing: {launched.stdout}")?
+  contains("the launcher footer", launched.stdout, "docker here is ctrs")?
+  print "ok: the root launcher runs the ctrs client with the Linux socket and footer"
+
+  let service = fp"{rig.here}/services/ctrs".read_text()?.lines()
+  same("the interpreter", service[0], "#!/sbin/openrc-run")?
+  expect(regex.compile(".*joshuarli/ctrs examples/openrc/ctrs at [0-9a-f]{40}.*")?.matches(service[1]), f"the upstream revision is not recorded: {service[1]}")?
+  let body = service.join("\n")
+  contains("the service", body, "command_args=\"daemon\"")?
+  contains("the service", body, "CTRS_SOCKET:=/run/ctrs/docker.sock")?
+  contains("the service", body, "CTRS_SOCKET_GROUP:=ctrs")?
+  print "ok: the service records its upstream revision"
+  Ok()
+}
+
+proc merged(first: Map[Str], second: Map[Str]) -> Map[Str] {
+  var found = first
+  for key in second.keys() { found[key] = second.get(key) ?? "" }
+  found
+}
+
+proc user_default(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "user-default")?
+  put(box, "/etc/os-release", "ID=alpine\n")?
+  put(box, "/etc/apk/repositories", f"{EDGE}/main\n{EDGE}/community\n")?
+  put(box, "/proc/mounts", "/dev/root / xfs rw 0 0\n")?
+  put(box, "/etc/shadow", "josh:$fixture:\n")?
+  put(box, "/etc/passwd", "")?
+  fp"{box.dir}/usr/tools/sync".mkdir(parents: true)?
+  fp"{box.dir}/usr/sync".touch()?
+  fp"{box.dir}/usr/tools/sync/sync.xsh".touch()?
+  fake(box, "apk", "case \"$1\" in --print-arch) echo x86_64 ;; *) exit 1 ;; esac\n")?
+  fake(box, "git", "case \"$*\" in *rev-parse*) echo false ;; *get-url*) echo https://github.com/joshuarli/usr ;; esac\n")?
+  let host = host_for(rig, box, "user-default")?
+  for command in ["apply", "verify", "plan"] {
+    let stopped = env (merged(path_with(box)?, {USER_NAME: ""})) { prov_cli.entry([command, "server"], host)? }?
+    expect(stopped.code == 1, f"{command} must stop at the missing user: {stopped.message}")?
+    contains(f"{command} with an empty USER_NAME", stopped.message, "user josh does not exist")?
+  }
+  print "ok: an empty user name resolves the default user"
+  let named = env (merged(path_with(box)?, {USER_NAME: "ada"})) { prov_cli.entry(["apply", "server"], host)? }?
+  contains("a set USER_NAME", named.message, "user ada does not exist")?
+  print "ok: a set user name is kept"
+  Ok()
+}
+
+const KEY = "tskey-auth-kSECRET123-0123456789abcdef"
+
+proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "authkey")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  fake(box, "su", r"""printf 'user|%s|%s\n' "${TS_AUTHKEY-unset}" "${USER_NAME-unset}"
+""")?
+  fake(box, "show", r"""printf 'run|%s|%s\n' "${TS_AUTHKEY-unset}" "${USER_NAME-unset}"
+""")?
+  let outputs = env (merged(path_with(box)?, {TS_AUTHKEY: KEY})) {
+    [prov_sys.as_user_capture(c, "true")?.stdout, prov_sys.capture(c, ["show"])?.stdout,
+     prov_sys.checked_with(c, ["show"], {USER_NAME: "josh"})?.stdout]
+  }?
+  same("a user command", outputs[0], "user|unset|unset\n")?
+  same("a plain command", outputs[1], "run|unset|unset\n")?
+  same("a command with extra variables", outputs[2], "run|unset|josh\n")?
+  let attached = env (merged(path_with(box)?, {TS_AUTHKEY: KEY})) {
+    prov_sys.interactive(c, ["sh", "-c", r"""test -z "${TS_AUTHKEY+set}" """])?
+  }?
+  expect(attached, "an interactive child inherited the key")?
+  print "ok: children do not inherit the key"
+
+  let ts = sand(rig, "ts")?
+  let keyed = prov_sys.Context(mode: c.mode, user: c.user, arch: c.arch, cpu: c.cpu, authkey: KEY, root: ts.root, usr: c.usr, here: c.here,
+                               owner_uid: c.owner_uid, owner_gid: c.owner_gid, pause: 0ms)
+  let calls = fp"{ts.dir}/calls"
+  let seen = fp"{ts.dir}/seen"
+  fake(ts, "rc-update", "if [ \"$1\" = show ]; then echo tailscale; fi\nexit 0\n")?
+  fake(ts, "rc-service", "exit 0\n")?
+  fake(ts, "tailscale", f"echo \"$*\" >> '{calls}'\nif [ \"$1 $2\" = 'status --json' ]; then echo '{{\"BackendState\": \"NeedsLogin\"}}'; fi\nfor a in \"$@\"; do\n  case \"$a\" in\n    --auth-key=file:*)\n      f=${{a#--auth-key=file:}}\n      printf '%s\\n' \"$f\" > '{seen}.path'\n      cat \"$f\" > '{seen}.key'\n      ls -l \"$f\" | cut -c1-10 > '{seen}.mode'\n      ;;\n  esac\ndone\nexit 0\n")?
+  let sock = fp"{ts.root}/run/tailscale/tailscaled.sock"
+  sock.parent().mkdir(parents: true)?
+  let agent = spawn run ssh-agent -D -a $sock > /dev/null 2> /dev/null?
+  var listening = false
+  for _ in range(50) {
+    if fs.stat(sock, follow_symlinks: true) is Ok(_) {
+      listening = true
+      break
+    }
+    time.sleep(100ms)?
+  }
+  if !listening {
+    process.kill_group(agent.pid, "TERM")?
+    let _ = wait agent?
+    return Err(TestError.Failed("the fixture socket did not appear"))
+  }
+  let applied = env (path_with(ts)?) { prov_tasks.apply_of(keyed, dag.task("tailscale", [], "tailscale", [])) }
+  process.kill_group(agent.pid, "TERM")?
+  let _ = wait agent?
+  let _ = applied?
+  let argvs = lines_of(calls.display())?
+  let ups = [line for line in argvs if line.starts_with("up ")]
+  expect(ups.len() == 1, f"expected one tailscale up, saw {ups.len()}")?
+  expect(KEY not in argvs.join("\n"), "the key reached an argument vector")?
+  same("the key file contents", fp"{seen}.key".read_text()?.trim(), KEY)?
+  same("the key file mode", fp"{seen}.mode".read_text()?.trim(), "-rw-------")?
+  expect(!(Path(fp"{seen}.path".read_text()?.trim()).exists() ?? false), "the key file outlived the command")?
+  print "ok: tailscale up reads the key from a private file, not argv"
+  Ok()
+}
+
+const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
+                       "clang-config", "kernel-modules", "boot-config", "tools", "sysctl", "login-hook", "tailscale"]
+const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
+                        "clang-config", "kernel-modules", "boot-config", "desktop-packages", "tools", "sysctl", "udev", "dwl", "ghostty", "helium",
+                        "volume", "home-session", "home-runtime", "login-hook", "bridge", "home-runtime-conf", "seat", "tailscale"]
+
+proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
+  for arch in ["x86_64", "aarch64"] {
+    same_list(f"the server order on {arch}", graph_names(rig, "server", arch)?, GOLDEN_SERVER)?
+    same_list(f"the desktop order on {arch}", graph_names(rig, "desktop", arch)?, GOLDEN_DESKTOP)?
+  }
+  print "ok: the graph order is the order graphlib gave the Python provisioner"
+  Ok()
+}
+
+proc executor_matches_buildlib(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "executor")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let tasks = [
+    fixed(box, "j", ["d"], "pending", 1, "ok", 0)?,
+    fixed(box, "i", ["g"], "pending", 1, "ok", 0)?,
+    fixed(box, "h", [], "pending", 1, "", 1)?,
+    fixed(box, "g", [], "pending", 1, "still wrong", 1)?,
+    fixed(box, "f", [], "fine", 0, "ok", 0)?,
+    dag.reconciling(fixed(box, "e", ["b"], "there", 0, "ok", 0)?),
+    fixed(box, "d", ["b", "c"], "pending", 1, "ok", 0)?,
+    fixed(box, "c", ["a"], "foreign", 2, "ok", 0)?,
+    fixed(box, "b", ["a"], "pending", 1, "ok", 0)?,
+    fixed(box, "a", [], "pending", 1, "ok", 0)?,
+  ]
+  same_list("the order", [t.name for t in dag.order(tasks)], ["g", "h", "f", "a", "i", "c", "b", "e", "d", "j"])?
+  let results = prov_tasks.run_graph(c, tasks, 1)?
+  same_list("the applied order", applied_names(box)?, ["a", "b", "g", "e", "h"])?
+  same_list("the results", [f"{item.name} {item.state} {item.detail}" for item in results], [
+    "g failed still wrong", "h failed postcondition not satisfied", "f current fine", "a applied ok", "i blocked failed prerequisites: g",
+    "c failed foreign", "b applied ok", "e applied ok", "d blocked failed prerequisites: c", "j blocked failed prerequisites: d",
+  ])?
+  print "ok: the executor reproduces buildlib.dag ordering, blocking, reconcile and postconditions"
+  Ok()
+}
+
+proc resource_locks(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "resources")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let trace = fp"{box.dir}/trace"
+  var tasks: List[dag.Task] = []
+  for name in ["a", "b", "c"] {
+    let probe = fp"{box.dir}/{name}.probe.sh"
+    let apply = fp"{box.dir}/{name}.apply.sh"
+    let verify = fp"{box.dir}/{name}.verify.sh"
+    probe.write("echo pending\nexit 1\n")?
+    verify.write("exit 0\n")?
+    apply.write(f"echo start {name} >> '{trace}'\nsleep 0.4\necho end {name} >> '{trace}'\n")?
+    let task = dag.task(name, [], "scripted", [probe.display(), apply.display(), verify.display()])
+    tasks += [if name == "c" { task } else { dag.holding(task, ["apk"]) }]
+  }
+  let results = prov_tasks.run_graph(c, tasks, 2)?
+  same_list("the outcomes", [f"{item.name} {item.state}" for item in results], ["a applied", "b applied", "c applied"])?
+  let events = lines_of(trace.display())?
+  var running: List[Str] = []
+  for event in events {
+    let parts = event.fields()
+    if parts[0] == "start" and parts[1] in ["a", "b"] {
+      expect([name for name in running if name in ["a", "b"]].is_empty(), f"two tasks holding apk ran together: {events.join(", ")}")?
+    }
+    if parts[0] == "start" { running += [parts[1]] } else { running = [name for name in running if name != parts[1]] }
+  }
+  expect(index_of(events, "start c") < index_of(events, "end a") and index_of(events, "start a") < index_of(events, "end c"),
+         f"independent tasks did not overlap: {events.join(", ")}")?
+  print "ok: tasks holding one resource never run together, others overlap"
+  Ok()
+}
+
+proc graph_validation() -> Result[Unit, Error] {
+  let one = dag.task("one", [], "scripted", [])
+  expect(dag.validate([one, one]) is Err(_), "a duplicate name must be refused")?
+  match dag.validate([dag.task("a", ["gone"], "scripted", [])]) {
+    Ok(_) => { return Err(TestError.Failed("a missing prerequisite must be refused")) }
+    Err(failure) => contains("the missing prerequisite", failure.message, "missing task prerequisites: gone")?
+  }
+  match dag.validate([dag.task("a", ["b"], "scripted", []), dag.task("b", ["a"], "scripted", [])]) {
+    Ok(_) => { return Err(TestError.Failed("a cycle must be refused")) }
+    Err(failure) => contains("the cycle", failure.message, "task dependency cycle")?
+  }
+  print "ok: duplicate names, missing prerequisites and cycles are refused"
+  Ok()
+}
+
+proc note(failures: List[Str], name: Str, outcome: Result[Unit, Error]) -> List[Str] {
+  match outcome {
+    Ok(_) => failures
+    Err(failure) => {
+      eprint f"FAIL {name}: {failure.message}"
+      failures + [name]
+    }
+  }
+}
+
+proc suite(rig: Rig) -> Result[List[Str], Error] {
+  fp"{rig.scratch}".mkdir(parents: true)?
+  var failed: List[Str] = []
+  failed = note(failed, "graph shape", graph_shape(rig))
+  failed = note(failed, "graph order", graph_order_matches_graphlib(rig))
+  failed = note(failed, "failed probe", failed_probe_is_a_failed_check(rig))
+  failed = note(failed, "checkout preflight", recognizes_a_checkout(rig))
+  failed = note(failed, "check before change", check_before_change(rig))
+  failed = note(failed, "executor", executor_matches_buildlib(rig))
+  failed = note(failed, "resource locks", resource_locks(rig))
+  failed = note(failed, "graph validation", graph_validation())
+  failed = note(failed, "managed files", managed_files(rig))
+  failed = note(failed, "sudo shim", sudo_shim_tests(rig))
+  failed = note(failed, "tool launchers", tool_launchers(rig))
+  failed = note(failed, "github key match", github_key_match(rig))
+  failed = note(failed, "desktop checks", desktop_checks(rig))
+  failed = note(failed, "build version commands", build_version_commands(rig))
+  failed = note(failed, "dwl interrupt", dwl_interrupt(rig))
+  failed = note(failed, "edge repositories", edge_repositories())
+  failed = note(failed, "reflink home", reflink_home(rig))
+  failed = note(failed, "ctrs engine", ctrs_engine(rig))
+  failed = note(failed, "ctrs variants", ctrs_variants(rig))
+  failed = note(failed, "ctrs launcher and service", ctrs_launcher_and_service(rig))
+  failed = note(failed, "user default", user_default(rig))
+  failed = note(failed, "auth key handling", auth_key_handling(rig))
+  Ok(failed)
+}
+
+match suite(Rig(here: args[0], usr: args[1], scratch: args[2])) {
+  Ok(failed) => {
+    if failed.is_empty() {
+      print "provision tests passed"
+      exit 0
+    }
+    eprint f"provision tests failed: {failed.join(", ")}"
+    exit 1
+  }
+  Err(failure) => {
+    eprint f"provision tests could not run: {failure.message}"
+    exit 1
+  }
+}

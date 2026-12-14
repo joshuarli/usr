@@ -119,6 +119,7 @@ MDTOOL = Area("a hook or `mdtool`")
 PERF_GATE = Area("`perf-gate-ready`")
 GPU_GATE = Area("`gpu-gate-ready`")
 WOL = Area("`src/wol.py`")
+WIFI = Area("`wifi` benchmark and SSID profiles (`wifi/`)")
 SETUP_LINUX = Area("`host/setup-linux`")
 MACOS_SYNC = Area("macOS sync side effects")
 POWER = Area("Linux `power-policy` or its test harness")
@@ -139,7 +140,7 @@ USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
 HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
                      "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
 CODE_MODE = Area("Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
-                 "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; "
+                 "run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; "
                  "`sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
 EXPORT_COOKIES = Area("`export-cookies`")
 DEVIN_PROVIDER = Area("Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`)")
@@ -202,9 +203,10 @@ REGISTRY: tuple[Check, ...] = (
            "tools/sync/sync_json_text.xsh", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
     Check("pi-git-guard", (GUARD,), ("node", "dotfiles/pi-git-guard-test.mjs"), ("dotfiles/pi-git-guard-test.mjs", "dotfiles/base/.pi/agent/extensions/git-guard"), needs=("node",), note="no Pi login or network"),
     Check("pi-release-install", (PI_RELEASE,), bl("tools/pi/test_release_install.py"), ("tools/pi/",), tmpdir=True),
-    Check("pi-offline", (PI_RELEASE,), bl("tools/pi/test_offline.py"), ("tools/pi/",), tmpdir=True),
-    Check("pi-runtime-profiles", (PI_RELEASE,), py("tools/pi/test_runtime_profiles.py"),
-          ("tools/pi/test_runtime_profiles.py", "tools/sync/pi_offline.py")),
+    Check("pi-offline", (PI_RELEASE,), ("sh", "tools/pi/tests/test.sh", "offline"),
+          ("tools/pi/", "tools/sync/sync_*.xsh", *XSH_TEST, *XSH_RUNTIME), tmpdir=True),
+    Check("pi-runtime-profiles", (PI_RELEASE,), ("sh", "tools/pi/tests/test.sh", "runtime_profiles"),
+          ("tools/pi/tests/", "tools/pi/runtime.pin.json", "tools/sync/sync_*.xsh", *XSH_TEST, *XSH_RUNTIME), tmpdir=True),
     Check("pi-sync-bridge-offline", (PI_BRIDGE_INSTALL,), bl("tools/pi/test_sync_bridge_offline.py"),
           (*WORKER_REG, *HARNESS_SWITCHES, *XSH_RUNTIME, "sync", "tools/sync/*.xsh", "tools/pi/test_sync_bridge_offline.py",
            "tools/pi/runtime.pin.json", "tools/pi/release_cache.py"), note="in a disposable checkout"),
@@ -226,11 +228,12 @@ REGISTRY: tuple[Check, ...] = (
     Check("pi-provider-switches-sdk", (PI_PROFILE,), ("node", "tools/pi/test_provider_switches.mjs"),
           (*HARNESS_SWITCHES, "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/test_provider_switches.mjs"),
           needs=("node",), note="requires bridge development install; no provider requests"),
-    Check("alpine-tuning", (ALPINE,), py("host/alpine/tests/test_tuning.py"), ("host/alpine/tuning.py", "host/alpine/config/sysctl.conf", "host/alpine/tests/test_tuning.py")),
-    Check("alpine-provision", (ALPINE,), bl("host/alpine/tests/test_provision.py"), ("host/alpine/*.py", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs_release.py", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", *BOOTSTRAP, "tools/sync/report.py", "host/alpine/tests/test_provision.py"), tmpdir=True),
+    Check("alpine-tuning", (ALPINE,), ("sh", "host/alpine/tests/static.sh", "tuning"), ("host/alpine/tuning.xsh", "host/alpine/tuning-test.xsh", "host/alpine/tests/static.sh", "host/alpine/config/sysctl.conf", *XSH_RUNTIME), tmpdir=True),
+    Check("alpine-provision", (ALPINE,), ("sh", "host/alpine/provision.sh", "--test"), ("host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt", "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "sync", "tools/sync/*.xsh", "tools/sync/tools.lock.json", *XSH_RUNTIME), tmpdir=True),
     Check("cpu-guard", (CPUGUARD,), xt("cpu-guard"), ("dotfiles/base/.local/bin/cpu-guard", "dotfiles/cpu-guard-test.xsh", *XSH_TEST), tmpdir=True),
     Check("cpu-slot", (CPUSLOT,), xt("cpu-slot"), ("dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.xsh", *XSH_TEST, "docs/cpu-slot.md"), tmpdir=True, platform="linux"),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
+    Check("xsh-run", (XSH,), ("sh", "bootstrap/xsh-run-test.sh"), ("bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"), tmpdir=True),
     xsh_check("xsh-lock", "test_xsh_lock.xsh", run=xs),
     Check("sync-launcher", (DAG,), xs("tools/sync/test_launcher.xsh"),
           ("sync", *BOOTSTRAP, *XSH_RUNTIME, "tools/sync/test_launcher.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"), tmpdir=True, xsh=True),
@@ -312,7 +315,8 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.local/bin/model-attest", "dotfiles/model-attest-test.xsh", *XSH_TEST)),
     Check("sweep", (SWEEP,), xt("sweep"), ("dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.xsh", *XSH_TEST), tmpdir=True),
     Check("export-cookies", (EXPORT_COOKIES,), xt("export-cookies"),
-          ("dotfiles/darwin/.local/bin/export-cookies.py", "dotfiles/export-cookies-test.xsh", *XSH_TEST)),
+          ("tools/export-cookies/", "dotfiles/darwin/.local/bin/export-cookies", "dotfiles/export-cookies-test.xsh", *XSH_TEST),
+          tmpdir=True, platform="darwin"),
     Check("pk", (PK,), xt("pk"), ("dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", *XSH_TEST), tmpdir=True),
     Check("spkill", (SPKILL,), xt("spkill"), ("dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", *XSH_TEST), xsh=True),
     Check("pk-sh-syntax", (PK,), ("sh", "-n", "dotfiles/base/.local/bin/pk"), ("dotfiles/base/.local/bin/pk",)),
@@ -366,7 +370,7 @@ REGISTRY: tuple[Check, ...] = (
           ("dotfiles/base/.agents/skills/orchestrate/", "dotfiles/orchestrate-test.xsh", *XSH_TEST, *CONTRACTS, "tools/policy/policy.generated.json",
            "dotfiles/base/.copilot/", "dotfiles/base/.commandcode/agents/", "dotfiles/base/.codex/config.toml",
            "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json", "dotfiles/base/.config/devin/"), tmpdir=True),
-    Check("instructions", (INSTRUCTIONS,), xt("instructions"), (*CONTRACTS, "dotfiles/base/.local/bin/agent-instructions.py", "dotfiles/instructions-test.xsh", "dotfiles/scratch-check.sh", *XSH_TEST, "harnesses.json"), tmpdir=True),
+    Check("instructions", (INSTRUCTIONS,), xt("instructions"), (*CONTRACTS, "tools/agent-instructions/", "dotfiles/base/.local/bin/agent-instructions", "dotfiles/instructions-test.xsh", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/scratch-check.sh", *XSH_TEST, "harnesses.json"), tmpdir=True),
     Check("reset-agents", (HOOKS,), ("sh", "dotfiles/reset-agents-test.sh"), ("dotfiles/base/.local/bin/reset-agents", "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/reset-agents-test.sh")),
     Check("pre-push", (HOOKS,), ("sh", "pre-push-test.sh"), ("dotfiles/base/.config/git/hooks/", "dotfiles/pre-push-test.sh"), cwd="dotfiles"),
     Check("pre-push-checks", (PUSH_GUARD,), ("sh", ".githooks/pre-push-test.sh"), (".githooks/",), tmpdir=True),
@@ -394,9 +398,10 @@ REGISTRY: tuple[Check, ...] = (
     Check("gpu-gate-ready", (GPU_GATE,), ("sh", "dotfiles/gpu-gate-ready-test.sh"), ("dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/gpu-gate-ready-test.sh")),
     Check("gpu-gate-ready-dash", (GPU_GATE,), ("dash", "dotfiles/gpu-gate-ready-test.sh"), ("dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/gpu-gate-ready-test.sh"), needs=("dash",)),
     Check("wol", (WOL,), py("src/test_wol.py"), ("src/wol.py", "src/test_wol.py"), tmpdir=True),
+    Check("wifi", (WIFI,), xt("wifi"), ("wifi/bin/", "dotfiles/wifi-test.xsh", *XSH_TEST), tmpdir=True, platform="darwin"),
     Check("setup-linux", (SETUP_LINUX,), ("sh", "host/setup-linux-test.sh"), ("host/setup-linux", "host/setup-linux-test.sh")),
     Check("setup-linux-shellcheck", (SETUP_LINUX,), ("shellcheck", "-s", "sh", "host/setup-linux", "host/setup-linux-test.sh"), ("host/setup-linux", "host/setup-linux-test.sh"), needs=("shellcheck",)),
-    Check("macos-sync", (MACOS_SYNC,), py("host/macos/sync-test.py"), ("host/macos/", "tools/sync/sync_host.xsh")),
+    Check("macos-sync", (MACOS_SYNC,), ("sh", "host/macos/test.sh", "sync-test.xsh"), ("host/macos/", "tools/sync/sync_host.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"), tmpdir=True),
     Check("power-policy", (POWER,), ("sh", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh")),
     Check("power-policy-dash", (POWER,), ("dash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("dash",)),
     Check("power-policy-busybox", (POWER,), ("busybox", "ash", "dotfiles/power-policy-test.sh"), ("dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"), needs=("busybox",)),
@@ -418,24 +423,25 @@ REGISTRY: tuple[Check, ...] = (
     Check("usr-hook-standards", (USR_HOOK, STANDARDS), xt("standards-native"),
           ("tools/usr-hook/", "tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/standards-native-test.xsh", *XSH_TEST),
           tmpdir=True, needs=("cargo",), xsh=True),
-    Check("code-mode-toggle", (CODE_MODE,), py("tools/code-mode/test_toggle.py"),
-          ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude"), tmpdir=True),
-    Check("code-mode-admission", (CODE_MODE,), py("tools/code-mode/test_admission.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-probe", (CODE_MODE,), py("tools/code-mode/test_probe.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-journey", (CODE_MODE,), py("tools/code-mode/test_journey.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-lifecycle", (CODE_MODE,), py("tools/code-mode/test_lifecycle.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-matrix", (CODE_MODE,), py("tools/code-mode/test_matrix.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-tools", (CODE_MODE,), py("tools/code-mode/test_tools.py"),
-          ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
+    Check("code-mode-toggle", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "toggle"),
+          ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude", *XSH_TEST), tmpdir=True),
+    Check("code-mode-admission", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "admission"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-probe", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "probe"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-journey", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "journey"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-lifecycle", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "lifecycle"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-matrix", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "matrix"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-tools", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "tools"),
+          ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo", *XSH_TEST), tmpdir=True),
     Check("todo", (TODO,), ("sh", "tools/todo/tests/parity.sh"),
           ("tools/todo/", "dotfiles/base/.local/bin/todo", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "tools/sync/sync_json_text.xsh"), tmpdir=True),
     Check("agent-run", (AGENT_RUN,), ("sh", "tools/agent-run/tests/test.sh"),
           ("tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "tools/sync/sync_json_text.xsh", "tools/policy/policy.generated.json"), tmpdir=True),
-    Check("usage", (USAGE_TOOL,), py("tools/usage/tests/test_usage.py"), ("tools/usage/", "dotfiles/base/.local/bin/usage"), tmpdir=True),
-    Check("close-stale-prs", (CLOSE_STALE_PRS,), py("tools/close-stale-prs/tests/test_close_stale_prs.py"),
-          ("tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs.py"), tmpdir=True),
+    Check("usage", (USAGE_TOOL,), xt("usage"),
+          ("tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", *XSH_TEST), tmpdir=True),
+    Check("close-stale-prs", (CLOSE_STALE_PRS,), xt("close-stale-prs"),
+          ("tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs", "dotfiles/close-stale-prs-test.xsh", *XSH_TEST), tmpdir=True),
     Check("bench", (BENCH,), ("sh", "tools/bench/tests/test.sh"),
           ("tools/bench/", "tools/sync/sync_inventory.xsh", "tools/sync/sync_links.xsh", "tools/sync/sync_ownership.xsh", "bootstrap/xsh-run",
            "bootstrap/xsh-runtime.lock"), tmpdir=True),
@@ -448,9 +454,8 @@ REGISTRY: tuple[Check, ...] = (
     Check("session", (SESSION,), ("sh", "tools/session/tests/test.sh"),
           ("tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"), tmpdir=True),
-    Check("macos-tool", (MACOS_TOOLS,), py("host/macos/macos-test.py"), ("host/macos/macos", "host/macos/macos-test.py"), tmpdir=True),
-    Check("macos-lean", (MACOS_TOOLS,), py("host/macos/lean-test.py"), ("host/macos/lean.py", "host/macos/lean-test.py"), tmpdir=True),
-    Check("macos-ruff", (MACOS_TOOLS,), ("uvx", RUFF, "check", "host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), ("host/macos/macos", "host/macos/macos-test.py", "host/macos/lean.py", "host/macos/lean-test.py"), needs=("uvx",)),
+    Check("macos-tool", (MACOS_TOOLS,), ("sh", "host/macos/test.sh", "macos-test.xsh"), ("host/macos/macos", "host/macos/macos.xsh", "host/macos/macos_args.xsh", "host/macos/macos_prefs.xsh", "host/macos/plist.xsh", "host/macos/lean.xsh", "host/macos/lean-worker.xsh", "host/macos/macos-test.xsh", "host/macos/test.sh", *XSH_RUNTIME), tmpdir=True),
+    Check("macos-lean", (MACOS_TOOLS,), ("sh", "host/macos/test.sh", "lean-test.xsh"), ("host/macos/lean.xsh", "host/macos/lean-worker.xsh", "host/macos/plist.xsh", "host/macos/lean-test.xsh", "host/macos/test.sh", *XSH_RUNTIME), tmpdir=True),
 )
 
 SUITE: tuple[str, ...] = (
@@ -462,7 +467,7 @@ SUITE: tuple[str, ...] = (
     "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider",
     "orchestrate", "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
     "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",
-    "session", "skills", "project-skills", "wol",
+    "session", "skills", "project-skills", "wol", "wifi",
 )
 
 BY_ID = {check.id: check for check in REGISTRY}

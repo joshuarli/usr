@@ -179,16 +179,16 @@ class PlannerTests(unittest.TestCase):
 
     def test_python_sources_and_tests_select_their_behavior_suites(self):
         pins = {
-            "tools/usage/src/usage": "usage",
-            "tools/usage/tests/test_usage.py": "usage",
+            "tools/usage/src/usage.xsh": "usage",
+            "dotfiles/usage-test.xsh": "usage",
             "dotfiles/base/.local/bin/usage": "usage",
-            "tools/close-stale-prs/src/close_stale_prs.py": "close-stale-prs",
-            "tools/close-stale-prs/tests/test_close_stale_prs.py": "close-stale-prs",
-            "dotfiles/base/.local/bin/close-stale-prs.py": "close-stale-prs",
+            "tools/close-stale-prs/src/close_stale_prs.xsh": "close-stale-prs",
+            "dotfiles/close-stale-prs-test.xsh": "close-stale-prs",
+            "dotfiles/base/.local/bin/close-stale-prs": "close-stale-prs",
             "tools/sync/checks.py": "sync-checks",
             "tools/sync/test_checks.py": "sync-checks",
             "dotfiles/setup-kache-test.xsh": "setup-kache",
-            "tools/pi/test_runtime_profiles.py": "pi-runtime-profiles",
+            "tools/pi/tests/test_runtime_profiles.xsh": "pi-runtime-profiles",
         }
         for path, check_id in pins.items():
             plan = checks.plan([Change(path)], LINUX, no_shebang)

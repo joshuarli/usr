@@ -5,15 +5,15 @@ network settings and never restarts the Wi-Fi interface.
 
 ## CLI
 
-`bin/wifi.py` is the implementation (Python 3 standard library only). The `.sh`
-files are thin wrappers for the same commands.
+`bin/wifi` is the entry point and runs `bin/wifi.xsh` on the pinned XSH runtime.
+The `.sh` files are thin wrappers for the same commands.
 
 ```sh
-python3 bin/wifi.py --help
-python3 bin/wifi.py bench BEFORE
-python3 bin/wifi.py summary BEFORE
-python3 bin/wifi.py compare BEFORE AFTER
-python3 bin/wifi.py profile detect
+bin/wifi --help
+bin/wifi bench BEFORE
+bin/wifi summary BEFORE
+bin/wifi compare BEFORE AFTER
+bin/wifi profile detect
 ```
 
 `bench` writes `results/<LABEL>/raw.log` (all raw command output) and
