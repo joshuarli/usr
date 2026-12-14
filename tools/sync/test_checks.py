@@ -188,7 +188,7 @@ class PlannerTests(unittest.TestCase):
             "tools/sync/checks.py": "sync-checks",
             "tools/sync/test_checks.py": "sync-checks",
             "dotfiles/setup-kache-test.xsh": "setup-kache",
-            "tools/pi/test_runtime_profiles.py": "pi-runtime-profiles",
+            "tools/pi/tests/test_runtime_profiles.xsh": "pi-runtime-profiles",
         }
         for path, check_id in pins.items():
             plan = checks.plan([Change(path)], LINUX, no_shebang)

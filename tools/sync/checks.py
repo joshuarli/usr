@@ -140,7 +140,7 @@ USR_HOOK = Area("`usr-hook` native hooks (`tools/usr-hook`)")
 HOOK_FASTPATH = Area("tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
                      "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
 CODE_MODE = Area("Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
-                 "run `python3 -I tools/code-mode/probe.py check --claude --native` for the real interactive startup; "
+                 "run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; "
                  "`sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
 EXPORT_COOKIES = Area("`export-cookies`")
 DEVIN_PROVIDER = Area("Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`)")
@@ -203,9 +203,10 @@ REGISTRY: tuple[Check, ...] = (
            "tools/sync/sync_json_text.xsh", *CONTRACTS, "dotfiles/base/.agents/skills/do/", "dotfiles/base/.agents/skills/orchestrate/"), tmpdir=True),
     Check("pi-git-guard", (GUARD,), ("node", "dotfiles/pi-git-guard-test.mjs"), ("dotfiles/pi-git-guard-test.mjs", "dotfiles/base/.pi/agent/extensions/git-guard"), needs=("node",), note="no Pi login or network"),
     Check("pi-release-install", (PI_RELEASE,), bl("tools/pi/test_release_install.py"), ("tools/pi/",), tmpdir=True),
-    Check("pi-offline", (PI_RELEASE,), bl("tools/pi/test_offline.py"), ("tools/pi/",), tmpdir=True),
-    Check("pi-runtime-profiles", (PI_RELEASE,), py("tools/pi/test_runtime_profiles.py"),
-          ("tools/pi/test_runtime_profiles.py", "tools/sync/pi_offline.py")),
+    Check("pi-offline", (PI_RELEASE,), ("sh", "tools/pi/tests/test.sh", "offline"),
+          ("tools/pi/", "tools/sync/sync_*.xsh", *XSH_TEST, *XSH_RUNTIME), tmpdir=True),
+    Check("pi-runtime-profiles", (PI_RELEASE,), ("sh", "tools/pi/tests/test.sh", "runtime_profiles"),
+          ("tools/pi/tests/", "tools/pi/runtime.pin.json", "tools/sync/sync_*.xsh", *XSH_TEST, *XSH_RUNTIME), tmpdir=True),
     Check("pi-sync-bridge-offline", (PI_BRIDGE_INSTALL,), bl("tools/pi/test_sync_bridge_offline.py"),
           (*WORKER_REG, *HARNESS_SWITCHES, *XSH_RUNTIME, "sync", "tools/sync/*.xsh", "tools/pi/test_sync_bridge_offline.py",
            "tools/pi/runtime.pin.json", "tools/pi/release_cache.py"), note="in a disposable checkout"),
@@ -421,15 +422,15 @@ REGISTRY: tuple[Check, ...] = (
     Check("usr-hook-standards", (USR_HOOK, STANDARDS), xt("standards-native"),
           ("tools/usr-hook/", "tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/standards-native-test.xsh", *XSH_TEST),
           tmpdir=True, needs=("cargo",), xsh=True),
-    Check("code-mode-toggle", (CODE_MODE,), py("tools/code-mode/test_toggle.py"),
-          ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude"), tmpdir=True),
-    Check("code-mode-admission", (CODE_MODE,), py("tools/code-mode/test_admission.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-probe", (CODE_MODE,), py("tools/code-mode/test_probe.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-journey", (CODE_MODE,), py("tools/code-mode/test_journey.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-lifecycle", (CODE_MODE,), py("tools/code-mode/test_lifecycle.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-matrix", (CODE_MODE,), py("tools/code-mode/test_matrix.py"), ("tools/code-mode/",), tmpdir=True),
-    Check("code-mode-tools", (CODE_MODE,), py("tools/code-mode/test_tools.py"),
-          ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo"), tmpdir=True),
+    Check("code-mode-toggle", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "toggle"),
+          ("tools/code-mode/", "dotfiles/base/.claude/settings.json", "dotfiles/base/.local/lib/harness-shims/claude", *XSH_TEST), tmpdir=True),
+    Check("code-mode-admission", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "admission"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-probe", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "probe"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-journey", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "journey"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-lifecycle", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "lifecycle"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-matrix", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "matrix"), ("tools/code-mode/", *XSH_TEST), tmpdir=True),
+    Check("code-mode-tools", (CODE_MODE,), ("sh", "tools/code-mode/tests/test.sh", "tools"),
+          ("tools/code-mode/", "tools/todo/", "dotfiles/base/.local/bin/todo", *XSH_TEST), tmpdir=True),
     Check("todo", (TODO,), ("sh", "tools/todo/tests/parity.sh"),
           ("tools/todo/", "dotfiles/base/.local/bin/todo", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
            "tools/sync/sync_json_text.xsh"), tmpdir=True),

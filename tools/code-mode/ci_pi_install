@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+root=$(CDPATH='' cd -- "$here/../.." && pwd -P)
+case "$(uname -sm)" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'ci-pi-install: unsupported XSH host: %s\n' "$(uname -sm)" >&2; exit 2 ;;
+esac
+library=$(sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" "$here/src/library_path.xsh")
+XSH_MODULE_PATH=$library:$root/tools/sync:$here/src
+export XSH_MODULE_PATH
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/src/ci_pi_install_cli.xsh" "$root" "$@"
