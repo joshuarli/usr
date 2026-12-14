@@ -149,7 +149,7 @@ const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instruct
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md",
   "docs/agent-setup.md"]
-const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.py", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
+const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
                           "dotfiles/base/.local/bin/harness-enabled"]
 const DEVIN_GUARD = Area(label: "Devin native bridge guard")
 const STANDARDS_INPUTS = ["tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",

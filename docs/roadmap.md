@@ -84,7 +84,7 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
   - `tools/mdtool`: Unicode normalization, regex lookaround and backreferences, Unicode `\w`, and a diff library ([xsh#225](https://github.com/laputa-systems/xsh/issues/225)).
   - `src/wol.py`: UDP ([xsh#229](https://github.com/laputa-systems/xsh/issues/229)).
   - `tools/hook-fastpath` replay and shell: a TCP listener and child rusage (xsh#229).
-  - `tools/sync/test_xsh_acquire.py` and the trimmed `xsh_prepared.py` it imports: a TCP/TLS loopback server (xsh#229) and keeping a new-session child owned by its handle ([xsh#232](https://github.com/laputa-systems/xsh/issues/232), fix in xsh#234).- **Blocked on releases:**
+  - `tools/sync/test_xsh_acquire.py` and the trimmed `xsh_prepared.py` it imports: an HTTPS loopback server with server-side TLS (xsh#229; `net.listen` from xsh#238 has no TLS) and keeping a new-session child owned by its handle ([xsh#232](https://github.com/laputa-systems/xsh/issues/232), fix in xsh#234).- **Blocked on releases:**
   - `tools/usr-hook` release inputs need the next usr-hook release.
   - USR-173 needs an XSH release that carries xsh#223; releases are dispatched by hand (`release.yml`), not scheduled, and the latest (`release-439ecf3d`) predates #223. Then bump `bootstrap/xsh-runtime.lock` and finish branch `perf/ownership-stream-digest`.
   - USR-175 and USR-176 need a buildlib release containing BLIB-12 and BLIB-13 (buildlib #105, merged) published to the registry. That release is the owner's.
@@ -391,7 +391,7 @@ Freeze workload and thresholds at CM-0; no post-hoc exclusion of failed tasks. A
 - **Default:** by owner decision (2026-12-12) sync runs XSH from `bootstrap/xsh-runtime.lock` and `bootstrap/xsh-library.lock`; a nonempty `SYNC_EXECUTOR` exits 2. The open qualification gaps (USR-183, Linux arm64 public fetch) and cost gaps (fresh `links` 9.5 to 14 times Python wall time before the durability change; 89 to 132 MiB peak RSS) are accepted. Until the executor deletion lands, reverting the flip commit is the only rollback; formats are unchanged, so a reverted Python reads an XSH home.
 - **No fallback:** a command XSH cannot run exits 2 before anything changes; it never falls back to Python.
 - **Compatibility:** XSH keeps reading Python-era state (records, proofs, `.dl-owned-*` temporaries, hard-link-published links, link journals); tests pin it as recorded input.
-- **Out of scope:** the developer runners (`check`, `check docs`, `check-parallel`) on `bootstrap/buildlib-run`; `buildlib-run` and `python.lock`; `harnesses.py`, `pi_release.py`, `pi_offline.py`; other allowlisted Python tools; the standalone Buildlib archive.
+- **Out of scope:** the developer runners (`check`, `check docs`, `check-parallel`) on `bootstrap/buildlib-run`; `buildlib-run` and `python.lock`; other allowlisted Python tools; the standalone Buildlib archive.
 - **Performance acceptance:** the usr sync rows (`make bench`, `tools/bench/bench.py`) are XSH's performance workload. Measure it only after correctness, on a quiet host, in the cold, warm and edited prepared-cache states, with exact runtime and source identities.
 
 ### State

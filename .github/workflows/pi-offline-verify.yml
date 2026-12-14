@@ -51,7 +51,7 @@ jobs:
           node tools/skills/skills.ts check
           TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_release_install
           TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline
-          sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py
+          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_bridge_offline
           sh dotfiles/xsh-test.sh pi
           TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_bridge_worker
           # The full repository suite expects no system PyYAML C extension; isolate it
