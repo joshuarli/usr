@@ -2161,15 +2161,17 @@ proc test_accept_checks_empty_unknown_and_ignore_case(launcher: Path, scratch: P
 
   let mixed_case_checks = """[{"__typename":"CheckRun","name":"macOS-Arm","status":"QUEUED","conclusion":""},{"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"SUCCESS"}]"""
   write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", mixed_case_checks)?
-  let case_ignored = run_accept(launcher, r, ["--dry-run", "--json", "--ignore-check", "MACOS-ARM"], {})?
-  assert_eq_int("--ignore-check matches check names case-insensitively", case_ignored.code, 0)?
-  let case_report = json.decode(case_ignored.stdout)?.require(Map[Any])?
+  let case_mismatch = run_accept(launcher, r, ["--dry-run", "--json", "--ignore-check", "MACOS-ARM"], {})?
+  assert_eq_int("--ignore-check does not match a check name that differs in case", case_mismatch.code, 5)?
+  let exact = run_accept(launcher, r, ["--dry-run", "--json", "--ignore-check", "macOS-Arm"], {})?
+  assert_eq_int("--ignore-check matches the exact check name", exact.code, 0)?
+  let exact_report = json.decode(exact.stdout)?.require(Map[Any])?
   var saw_ignored = false
-  for item in list_at(case_report, "checks")? {
+  for item in list_at(exact_report, "checks")? {
     let table = item.require(Map[Any])?
     if str_at(table, "name")? == "macOS-Arm" and bool_at(table, "ignored")? { saw_ignored = true }
   }
-  assert_true("case-insensitive ignored check is recorded as ignored", saw_ignored)?
+  assert_true("exactly named ignored check is recorded as ignored", saw_ignored)?
   let not_exact_case = run_accept(launcher, r, ["--dry-run", "--ignore-check", "macos"], {})?
   assert_eq_int("--ignore-check still requires the full name", not_exact_case.code, 5)?
   Ok()
@@ -2353,7 +2355,7 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   test_accept_repo_and_branch_safety(launcher, scratch)?
   print "ok: accept refuses detached/mismatched branches, cross-repository PRs, repo mismatches, and protected branches"
   test_accept_checks_empty_unknown_and_ignore_case(launcher, scratch)?
-  print "ok: accept treats empty checks and UNKNOWN as retryable and matches ignore-check case-insensitively"
+  print "ok: accept treats empty checks and UNKNOWN as retryable and matches ignore-check names exactly"
   test_accept_merge_race_and_failure_paths(launcher, scratch)?
   print "ok: accept guards head races, re-reads after failed merges, leases branch deletes, fetches moved bases, and substitutes placeholders once"
   Ok()

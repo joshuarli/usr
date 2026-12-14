@@ -49,7 +49,7 @@ type PrInfo = {
 type MergedInfo = {state: Str, merge_sha: Str?, head_sha: Str?, url: Str?}
 
 const GH_VIEW_FIELDS = "state,isDraft,mergeable,headRefName,headRefOid,baseRefName,baseRefOid,statusCheckRollup,mergeCommit,url,isCrossRepository,headRepository"
-const HEX_OID = rx"^[0-9a-f]{40,64}$"
+const HEX_OID = rx"^([0-9a-f]{40}|[0-9a-f]{64})$"
 
 const CHECK_SCRIPT = r"""
 PATH=@PATH@
@@ -341,7 +341,7 @@ proc origin_slug(url: Str) -> Str? {
   f"{owner}/{name}".lower()
 }
 
-proc derive_checks(entries: List[Any], ignored_lower: List[Str]) -> List[record.AcceptCheck] {
+proc derive_checks(entries: List[Any], ignored_names: List[Str]) -> List[record.AcceptCheck] {
   var out: List[record.AcceptCheck] = []
   for raw in entries {
     let table = match raw.require(Map[Any]) {
@@ -385,7 +385,7 @@ proc derive_checks(entries: List[Any], ignored_lower: List[Str]) -> List[record.
         status = "pending"
       }
     }
-    out = out.push(record.AcceptCheck(name: name, status: status, conclusion: conclusion, ignored: name.lower() in ignored_lower))
+    out = out.push(record.AcceptCheck(name: name, status: status, conclusion: conclusion, ignored: name in ignored_names))
   }
   out
 }
@@ -760,9 +760,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     }
   }
 
-  var ignored_lower: List[Str] = []
-  for name in opts.ignore_checks { ignored_lower = ignored_lower.push(name.lower()) }
-  let checks = derive_checks(pr.checks, ignored_lower)
+  let checks = derive_checks(pr.checks, opts.ignore_checks)
   if pr.state != "OPEN" {
     errors = errors.push(f"check 5 (PR open, not draft, mergeable, checks green): PR is {pr.state}, expected OPEN")
   }

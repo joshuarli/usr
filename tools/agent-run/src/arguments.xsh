@@ -205,7 +205,7 @@ const ACCEPT_HELP = """
 
   Options:
     --pr OWNER/REPO#N     Pull request to merge (required)
-    --ignore-check NAME   Ignore one check by exact name, case-insensitively (repeatable)
+    --ignore-check NAME   Ignore one check by exact, case-sensitive name (repeatable)
     --allow-no-checks     Allow a PR that reports no checks at all
     --json                Print one result object
     --dry-run             Run every check and print the plan without mutating anything
