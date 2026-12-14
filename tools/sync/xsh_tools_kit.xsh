@@ -1,5 +1,6 @@
 ##! Shared fixtures for the XSH sync tool tests: a disposable checkout and home, served offline URLs, archives that match Python's tarfile bytes, and the observations the recordings hold.
 
+use sync_ownership
 use xsh_prepared as xp
 
 ## One archive member. kind is "file", "dir", "symlink", "hardlink" or "fifo"; link is the target of a link.
@@ -223,6 +224,11 @@ export proc put(location: Path, text: Str, mode: Int = 0o644) -> Result[Unit, Er
   Ok()
 }
 
+## Gives the file at location exactly mode, keeping its content.
+export proc set_mode(location: Path, mode: Int) -> Result[Unit, Error] {
+  put_bytes(location, location.read_bytes()?, mode)
+}
+
 ## Writes bytes at location with exactly mode, creating its parents.
 export proc put_bytes(location: Path, data: Bytes, mode: Int = 0o644) -> Result[Unit, Error] {
   location.parent().mkdir(parents: true)?
@@ -325,7 +331,7 @@ export proc drop_env(c: xp.Case, name: Str) -> Result[Unit, Error] {
 
 ## Restricts this process's prepared-program cache to its owner, as the runtime requires before it stores programs there.
 export proc private_cache() -> Result[Unit, Error] {
-  Path(xp.prepared_cache()?).chmod(0o700)
+  sync_ownership.make_private(Path(xp.prepared_cache()?))
 }
 
 ## The variables a sync run receives: the hermetic environment and the test's changes, verified to stay inside the test root.
@@ -389,7 +395,7 @@ export proc made(c: xp.Case, mode: Int) -> Result[Int, Error] {
 
 ## Gives every home this test creates the set-group-ID bit, as Alpine's adduser home passes it down.
 export proc setgid_home(c: xp.Case) -> Result[Unit, Error] {
-  c.root.chmod(0o2755)?
+  sync_ownership.set_directory_mode(c.root, 0o2755)?
   reset_home(c)?
   xp.expect(made(c, 0)? != 0, "this filesystem does not pass a set-group-ID bit to new directories")
 }

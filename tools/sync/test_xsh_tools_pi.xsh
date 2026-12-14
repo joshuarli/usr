@@ -450,7 +450,7 @@ proc tamper(c: xp.Case, which: Str) -> Result[Unit, Error] {
   let receipt = fp"{release}/.usr-pi-release.json"
   match which {
     "content" => fp"{release}/bin/pi".write(SHELL)
-    "mode" => fp"{release}/bin/pi".chmod(0o700)
+    "mode" => kit.set_mode(fp"{release}/bin/pi", 0o700)
     "link" => {
       fp"{release}/node_modules/pi-subagents/index.js".unlink()?
       fp"{release}/node_modules/pi-subagents/index.js".symlink(to: Path("elsewhere"))

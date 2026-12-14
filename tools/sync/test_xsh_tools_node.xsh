@@ -1,5 +1,6 @@
 ##! The XSH Node.js, npm, pnpm, agent-browser and dsh installers on disposable homes, replayed against fixtures recorded from Python sync.
 
+use sync_ownership
 use xsh_prepared as xp
 use xsh_tools_kit as kit
 
@@ -150,8 +151,7 @@ proc nodejs_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
     }
     "unreadable_copy" => {
       let directory = kit.node_home(c, f"{kit.node_version()?}-npm10.0.0-{kit.node_target()?}", kit.NodeHome(npm: "10.5.0", version: kit.node_version()?))?
-      fp"{directory}/secret".write("x")?
-      fp"{directory}/secret".chmod(0o000)
+      kit.put(fp"{directory}/secret", "x", 0o000)
     }
     "unmanaged_after_current" => {
       let _ = newest_home(c, launchers: false)?
@@ -652,8 +652,7 @@ proc pnpm_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       fp"{root}/releases/v10.1.0-{digest[0..12]}".mkdir(parents: true)
     }
     "pnpm_keeping" => {
-      launcher.write(SHELL)?
-      launcher.chmod(0o644)
+      kit.put(launcher, SHELL, 0o644)
     }
     "pnpm_codesign" => kit.script(c, "bin/codesign", "#!/bin/sh\nexit 1\n")
     else => xp.fail(f"unknown change: {name}")
@@ -704,8 +703,7 @@ proc browser_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       fp"{native}/releases/v0.50.0-{digest[0..12]}".mkdir(parents: true)
     }
     "browser_keeping" => {
-      launcher.write(SHELL)?
-      launcher.chmod(0o644)?
+      kit.put(launcher, SHELL, 0o644)?
       kit.home_at(c, ".local/state/dl").mkdir(parents: true)?
       kit.home_at(c, ".local/state/dl/agent-browser").write("v0.0.1:" + zeros() + "\n")
     }
@@ -932,8 +930,7 @@ proc dsh_installed(c: xp.Case, o: Map[Str]) -> Result[Unit, Error] {
   let root = dsh_root(c)
   fp"{root}/bin".mkdir(parents: true)?
   for name in ["dsh", "dsh-tui"] {
-    fp"{root}/bin/{name}".write(SHELL)?
-    fp"{root}/bin/{name}".chmod(0o755)?
+    kit.put(fp"{root}/bin/{name}", SHELL, 0o755)?
   }
   let directory = dsh_package(c)
   directory.mkdir(parents: true)?
@@ -942,8 +939,7 @@ proc dsh_installed(c: xp.Case, o: Map[Str]) -> Result[Unit, Error] {
     kit.root_at(c, "elsewhere.yml").write(if variant == "none" { "" } else { patch_text(variant) })?
     fp"{directory}/cordis.patch.yml".symlink(to: kit.root_at(c, "elsewhere.yml"))?
   } else if variant != "none" {
-    fp"{directory}/cordis.patch.yml".write(patch_text(variant))?
-    fp"{directory}/cordis.patch.yml".chmod(0o644)?
+    kit.put(fp"{directory}/cordis.patch.yml", patch_text(variant), 0o644)?
   }
   dsh_state(c).mkdir(parents: true)?
   fp"{dsh_state(c)}/dsh".write("1.0.0\n")?
@@ -964,8 +960,7 @@ proc dsh_legacy(c: xp.Case, o: Map[Str]) -> Result[Unit, Error] {
   launcher.parent().mkdir(parents: true)?
   if xp.kind_at(launcher) != "" { launcher.unlink()? }
   if option(o, "file", "") != "" {
-    launcher.write(SHELL)?
-    launcher.chmod(0o755)?
+    kit.put(launcher, SHELL, 0o755)?
   } else {
     let link = option(o, "link", "../lib/node_modules/@deepseek-ai/dsh/lib/bin.js")
     if link != "" { launcher.symlink(to: Path(link.replace("<package>", with: package.display())))? }
@@ -982,10 +977,9 @@ proc dsh_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
     "dsh_installed" => dsh_installed(c, o)
     "dsh_legacy" => dsh_legacy(c, o)
     "dsh_stale" => {
-      fp"{dsh_package(c)}/cordis.patch.yml".write(patch_text("patch"))?
-      fp"{dsh_package(c)}/cordis.patch.yml".chmod(0o640)
+      kit.put(fp"{dsh_package(c)}/cordis.patch.yml", patch_text("patch"), 0o640)
     }
-    "dsh_unprotect" => dsh_package(c).chmod(0o755)
+    "dsh_unprotect" => sync_ownership.set_directory_mode(dsh_package(c), 0o755)
     "dsh_flag" => kit.flag(c, o.get("name")?)
     "dsh_stray_root" => root.mkdir(parents: true)
     "dsh_symlinked_root" => {
@@ -1000,7 +994,7 @@ proc dsh_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
     }
     "dsh_pnpm_missing" => kit.root_at(c, "bin/pnpm").unlink()
     "dsh_missing_record" => fp"{dsh_state(c)}/dsh".unlink()
-    "dsh_unwritable" => dsh_package(c).chmod(0o500)
+    "dsh_unwritable" => sync_ownership.set_directory_mode(dsh_package(c), 0o500)
     "dsh_patch_directory" => fp"{dsh_package(c)}/cordis.patch.yml".mkdir(parents: true)
     "dsh_keeping" => {
       fp"{root}/bin".mkdir(parents: true)?

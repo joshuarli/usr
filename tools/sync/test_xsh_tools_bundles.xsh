@@ -1,6 +1,7 @@
 ##! The XSH zig, node-build and uv release-bundle installers on disposable homes, over served releases, offline, replayed against fixtures recorded from Python sync.
 
 use sync_json_text
+use sync_ownership
 use xsh_prepared as xp
 use xsh_tools_kit as kit
 
@@ -758,8 +759,7 @@ proc layout_mutation(c: xp.Case, which: Str) -> Result[Unit, Error] {
     }
     "foreign_launcher" => {
       fp"{place}/.local/bin".mkdir(parents: true)?
-      fp"{place}/.local/bin/zig".write("#!/bin/sh\nexit 0\n")?
-      fp"{place}/.local/bin/zig".chmod(0o755)
+      kit.put(fp"{place}/.local/bin/zig", "#!/bin/sh\nexit 0\n", 0o755)
     }
     "foreign_current" => {
       slot.mkdir(parents: true)?
@@ -967,8 +967,7 @@ proc node_build_keeps_an_installed_launcher(c: xp.Case) -> Result[Unit, Error] {
   let fresh = run_tool(c, "node-build")?
   let launcher = home(c, ".local/bin/node-build")
   launcher.unlink()?
-  launcher.write("#!/bin/sh\n")?
-  launcher.chmod(0o755)?
+  kit.put(launcher, "#!/bin/sh\n", 0o755)?
   node_feed(c, [])?
   let kept = run_tool(c, "node-build")?
   xp.check(c.fixture, maps([fresh, kept]))?
@@ -1057,12 +1056,11 @@ proc node_build_existing_release_directory(c: xp.Case) -> Result[Unit, Error] {
   let binary = home(c, f".local/share/node-build/{TAG}/node/bin/node")
   binary.write("#!/bin/sh\nexit 1\n")?
   let broken = run_tool(c, "node-build", 1)?
-  binary.chmod(0o644)?
+  kit.set_mode(binary, 0o644)?
   let plain = run_tool(c, "node-build", 1)?
   binary.unlink()?
   let missing = run_tool(c, "node-build", 1)?
-  binary.write("not a program\n")?
-  binary.chmod(0o755)?
+  kit.put(binary, "not a program\n", 0o755)?
   let malformed = run_tool(c, "node-build", 1)?
   xp.check(c.fixture, maps([broken, plain, missing, malformed]))?
   for outcome in [broken, plain, missing] { xp.has("existing release", detail(outcome)?, "already exists")? }
@@ -1213,8 +1211,7 @@ proc uv_codesign_failure(c: xp.Case) -> Result[Unit, Error] {
 proc stage_managed_node(c: xp.Case, mode: Int) -> Result[Path, Error] {
   let managed = fp"{c.root}/home/.local/share/nodejs/current/bin"
   managed.mkdir(parents: true)?
-  fp"{managed}/node".write("#!/bin/sh\nexit 0\n")?
-  fp"{managed}/node".chmod(mode)?
+  kit.put(fp"{managed}/node", "#!/bin/sh\nexit 0\n", mode)?
   let seen = fp"{c.root}/seen"
   if xp.kind_at(seen) != "" { seen.unlink()? }
   Ok(managed)
@@ -1400,7 +1397,7 @@ proc cases() -> Result[List[Str], Error] {
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   kit.setup(c)?
   kit.set_env(c, "SYNC_VERBOSE", "1")?
-  if kit.on_linux()? { c.root.chmod(0o2700)? }
+  if kit.on_linux()? { sync_ownership.set_directory_mode(c.root, 0o2700)? }
   match c.name {
     "XshToolsBundlesTests.test_zig_install_cached_reuse_and_unverified_refusal_match_python" => zig_install_cached_reuse_and_unverified_refusal(c)
     "XshToolsBundlesTests.test_zig_reuse_reselects_a_stale_state_or_current_link_like_python" => zig_reuse_reselects(c)
