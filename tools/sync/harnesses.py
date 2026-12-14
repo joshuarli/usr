@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import sys
 from typing import Mapping
 
@@ -22,12 +22,6 @@ CLI_HARNESSES = {
     "agy": "antigravity", "antigravity": "antigravity",
     "copilot": "copilot", "fx": "fx", "muse": "muse", "dsh": "deepseek",
 }
-CONTEXT_HARNESSES = {
-    ".claude": "claude", ".codex": "codex", ".commandcode": "command-code",
-    ".pi": "pi", ".config/opencode": "opencode", ".config/devin": "devin",
-    ".gemini": "antigravity", ".copilot": "copilot", ".fx": "fx",
-    ".config/muse": "muse", ".config/dsh": "deepseek", ".dsh": "deepseek",
-}
 
 
 def read_switches(root: Path = ROOT) -> dict[str, bool]:
@@ -43,34 +37,6 @@ def read_switches(root: Path = ROOT) -> dict[str, bool]:
 def bridge_enabled(switches: Mapping[str, bool]) -> bool:
     """The shared bridge switch does not disable any native harness."""
     return switches[BRIDGE_ID]
-
-
-def tool_enabled(tool: str, switches: Mapping[str, bool]) -> bool:
-    """Non-harness tools are unaffected by the switchboard."""
-    harness = CLI_HARNESSES.get(tool)
-    return harness is None or switches[harness]
-
-
-def install_enabled(tool: str, switches: Mapping[str, bool]) -> bool:
-    # Pi Go still needs OpenCode's read-only credential-export command. Keeping
-    # that executable does not enable its native configuration or launch path.
-    return tool_enabled(tool, switches) or (tool == "opencode" and switches["pi"] and switches["opencode-go"])
-
-
-def context_enabled(relative: PurePosixPath, switches: Mapping[str, bool]) -> bool:
-    for prefix, harness in CONTEXT_HARNESSES.items():
-        parent = PurePosixPath(prefix)
-        if relative == parent or parent in relative.parents:
-            if not switches[harness]:
-                return False
-            break
-    profiles = PurePosixPath(".pi/agent/agents")
-    if profiles in relative.parents:
-        if relative.name.startswith("devin-"):
-            return switches["devin"]
-        if relative.stem in {"scout", "mechanic", "worker", "expert"}:
-            return switches["opencode-go"]
-    return True
 
 
 PI_PROVIDERS = frozenset({"opencode-go", "devin"})
