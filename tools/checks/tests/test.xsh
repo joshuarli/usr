@@ -910,6 +910,14 @@ proc the_runtime_probe_honors_the_link_overrides() -> Result[Unit, Error] {
   fp"{modules}/install.xsh".write("")?
   let usable = env ({SYNC_LINKS_XSH: "/bin/sh", SYNC_LINKS_XSH_BUILDLIB: modules.display()}) { driver.xsh_unavailable() }?
   xsh_test.same("a complete override", usable, "")?
+  let real = fp"{modules}/xsh-real"
+  real.write("#!/bin/sh\n")?
+  real.chmod(493)?
+  cd (modules) { run.text ln -s xsh-real xsh }?
+  let linked = env ({SYNC_LINKS_XSH: fp"{modules}/xsh".display(), SYNC_LINKS_XSH_BUILDLIB: modules.display()}) { driver.xsh_unavailable() }?
+  xsh_test.same("an override through a relative symlink", linked, "")?
+  let missing = env ({SYNC_LINKS_XSH: fp"{modules}/absent".display(), SYNC_LINKS_XSH_BUILDLIB: modules.display()}) { driver.xsh_unavailable() }?
+  xsh_test.expect(missing != "", "a missing executable was accepted")?
   let partial = env ({SYNC_LINKS_XSH: "/bin/sh", SYNC_LINKS_XSH_BUILDLIB: ""}) { driver.xsh_unavailable() }?
   xsh_test.same("a partial override", partial, "set SYNC_LINKS_XSH to an absolute xsh executable and SYNC_LINKS_XSH_BUILDLIB to a buildlib XSH module directory, or neither")?
   let relative = env ({SYNC_LINKS_XSH: "sh", SYNC_LINKS_XSH_BUILDLIB: modules.display()}) { driver.xsh_unavailable() }?

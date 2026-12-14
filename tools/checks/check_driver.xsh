@@ -336,11 +336,19 @@ proc runtime_triple() -> Result[Str, Error] {
   Err(CheckError.Setup(f"no pinned XSH runtime for {host}"))
 }
 
+# Path.executable does not follow symlinks, and an override such as /bin/sh or ~/.local/bin/xsh is often one.
+proc runnable(program: Path) -> Bool {
+  match program.resolve() {
+    Ok(target) => target.executable() ?? false
+    Err(_) => false
+  }
+}
+
 proc obtain_runtime() -> Result[Unit, Error] {
   let program = env.get("SYNC_LINKS_XSH") ?? ""
   let modules = env.get("SYNC_LINKS_XSH_BUILDLIB") ?? ""
   if program != "" or modules != "" {
-    let usable = program.starts_with("/") and modules.starts_with("/") and Path(program).executable()? and (fp"{modules}/install.xsh".is_file() ?? false)
+    let usable = program.starts_with("/") and modules.starts_with("/") and runnable(Path(program)) and (fp"{modules}/install.xsh".is_file() ?? false)
     return Ok() when usable
     return Err(CheckError.Setup("set SYNC_LINKS_XSH to an absolute xsh executable and SYNC_LINKS_XSH_BUILDLIB to a buildlib XSH module directory, or neither"))
   }
