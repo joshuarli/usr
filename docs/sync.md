@@ -277,7 +277,7 @@ Known limits:
 ```sh
 sh tools/sync/run-xsh.sh test_links
 SYNC_LINKS_XSH=/absolute/xsh SYNC_LINKS_XSH_BUILDLIB=/absolute/buildlib/src/buildlib/xsh \
-  sh bootstrap/buildlib-run -- -P -s tools/sync/test_integration.py
+  sh tools/sync/run-xsh.sh test_integration
 ```
 
 Keep `TMPDIR` free of group and world write. Agent-desktop refuses a directory with a group- or world-writable ancestor. The XSH suites use [recorded fixtures](development.md#run-checks) to check results, including recovery from earlier link journals, home trees and ownership records.

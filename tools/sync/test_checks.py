@@ -220,12 +220,12 @@ class PlannerTests(unittest.TestCase):
                 skipped = {p.check.id for p in plan.checks if p.skip}
                 self.assertEqual(SLOW_XSH, skipped & (PER_PUSH_XSH | SLOW_XSH))
         fixture = set(ids(checks.plan([Change("tools/sync/test_integration.py")], LINUX, no_shebang)))
-        self.assertLessEqual({"sync-integration", "xsh-integration", "xsh-fleet", "xsh-doctor", "xsh-recovery", "xsh-tools-node"}, fixture)
+        self.assertLessEqual({"sync-integration", "xsh-fleet", "xsh-doctor", "xsh-recovery", "xsh-tools-node"}, fixture)
         self.assertNotIn("xsh-json-text", fixture)
 
     def test_each_xsh_test_module_selects_its_own_check(self):
         modules = {"test_json_text.xsh": "xsh-json-text", "test_xsh_host.py": "xsh-host", "test_xsh_tools_pi.py": "xsh-tools-pi",
-                   "test_links.xsh": "xsh-links", "test_xsh_acquire.py": "xsh-acquire", "test_xsh_concurrency.py": "xsh-concurrency",
+                   "test_links.xsh": "xsh-links", "test_integration.xsh": "xsh-integration", "test_xsh_acquire.py": "xsh-acquire", "test_xsh_concurrency.py": "xsh-concurrency",
                    "test_xsh_bridges.py": "xsh-bridges"}
         for module, check_id in modules.items():
             with self.subTest(module=module):
