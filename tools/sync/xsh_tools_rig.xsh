@@ -42,13 +42,13 @@ export proc dir(name: Str, mode: Int = 0o700) -> Member {
 }
 
 ## A symbolic link to target.
-export proc sym(name: Str, target: Str) -> Member {
-  Member(name: name, kind: .Sym, data: bytes.from_text(""), target: target, mode: 0o755)
+export proc sym(name: Str, target: Str, mode: Int = 0o755) -> Member {
+  Member(name: name, kind: .Sym, data: bytes.from_text(""), target: target, mode: mode)
 }
 
 ## A hard link to target.
-export proc hard(name: Str, target: Str) -> Member {
-  Member(name: name, kind: .Hard, data: bytes.from_text(""), target: target, mode: 0o755)
+export proc hard(name: Str, target: Str, mode: Int = 0o755) -> Member {
+  Member(name: name, kind: .Hard, data: bytes.from_text(""), target: target, mode: mode)
 }
 
 ## A FIFO.
@@ -118,7 +118,7 @@ proc tar_header(member: Member) -> Result[Bytes, Error] {
   let before = bytes.concat([padded(name, 100)?, octal_field(member.mode.bit_and(0o7777), 8)?, octal_field(0, 8)?, octal_field(0, 8)?,
                              octal_field(size, 12)?, octal_field(0, 12)?])
   let after = bytes.concat([padded(member.target, 100)?, bytes.from_text("ustar"), bytes.zero(1)?, bytes.from_text("00"), bytes.zero(64)?,
-                            octal_field(0, 8)?, octal_field(0, 8)?, bytes.zero(155)?])
+                            bytes.zero(16)?, bytes.zero(155)?])
   let kind = bytes.from_text(tar_type(member.kind))
   let blank = bytes.from_text("        ")
   let sum = byte_sum(before) + byte_sum(blank) + byte_sum(kind) + byte_sum(after)

@@ -417,7 +417,7 @@ Next: 213
 ### USR-209 · P4 · harness_b test has a vacuous assertion
 
 - **Area:** Tests · sync harness
-- **Where:** tools/sync/test_xsh_tools_harness_b.py (around line 539)
+- **Where:** tools/sync/test_xsh_tools_harness_b.xsh (around line 790)
 - **Problem:** An assertion near line 539 holds whatever the installer does, so the case it belongs to cannot fail on the behaviour it names. Found during the USR-140 dead-code pass.
 - **Recommendation:** Assert the observable outcome the case names, and confirm the test fails against a broken installer. Acceptance: mutating the installer behaviour makes the case fail.
 - **Fix with:** test-audit
