@@ -1,5 +1,6 @@
 ##! The XSH test harness itself: the hermetic environment, the tree listing, the fingerprint and the fixture replay and update flow.
 
+use sync_ownership
 use xsh_prepared as xp
 
 const MODULE = "test_xsh_prepared"
@@ -133,7 +134,7 @@ proc a_child_gets_exactly_the_environment_it_is_given(c: xp.Case) -> Result[Unit
 proc the_prepared_cache_is_private(c: xp.Case) -> Result[Unit, Error] {
   let cache = Path(xp.prepared_cache()?)
   xp.same_int("created", xp.mode_at(cache)?, 0o700)?
-  cache.chmod(0o755)?
+  sync_ownership.set_directory_mode(cache, 0o755)?
   xp.same("same cache", xp.prepared_cache()?, cache.display())?
   xp.same_int("narrowed", xp.mode_at(cache)?, 0o700)
 }

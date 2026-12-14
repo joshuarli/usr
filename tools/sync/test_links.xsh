@@ -627,8 +627,8 @@ proc t69(c: xp.Case) -> Result[Unit, Error] {
   put(w, ".tracked")?
   state.mkdir()?
   let plan = plan_of(w)?
-  state.chmod(0o500)?
-  defer { state.chmod(0o700)? }
+  sync_ownership.set_directory_mode(state, 0o500)?
+  defer { sync_ownership.set_directory_mode(state, 0o700)? }
   match apply(w, plan) {
     Ok(_) => xp.fail("a journal write into a read-only directory succeeded")?
     Err(failure) => raised("apply", failure, "OSError", "")?
@@ -961,10 +961,10 @@ proc t74(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
   let made = home_file(w, "made")
   made.mkdir()?
-  made.chmod(0o755)?
+  sync_ownership.set_directory_mode(made, 0o755)?
   let target = fp"{w.root}/elsewhere"
   target.mkdir()?
-  target.chmod(0o755)?
+  sync_ownership.set_directory_mode(target, 0o755)?
   let swapped = home_file(w, "swapped")
   swapped.symlink(to: target)?
   let regular = home_file(w, "regular")
@@ -1046,7 +1046,7 @@ proc restore_journal_seed(w: World, seed: Map[Any]) -> Result[Path, Error] {
   let meta = fs.stat(if "stage" in links { stage } else { destination })?
   let journal_dir = Path(f"{w.owned}.pending-links")
   journal_dir.mkdir()?
-  journal_dir.chmod(0o700)?
+  sync_ownership.make_private(journal_dir)?
   let journal = fp"{journal_dir}/{hash.sha256(bytes.from_text(destination.display())).hex()}.json"
   journal.write(json.encode(entry.set("device", meta.dev).set("inode", meta.ino))? + "\n", mode: 0o600)?
   let lines = swapped(seed.get("claims")?, w.root)?.require(List[Str])?

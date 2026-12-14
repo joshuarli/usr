@@ -173,7 +173,8 @@ proc a_world_readable_writer_lease_is_narrowed_in_place(c: xp.Case) -> Result[Un
   let lease = lease_of(rig)
   lease.parent().mkdir(parents: true)?
   lease.write("")?
-  lease.chmod(0o644)?
+  let widened = xp.exec(["/bin/chmod", "644", lease.display()], rig.found, rig.root)?
+  xp.expect(widened.code == 0, f"chmod 644 {lease}: {widened.err}")?
   let before = fs.stat(lease)?
   let _ = sync(rig, ["links"])?
   let after = fs.stat(lease)?
