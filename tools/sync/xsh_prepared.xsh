@@ -171,6 +171,7 @@ export proc prepared_cache() -> Result[Str, Error] {
   let base = env.get("TMPDIR") ?? "/tmp"
   let found = fp"{Path(base).resolve()?}/xsh-prepared-{process.current_pid()?}"
   found.mkdir(parents: true)?
+  found.chmod(0o700)?
   Ok(found.display())
 }
 

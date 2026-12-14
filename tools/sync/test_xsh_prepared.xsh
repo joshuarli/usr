@@ -8,6 +8,7 @@ const CASES = [
   "HermeticEnvironmentTests.test_a_leaked_variable_is_refused",
   "HermeticEnvironmentTests.test_the_runtime_inputs_are_accepted",
   "HermeticEnvironmentTests.test_a_child_gets_exactly_the_environment_it_is_given",
+  "HermeticEnvironmentTests.test_the_prepared_cache_is_private",
   "FixtureTreeTests.test_a_home_lists_without_the_test_root_or_host_bits",
   "FixtureTreeTests.test_a_set_group_id_bit_the_home_lacks_is_listed",
   "FixtureTreeTests.test_an_unreadable_file_and_sorted_ownership_lines_list_as_a_reader_returns_them",
@@ -127,6 +128,14 @@ proc a_child_gets_exactly_the_environment_it_is_given(c: xp.Case) -> Result[Unit
   let probed = xp.run_script(script, [], found, c.root)?
   xp.expect(probed.code == 0, f"script exit {probed.code}: {probed.err}")?
   xp.same("script sees only its environment", probed.out, "1\nunset\n")
+}
+
+proc the_prepared_cache_is_private(c: xp.Case) -> Result[Unit, Error] {
+  let cache = Path(xp.prepared_cache()?)
+  xp.same_int("created", xp.mode_at(cache)?, 0o700)?
+  cache.chmod(0o755)?
+  xp.same("same cache", xp.prepared_cache()?, cache.display())?
+  xp.same_int("narrowed", xp.mode_at(cache)?, 0o700)
 }
 
 const SCRIPT_BODY = "#!/bin/sh\n"
@@ -347,6 +356,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "HermeticEnvironmentTests.test_a_leaked_variable_is_refused" => a_leaked_variable_is_refused(c)
     "HermeticEnvironmentTests.test_the_runtime_inputs_are_accepted" => the_runtime_inputs_are_accepted(c)
     "HermeticEnvironmentTests.test_a_child_gets_exactly_the_environment_it_is_given" => a_child_gets_exactly_the_environment_it_is_given(c)
+    "HermeticEnvironmentTests.test_the_prepared_cache_is_private" => the_prepared_cache_is_private(c)
     "FixtureTreeTests.test_a_home_lists_without_the_test_root_or_host_bits" => a_home_lists_without_the_test_root_or_host_bits(c)
     "FixtureTreeTests.test_a_set_group_id_bit_the_home_lacks_is_listed" => a_set_group_id_bit_the_home_lacks_is_listed(c)
     "FixtureTreeTests.test_an_unreadable_file_and_sorted_ownership_lines_list_as_a_reader_returns_them" => an_unreadable_file_and_sorted_ownership_lines_list_as_a_reader_returns_them(c)
