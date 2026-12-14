@@ -211,7 +211,7 @@ A running `pi-subagent-bridge mcp` server publishes a local Unix domain socket u
 
 ## Verification
 
-Run `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py` and `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_offline.py`, then the affected [bridge checks](../tools/pi-subagent-bridge/README.md#tests). The runtime suite installs the pinned archive from `.work/cache/pi-releases`, downloading it once from the pinned release when that cache is empty. It skips runtime checks without a supported Node; skips are not SDK or extension proof. Offline fixtures cannot prove live provider compatibility, authentication refresh, quota, or successful account-backed tool execution. Record those separately using the disposable-worktree live gate.
+Run `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py` and `TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline`, then the affected [bridge checks](../tools/pi-subagent-bridge/README.md#tests). The runtime suite installs the pinned archive from `.work/cache/pi-releases`, downloading it once from the pinned release when that cache is empty. It skips runtime checks without a supported Node; skips are not SDK or extension proof. Offline fixtures cannot prove live provider compatibility, authentication refresh, quota, or successful account-backed tool execution. Record those separately using the disposable-worktree live gate.
 
 The direct API checks include a fresh native TUI process without importing Pi
 ahead of the launcher. Its network-disabled HTTP dispatcher checks that parent

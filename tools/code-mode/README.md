@@ -6,7 +6,7 @@
 
 ```sh
 make toggle-claude-code-mode                   # flip, then stage dotfiles/base/.claude/settings.json
-python3 -I tools/code-mode/toggle.py --status  # on or off
+sh tools/code-mode/toggle --status  # on or off
 ```
 
 The toggle owns one value: `env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in the tracked Claude user settings. On adds `"1"` as the last line of the `env` block. Off removes that line, so the file returns to the same bytes it had before. The toggle stages only that file. It refuses unstaged edits to the file and leaves other staged work alone. It also refuses any value other than an absent value or `"1"`: an explicit `"0"` is an override the owner sets by hand, and upstream lets a `0` anywhere beat a `1`.
@@ -17,7 +17,7 @@ The toggle owns one value: `env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in the track
 
 | Launcher | Route | Code Mode |
 | --- | --- | --- |
-| `claude` (harness shim) | interactive native CLI | supported; the shim passes the variable through unchanged (`test_toggle.py`) |
+| `claude` (harness shim) | interactive native CLI | supported; the shim passes the variable through unchanged (`tests/test_toggle.xsh`) |
 | `claude-api` | print mode (`claude -p`) with an API key | unsupported: Code Mode is interactive-only |
 | `claude-ds`, `claude-or` | `ANTHROPIC_BASE_URL` gateways | unsupported: upstream refuses gateways and proxies |
 
@@ -26,9 +26,9 @@ On an unsupported path Claude Code prints why and runs with the ordinary tools; 
 ## Probe
 
 ```sh
-python3 -I tools/code-mode/probe.py inventory                 # read-only facts as JSON
-python3 -I tools/code-mode/probe.py check --all               # toggle, startup classifier, agent-mail and todo pilots
-python3 -I tools/code-mode/probe.py check --claude --native   # real interactive startup
+sh tools/code-mode/probe inventory                 # read-only facts as JSON
+sh tools/code-mode/probe check --all               # toggle, startup classifier, agent-mail and todo pilots
+sh tools/code-mode/probe check --claude --native   # real interactive startup
 ```
 
 `check --claude --native` starts the real CLI in a PTY with the variable set, in this checkout, and classifies the startup line: `on`, `restart`, `unavailable` with its reason, `needs-confirmation` or `declined`. It never sends a keystroke, so no prompt reaches the model and it never answers the first-use confirmation, which is an account-level choice. It ends the session with SIGTERM to its process group and keeps draining the terminal until the child exits. Exit status 3 means an owner or environment gate, which the JSON `gate` field names.
@@ -38,10 +38,10 @@ python3 -I tools/code-mode/probe.py check --claude --native   # real interactive
 Pi 1.10.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. Explicit `--tools +codemode`, profile policy, or a Code Mode-exposed MCP server can activate it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for qualified interactive API sessions through the [profile policy](../policy/README.md).
 
 ```sh
-python3 -I tools/code-mode/probe.py check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another
+sh tools/code-mode/probe check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another
 ```
 
-CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../../.github/workflows/pi-code-mode.yml)): macOS arm64 on the host, and Linux x64 and arm64 musl in a digest-pinned Alpine container (GitHub's JavaScript actions need glibc, so checkout stays on the host). `sh tools/code-mode/ci-pi.sh host` or `ci-pi.sh linux/arm64` runs the same steps locally: Node from `tools.lock.json`, the runtime through `pi_release.install`, both digest-verified. The Alpine image needs `bash`, `git`, GNU `grep` (the benchmark workloads use `--include`), `procps-ng` and `python3` besides the installers' own tools. The x64 container needs a CPU with the pinned builds' x86-64-v3 floor; QEMU on Apple silicon dies with an illegal instruction, so run it on a native x64 host.
+CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../../.github/workflows/pi-code-mode.yml)): macOS arm64 on the host, and Linux x64 and arm64 musl in a digest-pinned Alpine container (GitHub's JavaScript actions need glibc, so checkout stays on the host). `sh tools/code-mode/ci-pi.sh host` or `ci-pi.sh linux/arm64` runs the same steps locally: Node from `tools.lock.json`, the runtime through `ci_pi_install`, both digest-verified. The Alpine image needs `bash`, `git`, GNU `grep` (the benchmark workloads use `--include`), `procps-ng` and `python3` besides the installers' own tools. The x64 container needs a CPU with the pinned builds' x86-64-v3 floor; QEMU on Apple silicon dies with an illegal instruction, so run it on a native x64 host.
 
 `check --pi` runs three Node tests in turn. Each drives SDK sessions against a loopback provider that scripts the model's calls:
 
@@ -98,17 +98,17 @@ The live runner records a per-session JSON line and a summary.
 ## Live lifecycle journey (CM-1)
 
 ```sh
-python3 -I tools/code-mode/journey.py code       # Code Mode requested
-python3 -I tools/code-mode/journey.py ordinary   # the comparison arm, Code Mode off
+sh tools/code-mode/journey code       # Code Mode requested
+sh tools/code-mode/journey ordinary   # the comparison arm, Code Mode off
 ```
 
-Each run sends one prompt to the account's model through the harness shim, so it spends subscription usage; it is not part of `check --all`. The scratch workspace has a deny rule for `Read(./secret.txt)` and `Bash(cat:*)`, and logging `PreToolUse`/`PostToolUse` hooks, one of which blocks a `Write` to `blocked.txt` with exit 2. The run trusts that scratch folder only. The prompt reads two files concurrently, writes a third, tries both denied operations and the hook-blocked write, and asks a read-only Explore subagent to write a file. The verdict requires the joined file written once, both denials returning errors, no `PostToolUse` for a denied call, the secret absent from the transcript, no file from the blocked write or the subagent, and the expected hooks. In Code Mode it also requires a hook on every script call (`repl_` ID) and on the outer `REPL` call. `test_journey.py` checks the verdict offline against mutants: a missing inner hook, a duplicated write, a swallowed denial, a broadened subagent, an ignored hook block, a script call recorded as a model call, and a missing outer hook.
+Each run sends one prompt to the account's model through the harness shim, so it spends subscription usage; it is not part of `check --all`. The scratch workspace has a deny rule for `Read(./secret.txt)` and `Bash(cat:*)`, and logging `PreToolUse`/`PostToolUse` hooks, one of which blocks a `Write` to `blocked.txt` with exit 2. The run trusts that scratch folder only. The prompt reads two files concurrently, writes a third, tries both denied operations and the hook-blocked write, and asks a read-only Explore subagent to write a file. The verdict requires the joined file written once, both denials returning errors, no `PostToolUse` for a denied call, the secret absent from the transcript, no file from the blocked write or the subagent, and the expected hooks. In Code Mode it also requires a hook on every script call (`repl_` ID) and on the outer `REPL` call. `tests/test_journey.xsh` checks the verdict offline against mutants: a missing inner hook, a duplicated write, a swallowed denial, a broadened subagent, an ignored hook block, a script call recorded as a model call, and a missing outer hook.
 
 ```sh
-python3 -I tools/code-mode/lifecycle.py   # Code Mode only; about six minutes
+sh tools/code-mode/lifecycle   # Code Mode only; about six minutes
 ```
 
-`lifecycle.py` covers the session lifecycle in one Code Mode session. It runs a private agent-mail hub on loopback, with scratch `XDG_CONFIG_HOME` and `XDG_STATE_HOME`, so no live mailbox is touched. The workspace denies `mcp__agent-mail__send` and adds a `PostToolUse` disk hook. That hook is a `usr-hook` built with the `fixture` feature, which always reads a free-space counter just below the 16 GiB threshold. It keeps its own state directory, because the user's disk hook reads the real, healthy counter and would clear a shared claim. The session runs five turns:
+`lifecycle` covers the session lifecycle in one Code Mode session. It runs a private agent-mail hub on loopback, with scratch `XDG_CONFIG_HOME` and `XDG_STATE_HOME`, so no live mailbox is touched. The workspace denies `mcp__agent-mail__send` and adds a `PostToolUse` disk hook. That hook is a `usr-hook` built with the `fixture` feature, which always reads a free-space counter just below the 16 GiB threshold. It keeps its own state directory, because the user's disk hook reads the real, healthy counter and would clear a shared claim. The session runs five turns:
 
 1. One script writes `e1.txt`, runs a command past its timeout and waits 20 s. While it waits, the hub delivers a mail and an ask. The verdict requires the command to move to the background, the mail to surface on a script call's hook (`repl_` ID), and the ask to block `Stop` until the model answers it. The command's later completion must reach the session as a task notification naming the script call. The session must get exactly one disk notice, on a script call's hook.
 2. A script calls the denied MCP tool. The call must fail inside the script, no mail may reach the hub, and no `PostToolUse` may fire for it. The deny rule removes the tool from the script's `tools` object, so the call fails as "not a function".
@@ -116,13 +116,13 @@ python3 -I tools/code-mode/lifecycle.py   # Code Mode only; about six minutes
 4. The session is closed and resumed with `--resume`. The resumed turn must run through `REPL` and read `e1.txt`.
 5. After `/compact`, the transcript must record a compact boundary, and the next turn must run through `REPL`.
 
-`test_lifecycle.py` checks that verdict offline against a mutant for each requirement.
+`tests/test_lifecycle.xsh` checks that verdict offline against a mutant for each requirement.
 
 ```sh
-python3 -I tools/code-mode/matrix.py   # Code Mode only; about 20 s
+sh tools/code-mode/matrix   # Code Mode only; about 20 s
 ```
 
-`matrix.py` sends one prompt that one script must carry out:
+`matrix` sends one prompt that one script must carry out:
 - **Paths computed at run time:** the script reads three files named only in `index.txt`, and writes their sum to `result.txt`.
 - **Dependent steps:** it then runs `check.sh`, which checks that sum.
 - **Concurrent same-file edits:** `Promise.all` makes five `edit` calls on separate lines of `slots.txt`.
@@ -136,7 +136,7 @@ The verdict, judged from the hook log, requires:
 - the five edits overlapped (every `PreToolUse` before the first `PostToolUse`), and all five landed;
 - the failed read reached the script as an error, both in the transcript's own tool result and in the reply.
 
-`test_matrix.py` checks that verdict offline against a mutant for each requirement.
+`tests/test_matrix.xsh` checks that verdict offline against a mutant for each requirement.
 
 ## Recorded results
 
@@ -144,4 +144,4 @@ The verdict, judged from the hook log, requires:
 
 The agent-mail MCP pilot (`check --tools`) found that `tools/call` did not enforce the schema it advertised. An extra `identity` argument sent mail as another session on the host, and wrongly typed values reached the hub. The server now rejects anything outside the advertised names, required fields and JSON types with `-32602`. Results are still JSON text in one `text` content block, and errors still come back as JSON-RPC errors rather than `isError` results. Neither encoding changes until a native Code Mode session shows the value shape a script receives.
 
-The `todo` CLI pilot (`test_tools.py`) is the second candidate: it had the most calls of the five candidates in local Claude transcripts. It already composes. `add --json` returns the record whose `id` feeds `edit`, `show` and `close`, and invalid input exits 1 with a `todo:` message on stderr and no write. Two gaps remain. Errors are not machine-readable under `--json`, and "not found" and "invalid" share exit status 1. Neither changes without a measured Code Mode task that needs the distinction.
+The `todo` CLI pilot (`tests/test_tools.xsh`) is the second candidate: it had the most calls of the five candidates in local Claude transcripts. It already composes. `add --json` returns the record whose `id` feeds `edit`, `show` and `close`, and invalid input exits 1 with a `todo:` message on stderr and no write. Two gaps remain. Errors are not machine-readable under `--json`, and "not found" and "invalid" share exit status 1. Neither changes without a measured Code Mode task that needs the distinction.
