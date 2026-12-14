@@ -5,6 +5,10 @@
     "hex": {
       "type": "streamable-http",
       "url": "https://app.hex.tech/mcp"
+    },
+    "linear": {
+      "type": "streamable-http",
+      "url": "https://mcp.linear.app/mcp"
     }
   },
   "model": "muse-ember-1.1",
