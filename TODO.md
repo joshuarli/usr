@@ -226,6 +226,15 @@ Next: 215
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
+### USR-213 · P3 · agent-run's run-directory lock can be taken twice, never reclaimed, or abandoned while live
+
+- **Area:** agent-run · Claude lanes
+- **Where:** tools/agent-run/src/runner.xsh:67-90 (lock_run, unlock_run); tools/agent-run/src/claude.xsh:279-284,385-407; tools/agent-run/tests/test.xsh:1263
+- **Problem:** The independent review of PR #137 (merge 3c421d1d) found four non-blocking gaps. (1) Two waiters that both find the holder dead each delete the lock and take it, so a crashed `resume` followed by two concurrent waiters can still auto-resume twice. (2) A crash between `mkdir` and writing the pid, or between the two removals in `unlock_run`, leaves a lock with no pid that is never reclaimed. (3) A remote `resume` can hold the lock for about 195 s (five 30 s ssh calls plus slot wait) while `wait`/`status` give up at 120 s and suggest deleting a live lock. (4) The real-tmux resume test asserts turn 2 retakes slot 1, which holds only under the fake `flock`: real util-linux `flock` passes the lock descriptor to the background `sleep`, so turn 2 takes slot 2, as docs/agent-run.md itself says.
+- **Recommendation:** Reclaim a stale lock by renaming it to a unique name and rechecking the pid after `mkdir`; treat a pid-less lock older than a short grace period as stale; make the wait bound exceed the longest hold. Run the real-tmux resume test with real `flock` on Linux and assert the documented slot. Acceptance: a test with two concurrent waiters over a dead holder resumes once, and the resume test passes with real `flock` on Threadripper.
+- **Fix with:** none
+- **Effort:** S
+
 ### USR-214 · P3 · decide's stalled-server test reports network_error under make test load
 
 - **Area:** decide · tests
@@ -270,7 +279,6 @@ Next: 215
 - **Recommendation:** If FX is promoted, choose production wall and step budgets, make the cap an admitted policy value rather than a constant, and qualify a long real task under it.
 - **Fix with:** none
 - **Effort:** S
-
 ### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 
 - **Area:** Sync
@@ -279,6 +287,7 @@ Next: 215
 - **Recommendation:** Before any pi-build retirement, move runtime packaging, provenance and pinning to another pinned release source, and verify sh sync tools pi installs and the bridge links to that closure unchanged.
 - **Fix with:** none
 - **Effort:** M
+
 ### USR-93 · P4 · Pi-lane and FX workers lack the planned pinned research tools (pi-web-access MCP)
 
 - **Area:** Delegation
@@ -430,13 +439,4 @@ Next: 215
 - **Problem:** USR-178 records install intents before writing, but sync_app_tools, the node, Pi and archive installers record intents only for their directories, not for the files they link or write, so an interrupted run there can still leave an unclaimed file.
 - **Recommendation:** Record a file intent at each file write in those installers. Acceptance: an interrupted-install test per installer shows the partial file is claimed.
 - **Fix with:** single-source-of-truth
-- **Effort:** S
-
-### USR-213 · P3 · agent-run's run-directory lock can be taken twice, never reclaimed, or abandoned while live
-
-- **Area:** agent-run · Claude lanes
-- **Where:** tools/agent-run/src/runner.xsh:67-90 (lock_run, unlock_run); tools/agent-run/src/claude.xsh:279-284,385-407; tools/agent-run/tests/test.xsh:1263
-- **Problem:** The independent review of PR #137 (merge 3c421d1d) found four non-blocking gaps. (1) Two waiters that both find the holder dead each delete the lock and take it, so a crashed `resume` followed by two concurrent waiters can still auto-resume twice. (2) A crash between `mkdir` and writing the pid, or between the two removals in `unlock_run`, leaves a lock with no pid that is never reclaimed. (3) A remote `resume` can hold the lock for about 195 s (five 30 s ssh calls plus slot wait) while `wait`/`status` give up at 120 s and suggest deleting a live lock. (4) The real-tmux resume test asserts turn 2 retakes slot 1, which holds only under the fake `flock`: real util-linux `flock` passes the lock descriptor to the background `sleep`, so turn 2 takes slot 2, as docs/agent-run.md itself says.
-- **Recommendation:** Reclaim a stale lock by renaming it to a unique name and rechecking the pid after `mkdir`; treat a pid-less lock older than a short grace period as stale; make the wait bound exceed the longest hold. Run the real-tmux resume test with real `flock` on Linux and assert the documented slot. Acceptance: a test with two concurrent waiters over a dead holder resumes once, and the resume test passes with real `flock` on Threadripper.
-- **Fix with:** none
 - **Effort:** S
