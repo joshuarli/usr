@@ -10,7 +10,6 @@ reaches outside its test root. `Fixture` checks XSH observations against referen
 from __future__ import annotations
 
 import atexit
-import base64
 import functools
 import hashlib
 import importlib.util
@@ -26,7 +25,6 @@ import tempfile
 import unittest
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, TypeGuard, TypedDict
 
 SOURCE = Path(__file__).resolve().parent
 REPOSITORY = SOURCE.parents[1]
@@ -366,175 +364,6 @@ class Fixture:
     def _replayed(self) -> None:
         if self.recorded is not None and len(self.observed) < len(self.recorded):
             raise AssertionError(f"{self.path} holds {len(self.recorded)} observations and the test made {len(self.observed)}; update it")
-
-
-STAGED_NAMES = (re.compile(r"\.sync-link-(?P<random>[0-9a-f]{32})"), re.compile(r"\.(?:pending|dl-owned)-(?P<random>[a-z0-9_]{8})"),
-                re.compile(r"\.[\w-]+\.(?P<random>[a-z0-9_]{8})"), re.compile(r"\.[\w.-]+\.(?P<random>[A-Za-z0-9]{6})\.tmp"))
-CLAIMS = re.compile(r"dl-owned\.(?P<random>[0-9]+)\.claims")
-DEAD_PID = "999999"
-IDENTITIES = ("$STAGE", "$PATH")
-GONE = "$GONE"
-
-
-def _steady(name: str) -> str:
-    for pattern in STAGED_NAMES:
-        match = pattern.fullmatch(name)
-        if match:
-            return name[:match.start("random")] + "0" * len(match["random"]) + name[match.end("random"):]
-    match = CLAIMS.fullmatch(name)
-    return name[:match.start("random")] + DEAD_PID + name[match.end("random"):] if match else name
-
-
-def _journal_name(destination: str) -> str:
-    return hashlib.sha256(os.fsencode(destination)).hexdigest() + ".json"
-
-
-def _identity(path: Path) -> tuple[int, int] | None:
-    try:
-        st = path.lstat()
-    except FileNotFoundError:
-        return None
-    return st.st_dev, st.st_ino
-
-
-def _identified(journal: Mapping[str, Any]) -> dict[str, Path]:
-    destination = Path(journal["path"])
-    return dict(zip(IDENTITIES, (destination.parent / journal["stage"], destination)))
-
-
-class HomeSnapshot(TypedDict):
-    entries: dict[str, str]
-    hardlinks: list[list[str]]
-
-
-def _snapshot(value: object) -> TypeGuard[HomeSnapshot]:
-    match value:
-        case {"entries": dict() as entries, "hardlinks": list() as groups}:
-            return (all(isinstance(name, str) and isinstance(entry, str) for name, entry in entries.items())
-                    and all(isinstance(group, list) and group and all(isinstance(name, str) for name in group) for group in groups))
-        case _:
-            return False
-
-
-def capture(home: Path, root: Path) -> HomeSnapshot:
-    """A listing of `home` that `restore()` rebuilds under another test root: "entries", each in `tree()`'s form but with a
-    file's whole content as "text:TEXT" or "base64:DATA", and "hardlinks", the groups of names that share an inode.
-
-    What varies between runs is made steady, so the same run records the same listing: the random part of a staged name
-    (link stages, temporary records and journals, staged installs) becomes zeros and a claims file's pid 999999, in names,
-    link targets and contents alike. A link journal's device and inode become the entry they identify, "$STAGE" or
-    "$PATH", or "$GONE" when neither has them, its stage name is made steady even when the stage is gone, and a journal
-    named for its destination is named for the recorded one.
-    """
-    prefix = str(root)
-    steady: dict[str, str] = {}
-    names: dict[str, Path] = {}
-    for path in sorted(home.rglob("*")):
-        parts = path.relative_to(home).parts
-        steady.update((part, _steady(part)) for part in parts if _steady(part) != part)
-        name = "/".join(map(_steady, parts))
-        if name in names:
-            raise ValueError(f"{path} and {names[name]} would both be recorded as {name}")
-        names[name] = path
-
-    def portable(text: str) -> str:
-        text = text.replace(prefix, ROOT_TOKEN)
-        for old in sorted(steady, key=len, reverse=True):
-            text = text.replace(old, steady[old])
-        return text
-
-    inherited = home.stat().st_mode & stat.S_ISGID
-    entries: dict[str, str] = {}
-    shared: dict[tuple[int, int], list[str]] = {}
-    for name, path in names.items():
-        st = path.lstat()
-        mode = stat.S_IMODE(st.st_mode)
-        if stat.S_ISLNK(st.st_mode):
-            entries[name] = "link " + portable(os.readlink(path))
-        elif stat.S_ISDIR(st.st_mode):
-            entries[name] = f"dir {mode & ~inherited:o}"
-        elif stat.S_ISREG(st.st_mode):
-            content = path.read_bytes()
-            if ".verified.json" in path.name:
-                content = _verdicts(content.decode()).encode()
-            elif path.parent.name.endswith(".pending-links"):
-                journal = json.loads(content)
-                identity = (journal["device"], journal["inode"])
-                found = [token for token, entry in _identified(journal).items() if _identity(entry) == identity]
-                journal["device"] = journal["inode"] = (found or [GONE])[0]
-                journal["stage"] = _steady(journal["stage"])
-                if path.name == _journal_name(journal["path"]):
-                    name = f"{name.rpartition('/')[0]}/{_journal_name(portable(journal['path']))}"
-                content = json.dumps(journal, sort_keys=True).encode()
-            try:
-                entries[name] = f"file {mode:o} text:" + portable(content.decode())
-            except UnicodeDecodeError:
-                entries[name] = f"file {mode:o} base64:" + base64.b64encode(content.replace(prefix.encode(), ROOT_TOKEN.encode())).decode()
-        else:
-            raise ValueError(f"cannot record the special file {path}")
-        if not stat.S_ISDIR(st.st_mode) and st.st_nlink > 1:
-            shared.setdefault((st.st_dev, st.st_ino), []).append(name)
-    return {"entries": entries, "hardlinks": sorted(sorted(group) for group in shared.values() if len(group) > 1)}
-
-
-def restore(listing: object, home: Path, root: Path) -> None:
-    """Replace `home` with the one `listing`, a decoded `capture()` taken under any test root, describes, rebuilt under `root`.
-
-    Hard-linked names share an inode again; a link journal holds the device and inode of the entry it identifies, or zeros,
-    and one named for its destination is named for the destination under `root`; a verified manifest holds the
-    fingerprint of each entry recorded current and "stale" for the others. A directory keeps the set-group-ID bit `home`
-    passes down. Modification times are not kept.
-    """
-    prefix = str(root)
-    if not _snapshot(listing):
-        raise ValueError("expected a home snapshot with entries and hardlinks")
-    linked = {name: group[0] for group in listing["hardlinks"] for name in group[1:]}
-    shutil.rmtree(home)
-    home.mkdir()
-    inherited = home.stat().st_mode & stat.S_ISGID
-    modes: dict[Path, int] = {}
-    journals: list[tuple[Path, int, str]] = []
-    manifests: list[tuple[Path, int, str]] = []
-    for name, value in listing["entries"].items():
-        path = home / name
-        kind, _, rest = value.partition(" ")
-        if name in linked:
-            continue
-        if kind == "dir":
-            path.mkdir()
-            modes[path] = int(rest, 8) | inherited
-            continue
-        if kind == "link":
-            path.symlink_to(rest.replace(ROOT_TOKEN, prefix))
-            continue
-        mode, _, content = rest.partition(" ")
-        if path.name.endswith(".verified.json") or path.parent.name.endswith(".pending-links"):
-            later = manifests if path.name.endswith(".verified.json") else journals
-            later.append((path, int(mode, 8), content.removeprefix("text:").replace(ROOT_TOKEN, prefix)))
-            continue
-        if content.startswith("text:"):
-            path.write_text(content.removeprefix("text:").replace(ROOT_TOKEN, prefix))
-        else:
-            path.write_bytes(base64.b64decode(content.removeprefix("base64:")).replace(ROOT_TOKEN.encode(), prefix.encode()))
-        path.chmod(int(mode, 8))
-    for name, first in linked.items():
-        os.link(home / first, home / name, follow_symlinks=False)
-    for path, mode, text in journals:
-        journal = json.loads(text)
-        entry = _identified(journal).get(journal["device"])
-        journal["device"], journal["inode"] = (_identity(entry) if entry else None) or (0, 0)
-        if path.name == _journal_name(journal["path"].replace(prefix, ROOT_TOKEN)):
-            path = path.with_name(_journal_name(journal["path"]))
-        path.write_text(json.dumps(journal, sort_keys=True) + "\n")
-        path.chmod(mode)
-    for path, mode in sorted(modes.items(), reverse=True):
-        path.chmod(mode)
-    for path, mode, text in manifests:
-        manifest = json.loads(text)
-        for claimed, entry in manifest["entries"].items():
-            entry["fingerprint"] = fingerprint(Path(claimed), entry["kind"]) if entry["fingerprint"] == "current" else "stale"
-        path.write_text(json.dumps(manifest))
-        path.chmod(mode)
 
 
 def given(fixture: Fixture) -> object:

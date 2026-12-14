@@ -168,11 +168,8 @@ WORKER_REG = ("tools/pi/sync_bridge.py",)
 XSH_RUNTIME = ("bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
                "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh")
 WORKFLOW_LINT_INPUTS = ("tools/workflow-lint/", "dotfiles/base/.local/bin/workflow-lint", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")
-FIXTURE = ("tools/sync/test_integration.py",)
-RELEASE_FIXTURE = (*FIXTURE, "tools/sync/test_xsh_tools_release.py")
 PI_FIXTURE = ("harnesses.json", "dotfiles/base/.pi/agent/settings.json", "host/alpine/tools-server.txt", "host/macos/Brewfile")
-ARCHIVE_FIXTURE = (*RELEASE_FIXTURE, "tools/sync/test_xsh_tools_archive.py", "tools/sync/build.pin.json")
-RECOVERY_FIXTURE = (*ARCHIVE_FIXTURE, "tools/sync/test_xsh_recovery.py")
+HOME_FIXTURE = ("harnesses.json", "host/alpine/tools-server.txt", "host/macos/Brewfile")
 
 
 def xsh_check(check_id: str, module: str, *tests: str, fixture: tuple[str, ...] = (), slow: bool = False, run: Callable[..., tuple[str, ...]] = bl,
@@ -245,8 +242,8 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-host", "test_xsh_host.xsh", run=xs, replayed=True),
     xsh_check("xsh-fleet", "test_xsh_fleet.xsh", run=xs, replayed=True),
     xsh_check("xsh-uninstall", "test_xsh_uninstall.xsh", run=xs, replayed=True),
-    xsh_check("xsh-recovery", "test_xsh_recovery.py", fixture=ARCHIVE_FIXTURE, replayed=True),
-    xsh_check("xsh-rollback", "test_xsh_rollback.py", fixture=RECOVERY_FIXTURE, replayed=True),
+    xsh_check("xsh-recovery", "test_xsh_recovery.xsh", run=xs, fixture=HOME_FIXTURE, replayed=True),
+    xsh_check("xsh-rollback", "test_xsh_rollback.xsh", run=xs, fixture=HOME_FIXTURE, replayed=True),
     xsh_check("xsh-tools-bundles", "test_xsh_tools_bundles.xsh", run=xs, fixture=("harnesses.json",), replayed=True),
     xsh_check("xsh-tools-harness-a", "test_xsh_tools_harness_a.xsh", run=xs, replayed=True),
     xsh_check("xsh-tools-harness-b", "test_xsh_tools_harness_b.xsh", run=xs, replayed=True),
@@ -254,13 +251,13 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-tools-pi", "test_xsh_tools_pi.xsh", run=xs, fixture=PI_FIXTURE, replayed=True),
     xsh_check("xsh-tools-release", "test_xsh_tools_release.xsh", run=xs, fixture=("harnesses.json",), replayed=True),
     xsh_check("xsh-ownership", "test_xsh_ownership.xsh", run=xs, replayed=True),
-    xsh_check("xsh-concurrency", "test_xsh_concurrency.py", fixture=RECOVERY_FIXTURE, replayed=True),
+    xsh_check("xsh-concurrency", "test_xsh_concurrency.xsh", run=xs, fixture=HOME_FIXTURE, replayed=True),
     xsh_check("xsh-acquire", "test_xsh_acquire.py", fixture=("sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"), run=py),
     xsh_check("xsh-links", "test_links.xsh", run=xs, replayed=True),
     xsh_check("xsh-integration", "test_integration.xsh", run=xs, replayed=True),
     xsh_check("xsh-bridges", "test_xsh_bridges.xsh", run=xs, slow=True, replayed=True),
     xsh_check("xsh-doctor", "test_xsh_doctor.xsh", run=xs, slow=True, replayed=True),
-    xsh_check("xsh-tools-archive", "test_xsh_tools_archive.py", fixture=ARCHIVE_FIXTURE, slow=True, replayed=True),
+    xsh_check("xsh-tools-archive", "test_xsh_tools_archive.xsh", run=xs, fixture=("harnesses.json", "tools/sync/build.pin.json"), slow=True, replayed=True),
     Check("fx-node-mirror", (Area("FX Alpine Node mirror pins"),),
           ("sh", "tools/pi-subagent-bridge/experiment/fx/run-xsh.sh", "node-mirror-test.xsh"),
           ("tools/pi-subagent-bridge/experiment/fx/", "tools/sync/sync_node.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"),

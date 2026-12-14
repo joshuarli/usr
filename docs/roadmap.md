@@ -431,7 +431,7 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 - Phases 5a and 6 failed the same way under the Python executor; the journey has since gained the LIMIT verdict for exactly that case (USR-175, USR-176).
 - The "local lock" run used a lock the journey wrote, with a preseeded asset and an unreachable URL. No run has fetched a runtime from a public release URL.
 - The arm64 container lost phases 7 and 8 to its resolver (USR-174). A later arm64 run at usr `0e5980d0` failed phases 6 and 8 on the setgid difference (USR-180).
-- The crash, contention and hand-over suites (`test_xsh_recovery.py`, `test_xsh_concurrency.py`, `test_xsh_rollback.py`) passed on macOS arm64 under emulated Linux with an XSH build of the `4c98de932` line. No native Linux run of them is recorded.
+- The crash, contention and hand-over suites (`test_xsh_recovery`, `test_xsh_concurrency`, `test_xsh_rollback`) passed on macOS arm64 under emulated Linux with an XSH build of the `4c98de932` line. No native Linux run of them is recorded.
 - Shootout at XSH `4c98de932` (usr `4a2ec885`, buildlib `1d2ff4d`, macOS arm64 on m1-max at load 4 to 5 and an 18-core host at load 37 to 53, 5 rounds, median paired CPU ratio XSH/Python): with a warm prepared-program cache (`hit`), 0.71 to 1.08 on `list`, converged `links`, warm and mixed `tools` and `plan`, and 1.55 to 1.60 on fresh `links`; with no usable cache (`off`, `miss`), 1.6 to 2.7 on those workloads and about 1 on `plan`. Fresh `links` took 8.5 to 16.6 s wall on m1-max, 9.5 to 14.1 times Python, because every XSH durable write issued `F_FULLFSYNC`. Peak RSS on m1-max was about 89 MiB with a warm cache and 127 to 132 MiB without, against 37 to 38 MiB for Python. The edited-module cache state was not measured.
 
 ### Gaps accepted by the default decision
@@ -440,7 +440,6 @@ The qualification journey (`tools/sync/xsh-qualify`, [sync.md](sync.md#qualifica
 - **Staging and cache, both executors:** staging a killed `tools` run leaves in buildlib's cache and the ctrs installer is never reclaimed (USR-176, BLIB-13). A corrupted installed payload is reported current and never repaired (USR-175, BLIB-12); USR-175 records it as an accepted limit, not a cutover blocker.
 - **Downloads, both executors:** no retry on a transient name-resolution failure (USR-174).
 - **Live coverage:** native x86-64 Alpine scratch-home runs cover XSH server-profile `apply` and `bridge`, followed by Python `uninstall`. The desktop default tool set, full-home parity, and real Alpine service setup still need qualification (USR-183).
-- **Test health:** `test_xsh_tools_archive.py` fails ruff B023 (USR-182).
 - **XSH:** XSH-253 (a pipeline returns a stream failure under the wrong error type), XSH-256 (breaking out of a `run.stream` loop can hang on Linux arm64), XSH-257 (`xsh --version` reports no source revision), XSH-259 (`fs.children` fails when an entry is renamed mid-listing; sync lists with `FsRoot.children` instead), XSH-263 (a second SIGTERM about 1 ms after the first can hang a stalled `net.download`; the library launcher sends HUP first), and the rest of XSH's `TODO.md`.
 - **Cost:** rerun the shootout at the pinned release after the durability change, including the edited-module state, and measure peak memory of the streamed downloads (archives, bundles, apps and release tools).
 

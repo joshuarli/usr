@@ -331,7 +331,25 @@ proc overrides(c: xp.Case) -> Result[Map[Str], Error] {
 ## Sets (or with an empty value, blanks) a variable in every later sync run of this case.
 export proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
   let found = overrides(c)?
-  fp"{c.root}/env-overrides.json".write(json.encode(found.set(name, value))?)
+  fp"{c.root}/env-overrides.json".write(json.encode(found.set(name, value))?)?
+  let gone = dropped(c)?
+  if name in gone { fp"{c.root}/env-drops.json".write(json.encode([each for each in gone if each != name])?)? }
+  Ok()
+}
+
+proc dropped(c: xp.Case) -> Result[List[Str], Error] {
+  let location = fp"{c.root}/env-drops.json"
+  if !xp.has_file(location) { return Ok([]) }
+  Ok(json.read(location)?.require(List[Str])?)
+}
+
+## Removes a variable from every later sync run of this case, as if the host never set it.
+export proc unsetenv(c: xp.Case, name: Str) -> Result[Unit, Error] {
+  let found = overrides(c)?
+  fp"{c.root}/env-overrides.json".write(json.encode(found.remove(name))?)?
+  let gone = dropped(c)?
+  if name not in gone { fp"{c.root}/env-drops.json".write(json.encode(gone.push(name))?)? }
+  Ok()
 }
 
 ## The child environment: hermetic, with the fixture's lock and profile and the pinned runtime, and the case's overrides last.
@@ -340,7 +358,7 @@ export proc environment(c: xp.Case) -> Result[Map[Str], Error] {
   var variables: Map[Str] = {DL_PROFILE: "server", TARGET: f"{c.root}/home", USR_BUILDLIB_LOCK: f"{c.root}/tools.lock.json", SYNC_JOBS: "4",
                              SYNC_FD_XSH: known.exe, SYNC_FD_XSH_ENTRY: f"{known.library}/install.xsh"}
   for pair in overrides(c)? { variables = variables.set(pair.key, pair.value) }
-  let found = xp.environment(c.root, variables, search: [fp"{c.root}/bin"])?
+  let found = xp.environment(c.root, variables, drop: dropped(c)?, search: [fp"{c.root}/bin"])?
   let cache = Path(found.get("XSH_PREPARED_CACHE")?)
   if fs.stat(cache)?.mode.bit_and(4095) != 0o700 { change_mode(c, "700", cache, found)? }
   Ok(found)
@@ -558,4 +576,107 @@ export proc content_of(entry: Str) -> Str {
 ## The lines of the ownership record in a home listing.
 export proc owned(home: Map[Str]) -> Result[List[Str], Error] {
   Ok(lines_of(content_of(home.get(".local/state/sync/dl-owned")?)))
+}
+
+## The rewrites that turn staged names and temporary paths in a listing or in output into placeholders.
+export type Rules = {rules: List[Regex], replacements: List[Str]}
+
+## The rules the archive and recovery tests share.
+export proc rules() -> Result[Rules, Error] {
+  let patterns = ["(/releases/\\.)(?:(?:ssh|oxish|bctl|ffmpeg)\\.\\w+(?:\\.tmp)?|tmp\\w+)", "(/\\.local/bin/)\\.([\\w-]+)\\.\\w{6,}(?:\\.tmp)?",
+                  "(/Applications/\\.)(?:player\\.\\w+|tmp\\w+)", "(/releases/\\.)(?:player\\.\\w+|tmp\\w+)", "(\\.tar\\.xz: )tmp\\w+(: )", "-D \\S+"]
+  let replacements = ["$1<stage>", "$1.$2.<stage>", "$1<stage>", "$1<stage>", "$1<archive>$2", "-D <tmp>"]
+  Ok(Rules(rules: [regex.compile(each)? for each in patterns], replacements: replacements))
+}
+
+## Text with every rule applied in order.
+export proc normalize(text: Str, found: Rules) -> Str {
+  var shown = text
+  for index in range(found.rules.len()) { shown = found.rules[index].replace(shown, with: found.replacements[index]) }
+  shown
+}
+
+## Each row normalized.
+export proc normalized(rows: List[Str], found: Rules) -> List[Str] {
+  [normalize(row, found) for row in rows]
+}
+
+## A listing row for a file whose content is not recorded.
+export proc file_head(mode: Int) -> List[Any] {
+  let found: List[Any] = ["file", mode]
+  found
+}
+
+## The listing row of the writer lease file.
+export proc lock_row() -> List[Any] {
+  let found: List[Any] = ["lock"]
+  found
+}
+
+## The listing row of an ownership record the executor reads as lines.
+export proc record_rows(mode: Int, lines: List[Str]) -> List[Any] {
+  let found: List[Any] = ["record", mode, lines]
+  found
+}
+
+## The listing row of a verified manifest, as decoded JSON.
+export proc record_json(mode: Int, document: Any) -> List[Any] {
+  let found: List[Any] = ["record", mode, document]
+  found
+}
+
+## The listing row of a record file below state/dl, as text.
+export proc record_row(text: Str) -> List[Any] {
+  let found: List[Any] = ["record", text]
+  found
+}
+
+proc link_row(target: Str) -> List[Any] {
+  let found: List[Any] = ["link", target]
+  found
+}
+
+proc dir_row(mode: Int) -> List[Any] {
+  let found: List[Any] = ["dir", mode]
+  found
+}
+
+proc file_row(mode: Int, sum: Str) -> List[Any] {
+  let found: List[Any] = ["file", mode, sum]
+  found
+}
+
+## Every entry of the home by normalized name: links with their targets, directories with their modes, ownership records and manifests with their content, and other files by mode and digest.
+export proc snapshot(c: xp.Case, found_rules: Rules) -> Result[Map[List[Any]], Error] {
+  let root = fp"{c.root}/home"
+  var found: Map[List[Any]] = {}
+  for entry in fs.walk(root, hidden: true, gitignore: false)? {
+    continue when entry.path == root
+    let relative = normalize(entry.path.relative_to(root).display(), found_rules)
+    let mode = entry.mode.bit_and(0o777)
+    if entry.kind == "symlink" {
+      found = found.set(relative, link_row(entry.path.readlink()?.display()))
+    } else if entry.kind == "dir" {
+      found = found.set(relative, dir_row(entry.mode.bit_and(0o7777)))
+    } else if entry.name == "dl-owned.lock" {
+      found = found.set(relative, lock_row())
+    } else if entry.path.parent() == fp"{root}/.local/state/dl" {
+      found = found.set(relative, record_row(entry.path.read_text()?))
+    } else if entry.name == "dl-owned" {
+      found = found.set(relative, record_rows(mode, lines_of(entry.path.read_text()?)))
+    } else if entry.name.ends_with(".verified.json") {
+      found = found.set(relative, record_json(mode, json.decode(entry.path.read_text()?)?))
+    } else {
+      found = found.set(relative, file_row(mode, digest(entry.path.read_bytes()?)))
+    }
+  }
+  Ok(found)
+}
+
+## Puts the fake xattr and codesign on PATH: they log each call to commands.log, and codesign exits with the status in signing-status when that file exists.
+export proc signing_stubs(c: xp.Case) -> Result[Unit, Error] {
+  let log = fp"{c.root}/commands.log"
+  let status = fp"{c.root}/signing-status"
+  script(c, "bin/xattr", f"#!/bin/sh\nprintf 'xattr %s\\n' \"$*\" >> '{log}'\nprintf 'xattr: No such xattr: com.apple.quarantine\\n' >&2\nexit 1\n")?
+  script(c, "bin/codesign", f"#!/bin/sh\nprintf 'codesign %s\\n' \"$*\" >> '{log}'\ncksum \"$3\" >> '{log}'\n[ ! -f '{status}' ] || exit \"$(cat '{status}')\"\n")
 }
