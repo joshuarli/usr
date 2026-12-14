@@ -277,6 +277,25 @@ class PinnedXshAcquisitionTests(LauncherCase):
         self.assertEqual((warm.returncode, warm.stdout), (0, cold.stdout), warm.stderr)
         self.assertFalse(self.calls.exists())
 
+    def test_the_launchers_supply_the_system_path_to_the_runtime(self):
+        self.sync("list")
+        entry = self.checkout / "tools/sync/path_driver.xsh"
+        entry.write_text('print env.get("PATH")?\n')
+        launchers = {
+            "xsh-run": [str(self.checkout / "bootstrap/xsh-runtime.lock"), str(entry)],
+            "xsh-library-run": [str(self.checkout / "bootstrap/xsh-runtime.lock"),
+                                str(self.checkout / "bootstrap/xsh-library.lock"), str(entry)],
+        }
+        for name, arguments in launchers.items():
+            with self.subTest(name):
+                result = subprocess.run(["/bin/sh", str(self.checkout / "bootstrap" / name), self.triple, *arguments],
+                                        env={**self.env, "PATH": "/usr/bin:/bin"}, text=True, capture_output=True, timeout=300)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                entries = result.stdout.strip().split(os.pathsep)
+                self.assertEqual(entries[:2], ["/usr/bin", "/bin"])
+                self.assertIn("/usr/sbin", entries)
+                self.assertIn("/sbin", entries)
+
     def test_the_install_mode_comes_from_the_host_root_not_the_real_host(self):
         desktop = self.sync("list").stdout
         (self.host / "etc/home").mkdir(parents=True)

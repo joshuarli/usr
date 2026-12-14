@@ -2,6 +2,14 @@
 # Usage: xsh-library-run TARGET RUNTIME_LOCK LIBRARY_LOCK ENTRY [ARGS...]
 # Verify the buildlib XSH modules pinned by LIBRARY_LOCK, acquiring them on a miss, then run ENTRY through xsh-run with them on XSH_MODULE_PATH.
 set -eu
+PATH=${PATH:-/usr/bin:/bin}
+for path_entry in /usr/sbin /sbin; do
+    case ":$PATH:" in
+        *":$path_entry:"*) ;;
+        *) PATH="$PATH:$path_entry" ;;
+    esac
+done
+export PATH
 fail() { printf 'xsh-library-run: %s\n' "$*" >&2; exit 1; }
 usage() { printf 'xsh-library-run: %s\n' "$*" >&2; exit 2; }
 [ "$#" -ge 4 ] || usage 'expected TARGET RUNTIME_LOCK LIBRARY_LOCK ENTRY [ARGS...]'
