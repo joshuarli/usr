@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 213
+Next: 214
 
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
@@ -226,6 +226,15 @@ Next: 213
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
+### USR-213 · P3 · decide's stalled-server test reports network_error under make test load
+
+- **Area:** decide · tests
+- **Where:** tools/decide/tests/test.sh (case "stalled server")
+- **Problem:** On macOS arm64, `make test` at 2026-12-14 failed the `decide` suite with `FAIL stalled server: a silent server is a timeout: expected timeout, got network_error`. Rerunning `sh tools/decide/tests/test.sh` alone immediately afterwards passed all 48 cases. The case is timing-sensitive when the suite runs beside the other checks with as many jobs as the host has CPUs.
+- **Recommendation:** Make the stalled-server case independent of host load: have the fixture server accept the connection before the client deadline starts, or assert on a deadline the client measures rather than on wall time. Acceptance: the case passes in 20 consecutive `make test` runs on a loaded host and still fails when the client treats a silent server as a network error.
+- **Fix with:** root-cause
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -270,7 +279,6 @@ Next: 213
 - **Recommendation:** Before any pi-build retirement, move runtime packaging, provenance and pinning to another pinned release source, and verify sh sync tools pi installs and the bridge links to that closure unchanged.
 - **Fix with:** none
 - **Effort:** M
-
 ### USR-93 · P4 · Pi-lane and FX workers lack the planned pinned research tools (pi-web-access MCP)
 
 - **Area:** Delegation
@@ -279,6 +287,7 @@ Next: 213
 - **Recommendation:** If wanted, package pi-web-access through a pinned release, re-verify its source revision, grant it per-tool to approved roles through the typed tool allowlist and Pi child extensions on Pi lanes and through a scoped ACP mcp_servers entry on FX lanes, and prove search, fetch, citation and restart offline before any live check.
 - **Fix with:** none
 - **Effort:** L
+
 ### USR-125 · P4 · check-parallel is a second full runner with different coverage
 
 - **Area:** Tests · tier shape
