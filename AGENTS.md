@@ -70,7 +70,7 @@ Run with `TMPDIR="$PWD/.work/tmp"`; interpreter and Node requirements are in [de
 
 Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools/sync/checks.py`), which CI runs on every pull request. *Changed-only* checks run only through `sh sync check --changed`: CI runs it on pull requests against the merge base, and `.githooks/pre-push` runs it before a push. *Direct* checks run in neither; run them yourself.
 - `make test` and `make lint`: the Pi offline SDK check isolates coordinator role markers from the invoking worker.
-- `sync` CLI, links and ownership formats (suite): `tools/sync/test_links.py`, `test_integration.py`, `test_xsh_ownership.py`, `test_xsh_uninstall.py`.
+- `sync` CLI, links and ownership formats (suite): `tools/sync/test_links.py`, `test_integration.py`, `test_xsh_ownership.xsh`, `test_xsh_uninstall.py`.
 - Tool-call hook conformance and baseline: `tools/hook-fastpath/test_replay.py` (changed-only); `python3 -I tools/hook-fastpath/replay.py check --reference` (offline) and `bench --reference` (timed, separate from tests).
 - `sync` installers and archives: `tools/sync/test_xsh_tools_*.py` (suite, except `test_xsh_tools_archive.py`: direct); agent-mail MCP registration and Intercom retirement: `tools/sync/test_xsh_bridges.py` (direct).
 - GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline (suite) and `gh actions-lock --verify` with GitHub authentication (CI).

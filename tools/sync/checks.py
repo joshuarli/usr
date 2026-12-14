@@ -253,7 +253,7 @@ REGISTRY: tuple[Check, ...] = (
     xsh_check("xsh-tools-node", "test_xsh_tools_node.py", fixture=FIXTURE, replayed=True),
     xsh_check("xsh-tools-pi", "test_xsh_tools_pi.py", fixture=(*FIXTURE, "tools/sync/test_xsh_tools_node.py"), replayed=True),
     xsh_check("xsh-tools-release", "test_xsh_tools_release.py", fixture=(*FIXTURE, "tools/sync/test_xsh_uninstall.py"), replayed=True),
-    xsh_check("xsh-ownership", "test_xsh_ownership.py", fixture=FIXTURE, replayed=True),
+    xsh_check("xsh-ownership", "test_xsh_ownership.xsh", run=xs, replayed=True),
     xsh_check("xsh-concurrency", "test_xsh_concurrency.py", fixture=RECOVERY_FIXTURE, replayed=True),
     xsh_check("xsh-acquire", "test_xsh_acquire.py", fixture=("sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"), run=py),
     xsh_check("xsh-links", "test_links.py", "XshLinkTests", run=py, replayed=True),
