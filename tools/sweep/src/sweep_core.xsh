@@ -1,0 +1,849 @@
+##! Discovery and removal of stale project caches, Git garbage collection and package-cache pruning under the home directory.
+
+## Raised when a signal asks the sweep to stop; the message is the signal name.
+export error Stop = Interrupted
+
+## A refusal or failure that is reported against one path or step and does not stop the sweep.
+export error Sweep = Failed
+
+## What a run needs to know about the user, the clock and the options.
+export type Settings = {home: Path, device: Int, uid: Int, now_ms: Int, cutoff_ms: Int, dry_run: Bool, jobs: Int, darwin: Bool}
+
+## A project cache or a staged deletion found by the home scan.
+export type Candidate = {path: Path, dev: Int, ino: Int, ctime_ns: Int, mtime_ns: Int, uid: Int, origin: Path?}
+
+## The candidates and Git repository markers a home scan found.
+export type Scan = {caches: List[Candidate], markers: List[Path]}
+
+type Cache = {name: Str, stem: Str}
+type Out = {code: Int, out: Bytes, err: Str}
+type Verdict = {candidate: Candidate?, failed: Bool}
+type Repository = {root: Path, common: Path, gitdir: Path}
+type Running = {repository: Repository, err: Path}
+type Keyed = {key: Str, repository: Repository}
+
+let CACHES = [
+  Cache(name: "node_modules", stem: "node_modules"), Cache(name: ".mypy_cache", stem: "mypy_cache"),
+  Cache(name: ".pytest_cache", stem: "pytest_cache"), Cache(name: ".ruff_cache", stem: "ruff_cache"),
+  Cache(name: ".zig-cache", stem: "zig-cache"), Cache(name: "zig-cache", stem: "legacy-zig-cache"),
+  Cache(name: ".parcel-cache", stem: "parcel-cache"), Cache(name: "target", stem: "cargo-target"),
+]
+let PRIVACY = ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures"]
+let LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"]
+let HEX16 = rx"^[0-9a-f]{16}$"
+let GO_COMMANDS = ["go", "compile", "link", "cgo", "asm"]
+let LSOF_PATHS = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof", "/bin/lsof"]
+const GO_README = "This directory holds cached build artifacts from the Go build system."
+const NEVER = 9223372036854775807
+const NANOS = 1000000
+
+pure stem_of(name: Str) -> Str? {
+  for cache in CACHES {
+    return cache.stem when cache.name == name
+  }
+  null
+}
+
+pure name_of(stem: Str) -> Str? {
+  for cache in CACHES {
+    return cache.name when cache.stem == stem
+  }
+  null
+}
+
+pure staged_stem(name: Str) -> Str? {
+  for cache in CACHES {
+    let prefix = f".{cache.stem}-sweep-"
+    if name.starts_with(prefix) and HEX16.matches(name.byte_slice(prefix.byte_len())) { return cache.stem }
+  }
+  null
+}
+
+pure lesser(left: Int, right: Int) -> Int {
+  if left < right { left } else { right }
+}
+
+pure same_path(left: Path, right: Path) -> Bool {
+  left.normalize().display() == right.normalize().display()
+}
+
+pure strictly_inside(base: Path, target: Path) -> Bool {
+  target.normalize().starts_with(base.normalize()) and !same_path(base, target)
+}
+
+pure inside_home(home: Path, target: Path) -> Bool {
+  target.normalize().starts_with(home.normalize())
+}
+
+pure scratch_path(home: Path, target: Path) -> Bool {
+  ".work" in [part.display() for part in target.relative_to(home).components()]
+}
+
+proc lstat_kind(target: Path, follow: Bool) -> Result[Str?, Error] {
+  match fs.stat(target, follow_symlinks: follow) {
+    Ok(info) => Ok(info.kind)
+    Err(is NotFound) => Ok(null)
+    Err(failure) => Err(failure)
+  }
+}
+
+proc is_file(target: Path) -> Bool {
+  match lstat_kind(target, true) {
+    Ok(kind) => kind == "file"
+    Err(_) => false
+  }
+}
+
+proc is_dir(target: Path) -> Bool {
+  match lstat_kind(target, true) {
+    Ok(kind) => kind == "dir"
+    Err(_) => false
+  }
+}
+
+proc soft_resolve(target: Path) -> Path {
+  match target.resolve() {
+    Ok(found) => found
+    Err(_) => target.normalize()
+  }
+}
+
+## Polls for a stop request; returns Err(Stop.Interrupted) once a captured signal is pending.
+export proc check_interrupt() -> Result[Unit, Error] {
+  match unix.take_signals() {
+    Ok(pending) => {
+      if pending.len() > 0 { return Err(Stop.Interrupted(pending[0])) }
+      Ok()
+    }
+    Err(_) => Ok()
+  }
+}
+
+proc terminate(handles: List[ProcessHandle], name: Str) -> Result[Unit, Error] {
+  var waiting = handles
+  for handle in handles {
+    match process.kill_group(handle.pid, name) {
+      Ok(_) => {}
+      Err(_) => {}
+    }
+  }
+  var deadline = time.now() + 3000
+  var killed = false
+  while waiting.len() > 0 {
+    match process.wait_timeout(waiting, 20ms)? {
+      null => {}
+      else => { waiting = waiting[1..] }
+    }
+    if time.now() >= deadline {
+      if killed { return Ok() }
+      for handle in waiting {
+        match process.kill_group(handle.pid, "KILL") {
+          Ok(_) => {}
+          Err(_) => {}
+        }
+      }
+      killed = true
+      deadline = time.now() + 1000
+    }
+  }
+  Ok()
+}
+
+proc exec(argv: List[Str], cwd: Path, stdin: Bytes, overlay: Map[Bytes], watch: Bool) -> Result[Out, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let dir = scratch.host_path()?
+  let out = fp"{dir}/out"
+  let err = fp"{dir}/err"
+  let child = spawn process.command_argv(argv[0], argv, cwd: cwd, env: overlay, stdin: stdin, stdout: out, stderr: err)?
+  var code: Int? = null
+  while code == null {
+    let found = process.wait_timeout([child], 50ms)?
+    if found != null {
+      code = found.status.shell_code()?
+      continue
+    }
+    if watch {
+      match check_interrupt() {
+        Ok(_) => {}
+        Err(failure) => {
+          terminate([child], failure.message)?
+          return Err(failure)
+        }
+      }
+    }
+  }
+  let notes = err.read_text() ?? ""
+  if watch and notes != "" { io.write_stderr(notes)? }
+  Ok(Out(code: code ?? 1, out: out.read_bytes()?, err: notes))
+}
+
+proc git(project: Path, home: Path, args: List[Str]) -> Result[Out, Error] {
+  var prefix: List[Str] = []
+  for entry in env.list()? {
+    if entry.name.starts_with("GIT_") { prefix += ["-u", entry.name] }
+  }
+  let launcher = if prefix.len() > 0 { ["env"] + prefix } else { [] }
+  exec(launcher + ["git", "-c", "core.fsmonitor=false", "-C", project.display()] + args, home, bytes.from_text(""), {}, false)
+}
+
+proc untracked(target: Path, home: Path) -> Result[Bool, Error] {
+  let tracked = git(target.parent(), home, ["ls-files", "-z", "--", target.name()])?
+  Ok(tracked.code == 0 and tracked.out.len() == 0)
+}
+
+proc regenerable(target: Path, home: Path) -> Result[Bool, Error] {
+  let project = target.parent()
+  let name = target.name()
+  if name == "node_modules" {
+    if !is_file(fp"{project}/package.json") { return Ok(false) }
+    let locks = [file for file in LOCKFILES if is_file(fp"{project}/{file}")]
+    if locks.len() == 0 { return Ok(false) }
+  }
+  if name == "zig-cache" and !is_file(fp"{project}/build.zig") { return Ok(false) }
+  if name == "target" and !is_file(fp"{project}/Cargo.toml") { return Ok(false) }
+  let ignored = git(project, home, ["check-ignore", "-q", "--", f"{name}/"])?
+  if ignored.code != 0 { return Ok(false) }
+  untracked(target, home)
+}
+
+proc receipt_for(target: Path) -> Path {
+  fp"{target.parent()}/{target.name()}.pending"
+}
+
+proc staged_origin(target: Path, uid: Int, dev: Int, ino: Int, owner: Int) -> Result[Path?, Error] {
+  guard let stem = staged_stem(target.name()) else { return Ok(null) }
+  if uid != owner { return Ok(null) }
+  let receipt = receipt_for(target)
+  let marker = match fs.stat(receipt) {
+    Ok(info) => info
+    Err(_) => { return Ok(null) }
+  }
+  if marker.kind != "file" or marker.uid != owner { return Ok(null) }
+  let text = match receipt.read_text() {
+    Ok(found) => found
+    Err(_) => { return Ok(null) }
+  }
+  if text != f"{dev}:{ino}\n" { return Ok(null) }
+  guard let origin = name_of(stem) else { return Ok(null) }
+  Ok(fp"{target.parent()}/{origin}")
+}
+
+proc scan_command(settings: Settings, ignores: Str) -> Result[Out, Error] {
+  let names = [cache.name.replace(".", with: "\\.") for cache in CACHES].join("|")
+  let stems = [cache.stem for cache in CACHES].join("|")
+  let staged = f"\\.({stems})-sweep-[0-9a-f]{{16}}"
+  let argv = ["fd", "--hidden", "--no-ignore", "--case-sensitive", "--one-file-system", "--prune", "--print0",
+              "--threads", f"{settings.jobs}", "--ignore-file", "/dev/stdin", f"^({names}|{staged}|\\.git|HEAD)$"]
+  exec(argv, settings.home, bytes.from_text(ignores), {}, true)
+}
+
+## Finds project caches, staged deletions and Git repository markers below the home directory with fd.
+export proc scan_home(settings: Settings) -> Result[Scan, Error] {
+  var lines = [".*", "!.work/", "!.git", "/Library/"]
+  for cache in CACHES {
+    if cache.name.starts_with(".") { lines += [f"!{cache.name}/"] }
+  }
+  for cache in CACHES {
+    lines += [f"!.{cache.stem}-sweep-*/"]
+  }
+  if settings.darwin {
+    for name in PRIVACY { lines += [f"/{name}/"] }
+  }
+  lines += [""]
+  let found = scan_command(settings, lines.join("\n"))?
+  if found.code != 0 { return Err(Sweep.Failed(f"fd could not scan {settings.home} (exit {found.code})")) }
+  var caches: List[Candidate] = []
+  var markers: List[Path] = []
+  for raw in found.out.utf8()?.split("\0") {
+    if raw == "" { continue }
+    let target = fp"{settings.home}/{raw}".normalize()
+    let info = match fs.stat(target) {
+      Ok(found_info) => found_info
+      Err(is NotFound) => { continue }
+      Err(failure) => { return Err(failure) }
+    }
+    if info.dev != settings.device { continue }
+    if target.name() == ".git" or target.name() == "HEAD" {
+      markers += [target]
+      continue
+    }
+    if info.kind != "dir" { continue }
+    let origin = staged_origin(target, info.uid, info.dev, info.ino, settings.uid)?
+    if stem_of(target.name()) != null or origin != null {
+      caches += [Candidate(path: target, dev: info.dev, ino: info.ino, ctime_ns: info.ctime_ns, mtime_ns: info.mtime_ns, uid: info.uid, origin: origin)]
+    }
+  }
+  Ok(Scan(caches: caches, markers: markers))
+}
+
+pure entry_current(info: FsStat, dev: Int, owner: Int, cutoff_ns: Int) -> Bool {
+  if info.dev != dev or info.uid != owner { return false }
+  let newest = if info.mtime_ns > info.ctime_ns { info.mtime_ns } else { info.ctime_ns }
+  if newest >= cutoff_ns { return false }
+  info.kind == "dir" or info.kind == "file" or info.kind == "symlink"
+}
+
+
+proc stale_tree(root: Path, dev: Int, owner: Int, cutoff_ns: Int) -> Result[Bool, Error] {
+  if !entry_current(fs.stat(root)?, dev, owner, cutoff_ns) { return Ok(false) }
+  var pending: List[Path] = [root]
+  while pending.len() > 0 {
+    let directory = pending[pending.len() - 1]
+    pending = pending[0..pending.len() - 1]
+    let listing = [row for row in fs.children(directory)?]
+    for row in listing {
+      if row.name == ".git" { return Ok(false) }
+    }
+    for row in listing {
+      if !entry_current(fs.stat(row.path)?, dev, owner, cutoff_ns) { return Ok(false) }
+      if row.kind == "dir" { pending += [row.path] }
+    }
+  }
+  Ok(true)
+}
+
+proc validate_one(settings: Settings, candidate: Candidate) -> Result[Candidate?, Error] {
+  let age_exempt = scratch_path(settings.home, candidate.path)
+  let newest = if candidate.mtime_ns > candidate.ctime_ns { candidate.mtime_ns } else { candidate.ctime_ns }
+  let cutoff_ns = settings.cutoff_ms * NANOS
+  if candidate.origin == null and !age_exempt and newest >= cutoff_ns { return Ok(null) }
+  if !regenerable(candidate.origin ?? candidate.path, settings.home)? { return Ok(null) }
+  if candidate.origin != null and !untracked(candidate.path, settings.home)? { return Ok(null) }
+  let horizon = if candidate.origin != null or age_exempt { NEVER } else { cutoff_ns }
+  if stale_tree(candidate.path, candidate.dev, settings.uid, horizon)? { Ok(candidate) } else { Ok(null) }
+}
+
+proc validate(settings: Settings, candidate: Candidate) -> Verdict {
+  match validate_one(settings, candidate) {
+    Ok(found) => Verdict(candidate: found, failed: false)
+    Err(is NotFound) => Verdict(candidate: null, failed: false)
+    Err(failure) => {
+      eprint f"Skip {candidate.path}: {failure.message}"
+      Verdict(candidate: null, failed: true)
+    }
+  }
+}
+
+
+proc lsof_command() -> Result[Path, Error] {
+  match process.which("lsof") {
+    Ok(found) => { return Ok(found) }
+    Err(_) => {}
+  }
+  for candidate in LSOF_PATHS {
+    let usable = fs.access(Path(candidate), execute: true) ?? false
+    if usable { return Ok(Path(candidate)) }
+  }
+  Err(Sweep.Failed("lsof unavailable"))
+}
+
+proc active_directories(settings: Settings) -> Result[Map[Bool], Error] {
+  let command = lsof_command()?
+  let found = exec([command.display(), "-a", "-u", f"{settings.uid}", "-F0n"], settings.home, bytes.from_text(""), {}, true)?
+  if found.code != 0 { return Err(Sweep.Failed("lsof could not check for open files")) }
+  var active: Map[Bool] = {}
+  for field in found.out.utf8()?.split("\0") {
+    if !field.starts_with("n/") { continue }
+    let opened = Path(field.byte_slice(1))
+    if !strictly_inside(settings.home, opened) { continue }
+    var cursor = opened
+    active[cursor.display()] = true
+    while cursor.parent().display() != cursor.display() {
+      cursor = cursor.parent()
+      active[cursor.display()] = true
+    }
+  }
+  Ok(active)
+}
+
+proc staging_token(target: Path) -> Result[Str, Error] {
+  let seed = f"{process.current_pid()?}:{time.now()}:{target}"
+  Ok(bytes.from_text(seed).sha256().hex()[0..16])
+}
+
+proc write_receipt(receipt: Path, dev: Int, ino: Int) -> Result[Unit, Error] {
+  let temporary = fs.temp_sibling(receipt)?
+  temporary.write(f"{dev}:{ino}\n")?
+  temporary.chmod(0o600)?
+  match fs.rename_noreplace(temporary, receipt) {
+    Ok(_) => Ok()
+    Err(failure) => {
+      temporary.remove()?
+      Err(failure)
+    }
+  }
+}
+
+proc changed_since_scan(settings: Settings, candidate: Candidate, current: FsStat) -> Result[Bool, Error] {
+  let target = candidate.path
+  if current.dev != candidate.dev or current.ino != candidate.ino or current.ctime_ns != candidate.ctime_ns { return Ok(true) }
+  if !same_path(target.parent().resolve()?, target.parent()) { return Ok(true) }
+  if !regenerable(candidate.origin ?? target, settings.home)? { return Ok(true) }
+  if candidate.origin == null { return Ok(false) }
+  let again = staged_origin(target, current.uid, current.dev, current.ino, settings.uid)?
+  if again == null or !same_path(again ?? target, candidate.origin ?? target) { return Ok(true) }
+  Ok(!untracked(target, settings.home)?)
+}
+
+## Removes one stale cache through a staged, receipted deletion that a later run can finish.
+export proc remove_tree(settings: Settings, candidate: Candidate, remover: proc(target: Path) -> Result[Unit, Error]) -> Result[Unit, Error] {
+  let target = candidate.path
+  let current = fs.stat(target)?
+  if changed_since_scan(settings, candidate, current)? { return Err(Sweep.Failed("directory changed during scan")) }
+  let staged = if candidate.origin != null {
+    target
+  } else {
+    let stem = stem_of(target.name()) ?? ""
+    fp"{target.parent()}/.{stem}-sweep-{staging_token(target)?}"
+  }
+  let receipt = receipt_for(staged)
+  if candidate.origin == null {
+    staged.mkdir()?
+    staged.chmod(0o700)?
+    match write_receipt(receipt, current.dev, current.ino) {
+      Ok(_) => {}
+      Err(failure) => {
+        staged.remove_dir()?
+        return Err(failure)
+      }
+    }
+    match target.rename(to: staged, overwrite: true) {
+      Ok(_) => {}
+      Err(failure) => {
+        staged.remove_dir()?
+        receipt.remove()?
+        return Err(failure)
+      }
+    }
+  }
+  match remover(staged) {
+    Ok(_) => {}
+    Err(failure) => { return Err(Sweep.Failed(f"deletion incomplete at {staged}: {failure.message}")) }
+  }
+  match receipt.remove() {
+    Ok(_) => Ok()
+    Err(failure) => Err(Sweep.Failed(f"deletion incomplete at {staged}: {failure.message}"))
+  }
+}
+
+## Deletes a staged tree; the production remover that tests replace.
+export proc plain_remove(target: Path) -> Result[Unit, Error] {
+  target.remove()
+}
+
+proc apply(settings: Settings, candidate: Candidate, remover: proc(target: Path) -> Result[Unit, Error]) -> Bool {
+  if settings.dry_run {
+    print f"Would remove {candidate.path}"
+    return false
+  }
+  match remove_tree(settings, candidate, remover) {
+    Ok(_) => {
+      print f"Removed {candidate.path}"
+      false
+    }
+    Err(failure) => {
+      eprint f"Skip {candidate.path}: {failure.message}"
+      true
+    }
+  }
+}
+
+proc sweep_projects(settings: Settings, candidates: List[Candidate], remover: proc(target: Path) -> Result[Unit, Error]) -> Result[Bool, Error] {
+  var failed = false
+  var eligible: List[Candidate] = []
+  var start = 0
+  while start < candidates.len() {
+    let batch = candidates[start..lesser(start + settings.jobs, candidates.len())]
+    let verdicts = batch |> par-map(jobs: settings.jobs) { |item| validate(settings, item) }
+    for verdict in verdicts {
+      failed = failed or verdict.failed
+      if verdict.candidate != null { eligible += [verdict.candidate ?? batch[0]] }
+    }
+    check_interrupt()?
+    start += settings.jobs
+  }
+  if eligible.len() == 0 { return Ok(failed) }
+  start = 0
+  while start < eligible.len() {
+    let active = match active_directories(settings) {
+      Ok(found) => found
+      Err(failure) => {
+        if stopped(failure) { return Err(failure) }
+        eprint f"Skip project directories: {failure.message}"
+        return Ok(true)
+      }
+    }
+    var runnable: List[Candidate] = []
+    for item in eligible[start..lesser(start + settings.jobs, eligible.len())] {
+      if item.path.parent().display() in active {
+        print f"Skip active project: {item.path}"
+      } else {
+        runnable += [item]
+      }
+    }
+    let results = runnable |> par-map(jobs: settings.jobs) { |item| apply(settings, item, remover) }
+    for result in results { failed = failed or result }
+    check_interrupt()?
+    start += settings.jobs
+  }
+  Ok(failed)
+}
+
+
+## True when the failure is a stop request from a signal.
+export pure stopped(failure: Error) -> Bool {
+  match failure {
+    Stop.Interrupted {..} => true
+    else => false
+  }
+}
+
+proc git_path(result: Out) -> Path {
+  let text = result.out.utf8() ?? ""
+  let line = if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text }
+  soft_resolve(Path(line))
+}
+
+proc owned_home_path(settings: Settings, target: Path) -> Bool {
+  if !inside_home(settings.home, target) { return false }
+  match fs.stat(target, follow_symlinks: true) {
+    Ok(info) => info.dev == settings.device and info.uid == settings.uid
+    Err(_) => false
+  }
+}
+
+proc tracked_nested_repository(settings: Settings, target: Path) -> Result[Bool, Error] {
+  var seen: Map[Bool] = {}
+  var start = target.parent()
+  while start.parent().display() != start.display() {
+    let top = git(start, settings.home, ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
+    if top.code == 0 {
+      let enclosing = git_path(top)
+      if enclosing.display() in seen { return Ok(false) }
+      seen[enclosing.display()] = true
+      if target.normalize().starts_with(enclosing.normalize()) {
+        let relative = target.relative_to(enclosing)
+        let staged = git(enclosing, settings.home, ["ls-files", "-z", "--stage", "--", f":(literal){relative}"])?
+        if staged.code != 0 { return Ok(true) }
+        for entry in staged.out.utf8()?.split("\0") {
+          if entry == "" { continue }
+          if entry.split(" ", 1)[0] != "160000" { return Ok(true) }
+        }
+      }
+      start = enclosing.parent()
+      continue
+    }
+    let located = git(start, settings.home, ["rev-parse", "--path-format=absolute", "--git-dir"])?
+    if located.code != 0 { return Ok(false) }
+    let gitdir = git_path(located)
+    if gitdir.display() in seen { return Ok(false) }
+    seen[gitdir.display()] = true
+    start = gitdir.parent()
+  }
+  Ok(false)
+}
+
+proc repository_for_marker(settings: Settings, marker: Path) -> Result[Repository?, Error] {
+  var root = marker.parent()
+  if marker.name() == "HEAD" {
+    if !is_file(marker) or !is_dir(fp"{root}/objects") or !is_dir(fp"{root}/refs") { return Ok(null) }
+  }
+  let common_result = git(root, settings.home, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?
+  let gitdir_result = git(root, settings.home, ["rev-parse", "--path-format=absolute", "--git-dir"])?
+  if common_result.code != 0 or gitdir_result.code != 0 { return Ok(null) }
+  let common = git_path(common_result)
+  let gitdir = git_path(gitdir_result)
+  if marker.name() == "HEAD" {
+    let bare = git(root, settings.home, ["rev-parse", "--is-bare-repository"])?
+    if bare.code != 0 or bare.out.utf8()?.trim() != "true" { return Ok(null) }
+    root = root.resolve()?
+    if !same_path(common, root) { return Ok(null) }
+  } else {
+    let top = git(root, settings.home, ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
+    if top.code != 0 { return Ok(null) }
+    root = git_path(top)
+  }
+  if !owned_home_path(settings, root) or !owned_home_path(settings, common) or !owned_home_path(settings, gitdir) { return Ok(null) }
+  if tracked_nested_repository(settings, common)? { return Ok(null) }
+  if !same_path(common, gitdir) and tracked_nested_repository(settings, gitdir)? { return Ok(null) }
+  Ok(Repository(root: root, common: common, gitdir: gitdir))
+}
+
+proc validate_marker(settings: Settings, marker: Path) -> Repository? {
+  match repository_for_marker(settings, marker) {
+    Ok(found) => found
+    Err(_) => null
+  }
+}
+
+proc finish_collection(finished: Running, code: Int) -> Bool {
+  let notes = finished.err.read_text() ?? ""
+  if notes != "" { eprint $notes }
+  if code != 0 {
+    eprint f"Skip {finished.repository.root}: git gc failed"
+    return true
+  }
+  print f"Ran git gc in {finished.repository.root}"
+  false
+}
+
+proc collect_repositories(settings: Settings, ordered: List[Repository], scratch: Path) -> Result[Bool, Error] {
+  var failed = false
+  var next = 0
+  var handles: List[ProcessHandle] = []
+  var running: List[Running] = []
+  var prefix: List[Str] = []
+  for entry in env.list()? {
+    if entry.name.starts_with("GIT_") { prefix += ["-u", entry.name] }
+  }
+  let launcher = if prefix.len() > 0 { ["env"] + prefix } else { [] }
+  while next < ordered.len() or handles.len() > 0 {
+    while next < ordered.len() and handles.len() < settings.jobs {
+      let repository = ordered[next]
+      let err = fp"{scratch}/gc-{next}.err"
+      next += 1
+      let argv = launcher + ["git", "-c", "core.fsmonitor=false", "-C", repository.root.display(), "gc", "--quiet"]
+      let started = try { spawn process.command_argv(argv[0], argv, cwd: settings.home, stdout: p"/dev/null", stderr: err)? }
+      match started {
+        Ok(child) => {
+          handles += [child]
+          running += [Running(repository: repository, err: err)]
+        }
+        Err(failure) => {
+          eprint f"Skip {repository.root}: {failure.message}"
+          failed = true
+        }
+      }
+    }
+    if handles.len() == 0 { continue }
+    match check_interrupt() {
+      Ok(_) => {}
+      Err(failure) => {
+        terminate(handles, failure.message)?
+        return Err(failure)
+      }
+    }
+    let found = process.wait_timeout(handles, 20ms)?
+    guard let done = found else { continue }
+    let finished = running[done.index]
+    handles = [handles[position] for position in range(handles.len()) if position != done.index]
+    running = [running[position] for position in range(running.len()) if position != done.index]
+    failed = finish_collection(finished, done.status.shell_code()?) or failed
+  }
+  Ok(failed)
+}
+
+proc sweep_git_repositories(settings: Settings, markers: List[Path], scratch: Path) -> Result[Bool, Error] {
+  if markers.len() == 0 { return Ok(false) }
+  match process.which("git") {
+    Ok(_) => {}
+    Err(_) => {
+      eprint "Skip Git repositories: git unavailable"
+      return Ok(false)
+    }
+  }
+  var validated: List[Repository] = []
+  var start = 0
+  while start < markers.len() {
+    let batch = markers[start..lesser(start + settings.jobs, markers.len())]
+    let found = batch |> par-map(jobs: settings.jobs) { |marker| validate_marker(settings, marker) }
+    for repository in found {
+      if repository != null { validated += [repository ?? Repository(root: p"/", common: p"/", gitdir: p"/")] }
+    }
+    check_interrupt()?
+    start += settings.jobs
+  }
+  var chosen: Map[Repository] = {}
+  for repository in validated {
+    let key = repository.common.display()
+    if key not in chosen {
+      chosen[key] = repository
+      continue
+    }
+    let existing = chosen.get(key) ?? repository
+    if scratch_path(settings.home, existing.root) and !scratch_path(settings.home, repository.root) { chosen[key] = repository }
+  }
+  var keyed: List[Keyed] = []
+  for {key, value} in chosen {
+    keyed += [Keyed(key: value.root.display(), repository: value)]
+  }
+  let ordered = [row.repository for row in keyed |> sort-by .key]
+  if settings.dry_run {
+    for repository in ordered { print f"Would run git gc in {repository.root}" }
+    return Ok(false)
+  }
+  collect_repositories(settings, ordered, scratch)
+}
+
+
+proc clean_package_cache(settings: Settings, argv: List[Str]) -> Result[Int, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let dir = scratch.host_path()?
+  let out = fp"{dir}/out"
+  let err = fp"{dir}/err"
+  let child = spawn process.command_argv(argv[0], argv, cwd: settings.home, stdout: out, stderr: err)?
+  var code: Int? = null
+  while code == null {
+    let found = process.wait_timeout([child], 50ms)?
+    if found != null {
+      code = found.status.shell_code()?
+      continue
+    }
+    match check_interrupt() {
+      Ok(_) => {}
+      Err(failure) => {
+        terminate([child], failure.message)?
+        return Err(failure)
+      }
+    }
+  }
+  let shown = out.read_text() ?? ""
+  if shown != "" { io.write_stdout(shown)? }
+  let notes = err.read_text() ?? ""
+  if notes != "" { io.write_stderr(notes)? }
+  Ok(code ?? 1)
+}
+
+proc cache_redirected(settings: Settings, location: Path) -> Result[Bool, Error] {
+  if !strictly_inside(settings.home, location) { return Ok(true) }
+  if !same_path(location.resolve()?, location) { return Ok(true) }
+  Ok(fs.stat(location, follow_symlinks: true)?.dev != settings.device)
+}
+
+proc sweep_go_cache(settings: Settings) -> Result[Bool, Error] {
+  match process.which("go") {
+    Ok(_) => {}
+    Err(_) => { return Ok(false) }
+  }
+  let overlay: Map[Bytes] = {GOTOOLCHAIN: bytes.from_text("local"), GOWORK: bytes.from_text("off"), GOFLAGS: bytes.from_text("")}
+  let located = exec(["go", "env", "GOCACHE"], settings.home, bytes.from_text(""), overlay, true)?
+  if located.code != 0 {
+    eprint "Skip Go build cache: go env GOCACHE failed"
+    return Ok(true)
+  }
+  let text = located.out.utf8()?
+  let location = Path(if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text })
+  if !is_dir(location) { return Ok(false) }
+  if cache_redirected(settings, location)? {
+    print f"Skip redirected cache: {location}"
+    return Ok(false)
+  }
+  let readme = fp"{location}/README"
+  if lstat_kind(readme, false)? != "file" { return Ok(false) }
+  let head = readme.read_text()?
+  if !head.starts_with(GO_README) { return Ok(false) }
+  let listing = exec(["ps", "-A", "-o", "uid=,comm="], settings.home, bytes.from_text(""), {}, true)?
+  if listing.code != 0 {
+    eprint f"Skip {location}: could not check for active Go processes"
+    return Ok(true)
+  }
+  for row in listing.out.utf8()?.split("\n") {
+    let fields = row.trim().split(" ", 1)
+    if fields.len() != 2 or fields[0] != f"{settings.uid}" { continue }
+    let command = Path(fields[1].trim()).name()
+    if command in GO_COMMANDS {
+      print f"Skip active Go build cache: {location}"
+      return Ok(false)
+    }
+  }
+  let horizon = lesser(settings.cutoff_ms, settings.now_ms - (5 * 86400 + 3600) * 1000)
+  let cutoff_s = horizon / 1000
+  let entries = exec(["fd", "--no-ignore", "--type", "file", "--exact-depth", "2", "--one-file-system", "--case-sensitive", "--print0",
+                      "--changed-before", f"@{cutoff_s}", "--threads", f"{settings.jobs}", "^[0-9a-f]{64}-[ad]$"],
+                     location, bytes.from_text(""), {}, true)?
+  if entries.code != 0 {
+    eprint f"Skip {location}: fd could not scan Go cache entries"
+    return Ok(true)
+  }
+  var count = 0
+  for raw in entries.out.utf8()?.split("\0") {
+    if raw == "" { continue }
+    let entry = fp"{location}/{raw}"
+    if entry.parent().name() != entry.name()[0..2] { continue }
+    let info = match fs.stat(entry) {
+      Ok(found) => found
+      Err(is NotFound) => { continue }
+      Err(failure) => { return Err(failure) }
+    }
+    if info.dev != settings.device or info.uid != settings.uid or info.kind != "file" { continue }
+    if info.mtime_ns >= horizon * NANOS { continue }
+    if !same_path(entry.parent().resolve()?, entry.parent()) { continue }
+    if !settings.dry_run { entry.remove()? }
+    count += 1
+  }
+  if count > 0 {
+    let action = if settings.dry_run { "Would prune" } else { "Pruned" }
+    print f"{action} {count} stale Go build cache entries at {location}"
+    io.flush_stdout()?
+  }
+  Ok(false)
+}
+
+proc package_cache(settings: Settings, location: Path, description: Str, command: List[Str]) -> Result[Bool, Error] {
+  if !is_dir(location) { return Ok(false) }
+  if cache_redirected(settings, location)? {
+    print f"Skip redirected cache: {location}"
+    return Ok(false)
+  }
+  match process.which(command[0]) {
+    Ok(_) => {}
+    Err(_) => {
+      print f"Skip {location}: {command[0]} unavailable"
+      return Ok(false)
+    }
+  }
+  if settings.dry_run {
+    print f"Would run {description} at {location}"
+    io.flush_stdout()?
+    return Ok(false)
+  }
+  print f"Cleaning {location}"
+  io.flush_stdout()?
+  Ok(clean_package_cache(settings, command)? != 0)
+}
+
+proc reported(settings: Settings, label: Str, outcome: Result[Bool, Error]) -> Result[Bool, Error] {
+  match outcome {
+    Ok(failed) => Ok(failed)
+    Err(failure) => {
+      if stopped(failure) { return Err(failure) }
+      eprint f"Skip {label}: {failure.message}"
+      Ok(true)
+    }
+  }
+}
+
+## Prunes npm, uv and Go build caches; returns whether any step failed.
+export proc sweep_package_caches(settings: Settings) -> Result[Bool, Error] {
+  let uv_given = env.get("UV_CACHE_DIR") ?? ""
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  let uv_cache = if uv_given != "" { Path(uv_given) } else if xdg != "" { fp"{xdg}/uv" } else { fp"{settings.home}/.cache/uv" }
+  let npm_cache = fp"{settings.home}/.npm"
+  var failed = false
+  let npm_path = fp"{npm_cache}/_cacache"
+  failed = reported(settings, npm_path.display(), package_cache(settings, npm_path, "npm cache clean",
+                    ["npm", "cache", "clean", "--force", "--logs-max=0", "--cache", npm_cache.display()]))? or failed
+  failed = reported(settings, uv_cache.display(), package_cache(settings, uv_cache, "uv cache prune",
+                    ["uv", "--no-config", "cache", "prune", "--cache-dir", uv_cache.display()]))? or failed
+  failed = reported(settings, "Go build cache", sweep_go_cache(settings))? or failed
+  Ok(failed)
+}
+
+## Scans the home directory, removes stale project caches and collects garbage in Git repositories.
+export proc sweep_home(settings: Settings, remover: proc(target: Path) -> Result[Unit, Error]) -> Result[Bool, Error] {
+  let scan = match scan_home(settings) {
+    Ok(found) => found
+    Err(failure) => {
+      if stopped(failure) { return Err(failure) }
+      eprint f"Skip home scan: {failure.message}"
+      return Ok(true)
+    }
+  }
+  var failed = sweep_projects(settings, scan.caches, remover)?
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  failed = sweep_git_repositories(settings, scan.markers, scratch.host_path()?)? or failed
+  Ok(failed)
+}

@@ -61,7 +61,7 @@ expect 1 'a modified tracked file keeps the worktree' modified 'printf y >> trac
 expect 1 'a staged new file keeps the worktree' staged 'printf z > new.txt && git add new.txt'
 expect 1 'a locked checkout is kept' locked 'git worktree lock "$path"'
 expect 1 'an unknown bridge lease keeps the worktree' leased '
-    digest=$(python3 -I -c "import hashlib, os, sys; print(hashlib.sha256(os.fsencode(sys.argv[1])).hexdigest())" "$path") &&
+    digest=$(printf %s "$path" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d" " -f1) &&
     mkdir -p "$repo/.work/worker-bridge/.active-worktree-$digest"'
 
 ignored="$repo/.work/wt/ignored"

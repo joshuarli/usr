@@ -1,10 +1,12 @@
 use xsh_test
 
 type Setup = {dir: Path, state: Str}
+type UsageCase = {args: List[Str], usage: Str, message: Str}
 
 let source = p".".resolve()?
 let tool = fp"{source}/dotfiles/linux/.local/bin/cpu-slot"
-let python = process.which("python3")?
+const WAIT_FOR = "echo \"$CPU_SLOT_CPUS\"; while [ ! -e \"$1\" ]; do sleep 0.05; done"
+const GRANTED = "sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' /proc/self/status; echo \"$CPU_SLOT_CPUS $CPU_SLOT_COUNT\""
 let pool = 4
 
 pure slot_env(setup: Setup) -> List[Str] {
@@ -86,21 +88,18 @@ proc exits(label: Str, child: ProcessHandle, code: Int) -> Result[Unit, Error] {
 }
 
 proc command_runs_on_exactly_the_granted_cpus(setup: Setup) -> Result[Unit, Error] {
-  let script = "import os; print(sorted(os.sched_getaffinity(0))); print(os.environ['CPU_SLOT_CPUS'], os.environ['CPU_SLOT_COUNT'])"
-  let result = slot(setup, ["run", "--cpus", "2", "--", python.display(), "-c", script])?
+  let result = slot(setup, ["run", "--cpus", "2", "--", "sh", "-c", GRANTED])?
   xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.expect(result.out.trim().lines() == ["[0, 1]", "0,1 2"], f"unexpected output {json.encode(result.out)?}")
+  xsh_test.expect(result.out.trim().lines() == ["0-1", "0,1 2"], f"unexpected output {json.encode(result.out)?}")
 }
 
 proc concurrent_jobs_get_disjoint_cpus_and_a_third_waits(setup: Setup) -> Result[Unit, Error] {
   let marker = fp"{setup.dir}/release"
-  let script = "import os, sys, time\nprint(','.join(map(str, sorted(os.sched_getaffinity(0)))), flush=True)\nwhile not os.path.exists(" +
-               json.encode(marker.display())? + "): time.sleep(0.05)\n"
   let first_out = fp"{setup.dir}/first.out"
   let second_out = fp"{setup.dir}/second.out"
-  let first = start(setup, ["run", "--cpus", "2", "--name", "first", "--", python.display(), "-c", script], first_out)?
+  let first = start(setup, ["run", "--cpus", "2", "--name", "first", "--", "sh", "-c", WAIT_FOR, "sh", marker.display()], first_out)?
   defer { first.cancel("KILL") }
-  let second = start(setup, ["run", "--cpus", "2", "--name", "second", "--", python.display(), "-c", script], second_out)?
+  let second = start(setup, ["run", "--cpus", "2", "--name", "second", "--", "sh", "-c", WAIT_FOR, "sh", marker.display()], second_out)?
   defer { second.cancel("KILL") }
   let cpus_first = first_line(first_out)?.split(",")
   let cpus_second = first_line(second_out)?.split(",")
@@ -112,7 +111,7 @@ proc concurrent_jobs_get_disjoint_cpus_and_a_third_waits(setup: Setup) -> Result
   xsh_test.same_int("first holds", [row for row in rows if row == "first"].len(), 2)?
   xsh_test.same_int("second holds", [row for row in rows if row == "second"].len(), 2)?
   let started = fp"{setup.dir}/third-started"
-  let third = start(setup, ["run", "--cpus", "1", "--", python.display(), "-c", "open(" + json.encode(started.display())? + ", 'w').close()"], fp"{setup.dir}/third.out")?
+  let third = start(setup, ["run", "--cpus", "1", "--", "sh", "-c", ": > \"$1\"", "sh", started.display()], fp"{setup.dir}/third.out")?
   defer { third.cancel("KILL") }
   time.sleep(1s)?
   xsh_test.expect(!started.exists()?, "the third job ran while the pool was full")?
@@ -168,9 +167,9 @@ proc status_lists_holders_and_ignores_stale_metadata(setup: Setup) -> Result[Uni
   fp"{state}/cpu-3.lock".write("")?
   fp"{state}/cpu-3.json".write("{\"pid\": 1, \"label\": \"stale\", \"since\": 0}")?
   let release = fp"{setup.dir}/go"
-  let script = "import os, time\nprint('up', flush=True)\nwhile not os.path.exists(" + json.encode(release.display())? + "): time.sleep(0.05)"
+  let script = "echo up; while [ ! -e \"$1\" ]; do sleep 0.05; done"
   let output = fp"{setup.dir}/holder.out"
-  let holder = start(setup, ["run", "--cpus", "1", "--name", "holder", "--", python.display(), "-c", script], output)?
+  let holder = start(setup, ["run", "--cpus", "1", "--name", "holder", "--", "sh", "-c", script, "sh", release.display()], output)?
   defer { holder.cancel("KILL") }
   xsh_test.same("holder", first_line(output)?, "up")?
   let rows = held(setup)?
@@ -183,6 +182,102 @@ proc status_lists_holders_and_ignores_stale_metadata(setup: Setup) -> Result[Uni
   xsh_test.has("status", text, "holder")?
   release.write("")?
   exits("holder", holder, 0)
+}
+
+proc usage_errors_exit_two_with_the_matching_usage(setup: Setup) -> Result[Unit, Error] {
+  let root = "usage: cpu-slot [-h] {run,status} ..."
+  let run_usage = "usage: cpu-slot run [-h] --cpus CPUS"
+  let status_usage = "usage: cpu-slot status [-h] [--json] [--reserve RESERVE]"
+  let cases = [
+    UsageCase(args: ["run"], usage: run_usage, message: "cpu-slot run: error: the following arguments are required: --cpus"),
+    UsageCase(args: ["run", "--cpus", "x", "--", "true"], usage: run_usage, message: "cpu-slot run: error: argument --cpus: expected a whole number, got 'x'"),
+    UsageCase(args: ["run", "--cpus", "-1", "--", "true"], usage: run_usage, message: "got '-1'"),
+    UsageCase(args: ["run", "--cpus"], usage: run_usage, message: "argument --cpus: expected one argument"),
+    UsageCase(args: ["run", "--cpus", "1", "--timeout", "abc", "--", "true"], usage: run_usage, message: "argument --timeout: invalid duration 'abc': use a number with an optional s, m or h suffix"),
+    UsageCase(args: ["run", "--cpus", "1", "--grace", "5x", "--", "true"], usage: run_usage, message: "argument --grace: invalid duration '5x'"),
+    UsageCase(args: ["run", "--cpus", "1", "--bogus", "true"], usage: root, message: "cpu-slot: error: unrecognized arguments: --bogus"),
+    UsageCase(args: ["status", "--reserve", "y"], usage: status_usage, message: "cpu-slot status: error: argument --reserve: expected a whole number, got 'y'"),
+    UsageCase(args: ["status", "extra"], usage: root, message: "cpu-slot: error: unrecognized arguments: extra"),
+    UsageCase(args: ["bogus"], usage: root, message: "argument {run,status}: invalid choice: 'bogus' (choose from 'run', 'status')"),
+  ]
+  for found in cases {
+    let result = slot(setup, found.args, limit: 10s)?
+    xsh_test.same_int(found.message, result.code, 2)?
+    xsh_test.has("stderr", result.err, found.usage)?
+    xsh_test.has("stderr", result.err, found.message)?
+    xsh_test.same("stdout", result.out, "")?
+  }
+  Ok()
+}
+
+proc help_goes_to_stdout_and_exits_zero(setup: Setup) -> Result[Unit, Error] {
+  for args in [[], ["-h"], ["--help"], ["--he"]] {
+    let result = slot(setup, args, limit: 10s)?
+    xsh_test.same_int(result.err, result.code, 0)?
+    xsh_test.has("stdout", result.out, "usage: cpu-slot [-h] {run,status} ...")?
+    xsh_test.has("stdout", result.out, "cpu-slot run --cpus 4 -- lake build")?
+    xsh_test.same("stderr", result.err, "")?
+  }
+  let run_help = slot(setup, ["run", "-h"], limit: 10s)?
+  xsh_test.same_int(run_help.err, run_help.code, 0)?
+  xsh_test.has("run help", run_help.out, "--cpus CPUS        number of CPUs to reserve")?
+  let status_help = slot(setup, ["status", "--json", "-h"], limit: 10s)?
+  xsh_test.same_int(status_help.err, status_help.code, 0)?
+  xsh_test.has("status help", status_help.out, "usage: cpu-slot status [-h] [--json] [--reserve RESERVE]")
+}
+
+proc missing_command_is_a_usage_error(setup: Setup) -> Result[Unit, Error] {
+  for args in [["run", "--cpus", "1"], ["run", "--cpus", "1", "--"]] {
+    let result = slot(setup, args, limit: 10s)?
+    xsh_test.same_int(result.err, result.code, 2)?
+    xsh_test.same("stderr", result.err.trim(), "cpu-slot: expected a command after --")?
+  }
+  Ok()
+}
+
+proc other_hosts_refuse_to_run(setup: Setup) -> Result[Unit, Error] {
+  let result = slot(setup, ["run", "--cpus", "1", "--", "true"], limit: 10s)?
+  xsh_test.same_int(result.err, result.code, 2)?
+  xsh_test.same("stderr", result.err.trim(), "cpu-slot: cpu-slot needs Linux sched_setaffinity")
+}
+
+proc unknown_command_exits_127_and_frees_the_cpus(setup: Setup) -> Result[Unit, Error] {
+  let result = slot(setup, ["run", "--cpus", "1", "--", "cpu-slot-no-such-command"], limit: 10s)?
+  xsh_test.same_int(result.err, result.code, 127)?
+  xsh_test.has("stderr", result.err, "cpu-slot: cannot run cpu-slot-no-such-command: No such file or directory")?
+  xsh_test.same_int("held", held(setup)?.len(), 0)
+}
+
+proc signal_death_exits_128_plus_the_signal(setup: Setup) -> Result[Unit, Error] {
+  xsh_test.same_int("KILL", slot(setup, ["run", "--cpus", "1", "--", "sh", "-c", "kill -KILL $$"])?.code, 137)?
+  xsh_test.same_int("TERM", slot(setup, ["run", "--cpus", "1", "--", "sh", "-c", "kill -TERM $$"])?.code, 143)
+}
+
+proc child_does_not_inherit_the_lock_descriptors(setup: Setup) -> Result[Unit, Error] {
+  let script = "for entry in /proc/$$/fd/*; do readlink \"$entry\"; done; :"
+  let result = slot(setup, ["run", "--cpus", "1", "--", "sh", "-c", script])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.expect(!("cpu-slot" in result.out), f"the command holds a state file: {result.out}")
+}
+
+proc status_json_lists_the_whole_pool(setup: Setup) -> Result[Unit, Error] {
+  let result = slot(setup, ["status", "--json"])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  let report = json.decode(result.out)?
+  xsh_test.same_int("pool", json.get(report, ["pool"], []).require(List[Any])?.len(), pool)?
+  xsh_test.same_int("cpus", json.get(report, ["cpus"], []).require(List[Any])?.len(), pool)?
+  let text = slot(setup, ["status"])?
+  xsh_test.same_int(text.err, text.code, 0)?
+  xsh_test.same("status", text.out.trim(), f"pool: {pool} CPUs, 0 held")?
+  let reserved = slot(setup, ["status", "--json", "--reserve", "3"])?
+  xsh_test.same_int("reserved cpus", json.get(json.decode(reserved.out)?, ["pool"], []).require(List[Any])?.len(), 1)
+}
+
+proc timeout_message_names_the_label_and_limit(setup: Setup) -> Result[Unit, Error] {
+  let result = slot(setup, ["run", "--cpus", "1", "--timeout", "1", "--grace", "1", "--name", "slow", "--", "sleep", "300"])?
+  xsh_test.same_int(result.err, result.code, 124)?
+  xsh_test.has("stderr", result.err, "cpu-slot: slow timed out after 1s; ending its process group")?
+  xsh_test.same_int("held", held(setup)?.len(), 0)
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {
@@ -199,23 +294,35 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "exit-status-passes-through" => exit_status_passes_through(setup)
     "request-larger-than-the-pool-is-a-usage-error" => request_larger_than_the_pool_is_a_usage_error(setup)
     "status-lists-holders-and-ignores-stale-metadata" => status_lists_holders_and_ignores_stale_metadata(setup)
+    "usage-errors-exit-two-with-the-matching-usage" => usage_errors_exit_two_with_the_matching_usage(setup)
+    "help-goes-to-stdout-and-exits-zero" => help_goes_to_stdout_and_exits_zero(setup)
+    "missing-command-is-a-usage-error" => missing_command_is_a_usage_error(setup)
+    "other-hosts-refuse-to-run" => other_hosts_refuse_to_run(setup)
+    "unknown-command-exits-127-and-frees-the-cpus" => unknown_command_exits_127_and_frees_the_cpus(setup)
+    "signal-death-exits-128-plus-the-signal" => signal_death_exits_128_plus_the_signal(setup)
+    "child-does-not-inherit-the-lock-descriptors" => child_does_not_inherit_the_lock_descriptors(setup)
+    "status-json-lists-the-whole-pool" => status_json_lists_the_whole_pool(setup)
+    "timeout-message-names-the-label-and-limit" => timeout_message_names_the_label_and_limit(setup)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
-let cases = if args.len() > 0 { args } else {[
+const PORTABLE = ["usage-errors-exit-two-with-the-matching-usage", "help-goes-to-stdout-and-exits-zero", "missing-command-is-a-usage-error"]
+const LINUX = [
   "command-runs-on-exactly-the-granted-cpus", "concurrent-jobs-get-disjoint-cpus-and-a-third-waits",
   "timeout-ends-the-whole-process-group", "background-processes-end-when-the-command-exits",
   "sigterm-to-cpu-slot-ends-the-group", "exit-status-passes-through", "request-larger-than-the-pool-is-a-usage-error",
-  "status-lists-holders-and-ignores-stale-metadata",
-]}
-if !supported()? {
-  print "cpu-slot tests skipped: they need Linux with 4 CPUs"
-  exit 0
-}
+  "status-lists-holders-and-ignores-stale-metadata", "unknown-command-exits-127-and-frees-the-cpus",
+  "signal-death-exits-128-plus-the-signal", "child-does-not-inherit-the-lock-descriptors",
+  "status-json-lists-the-whole-pool", "timeout-message-names-the-label-and-limit",
+]
+let kernel = xsh_test.exec(["uname", "-s"], source)?.out.trim()
+let capable = supported()?
+var chosen = if args.len() > 0 { args } else { PORTABLE + (if capable { LINUX } else if kernel != "Linux" { ["other-hosts-refuse-to-run"] } else { [] }) }
+if !capable and args.len() == 0 { print "cpu-slot Linux cases skipped: they need Linux with 4 CPUs" }
 var failures = 0
-for name in cases {
+for name in chosen {
   if !xsh_test.report(name, run_case(name)) { failures += 1 }
 }
 exit 1 when failures > 0
-print f"{cases.len()} cases passed"
+print f"{chosen.len()} cases passed"

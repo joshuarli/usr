@@ -1,10 +1,10 @@
 # `sbx`: native process confinement (specification and audit contract)
 
-Status: macOS (Seatbelt) is supported and validated live on macOS 27; see Verification status. The Linux (bubblewrap) backend is out of scope for this setup and is not installed by `usr`. This document is normative for the CLI contract; the [implementation](../dotfiles/base/.local/bin/sbx) and [tests](../dotfiles/sbx-test.xsh) are the concrete enforcement. The implementation is not a drop-in replacement for Anthropic's sandbox-runtime and **is not a microVM**.
+Status: macOS (Seatbelt) is supported and validated live on macOS 27; see Verification status. The Linux (bubblewrap) backend is out of scope for this setup and is not installed by `usr`. This document is normative for the CLI contract; the [implementation](../tools/sbx/sbx.xsh) (entry point [`main.xsh`](../tools/sbx/main.xsh), launched through the POSIX sh wrapper [`sbx`](../dotfiles/base/.local/bin/sbx) on the pinned XSH runtime) and [tests](../dotfiles/sbx-test.xsh) are the concrete enforcement. The implementation is not a drop-in replacement for Anthropic's sandbox-runtime and **is not a microVM**.
 
 ## Purpose
 
-Run an arbitrary coding-agent process with access to a specific working tree, explicit additional directories, ordinary system executables and libraries, and optionally the checked-in `usr` skills. The supported backend is macOS (Seatbelt); the Linux backend is out of scope. There are no Python packages, daemon, credential proxy, or firewall rules to maintain. Stronger isolation (untrusted binaries, mutually hostile users, hostile root workloads) belongs in `smolvm`/another VM.
+Run an arbitrary coding-agent process with access to a specific working tree, explicit additional directories, ordinary system executables and libraries, and optionally the checked-in `usr` skills. The supported backend is macOS (Seatbelt); the Linux backend is out of scope. There are no packages, daemon, credential proxy, or firewall rules to maintain beyond the pinned XSH runtime. Stronger isolation (untrusted binaries, mutually hostile users, hostile root workloads) belongs in `smolvm`/another VM.
 
 ## Interface
 
@@ -19,7 +19,7 @@ sbx [--ro DIR]... [--rw DIR]... [--offline] [--no-skills] [--explain] [-- COMMAN
 - `--offline` disables direct IP network access. With no flag, network access is unrestricted: there is **no host/domain allowlist**. Offline does not promise that all IPC or all forms of indirect networking are impossible.
 - `--no-skills` omits the optional tracked `usr` source mounts and adapters. Otherwise, install the tracked `usr` resources if `~/usr/dotfiles/base` is present, or omit them if that tree is absent. If that tree exists but required skill/instruction paths are malformed or redirect outside it, fail before launching.
 - `--explain` prints the canonical grants, network mode, executable argv and a backend plan (full Seatbelt policy on macOS). It exits without running the workload; it is **not** a sandbox penetration test. Flags belong before the command, preferably separated from it with `--`.
-- Exit code: propagate the child's exit code when possible; failure to prepare/launch fails nonzero and **never** runs the command outside a sandbox. Command-line help is provided by `argparse`.
+- Exit code: propagate the child's exit code when possible; a child killed by signal N reports `256 - N` (247 for SIGKILL); SIGINT delivered to `sbx` waits for the child and exits 130. Failure to prepare/launch fails nonzero and **never** runs the command outside a sandbox. Command-line parsing follows `argparse` conventions (unique-prefix abbreviations, `--opt=value`, usage and a one-line error on stderr, status 2); `-h` prints the help.
 
 ### Examples
 
@@ -44,7 +44,7 @@ System-level agent binaries can be resolved from the constrained PATH. If a codi
 
 ## Common policy construction
 
-1. Read the real account home from `pwd.getpwuid(os.getuid()).pw_dir`, not an inherited `HOME` override. Resolve all user paths and verify directories. Reject control characters, invalid paths, overlapping grants, home-wide grants, and symlinked `.git` entries.
+1. Read the real account home from the user's passwd entry (`user.current().home`), not an inherited `HOME` override. Resolve all user paths and verify directories. Reject control characters, invalid paths, overlapping grants, home-wide grants, and symlinked `.git` entries.
 2. Build a **minimal** child environment from scratch: `HOME`, `USER`, `LOGNAME`, a fixed system PATH, private `TMPDIR`, `PYTHONNOUSERSITE=1`, and validated terminal/locale formatting variables (`TERM`, `COLORTERM`, `LANG`, `LC_ALL`, `LC_CTYPE`). Do not inherit SSH_AUTH_SOCK, GIT_ASKPASS, API tokens, `PYTHONPATH`, dynamic-loader override variables, cloud credentials, proxy settings or runtime options.
 3. Do not implicitly map the user's real home or browser/coding-agent state. Only the specified project, explicit grants, ordinary system runtime paths, and tracked, read-only skills/instructions are exposed.
 4. Do not use the host shell to interpolate command arguments. Invoke a list of argv tokens directly, with standard input/output/error inherited for interactive operation.
@@ -126,6 +126,6 @@ No domain-specific network allowlists, proxy/CONNECT/SOCKS server, TLS intercept
 
 ## Verification status and upstream reference
 
-Static Python unit/policy tests validate construction of grants, mount arguments, environment and profile clauses; they cannot prove host-kernel isolation. Live validation (`--live`) was run on macOS 27 (Seatbelt): CWD/rw/ro enforcement, symlink-escape denial, private-home and credential isolation, offline network denial with online loopback connectivity, `localhost` resolution, initial-`.git` write/rename denial, argv passthrough, and fail-closed behavior all passed. Findings confirmed live and encoded above: the macOS `.git` protection needs granular deny operations, and macOS DNS resolution needs the configd Mach lookups. Historical Linux validation in a Debian container is not part of the supported scope.
+Static XSH unit/policy tests (which drive the planning module through a small adapter) validate construction of grants, mount arguments, environment and profile clauses; they cannot prove host-kernel isolation. Live validation (`--live`) was run on macOS 27 (Seatbelt): CWD/rw/ro enforcement, symlink-escape denial, private-home and credential isolation, offline network denial with online loopback connectivity, `localhost` resolution, initial-`.git` write/rename denial, argv passthrough, and fail-closed behavior all passed. Findings confirmed live and encoded above: the macOS `.git` protection needs granular deny operations, and macOS DNS resolution needs the configd Mach lookups. Historical Linux validation in a Debian container is not part of the supported scope.
 
 Implementation references: [Anthropic Sandbox Runtime](https://github.com/anthropics/sandbox-runtime), especially `macos-sandbox-utils.ts` and symlink/move tests; [Bubblewrap](https://github.com/containers/bubblewrap), for mount namespace and argv semantics. This is an independently scoped implementation, not a line-for-line port of either project.

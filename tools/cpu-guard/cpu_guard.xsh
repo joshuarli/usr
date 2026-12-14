@@ -1,0 +1,212 @@
+##! Process sampling, process-tree tracking and CPU-use detection for cpu-guard.
+
+## One process: its id, its parent, its cumulative CPU seconds, a start stamp that tells a reused id apart, and its command.
+export type Row = {pid: Int, ppid: Int, cpu: Float, start: Str, command: Str}
+
+## The descendants seen so far, keyed by process id text and holding each start stamp.
+export type Members = Map[Str]
+
+## The tree after a sample: every remembered member, and those of them still running.
+export type Tree = {members: Members, live: List[Row]}
+
+type Mark = {at: Float, used: Float}
+
+## The detector's memory between samples.
+export type Detector = {cores: Float, window: Float, spin: Float?, history: List[Mark], spinning: Map[Float], previous: Map[Float], consumed: Float, last: Float?}
+
+## A detector after one observation, and the reason to stop the tree, if any.
+export type Verdict = {detector: Detector, reason: Str?}
+
+const ROW = rx"^\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)"
+const FULL_CORE = 0.95
+
+## Converts a ps CPU time, [[DD-]HH:]MM:SS[.ff], to seconds.
+export pure parse_ps_time(text: Str) -> Result[Float, Error] {
+  let dashed = text.split("-")
+  var total = 0.0
+  for part in dashed[dashed.len() - 1].split(":") {
+    total = total * 60.0 + part.parse_float()?
+  }
+  if dashed.len() > 1 {
+    total += dashed[0..dashed.len() - 1].join("-").parse_int()?.float() * 86400.0
+  }
+  Ok(total)
+}
+
+## Parses ps rows of pid, ppid, CPU time, a five-word start time and the command; rows with fewer than eight words are skipped.
+export pure parse_ps(output: Str) -> Result[Map[Row], Error] {
+  var procs: Map[Row] = {}
+  for line in output.lines() {
+    let found = ROW.find(line)
+    if found.len() == 0 { continue }
+    let words = ROW.captures(line)
+    let pid = words[1].parse_int()?
+    procs[f"{pid}"] = Row(pid: pid, ppid: words[2].parse_int()?, cpu: parse_ps_time(words[3])?,
+                          start: words[4..9].join(" "), command: line[found[0].end..line.byte_len()].trim())
+  }
+  Ok(procs)
+}
+
+## Parses one /proc/PID/stat record, where the command name may itself contain parentheses; ticks is the clock tick rate.
+export pure parse_proc_stat(pid: Int, stat: Str, ticks: Int) -> Result[Row, Error] {
+  let pieces = stat.split(")")
+  if pieces.len() < 2 { fail "malformed stat record" }
+  let head = pieces[0..pieces.len() - 1].join(")")
+  let open = head.find("(") ?? -1
+  if open < 0 { fail "malformed stat record" }
+  let rest = pieces[pieces.len() - 1].fields()
+  if rest.len() < 20 { fail "short stat record" }
+  let busy = rest[11].parse_int()? + rest[12].parse_int()?
+  Ok(Row(pid: pid, ppid: rest[1].parse_int()?, cpu: busy.float() / ticks.float(), start: rest[19], command: head[open + 1..head.byte_len()]))
+}
+
+## The clock tick rate /proc counts CPU time in.
+export proc clock_ticks() -> Int {
+  let out = try run.capture --text getconf CLK_TCK
+  match out {
+    Ok(result) => result.stdout.trim().parse_int() ?? 100
+    Err(_) => 100
+  }
+}
+
+## Samples every process from /proc; entries that vanish or cannot be read are skipped.
+export proc sample_proc(ticks: Int) -> Result[Map[Row], Error] {
+  var procs: Map[Row] = {}
+  for entry in fs.children(p"/proc")? {
+    guard let pid = entry.name.parse_int() else { continue }
+    guard let stat = fp"/proc/{entry.name}/stat".read_text() else { continue }
+    guard let row = parse_proc_stat(pid, stat, ticks) else { continue }
+    procs[entry.name] = row
+  }
+  Ok(procs)
+}
+
+## Samples every process through ps, with the C locale so start times parse the same everywhere.
+export proc sample_ps() -> Result[Map[Row], Error] {
+  let out = env ({LC_ALL: "C"}) { run.capture --text ps -A -o "pid=,ppid=,time=,lstart=,command=" }?
+  if !out.status.ok { fail f"ps failed: {out.stderr.trim()}" }
+  parse_ps(out.stdout)
+}
+
+## Samples the process table the way the host exposes it: /proc where there is one, ps otherwise.
+export proc sample(ticks: Int) -> Result[Map[Row], Error] {
+  if p"/proc/self/stat".exists()? { sample_proc(ticks) } else { sample_ps() }
+}
+
+pure lookup(procs: Map[Row], id: Str) -> Row? {
+  if id in procs { procs[id] } else { null }
+}
+
+## Adds the descendants of root, and of every remembered member that is still the same process, to the remembered members.
+export pure tree_update(root: Int, members: Members, procs: Map[Row]) -> Tree {
+  var children: Map[List[Int]] = {}
+  for {key: _, value: row} in procs {
+    let parent = f"{row.ppid}"
+    children[parent] = (children.get(parent) ?? []) + [row.pid]
+  }
+  var known = members
+  var queue: List[Int] = [root]
+  for {key: id, value: start} in members {
+    let seen = lookup(procs, id)
+    if seen != null and seen.start == start { queue += [seen.pid] }
+  }
+  while queue.len() > 0 {
+    let pid = queue[queue.len() - 1]
+    queue = queue[0..queue.len() - 1]
+    let id = f"{pid}"
+    let seen = lookup(procs, id)
+    if seen == null { continue }
+    if id in known and known[id] != seen.start { continue }
+    if id not in known { known[id] = seen.start }
+    for child in children.get(id) ?? [] {
+      if f"{child}" not in known { queue += [child] }
+    }
+  }
+  var live: List[Row] = []
+  for {key: id, value: start} in known {
+    let seen = lookup(procs, id)
+    if seen != null and seen.start == start { live += [seen] }
+  }
+  Tree(members: known, live: live)
+}
+
+## A detector that trips above cores averaged over window seconds, or when one process holds a full core for spin seconds.
+export pure detector(cores: Float, window: Float, spin: Float?) -> Detector {
+  Detector(cores: cores, window: window, spin: spin, history: [], spinning: {}, previous: {}, consumed: 0.0, last: null)
+}
+
+pure fixed(value: Float, digits: Int) -> Result[Str, Error] {
+  value.format_number("f", digits)
+}
+
+pure general(value: Float) -> Result[Str, Error] {
+  value.format_number("g")
+}
+
+pure positive(value: Float) -> Float {
+  if value > 0.0 { value } else { 0.0 }
+}
+
+## Folds one sample of the live tree into the detector and returns the reason to stop it, if there is one.
+export pure observe(before: Detector, now: Float, live: List[Row]) -> Result[Verdict, Error] {
+  var current: Map[Float] = {}
+  for row in live { current[f"{row.pid} {row.start}"] = row.cpu }
+  let elapsed = if before.last == null { null } else { now - (before.last ?? 0.0) }
+  var rates: Map[Float] = {}
+  var consumed = before.consumed
+  for {key, value: seconds} in current {
+    let fallback = if elapsed == null { seconds } else { 0.0 }
+    let delta = seconds - (before.previous.get(key) ?? fallback)
+    consumed += positive(delta)
+    if elapsed != null and elapsed != 0.0 { rates[key] = positive(delta) / (elapsed ?? 1.0) }
+  }
+  var history = before.history + [Mark(at: now, used: consumed)]
+  while history.len() > 1 and now - history[1].at >= before.window {
+    history = history[1..history.len()]
+  }
+  let after = Detector(cores: before.cores, window: before.window, spin: before.spin, history: history, spinning: before.spinning,
+                       previous: current, consumed: consumed, last: now)
+  let first = history[0]
+  if now - first.at >= before.window {
+    let used = (consumed - first.used) / (now - first.at)
+    if used > before.cores {
+      return Ok(Verdict(detector: after, reason: f"tree averaged {fixed(used, 1)?} cores over {fixed(now - first.at, 0)?}s (limit {general(before.cores)?})"))
+    }
+  }
+  var spinning: Map[Float] = {}
+  let limit = before.spin
+  if limit != null and elapsed != null and elapsed != 0.0 {
+    for {key, value: rate} in rates {
+      if rate < FULL_CORE { continue }
+      let began = before.spinning.get(key) ?? (now - (elapsed ?? 0.0))
+      spinning[key] = began
+      if now - began >= limit {
+        let pid = key.split(" ")[0]
+        return Ok(Verdict(detector: after, reason: f"pid {pid} held a full core for {fixed(now - began, 0)?}s (limit {general(limit)?}s)"))
+      }
+    }
+  }
+  Ok(Verdict(detector: Detector(cores: after.cores, window: after.window, spin: after.spin, history: history, spinning: spinning,
+                                previous: current, consumed: consumed, last: now), reason: null))
+}
+
+## The five hottest live processes by CPU time, one per line.
+export pure hottest(live: List[Row]) -> Result[Str, Error] {
+  var rest = live
+  var lines: List[Str] = []
+  while lines.len() < 5 and rest.len() > 0 {
+    var best = 0
+    for index in range(rest.len()) {
+      if rest[index].cpu > rest[best].cpu { best = index }
+    }
+    let row = rest[best]
+    lines += [f"  pid {row.pid} cpu {fixed(row.cpu, 1)?}s: {clip(row.command, 160)}"]
+    rest = rest[0..best] + rest[best + 1..rest.len()]
+  }
+  Ok(lines.join("\n"))
+}
+
+## The first count characters of text.
+export pure clip(text: Str, count: Int) -> Str {
+  if text.count_chars() <= count { text } else { [char for char in text][0..count].join("") }
+}

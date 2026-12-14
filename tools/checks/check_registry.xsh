@@ -64,6 +64,7 @@ const GUARD = Area(label: "Pi Git tool-call guard")
 const PI_RELEASE = Area(label: "Pi release pin, installer, launcher, or SDK closure")
 const CPUGUARD = Area(label: "`cpu-guard`")
 const CPUSLOT = Area(label: "`cpu-slot`")
+const MEMFREE = Area(label: "`macos-free-memory`")
 const ALPINE = Area(label: "Alpine provisioner (`host/alpine`)", note: "run `sh host/alpine/tests/vm.sh` for behavior changes")
 const PI_BRIDGE_INSTALL = Area(label: "Pi bridge installation or MCP registration")
 const MAIL_CLIENT = Area(label: "Agent mail hub, clients, and hooks")
@@ -199,8 +200,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
   Ok([
     chk("sync-checks", [CHECK_PLANNING], ["sh", "tools/checks/tests/test.sh"], ["tools/checks/", "bootstrap/python-lint.pin", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/xsh_test.xsh", "docs/development.md", "Makefile", ".github/workflows/ci.yml", "lint"], tmpdir: true),
-    chk("sbx", [SBX], xt("sbx", []), ["dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true),
-    chk("sbx-live", [SBX], xt("sbx", ["--live"]), ["dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true,
+    chk("sbx", [SBX], xt("sbx", []), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true),
+    chk("sbx-live", [SBX], xt("sbx", ["--live"]), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true,
       platform: Darwin),
     chk("decide", [DECIDE], ["sh", "tools/decide/tests/test.sh"], ["tools/decide/", "dotfiles/base/.local/bin/decide", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", @CONTRACTS, "dotfiles/base/.agents/skills/do/",
@@ -240,9 +241,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("alpine-provision", [ALPINE], ["sh", "host/alpine/provision.sh", "--test"], ["host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt",
       "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "sync", "tools/sync/*.xsh",
       "tools/sync/tools.lock.json", @XSH_RUNTIME], tmpdir: true),
-    chk("cpu-guard", [CPUGUARD], xt("cpu-guard", []), ["dotfiles/base/.local/bin/cpu-guard", "dotfiles/cpu-guard-test.xsh", @XSH_TEST], tmpdir: true),
-    chk("cpu-slot", [CPUSLOT], xt("cpu-slot", []), ["dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.xsh", @XSH_TEST, "docs/cpu-slot.md"],
+    chk("cpu-guard", [CPUGUARD], xt("cpu-guard", []), ["dotfiles/base/.local/bin/cpu-guard", "tools/cpu-guard/", "dotfiles/cpu-guard-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("cpu-slot", [CPUSLOT], xt("cpu-slot", []), ["dotfiles/linux/.local/bin/cpu-slot", "tools/cpu-slot/", "dotfiles/cpu-slot-test.xsh", @XSH_TEST, "docs/cpu-slot.md"],
       tmpdir: true, platform: Linux),
+    chk("macos-free-memory", [MEMFREE], xt("macos-free-memory", []), ["dotfiles/darwin/.local/bin/macos-free-memory", "tools/macos-free-memory/", "dotfiles/macos-free-memory-test.xsh", @XSH_TEST], tmpdir: true),
     chk("sync-sh-syntax", [DAG], ["sh", "-n", "sync"], ["sync"]),
     chk("xsh-run", [XSH], ["sh", "bootstrap/xsh-run-test.sh"], ["bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"], tmpdir: true),
     xsh_check("xsh-lock", "test_xsh_lock.xsh", [], runner: Xs),
@@ -302,16 +304,16 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("yt-dlp", [YTDLP], ["sh", "dotfiles/yt-dlp-shim-test.sh"], ["dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"]),
     chk("yt-dlp-shellcheck", [YTDLP], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"],
       ["dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"], needs: ["shellcheck"]),
-    chk("cleanup-sessions", [CLEANUP_SESSIONS], xt("cleanup-sessions", []), ["dotfiles/base/.local/bin/cleanup-sessions",
+    chk("cleanup-sessions", [CLEANUP_SESSIONS], xt("cleanup-sessions", []), ["tools/cleanup-sessions/", "dotfiles/base/.local/bin/cleanup-sessions",
       "dotfiles/cleanup-sessions-test.xsh", @XSH_TEST], tmpdir: true),
     chk("session-supervisor", [SESSION_SUPERVISOR], xt("session-supervisor", []), ["dotfiles/base/.local/bin/session-supervisor",
-      "dotfiles/session-supervisor-test.xsh", @XSH_TEST], tmpdir: true),
-    chk("model-attest", [MODEL_ATTEST], xt("model-attest", []), ["dotfiles/base/.local/bin/model-attest", "dotfiles/model-attest-test.xsh", @XSH_TEST]),
-    chk("sweep", [SWEEP], xt("sweep", []), ["dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.xsh", @XSH_TEST], tmpdir: true),
+      "tools/session-supervisor/", "dotfiles/session-supervisor-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("model-attest", [MODEL_ATTEST], xt("model-attest", []), ["dotfiles/base/.local/bin/model-attest", "tools/model-attest/main.xsh", "dotfiles/model-attest-test.xsh", @XSH_TEST]),
+    chk("sweep", [SWEEP], xt("sweep", []), ["dotfiles/base/.local/bin/sweep", "tools/sweep/", "dotfiles/sweep-test.xsh", @XSH_TEST], tmpdir: true),
     chk("export-cookies", [EXPORT_COOKIES], xt("export-cookies", []), ["tools/export-cookies/", "dotfiles/darwin/.local/bin/export-cookies",
       "dotfiles/export-cookies-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
     chk("pk", [PK], xt("pk", []), ["dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", @XSH_TEST], tmpdir: true),
-    chk("spkill", [SPKILL], xt("spkill", []), ["dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", @XSH_TEST], xsh: true),
+    chk("spkill", [SPKILL], xt("spkill", []), ["tools/spkill/", "dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", @XSH_TEST], xsh: true),
     chk("pk-sh-syntax", [PK], ["sh", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"]),
     chk("pk-dash-syntax", [PK], ["dash", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["dash"]),
     chk("pk-shellcheck", [PK], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["shellcheck"]),
@@ -386,9 +388,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("xsh-fs-lint", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check.sh"], ["tools/sync/*.xsh", "tools/xsh-fs-lint/"], lint: true),
     chk("xsh-fs-lint-test", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check-test.sh"], ["tools/xsh-fs-lint/"], tmpdir: true),
     chk("worktree-remove", [HOOKS], ["sh", "worktree-remove-test.sh"], ["dotfiles/base/.local/bin/worktree-remove",
-      "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-remove-test.sh"], cwd: "dotfiles"),
+      "dotfiles/base/.local/bin/worktree-retire", "tools/worktree-retire/", "dotfiles/worktree-remove-test.sh"], cwd: "dotfiles"),
     chk("worktree-retire", [HOOKS], xt("worktree-retire", []), ["dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-retire",
-      "dotfiles/worktree-retire-test.xsh", @XSH_TEST], tmpdir: true),
+      "tools/worktree-retire/", "dotfiles/worktree-retire-test.xsh", @XSH_TEST], tmpdir: true),
     chk("worktree-prepare", [HOOKS], xt("worktree-prepare", []), ["dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-prepare",
       "dotfiles/worktree-prepare-test.xsh", @XSH_TEST, "docs/worktree-cow.md", "docs/sync.md"], tmpdir: true),
     chk("disk-pressure", [HOOKS], xt("disk-pressure", []), ["dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/disk-pressure-test.xsh", @XSH_TEST,
