@@ -1,4 +1,4 @@
-##! Drive sync_host from test_xsh_host.py: run one host or kache task action and print its probe or failure.
+##! Drive sync_host from test_xsh_host.xsh: run one host or kache task action and print its probe or failure.
 
 use sync_host
 

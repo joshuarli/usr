@@ -33,7 +33,6 @@ tools/sync/test_xsh_bridges.py
 tools/sync/test_xsh_concurrency.py
 tools/sync/test_xsh_doctor.py
 tools/sync/test_xsh_fleet.py
-tools/sync/test_xsh_host.py
 tools/sync/test_xsh_ownership.py
 tools/sync/test_xsh_recovery.py
 tools/sync/test_xsh_rollback.py
