@@ -20,25 +20,33 @@ export const SCOPE_SCHEMA = {
   additionalProperties: false,
 } as const
 
+const PROPERTIES = SCOPE_SCHEMA.properties
+const REVISION_LENGTH = Number(PROPERTIES.base_revision.pattern.match(/\{(\d+)\}/)?.[1] ?? 40)
+const MAX_WRITABLE_PATHS = PROPERTIES.writable_paths.maxItems
+const MAX_PATH_LENGTH = PROPERTIES.writable_paths.items.maxLength
+const MAX_PROOF_LENGTH = PROPERTIES.acceptance_proof.maxLength
+const MAX_STOP_LENGTH = PROPERTIES.stop_on.maxLength
+const ATTEMPT_LIMIT_EXPECTATION = ATTEMPT_LIMITS.join(" or ")
+
 const SPECS = {
   base_revision: {
-    expectation: "40 hex characters: one string of exactly 40 lowercase hex digits (0-9, a-f)",
-    example: "0123456789abcdef0123456789abcdef01234567",
+    expectation: REVISION_LENGTH + " hex characters: one string of exactly " + REVISION_LENGTH + " lowercase hex digits (0-9, a-f)",
+    example: "0123456789abcdef0123456789abcdef01234567".slice(0, REVISION_LENGTH).padEnd(REVISION_LENGTH, "0"),
   },
   writable_paths: {
-    expectation: "an array of unique relative path strings, at most 20 items, each a non-empty string of at most 512 characters with no leading /, no *, ?, [, ] or \\ characters, and no . / .. / .git / .work segments",
+    expectation: "an array of unique relative path strings, at most " + MAX_WRITABLE_PATHS + " items, each a non-empty string of at most " + MAX_PATH_LENGTH + " characters with no leading /, no *, ?, [, ] or \\ characters, and no . / .. / .git / .work segments",
     example: ["src/"],
   },
   acceptance_proof: {
-    expectation: "one non-empty string of at most 2000 characters",
+    expectation: "one non-empty string of at most " + MAX_PROOF_LENGTH + " characters",
     example: "cd tools/pi-subagent-bridge && npm test exits 0",
   },
   attempt_limit: {
-    expectation: "the integer 1 or 2",
-    example: 1,
+    expectation: "the integer " + ATTEMPT_LIMIT_EXPECTATION,
+    example: ATTEMPT_LIMITS[0],
   },
   stop_on: {
-    expectation: "one non-empty string of at most 2000 characters",
+    expectation: "one non-empty string of at most " + MAX_STOP_LENGTH + " characters",
     example: "Stop on: ambiguity; new dependency; ...",
   },
 } as const

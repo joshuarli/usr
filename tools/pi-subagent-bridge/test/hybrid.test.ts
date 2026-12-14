@@ -1918,7 +1918,7 @@ test("a run without a final ACCEPTANCE line reports incomplete_reason and resume
     const afterTwo = JSON.parse(readFileSync(savedPath, "utf8")) as { attempts: number; continuations?: number }
     assert.equal(afterTwo.attempts, 1)
     assert.equal(afterTwo.continuations, 2)
-    await assert.rejects(bridge.resume(f.cwd, task.session_id, "continue"), /continuation limit/)
+    await assert.rejects(bridge.resume(f.cwd, task.session_id, "continue"), /attempt limit/)
     assert.equal((await bridge.status(f.root, task.session_id)).continuations, 2)
   } finally { f.close() }
 })
@@ -1945,12 +1945,59 @@ test("a Command turn without an acceptance line continues for free, while STOPPE
         const saved = JSON.parse(readFileSync(join(f.root, ".work", "worker-bridge", task.session_id + ".json"), "utf8")) as { attempts: number; continuations?: number }
         assert.equal(saved.attempts, 1)
         assert.equal(saved.continuations, 2)
-        await assert.rejects(bridge.resume(f.cwd, task.session_id, "continue"), /continuation limit/)
+        await assert.rejects(bridge.resume(f.cwd, task.session_id, "continue"), /attempt limit/)
       } else {
         await assert.rejects(bridge.resume(f.cwd, task.session_id, "continue"), /attempt limit/)
       }
     } finally { f.close() }
   }
+})
+
+test("an incomplete turn is free only while continuations remain, then consumes an attempt", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    let mode: "turn_limit" | "incomplete" = "turn_limit"
+    const command = { ...m.command, status: () => mode === "turn_limit"
+      ? { state: "turn_limit", result: { subtype: "max_turns" as const, sessionId: "cmd-session", finalText: "partial" }, stderr: null }
+      : { state: "succeeded", result: { subtype: "success" as const, sessionId: "cmd-session", finalText: "Now running the test suite (this takes a while)." }, stderr: null } }
+    const bridge = makeHybridBridge(piAdapter(m.api), command, noCodex)
+    const task = await bridge.start(f.cwd, "fix", "worker", { ...f.scope, attempt_limit: 2 }, "Edit README")
+    await bridge.resume(f.cwd, task.session_id, "continue")
+    await bridge.resume(f.cwd, task.session_id, "continue")
+    const path = join(f.root, ".work", "worker-bridge", task.session_id + ".json")
+    const before = JSON.parse(readFileSync(path, "utf8")) as { attempts: number; continuations?: number }
+    assert.equal(before.attempts, 1)
+    assert.equal(before.continuations, 2)
+    mode = "incomplete"
+    await bridge.resume(f.cwd, task.session_id, "continue")
+    const after = JSON.parse(readFileSync(path, "utf8")) as { attempts: number; continuations?: number }
+    assert.equal(after.attempts, 2)
+    assert.equal(after.continuations, 2)
+    await assert.rejects(bridge.resume(f.cwd, task.session_id, "continue"), /attempt limit/)
+  } finally { f.close() }
+})
+
+test("a free continuation does not record a requested attempt extension and reports it unused", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    const command = { ...m.command, status: () =>
+      ({ state: "succeeded", result: { subtype: "success" as const, sessionId: "cmd-session", finalText: "Now running the test suite (this takes a while)." }, stderr: null }) }
+    const bridge = makeHybridBridge(piAdapter(m.api), command, noCodex)
+    const task = await bridge.start(f.cwd, "fix", "worker", { ...f.scope, attempt_limit: 1 }, "Edit README")
+    const resumed = await bridge.resume(f.cwd, task.session_id, "continue",
+      { extend_attempts: 2, extension_reason: "Would otherwise add attempts" })
+    assert.equal(resumed.extension_used, false)
+    assert.match(resumed.extension_note ?? "", /not used/i)
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(status.attempt_extensions, 0)
+    const saved = JSON.parse(readFileSync(join(f.root, ".work", "worker-bridge", task.session_id + ".json"), "utf8")) as
+      { attempts: number; continuations?: number; attempt_extensions?: unknown }
+    assert.equal(saved.attempts, 1)
+    assert.equal(saved.continuations, 1)
+    assert.equal(saved.attempt_extensions, undefined)
+  } finally { f.close() }
 })
 
 test("worker prompts name the admitted provider/model id for Co-Authored-By attribution", async () => {
@@ -1986,7 +2033,7 @@ test("model-check accepts the primary checkout and subdirectories inside a repos
   } finally { f.close() }
 })
 
-test("session commands resolve from the primary checkout and refuse another lane or repository", async () => {
+test("read-only commands resolve from any worktree, mutating commands keep the stricter check", async () => {
   const f = fixture(), other = fixture()
   try {
     const m = fake(f.cwd)
@@ -1999,10 +2046,43 @@ test("session commands resolve from the primary checkout and refuse another lane
     await bridge.resume(f.root, task.session_id, "finish")
     const otherLane = join(f.root, ".work", "wt", "b")
     git(f.root, "worktree", "add", "-qb", "lane-b", otherLane)
-    await assert.rejects(bridge.status(otherLane, task.session_id), /not the session's worktree/)
+    assert.equal((await bridge.status(otherLane, task.session_id)).state, "succeeded")
     await assert.rejects(bridge.steer(otherLane, task.session_id, "nope"), /not the session's worktree/)
+    await assert.rejects(bridge.resume(otherLane, task.session_id, "nope"), /not the session's worktree/)
     await assert.rejects(bridge.status(other.root, task.session_id), /no session record|different repository/)
   } finally { f.close(); other.close() }
+})
+
+test("status from the primary checkout still reports final state after the lane worktree is removed", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    m.done()
+    rmSync(f.cwd, { recursive: true, force: true })
+    const status = await bridge.status(f.root, task.session_id)
+    assert.equal(status.state, "succeeded")
+    assert.equal(status.changed_paths, "unknown")
+  } finally { f.close() }
+})
+
+test("mutating commands refuse a recorded cwd in the primary checkout", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.noCommand(); m.setPiState("running")
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const task = await bridge.start(f.cwd, "one", "worker", f.scope, "Edit README")
+    const path = join(f.root, ".work", "worker-bridge", task.session_id + ".json")
+    const record = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>
+    record.cwd = f.root
+    writeFileSync(path, JSON.stringify(record))
+    await assert.rejects(bridge.resume(f.root, task.session_id, "fix"), /Refusing the primary worktree/)
+    await assert.rejects(bridge.steer(f.root, task.session_id, "fix"), /Refusing the primary worktree/)
+    await assert.rejects(bridge.answer(f.root, task.session_id, "q", "a"), /Refusing the primary worktree/)
+    await assert.rejects(bridge.cancel(f.root, task.session_id), /Refusing the primary worktree/)
+  } finally { f.close() }
 })
 
 test("the retired network scope flag is rejected for new work", async () => {

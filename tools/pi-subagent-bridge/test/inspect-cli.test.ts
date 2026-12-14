@@ -1,7 +1,7 @@
 import test, { after, before } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
@@ -89,16 +89,40 @@ test("watch gives a pending question exit 5 and prints the question and reply co
   assert.ok(result.stdout.includes("pi-subagent-bridge reply " + JSON.stringify(qrepo.cwd) + " " + id + " " + questionId), result.stdout)
 })
 
-test("inspect refuses another lane worktree and another repository", () => {
+test("inspect works from another lane worktree and refuses another repository", () => {
   const otherLane = join(repo.root, ".work", "wt", "other")
   git(repo.root, "worktree", "add", "-qb", "lane-other", otherLane)
   const otherRepo = scratch.repo("other-repo")
-  const refused = run("inspect", otherLane, finished)
-  assert.equal(refused.status, 1)
-  assert.match(refused.stderr, /not the session's worktree/)
+  const inspected = run("inspect", otherLane, finished)
+  assert.equal(inspected.status, 0, inspected.stderr)
+  assert.equal(JSON.parse(inspected.stdout).id, finished)
   const different = run("inspect", otherRepo.root, finished)
   assert.equal(different.status, 1)
   assert.match(different.stderr, /no session record|different repository/)
+})
+
+test("inspect and watch from the primary checkout still report final state after the lane worktree is removed", async () => {
+  const removedRepo = scratch.repo("removed-worktree")
+  const id = commandLane(removedRepo, 40, await scratch.gone(),
+    [commandResultLine("success", { finalText: "complete\nACCEPTANCE: met" })])
+  rmSync(removedRepo.cwd, { recursive: true, force: true })
+  const inspected = run("inspect", removedRepo.root, id)
+  assert.equal(inspected.status, 0, inspected.stderr)
+  const snapshot = JSON.parse(inspected.stdout)
+  assert.equal(snapshot.id, id)
+  assert.equal(snapshot.execution_state, "succeeded")
+  assert.equal(snapshot.acceptance_claim, "met")
+  const watched = run("watch", removedRepo.root, id)
+  assert.equal(watched.status, 0, watched.stderr)
+  assert.match(watched.stdout, /^finished: succeeded\ncomplete\nACCEPTANCE: met\n$/)
+})
+
+test("watch works from another lane worktree in the same repository", () => {
+  const otherLane = join(repo.root, ".work", "wt", "watch-other")
+  git(repo.root, "worktree", "add", "-qb", "lane-watch-other", otherLane)
+  const watched = run("watch", otherLane, finished)
+  assert.equal(watched.status, 0, watched.stderr)
+  assert.match(watched.stdout, /^finished: succeeded\nreport written\n$/)
 })
 
 test("watch --state prints one state word", () => {

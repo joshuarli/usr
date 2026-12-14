@@ -101,6 +101,28 @@ test("model-check accepts any directory inside a repository, including the prima
   } finally { f.close() }
 })
 
+test("Pi cost provenance honors totalFromProvider when a usage record provides it", async () => {
+  const f = fixture()
+  try {
+    const mock = fake(f.cwd)
+    const info = mock.info as Record<string, unknown>
+    delete info.cost
+    info.tokens = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, cost: 0.2, totalFromProvider: true }
+    const bridge = makeWorkerBridge(mock.api, MODEL)
+    const reported = await bridge.status(f.cwd, "ses_fixture")
+    assert.equal(reported.cost_reported_usd, 0.2)
+    assert.equal(reported.cost_estimated_usd, null)
+    info.tokens = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, cost: 0.2, totalFromProvider: false }
+    const estimated = await bridge.status(f.cwd, "ses_fixture")
+    assert.equal(estimated.cost_reported_usd, null)
+    assert.equal(estimated.cost_estimated_usd, 0.2)
+    info.tokens = { input: 10, output: 5, cost: { total: 0.3, totalFromProvider: true } }
+    const nested = await bridge.status(f.cwd, "ses_fixture")
+    assert.equal(nested.cost_reported_usd, 0.3)
+    assert.equal(nested.cost_estimated_usd, null)
+  } finally { f.close() }
+})
+
 test("worker session is admitted, observable, resumable, interruptible; model and directory pinned", async () => {
   const f = fixture()
   try {

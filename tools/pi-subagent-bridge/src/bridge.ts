@@ -159,8 +159,11 @@ export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: Harnes
       const running = active.includes(id)
       const pending = inbox
       const rawUsage = isRecord(info.tokens) ? info.tokens : null
-      const reportedCost = typeof info.cost === "number" ? info.cost : null
-      const estimatedCost = reportedCost === null && rawUsage && typeof rawUsage.cost === "number" ? rawUsage.cost : null
+      const rawCost = rawUsage?.cost
+      const rawCostUsd = typeof rawCost === "number" ? rawCost : isRecord(rawCost) && typeof rawCost.total === "number" ? rawCost.total : null
+      const providerReported = rawUsage?.totalFromProvider === true || (isRecord(rawCost) && rawCost.totalFromProvider === true)
+      const reportedCost = typeof info.cost === "number" ? info.cost : providerReported ? rawCostUsd : null
+      const estimatedCost = reportedCost === null && rawCostUsd !== null ? rawCostUsd : null
       return {
         session_id: id, cwd: directory, model, state: running ? "running" : pending ? "queued" : info.outcome ?? "idle_or_queued",
         pending_inputs: pending,

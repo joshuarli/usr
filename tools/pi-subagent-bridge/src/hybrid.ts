@@ -85,7 +85,7 @@ function decodeAt(location: SessionLocation, sessionId: string): Session {
   return decodeSession(raw, location.worktree, sessionId)
 }
 function load(cwd: unknown, id: unknown): Session {
-  const location = resolveSessionLocation(cwd, id)
+  const location = resolveSessionLocation(cwd, id, { mutating: false })
   const sessionId = required(id, "session_id", 64)
   return decodeAt(location, sessionId)
 }
@@ -123,8 +123,8 @@ function recoveredRun(planned: PlannedRun): CommandRun | null {
   return { ...planned, pid, proc_start: processStartTime(pid) }
 }
 
-async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Session) => Promise<T>): Promise<T> {
-  const location = resolveSessionLocation(cwd, id)
+async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Session) => Promise<T>, options?: { mutating?: boolean }): Promise<T> {
+  const location = resolveSessionLocation(cwd, id, { mutating: options?.mutating ?? true })
   const sessionID = required(id, "session_id", 64)
   const recordPath = join(location.stateDirectory, sessionID + ".json")
   const lock = acquireLock(recordPath + ".lock")
@@ -391,7 +391,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       throw error
     }
   }
-  async function advance(cwd: unknown, id: unknown, reconcileDetached = false): Promise<{ session: Session; known?: Known }> {
+  async function advance(cwd: unknown, id: unknown, reconcileDetached = false, options?: { mutating?: boolean }): Promise<{ session: Session; known?: Known }> {
     assertBridgeEnabled(switches)
     return withSessionLock(cwd, id, async (s) => {
       if (s.pending_steer && (!callerAlive(s.pending_steer.caller_pid) || (reconcileDetached && s.pending_steer.phase === "relaunching"))) {
@@ -483,22 +483,24 @@ export function makeHybridBridge(api: PiAdapter, command = {
       }
       releaseOwnTerminalLease(stateDir(s.cwd), s, state)
       return { session: s, ...(known ? { known } : {}) }
-    })
+    }, options)
   }
-  function statusResponse(i: Inspection) {
+  function statusResponse(i: Inspection, stateDirectory: string) {
     const s = i.session
-    if (i.worktree.kind !== "read") throw new Error(i.worktree.kind === "unreadable" ? i.worktree.reason : "Worktree inspection omitted")
-    const { head, changed_paths, out_of_scope_paths } = i.worktree
-    const head_unchanged = head === s.scope.base_revision
-    const { head_on_lane, commits_since_base } = laneHead(s)
+    if (i.worktree.kind === "omitted") throw new Error("Worktree inspection omitted")
+    const read = i.worktree.kind === "read" ? i.worktree : null
+    const head_unchanged = read ? read.head === s.scope.base_revision : "unknown"
+    const lane = read ? laneHead(s) : { head_on_lane: "unknown" as const, commits_since_base: "unknown" as const }
     const last_assistant_text = i.observation.final_text?.slice(-5000) ?? null
     const state = i.state === "succeeded" && i.acceptance_claim !== "met" ? "incomplete" : i.state
+    const changed_paths = read ? read.changed_paths : "unknown"
+    const out_of_scope_paths = read ? read.out_of_scope_paths : "unknown"
     return {
       session_id: s.id, backend: backendOf(s), tier: s.tier, model: i.route.model, effort: i.route.effort,
       state, last_assistant_text, error: i.observation.error, usage: i.observation.usage,
       ...runBudget(s),
       children_active: s.execution.kind === "process" && s.execution.executor === "fx" ? fxChildren(s.execution.run).active : [],
-      changed_paths, out_of_scope_paths, head_unchanged, head_on_lane, commits_since_base,
+      changed_paths, out_of_scope_paths, head_unchanged, head_on_lane: lane.head_on_lane, commits_since_base: lane.commits_since_base,
       acceptance_claim: i.acceptance_claim, stopped_on: i.stopped_on, stop_condition_valid: i.stop_condition_valid,
       incomplete_reason: i.incomplete_reason,
       attention: i.observation.pending_questions.length ? "needs_attention" : attentionOf(state),
@@ -509,7 +511,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       last_event: i.observation.last_event,
       reason: questionNotice(i.observation.pending_questions) ??
         (i.notice === "stopped without a listed stop condition" ? i.notice : null),
-      acceptance_blocked: !head_on_lane || out_of_scope_paths.length > 0 || i.acceptance_claim !== "met",
+      acceptance_blocked: !read || lane.head_on_lane !== true || (typeof out_of_scope_paths === "string" ? out_of_scope_paths === "unknown" : out_of_scope_paths.length > 0) || i.acceptance_claim !== "met",
       continuations: s.continuations ?? 0, continuation_limit: TURN_LIMIT_CONTINUATIONS,
       attempt_extensions: (s.attempt_extensions ?? []).reduce((sum, entry) => sum + entry.added, 0),
       steers: s.steers ?? 0, steer_limit: STEER_LIMIT, pending_steer: s.pending_steer ?? null, last_steer: s.last_steer ?? null,
@@ -518,7 +520,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       fallback_detail: s.fallback_detail ?? null,
       owner_id: s.owner?.owner_id ?? null,
       owner_generation: s.owner?.owner_generation ?? null,
-      owner_active: s.owner ? ownerRecordStatus(stateDir(s.cwd), s.owner.owner_id).alive : null,
+      owner_active: s.owner ? ownerRecordStatus(stateDirectory, s.owner.owner_id).alive : null,
       note: "Proof must be checked independently. Review the diff once before integration.",
     }
   }
@@ -722,13 +724,21 @@ export function makeHybridBridge(api: PiAdapter, command = {
     },
     async status(cwd: unknown, id: unknown) {
       assertBridgeEnabled(switches)
-      const current = load(cwd, id)
+      const location = resolveSessionLocation(cwd, id, { mutating: false })
+      const sessionID = required(id, "session_id", 64)
+      const current = decodeAt(location, sessionID)
       const alive = current.pending_steer && callerAlive(current.pending_steer.caller_pid)
-      const unlocked = !existsSync(pathFor(current.cwd, current.id) + ".lock")
+      const unlocked = !existsSync(join(location.stateDirectory, current.id + ".json.lock"))
       const detached = alive && unlocked && (current.pending_steer?.phase === "relaunching" || current.pending_steer?.request_id !== undefined)
-      if (alive && !detached) return statusResponse(await inspectSession(current, readStateDir(current.cwd), inspection))
-      const advanced = await advance(cwd, id, !!detached)
-      return statusResponse(await inspectSession(advanced.session, readStateDir(advanced.session.cwd), inspection, advanced.known))
+      if (alive && !detached) return statusResponse(await inspectSession(current, location.stateDirectory, inspection), location.stateDirectory)
+      if (!location.worktreeExists) {
+        const inspected = await inspectSession(current, location.stateDirectory, inspection)
+        releaseOwnTerminalLease(location.stateDirectory, current, inspected.state)
+        return statusResponse(inspected, location.stateDirectory)
+      }
+      const advanced = await advance(cwd, id, !!detached, { mutating: false })
+      const stateDirectory = readStateDir(advanced.session.cwd)
+      return statusResponse(await inspectSession(advanced.session, stateDirectory, inspection, advanced.known), stateDirectory)
     },
     async resume(cwd: unknown, id: unknown, feedback: unknown, extension?: { extend_attempts: number; extension_reason: string }) {
       return runResume(cwd, id, feedback, undefined, extension)
@@ -781,7 +791,6 @@ export function makeHybridBridge(api: PiAdapter, command = {
       if (extension && (added !== 1 && added !== 2)) throw new Error("extend_attempts must be 1 or 2")
       const reason = extension ? required(extension.extension_reason, "extension_reason", 2000) : undefined
       const total = (s.attempt_extensions ?? []).reduce((sum, entry) => sum + entry.added, 0)
-      if (total + added > 2) throw new Error("Attempt extension limit reached")
       let observedState = "unknown", observedText: string | null = null
       if (s.execution.kind === "process") {
         const status = observe(s.execution)
@@ -794,15 +803,17 @@ export function makeHybridBridge(api: PiAdapter, command = {
       }
       const turnLimit = observedState === "turn_limit"
       const incompleteTurn = observedState === "succeeded" && incompleteContinuation(observedText)
-      const continuation = turnLimit || incompleteTurn
-      if (continuation && (s.continuations ?? 0) >= TURN_LIMIT_CONTINUATIONS)
-        throw new Error((turnLimit ? "Turn-limit" : "Incomplete-run") + " continuation limit reached")
+      if (turnLimit && (s.continuations ?? 0) >= TURN_LIMIT_CONTINUATIONS)
+        throw new Error("Turn-limit continuation limit reached")
+      const continuation = turnLimit || (incompleteTurn && (s.continuations ?? 0) < TURN_LIMIT_CONTINUATIONS)
+      if (!continuation && total + added > 2) throw new Error("Attempt extension limit reached")
       if (!laneHead(s).head_on_lane ||
         outside(changes(s.cwd, s.scope.base_revision), s.scope.writable_paths).length)
         throw new Error("Cannot resume changed HEAD or out-of-scope work: " + describeDrift(s))
       if (s.execution.kind === "transition" || s.fallback_blocked)
         throw new Error("Worker transition interrupted; inspect session before resuming")
       if (!continuation && s.attempts >= s.scope.attempt_limit + total + added) throw new Error("Task attempt limit reached")
+      const useExtension = extension !== undefined && !continuation
       if (s.execution.kind === "pi") {
         const { selection, session_id: sessionId } = s.execution
         const feedbackPrefix = continuation
@@ -812,7 +823,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
         await admitEffect?.()
         assertTargetEnabled({ executor: "pi", selection })
         ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
-        if (reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
+        if (useExtension && reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
         if (continuation) s.continuations = (s.continuations ?? 0) + 1
         else s.attempts++
         transition(s, { executor: "pi", selection }, true)
@@ -833,7 +844,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
         }
         await admitEffect?.()
         ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
-        if (reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
+        if (useExtension && reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
         if (continuation) s.continuations = (s.continuations ?? 0) + 1
         else s.attempts++
         const target: ProcessTarget = processTarget(execution)
@@ -847,7 +858,13 @@ export function makeHybridBridge(api: PiAdapter, command = {
         activateProcess(s, target, launch(s, target, text, previous.result.sessionId))
         save(s)
       }
-      return { session_id: s.id, backend: backendOf(s), status: "admitted", watch: watchCommand(s) }
+      return {
+        session_id: s.id, backend: backendOf(s), status: "admitted", watch: watchCommand(s),
+        ...(extension === undefined ? {} : {
+          extension_used: useExtension,
+          ...(useExtension ? {} : { extension_note: "Attempt extension was not used because this resume is a free continuation." }),
+        }),
+      }
     })
   }
   async function runCancel(cwd: unknown, id: unknown, ownerMode: boolean, admitEffect?: OwnerEffectAdmit) {

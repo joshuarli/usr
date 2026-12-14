@@ -30,7 +30,7 @@ function ids(event: Record<string, unknown>): string[] {
 }
 
 
-async function statusResult(rpc: Rpc, runId: string, sessionFile: string): Promise<Result | null> {
+export async function statusResult(rpc: Rpc, runId: string, sessionFile: string): Promise<Result | null> {
   for (const params of [{ id: runId }, { runId }]) {
     try {
       const reply = await rpc("status", params)
@@ -59,6 +59,16 @@ async function statusResult(rpc: Rpc, runId: string, sessionFile: string): Promi
     } catch { /* try next shape */ }
   }
   return null
+}
+
+export function finalizeCompletion(
+  event: Record<string, unknown>, id: string, sessionFile: string, job: Pick<Job, "sessionDir">, asyncDir: string | null,
+): Result {
+  const synthesized = event.__bridge_result as Result | undefined
+  if (synthesized && typeof synthesized === "object" && "state" in synthesized) return synthesized
+  const result = terminal(event, id, sessionFile)
+  const artifact = artifactResult(job.sessionDir, asyncDir, id, sessionFile)
+  return artifact?.usage != null ? { ...result, usage: artifact.usage } : result
 }
 
 function drainSteering(controlPath: string, receiptPath: string, offset: number, runId: string, rpc: Rpc): number {
@@ -204,7 +214,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     }
     if (completions.has(id)) {
       stopSteering()
-      return terminal(completions.get(id)!, id, sessionFile)
+      return finalizeCompletion(completions.get(id)!, id, sessionFile, job, asyncDir)
     }
     const event = await new Promise<Record<string, unknown>>((resolve, reject) => {
       let settled = false
@@ -237,11 +247,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
       timer.unref?.()
       // keepalive is intentionally ref'd: prevents silent drain-exit while a dispatched subagent is in flight.
     })
-    const synthesized = event.__bridge_result as Result | undefined
-    if (synthesized && typeof synthesized === "object" && "state" in synthesized) return synthesized
-    const result = terminal(event, id, sessionFile)
-    const artifact = artifactResult(job.sessionDir, asyncDir, id, sessionFile)
-    return artifact?.usage != null ? { ...result, usage: artifact.usage } : result
+    return finalizeCompletion(event, id, sessionFile, job, asyncDir)
   } finally {
     session.dispose()
   }
@@ -257,7 +263,9 @@ async function main(): Promise<void> {
   if (failed) process.exitCode = 1
 }
 
-void main().then(() => { process.exit(process.exitCode ?? 0) }, (error) => {
-  process.stderr.write("pi-subagent-bridge: " + String(error) + "\n")
-  process.exit(1)
-})
+if (process.argv[1] && /(?:^|\/)sdk-worker\.ts$/.test(process.argv[1])) {
+  void main().then(() => { process.exit(process.exitCode ?? 0) }, (error) => {
+    process.stderr.write("pi-subagent-bridge: " + String(error) + "\n")
+    process.exit(1)
+  })
+}
