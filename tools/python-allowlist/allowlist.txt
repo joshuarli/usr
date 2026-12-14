@@ -17,7 +17,6 @@ tools/sync/checks.py
 tools/sync/claude-worker-test.py
 tools/sync/claude-worker.py
 tools/sync/harnesses.py
-tools/sync/offline/sitecustomize.py
 tools/sync/pi-worker-test.py
 tools/sync/pi-worker.py
 tools/sync/pi_offline.py

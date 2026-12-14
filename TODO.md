@@ -360,15 +360,6 @@ Next: 213
 - **Fix with:** single-source-of-truth
 - **Effort:** S
 
-### USR-203 · P4 · tools/sync/offline/sitecustomize.py looks like Python-executor residue
-
-- **Area:** Sync · dead code
-- **Where:** tools/sync/offline/sitecustomize.py; tools/sync/xsh_prepared.py; tools/python-allowlist/allowlist.txt
-- **Problem:** The module docstring still says Python sync, xsh_prepared.py references offline/, and the file stays on the Python allowlist after the Python executor was retired.
-- **Recommendation:** Trace its consumers; if only retired paths use it, delete it and its allowlist entry. Acceptance: no caller remains and the allowlist shrinks by one.
-- **Fix with:** dead-code-archaeology
-- **Effort:** S
-
 ### USR-204 · P4 · Bridge owner interrupt reports any failure as rejected/not-running
 
 - **Area:** pi-subagent-bridge · owner protocol
