@@ -201,14 +201,14 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
       : "Free mode permits only SWE-2.1 Max for the coordinator and every native subagent. Use the built-in native profiles or the pinned usr profiles; if the model is unavailable, stop rather than substitute another model. ") +
     "Do not load `orchestrate` or call `decide` for delegation. `pi-subagent-bridge` is always banned in Devin, even when its global switch is enabled. " +
     "Review changes and verify the result. " + `Never route to ${policy.bannedModels.map(code).join(" or ")}.`
-  const parts = ["- Before delegation, read `orchestrate`, not earlier.", CHILD_CEILING]
+  const parts = ["- Before delegation, read `orchestrate`, not earlier."]
   const claude = parent === "claude" && enabled(policy, "claude")
   if (!enabled(policy, parent)) parts.push(HARNESS_IDS.some(id => enabled(policy, id))
     ? "Delegation is blocked: this harness is disabled in harnesses.json."
     : "Delegation is blocked: no harness lane is enabled.")
   else if (!bridgeSwitchEnabled(policy.harnesses)) {
     parts.push("The shared bridge is disabled in harnesses.json; use this harness's native subagents directly, without bridge probes, fallback or lane registration.")
-    if (claude) parts.push("Use the Claude Code native tier mappings in `orchestrate`; expert work uses `opus` at `xhigh`.")
+    if (claude) parts.push("Use the Claude Code native tier mappings in `orchestrate`.")
     else if (parent === "codex") parts.push("Codex native subagents use the explicit per-tier model and reasoning-effort mappings in `orchestrate`; never rely on the unspecified-child defaults.")
     else if (isNativeParent(parent)) parts.push(NATIVE_RULES[parent])
     else if (parent === "pi") parts.push("Use Pi's native subagent tool and enabled named tier profiles.")
@@ -236,7 +236,7 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
   return parts.join(" ")
 }
 
-export const CHILD_CEILING = "Never launch a child above yourself: no stronger model and no higher reasoning effort than this session's own. When a tier's pin would exceed them, run that lane on your own model and effort, or do the work yourself."
+export const CHILD_CEILING = "**Never launch a child above yourself:** no stronger model and no higher reasoning effort than this session's own. Run a tier pinned higher on your own model and effort, or do the work yourself."
 export const NATIVE_LANE_GUARD = "Before your first edit, confirm the brief names your assigned worktree, base revision, writable paths and acceptance proof. If any is missing, change nothing and reply `missing native scope` and `ACCEPTANCE: not met`. Stay within that worktree and scope; the parent verifies the resulting diff and proof."
 const NATIVE_SCOPE_WITHOUT_BRIDGE = "**Native lanes are scoped by the parent.** Create the writer's worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief. No bridge lane ID or scope-check command is required.\n\n" +
   `Workers commit only on their assigned branch and ${LANE_PUSH_PERMISSION}. They never amend pre-existing commits, merge, rebase, or switch branches. End with exact proof commands, exit codes and decisive output, plus \`ACCEPTANCE: met\` or \`ACCEPTANCE: not met\`. The parent checks \`git diff --check\`, the complete diff against the base revision (including committed changes), untracked paths and the final branch before integrating. A native subagent has no bridge containment; verify its scope independently.`
@@ -616,7 +616,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     "coordinator-lanes": coordinatorLanesSummary(policy),
     "devin-review": devinReview(policy),
     "nesting": nesting(policy),
-    "pin-check": bridgeSwitchEnabled(policy.harnesses) ? PIN_CHECK : "Use the native tier mappings in [references/pins.md](references/pins.md). Bridge model-check and worker tools are disabled.",
+    "pin-check": (bridgeSwitchEnabled(policy.harnesses) ? PIN_CHECK : "Use the native tier mappings in [references/pins.md](references/pins.md). Bridge model-check and worker tools are disabled.") + "\n\n" + CHILD_CEILING,
     "native-scope": bridgeSwitchEnabled(policy.harnesses) ? NATIVE_SCOPE : NATIVE_SCOPE_WITHOUT_BRIDGE,
     "bridge": bridgeSwitchEnabled(policy.harnesses) ? BRIDGE_PROCEDURE + "\n\n" + BRIDGE_FALLBACK : "",
   })

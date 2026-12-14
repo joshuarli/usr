@@ -65,20 +65,14 @@ test("writer lane publication renders in native and bridge worker contracts", ()
   } finally { f.close() }
 })
 
-test("every delegating contract forbids a child above its parent in both bridge states", () => {
+test("the orchestrate skill forbids a child above its parent in both bridge states", () => {
   const f = fixture(ENABLED_POLICY)
   try {
     for (const bridge of [false, true]) {
-      const outputs = renderOutputs(f.root, policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge }))
-      const paths = [...Object.entries(NORMAL_CONTRACTS), ...Object.entries(LEAN_CONTRACTS)]
-        .filter(([harness, path]) => harness !== "devin" && typeof path === "string").map(([, path]) => path as string)
-      assert.ok(paths.length > 0)
-      for (const path of new Set(paths)) {
-        const content = outputs.find(output => output.path === path)?.content
-        assert.ok(content, path)
-        const block = content.split("<!-- policy:begin delegation -->")[1]!.split("<!-- policy:end delegation -->")[0]!
-        assert.ok(block.includes(CHILD_CEILING), `${path} (bridge ${bridge})`)
-      }
+      const skill = renderOutputs(f.root, policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge }))
+        .find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
+      const block = skill.split("<!-- policy:begin pin-check -->")[1]!.split("<!-- policy:end pin-check -->")[0]!
+      assert.ok(block.includes(CHILD_CEILING), `bridge ${bridge}`)
     }
   } finally { f.close() }
 })
