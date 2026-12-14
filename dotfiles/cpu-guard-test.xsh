@@ -74,8 +74,8 @@ proc run_guard(argv: List[Str], limit: Duration = 30s) -> Result[xsh_test.Run, E
 }
 
 proc stop_marked(marker: Str) -> Result[Unit, Error] {
-  let _ = process.run(process.command_argv("pkill", ["pkill", "-f", marker], accept: [0, 1]))?
-  Ok()
+  let stopped = xsh_test.exec([fp"{source}/dotfiles/base/.local/bin/spkill".display(), "--many", marker], source)?
+  xsh_test.expect(stopped.code == 0 or stopped.code == 1, f"spkill {marker}: exit {stopped.code}: {stopped.err}")
 }
 
 proc alive(pid: Int) -> Result[Bool, Error] {
