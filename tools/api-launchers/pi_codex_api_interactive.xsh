@@ -1,4 +1,5 @@
 use api_job
+use osc7577
 use pi_api
 
 const PROG = "pi-codex-api-interactive"
@@ -220,7 +221,35 @@ proc open_session(argv: List[Str]) -> Result[Outcome, Error] {
   if !ready_only(checked.out)? { fail "Pi API preflight did not confirm readiness" }
   if "list_models" in parsed.flags { return list_models(command, overlay) }
   let key = pi_api.vault_key(overlay)?
-  let outcome = launch(command, overlay, key)?
+  let resume_token = env.get("OSC7577_TOKEN") ?? ""
+  let pid = process.current_pid()?
+  var reported_resume = false
+  if !printing and "no_session" not in parsed.flags and osc7577.valid_token(resume_token) {
+    let seconds = time.now() / 1000
+    let directory = match fs.cwd() {
+      Ok(found) => found.display()
+      Err(_) => ""
+    }
+    let sequence = if directory != "" { osc7577.report(resume_token, pid, seconds, [PROG, "--continue"], directory) } else { null }
+    if let value = sequence {
+      api_job.raw_say(value)
+      reported_resume = true
+    } else if let value = osc7577.clear(resume_token, pid, seconds) {
+      api_job.raw_say(value)
+    }
+  }
+  let outcome = match launch(command, overlay, key) {
+    Ok(value) => value
+    Err(error) => {
+      if reported_resume {
+        if let value = osc7577.clear(resume_token, pid, time.now() / 1000) { api_job.raw_say(value) }
+      }
+      return Err(error)
+    }
+  }
+  if reported_resume and outcome.signal == "" {
+    if let value = osc7577.clear(resume_token, pid, time.now() / 1000) { api_job.raw_say(value) }
+  }
   if !printing and "no_session" not in parsed.flags { api_job.complain("Resume this API profile with: pi-codex-api-interactive --continue") }
   Ok(outcome)
 }

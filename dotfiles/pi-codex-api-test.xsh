@@ -39,6 +39,7 @@ if sys.argv[1:] == ["descendant"]:
     sys.exit(0)
 
 assert "OPENAI_API_KEY" not in os.environ
+assert "OSC7577_TOKEN" not in os.environ
 descriptor = int(os.environ.pop("PI_CODEX_API_KEY_FD"))
 with os.fdopen(descriptor, "rb") as secret_pipe:
     key = secret_pipe.read().decode("ascii")
@@ -86,7 +87,8 @@ if mode == "trailing":
 sys.exit(7 if mode == "nonzero" else 0)
 """
 let unlock_names = ["OPENAI_API_KEY", "PI_CODEX_API_KEY_FD", "CODEX_API_KEY", "OPENAI_BASE_URL", "OPENAI_PROJECT_ID", "OPENAI_ORG_ID",
-                    "OPENAI_IDENTITY_TOKEN_FILE", "NODE_OPTIONS", "NODE_PATH", "PI_SUBAGENT_DEPTH", "PI_SUBAGENTS_EXTRA_AGENT_DIRS"]
+                    "OPENAI_IDENTITY_TOKEN_FILE", "NODE_OPTIONS", "NODE_PATH", "PI_SUBAGENT_DEPTH", "PI_SUBAGENTS_EXTRA_AGENT_DIRS",
+                    "OSC7577_TOKEN"]
 
 proc vault_called(rig: pi_launcher.Rig) -> Result[Bool, Error] {
   fp"{rig.root}/vault-call.json".exists()
@@ -101,7 +103,8 @@ proc no_vault(label: Str, rig: pi_launcher.Rig) -> Result[Unit, Error] {
 }
 
 proc direct_key_isolation(rig: pi_launcher.Rig) -> Result[Unit, Error] {
-  let result = pi_launcher.invoke(rig, launcher, ["--", "@literal", "prompt", "--model", "is just text"])?
+  let result = pi_launcher.invoke(rig, launcher, ["--", "@literal", "prompt", "--model", "is just text"],
+                                  {OSC7577_TOKEN: "fixture-osc7577-token-0123456789"})?
   xsh_test.same_int(result.err, result.code, 0)?
   let capture = captured(rig)?
   xsh_test.expect(capture.prompt == xsh_test.single("prompt", "@literal prompt --model is just text"), "prompt differs")?
@@ -110,6 +113,8 @@ proc direct_key_isolation(rig: pi_launcher.Rig) -> Result[Unit, Error] {
     xsh_test.expect(name not in capture.env, f"{name} reached the job")?
   }
   xsh_test.same("PI_OFFLINE", capture.env.get("PI_OFFLINE")?, "1")?
+  xsh_test.same("PI_PROGRAM_STATUS", capture.env.get("PI_PROGRAM_STATUS")?, "1")?
+  xsh_test.lacks("resume report", result.out + result.err, "\x1b]7577;")?
   xsh_test.same_int("profile mode", capture.profile_mode, 0o700)?
   xsh_test.expect(!Path(capture.profile).exists()?, "profile directory was kept")?
   xsh_test.lacks("argv", json.encode(capture.argv)?, pi_launcher.secret())?

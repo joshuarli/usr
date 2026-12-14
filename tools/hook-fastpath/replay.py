@@ -106,8 +106,9 @@ SESSION_HOOKS = {
     '"$HOME/.local/bin/agent-instructions" claude',
     '"$HOME/.local/bin/agent-instructions" codex',
     '"$HOME/.local/bin/codex-campaign-closeout" hook',
+    '"$HOME/.local/bin/claude-osc7577"',
 }
-SESSION_EVENTS = {"SessionStart", "SubagentStart", "WorktreeCreate", "WorktreeRemove", "Stop", "UserPromptSubmit"}
+SESSION_EVENTS = {"SessionStart", "SessionEnd", "SubagentStart", "WorktreeCreate", "WorktreeRemove", "Stop", "UserPromptSubmit"}
 
 
 def classify(command: str, event: str) -> str:

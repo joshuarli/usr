@@ -209,6 +209,14 @@ The configured harnesses allow unrestricted actions. Claude disables sandboxing 
 
 `reset-agents` clears Claude, Codex, Muse, and OpenCode state under `$HOME`; pass one harness name to reset only that harness. It keeps dotfiles-managed files and `.credentials.json`, `auth.json`, and `mcp_credentials.json`. It rejects paths outside the resolved home and paths with symlinked components. Run it only when you intend to reset state. See its [implementation](../dotfiles/base/.local/bin/reset-agents) for supported paths.
 
+### Terminal program status and resume
+
+Programs report activity to supporting terminals with OSC 7501 Program Status and offer authenticated resume commands with OSC 7577 Program Resume. Pi's wrapper and the Pi API launchers set `PI_PROGRAM_STATUS=1` so status reports do not depend on the terminal answering Pi's capability query. `ish` reports `idle` at its prompt and `working` while a command runs; Claude Code reports its own status after the terminal replies to its query.
+
+A terminal that supports resume supplies `OSC7577_TOKEN` to the program it starts. The token is 22 to 64 URL-safe characters; programs use it to sign a report naming their PID, start time, working directory and argv, and must remove it before starting children. The Claude Code hook `claude-osc7577` runs on `SessionStart` and `SessionEnd`, finds Claude's TTY through its ancestor process, and writes reports directly to that TTY rather than standard output. It reports `claude --resume <session-id>` in the hook's `cwd` and clears the record on `clear`, `resume`, `logout` or `prompt_input_exit`. Missing tokens or TTYs are silent; an unencodable start report clears the record instead of publishing unsafe bytes.
+
+Pi's native terminal UI consumes the token itself. The `pi-codex-api-interactive` launcher strips it from Pi's environment and publishes its own report for `pi-codex-api-interactive --continue` with the launcher PID, clearing it on an ordinary exit while retaining it after a signal death. Print, list, version and `--no-session` modes report nothing. `pi-codex-api` print mode also strips the token and never reports.
+
 ### Codex API batch runs
 
 `codex-api` is the API-billed counterpart to `claude-api`: compose one job in

@@ -90,7 +90,12 @@ with private permissions. Use this launcher to resume them: stock Pi's exit
 message can show a generic `pi` command referencing its temporary profile.
 The wrapper prints the correct continuation command afterward. Invocation
 settings and worker scratch state are removed on exit, while parent history and
-project edits remain. `--no-session` opts out of parent history.
+project edits remain. `--no-session` opts out of parent history. When the terminal
+supplies `OSC7577_TOKEN`, the launcher removes it from Pi's environment and
+publishes an authenticated resume report for `pi-codex-api-interactive --continue`
+with the launcher PID, clearing it on ordinary exit and keeping it after signal
+death; print, list, version and no-session modes do not report. The batch helper
+strips the token and never reports.
 
 The launcher verifies the installed runtime and policy before unlocking vault,
 keeps the key in an anonymous pipe and process memory, and preserves the real

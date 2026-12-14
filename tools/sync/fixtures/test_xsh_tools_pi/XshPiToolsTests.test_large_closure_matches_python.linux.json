@@ -174,7 +174,7 @@
    ".local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8/bin/pi": [
     "file",
     493,
-    "db69ffb50c19c2350a323bb2719124c01026eb3a0a88a70c7a66499b61ff00b1"
+    "000036eb765aa54d98ca159fc1dec6149f3e6f5d1dc306980fb8bd145ac22f68"
    ],
    ".local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8/node_modules": [
     "dir",
@@ -20622,7 +20622,7 @@
    ".local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8/bin/pi": [
     "file",
     493,
-    "db69ffb50c19c2350a323bb2719124c01026eb3a0a88a70c7a66499b61ff00b1"
+    "000036eb765aa54d98ca159fc1dec6149f3e6f5d1dc306980fb8bd145ac22f68"
    ],
    ".local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8/node_modules": [
     "dir",

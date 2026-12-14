@@ -18,6 +18,7 @@ proc test_launcher_uses_the_selected_profile() -> Result[Unit, Error] {
     xsh_test.has(profile.name, launcher, f"pi-subagents/index.{profile.suffix}'")?
     xsh_test.has(profile.name, launcher, "\"$@\"")?
     xsh_test.has(profile.name, launcher, "PI_OFFLINE=1")?
+    xsh_test.has(profile.name, launcher, "PI_SKIP_VERSION_CHECK=1 PI_PROGRAM_STATUS=1")?
     xsh_test.has(profile.name, launcher, "pi-devin-local/extensions/index.js")?
     xsh_test.has(profile.name, launcher, "if [ -f ")?
     xsh_test.has(profile.name, launcher, "set -- --extension ")?

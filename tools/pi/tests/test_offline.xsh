@@ -7,7 +7,7 @@ use xsh_test
 const UNREACHABLE = "http://127.0.0.1:9/"
 const NO_NPM = "http://127.0.0.1:9"
 const NODE_MAJOR = 26
-const MODIFIED_LINE = "export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1"
+const MODIFIED_LINE = "export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 PI_PROGRAM_STATUS=1"
 const MAINTAINER_CACHE = ".work/cache/pi-releases"
 const EXECUTABLE = 493
 
