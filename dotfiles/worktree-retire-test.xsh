@@ -9,26 +9,47 @@ type Dangling = {name: Str, gitfile: Str}
 let source = p".".resolve()?
 let tool = fp"{source}/dotfiles/base/.local/bin/worktree-retire"
 let create_tool = fp"{source}/dotfiles/base/.local/bin/worktree-create"
-let python = process.which("python3")?
 let ambient = ["USR_NATIVE_PARENT", "USR_DEVIN_NATIVE", "DEVIN_SESSION_ID", "AI_AGENT", "USR_DELEGATION"]
 let footer = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
-let foreign_adapter = r"""
-import json, os, runpy, sys
-from pathlib import Path
-from unittest import mock
+let foreign_adapter = """use worktree_retire
 
-module = runpy.run_path(sys.argv[1], run_name="worktree_retire_under_test")
-checkout, repo = Path(sys.argv[2]), Path(sys.argv[3])
-own = os.geteuid()
-facts = {"kept": False, "message": "", "own": own}
-with mock.patch.object(os, "geteuid", return_value=own + 1), mock.patch.object(Path, "cwd", return_value=repo):
-    try:
-        module["retire"](checkout, "main", discard_ignored=True)
-    except module["Kept"] as refused:
-        facts["kept"] = True
-        facts["message"] = str(refused)
-print(json.dumps(facts))
+proc facts() -> Result[Str, Error] {
+  let own = user.current()?.uid
+  let checkout = args[0]
+  let repo = Path(args[1])
+  let outcome = worktree_retire.retire_lane(checkout, "main", true, false, repo, own + 1)
+  let kept = match outcome {
+    Ok(_) => { {kept: false, message: "", own: own} }
+    Err(failure) => { {kept: true, message: failure.message, own: own} }
+  }
+  Ok(json.encode(kept)?)
+}
+
+match facts() {
+  Ok(text) => { print $text }
+  Err(failure) => {
+    eprint $failure.message
+    exit 1
+  }
+}
 """
+
+proc xsh_cache() -> Str {
+  let given = env.get("SYNC_XSH_CACHE") ?? ""
+  if given != "" { return given }
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  if xdg != "" { return f"{xdg}/usr-xsh" }
+  f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
+}
+
+proc host_triple() -> Result[Str, Error] {
+  let host = xsh_test.exec(["uname", "-sm"], source)?.out.trim()
+  match host {
+    "Darwin arm64" => { Ok("aarch64-apple-darwin") }
+    "Linux x86_64" => { Ok("x86_64-unknown-linux-musl") }
+    else => { Ok("aarch64-unknown-linux-musl") }
+  }
+}
 
 pure merged(vars: Map[Str], extra: Map[Str]) -> Map[Str] {
   var all = vars
@@ -47,7 +68,7 @@ proc cmd(argv: List[Str]) -> Result[Str, Error] {
 proc setup(root: Path) -> Result[Rig, Error] {
   let repo = fp"{root}/repo"
   let vars: Map[Str] = {GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t",
-                        HOME: root.display(), XDG_CONFIG_HOME: root.display()}
+                        HOME: root.display(), XDG_CONFIG_HOME: root.display(), SYNC_XSH_CACHE: xsh_cache()}
   let parent = xsh_test.exec(["sh", "-c", "printf %s \"$PATH\""], source)?.out
   let rig = Rig(root: root, repo: repo, vars: vars, search: parent)
   let _ = git(rig, source, ["init", "-q", "-b", "main", repo.display()])?
@@ -692,8 +713,12 @@ proc foreign_owned_path_is_refused_before_deregistration(rig: Rig) -> Result[Uni
   let checkout = lane(rig, "foreign")?
   fp"{checkout}/build".mkdir()?
   fp"{checkout}/build/root.bin".write("x")?
-  let result = xsh_test.exec([python.display(), "-I", "-B", "-c", foreign_adapter, tool.display(), checkout.display(), rig.repo.display()], source,
-                             overlay: rig.vars, drop: ambient, limit: 120s)?
+  let script = fp"{rig.root}/foreign-adapter.xsh"
+  script.write(foreign_adapter)?
+  let argv = ["sh", fp"{source}/bootstrap/xsh-run".display(), host_triple()?, fp"{source}/bootstrap/xsh-runtime.lock".display(), script.display(),
+              checkout.display(), rig.repo.display()]
+  let result = xsh_test.exec(argv, source, overlay: merged(rig.vars, {XSH_MODULE_PATH: fp"{source}/tools/worktree-retire/src".display()}),
+                             drop: ambient, limit: 120s)?
   ok(result)?
   let found = json.decode(result.out)?
   let own = json.get(found, ["own"], -1).require(Int)?
@@ -761,10 +786,10 @@ proc dry_run_changes_nothing(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc help_examples_and_bare_invocation(rig: Rig) -> Result[Unit, Error] {
-  let first = xsh_test.exec([python.display(), "-I", tool.display(), "-h"], source)?
+  let first = xsh_test.exec([tool.display(), "-h"], source)?
   ok(first)?
   for tail in [["--help"], []] {
-    let other = xsh_test.exec([python.display(), "-I", tool.display()] + tail, source)?
+    let other = xsh_test.exec([tool.display()] + tail, source)?
     ok(other)?
     xsh_test.same("help", other.out, first.out)?
   }

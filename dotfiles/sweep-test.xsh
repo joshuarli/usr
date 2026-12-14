@@ -4,94 +4,105 @@ type Scratch = {home: Path, tools: Path, path: Str}
 
 let source = p".".resolve()?
 let sweep = fp"{source}/dotfiles/base/.local/bin/sweep"
-let python = process.which("python3")?
 let digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 let caches = [".zig-cache", "zig-cache", "target"]
-let parallel_runner = r"""
-import runpy, shutil, sys, threading, time
-real_time = time.time
-time.time = lambda: real_time() + 8 * 86400
-original_remove = shutil.rmtree
-both_deleting = threading.Barrier(2, timeout=5)
-def remove_together(path):
-    both_deleting.wait()
-    original_remove(path)
-shutil.rmtree = remove_together
-remove_together.avoids_symlink_attacks = original_remove.avoids_symlink_attacks
-sys.argv = sys.argv[1:]
-runpy.run_path(sys.argv[0], run_name="__main__")
+let adapter = """use sweep_cli
+use sweep_core
+
+proc together(target: Path) -> Result[Unit, Error] {
+  let barrier = Path(env.get("SWEEP_BARRIER") ?? "")
+  fp"{barrier}/{target.name()}".write("here")?
+  let marks = [row for row in fs.children(barrier)?].len()
+  let wanted = (marks + 1) / 2 * 2
+  for _ in range(250) {
+    if [row for row in fs.children(barrier)?].len() >= wanted { return target.remove() }
+    time.sleep(20ms)?
+  }
+  error.fail("barrier timed out")
+}
+
+proc staging(target: Path) -> Result[Unit, Error] {
+  if !target.name().starts_with(".node_modules-sweep-") { return error.fail(f"unexpected staging name {target.name()}") }
+  if fp"{target.parent()}/node_modules".exists()? { return error.fail("the original directory still exists") }
+  print f"staged {target.name()}"
+  if (env.get("FAIL_SWEEP") ?? "") == "1" {
+    fp"{target}/file".remove()?
+    return error.fail("fixture interrupted deletion")
+  }
+  target.remove()
+}
+
+proc scans(home: Path) -> Result[Str, Error] {
+  let device = fs.stat(home, follow_symlinks: true)?.dev
+  var found: Map[List[Str]] = {}
+  for darwin in [true, false] {
+    let settings = sweep_core.Settings(home: home, device: device, uid: user.current()?.uid, now_ms: 0, cutoff_ms: 0, dry_run: true, jobs: 2, darwin: darwin)
+    let scan = sweep_core.scan_home(settings)?
+    found[if darwin { "darwin" } else { "linux" }] = [candidate.path.display() for candidate in scan.caches |> sort-by .path]
+  }
+  json.encode(found)
+}
+
+let week = 8 * 86400000
+let month = 31 * 86400000
+let mode = args[0]
+let rest = args[1..]
+if mode == "week" { exit sweep_cli.execute(rest, week, sweep_core.plain_remove) }
+if mode == "parallel" { exit sweep_cli.execute(rest, week, together) }
+if mode == "staging" { exit sweep_cli.execute(rest, month, staging) }
+match scans(Path(rest[0])) {
+  Ok(text) => { print $text }
+  Err(failure) => {
+    eprint $failure.message
+    exit 1
+  }
+}
 """
-let staging_runner = r"""
-import os, runpy, shutil, sys, time
-from pathlib import Path
-real_time = time.time
-time.time = lambda: real_time() + 31 * 86400
-original_remove = shutil.rmtree
-def verify_staging(path):
-    path = Path(path)
-    assert path.name.startswith(".node_modules-sweep-")
-    assert not (path.parent / "node_modules").exists()
-    print("staged", path.name)
-    if os.environ.get("FAIL_SWEEP") == "1":
-        (path / "file").unlink()
-        raise PermissionError("fixture interrupted deletion")
-    original_remove(path)
-shutil.rmtree = verify_staging
-verify_staging.avoids_symlink_attacks = original_remove.avoids_symlink_attacks
-sys.argv = sys.argv[1:]
-runpy.run_path(sys.argv[0], run_name="__main__")
+let gc_wrapper = """#!/bin/sh
+wanted=
+root=
+prev=
+for arg in "$@"; do
+  if [ "$arg" = gc ]; then wanted=1; fi
+  if [ "$prev" = -C ] && [ -z "$root" ]; then root=$arg; fi
+  prev=$arg
+done
+if [ -n "$wanted" ]; then
+  printf '%s\\n' "$root" >> "$GC_LOG"
+  if [ -n "$FAIL_GC" ] && [ "$root" = "$FAIL_GC" ]; then
+    echo "simulated gc failure" >&2
+    exit 42
+  fi
+fi
+exec "$REAL_GIT" "$@"
 """
-let week_runner = r"""
-import runpy, sys, time
-real_time = time.time
-time.time = lambda: real_time() + 8 * 86400
-sys.argv = sys.argv[1:]
-runpy.run_path(sys.argv[0], run_name="__main__")
+let blocking_gc_wrapper = """#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = gc ]; then
+    trap ': > "$GC_STOPPED"; exit 0' TERM INT
+    : > "$GC_READY"
+    while :; do sleep 1; done
+  fi
+done
+exec "$REAL_GIT" "$@"
 """
-let scan_adapter = r"""
-import importlib.machinery, importlib.util, json, sys
-from pathlib import Path
-from unittest import mock
-loader = importlib.machinery.SourceFileLoader("sweep", sys.argv[1])
-spec = importlib.util.spec_from_loader("sweep", loader)
-module = importlib.util.module_from_spec(spec)
-sys.modules["sweep"] = module
-loader.exec_module(module)
-home = Path(sys.argv[2])
-device = home.stat().st_dev
-scans = {}
-for platform in ("darwin", "linux"):
-    with mock.patch.object(sys, "platform", platform):
-        found, _markers = module.scan_home(home, device, jobs=2)
-    scans[platform] = sorted(str(candidate.path) for candidate in found)
-print(json.dumps(scans))
-"""
-let gc_wrapper = r"""#!/usr/bin/env python3
-import os, sys
-args = sys.argv[1:]
-if "gc" in args:
-    root = args[args.index("-C") + 1]
-    with open(os.environ["GC_LOG"], "a") as log:
-        log.write(root + "\n")
-    if root == os.environ.get("FAIL_GC"):
-        print("simulated gc failure", file=sys.stderr)
-        sys.exit(42)
-os.execv(os.environ["REAL_GIT"], [os.environ["REAL_GIT"], *args])
-"""
-let blocking_gc_wrapper = r"""#!/usr/bin/env python3
-import os, signal, sys, time
-args = sys.argv[1:]
-if "gc" in args:
-    def stopped(signum, frame):
-        open(os.environ["GC_STOPPED"], "w").close()
-        sys.exit(0)
-    signal.signal(signal.SIGTERM, stopped)
-    signal.signal(signal.SIGINT, stopped)
-    open(os.environ["GC_READY"], "w").close()
-    while True:
-        time.sleep(1)
-os.execv(os.environ["REAL_GIT"], [os.environ["REAL_GIT"], *args])
-"""
+
+proc xsh_cache() -> Str {
+  let given = env.get("SYNC_XSH_CACHE") ?? ""
+  if given != "" { return given }
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  if xdg != "" { return f"{xdg}/usr-xsh" }
+  f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
+}
+
+proc host_triple() -> Result[Str, Error] {
+  let host = xsh_test.exec(["uname", "-sm"], source)?.out.trim()
+  match host {
+    "Darwin arm64" => { Ok("aarch64-apple-darwin") }
+    "Linux x86_64" => { Ok("x86_64-unknown-linux-musl") }
+    else => { Ok("aarch64-unknown-linux-musl") }
+  }
+}
 
 proc shell(command: Str, dir: Path = source) -> Result[xsh_test.Run, Error] {
   let result = xsh_test.exec(["sh", "-c", command], dir)?
@@ -112,16 +123,24 @@ proc scratch(root: Path) -> Result[Scratch, Error] {
 }
 
 proc environment(s: Scratch, extra: Map[Str] = {}) -> Map[Str] {
-  var all: Map[Str] = {HOME: s.home.display(), PATH: s.path}
+  var all: Map[Str] = {HOME: s.home.display(), PATH: s.path, SYNC_XSH_CACHE: xsh_cache()}
   for {key, value} in extra {
     all[key] = value
   }
   all
 }
 
+proc adapted(s: Scratch, mode: Str, args: List[Str]) -> Result[List[Str], Error] {
+  let script = fp"{s.tools}/adapter.xsh"
+  script.write(adapter)?
+  Ok(["sh", fp"{source}/bootstrap/xsh-run".display(), host_triple()?, fp"{source}/bootstrap/xsh-runtime.lock".display(), script.display(), "--", mode] + args)
+}
+
 proc run_sweep(s: Scratch, args: List[Str] = [], extra: Map[Str] = {}, runner: Str = "", dir: Path = source) -> Result[xsh_test.Run, Error] {
-  let argv = if runner.is_empty() { [python.display(), sweep.display()] + args } else { [python.display(), "-c", runner, sweep.display()] + args }
-  xsh_test.exec(argv, dir, overlay: environment(s, extra), limit: 120s)
+  let argv = if runner.is_empty() { [sweep.display()] + args } else { adapted(s, runner, args)? }
+  var vars = environment(s, extra)
+  vars["XSH_MODULE_PATH"] = fp"{source}/tools/sweep/src".display()
+  xsh_test.exec(argv, dir, overlay: vars, limit: 120s)
 }
 
 proc stub(location: Path, body: Str) -> Result[Unit, Error] {
@@ -154,7 +173,9 @@ proc build_caches_are_found_and_removed_in_parallel(s: Scratch) -> Result[Unit, 
       fp"{project}/{cache}".mkdir()?
     }
   }
-  let result = run_sweep(s, ["--jobs", "2"], {GOCACHE: "off"}, runner: parallel_runner)?
+  let barrier = fs.tempdir()?
+  defer { barrier.close()? }
+  let result = run_sweep(s, ["--jobs", "2"], {GOCACHE: "off", SWEEP_BARRIER: barrier.host_path()?.display()}, runner: "parallel")?
   xsh_test.same_int(result.err, result.code, 0)?
   exists_all("project", ordinary, caches, false)?
   exists_all("lane", lane, caches, false)?
@@ -190,7 +211,7 @@ proc macos_privacy_directories_are_skipped_only_on_macos(s: Scratch) -> Result[U
   }
   let nested = fp"{s.home}/Nested/Desktop/project/node_modules"
   nested.mkdir(parents: true)?
-  let result = xsh_test.exec([python.display(), "-I", "-B", "-c", scan_adapter, sweep.display(), s.home.display()], source)?
+  let result = run_sweep(s, [s.home.display()], runner: "scan")?
   xsh_test.same_int(result.err, result.code, 0)?
   let scans = json.decode(result.out)?
   let on_darwin = json.get(scans, ["darwin"], []).require(List[Str])?
@@ -353,7 +374,7 @@ pure with_vars(vars: Map[Str], extra: Map[Str]) -> Map[Str] {
 proc interrupt_stops(s: Scratch, vars: Map[Str], ready: Path, stopped: Path) -> Result[Unit, Error] {
   let errors = fp"{s.home}/sweep-stderr"
   let overlay = environment(s, vars)
-  let argv = [python.display(), sweep.display()]
+  let argv = [sweep.display()]
   let child = spawn process.command_argv(argv[0], argv, env: {key: bytes.from_text(value) for {key, value} in overlay}, stdin: p"/dev/null",
                                          stdout: p"/dev/null", stderr: errors)?
   defer { child.cancel("KILL")? }
@@ -412,17 +433,17 @@ proc project_cleanup(s: Scratch) -> Result[Unit, Error] {
   outside.write("")?
   let _ = shell(f"ln -s '{outside}' '{stale}/link'")?
   let vars: Map[Str] = {ACTIVE_PATH: f"{s.home}/active/node_modules/file"}
-  let preview = run_sweep(s, ["--dry-run"], vars, runner: staging_runner, dir: s.tools)?
+  let preview = run_sweep(s, ["--dry-run"], vars, runner: "staging", dir: s.tools)?
   xsh_test.same_int(preview.err, preview.code, 0)?
   xsh_test.has("stdout", preview.out, f"Would remove {stale}")?
   xsh_test.expect(fp"{stale}/file".is_file()?, "the preview removed the dependency")?
-  let partial = run_sweep(s, [], with_vars(vars, xsh_test.single("FAIL_SWEEP", "1")), runner: staging_runner, dir: s.tools)?
+  let partial = run_sweep(s, [], with_vars(vars, xsh_test.single("FAIL_SWEEP", "1")), runner: "staging", dir: s.tools)?
   xsh_test.same_int(partial.err, partial.code, 1)?
   xsh_test.has("stderr", partial.err, "deletion incomplete")?
   xsh_test.expect(!stale.exists()?, "the interrupted deletion left the original in place")?
   let pending = [entry for entry in shell(f"ls -A '{s.home}/stale'")?.out.lines() if entry.starts_with(".node_modules-sweep-") and entry.ends_with(".pending")]
   xsh_test.same_int("pending staging directories", pending.len(), 1)?
-  let applied = run_sweep(s, [], vars, runner: staging_runner, dir: s.tools)?
+  let applied = run_sweep(s, [], vars, runner: "staging", dir: s.tools)?
   xsh_test.same_int(applied.err, applied.code, 0)?
   xsh_test.expect(rx"staged \.node_modules-sweep-[0-9a-f]{16}\n".matches(applied.out), f"unexpected staging output {json.encode(applied.out)?}")?
   xsh_test.expect(!stale.exists()?, "the stale dependency remains")?
@@ -453,10 +474,34 @@ proc project_cleanup_finds_system_lsof_off_path(s: Scratch) -> Result[Unit, Erro
   let modules = fp"{project}/node_modules"
   modules.mkdir()?
   fp"{modules}/file".write("dependency")?
-  let result = xsh_test.exec([python.display(), "-c", week_runner, sweep.display()], source,
-                             overlay: {HOME: s.home.display(), PATH: f"{s.tools}:/usr/bin:/bin", GOCACHE: "off"}, limit: 120s)?
+  let result = run_sweep(s, [], {PATH: f"{s.tools}:/usr/bin:/bin", GOCACHE: "off"}, runner: "week")?
   xsh_test.same_int(result.err, result.code, 0)?
   xsh_test.expect(!modules.exists()?, "the unused dependency directory remains")
+}
+
+proc second_sweep_is_refused_while_one_holds_the_home(s: Scratch) -> Result[Unit, Error] {
+  let ready = fp"{s.home}/ready"
+  let holder = fp"{s.tools}/holder.xsh"
+  holder.write("let held = fs.lock(Path(args[0]))?\nPath(args[1]).write(\"locked\")?\ntime.sleep(60s)?\n")?
+  let argv = ["sh", fp"{source}/bootstrap/xsh-run".display(), host_triple()?, fp"{source}/bootstrap/xsh-runtime.lock".display(), holder.display(), "--",
+              s.home.display(), ready.display()]
+  let overlay = environment(s, {})
+  let child = spawn process.command_argv(argv[0], argv, env: {key: bytes.from_text(value) for {key, value} in overlay}, stdin: p"/dev/null",
+                                         stdout: p"/dev/null", stderr: p"/dev/null")?
+  defer { child.cancel("KILL")? }
+  var seen = false
+  for _ in range(250) {
+    if ready.exists()? {
+      seen = true
+      break
+    }
+    time.sleep(20ms)?
+  }
+  xsh_test.expect(seen, "the holder never took the lock")?
+  let result = run_sweep(s, ["--dry-run"], {GOCACHE: "off"})?
+  xsh_test.same_int(result.err, result.code, 1)?
+  xsh_test.has("stderr", result.err, f"sweep: another sweep is already using {s.home}")?
+  xsh_test.expect("Scanning" not in result.err, "the refused sweep scanned the home")
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {
@@ -473,6 +518,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "interrupt-stops-git-gc-child" => interrupt_stops_git_gc_child(s)
     "project-cleanup" => project_cleanup(s)
     "project-cleanup-finds-system-lsof-off-path" => project_cleanup_finds_system_lsof_off_path(s)
+    "second-sweep-is-refused-while-one-holds-the-home" => second_sweep_is_refused_while_one_holds_the_home(s)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -481,7 +527,7 @@ let cases = if args.len() > 0 { args } else {[
   "build-caches-are-found-and-removed-in-parallel", "recent-worktree-caches-are-removed",
   "macos-privacy-directories-are-skipped-only-on-macos", "git-garbage-collection", "go-build-cache-only",
   "interrupt-stops-package-cache-child", "interrupt-stops-git-gc-child", "project-cleanup",
-  "project-cleanup-finds-system-lsof-off-path",
+  "project-cleanup-finds-system-lsof-off-path", "second-sweep-is-refused-while-one-holds-the-home",
 ]}
 var failures = 0
 for name in cases {

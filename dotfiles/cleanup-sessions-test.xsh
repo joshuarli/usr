@@ -6,13 +6,21 @@ type SqlCell = Union[Int, Float, Str, Bytes]?
 
 let source = p".".resolve()?
 let script = fp"{source}/dotfiles/base/.local/bin/cleanup-sessions"
-let python = process.which("python3")?
+let cache = xsh_cache()
 let now = time.now()
 let old = now - 864000000
 let recent = now - 3600000
 
+proc xsh_cache() -> Str {
+  let given = env.get("SYNC_XSH_CACHE") ?? ""
+  if given != "" { return given }
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  if xdg != "" { return f"{xdg}/usr-xsh" }
+  f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
+}
+
 proc invoke(home: Path, argv: List[Str]) -> Result[xsh_test.Run, Error] {
-  let words = ["/usr/bin/env", "-i", f"HOME={home}", f"PATH={env.get_or("PATH", "")?}", python.display(), "-I", script.display()]
+  let words = ["/usr/bin/env", "-i", f"HOME={home}", f"PATH={env.get_or("PATH", "")?}", f"SYNC_XSH_CACHE={cache}", script.display()]
   xsh_test.exec(words + argv, source)
 }
 
@@ -171,6 +179,21 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       check_presence(target, true)?
       xsh_test.expect(entry.is_symlink()?, "session symlink was removed")
     }
+    "hidden-entries-match-and-directory-sizes-add-up" => {
+      let hidden = touch(fp"{home}/.claude/shell-snapshots/.hidden-snap", old, contents: "zzzz")?
+      let nested = touch(fp"{home}/.claude/projects/-repo/0880a3d6-8239-4673-871b-11ec8a5e787c/a/b.jsonl", old, contents: "12345")?
+      let _ = touch(fp"{home}/.claude/projects/-repo/0880a3d6-8239-4673-871b-11ec8a5e787c/c.txt", old, contents: "xx")?
+      let tree = age_tree(fp"{home}/.claude/projects/-repo/0880a3d6-8239-4673-871b-11ec8a5e787c", old)?
+      let dry = invoke(home, ["--dry-run"])?
+      xsh_test.same_int(dry.err, dry.code, 0)?
+      xsh_test.has("hidden file and tree", dry.out, "claude: would remove 2 entries, 11 B")?
+      check_presence(hidden, true)?
+      let real = invoke(home, [])?
+      xsh_test.same_int(real.err, real.code, 0)?
+      check_presence(hidden, false)?
+      check_presence(nested, false)?
+      check_presence(tree, false)
+    }
     "invalid-age-is-a-usage-error" => {
       for value in ["0d", "7", "7y", "-1d"] {
         let result = invoke(home, [value])?
@@ -187,7 +210,7 @@ let cases = if args.len() > 0 { args } else {[
   "removes-only-sessions-older-than-the-default-week-in-every-harness", "muse-projections-age-out-with-their-sessions",
   "a-session-directory-with-a-recent-file-is-kept", "dry-run-reports-without-removing",
   "unqualified-copilot-state-is-preserved-and-reported", "age-argument-moves-the-cutoff",
-  "symlinked-entries-and-roots-are-never-followed", "invalid-age-is-a-usage-error",
+  "symlinked-entries-and-roots-are-never-followed", "hidden-entries-match-and-directory-sizes-add-up", "invalid-age-is-a-usage-error",
 ]}
 var failures = 0
 for name in cases {
