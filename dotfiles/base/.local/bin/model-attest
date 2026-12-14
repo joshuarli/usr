@@ -10,4 +10,4 @@ case "$host" in
     Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
     *) printf 'model-attest: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/model-attest/main.xsh" "$@"
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/model-attest/main.xsh" -- "$@"

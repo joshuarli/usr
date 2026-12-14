@@ -106,7 +106,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       let usage = attest(sample, ["extra"])?
       xsh_test.same_int("usage exit", usage.code, 2)?
       xsh_test.same("usage stdout", usage.out, "")?
-      xsh_test.same("usage stderr", usage.err, "usage: model-attest < receipt.json\n")
+      xsh_test.same("usage stderr", usage.err, "usage: model-attest < receipt.json\n")?
+      let separator = attest(sample, ["--"])?
+      xsh_test.same_int("separator exit", separator.code, 2)
     }
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
