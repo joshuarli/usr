@@ -1,4 +1,4 @@
-"""The XSH runtime and the hermetic child environment the Python tests that still drive `sh sync` use.
+"""The XSH runtime and the hermetic child environment `test_xsh_acquire.py`, the one Python test that still drives `sh sync`, uses.
 
 `runtime()` selects the XSH executable and buildlib modules the tests run: `SYNC_LINKS_XSH` and `SYNC_LINKS_XSH_BUILDLIB`
 when both are set, otherwise the pinned runtime and modules `sh sync` runs, taken from the runtime cache or acquired
@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import atexit
 import functools
-import importlib.util
 import os
 import shutil
 import subprocess
@@ -27,7 +26,7 @@ TRIPLES = {("Darwin", "arm64"): "aarch64-apple-darwin", ("Linux", "x86_64"): "x8
 SYSTEM_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 FIXED = {"LC_ALL": "C.UTF-8"}
 REDIRECTS = ("HOME", "TMPDIR", "XSH_PREPARED_CACHE", "SYNC_HOST_ROOT", "SYNC_APPLICATIONS_DIR", "GHOSTTY_APPLICATIONS_DIR")
-SEARCH_PATHS = ("PATH", "PYTHONPATH", "XSH_MODULE_PATH")
+SEARCH_PATHS = ("PATH", "XSH_MODULE_PATH")
 
 
 class LeakedEnvironment(AssertionError):
@@ -84,22 +83,14 @@ def prepared_cache() -> str:
     return path
 
 
-@functools.cache
-def _buildlib_wheel() -> str:
-    spec = importlib.util.find_spec("buildlib")
-    return str(Path(spec.origin).parents[1]) if spec and spec.origin else ""
+def environment(root: Path, *, path: Sequence[Path] = (), **variables: str | None) -> dict[str, str]:
+    """A child environment for the test rooted at `root`, with `variables` applied last (None removes one).
 
-
-def environment(root: Path, overrides: Mapping[str, str | None] | None = None, /, *, home: Path | None = None,
-                path: Sequence[Path] = (), **variables: str | None) -> dict[str, str]:
-    """A child environment for the test rooted at `root`, with `overrides` and then `variables` applied last (None
-    removes one).
-
-    Nothing is inherited. `PATH` holds `path` then the system directories. `HOME` (default `root/home`), the XDG
+    Nothing is inherited. `PATH` holds `path` then the system directories. `HOME` (`root/home`), the XDG
     directories, `TMPDIR`, the host root, the application directories and the XSH prepared cache point inside the
     test root, and `SYNC_XSH_OFFLINE_URLS` names an empty map, so no download reaches the network.
     """
-    home = home or root / "home"
+    home = root / "home"
     temporary = root / "tmp"
     temporary.mkdir(parents=True, exist_ok=True)
     urls = root / "offline-urls.json"
@@ -110,8 +101,6 @@ def environment(root: Path, overrides: Mapping[str, str | None] | None = None, /
            "XSH_PREPARED_CACHE": prepared_cache(), "SYNC_HOST_ROOT": str(root / "host-root"),
            "SYNC_APPLICATIONS_DIR": f"{home}/Applications", "GHOSTTY_APPLICATIONS_DIR": f"{home}/Applications",
            "SYNC_XSH_OFFLINE_URLS": str(urls), "PATH": os.pathsep.join([*map(str, path), *SYSTEM_PATH])}
-    if overrides is not None:
-        variables = {**overrides, **variables}
     for name, value in variables.items():
         if value is None:
             env.pop(name, None)
@@ -132,8 +121,6 @@ def _inputs(name: str) -> frozenset[str]:
     xsh, buildlib = runtime()
     if name == "PATH":
         return frozenset(SYSTEM_PATH)
-    if name == "PYTHONPATH":
-        return frozenset(filter(None, [_buildlib_wheel()]))
     if name == "XSH_MODULE_PATH":
         return frozenset(filter(None, [buildlib, str(SOURCE)]))
     return frozenset(filter(None, [xsh, buildlib, buildlib and os.path.join(buildlib, "install.xsh")]))
@@ -142,8 +129,7 @@ def _inputs(name: str) -> frozenset[str]:
 def verify(env: Mapping[str, str], root: Path) -> None:
     """Raise LeakedEnvironment unless every variable in REDIRECTS, whose absence would send sync to a host location, is
     set inside `root`, and every other absolute path in `env` lies inside `root` or is a read-only input: a system
-    directory on `PATH`, the XSH runtime and its modules, the repository's sync sources on `XSH_MODULE_PATH`, and the
-    buildlib on `PYTHONPATH`."""
+    directory on `PATH`, the XSH runtime and its modules, and the repository's sync sources on `XSH_MODULE_PATH`."""
     problems = []
     for name in REDIRECTS:
         value = env.get(name)
