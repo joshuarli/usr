@@ -35,7 +35,7 @@ sh tools/code-mode/probe check --claude --native   # real interactive startup
 
 ## Pi
 
-Pi 1.10.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. Explicit `--tools +codemode`, profile policy, or a Code Mode-exposed MCP server can activate it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for qualified interactive API sessions through the [profile policy](../policy/README.md).
+Pi 1.10.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. Explicit `--tools +codemode`, profile policy, or a Code Mode-exposed MCP server can activate it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for interactive API sessions through the [profile policy](../policy/README.md); when on, every model in that profile gets it.
 
 ```sh
 sh tools/code-mode/probe check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another
@@ -60,7 +60,7 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
   - Model pins, capability ceilings and the depth limit hold.
   - In the parent, scripts cannot spawn a child: `subagent` is model-only, and `subagent_launch` only records an approval and starts nothing. `bg_wait` only waits on existing work.
   - Script model admission: the pinned pi-build runtime lets a `codemode` script run only classifier and image models listed in `codemode.admittedModels` of the global agent settings, and usr lists none. In every lane, `models.classify` is refused before any request, and no classifier request reaches the fixture provider. `modelScope` governs only subagent chat models, so this setting is the control for script inference.
-  - `pi-codex-api-interactive` offers hybrid tools to Sol medium. The Luna lanes use direct tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Qualified child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
+  - `pi-codex-api-interactive` offers hybrid tools to every parent model and to its mechanic, worker and expert roles; the read-only scout keeps direct read tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
 
 - `test_bench_pi.mjs` (PCM-4) checks the benchmark below.
   - Every workload passes its oracle in each arm, and the arms do the same underlying operations.
