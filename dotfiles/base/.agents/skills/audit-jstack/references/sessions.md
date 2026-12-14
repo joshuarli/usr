@@ -53,6 +53,8 @@ Judge the CLI tools the contract tells agents to use from the tool calls that ra
 3. **Check friction.** Search the owning repo's `TODO.md` and history for a ticket the incident already produced. Tag each item defect, guard firing correctly, or operator papercut, and separate tool defects from host noise.
 4. **Decide each tool,** with counts and one example: keep the guidance, retune the contract or injection text, add a mechanism (alias, error message, check), or file friction in the owning repo. One incident is friction; a class needs two independent occurrences before it is recurring.
 
+**Automation opportunities.** Look beyond failures: identify repeated successful manual procedures, disposable scripts, and command sequences that consume material agent effort. Require evidence of recurrence and a stable operation before proposing automation. Prefer eliminating the operation, improving an existing interface, or composing or extending existing tooling. Introduce a new tool only when it demonstrably reduces total system complexity and execution cost, including its own maintenance, discovery, and testing burden. Leave cheap, straightforward compositions alone.
+
 ## Report rows
 
 A table of skill, listed, loaded, and rate per harness; costly misses and harmless skips; each decision with its evidence. For tooling, a per-harness table of admissions, successes, retries, fallbacks and blocks, then friction ranked by severity with the evidence line or job id and its tag. For custom tools, invocations and modes per tool, outcomes and fallbacks, filed tickets, and each decision with its evidence. Name what could not be verified.
