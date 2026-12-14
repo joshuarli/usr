@@ -49,7 +49,7 @@ jobs:
           # even when an unrelated Pi acceptance gate fails later.
           sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py
           node tools/skills/skills.ts check
-          TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py
+          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_pi_release_install
           TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline
           sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py
           sh dotfiles/xsh-test.sh pi

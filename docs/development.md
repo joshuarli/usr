@@ -27,7 +27,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx` and on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx --live` |
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" sh tools/decide/tests/test.sh` |
 | Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |
-| Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/pi/test_release_install.py`, `TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline`, and `TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh runtime_profiles` |
+| Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_pi_release_install`, `TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline`, and `TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh runtime_profiles` |
 | Pi bridge installation or MCP registration | `sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py` (in a disposable checkout) |
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" python3 -m unittest discover -s tools/mail` |
 | `tools/pi-subagent-bridge` | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` and `(export TMPDIR="$PWD/.work/tmp"; cd tools/pi-subagent-bridge && npm test)`; run `./dev-install.sh` once first |
