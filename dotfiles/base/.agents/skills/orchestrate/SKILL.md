@@ -26,6 +26,8 @@ The parent keeps task framing, orchestration, integration, and independent verif
 <!-- policy:begin pin-check -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 Use the native tier mappings in [references/pins.md](references/pins.md). Bridge model-check and worker tools are disabled.
+
+**Never launch a child above yourself:** no stronger model and no higher reasoning effort than this session's own. Run a tier pinned higher on your own model and effort, or do the work yourself.
 <!-- policy:end pin-check -->
 
 <!-- policy:begin go-boundary -->

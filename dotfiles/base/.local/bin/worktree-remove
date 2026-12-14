@@ -7,8 +7,8 @@ Usage: worktree-remove
 
 Claude Code hook: read JSON with worktree_path from stdin and remove a clean
 worktree under .work/wt; delete its hook-created branch if merged into its
-upstream or the primary HEAD when it has no upstream. Requires git, Python 3
-and the sibling worktree-retire tool.
+upstream or the primary HEAD when it has no upstream. Requires git and the
+sibling worktree-retire tool.
   -h, --help  Show this help
 
 Examples:

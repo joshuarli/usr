@@ -2,7 +2,6 @@ use xsh_test
 
 let source = p".".resolve()?
 let script = Path(env.get_or("SPKILL_SCRIPT", f"{source}/dotfiles/base/.local/bin/spkill")?)
-let python = process.which("python3")?
 let pid = process.current_pid()?
 
 pure marker(index: Int) -> Str {
@@ -10,7 +9,7 @@ pure marker(index: Int) -> Str {
 }
 
 proc spkill(argv: List[Str]) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec([python.display(), "-I", script.display()] + argv, source, limit: 30s)
+  xsh_test.exec([script.display()] + argv, source, limit: 30s)
 }
 
 pure literal_marker(text: Str) -> Str {
@@ -18,7 +17,7 @@ pure literal_marker(text: Str) -> Str {
 }
 
 proc spkill_in_shell(argv: List[Str]) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec(["/bin/sh", "-c", "py=$0; script=$1; shift; \"$py\" -I \"$script\" \"$@\"; echo \"shell survived $?\"", python.display(), script.display()] + argv, source, limit: 30s)
+  xsh_test.exec(["/bin/sh", "-c", "\"$0\" \"$@\"; echo \"shell survived $?\"", script.display()] + argv, source, limit: 30s)
 }
 
 proc visible(text: Str, child: ProcessHandle) -> Result[Unit, Error] {
@@ -83,6 +82,30 @@ proc wait_times_out_on_an_ignored_signal() -> Result[Unit, Error] {
   xsh_test.running("ignored signal", child)
 }
 
+proc interrupt_during_wait_dies_by_sigint() -> Result[Unit, Error] {
+  let target = sleeper(7, ["TERM"])?
+  defer { target.cancel("KILL")? }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let log = fp"{scratch.host_path()?}/stderr"
+  let waiter = spawn process.command_argv(script.display(), [script.display(), "--wait", "30", literal_marker(marker(7))], cwd: source,
+                                          stdin: p"/dev/null", stdout: p"/dev/null", stderr: log)?
+  defer { waiter.cancel("KILL")? }
+  var sent = false
+  for _ in range(200) {
+    if log.exists()? and f"sent SIGTERM to {target.pid} " in log.read_text()? {
+      sent = true
+      break
+    }
+    time.sleep(50ms)?
+  }
+  xsh_test.expect(sent, "spkill never reached the wait")?
+  xsh_test.send_signal(waiter.pid, "INT")?
+  xsh_test.killed_by("spkill", xsh_test.reaped([waiter], 10s)?, 2)?
+  xsh_test.has("notice", log.read_text()?, "interrupted; signals already sent stay sent")?
+  xsh_test.running("ignored TERM", target)
+}
+
 proc no_match_exits_one() -> Result[Unit, Error] {
   xsh_test.same_int("exit", spkill([f"{literal_marker(marker(6))}-nothing"])?.code, 1)
 }
@@ -134,6 +157,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "list-is-a-self-safe-pgrep" => list_is_a_self_safe_pgrep()
     "named-and-numbered-signals" => named_and_numbered_signals()
     "wait-times-out-on-an-ignored-signal" => wait_times_out_on_an_ignored_signal()
+    "interrupt-during-wait-dies-by-sigint" => interrupt_during_wait_dies_by_sigint()
     "no-match-exits-one" => no_match_exits_one()
     "refuses-unsafe-patterns-and-bad-usage" => refuses_unsafe_patterns_and_bad_usage()
     "refuses-many-matches-without-flag" => refuses_many_matches_without_flag()
@@ -144,7 +168,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else { [
   "signals-match-and-spares-the-shell", "list-is-a-self-safe-pgrep", "named-and-numbered-signals",
-  "wait-times-out-on-an-ignored-signal", "no-match-exits-one", "refuses-unsafe-patterns-and-bad-usage",
+  "wait-times-out-on-an-ignored-signal", "interrupt-during-wait-dies-by-sigint", "no-match-exits-one", "refuses-unsafe-patterns-and-bad-usage",
   "refuses-many-matches-without-flag", "help",
 ] }
 var failures = 0
