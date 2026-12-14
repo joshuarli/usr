@@ -36,7 +36,7 @@
 - Use task-specific skills when useful. Do not load `do` solely because work is substantive, and never to answer a question you can answer directly; keep straightforward edits and one-step information requests on the short path.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-- Before delegation, read `orchestrate`, not earlier. All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. No `god` subagent tier exists in this harness. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `gpt-6.1-terra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
+- Before delegation, read `orchestrate`, not earlier. A top-level Muse session delegates only through native named `usr-*` agents; use the configured Ember effort for each tier. Verify effective model and effort; if unavailable, stop rather than substitute or use the bridge. No `god` subagent tier exists in this harness. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `gpt-6.1-terra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
 <!-- policy:end delegation -->
 <!-- policy:begin routing-advice -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
