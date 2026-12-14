@@ -55,15 +55,6 @@ Next: 213
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-212 · P2 · Pi Code Mode qualification fails its mail check on main
-
-- **Area:** CI · Pi Code Mode
-- **Where:** tools/code-mode/test_pi_mail.mjs:186, 290; .github/workflows (Pi Code Mode qualification, probe.py check --pi)
-- **Problem:** The mail check fails on every platform in the workflow: the script the test sends is rejected with "SyntaxError: unexpected token: 'sh'" at <input>:1:1, after one bash call succeeds. It failed the same way on c155c033 and on 242354e1 (2026-12-13), so it predates the second backlog run; the last success was 328e8d98.
-- **Recommendation:** Reproduce with probe.py check --pi against the pinned runtime, find whether the test, the Pi code-mode extension or the runtime pin changed the expected script form between 328e8d98 and 85800c16, and fix the source. Acceptance: the workflow passes on main.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain

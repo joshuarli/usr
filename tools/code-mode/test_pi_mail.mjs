@@ -72,6 +72,10 @@ const config = join(root, "config");
 mkdirSync(agentDir, { recursive: true });
 mkdirSync(cwd);
 mkdirSync(join(config, "agent-mail"), { recursive: true, mode: 0o700 });
+// The repo's sh and bash shims (first on PATH below) warn on stderr when XDG_CONFIG_HOME/sh/config.sh is missing, and
+// Pi's bash tool merges stderr into the output a script parses as JSON (todo launches through sh). Provide an empty one.
+mkdirSync(join(config, "sh"));
+writeFileSync(join(config, "sh/config.sh"), "");
 Object.assign(process.env, { HOME: root, XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(root, "data"), XDG_STATE_HOME: join(root, "state"),
   PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PATH: bin + ":" + process.env.PATH,
   AGENT_MAIL_SESSION: "pisession", REPOMOD_ROOT: cwd });
@@ -81,6 +85,11 @@ globalThis.fetch = (input, init) => {
   if (url.hostname !== "127.0.0.1") throw new Error("fixture denied network: " + url.hostname);
   return realFetch(input, init);
 };
+
+// The first todo launch downloads the pinned XSH runtime, and curl prints its progress meter to stderr. Pi's bash tool merges
+// stderr into the output a script parses as JSON, so warm the runtime here, outside any script.
+const warmed = spawnSync("todo", ["version"], { encoding: "utf8", timeout: 300000 });
+assert.equal(warmed.status, 0, "todo version: " + warmed.stderr);
 
 const port = await new Promise(done => {
   const probe = createSocketServer();
