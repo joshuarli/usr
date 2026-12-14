@@ -224,7 +224,7 @@ class PlannerTests(unittest.TestCase):
         self.assertNotIn("xsh-json-text", fixture)
 
     def test_each_xsh_test_module_selects_its_own_check(self):
-        modules = {"test_json_text.xsh": "xsh-json-text", "test_xsh_host.py": "xsh-host", "test_xsh_tools_pi.py": "xsh-tools-pi",
+        modules = {"test_json_text.xsh": "xsh-json-text", "test_xsh_host.py": "xsh-host", "test_xsh_tools_pi.xsh": "xsh-tools-pi",
                    "test_links.py": "xsh-links", "test_xsh_acquire.py": "xsh-acquire", "test_xsh_concurrency.py": "xsh-concurrency",
                    "test_xsh_bridges.py": "xsh-bridges"}
         for module, check_id in modules.items():
