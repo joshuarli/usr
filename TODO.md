@@ -55,15 +55,6 @@ Next: 215
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-214 · P2 · Check for existing PRs and branches before starting implementation work
-
-- **Area:** Agent instructions · preflight
-- **Where:** dotfiles/base/.agents/instructions/AGENTS.md (project to all harnesses with make generate); cross-reference dotfiles/base/.agents/instructions/owned-tools.md
-- **Problem:** Standing instructions require searching open issues, PRs, TODO.md, and active campaigns only when filing a defect in an owned tool. General task work has no pre-flight check, so an agent can implement from main and duplicate in-flight work. Observed 2026-12-14 in getsentry/helios: asked to delete the CI charts from /productivity, the remote branch ref/remove-ci-productivity-charts and PR #23 already existed with exactly that change. Discovery was incidental (git branch -a), and gh pr list --head <branch> and gh pr list --state open returned [] while the PR was open, so query choice matters; gh pr list --state all did return it, and gh pr create reliably refuses a duplicate branch.
-- **Recommendation:** Add one short general pre-flight rule to the standing instructions: before non-trivial implementation in a GitHub repo, make one cheap read-only pass over remote branches, open PRs and issues matching the topic or files, and the repo TODO/roadmap records; if a match exists, piggyback on that branch or PR instead of duplicating it, and say so. Name reliable queries and a fallback (gh pr list --state all with headRefName filtering, git ls-remote or branch -a after fetch), state the skip cases (trivial one-file edits, user already named the branch or PR), and keep it to a single batched pass. Optimize for Code Mode: in Claude Code Mode and Pi codemode, compose the git and gh reads as parallel nested calls inside one script that returns compact JSON, with bounded output, no interactive prompts, and POSIX sh for nested bash; conventional sessions run the same reads in one shell call. Acceptance: the generated instructions for every harness carry the rule, the Code Mode form is one script with parallel calls and JSON output, and a trial in a repo with an open PR branch (getsentry/helios #23 shape) finds it without creating a duplicate.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
