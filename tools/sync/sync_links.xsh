@@ -24,9 +24,11 @@ type Pending = {path: Path, target: Path, stage: Str, text: Str, device: Int, in
 type Journal = {path: Str, target: Str, stage: Str, text: Str, device: Int, inode: Int}
 type Ledger = {path: Path, entries: Set[Str], proofs: Map[sync_ownership.Claim]}
 
-const SWITCH_IDS = ["antigravity", "claude", "codex", "command-code", "copilot", "deepseek", "devin", "devin-free",
+## The harness and bridge switches `harnesses.json` must name exactly.
+export const SWITCH_IDS = ["antigravity", "claude", "codex", "command-code", "copilot", "deepseek", "devin", "devin-free",
                     "fx", "muse", "opencode", "opencode-go", "pi", "pi-subagent-bridge"]
-const CONTEXT_HARNESSES = [
+## Each home context prefix beside the harness switch that owns it.
+export const CONTEXT_HARNESSES = [
   [".claude", "claude"], [".codex", "codex"], [".commandcode", "command-code"], [".pi", "pi"],
   [".config/opencode", "opencode"], [".config/devin", "devin"], [".gemini", "antigravity"],
   [".copilot", "copilot"], [".fx", "fx"], [".config/muse", "muse"], [".config/dsh", "deepseek"], [".dsh", "deepseek"],
