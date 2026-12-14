@@ -1484,6 +1484,532 @@ proc test_claude_flag_hygiene(launcher: Path, scratch: Path) -> Result[Unit, Err
   Ok()
 }
 
+
+const ACCEPT_PASSING_CHECKS = """[{"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"CheckRun","name":"docs","status":"COMPLETED","conclusion":"SKIPPED"},{"__typename":"StatusContext","context":"ci/lint","state":"SUCCESS"},{"__typename":"CheckRun","name":"neutral","status":"COMPLETED","conclusion":"NEUTRAL"}]"""
+
+type AcceptRig = {
+  root: Path,
+  fake_bin: Path,
+  home_dir: Path,
+  repo: Path,
+  origin: Path,
+  lane: Path,
+  run_dir: Path,
+  gh_dir: Path,
+  gh_log: Path,
+  branch: Str,
+  base_sha: Str,
+  head_sha: Str,
+  usr_bin: Path,
+}
+
+proc list_at(table: Map[Any], key: Str) -> Result[List[Any], Error] {
+  table.get(key)?.require(List[Any])
+}
+
+proc accept_env(fake_bin: Path, home_dir: Path, usr_bin: Path, extra: Map[Str]) -> Map[Str] {
+  let sys_path = env.get("PATH") ?? "/usr/bin:/bin"
+  var merged: Map[Str] = {
+    PATH: f"{fake_bin.display()}:{sys_path}",
+    HOME: home_dir.display(),
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_AUTHOR_NAME: "Test",
+    GIT_AUTHOR_EMAIL: "test@example.com",
+    GIT_COMMITTER_NAME: "Test",
+    GIT_COMMITTER_EMAIL: "test@example.com",
+  }
+  for key in extra.keys() {
+    if let Ok(val) = extra.get(key) { merged = merged.set(key, val) }
+  }
+  merged
+}
+
+proc accept_rig_env(r: AcceptRig, extra: Map[Str]) -> Map[Str] {
+  var merged: Map[Str] = {
+    FAKE_GH_DIR: r.gh_dir.display(),
+    FAKE_GH_LOG: r.gh_log.display(),
+    FAKE_GH_BARE: r.origin.display(),
+    FAKE_GH_BRANCH: r.branch,
+    FAKE_TMUX_DIR: fp"{r.root}/tmux-state".display(),
+    FAKE_TMUX_LOG: fp"{r.root}/tmux.log".display(),
+  }
+  for key in extra.keys() {
+    if let Ok(val) = extra.get(key) { merged = merged.set(key, val) }
+  }
+  accept_env(r.fake_bin, r.home_dir, r.usr_bin, merged)
+}
+
+proc install_fake_gh(fake_bin: Path) -> Result[Unit, Error] {
+  let script = r"""#!/bin/sh
+set -eu
+log="${FAKE_GH_LOG:?}"
+printf 'ARGS=' >> "$log"
+for a in "$@"; do printf '[%s]' "$a" >> "$log"; done
+printf '\n' >> "$log"
+if [ "${1:-}" = "pr" ] && [ "${2:-}" = "view" ]; then
+  if [ -f "${FAKE_GH_DIR:?}/merged" ]; then cat "$FAKE_GH_DIR/view-merged.json"; else cat "$FAKE_GH_DIR/view.json"; fi
+  exit 0
+fi
+if [ "${1:-}" = "pr" ] && [ "${2:-}" = "merge" ]; then
+  if [ -n "${FAKE_GH_BARE:-}" ]; then
+    branch="${FAKE_GH_BRANCH:?}"
+    main="${FAKE_GH_MAIN:-main}"
+    old=$(git --git-dir="$FAKE_GH_BARE" rev-parse "refs/heads/$main")
+    head=$(git --git-dir="$FAKE_GH_BARE" rev-parse "refs/heads/$branch")
+    tree=$(git --git-dir="$FAKE_GH_BARE" rev-parse "$head^{tree}")
+    sha=$(printf 'merge pr\n' | GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com git --git-dir="$FAKE_GH_BARE" commit-tree "$tree" -p "$old" -p "$head")
+    git --git-dir="$FAKE_GH_BARE" update-ref "refs/heads/$main" "$sha" "$old"
+    printf '%s\n' "$sha" > "$FAKE_GH_DIR/merge-sha"
+    sed "s/@MERGE_SHA@/$sha/g" "$FAKE_GH_DIR/view-merged.json" > "$FAKE_GH_DIR/view-merged.tmp"
+    mv "$FAKE_GH_DIR/view-merged.tmp" "$FAKE_GH_DIR/view-merged.json"
+  fi
+  : > "$FAKE_GH_DIR/merged"
+  exit 0
+fi
+echo "fake gh: unsupported arguments: $*" >&2
+exit 1
+"""
+  write_exec(fp"{fake_bin}/gh", script)
+}
+
+proc install_fake_ssh_local(fake_bin: Path) -> Result[Unit, Error] {
+  let script = r"""#!/bin/sh
+set -eu
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) shift 2 ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
+host="$1"
+shift
+printf 'SSH_HOST=%s\n' "$host" >> "${FAKE_SSH_LOG:?}"
+exec sh -c "$*"
+"""
+  write_exec(fp"{fake_bin}/ssh", script)
+}
+
+proc install_fake_fleet(fake_bin: Path) -> Result[Unit, Error] {
+  let script = r"""#!/bin/sh
+set -eu
+printf 'FLEET_ARGS=' >> "${FAKE_FLEET_LOG:?}"
+for a in "$@"; do printf '[%s]' "$a" >> "$FAKE_FLEET_LOG"; done
+printf '\n' >> "$FAKE_FLEET_LOG"
+exit 0
+"""
+  write_exec(fp"{fake_bin}/fleet", script)
+}
+
+proc install_failing_retire(fake_bin: Path) -> Result[Unit, Error] {
+  let script = r"""#!/bin/sh
+printf '%s\n' "kept /lane: 1 path(s) cannot be deleted by uid 1000, so nothing was removed: /lane/out (owned by uid 0). Make them removable, then rerun: chmod -R u+rwX /lane for read-only paths; for paths owned by another uid (such as root-owned container output) docker run --rm -v /lane:/fix alpine chown -R 1000:1000 /fix" >&2
+exit 1
+"""
+  write_exec(fp"{fake_bin}/worktree-retire", script)
+}
+
+proc git_checked(variables: Map[Str], git_args: List[Str]) -> Result[Str, Error] {
+  var words: List[Str] = []
+  for arg in git_args { words = words.push(shell_quote(arg)) }
+  let res = invoke(p"/bin/sh", ["-c", "set -eu; git " + words.join(separator: " ")], variables)?
+  if res.code != 0 { return Err(TestError.Failed(f"git failed: {res.stderr}")) }
+  Ok(res.stdout.trim())
+}
+
+proc accept_fixture(scratch: Path, name: Str, usr_root: Path) -> Result[AcceptRig, Error] {
+  let root = fp"{scratch}/{name}"
+  let fake_bin = fp"{root}/bin"
+  let home_dir = fp"{root}/home"
+  let origin = fp"{root}/origin.git"
+  let seed = fp"{root}/seed"
+  let repo = fp"{root}/repo"
+  let lane = fp"{repo}/.work/wt/lane"
+  let run_dir = fp"{root}/run"
+  let gh_dir = fp"{root}/gh"
+  let gh_log = fp"{root}/gh.log"
+  let usr_bin = fp"{usr_root}/dotfiles/base/.local/bin"
+  mkdir_p(fake_bin)?
+  mkdir_p(home_dir)?
+  mkdir_p(seed)?
+  mkdir_p(run_dir)?
+  mkdir_p(gh_dir)?
+  install_fake_gh(fake_bin)?
+  install_fake_tmux_sessions(fake_bin)?
+  let retire_target = fp"{usr_bin}/worktree-retire"
+  write_exec(fp"{fake_bin}/worktree-retire", "#!/bin/sh\nexec " + shell_quote(retire_target.display()) + " \"$@\"\n")?
+  let env_git = accept_env(fake_bin, home_dir, usr_bin, {})
+  let _ = git_checked(env_git, ["init", "-q", "--bare", origin.display()])?
+  let _ = git_checked(env_git, ["--git-dir=" + origin.display(), "symbolic-ref", "HEAD", "refs/heads/main"])?
+  let _ = git_checked(env_git, ["-C", seed.display(), "init", "-q"])?
+  fp"{seed}/.gitignore".write(".work/\n*.ignored\n")?
+  fp"{seed}/base.txt".write("base\n")?
+  let _ = git_checked(env_git, ["-C", seed.display(), "add", "-A"])?
+  let _ = git_checked(env_git, ["-C", seed.display(), "commit", "-q", "-m", "init"])?
+  let _ = git_checked(env_git, ["-C", seed.display(), "branch", "-M", "main"])?
+  let _ = git_checked(env_git, ["-C", seed.display(), "remote", "add", "origin", origin.display()])?
+  let _ = git_checked(env_git, ["-C", seed.display(), "push", "-q", "origin", "main"])?
+  let _ = git_checked(env_git, ["clone", "-q", origin.display(), repo.display()])?
+  let _ = git_checked(env_git, ["-C", repo.display(), "config", "user.name", "Test"])?
+  let _ = git_checked(env_git, ["-C", repo.display(), "config", "user.email", "test@example.com"])?
+  let _ = git_checked(env_git, ["-C", repo.display(), "worktree", "add", "-q", "-b", "feat/lane", lane.display(), "origin/main"])?
+  fp"{lane}/feature.txt".write("feature\n")?
+  let _ = git_checked(env_git, ["-C", lane.display(), "add", "feature.txt"])?
+  let _ = git_checked(env_git, ["-C", lane.display(), "commit", "-q", "-m", "feature"])?
+  let _ = git_checked(env_git, ["-C", lane.display(), "push", "-q", "-u", "origin", "feat/lane"])?
+  let base_sha = git_checked(env_git, ["-C", lane.display(), "rev-parse", "HEAD~1"])?
+  let head_sha = git_checked(env_git, ["-C", lane.display(), "rev-parse", "HEAD"])?
+  Ok(AcceptRig(
+    root: root, fake_bin: fake_bin, home_dir: home_dir, repo: repo, origin: origin, lane: lane,
+    run_dir: run_dir, gh_dir: gh_dir, gh_log: gh_log, branch: "feat/lane", base_sha: base_sha,
+    head_sha: head_sha, usr_bin: usr_bin,
+  ))
+}
+
+proc write_gh_files(
+  r: AcceptRig, head_sha: Str, state: Str, draft: Bool, mergeable: Str, checks_json: Str,
+) -> Result[Unit, Error] {
+  let url = "https://github.com/owner/repo/pull/7"
+  let draft_text = if draft { "true" } else { "false" }
+  let open_body = "{\"state\":" + json.encode(state)? + ",\"isDraft\":" + draft_text +
+    ",\"mergeable\":" + json.encode(mergeable)? + ",\"headRefName\":" + json.encode(r.branch)? +
+    ",\"headRefOid\":" + json.encode(head_sha)? + ",\"baseRefOid\":" + json.encode(r.base_sha)? +
+    ",\"url\":" + json.encode(url)? + ",\"statusCheckRollup\":" + checks_json + ",\"mergeCommit\":null}\n"
+  let merged_body = "{\"state\":\"MERGED\",\"isDraft\":false,\"mergeable\":\"MERGEABLE\",\"headRefName\":" +
+    json.encode(r.branch)? + ",\"headRefOid\":" + json.encode(head_sha)? +
+    ",\"baseRefOid\":" + json.encode(r.base_sha)? + ",\"url\":" + json.encode(url)? +
+    ",\"statusCheckRollup\":" + checks_json + ",\"mergeCommit\":{\"oid\":\"@MERGE_SHA@\"}}\n"
+  fp"{r.gh_dir}/view.json".write(open_body)?
+  fp"{r.gh_dir}/view-merged.json".write(merged_body)?
+  Ok()
+}
+
+proc write_default_view(r: AcceptRig) -> Result[Unit, Error] {
+  write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS)
+}
+
+proc write_accept_record(
+  run_dir: Path, cwd: Str, harness: Str, host: Str?, remote_dir: Str?, tmux_session: Str?,
+  execution: Str, exit_code: Int?,
+) -> Result[Unit, Error] {
+  mkdir_p(run_dir)?
+  let host_json = if let value = host { json.encode(value)? } else { "null" }
+  let remote_json = if let value = remote_dir {
+    "{\"run_dir\":" + json.encode(value)? + ",\"tmux_session\":" + json.encode(tmux_session ?? "")? + "}"
+  } else { "null" }
+  let exit_json = if let code = exit_code { f"{code}" } else { "null" }
+  let body = "{" +
+    "\"schema_version\":1," +
+    "\"harness\":" + json.encode(harness)? + "," +
+    "\"tier\":\"worker\"," +
+    "\"requested\":{\"model\":\"gpt-6.2-sol\",\"effort\":\"medium\"}," +
+    "\"profile\":null," +
+    "\"cwd\":" + json.encode(cwd)? + "," +
+    "\"host\":" + host_json + "," +
+    "\"remote\":" + remote_json + "," +
+    "\"ids\":{\"thread_id\":null,\"conversation_id\":null,\"session_id\":null}," +
+    "\"model_evidence\":{\"level\":\"requested\",\"requested\":\"gpt-6.2-sol\",\"resolved\":null,\"resolved_effort\":null,\"source\":null,\"effort_status\":\"unverified\"}," +
+    "\"completion\":{\"transport\":{\"state\":\"exited\",\"exit_code\":" + exit_json + ",\"terminal_event\":\"turn.completed\"}," +
+      "\"execution\":{\"status\":" + json.encode(execution)? + ",\"detail\":null,\"resumable\":true,\"note\":null},\"accepted\":null}," +
+    "\"artifacts\":{\"brief\":\"\",\"events\":\"\",\"stderr\":\"\",\"last_message\":\"\"}," +
+    "\"turns\":1," +
+    "\"slot\":null," +
+    "\"turn_guard\":null" +
+    "}\n"
+  fp"{run_dir}/run.json".write(body)?
+  Ok()
+}
+
+proc add_claim_to_record(run_dir: Path, target: Str, name: Str) -> Result[Unit, Error] {
+  let location = fp"{run_dir}/run.json"
+  let decoded = json.decode(location.read_text()?)?.require(Map[Any])?
+  let claim: Map[Any] = {target: target, name: name}
+  let updated = decoded.set("claim", claim)
+  let raw = json.encode(updated)?
+  location.write(raw + "\n")?
+  Ok()
+}
+
+proc write_succeeded_local_run(r: AcceptRig) -> Result[Unit, Error] {
+  write_accept_record(r.run_dir, r.lane.display(), "codex", null, null, null, "succeeded", 0)
+}
+
+proc run_accept(launcher: Path, r: AcceptRig, extra_args: List[Str], variables: Map[Str]) -> Result[CliResult, Error] {
+  invoke(launcher, ["accept", r.run_dir.display(), "--pr", "owner/repo#7"] + extra_args, accept_rig_env(r, variables))
+}
+
+proc test_accept_run_state_refusals(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_state", launcher.parent().parent().parent().parent().parent())?
+  write_default_view(r)?
+  write_succeeded_local_run(r)?
+  fp"{r.run_dir}/launcher.pid".write(f"{process.current_pid()?}\n")?
+  let live = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a live launcher", live.code, 3)?
+  assert_true("live launcher is named", "check 1" in live.stderr and "still running" in live.stderr)?
+  fp"{r.run_dir}/launcher.pid".remove()?
+
+  write_accept_record(r.run_dir, r.lane.display(), "codex", null, null, null, "ended-with-background-work", 0)?
+  let bg = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses ended-with-background-work", bg.code, 3)?
+  assert_true("background work is named", "ended with background work" in bg.stderr)?
+
+  write_accept_record(r.run_dir, r.lane.display(), "codex", null, null, null, "failed", 1)?
+  let failed = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a failed run", failed.code, 3)?
+  assert_true("nonzero exit is named", "exit code is 1" in failed.stderr)?
+
+  let remote_dir = f"{r.lane.display()}/.work/tmp/agent-run/run/lane"
+  mkdir_p(fp"{remote_dir}/turn-1")?
+  mkdir_p(fp"{r.root}/tmux-state")?
+  fp"{remote_dir}/turn-1/exit_code".write("0\n")?
+  fp"{r.root}/tmux-state/agent-run-run".write(f"{process.current_pid()?}\n")?
+  write_accept_record(r.run_dir, r.lane.display(), "claude", "localhost", remote_dir, "agent-run-run", "succeeded", 0)?
+  let alive = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a live tmux session", alive.code, 3)?
+  assert_true("live tmux session is named", "still alive" in alive.stderr)?
+  assert_true("no merge ran on refusal", !("[pr][merge]" in (if r.gh_log.exists() { r.gh_log.read_text()? } else { "" })))?
+  Ok()
+}
+
+proc test_accept_worktree_refusals(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_worktree", launcher.parent().parent().parent().parent().parent())?
+  write_default_view(r)?
+  write_succeeded_local_run(r)?
+  let git_env = accept_rig_env(r, {})
+
+  fp"{r.lane}/untracked.txt".write("x\n")?
+  let untracked = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses an untracked path", untracked.code, 3)?
+  assert_true("untracked path is named", "check 2" in untracked.stderr and "untracked.txt" in untracked.stderr)?
+  fp"{r.lane}/untracked.txt".remove()?
+
+  fp"{r.lane}/feature.txt".write("changed\n")?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "add", "feature.txt"])?
+  let staged = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a staged path", staged.code, 3)?
+  assert_true("staged path is named", "feature.txt" in staged.stderr)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "reset", "-q", "HEAD", "--", "feature.txt"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "checkout", "--", "feature.txt"])?
+
+  fp"{r.lane}/feature.txt".write("modified\n")?
+  let modified = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a modified path", modified.code, 3)?
+  assert_true("modified path is named", "feature.txt" in modified.stderr)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "checkout", "--", "feature.txt"])?
+
+  fp"{r.lane}/scratch.ignored".write("ignored\n")?
+  let ignored = run_accept(launcher, r, ["--dry-run", "--json"], {})?
+  assert_eq_int("ignored files do not block", ignored.code, 0)?
+  let report = json.decode(ignored.stdout)?.require(Map[Any])?
+  let files = list_at(report, "ignored_files")?
+  assert_true("ignored files are reported", "scratch.ignored" in [item.require(Str) ?? "" for item in files])?
+  Ok()
+}
+
+proc test_accept_branch_and_diff_refusals(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_sync", launcher.parent().parent().parent().parent().parent())?
+  write_default_view(r)?
+  write_succeeded_local_run(r)?
+  let git_env = accept_rig_env(r, {})
+
+  let other_sha = "1111111111111111111111111111111111111111"
+  write_gh_files(r, other_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS)?
+  let head_mismatch = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a lane HEAD that differs from the PR head", head_mismatch.code, 3)?
+  assert_true("head mismatch is named", "check 3" in head_mismatch.stderr and other_sha in head_mismatch.stderr)?
+  write_default_view(r)?
+
+  let _ = git_checked(git_env, ["--git-dir=" + r.origin.display(), "update-ref", "refs/heads/feat/lane", r.base_sha])?
+  let origin_mismatch = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses an origin ref that differs from HEAD", origin_mismatch.code, 3)?
+  assert_true("origin mismatch is named", "origin refs/heads/feat/lane" in origin_mismatch.stderr)?
+  let _ = git_checked(git_env, ["--git-dir=" + r.origin.display(), "update-ref", "refs/heads/feat/lane", r.head_sha])?
+
+  fp"{r.lane}/feature.txt".write("feature\nbad   \n")?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "add", "feature.txt"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "commit", "-q", "-m", "whitespace"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "push", "-q", "origin", "feat/lane"])?
+  let new_head = git_checked(git_env, ["-C", r.lane.display(), "rev-parse", "HEAD"])?
+  write_gh_files(r, new_head, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS)?
+  let whitespace = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a diff --check error", whitespace.code, 3)?
+  assert_true("diff --check failure is named", "check 4" in whitespace.stderr and "trailing whitespace" in whitespace.stderr)?
+  Ok()
+}
+
+proc test_accept_pr_and_check_refusals(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_pr", launcher.parent().parent().parent().parent().parent())?
+  write_succeeded_local_run(r)?
+
+  write_gh_files(r, r.head_sha, "CLOSED", false, "MERGEABLE", ACCEPT_PASSING_CHECKS)?
+  let closed = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a closed PR", closed.code, 3)?
+  assert_true("closed state is named", "PR is CLOSED" in closed.stderr)?
+
+  write_gh_files(r, r.head_sha, "OPEN", true, "MERGEABLE", ACCEPT_PASSING_CHECKS)?
+  let draft = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a draft PR", draft.code, 3)?
+  assert_true("draft state is named", "draft" in draft.stderr)?
+
+  write_gh_files(r, r.head_sha, "OPEN", false, "CONFLICTING", ACCEPT_PASSING_CHECKS)?
+  let conflicting = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a conflicting PR", conflicting.code, 3)?
+  assert_true("mergeable state is named", "CONFLICTING" in conflicting.stderr)?
+
+  let failed_checks = """[{"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"FAILURE"}]"""
+  write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", failed_checks)?
+  let failed = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a failed check", failed.code, 3)?
+  assert_true("failed check is named", "checks failed: build" in failed.stderr)?
+
+  let pending_checks = """[{"__typename":"CheckRun","name":"build","status":"IN_PROGRESS","conclusion":""}]"""
+  write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", pending_checks)?
+  let pending = run_accept(launcher, r, [], {})?
+  assert_eq_int("pending checks have a distinct exit code", pending.code, 5)?
+  assert_true("pending check is named", "checks pending: build" in pending.stderr)?
+
+  let pending_context = """[{"__typename":"StatusContext","context":"ci/lint","state":"PENDING"}]"""
+  write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", pending_context)?
+  let context = run_accept(launcher, r, [], {})?
+  assert_eq_int("a pending status context is waitable", context.code, 5)?
+  assert_true("pending context is named", "ci/lint" in context.stderr)?
+
+  let macos_checks = """[{"__typename":"CheckRun","name":"macos-arm","status":"QUEUED","conclusion":""},{"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"SUCCESS"}]"""
+  write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", macos_checks)?
+  let not_exact = run_accept(launcher, r, ["--dry-run", "--ignore-check", "macos"], {})?
+  assert_eq_int("--ignore-check matches exact names only", not_exact.code, 5)?
+  let ignored = run_accept(launcher, r, ["--dry-run", "--json", "--ignore-check", "macos-arm"], {})?
+  assert_eq_int("--ignore-check ignores the named pending check", ignored.code, 0)?
+  let report = json.decode(ignored.stdout)?.require(Map[Any])?
+  assert_true("report is a dry run", bool_at(report, "dry_run")?)?
+  let checks = list_at(report, "checks")?
+  var macos_ignored = false
+  for item in checks {
+    let table = item.require(Map[Any])?
+    if str_at(table, "name")? == "macos-arm" and bool_at(table, "ignored")? { macos_ignored = true }
+  }
+  assert_true("ignored check is recorded as ignored", macos_ignored)?
+  Ok()
+}
+
+proc test_accept_dry_run_mutates_nothing(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_dry", launcher.parent().parent().parent().parent().parent())?
+  write_default_view(r)?
+  write_succeeded_local_run(r)?
+  let git_env = accept_rig_env(r, {})
+  let record_before = fp"{r.run_dir}/run.json".read_text()?
+  let refs_before = git_checked(git_env, ["--git-dir=" + r.origin.display(), "show-ref"])?
+  let worktrees_before = git_checked(git_env, ["-C", r.repo.display(), "worktree", "list", "--porcelain"])?
+  let res = run_accept(launcher, r, ["--dry-run"], {})?
+  assert_eq_int("dry run passes", res.code, 0)?
+  assert_true("dry run prints the merge plan", "gh pr merge 7 --repo owner/repo --merge" in res.stdout)?
+  assert_true("dry run prints the retire plan", "worktree-retire" in res.stdout and "--discard-ignored" in res.stdout)?
+  assert_true("dry run prints the branch deletion plan", "refs/heads/feat/lane" in res.stdout)?
+  let json_res = run_accept(launcher, r, ["--dry-run", "--json"], {})?
+  assert_eq_int("dry run JSON passes", json_res.code, 0)?
+  let report = json.decode(json_res.stdout)?.require(Map[Any])?
+  assert_true("JSON result is a dry run", bool_at(report, "dry_run")? and bool_at(report, "ok")?)?
+  assert_true("JSON result has no merge sha", opt_str_at(report, "merge_sha")? == null)?
+  assert_true("JSON plan has steps", list_at(report, "plan")?.len() >= 4)?
+  assert_eq_str("run.json is untouched", fp"{r.run_dir}/run.json".read_text()?, record_before)?
+  assert_eq_str("origin refs are untouched", git_checked(git_env, ["--git-dir=" + r.origin.display(), "show-ref"])?, refs_before)?
+  assert_eq_str("worktree list is untouched", git_checked(git_env, ["-C", r.repo.display(), "worktree", "list", "--porcelain"])?, worktrees_before)?
+  assert_true("worktree directory still exists", r.lane.is_dir() ?? false)?
+  assert_true("no lock was left behind", !fp"{r.run_dir}/.lock".exists()?)?
+  let log = r.gh_log.read_text()?
+  assert_true("dry run only viewed the PR", !("[pr][merge]" in log))?
+  Ok()
+}
+
+proc test_accept_success_path(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_success", launcher.parent().parent().parent().parent().parent())?
+  install_fake_fleet(r.fake_bin)?
+  write_default_view(r)?
+  write_succeeded_local_run(r)?
+  add_claim_to_record(r.run_dir, "build-slot-7", "lane-1")?
+  let fleet_log = fp"{r.root}/fleet.log"
+  let git_env = accept_rig_env(r, {FAKE_FLEET_LOG: fleet_log.display()})
+  let res = invoke(launcher, ["accept", r.run_dir.display(), "--pr", "owner/repo#7", "--json"], git_env)?
+  assert_eq_int("accept success exits 0", res.code, 0)?
+  let report = json.decode(res.stdout)?.require(Map[Any])?
+  let merge_sha = fp"{r.gh_dir}/merge-sha".read_text()?.trim()
+  assert_eq_str("report merge sha", opt_str_at(report, "merge_sha")? ?? "", merge_sha)?
+  assert_true("report ok", bool_at(report, "ok")?)?
+  assert_eq_str("report retire", opt_str_at(report, "retire_status")? ?? "", "retired")?
+  assert_eq_str("report claim", opt_str_at(report, "claim")? ?? "", "released")?
+  assert_true("report records checks seen", list_at(report, "checks")?.len() == 4)?
+
+  let log = r.gh_log.read_text()?
+  assert_true("merge was called with --merge", "[pr][merge][7][--repo][owner/repo][--merge]" in log)?
+  assert_true("merge was not squash or rebase", !("--squash" in log) and !("--rebase" in log))?
+  let fleet_calls = fleet_log.read_text()?
+  assert_true("claim was released with the recorded target and name", "FLEET_ARGS=[claim][release][build-slot-7][--as][lane-1]" in fleet_calls)?
+
+  assert_true("worktree was removed", !r.lane.exists()?)?
+  let listing = git_checked(git_env, ["-C", r.repo.display(), "worktree", "list", "--porcelain"])?
+  assert_true("worktree registration was removed", !(r.lane.display() in listing))?
+  let remote_ref = invoke(p"/bin/sh", ["-c", "git " + shell_quote("--git-dir=" + r.origin.display()) + " show-ref --verify --quiet refs/heads/feat/lane"], git_env)?
+  assert_true("remote branch was deleted", remote_ref.code != 0)?
+  let local_ref = invoke(p"/bin/sh", ["-c", "git -C " + shell_quote(r.repo.display()) + " show-ref --verify --quiet refs/heads/feat/lane"], git_env)?
+  assert_true("local branch was deleted", local_ref.code != 0)?
+
+  let rec = read_json_map(fp"{r.run_dir}/run.json")?
+  let accepted = map_at(rec, "accept")?
+  assert_eq_str("run.json records merge sha", str_at(accepted, "merge_sha")?, merge_sha)?
+  assert_eq_str("run.json records retire status", str_at(map_at(accepted, "retire")?, "status")?, "retired")?
+  assert_eq_str("run.json records claim", opt_str_at(accepted, "claim")? ?? "", "released")?
+  assert_true("run.json records checks", list_at(accepted, "checks")?.len() == 4)?
+  Ok()
+}
+
+proc test_accept_claim_missing_and_retire_failure(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let root = launcher.parent().parent().parent().parent().parent()
+  let r1 = accept_fixture(scratch, "accept_claim_missing", root)?
+  write_default_view(r1)?
+  write_succeeded_local_run(r1)?
+  add_claim_to_record(r1.run_dir, "gpu-slot-2", "lane-2")?
+  let res1 = run_accept(launcher, r1, [], {})?
+  assert_eq_int("missing fleet does not fail accept", res1.code, 0)?
+  assert_true("claim not released is reported", "claim not released" in res1.stdout)?
+  let rec1 = read_json_map(fp"{r1.run_dir}/run.json")?
+  assert_eq_str("run.json records claim not released", opt_str_at(map_at(rec1, "accept")?, "claim")? ?? "", "claim not released")?
+
+  let r2 = accept_fixture(scratch, "accept_retire_fail", root)?
+  install_failing_retire(r2.fake_bin)?
+  write_default_view(r2)?
+  write_succeeded_local_run(r2)?
+  let res2 = run_accept(launcher, r2, [], {})?
+  assert_eq_int("retirement failure exits 1", res2.code, 1)?
+  assert_true("retirement failure reports owned paths", "owned by uid 0" in res2.stderr and "worktree-retire failed" in res2.stderr)?
+  assert_true("retirement failure reports the remediation command", "docker run --rm -v /lane:/fix alpine chown -R 1000:1000 /fix" in res2.stderr)?
+  let rec2 = read_json_map(fp"{r2.run_dir}/run.json")?
+  let accepted2 = map_at(rec2, "accept")?
+  assert_eq_str("run.json records retire failure", str_at(map_at(accepted2, "retire")?, "status")?, "failed")?
+  let detail2 = opt_str_at(map_at(accepted2, "retire")?, "detail")? ?? ""
+  assert_true("run.json keeps the retirement detail", "docker run --rm -v /lane:/fix" in detail2)?
+  assert_true("worktree still exists after failed retirement", r2.lane.is_dir() ?? false)?
+  let remote_ref = invoke(p"/bin/sh", ["-c", "git " + shell_quote("--git-dir=" + r2.origin.display()) + " show-ref --verify --quiet refs/heads/feat/lane"], accept_rig_env(r2, {}))?
+  assert_true("remote branch was deleted after the merge", remote_ref.code != 0)?
+  Ok()
+}
+
+proc test_accept_host_uses_ssh(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_host", launcher.parent().parent().parent().parent().parent())?
+  install_fake_ssh_local(r.fake_bin)?
+  let ssh_log = fp"{r.root}/ssh.log"
+  let remote_dir = f"{r.lane.display()}/.work/tmp/agent-run/host-run"
+  mkdir_p(Path(remote_dir))?
+  fp"{remote_dir}/exit_code".write("0\n")?
+  write_default_view(r)?
+  write_accept_record(r.run_dir, r.lane.display(), "codex", "buildbox", remote_dir, "agent-run-host-run", "succeeded", 0)?
+  let res = run_accept(launcher, r, ["--dry-run"], {FAKE_SSH_LOG: ssh_log.display()})?
+  assert_eq_int("host dry run passes", res.code, 0)?
+  let calls = ssh_log.read_text()?
+  assert_true("host checks went over ssh", "SSH_HOST=buildbox" in calls)?
+  assert_true("host plan names the remote prefix", "ssh buildbox git" in res.stdout)?
+  Ok()
+}
+
 proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   if argv.len() < 2 { return fail("expected ROOT LAUNCHER") }
   let launcher = Path(argv[1])
@@ -1538,6 +2064,22 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: claude policy pins, prohibited models, and argument validation"
   test_remote_exact_session(launcher, scratch)?
   print "ok: remote status matches the tmux session by exact name"
+  test_accept_run_state_refusals(launcher, scratch)?
+  print "ok: accept refuses runs that are live, failed, or ended with background work"
+  test_accept_worktree_refusals(launcher, scratch)?
+  print "ok: accept refuses dirty worktrees and reports ignored files"
+  test_accept_branch_and_diff_refusals(launcher, scratch)?
+  print "ok: accept refuses head, origin, and diff --check mismatches"
+  test_accept_pr_and_check_refusals(launcher, scratch)?
+  print "ok: accept refuses PR state, draft, conflicts, failed and pending checks, and honors ignore-check"
+  test_accept_dry_run_mutates_nothing(launcher, scratch)?
+  print "ok: accept --dry-run checks and plans without mutation"
+  test_accept_success_path(launcher, scratch)?
+  print "ok: accept merges with --merge, retires the worktree, deletes the branch, and records run.json"
+  test_accept_claim_missing_and_retire_failure(launcher, scratch)?
+  print "ok: accept reports a missing fleet command and container-ownership retirement failures"
+  test_accept_host_uses_ssh(launcher, scratch)?
+  print "ok: accept runs host checks over bounded ssh helpers"
   Ok()
 }
 
