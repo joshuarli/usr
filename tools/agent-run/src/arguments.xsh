@@ -200,6 +200,11 @@ export proc parse_duration_seconds(raw: Str) -> Result[Int, Error] {
   Ok(parsed * factor)
 }
 
+## Hosts that name this machine run their scripts directly instead of through ssh.
+export pure is_local_host(host: Str) -> Bool {
+  host == "localhost" or host == "127.0.0.1" or host == "::1"
+}
+
 ## Parse an --auto-continue count: an integer from 1 to 10.
 export proc parse_auto_continue(raw: Str) -> Result[Int, Error] {
   let count = match raw.trim().parse_int() {
@@ -319,6 +324,14 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
     value
   } else {
     return Err(ArgError.Usage("run requires --cwd DIR"))
+  }
+  if let named = host {
+    if named.trim() == "" or named.starts_with("-") {
+      return Err(ArgError.Usage(f"invalid --host {named}: a host name must not be empty or start with -"))
+    }
+    if !is_local_host(named) and !chosen_cwd.starts_with("/") {
+      return Err(ArgError.Usage(f"--cwd must be an absolute path with --host (a relative path would not mean the same directory on {named}): {chosen_cwd}"))
+    }
   }
   let chosen_brief = if let value = brief {
     if value.trim() == "" { return Err(ArgError.Usage("--brief must not be empty")) }

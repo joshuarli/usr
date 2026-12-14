@@ -50,7 +50,7 @@ pure q(text: Str) -> Str {
 }
 
 proc poll_interval(host: Str) -> Duration {
-  if runner.is_local_host(host) { 250ms } else { 2s }
+  if arguments.is_local_host(host) { 250ms } else { 2s }
 }
 
 proc probe(host: Str, remote_dir: Str, need_flock: Bool) -> Result[Probe, Error] {
@@ -99,8 +99,8 @@ proc start_turn(turn: Turn) -> Result[Unit, Error] {
   let script_local = fp"{turn.run_dir}/remote-exec-turn-{turn.turn}.sh"
   script_local.write(claude_script.turn_script(spec))?
   let exec_remote = f"{turn.remote_dir}/exec-turn-{turn.turn}.sh"
-  let clear = "cd " + q(turn.remote_dir) + " && rm -f exit_code exit_code.tmp bg bg.tmp slot slot.tmp launch-error && "
-  let staged = runner.ssh_run(host, clear + f"cat > {q(exec_remote)} && chmod 700 {q(exec_remote)}", script_local, 30)?
+  let turn_remote = claude_script.turn_dir(turn.remote_dir, turn.turn)
+  let staged = runner.ssh_run(host, f"mkdir -p {q(turn_remote)} && cat > {q(exec_remote)} && chmod 700 {q(exec_remote)}", script_local, 30)?
   if staged.code != 0 {
     return Err(runner.RunnerError.Failed(f"failed to stage the lane script on {host}: {staged.stderr.trim()}"))
   }
@@ -112,8 +112,8 @@ proc start_turn(turn: Turn) -> Result[Unit, Error] {
   Ok()
 }
 
-proc read_snapshot(host: Str, remote_dir: Str, tmux_session: Str) -> Result[Snapshot, Error] {
-  let res = runner.ssh_run(host, claude_script.status_script(remote_dir, tmux_session), p"/dev/null", 30)?
+proc read_snapshot(host: Str, remote_dir: Str, turn: Int, tmux_session: Str) -> Result[Snapshot, Error] {
+  let res = runner.ssh_run(host, claude_script.status_script(remote_dir, turn, tmux_session), p"/dev/null", 30)?
   if res.code != 0 {
     return Err(runner.RunnerError.Failed(f"failed to inspect the lane on {host}: {res.stderr.trim()}"))
   }
@@ -168,8 +168,8 @@ proc read_snapshot(host: Str, remote_dir: Str, tmux_session: Str) -> Result[Snap
   ))
 }
 
-proc await_admission(host: Str, remote_dir: Str) -> Result[Unit, Error] {
-  let script = "cd " + q(remote_dir) + " || exit 0; i=0; " +
+proc await_admission(host: Str, remote_dir: Str, turn: Int) -> Result[Unit, Error] {
+  let script = "cd " + q(claude_script.turn_dir(remote_dir, turn)) + " || exit 0; i=0; " +
     f"while [ \"$i\" -lt {ADMISSION_SECONDS} ]; do " +
     "if [ -f slot ] || [ -f launch-error ] || [ -f exit_code ]; then break; fi; sleep 1; i=$((i+1)); done"
   let waited = runner.ssh_run(host, script, p"/dev/null", ADMISSION_SECONDS + 30)?
@@ -197,9 +197,11 @@ proc apply_snapshot(run_dir: Path, rec: record.RunRecord, snap: Snapshot) -> Res
   let view = claude_events.parse(snap.events)
   Path(rec.artifacts.events).write(snap.events)?
   if snap.stderr != "" { Path(rec.artifacts.stderr).write(snap.stderr + "\n")? }
-  let classified = claude_events.classify(view, snap.exit_code, transport_state, snap.background)
+  let has_session = view.session_id != null or rec.ids.session_id != null
+  let classified = claude_events.classify(view, snap.exit_code, transport_state, snap.background, has_session)
   let execution = if let reason = snap.launch_error {
-    record.Execution(status: "failed", detail: reason, resumable: false, note: null)
+    # The turn never started, so the session (if there is one) is untouched and can be resumed.
+    record.Execution(status: "failed", detail: reason, resumable: has_session, note: if has_session { "No turn ran. Resume again when a slot is free." } else { null })
   } else if transport_state == "unknown" and snap.live.len() > 0 {
     let shown = if snap.live.len() > 5 { snap.live[0..5] } else { snap.live }
     record.Execution(
@@ -224,7 +226,7 @@ proc apply_snapshot(run_dir: Path, rec: record.RunRecord, snap: Snapshot) -> Res
       requested: rec.requested.model,
       resolved: observed,
       resolved_effort: null,
-      source: f"{host}:{remote.run_dir}/events.jsonl (stream-json init event)",
+      source: f"{host}:{claude_script.turn_dir(remote.run_dir, rec.turns)}/events.jsonl (stream-json init event)",
     )
   }
   if let held = rec.slot {
@@ -251,13 +253,45 @@ proc apply_snapshot(run_dir: Path, rec: record.RunRecord, snap: Snapshot) -> Res
   Ok(updated)
 }
 
-proc refresh(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRecord, Error] {
+# A lane's snapshot and the record it was folded into.
+type Refreshed = {
+  snap: Snapshot,
+  rec: record.RunRecord,
+}
+
+# Read the current turn's state and fold it into rec. The caller holds the run directory's lock.
+proc refresh_held(run_dir: Path, rec: record.RunRecord) -> Result[Refreshed, Error] {
   let host = rec.host ?? "localhost"
   let remote = if let info = rec.remote { info } else {
     return Err(runner.RunnerError.Failed("claude run record has no remote metadata"))
   }
-  let snap = read_snapshot(host, remote.run_dir, remote.tmux_session)?
-  apply_snapshot(run_dir, rec, snap)
+  let snap = read_snapshot(host, remote.run_dir, rec.turns, remote.tmux_session)?
+  let updated = apply_snapshot(run_dir, rec, snap)?
+  Ok(Refreshed(snap: snap, rec: updated))
+}
+
+proc refresh_loaded(run_dir: Path) -> Result[record.RunRecord, Error] {
+  let loaded = record.load(run_dir)?
+  Ok(refresh_held(run_dir, loaded)?.rec)
+}
+
+# Load, refresh and save a lane's record under the run directory's lock, so concurrent launchers cannot overwrite each other's update.
+proc refresh(run_dir: Path) -> Result[record.RunRecord, Error] {
+  runner.lock_run(run_dir)?
+  let result = refresh_loaded(run_dir)
+  runner.unlock_run(run_dir)
+  result
+}
+
+# The record of a lane whose first turn could not be started.
+proc with_launch_failure(rec: record.RunRecord, reason: Str) -> record.RunRecord {
+  var failed = rec
+  failed.completion = record.Completion(
+    transport: record.Transport(state: "unknown", exit_code: null, terminal_event: null),
+    execution: record.Execution(status: "failed", detail: f"the lane did not start: {reason}", resumable: false, note: null),
+    accepted: null,
+  )
+  failed
 }
 
 ## Launch the first turn of a claude lane.
@@ -265,7 +299,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
   let resolved = policy.resolve(root, "claude", opts.tier, opts.model, opts.effort)?
   let pool: slots.Pool? = if let spec = opts.slot_pool { slots.parse_pool(spec)? } else { null }
   let host = opts.host ?? "localhost"
-  let local = runner.is_local_host(host)
+  let local = arguments.is_local_host(host)
   let brief_src = runner.absolute_path(opts.brief)?
   let brief_text = match brief_src.read_text() {
     Ok(content) => content
@@ -290,7 +324,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
   let run_name = run_dir.basename()
   let remote_dir = f"{cwd}/.work/tmp/agent-run/{run_name}/lane"
   let tmux_session = runner.sanitize_session(run_name)
-  start_turn(Turn(
+  let first = Turn(
     host: host,
     resolved: resolved,
     cwd: cwd,
@@ -302,7 +336,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
     resume_id: null,
     pool: pool,
     preferred_slot: null,
-  ))?
+  )
   let events_local = fp"{run_dir}/events.jsonl"
   let rec = record.RunRecord(
     schema_version: 1,
@@ -330,10 +364,18 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
     slot: if let spec = opts.slot_pool { record.Slot(pool: spec, id: null, lock: null) } else { null },
     turn_guard: record.TurnGuard(auto_continue_max: opts.auto_continue ?? 0, continues: 0),
   )
+  # The record is written before the lane starts, so a launcher that dies after tmux started still leaves a record that names the lane.
   record.save(run_dir, rec)?
+  match start_turn(first) {
+    Ok(_) => {}
+    Err(failure) => {
+      let _ = record.save(run_dir, with_launch_failure(rec, failure.message))
+      return Err(failure)
+    }
+  }
   if pool != null {
-    await_admission(host, remote_dir)?
-    let settled = refresh(run_dir, rec)?
+    await_admission(host, remote_dir, 1)?
+    let settled = refresh(run_dir)?
     return Ok(runner.LaneResult(run_dir: run_dir, rec: settled))
   }
   Ok(runner.LaneResult(run_dir: run_dir, rec: rec))
@@ -342,8 +384,28 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
 ## Resume a settled claude lane with a follow-up brief or the standard continue prompt.
 export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[runner.LaneResult, Error] {
   let run_dir = runner.absolute_path(opts.run_dir)?
+  runner.lock_run(run_dir)?
+  let result = resume_held(root, run_dir, opts, null)
+  runner.unlock_run(run_dir)
+  result
+}
+
+# Resume for wait's auto-continue: another waiter that resumed first has already moved the lane to a later turn, so a lane that is no longer on seen_turns is left alone.
+proc resume_auto(root: Path, run_dir: Path, seen_turns: Int) -> Result[runner.LaneResult, Error] {
+  runner.lock_run(run_dir)?
+  let opts = arguments.ResumeOptions(run_dir: run_dir.display(), brief: null, continue_run: true, timeout_seconds: null)
+  let result = resume_held(root, run_dir, opts, seen_turns)
+  runner.unlock_run(run_dir)
+  result
+}
+
+# Resume a lane. The caller holds the run directory's lock.
+proc resume_held(root: Path, run_dir: Path, opts: arguments.ResumeOptions, seen_turns: Int?) -> Result[runner.LaneResult, Error] {
   let existing = record.load(run_dir)?
-  let settled = refresh(run_dir, existing)?
+  if let seen = seen_turns {
+    if existing.turns != seen { return Ok(runner.LaneResult(run_dir: run_dir, rec: existing)) }
+  }
+  let settled = refresh_held(run_dir, existing)?.rec
   if settled.completion.transport.state == "running" {
     return Err(runner.RunnerError.Refused("the lane is still running; wait for it before resuming"))
   }
@@ -375,19 +437,7 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[run
   brief_copy.write(brief_text)?
   let pool = pool_of(settled)?
   let tmux_session = f"{runner.sanitize_session(run_dir.basename())}-t{next_turn}"
-  start_turn(Turn(
-    host: settled.host ?? "localhost",
-    resolved: resolved,
-    cwd: settled.cwd,
-    run_dir: run_dir,
-    remote_dir: remote.run_dir,
-    tmux_session: tmux_session,
-    brief_local: brief_copy,
-    turn: next_turn,
-    resume_id: session,
-    pool: pool,
-    preferred_slot: if let held = settled.slot { held.id } else { null },
-  ))?
+  let host = settled.host ?? "localhost"
   let setting = settled.turn_guard ?? record.TurnGuard(auto_continue_max: 0, continues: 0)
   var next = settled
   next.turns = next_turn
@@ -401,18 +451,45 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[run
     execution: record.Execution(status: "running", detail: null, resumable: true, note: null),
     accepted: null,
   )
+  # Written before the turn starts (see run_lane); put the settled record back if the turn cannot be started.
   record.save(run_dir, next)?
+  match start_turn(Turn(
+    host: host,
+    resolved: resolved,
+    cwd: settled.cwd,
+    run_dir: run_dir,
+    remote_dir: remote.run_dir,
+    tmux_session: tmux_session,
+    brief_local: brief_copy,
+    turn: next_turn,
+    resume_id: session,
+    pool: pool,
+    preferred_slot: if let held = settled.slot { held.id } else { null },
+  )) {
+    Ok(_) => {}
+    Err(failure) => {
+      let _ = record.save(run_dir, settled)
+      return Err(failure)
+    }
+  }
   if pool != null {
-    await_admission(next.host ?? "localhost", remote.run_dir)?
-    let admitted = refresh(run_dir, next)?
-    return Ok(runner.LaneResult(run_dir: run_dir, rec: admitted))
+    await_admission(host, remote.run_dir, next_turn)?
+    let admitted = refresh_held(run_dir, next)?
+    if admitted.snap.launch_error != null and opts.continue_run {
+      # No turn ran, so it does not count against the continue budget.
+      var uncounted = admitted.rec
+      uncounted.turn_guard = setting
+      record.save(run_dir, uncounted)?
+      return Ok(runner.LaneResult(run_dir: run_dir, rec: uncounted))
+    }
+    return Ok(runner.LaneResult(run_dir: run_dir, rec: admitted.rec))
   }
   Ok(runner.LaneResult(run_dir: run_dir, rec: next))
 }
 
 ## Refresh and return the status of a claude lane.
-export proc status_lane(run_dir: Path, rec: record.RunRecord) -> Result[runner.LaneResult, Error] {
-  let refreshed = refresh(run_dir, rec)?
+export proc status_lane(run_dir: Path) -> Result[runner.LaneResult, Error] {
+  let refreshed = refresh(run_dir)?
   Ok(runner.LaneResult(run_dir: run_dir, rec: refreshed))
 }
 
@@ -421,13 +498,12 @@ export proc status_lane(run_dir: Path, rec: record.RunRecord) -> Result[runner.L
 export proc wait_lane(root: Path, run_dir: Path, opts: arguments.WaitOptions) -> Result[runner.LaneResult, Error] {
   let started = time.monotonic()?
   while true {
-    let loaded = record.load(run_dir)?
-    let rec = refresh(run_dir, loaded)?
+    let rec = refresh(run_dir)?
     if rec.completion.transport.state != "running" and rec.completion.execution.status != "running" {
       let setting = rec.turn_guard ?? record.TurnGuard(auto_continue_max: 0, continues: 0)
       let ceiling = opts.auto_continue ?? setting.auto_continue_max
       if rec.completion.execution.status == claude_events.BACKGROUND_STATUS and setting.continues < ceiling {
-        let _ = resume_lane(root, arguments.ResumeOptions(run_dir: run_dir.display(), brief: null, continue_run: true, timeout_seconds: null))?
+        let _ = resume_auto(root, run_dir, rec.turns)?
         continue
       }
       return Ok(runner.LaneResult(run_dir: run_dir, rec: rec))

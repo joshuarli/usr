@@ -38,6 +38,9 @@ export pure sh_quote(text: Str) -> Str {
   "'" + text.replace("'", with: "'\"'\"'") + "'"
 }
 
+# The longest tmux session name suffix agent-run derives from a run directory name.
+const SESSION_NAME_CHARS = 36
+
 ## Derive a tmux session name from a run directory name.
 export pure sanitize_session(raw: Str) -> Str {
   let clean = match regex.compile("[^A-Za-z0-9_-]+") {
@@ -46,8 +49,42 @@ export pure sanitize_session(raw: Str) -> Str {
   }
   let trimmed = clean.trim()
   let base = if trimmed == "" { "run" } else { trimmed }
-  let capped = if base.count_chars() > 36 { base[0..36] } else { base }
+  # A longer name keeps a prefix and gains a digest of the whole raw name, so long names that share a prefix stay distinct.
+  let capped = if base.count_chars() > SESSION_NAME_CHARS {
+    let digest = bytes.from_text(raw).sha256().hex()[0..8]
+    base[0..SESSION_NAME_CHARS - 9] + "-" + digest
+  } else {
+    base
+  }
   f"agent-run-{capped}"
+}
+
+# How long a run-directory lock is waited for, in seconds.
+const LOCK_WAIT_SECONDS = 120
+
+## Take the run directory's lock (a `.lock` directory holding the owner's pid), waiting for another launcher to release it.
+## A lock whose owner is gone is taken over. Lost updates to run.json are prevented only for callers that hold it.
+export proc lock_run(run_dir: Path) -> Result[Unit, Error] {
+  let pid = process.current_pid()?
+  let lock = sh_quote(f"{run_dir.display()}/.lock")
+  let script = f"i=0; while ! mkdir {lock} 2>/dev/null; do " +
+    f"p=$(cat {lock}/pid 2>/dev/null); " +
+    r"""if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf """ + lock + r"""; continue; fi; """ +
+    f"i=$((i + 1)); if [ \"$i\" -ge {LOCK_WAIT_SECONDS * 5} ]; then echo 'run directory is locked by another agent-run: remove ' {lock} ' if no agent-run is using it' >&2; exit 1; fi; sleep 0.2; done; " +
+    f"printf '%s\\n' {pid} > {lock}/pid"
+  let held = ssh_run("localhost", script, p"/dev/null", LOCK_WAIT_SECONDS + 30)?
+  if held.code != 0 {
+    return Err(RunnerError.Failed(held.stderr.trim()))
+  }
+  Ok()
+}
+
+## Release the run directory's lock. A lock that is already gone is not an error.
+export proc unlock_run(run_dir: Path) {
+  let pid_file = fp"{run_dir}/.lock/pid"
+  if pid_file.exists() ?? false { let _ = pid_file.remove() }
+  let lock = fp"{run_dir}/.lock"
+  if lock.exists() ?? false { let _ = lock.remove() }
 }
 
 ## Resolve raw against the working directory and normalize it.
@@ -192,23 +229,21 @@ proc run_process(program: Str, argv: List[Str], work_dir: Path, stdin_path: Path
   Ok(ExecOutcome(state: "exited", exit_code: code))
 }
 
-## Hosts that name this machine run their scripts directly instead of through ssh.
-export pure is_local_host(host: Str) -> Bool {
-  host == "localhost" or host == "127.0.0.1" or host == "::1"
-}
-
 ## Run a POSIX sh script on host with a timeout: over non-interactive ssh, or directly for this machine.
 export proc ssh_run(host: Str, script: Str, stdin_path: Path, timeout_seconds: Int) -> Result[SshResult, Error] {
+  if host.starts_with("-") {
+    return Err(RunnerError.Failed(f"refusing host {host}: a host name must not start with -"))
+  }
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let dir = scratch.host_path()?
   let out = fp"{dir}/stdout"
   let err = fp"{dir}/stderr"
-  let program = if is_local_host(host) { "sh" } else { "ssh" }
-  let argv = if is_local_host(host) {
+  let program = if arguments.is_local_host(host) { "sh" } else { "ssh" }
+  let argv = if arguments.is_local_host(host) {
     ["sh", "-c", script]
   } else {
-    ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "sh -c " + sh_quote(script)]
+    ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", host, "sh -c " + sh_quote(script)]
   }
   let plan = process.command_argv(program, argv, stdin: stdin_path, stdout: out, stderr: err, timeout: time.seconds(timeout_seconds))
   let status = match process.run(plan) {
@@ -451,7 +486,7 @@ proc refresh_remote(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRe
   let sess = remote.tmux_session
   let script = "PATH=" + REMOTE_PATH + "; export PATH; " +
     "tm=$(command -v tmux || true); " +
-    r"""if [ -n "$tm" ] && "$tm" has-session -t """ + sh_quote(sess) + r""" 2>/dev/null; then printf 'ALIVE=1\n'; else printf 'ALIVE=0\n'; fi; """ +
+    r"""if [ -n "$tm" ] && "$tm" has-session -t """ + sh_quote("=" + sess) + r""" 2>/dev/null; then printf 'ALIVE=1\n'; else printf 'ALIVE=0\n'; fi; """ +
     "if [ -f " + sh_quote(rdir + "/exit_code") + r""" ]; then printf 'EXIT=%s\n' "$(cat """ + sh_quote(rdir + "/exit_code") + r""")"; else printf 'EXIT=\n'; fi; """ +
     "printf 'EVENTS_BEGIN\\n'; " +
     "if [ -f " + sh_quote(rdir + "/events.jsonl") + " ]; then cat " + sh_quote(rdir + "/events.jsonl") + "; fi"

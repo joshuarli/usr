@@ -82,7 +82,7 @@ proc run_cli(argv: List[Str]) -> Int {
       Ok(found) => found
       Err(failure) => {
         eprint f"agent-run: {failure.message}"
-        return if failure is runner.RunnerError.Timeout { 124 } else { 1 }
+        return if failure is runner.RunnerError.Timeout { 124 } else if failure is runner.RunnerError.Refused { 3 } else { 1 }
       }
     }
     if opts.as_json {

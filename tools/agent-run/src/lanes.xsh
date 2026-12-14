@@ -37,20 +37,34 @@ export proc launch(root: Path, opts: arguments.RunOptions) -> Result[runner.Lane
 ## Resume a lane with the harness's own runner.
 export proc resume_run(root: Path, opts: arguments.ResumeOptions) -> Result[runner.LaneResult, Error] {
   let run_dir = runner.absolute_path(opts.run_dir)?
-  if harness_of(run_dir)? == "claude" { claude.resume_lane(root, opts) } else { runner.resume_lane(root, opts) }
+  if harness_of(run_dir)? == "claude" {
+    if opts.timeout_seconds != null {
+      return Err(runner.RunnerError.Refused("--timeout is not supported for claude lanes (they run in tmux); bound the wait with: agent-run wait --timeout"))
+    }
+    claude.resume_lane(root, opts)
+  } else {
+    runner.resume_lane(root, opts)
+  }
 }
 
 ## Refresh and return a lane's status.
 export proc status_run(opts: arguments.StatusOptions) -> Result[runner.LaneResult, Error] {
   let run_dir = runner.absolute_path(opts.run_dir)?
   let rec = record.load(run_dir)?
-  if rec.harness == "claude" { claude.status_lane(run_dir, rec) } else { runner.status_lane(opts) }
+  if rec.harness == "claude" { claude.status_lane(run_dir) } else { runner.status_lane(opts) }
 }
 
 ## Wait for a lane to settle.
 export proc wait_run(root: Path, opts: arguments.WaitOptions) -> Result[runner.LaneResult, Error] {
   let run_dir = runner.absolute_path(opts.run_dir)?
-  if harness_of(run_dir)? == "claude" { claude.wait_lane(root, run_dir, opts) } else { runner.wait_lane(opts) }
+  if harness_of(run_dir)? == "claude" {
+    claude.wait_lane(root, run_dir, opts)
+  } else {
+    if opts.auto_continue != null {
+      return Err(runner.RunnerError.Refused("--auto-continue is only supported for claude lanes"))
+    }
+    runner.wait_lane(opts)
+  }
 }
 
 proc project(run_dir: Path, rec: record.RunRecord, source: Str) -> Row {

@@ -20,7 +20,7 @@ export const WAITING_PHRASES = [
 # How much of the end of the final message the waiting phrases are searched in.
 const TAIL_CHARS = 300
 
-## What the stream says: the latest session and model, and the last result event.
+## What one turn's stream says: its session and model, and its last result event.
 export type StreamView = {
   session_id: Str?,
   model: Str?,
@@ -50,7 +50,7 @@ proc opt_bool(table: Map[Any], key: Str) -> Bool {
   }
 }
 
-## Read the init and result events of a stream-json log (several turns may be appended).
+## Read the init and result events of one turn's stream-json log.
 export proc parse(text: Str) -> StreamView {
   var session_id: Str? = null
   var model: Str? = null
@@ -107,8 +107,9 @@ export proc waiting_phrase(message: Str) -> Str? {
 }
 
 ## Classify a turn from process state first: transport, exit code, the result event, then background work.
-export proc classify(view: StreamView, exit_code: Int?, transport_state: Str, background: Background) -> record.Execution {
-  let resumable = view.session_id != null
+## has_session says the lane has a session id (from any turn), which is what makes it resumable.
+export proc classify(view: StreamView, exit_code: Int?, transport_state: Str, background: Background, has_session: Bool) -> record.Execution {
+  let resumable = has_session
   if transport_state == "running" {
     return record.Execution(status: "running", detail: null, resumable: true, note: null)
   }

@@ -60,42 +60,63 @@ bg_scan() {
 }
 """
 
-# The slot reservation: try each slot in order, holding its ".lane" lock for the whole turn by running the script again inside flock.
+# The slot reservation, run by the outer script only: try each slot in order, running the script again (as the inner script) inside flock on the slot's ".lane" file.
+# The inner script runs claude and records the turn; the lock is held while it and anything that inherits the lock run. Exit 111 with no "started" marker is a busy slot; any other exit before "started" means flock itself failed (an unopenable lock file, say), and the search goes on.
 const POOL_BLOCK = r"""
-if [ -z "${AGENT_RUN_SLOT:-}" ]; then
+if [ -z "${AGENT_RUN_INNER:-}" ]; then
+  broken=""
   for n in @TRIES@; do
     lock=@PREFIX@$n@SUFFIX@
-    AGENT_RUN_SLOT=$n AGENT_RUN_SLOT_LOCK=$lock flock -n -E 111 "$lock.lane" /bin/sh "$0"
+    AGENT_RUN_INNER=1 AGENT_RUN_SLOT=$n AGENT_RUN_SLOT_LOCK=$lock flock -n -E 111 "$lock.lane" /bin/sh "$0"
     rc=$?
-    if [ "$rc" -ne 111 ]; then
-      [ -f "$run/exit_code" ] || finish "$rc"
+    if [ -f "$turn/started" ]; then
+      [ -f "$turn/exit_code" ] || finish "$rc"
+      linger
       exit 0
     fi
+    if [ "$rc" -ne 111 ]; then broken="$broken $n(flock exit $rc)"; fi
   done
-  printf 'no free slot in pool %s\n' @SPEC@ > "$run/launch-error"
+  msg="no free slot in pool "@SPEC@
+  if [ -n "$broken" ]; then msg="$msg; could not lock slot(s):$broken"; fi
+  printf '%s\n' "$msg" > "$turn/launch-error"
   finish 75
   exit 0
 fi
 """
 
+# One turn. All of its state lives in its own turn directory, so a later turn never changes what an earlier turn's script still reads.
+# The outer script (a pool's inner script has AGENT_RUN_INNER set) keeps the tmux session open while lane processes still run: closing a pane sends SIGHUP to its process group, which would kill the very work the guard reports.
 const TURN_SCRIPT = r"""
 #!/bin/sh
 PATH=@PATH@
 export PATH
 run=@RUN@
+turn=@TURNDIR@
 finish() {
-  printf '%s\n' "$1" > "$run/exit_code.tmp" && mv -f "$run/exit_code.tmp" "$run/exit_code"
+  printf '%s\n' "$1" > "$turn/exit_code.tmp" && mv -f "$turn/exit_code.tmp" "$turn/exit_code"
 }
 @BG_SCAN@
-cd @CWD@ || { printf 'cannot enter the lane working directory\n' > "$run/launch-error"; finish 127; exit 0; }
-@POOL@
-if [ -n "${AGENT_RUN_SLOT:-}" ]; then
-  printf '%s\n' "$AGENT_RUN_SLOT" > "$run/slot.tmp" && mv -f "$run/slot.tmp" "$run/slot"
-  export AGENT_RUN_SLOT AGENT_RUN_SLOT_LOCK
-fi
+linger() {
+  waited=0
+  while [ -s "$turn/bg" ] && [ "$waited" -lt @LINGER@ ]; do
+    sleep 2
+    waited=$((waited + 2))
+    bg_scan > "$turn/live.tmp"
+    [ -s "$turn/live.tmp" ] || break
+  done
+  rm -f "$turn/live.tmp"
+}
+mkdir -p "$turn"
 printf '%s\n' "$$" >> "$run/script.pids"
 pg=$(ps -o pgid= -p "$$" 2>/dev/null | tr -d ' ')
 [ -n "$pg" ] && printf '%s\n' "$pg" >> "$run/pgids"
+cd @CWD@ || { printf 'cannot enter the lane working directory\n' > "$turn/launch-error"; finish 127; exit 0; }
+@POOL@
+: > "$turn/started"
+if [ -n "${AGENT_RUN_SLOT:-}" ]; then
+  printf '%s\n' "$AGENT_RUN_SLOT" > "$turn/slot.tmp" && mv -f "$turn/slot.tmp" "$turn/slot"
+  export AGENT_RUN_SLOT AGENT_RUN_SLOT_LOCK
+fi
 {
   printf '%s\n' @HEADLESS@
   if [ -n "${AGENT_RUN_SLOT:-}" ]; then
@@ -106,21 +127,14 @@ pg=$(ps -o pgid= -p "$$" 2>/dev/null | tr -d ' ')
 } > @PROMPT@
 @CLAUDE@
 rc=$?
-bg_scan > "$run/bg.tmp"
-if [ -s "$run/bg.tmp" ]; then
+bg_scan > "$turn/bg.tmp"
+if [ -s "$turn/bg.tmp" ]; then
   sleep 2
-  bg_scan > "$run/bg.tmp"
+  bg_scan > "$turn/bg.tmp"
 fi
-mv -f "$run/bg.tmp" "$run/bg"
+mv -f "$turn/bg.tmp" "$turn/bg"
 finish "$rc"
-waited=0
-while [ -s "$run/bg" ] && [ "$waited" -lt @LINGER@ ]; do
-  sleep 2
-  waited=$((waited + 2))
-  bg_scan > "$run/live.tmp"
-  [ -s "$run/live.tmp" ] || break
-done
-rm -f "$run/live.tmp"
+if [ -z "${AGENT_RUN_INNER:-}" ]; then linger; fi
 exit 0
 """
 
@@ -128,6 +142,7 @@ const STATUS_SCRIPT = r"""
 PATH=@PATH@
 export PATH
 run=@RUN@
+turn=@TURNDIR@
 @BG_SCAN@
 tm=$(command -v tmux || true)
 alive=0
@@ -135,14 +150,14 @@ if [ -n "$tm" ] && "$tm" has-session -t @SESSION@ 2>/dev/null; then alive=1; fi
 printf '@@alive\n%s\n' "$alive"
 for name in exit_code slot launch-error bg; do
   printf '@@%s\n' "$name"
-  [ -f "$run/$name" ] && cat "$run/$name"
+  [ -f "$turn/$name" ] && cat "$turn/$name"
 done
 printf '@@live\n'
 bg_scan
 printf '@@stderr\n'
-[ -f "$run/stderr.log" ] && tail -n 20 "$run/stderr.log"
+[ -f "$turn/stderr.log" ] && tail -n 20 "$turn/stderr.log"
 printf '@@events\n'
-[ -f "$run/events.jsonl" ] && grep -e '"subtype":"init"' -e '"type":"result"' "$run/events.jsonl"
+[ -f "$turn/events.jsonl" ] && grep -e '"subtype":"init"' -e '"type":"result"' "$turn/events.jsonl"
 exit 0
 """
 
@@ -173,16 +188,23 @@ proc pool_block(pool: slots.Pool, preferred: Str?) -> Str {
   fill(with_suffix, "SPEC", q(pool.spec))
 }
 
+## The directory holding one turn's own state (exit_code, bg, slot, launch-error, events.jsonl, stderr.log) under the lane directory.
+export pure turn_dir(run_dir: Str, turn: Int) -> Str {
+  f"{run_dir}/turn-{turn}"
+}
+
 ## The sh that runs one turn. A pool makes the script reserve a slot with flock, holding it for the turn
 ## (and for any background child that inherits the lock), then run itself again inside the lock.
 export proc turn_script(spec: TurnSpec) -> Str {
-  let events = spec.run_dir + "/events.jsonl"
-  let stderr = spec.run_dir + "/stderr.log"
+  let dir = turn_dir(spec.run_dir, spec.turn)
+  let events = dir + "/events.jsonl"
+  let stderr = dir + "/stderr.log"
   let prompt = f"{spec.run_dir}/prompt-turn-{spec.turn}.md"
   let pool_text = if let pool = spec.pool { pool_block(pool, spec.preferred_slot) } else { "" }
   var script = TURN_SCRIPT.trim()
   script = fill(script, "PATH", runner.REMOTE_PATH)
   script = fill(script, "RUN", q(spec.run_dir))
+  script = fill(script, "TURNDIR", q(dir))
   script = fill(script, "CWD", q(spec.cwd))
   script = fill(script, "HEADLESS", q(HEADLESS_NOTE))
   script = fill(script, "BRIEF", q(spec.brief))
@@ -193,12 +215,13 @@ export proc turn_script(spec: TurnSpec) -> Str {
   fill(script, "BG_SCAN", BG_SCAN.trim()) + "\n"
 }
 
-## The sh that prints one lane's state as @@section blocks: tmux liveness, exit code, slot, launch error,
+## The sh that prints one turn's state as @@section blocks: tmux liveness (an exact session name match), exit code, slot, launch error,
 ## background processes recorded at exit, live lane processes, the stderr tail, and the init and result events.
-export proc status_script(run_dir: Str, tmux_session: Str) -> Str {
+export proc status_script(run_dir: Str, turn: Int, tmux_session: Str) -> Str {
   var script = STATUS_SCRIPT.trim()
   script = fill(script, "PATH", runner.REMOTE_PATH)
   script = fill(script, "RUN", q(run_dir))
-  script = fill(script, "SESSION", q(tmux_session))
+  script = fill(script, "TURNDIR", q(turn_dir(run_dir, turn)))
+  script = fill(script, "SESSION", q("=" + tmux_session))
   fill(script, "BG_SCAN", BG_SCAN.trim()) + "\n"
 }
