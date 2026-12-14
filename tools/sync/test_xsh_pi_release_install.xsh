@@ -334,8 +334,8 @@ proc bad_metadata(x: Ctx) -> Result[Unit, Error] {
   Ok()
 }
 
-proc driver_words(x: Ctx, pin: Path) -> List[Str] {
-  [(xp.runtime() ?? xp.Runtime(exe: "", library: "")).exe, fp"{xp.source() ?? p"."}/test_xsh_pi_release_driver.xsh".display(), "--", "install", x.prefix.display(), pin.display(), x.key, x.cache.display()]
+proc driver_words(x: Ctx, pin: Path) -> Result[List[Str], Error] {
+  Ok([xp.runtime()?.exe, fp"{xp.source()?}/test_xsh_pi_release_driver.xsh".display(), "--", "install", x.prefix.display(), pin.display(), x.key, x.cache.display()])
 }
 
 proc concurrent_installers(x: Ctx) -> Result[Unit, Error] {
@@ -343,7 +343,7 @@ proc concurrent_installers(x: Ctx) -> Result[Unit, Error] {
   let location = pin_file(x, pin)?
   let environment = driver_environment(x, x.urls)?.set("XSH_MODULE_PATH", xp.module_path()?)
   xp.verify(environment, x.root)?
-  let words = ["/usr/bin/env", "-i"] + xp.assignments_for(environment) + driver_words(x, location)
+  let words = ["/usr/bin/env", "-i"] + xp.assignments_for(environment) + driver_words(x, location)?
   fp"{x.root}/logs".mkdir()?
   let first = spawn process.command_argv("/usr/bin/env", words, cwd: x.root, stdin: p"/dev/null", stdout: fp"{x.root}/logs/0.out", stderr: fp"{x.root}/logs/0.err")?
   let second = spawn process.command_argv("/usr/bin/env", words, cwd: x.root, stdin: p"/dev/null", stdout: fp"{x.root}/logs/1.out", stderr: fp"{x.root}/logs/1.err")?
