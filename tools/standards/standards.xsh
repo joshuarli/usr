@@ -539,6 +539,9 @@ Return findings only, each with `file:line`, the rule it breaks, and one class:
 - **consider:** a subjective improvement, or a violation in nearby code the change did not touch.
 - **skip:** the rule does not apply here, with the reason.
 """
+  if [item for item in selected if item.standard.review_deletions].len() > 0 {
+    brief += "\nReview removed contracts and weakened or removed enforcement as well as added lines. Cite the old path and line for a deletion; missing replacement evidence is a review gap.\n"
+  }
   for item in selected {
     let s = item.standard
     let text = s.location.read_text()?

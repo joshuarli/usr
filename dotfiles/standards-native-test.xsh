@@ -899,7 +899,10 @@ proc deletion_review_is_opt_in() -> Result[Unit, Error] {
   repo.mkdir()?
   rules.mkdir()?
   fp"{rules}/executable-contracts.md".write(fp"{standards}/executable-contracts.md".read_text()?)?
-  fp"{rules}/legacy.md".write(synthetic_standard("legacy", ["*.md"], [])?)?
+  let legacy = synthetic_standard("legacy", ["*.md"], [])?
+  fp"{rules}/legacy.md".write(legacy.replace("match = [\"x\"]", with: "match = [\"a.md\"]"))?
+  let disabled = synthetic_standard("disabled", ["*.md"], [])?
+  fp"{rules}/disabled.md".write(disabled.replace("[[trigger]]", with: "review_deletions = false\n[[trigger]]"))?
   let conditional = synthetic_standard("conditional", ["*.md"], ["^$"])?
   fp"{rules}/conditional.md".write(conditional.replace("[[trigger]]", with: "review_deletions = true\n[[trigger]]"))?
   let made = xsh_test.exec(["sh", "-c", "set -e; git init -q; git config user.name Fixture; git config user.email fixture@example.invalid; mkdir -p docs tests vendor src; printf contract > docs/a.md; echo check > tests/test_demo.rs; echo vendor > vendor/ignored.md; echo ordinary > src/math.rs; git add .; git commit -qm base"], repo)?
@@ -908,7 +911,7 @@ proc deletion_review_is_opt_in() -> Result[Unit, Error] {
   let existing = xsh_test.exec(command + ["docs/a.md"], repo)?
   xsh_test.same_int("existing path exit", existing.code, 0)?
   let selected = json.decode(existing.out)?.require(List[Selected])?
-  xsh_test.same("existing path standards", [s.name for s in selected].join(separator: ","), "executable-contracts,legacy")?
+  xsh_test.same("existing path standards", [s.name for s in selected].join(separator: ","), "disabled,executable-contracts,legacy")?
   fp"{repo}/docs/a.md".unlink()?
   for phase in ["unstaged", "staged", "committed"] {
     if phase == "staged" {
@@ -918,8 +921,8 @@ proc deletion_review_is_opt_in() -> Result[Unit, Error] {
       let committed = xsh_test.exec(["git", "commit", "-qm", "remove contract"], repo)?
       xsh_test.same_int("commit deletion", committed.code, 0)?
     }
-    let args = if phase == "committed" { ["--base", "HEAD^"] } else { [] }
-    let ran = xsh_test.exec(command + args, repo)?
+    let base_args = if phase == "committed" { ["--base", "HEAD^"] } else { [] }
+    let ran = xsh_test.exec(command + base_args, repo)?
     xsh_test.expect(ran.code == 0, f"{phase}: {ran.err}")?
     let hits = json.decode(ran.out)?.require(List[Selected])?
     xsh_test.same(f"{phase} standards", [s.name for s in hits].join(separator: ","), "executable-contracts")?
@@ -933,6 +936,7 @@ proc deletion_review_is_opt_in() -> Result[Unit, Error] {
   xsh_test.same("dirty deletion", result["unreviewed"].require(List[Str])?.join(separator: ","), "tests/test_demo.rs")?
   let brief = Path(result["brief"].require(Str)?).read_text()?
   xsh_test.has("review includes standard", brief, "## Standard: executable-contracts")?
+  xsh_test.has("review explicitly covers removed contracts", brief, "Review removed contracts")?
   xsh_test.has("review includes deleted file", brief, "deleted file mode")?
   xsh_test.has("review includes removed claim", brief, "-contract")?
   let restored = xsh_test.exec(["git", "restore", "tests/test_demo.rs"], repo)?
@@ -948,8 +952,13 @@ proc deletion_review_is_opt_in() -> Result[Unit, Error] {
   let mixed = xsh_test.exec(command, repo)?
   xsh_test.expect(mixed.code == 0, f"mixed add and delete: {mixed.err}")?
   let mixed_hits = json.decode(mixed.out)?.require(List[Selected])?
-  xsh_test.same("mixed standards", [s.name for s in mixed_hits].join(separator: ","), "executable-contracts,legacy")?
-  xsh_test.same("rename old side and added doc", ([reason.file for reason in mixed_hits[0].reasons] |> sort()).join(separator: ","), "docs/new.md,tests/test_demo.rs")?
+  xsh_test.same("mixed standards", [s.name for s in mixed_hits].join(separator: ","), "disabled,executable-contracts,legacy")?
+  xsh_test.same("rename old side and added doc", ([reason.file for reason in mixed_hits[1].reasons] |> sort()).join(separator: ","), "docs/new.md,tests/test_demo.rs")?
+  fp"{rules}/disabled.md".write(disabled.replace("[[trigger]]", with: "review_deletions = \"true\"\n[[trigger]]"))?
+  let malformed = xsh_test.exec(command, repo)?
+  xsh_test.same_int("nonboolean deletion opt-in rejected", malformed.code, 2)?
+  xsh_test.has("invalid opt-in diagnostic", malformed.err, "review_deletions must be a boolean")?
+  xsh_test.same("invalid opt-in has no result", malformed.out, "")?
   Ok()
 }
 
