@@ -16,14 +16,12 @@ tools/sync/capabilities.py
 tools/sync/checks.py
 tools/sync/claude-worker-test.py
 tools/sync/claude-worker.py
-tools/sync/ctrs_release.py
 tools/sync/harnesses.py
 tools/sync/offline/sitecustomize.py
 tools/sync/pi-worker-test.py
 tools/sync/pi-worker.py
 tools/sync/pi_offline.py
 tools/sync/pi_release.py
-tools/sync/report.py
 tools/sync/test_capabilities.py
 tools/sync/test_checks.py
 tools/sync/test_integration.py
