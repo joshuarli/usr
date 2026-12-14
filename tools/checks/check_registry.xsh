@@ -124,6 +124,7 @@ const SESSION = Area(label: "`tools/session` session inspector")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
 const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
 const USAGE_TOOL = Area(label: "`usage` quota reader (`tools/usage`)")
+const INSTABOX_SETUP = Area(label: "instabox setup (`tools/instabox`)")
 const CLOSE_STALE_PRS = Area(label: "`close-stale-prs`")
 const STANDARDS = Area(label: "coding standards or the `standards` selector")
 const WORKFLOW_SCRIPTS = Area(label: "`actions/github-script` modules (`.github/scripts`)")
@@ -468,6 +469,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("agent-run", [AGENT_RUN], ["sh", "tools/agent-run/tests/test.sh"], ["tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
     chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("instabox-setup", [INSTABOX_SETUP], xt("instabox", []), ["tools/instabox/", "dotfiles/instabox-test.xsh", @XSH_TEST], tmpdir: true),
     chk("close-stale-prs", [CLOSE_STALE_PRS], xt("close-stale-prs", []), ["tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs",
       "dotfiles/close-stale-prs-test.xsh", @XSH_TEST], tmpdir: true),
     chk("bench", [BENCH], ["sh", "tools/bench/tests/test.sh"], ["tools/bench/", "tools/sync/sync_inventory.xsh", "tools/sync/sync_links.xsh",

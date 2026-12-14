@@ -93,6 +93,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
 | `agent-run` lane launcher (`tools/agent-run`) | `TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh` |
 | `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh usage` |
+| instabox setup (`tools/instabox`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instabox` |
 | `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh close-stale-prs` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" sh tools/bench/tests/test.sh`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" sh tools/experiment/tests/test.sh`; run `experiment run --hypothesis TEXT` |
