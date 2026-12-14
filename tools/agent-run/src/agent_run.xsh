@@ -116,7 +116,7 @@ proc run_cli(argv: List[Str]) -> Int {
           return 1
         }
       }
-    } else if outcome.report.ok {
+    } else if outcome.report.ok or outcome.report.merge_sha != null {
       let _ = io.write_stdout(accept.format_report(outcome.report))
     }
     for line in outcome.report.errors {

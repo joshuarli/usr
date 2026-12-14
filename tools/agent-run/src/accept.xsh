@@ -30,20 +30,25 @@ export type Report = {
 ## Exit code paired with the report.
 export type AcceptOutcome = {code: Int, report: Report}
 
-type Captured = {code: Int, out: Str, err: Str}
+type Captured = {code: Int, out: Str, err: Str, timed_out: Bool}
+type RepoMeta = {default_branch: Str?, name_with_owner: Str?}
 type PrInfo = {
   state: Str,
   is_draft: Bool,
   mergeable: Str,
   head_ref: Str,
   head_sha: Str,
+  base_ref: Str,
   base_sha: Str?,
   url: Str?,
   checks: List[Any],
+  is_cross_repository: Bool,
+  head_repo: Str?,
+  base_repo: Str?,
 }
-type MergedInfo = {state: Str, merge_sha: Str?, url: Str?}
+type MergedInfo = {state: Str, merge_sha: Str?, head_sha: Str?, url: Str?}
 
-const GH_VIEW_FIELDS = "state,isDraft,mergeable,headRefName,headRefOid,baseRefOid,statusCheckRollup,mergeCommit,url"
+const GH_VIEW_FIELDS = "state,isDraft,mergeable,headRefName,headRefOid,baseRefName,baseRefOid,statusCheckRollup,mergeCommit,url,isCrossRepository,headRepository"
 const HEX_OID = rx"^[0-9a-f]{40,64}$"
 
 const CHECK_SCRIPT = r"""
@@ -63,6 +68,8 @@ printf '@@ignored\n'
 git status --porcelain --ignored=matching --untracked-files=all 2>&1
 printf '@@remote\n'
 git ls-remote origin @REMOTE_REF@ 2>&1
+printf '@@origin\n'
+git config --get remote.origin.url 2>&1
 printf '@@diffcheck\n'
 git diff --check @DIFF_RANGE@ 2>&1
 diff_rc=$?
@@ -82,8 +89,41 @@ pure q(text: Str) -> Str {
   runner.sh_quote(text)
 }
 
-proc fill(body: Str, name: Str, value: Str) -> Str {
-  body.replace("@" + name + "@", with: value)
+proc fill_values(body: Str, values: Map[Str]) -> Str {
+  var out = ""
+  var i = 0
+  let total = body.byte_len()
+  while i < total {
+    let rest = body.byte_slice(i)
+    let at = rest.find("@")
+    if at == null {
+      out = out + rest
+      break
+    }
+    let start = i + at
+    if start > i {
+      out = out + body.byte_slice(i, start - i)
+    }
+    let after = body.byte_slice(start + 1)
+    if after.starts_with("@") {
+      out = out + "@@"
+      i = start + 2
+      continue
+    }
+    let close = after.find("@")
+    if close == null {
+      out = out + body.byte_slice(start)
+      break
+    }
+    let key = body.byte_slice(start + 1, close)
+    if key in values {
+      out = out + (values.get(key) ?? "@" + key + "@")
+    } else {
+      out = out + "@" + key + "@"
+    }
+    i = start + 1 + close + 1
+  }
+  out
 }
 
 proc fail(message: Str) -> Error {
@@ -158,16 +198,38 @@ proc porcelain_path(line: Str) -> Str {
 }
 
 proc gh_run(argv: List[Str]) -> Result[Captured, Error] {
-  match process.which("gh") {
-    Ok(_) => {}
+  let gh = match process.which("gh") {
+    Ok(found) => found
     Err(_) => { return Err(fail("gh CLI is not on PATH")) }
   }
-  let res = run.capture --text --timeout=60s gh @argv
-  let code = match res.status.exit_code() {
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let dir = scratch.host_path()?
+  let out = fp"{dir}/stdout"
+  let err = fp"{dir}/stderr"
+  let full_argv = [gh.display()] + argv
+  let plan = process.command_argv(gh.display(), full_argv, stdin: p"/dev/null", stdout: out, stderr: err, timeout: time.seconds(60))
+  let status = match process.run(plan) {
     Ok(found) => found
-    Err(failure) => { return Err(fail(f"failed to run gh: {failure.message}")) }
+    Err(failure) => {
+      if failure is ProcessError.Timeout {
+        let out_text = match out.read_text() { Ok(found) => found, Err(_) => "" }
+        let err_text = match err.read_text() { Ok(found) => found, Err(_) => "" }
+        return Ok(Captured(code: -1, out: out_text, err: if err_text != "" { err_text } else { "timed out after 60s" }, timed_out: true))
+      }
+      return Err(fail(f"failed to run gh: {failure.message}"))
+    }
   }
-  Ok(Captured(code: code, out: res.stdout, err: res.stderr))
+  let code = if status.signaled() {
+    0 - status.signal_number()?
+  } else if status.exited() {
+    status.exit_code()?
+  } else {
+    -1
+  }
+  let out_text = match out.read_text() { Ok(found) => found, Err(_) => "" }
+  let err_text = match err.read_text() { Ok(found) => found, Err(_) => "" }
+  Ok(Captured(code: code, out: out_text, err: err_text, timed_out: false))
 }
 
 proc gh_view(spec: arguments.PrSpec, fields: Str) -> Result[Str, Error] {
@@ -180,7 +242,7 @@ proc gh_view(spec: arguments.PrSpec, fields: Str) -> Result[Str, Error] {
   Ok(res.out)
 }
 
-proc parse_pr_info(text: Str) -> Result[PrInfo, Error] {
+proc parse_pr_info(text: Str, spec_repo: Str) -> Result[PrInfo, Error] {
   let decoded = match json.decode(text) {
     Ok(value) => value
     Err(failure) => { return Err(fail(f"gh pr view returned invalid JSON: {failure.message}")) }
@@ -190,19 +252,26 @@ proc parse_pr_info(text: Str) -> Result[PrInfo, Error] {
   let mergeable = text_of(member(decoded, "mergeable")) ?? "UNKNOWN"
   let head_ref = text_of(member(decoded, "headRefName")) ?? ""
   let head_sha = text_of(member(decoded, "headRefOid")) ?? ""
-  if state == "" or head_ref == "" or head_sha == "" or draft == null {
+  let cross = bool_of(member(decoded, "isCrossRepository"))
+  if state == "" or head_ref == "" or head_sha == "" or draft == null or cross == null {
     return Err(fail("gh pr view returned incomplete pull request data"))
   }
   let checks = list_of(member(decoded, "statusCheckRollup")) ?? []
+  let base_repo_field = text_of(member(member(decoded, "baseRepository"), "nameWithOwner"))
+  let head_repo = text_of(member(member(decoded, "headRepository"), "nameWithOwner"))
   Ok(PrInfo(
     state: state,
     is_draft: draft ?? false,
     mergeable: mergeable,
     head_ref: head_ref,
     head_sha: head_sha,
+    base_ref: text_of(member(decoded, "baseRefName")) ?? "",
     base_sha: text_of(member(decoded, "baseRefOid")),
     url: text_of(member(decoded, "url")),
     checks: checks,
+    is_cross_repository: cross ?? false,
+    head_repo: head_repo,
+    base_repo: if let found = base_repo_field { found } else { spec_repo },
   ))
 }
 
@@ -213,10 +282,66 @@ proc parse_merged_info(text: Str) -> Result[MergedInfo, Error] {
   }
   let state = text_of(member(decoded, "state")) ?? ""
   let merge_sha = text_of(member(member(decoded, "mergeCommit"), "oid"))
-  Ok(MergedInfo(state: state, merge_sha: merge_sha, url: text_of(member(decoded, "url"))))
+  Ok(MergedInfo(
+    state: state,
+    merge_sha: merge_sha,
+    head_sha: text_of(member(decoded, "headRefOid")),
+    url: text_of(member(decoded, "url")),
+  ))
 }
 
-proc derive_checks(entries: List[Any], ignored_names: List[Str]) -> List[record.AcceptCheck] {
+proc repo_metadata(spec: arguments.PrSpec) -> Result[RepoMeta, Error] {
+  let argv = ["repo", "view", spec.repo, "--json", "defaultBranchRef,nameWithOwner"]
+  let res = gh_run(argv)?
+  if res.code != 0 {
+    let detail = if res.err.trim() != "" { res.err.trim() } else { res.out.trim() }
+    return Err(fail(f"gh repo view {spec.repo} failed (exit {res.code}): {detail}"))
+  }
+  let decoded = match json.decode(res.out) {
+    Ok(value) => value
+    Err(failure) => { return Err(fail(f"gh repo view returned invalid JSON: {failure.message}")) }
+  }
+  Ok(RepoMeta(
+    default_branch: text_of(member(member(decoded, "defaultBranchRef"), "name")),
+    name_with_owner: text_of(member(decoded, "nameWithOwner")),
+  ))
+}
+
+proc origin_slug(url: Str) -> Str? {
+  var text = url.trim()
+  if text == "" { return null }
+  var path_part = text
+  if "://" in text {
+    let parts = text.split("://")
+    let rest = parts[1]
+    let slash = rest.find("/")
+    if slash == null { return null }
+    path_part = rest.byte_slice(slash + 1)
+  } else {
+    let colon = text.find(":")
+    let slash = text.find("/")
+    if colon != null and (slash == null or colon < slash) {
+      path_part = text.byte_slice(colon + 1)
+    }
+  }
+  if path_part.ends_with(".git") {
+    path_part = path_part.byte_slice(0, path_part.byte_len() - 4)
+  }
+  while path_part.ends_with("/") {
+    path_part = path_part.byte_slice(0, path_part.byte_len() - 1)
+  }
+  while path_part.starts_with("/") {
+    path_part = path_part.byte_slice(1)
+  }
+  let segments = path_part.split("/")
+  if segments.len() < 2 { return null }
+  let owner = segments[segments.len() - 2].trim()
+  let name = segments[segments.len() - 1].trim()
+  if owner == "" or name == "" { return null }
+  f"{owner}/{name}".lower()
+}
+
+proc derive_checks(entries: List[Any], ignored_lower: List[Str]) -> List[record.AcceptCheck] {
   var out: List[record.AcceptCheck] = []
   for raw in entries {
     let table = match raw.require(Map[Any]) {
@@ -260,24 +385,28 @@ proc derive_checks(entries: List[Any], ignored_names: List[Str]) -> List[record.
         status = "pending"
       }
     }
-    out = out.push(record.AcceptCheck(name: name, status: status, conclusion: conclusion, ignored: name in ignored_names))
+    out = out.push(record.AcceptCheck(name: name, status: status, conclusion: conclusion, ignored: name.lower() in ignored_lower))
   }
   out
 }
 
 proc check_script(cwd: Str, branch: Str, base_sha: Str, head_sha: Str) -> Str {
-  var script = fill(CHECK_SCRIPT.trim(), "PATH", runner.REMOTE_PATH)
-  script = fill(script, "CWD", q(cwd))
-  script = fill(script, "REMOTE_REF", q("refs/heads/" + branch))
-  script = fill(script, "DIFF_RANGE", q(f"{base_sha}...{head_sha}"))
-  script + "\n"
+  let values: Map[Str] = {
+    PATH: runner.REMOTE_PATH,
+    CWD: q(cwd),
+    REMOTE_REF: q("refs/heads/" + branch),
+    DIFF_RANGE: q(f"{base_sha}...{head_sha}"),
+  }
+  fill_values(CHECK_SCRIPT.trim(), values) + "\n"
 }
 
 proc remote_live_script(remote: record.RemoteInfo) -> Str {
-  var script = fill(LIVE_REMOTE_SCRIPT.trim(), "PATH", runner.REMOTE_PATH)
-  script = fill(script, "SESSION", q("=" + remote.tmux_session))
-  script = fill(script, "EXITFILE", q(remote.run_dir + "/exit_code"))
-  script + "\n"
+  let values: Map[Str] = {
+    PATH: runner.REMOTE_PATH,
+    SESSION: q("=" + remote.tmux_session),
+    EXITFILE: q(remote.run_dir + "/exit_code"),
+  }
+  fill_values(LIVE_REMOTE_SCRIPT.trim(), values) + "\n"
 }
 
 proc host_sections(host: Str, script: Str, timeout: Int) -> Result[Map[List[Str]], Error] {
@@ -422,11 +551,13 @@ proc run_live_problems(rec: record.RunRecord, run_dir: Path) -> Result[List[Str]
   Ok(problems)
 }
 
-proc remote_sha_of(lines: List[Str]) -> Str? {
+proc remote_sha_of(lines: List[Str], expected_ref: Str) -> Str? {
   for line in lines {
     let clean = line.trim()
     if clean == "" { continue }
     let fields = clean.split("\t")
+    if fields.len() < 2 { continue }
+    if fields[1].trim() != expected_ref { continue }
     let first = fields[0].split(" ")[0].trim()
     if HEX_OID.matches(first) { return first }
   }
@@ -437,12 +568,13 @@ proc add_unique(target: List[Str], item: Str) -> List[Str] {
   if item in target { target } else { target.push(item) }
 }
 
-proc build_plan(rec: record.RunRecord, spec: arguments.PrSpec, pr: PrInfo, host: Str) -> List[Str] {
+proc build_plan(run_dir: Path, rec: record.RunRecord, spec: arguments.PrSpec, pr: PrInfo, host: Str) -> List[Str] {
   let remote = !arguments.is_local_host(host)
   let prefix = if remote { f"ssh {host} " } else { "" }
-  let merge_line = f"gh pr merge {spec.number} --repo {spec.repo} --merge"
+  let delete_ref = f"refs/heads/{pr.head_ref}"
+  let merge_line = f"gh pr merge {spec.number} --repo {spec.repo} --merge --match-head-commit {pr.head_sha}"
   let fetch_line = f"{prefix}git -C {rec.cwd} fetch origin"
-  let delete_line = f"{prefix}git -C {rec.cwd} push origin --delete refs/heads/{pr.head_ref}"
+  let delete_line = f"{prefix}git -C {rec.cwd} push --force-with-lease={delete_ref}:{pr.head_sha} origin --delete {delete_ref}"
   let retire_line = f"{prefix}worktree-retire {rec.cwd} --into <merge-sha> --discard-ignored"
   var plan = [merge_line, fetch_line, delete_line, retire_line]
   if let claim = rec.claim {
@@ -452,7 +584,7 @@ proc build_plan(rec: record.RunRecord, spec: arguments.PrSpec, pr: PrInfo, host:
       plan = plan.push("claim not released (fleet is not on PATH)")
     }
   }
-  plan = plan.push(f"record the accept outcome in {rec.cwd}")
+  plan = plan.push(f"record the accept outcome in {run_dir.display()}/run.json")
   plan
 }
 
@@ -471,7 +603,9 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   let spec = arguments.parse_pr_spec(opts.pr)?
   let pr_label = f"{spec.repo}#{spec.number}"
   let view_text = gh_view(spec, GH_VIEW_FIELDS)?
-  let pr = parse_pr_info(view_text)?
+  let pr = parse_pr_info(view_text, spec.repo)?
+  let repo_meta = repo_metadata(spec)?
+  let default_branch = repo_meta.default_branch
 
   var errors: List[Str] = []
 
@@ -482,8 +616,57 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   }
 
   let host = rec.host ?? "localhost"
-  let base_text = pr.base_sha ?? ""
-  let script = check_script(rec.cwd, pr.head_ref, base_text, pr.head_sha)
+  let head_ok = HEX_OID.matches(pr.head_sha)
+  if !head_ok {
+    errors = errors.push(f"check 3 (branch matches PR and origin): PR head SHA is not a valid object id: {pr.head_sha}")
+  }
+  let base_raw = pr.base_sha ?? ""
+  let base_ok = base_raw != "" and HEX_OID.matches(base_raw)
+  if base_raw == "" {
+    errors = errors.push("check 4 (diff --check): PR has no baseRefOid")
+  } else if !base_ok {
+    errors = errors.push(f"check 4 (diff --check): PR base SHA is not a valid object id: {base_raw}")
+  }
+  var base_ready = base_ok
+  if base_ok {
+    let exists_res = match host_git(host, rec.cwd, ["cat-file", "-e", base_raw + "^{commit}"], 30) {
+      Ok(found) => found.code == 0
+      Err(_) => false
+    }
+    if !exists_res {
+      if pr.base_ref == "" {
+        base_ready = false
+        errors = errors.push(f"check 4 (diff --check): PR base {base_raw} is not present locally and the PR has no baseRefName to fetch")
+      } else {
+        match host_git(host, rec.cwd, ["fetch", "origin", "refs/heads/" + pr.base_ref], 120) {
+          Ok(fetched) => {
+            if fetched.code != 0 {
+              base_ready = false
+              let detail = if fetched.stderr.trim() != "" { fetched.stderr.trim() } else { f"exit {fetched.code}" }
+              errors = errors.push(f"check 4 (diff --check): could not fetch PR base refs/heads/{pr.base_ref}: {detail}")
+            } else {
+              let present = match host_git(host, rec.cwd, ["cat-file", "-e", base_raw + "^{commit}"], 30) {
+                Ok(found) => found.code == 0
+                Err(_) => false
+              }
+              if !present {
+                base_ready = false
+                errors = errors.push(f"check 4 (diff --check): fetched refs/heads/{pr.base_ref} but PR base {base_raw} is still missing")
+              }
+            }
+          }
+          Err(failure) => {
+            base_ready = false
+            errors = errors.push(f"check 4 (diff --check): could not fetch PR base refs/heads/{pr.base_ref}: {failure.message}")
+          }
+        }
+      }
+    }
+  }
+
+  let diff_base = if base_ready { base_raw } else { "HEAD" }
+  let diff_head = if head_ok { pr.head_sha } else { "HEAD" }
+  let script = check_script(rec.cwd, pr.head_ref, diff_base, diff_head)
   let sections = host_sections(host, script, 60)?
 
   var ignored_files: List[Str] = []
@@ -495,6 +678,8 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   let cwd_state = first_trimmed(sections, "cwd") ?? "missing"
   if cwd_state != "ok" {
     errors = errors.push(f"check 2 (clean worktree): lane worktree is missing: {rec.cwd}")
+    errors = errors.push(f"check 3 (branch matches PR and origin): cannot read the lane branch because {rec.cwd} is missing")
+    errors = errors.push(f"check 4 (diff --check): cannot run git diff --check because {rec.cwd} is missing")
   } else {
     let dirty = section_lines(sections, "status")
     if dirty.len() > 0 {
@@ -502,9 +687,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       for line in dirty { paths = paths.push(porcelain_path(line)) }
       errors = errors.push("check 2 (clean worktree): modified, staged or untracked paths: " + paths.join(separator: ", "))
     }
-  }
 
-  if cwd_state == "ok" {
     let local_branch = first_trimmed(sections, "branch") ?? ""
     let local_head = first_trimmed(sections, "head") ?? ""
     if local_branch == "" {
@@ -514,22 +697,56 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     }
     if local_head == "" {
       errors = errors.push(f"check 3 (branch matches PR and origin): could not read HEAD in {rec.cwd}")
-    } else if local_head != pr.head_sha {
+    } else if head_ok and local_head != pr.head_sha {
       errors = errors.push(f"check 3 (branch matches PR and origin): lane HEAD {local_head} does not match PR head {pr.head_sha}")
     }
+    let expected_ref = f"refs/heads/{pr.head_ref}"
     let remote_lines = section_lines(sections, "remote")
-    let remote_sha = remote_sha_of(remote_lines)
+    let remote_sha = remote_sha_of(remote_lines, expected_ref)
     if remote_sha == null {
       let detail = remote_lines.join(separator: "; ")
-      errors = errors.push(f"check 3 (branch matches PR and origin): origin has no branch ref refs/heads/{pr.head_ref}" + (if detail != "" { f" ({detail})" } else { "" }))
+      errors = errors.push(f"check 3 (branch matches PR and origin): origin has no exact branch ref {expected_ref}" + (if detail != "" { f" ({detail})" } else { "" }))
     } else if local_head != "" and remote_sha != local_head {
-      errors = errors.push(f"check 3 (branch matches PR and origin): origin refs/heads/{pr.head_ref} is {remote_sha ?? ""}, lane HEAD is {local_head}")
-    } else if remote_sha != pr.head_sha {
-      errors = errors.push(f"check 3 (branch matches PR and origin): origin refs/heads/{pr.head_ref} is {remote_sha ?? ""}, PR head is {pr.head_sha}")
+      errors = errors.push(f"check 3 (branch matches PR and origin): origin {expected_ref} is {remote_sha ?? ""}, lane HEAD is {local_head}")
+    } else if head_ok and remote_sha != pr.head_sha {
+      errors = errors.push(f"check 3 (branch matches PR and origin): origin {expected_ref} is {remote_sha ?? ""}, PR head is {pr.head_sha}")
     }
-    if base_text == "" {
-      errors = errors.push("check 4 (diff --check): PR has no baseRefOid")
+
+    let origin_url = first_trimmed(sections, "origin") ?? ""
+    let origin = origin_slug(origin_url)
+    if pr.is_cross_repository {
+      errors = errors.push("check 3 (repository matches PR and origin): cross-repository pull requests are refused")
+    }
+    if origin == null {
+      errors = errors.push(f"check 3 (repository matches PR and origin): could not determine OWNER/REPO from origin URL: {origin_url}")
     } else {
+      let base_slug = (pr.base_repo ?? "").lower()
+      let head_slug = (pr.head_repo ?? "").lower()
+      if base_slug != origin {
+        let shown = if base_slug == "" { "(none)" } else { pr.base_repo ?? "" }
+        errors = errors.push(f"check 3 (repository matches PR and origin): PR base repository {shown} does not match origin {origin}")
+      }
+      if let actual = repo_meta.name_with_owner {
+        if actual.lower() != origin {
+          errors = errors.push(f"check 3 (repository matches PR and origin): GitHub repository {actual} does not match origin {origin}")
+        }
+      }
+      if head_slug != origin {
+        let shown = if head_slug == "" { "(none)" } else { pr.head_repo ?? "" }
+        errors = errors.push(f"check 3 (repository matches PR and origin): PR head repository {shown} does not match origin {origin}")
+      }
+    }
+
+    if pr.head_ref == pr.base_ref {
+      errors = errors.push(f"check 3 (branch matches PR and origin): refusing to delete branch {pr.head_ref} because it is the PR base branch")
+    }
+    if let def = default_branch {
+      if pr.head_ref == def {
+        errors = errors.push(f"check 3 (branch matches PR and origin): refusing to delete branch {pr.head_ref} because it is the repository default branch")
+      }
+    }
+
+    if base_ready and head_ok {
       let diff_out = section_lines(sections, "diffcheck").join(separator: "\n").trim()
       let diff_code_text = first_trimmed(sections, "diffcode") ?? ""
       let diff_code = match diff_code_text.parse_int() {
@@ -538,22 +755,24 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       }
       if diff_code != 0 or diff_out != "" {
         let detail = if diff_out != "" { diff_out } else { f"exit {diff_code}" }
-        errors = errors.push(f"check 4 (diff --check): git diff --check {base_text}...{pr.head_sha} is not clean: {detail}")
+        errors = errors.push(f"check 4 (diff --check): git diff --check {base_raw}...{pr.head_sha} is not clean: {detail}")
       }
     }
-  } else {
-    errors = errors.push(f"check 3 (branch matches PR and origin): cannot read the lane branch because {rec.cwd} is missing")
-    errors = errors.push(f"check 4 (diff --check): cannot run git diff --check because {rec.cwd} is missing")
   }
 
-  let checks = derive_checks(pr.checks, opts.ignore_checks)
+  var ignored_lower: List[Str] = []
+  for name in opts.ignore_checks { ignored_lower = ignored_lower.push(name.lower()) }
+  let checks = derive_checks(pr.checks, ignored_lower)
   if pr.state != "OPEN" {
     errors = errors.push(f"check 5 (PR open, not draft, mergeable, checks green): PR is {pr.state}, expected OPEN")
   }
   if pr.is_draft {
     errors = errors.push("check 5 (PR open, not draft, mergeable, checks green): PR is a draft")
   }
-  if pr.mergeable != "MERGEABLE" {
+  var pending_notes: List[Str] = []
+  if pr.mergeable == "UNKNOWN" {
+    pending_notes = pending_notes.push("mergeable is UNKNOWN; retry when GitHub reports a mergeability decision")
+  } else if pr.mergeable != "MERGEABLE" {
     errors = errors.push(f"check 5 (PR open, not draft, mergeable, checks green): PR mergeable is {pr.mergeable}, expected MERGEABLE")
   }
   var pending_names: List[Str] = []
@@ -569,13 +788,17 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   if failed_names.len() > 0 {
     errors = errors.push("check 5 (PR open, not draft, mergeable, checks green): checks failed: " + failed_names.join(separator: ", "))
   }
-  let hard_error = errors.len() > 0
   if pending_names.len() > 0 {
-    errors = errors.push("checks pending: " + pending_names.join(separator: ", "))
+    pending_notes = pending_notes.push("checks pending: " + pending_names.join(separator: ", "))
   }
+  if checks.len() == 0 and !opts.allow_no_checks {
+    pending_notes = pending_notes.push("checks pending: no checks were reported (pass --allow-no-checks to accept without checks)")
+  }
+  let hard_error = errors.len() > 0
+  for note in pending_notes { errors = errors.push(note) }
 
-  let plan = build_plan(rec, spec, pr, host)
-  let code = if hard_error { 3 } else if pending_names.len() > 0 { 5 } else { 0 }
+  let plan = build_plan(run_dir, rec, spec, pr, host)
+  let code = if hard_error { 3 } else if pending_notes.len() > 0 { 5 } else { 0 }
   if code != 0 {
     return Ok(AcceptOutcome(code: code, report: Report(
       ok: false,
@@ -613,36 +836,58 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     )))
   }
 
-  let merge_argv = ["pr", "merge", f"{spec.number}", "--repo", spec.repo, "--merge"]
-  let merge_res = gh_run(merge_argv)?
-  if merge_res.code != 0 {
-    let detail = if merge_res.err.trim() != "" { merge_res.err.trim() } else { merge_res.out.trim() }
-    let message = f"gh pr merge {spec.number} --merge failed (exit {merge_res.code}): {detail}"
-    return Ok(AcceptOutcome(code: 1, report: Report(
-      ok: false,
-      exit_code: 1,
-      dry_run: false,
-      run_dir: run_dir.display(),
-      pr: pr_label,
-      url: pr.url,
-      merge_sha: null,
-      checks: checks,
-      ignored_files: ignored_files,
-      retire_status: null,
-      retire_detail: null,
-      claim: null,
-      plan: plan,
-      errors: [message],
-    )))
+  let merge_argv = ["pr", "merge", f"{spec.number}", "--repo", spec.repo, "--merge", "--match-head-commit", pr.head_sha]
+  var merge_failed = false
+  var merge_detail = ""
+  match gh_run(merge_argv) {
+    Ok(merge_res) => {
+      if merge_res.code != 0 {
+        merge_failed = true
+        let detail = if merge_res.err.trim() != "" { merge_res.err.trim() } else { merge_res.out.trim() }
+        merge_detail = f"exit {merge_res.code}: {detail}"
+      }
+    }
+    Err(failure) => {
+      merge_failed = true
+      merge_detail = failure.message
+    }
   }
 
-  let merged_text = gh_view(spec, "state,mergeCommit,url")?
-  let merged = parse_merged_info(merged_text)?
-  if merged.state != "MERGED" or merged.merge_sha == null {
-    let message = if merged.state != "MERGED" {
-      f"PR state after merge is {merged.state}, expected MERGED"
+  let post_view_text = match gh_view(spec, "state,mergeCommit,url,headRefOid") {
+    Ok(found) => found
+    Err(failure) => {
+      let message = if merge_failed {
+        f"gh pr merge {spec.number} --merge failed ({merge_detail}) and the PR could not be re-read: {failure.message}"
+      } else {
+        f"could not re-read the PR after merging: {failure.message}"
+      }
+      return Ok(AcceptOutcome(code: 1, report: Report(
+        ok: false,
+        exit_code: 1,
+        dry_run: false,
+        run_dir: run_dir.display(),
+        pr: pr_label,
+        url: pr.url,
+        merge_sha: null,
+        checks: checks,
+        ignored_files: ignored_files,
+        retire_status: null,
+        retire_detail: null,
+        claim: null,
+        plan: plan,
+        errors: [message],
+      )))
+    }
+  }
+  let merged = parse_merged_info(post_view_text)?
+  if merged.state != "MERGED" {
+    let message = if merged.state == "OPEN" {
+      let suffix = if merge_failed { f" ({merge_detail})" } else { "" }
+      f"gh pr merge {spec.number} --merge did not complete: PR is still OPEN, not merged{suffix}; auto-merge or a merge queue may be pending, nothing was retired"
+    } else if merge_failed {
+      f"gh pr merge {spec.number} --merge failed ({merge_detail}) and PR state is {merged.state}"
     } else {
-      "gh pr view after merge reported no merge commit"
+      f"PR state after merge is {merged.state}, expected MERGED"
     }
     return Ok(AcceptOutcome(code: 1, report: Report(
       ok: false,
@@ -651,7 +896,7 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       run_dir: run_dir.display(),
       pr: pr_label,
       url: if let found = merged.url { found } else { pr.url },
-      merge_sha: merged.merge_sha,
+      merge_sha: null,
       checks: checks,
       ignored_files: ignored_files,
       retire_status: null,
@@ -663,6 +908,43 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   }
   let merge_sha = merged.merge_sha ?? ""
   let report_url: Str? = if let found = merged.url { found } else { pr.url }
+  if !HEX_OID.matches(merge_sha) {
+    return Ok(AcceptOutcome(code: 1, report: Report(
+      ok: false,
+      exit_code: 1,
+      dry_run: false,
+      run_dir: run_dir.display(),
+      pr: pr_label,
+      url: report_url,
+      merge_sha: null,
+      checks: checks,
+      ignored_files: ignored_files,
+      retire_status: null,
+      retire_detail: null,
+      claim: null,
+      plan: plan,
+      errors: [f"gh pr view after merge reported an invalid merge commit: {merge_sha}"],
+    )))
+  }
+  let merged_head = merged.head_sha ?? ""
+  if merged_head != pr.head_sha {
+    return Ok(AcceptOutcome(code: 1, report: Report(
+      ok: false,
+      exit_code: 1,
+      dry_run: false,
+      run_dir: run_dir.display(),
+      pr: pr_label,
+      url: report_url,
+      merge_sha: merge_sha,
+      checks: checks,
+      ignored_files: ignored_files,
+      retire_status: null,
+      retire_detail: null,
+      claim: null,
+      plan: plan,
+      errors: [f"merged PR head {merged_head} does not equal the checked head {pr.head_sha}; the merged commit is not the reviewed commit"],
+    )))
+  }
 
   var post_errors: List[Str] = []
   var retire_status = "not-run"
@@ -682,14 +964,32 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     Err(failure) => { post_errors = post_errors.push(f"git fetch origin failed: {failure.message}") }
   }
 
-  match host_git(host, rec.cwd, ["push", "origin", "--delete", f"refs/heads/{pr.head_ref}"], 120) {
+  let delete_ref = f"refs/heads/{pr.head_ref}"
+  let delete_args = ["push", f"--force-with-lease={delete_ref}:{pr.head_sha}", "origin", "--delete", delete_ref]
+  match host_git(host, rec.cwd, delete_args, 120) {
     Ok(deleted) => {
       if deleted.code != 0 {
-        let detail = if deleted.stderr.trim() != "" { deleted.stderr.trim() } else { f"exit {deleted.code}" }
-        post_errors = post_errors.push(f"failed to delete remote branch {pr.head_ref}: {detail}")
+        let detail = if deleted.stderr.trim() != "" { deleted.stderr.trim() } else { deleted.stdout.trim() }
+        let combined_lower = (deleted.stdout + "\n" + deleted.stderr).lower()
+        var already_deleted = "remote ref does not exist" in combined_lower
+        if !already_deleted {
+          match host_git(host, rec.cwd, ["ls-remote", "origin", delete_ref], 60) {
+            Ok(remaining) => {
+              if remaining.code == 0 and remote_sha_of(remaining.stdout.lines(), delete_ref) == null {
+                already_deleted = true
+              }
+            }
+            Err(_) => {}
+          }
+        }
+        if !already_deleted {
+          post_errors = post_errors.push(f"failed to delete remote branch {pr.head_ref} (refusing to delete a moved ref): {detail}")
+        }
       }
     }
-    Err(failure) => { post_errors = post_errors.push(f"failed to delete remote branch {pr.head_ref}: {failure.message}") }
+    Err(failure) => {
+      post_errors = post_errors.push(f"failed to delete remote branch {pr.head_ref}: {failure.message}")
+    }
   }
 
   if fetched_ok {

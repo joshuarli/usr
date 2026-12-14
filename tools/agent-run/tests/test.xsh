@@ -1507,10 +1507,9 @@ proc list_at(table: Map[Any], key: Str) -> Result[List[Any], Error] {
   table.get(key)?.require(List[Any])
 }
 
-proc accept_env(fake_bin: Path, home_dir: Path, usr_bin: Path, extra: Map[Str]) -> Map[Str] {
-  let sys_path = env.get("PATH") ?? "/usr/bin:/bin"
+proc accept_env(fake_bin: Path, home_dir: Path, extra: Map[Str]) -> Map[Str] {
   var merged: Map[Str] = {
-    PATH: f"{fake_bin.display()}:{sys_path}",
+    PATH: f"{fake_bin.display()}:/usr/bin:/bin:/usr/sbin:/sbin",
     HOME: home_dir.display(),
     GIT_TERMINAL_PROMPT: "0",
     GIT_AUTHOR_NAME: "Test",
@@ -1536,7 +1535,7 @@ proc accept_rig_env(r: AcceptRig, extra: Map[Str]) -> Map[Str] {
   for key in extra.keys() {
     if let Ok(val) = extra.get(key) { merged = merged.set(key, val) }
   }
-  accept_env(r.fake_bin, r.home_dir, r.usr_bin, merged)
+  accept_env(r.fake_bin, r.home_dir, merged)
 }
 
 proc install_fake_gh(fake_bin: Path) -> Result[Unit, Error] {
@@ -1546,14 +1545,49 @@ log="${FAKE_GH_LOG:?}"
 printf 'ARGS=' >> "$log"
 for a in "$@"; do printf '[%s]' "$a" >> "$log"; done
 printf '\n' >> "$log"
+if [ "${1:-}" = "repo" ] && [ "${2:-}" = "view" ]; then
+  default="${FAKE_GH_DEFAULT_BRANCH:-main}"
+  printf '{"defaultBranchRef":{"name":"%s"},"nameWithOwner":"%s"}\n' "$default" "${FAKE_GH_REPO_SLUG:-owner/repo}"
+  exit 0
+fi
 if [ "${1:-}" = "pr" ] && [ "${2:-}" = "view" ]; then
   if [ -f "${FAKE_GH_DIR:?}/merged" ]; then cat "$FAKE_GH_DIR/view-merged.json"; else cat "$FAKE_GH_DIR/view.json"; fi
   exit 0
 fi
 if [ "${1:-}" = "pr" ] && [ "${2:-}" = "merge" ]; then
+  match=""
+  prev=""
+  for a in "$@"; do
+    if [ "$prev" = "--match-head-commit" ]; then match="$a"; fi
+    prev="$a"
+  done
+  branch="${FAKE_GH_BRANCH:?}"
+  main="${FAKE_GH_MAIN:-main}"
+  advance_ref() {
+    ref="$1"
+    parent=$(git --git-dir="$FAKE_GH_BARE" rev-parse "$ref")
+    tree=$(git --git-dir="$FAKE_GH_BARE" rev-parse "$parent^{tree}")
+    new=$(printf 'later push\n' | GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com git --git-dir="$FAKE_GH_BARE" commit-tree "$tree" -p "$parent")
+    git --git-dir="$FAKE_GH_BARE" update-ref "$ref" "$new" "$parent"
+  }
+  if [ -n "${FAKE_GH_ADVANCE_ON_MERGE:-}" ] && [ ! -f "$FAKE_GH_DIR/advanced" ]; then
+    advance_ref "refs/heads/$branch"
+    : > "$FAKE_GH_DIR/advanced"
+  fi
+  if [ -n "$match" ]; then
+    current=$(git --git-dir="$FAKE_GH_BARE" rev-parse "refs/heads/$branch")
+    if [ "$match" != "$current" ]; then
+      echo "Head branch was modified. Review and try the merge again." >&2
+      exit 1
+    fi
+  fi
+  case "${FAKE_GH_MERGE_RESULT:-ok}" in
+    fail-open)
+      echo "auto-merge enabled; waiting for merge queue" >&2
+      exit 1
+      ;;
+  esac
   if [ -n "${FAKE_GH_BARE:-}" ]; then
-    branch="${FAKE_GH_BRANCH:?}"
-    main="${FAKE_GH_MAIN:-main}"
     old=$(git --git-dir="$FAKE_GH_BARE" rev-parse "refs/heads/$main")
     head=$(git --git-dir="$FAKE_GH_BARE" rev-parse "refs/heads/$branch")
     tree=$(git --git-dir="$FAKE_GH_BARE" rev-parse "$head^{tree}")
@@ -1562,8 +1596,19 @@ if [ "${1:-}" = "pr" ] && [ "${2:-}" = "merge" ]; then
     printf '%s\n' "$sha" > "$FAKE_GH_DIR/merge-sha"
     sed "s/@MERGE_SHA@/$sha/g" "$FAKE_GH_DIR/view-merged.json" > "$FAKE_GH_DIR/view-merged.tmp"
     mv "$FAKE_GH_DIR/view-merged.tmp" "$FAKE_GH_DIR/view-merged.json"
+    if [ -n "${FAKE_GH_DELETE_ON_MERGE:-}" ]; then
+      git --git-dir="$FAKE_GH_BARE" update-ref -d "refs/heads/$branch" "$head"
+    fi
+    if [ -n "${FAKE_GH_ADVANCE_AFTER_MERGE:-}" ]; then
+      advance_ref "refs/heads/$branch"
+      git --git-dir="$FAKE_GH_BARE" rev-parse "refs/heads/$branch" > "$FAKE_GH_DIR/later-sha"
+    fi
   fi
   : > "$FAKE_GH_DIR/merged"
+  if [ "${FAKE_GH_MERGE_RESULT:-ok}" = "fail-after-merge" ]; then
+    echo "merge command timed out after merging" >&2
+    exit 1
+  fi
   exit 0
 fi
 echo "fake gh: unsupported arguments: $*" >&2
@@ -1638,7 +1683,7 @@ proc accept_fixture(scratch: Path, name: Str, usr_root: Path) -> Result[AcceptRi
   install_fake_tmux_sessions(fake_bin)?
   let retire_target = fp"{usr_bin}/worktree-retire"
   write_exec(fp"{fake_bin}/worktree-retire", "#!/bin/sh\nexec " + shell_quote(retire_target.display()) + " \"$@\"\n")?
-  let env_git = accept_env(fake_bin, home_dir, usr_bin, {})
+  let env_git = accept_env(fake_bin, home_dir, {})
   let _ = git_checked(env_git, ["init", "-q", "--bare", origin.display()])?
   let _ = git_checked(env_git, ["--git-dir=" + origin.display(), "symbolic-ref", "HEAD", "refs/heads/main"])?
   let _ = git_checked(env_git, ["-C", seed.display(), "init", "-q"])?
@@ -1652,6 +1697,8 @@ proc accept_fixture(scratch: Path, name: Str, usr_root: Path) -> Result[AcceptRi
   let _ = git_checked(env_git, ["clone", "-q", origin.display(), repo.display()])?
   let _ = git_checked(env_git, ["-C", repo.display(), "config", "user.name", "Test"])?
   let _ = git_checked(env_git, ["-C", repo.display(), "config", "user.email", "test@example.com"])?
+  let _ = git_checked(env_git, ["-C", repo.display(), "remote", "set-url", "origin", "https://github.com/owner/repo.git"])?
+  let _ = git_checked(env_git, ["-C", repo.display(), "config", "url." + origin.display() + ".insteadOf", "https://github.com/owner/repo.git"])?
   let _ = git_checked(env_git, ["-C", repo.display(), "worktree", "add", "-q", "-b", "feat/lane", lane.display(), "origin/main"])?
   fp"{lane}/feature.txt".write("feature\n")?
   let _ = git_checked(env_git, ["-C", lane.display(), "add", "feature.txt"])?
@@ -1666,26 +1713,45 @@ proc accept_fixture(scratch: Path, name: Str, usr_root: Path) -> Result[AcceptRi
   ))
 }
 
-proc write_gh_files(
-  r: AcceptRig, head_sha: Str, state: Str, draft: Bool, mergeable: Str, checks_json: Str,
+proc write_gh_files_full(
+  r: AcceptRig, head_sha: Str, base_sha: Str, state: Str, draft: Bool, mergeable: Str,
+  checks_json: Str, head_ref: Str, is_cross: Bool, head_repo: Str, base_repo: Str, base_ref: Str,
 ) -> Result[Unit, Error] {
   let url = "https://github.com/owner/repo/pull/7"
   let draft_text = if draft { "true" } else { "false" }
+  let cross_text = if is_cross { "true" } else { "false" }
+  let repo_fields = "\"baseRefName\":" + json.encode(base_ref)? +
+    ",\"isCrossRepository\":" + cross_text +
+    ",\"headRepository\":{\"nameWithOwner\":" + json.encode(head_repo)? + "}" +
+    ",\"baseRepository\":{\"nameWithOwner\":" + json.encode(base_repo)? + "}"
   let open_body = "{\"state\":" + json.encode(state)? + ",\"isDraft\":" + draft_text +
-    ",\"mergeable\":" + json.encode(mergeable)? + ",\"headRefName\":" + json.encode(r.branch)? +
-    ",\"headRefOid\":" + json.encode(head_sha)? + ",\"baseRefOid\":" + json.encode(r.base_sha)? +
-    ",\"url\":" + json.encode(url)? + ",\"statusCheckRollup\":" + checks_json + ",\"mergeCommit\":null}\n"
+    ",\"mergeable\":" + json.encode(mergeable)? + ",\"headRefName\":" + json.encode(head_ref)? +
+    ",\"headRefOid\":" + json.encode(head_sha)? + ",\"baseRefOid\":" + json.encode(base_sha)? +
+    ",\"url\":" + json.encode(url)? + "," + repo_fields +
+    ",\"statusCheckRollup\":" + checks_json + ",\"mergeCommit\":null}\n"
   let merged_body = "{\"state\":\"MERGED\",\"isDraft\":false,\"mergeable\":\"MERGEABLE\",\"headRefName\":" +
-    json.encode(r.branch)? + ",\"headRefOid\":" + json.encode(head_sha)? +
-    ",\"baseRefOid\":" + json.encode(r.base_sha)? + ",\"url\":" + json.encode(url)? +
-    ",\"statusCheckRollup\":" + checks_json + ",\"mergeCommit\":{\"oid\":\"@MERGE_SHA@\"}}\n"
+    json.encode(head_ref)? + ",\"headRefOid\":" + json.encode(head_sha)? +
+    ",\"baseRefOid\":" + json.encode(base_sha)? + ",\"url\":" + json.encode(url)? + "," +
+    repo_fields + ",\"statusCheckRollup\":" + checks_json +
+    ",\"mergeCommit\":{\"oid\":\"@MERGE_SHA@\"}}\n"
   fp"{r.gh_dir}/view.json".write(open_body)?
   fp"{r.gh_dir}/view-merged.json".write(merged_body)?
   Ok()
 }
 
+proc write_gh_files(
+  r: AcceptRig, head_sha: Str, state: Str, draft: Bool, mergeable: Str, checks_json: Str,
+) -> Result[Unit, Error] {
+  write_gh_files_full(r, head_sha, r.base_sha, state, draft, mergeable, checks_json, r.branch, false, "owner/repo", "owner/repo", "main")
+}
+
 proc write_default_view(r: AcceptRig) -> Result[Unit, Error] {
   write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS)
+}
+
+proc patch_file(location: Path, old: Str, new: Str) -> Result[Unit, Error] {
+  location.write(location.read_text()?.replace(old, with: new))?
+  Ok()
 }
 
 proc write_accept_record(
@@ -1905,6 +1971,10 @@ proc test_accept_dry_run_mutates_nothing(launcher: Path, scratch: Path) -> Resul
   assert_true("dry run prints the merge plan", "gh pr merge 7 --repo owner/repo --merge" in res.stdout)?
   assert_true("dry run prints the retire plan", "worktree-retire" in res.stdout and "--discard-ignored" in res.stdout)?
   assert_true("dry run prints the branch deletion plan", "refs/heads/feat/lane" in res.stdout)?
+  assert_true("dry run plan names the run record path", f"record the accept outcome in {r.run_dir.display()}/run.json" in res.stdout)?
+  assert_true("dry run plan does not name the lane cwd as the record path", !(f"record the accept outcome in {r.lane.display()}" in res.stdout))?
+  assert_true("dry run plan carries --match-head-commit", "--match-head-commit " + r.head_sha in res.stdout)?
+  assert_true("dry run plan carries a lease delete", "--force-with-lease=refs/heads/feat/lane:" + r.head_sha in res.stdout)?
   let json_res = run_accept(launcher, r, ["--dry-run", "--json"], {})?
   assert_eq_int("dry run JSON passes", json_res.code, 0)?
   let report = json.decode(json_res.stdout)?.require(Map[Any])?
@@ -1940,7 +2010,9 @@ proc test_accept_success_path(launcher: Path, scratch: Path) -> Result[Unit, Err
   assert_true("report records checks seen", list_at(report, "checks")?.len() == 4)?
 
   let log = r.gh_log.read_text()?
-  assert_true("merge was called with --merge", "[pr][merge][7][--repo][owner/repo][--merge]" in log)?
+  assert_true("merge was called with --merge and --match-head-commit", "[pr][merge][7][--repo][owner/repo][--merge][--match-head-commit][" + r.head_sha + "]" in log)?
+  let success_env = accept_rig_env(r, {})
+  assert_eq_str("claim test uses a controlled PATH", success_env.get("PATH") ?? "", f"{r.fake_bin.display()}:/usr/bin:/bin:/usr/sbin:/sbin")?
   assert_true("merge was not squash or rebase", !("--squash" in log) and !("--rebase" in log))?
   let fleet_calls = fleet_log.read_text()?
   assert_true("claim was released with the recorded target and name", "FLEET_ARGS=[claim][release][build-slot-7][--as][lane-1]" in fleet_calls)?
@@ -2007,6 +2079,204 @@ proc test_accept_host_uses_ssh(launcher: Path, scratch: Path) -> Result[Unit, Er
   let calls = ssh_log.read_text()?
   assert_true("host checks went over ssh", "SSH_HOST=buildbox" in calls)?
   assert_true("host plan names the remote prefix", "ssh buildbox git" in res.stdout)?
+  Ok()
+}
+
+
+proc test_accept_repo_and_branch_safety(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_repo_branch", launcher.parent().parent().parent().parent().parent())?
+  write_default_view(r)?
+  write_succeeded_local_run(r)?
+  let git_env = accept_rig_env(r, {})
+
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "checkout", "-q", "--detach", "HEAD"])?
+  let detached = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a detached HEAD", detached.code, 3)?
+  assert_true("detached HEAD is named", "detached HEAD" in detached.stderr)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "checkout", "-q", "feat/lane"])?
+
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, "feat/other", false, "owner/repo", "owner/repo", "main")?
+  let branch_mismatch = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a branch name mismatch", branch_mismatch.code, 3)?
+  assert_true("branch mismatch is named", "does not match PR head branch feat/other" in branch_mismatch.stderr)?
+
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, true, "owner/repo", "owner/repo", "main")?
+  let cross = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a cross-repository PR", cross.code, 3)?
+  assert_true("cross-repository refusal is named", "cross-repository" in cross.stderr)?
+
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "fork/repo", "owner/repo", "main")?
+  let head_repo = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a head repository mismatch", head_repo.code, 3)?
+  assert_true("head repository mismatch is named", "PR head repository fork/repo does not match origin owner/repo" in head_repo.stderr)?
+
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "other/repo", "main")?
+  let base_repo = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a base repository mismatch", base_repo.code, 3)?
+  assert_true("base repository mismatch is named", "PR base repository other/repo does not match origin owner/repo" in base_repo.stderr)?
+
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "owner/repo", "feat/lane")?
+  let base_branch = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses to delete the PR base branch", base_branch.code, 3)?
+  assert_true("base branch refusal is named", "PR base branch" in base_branch.stderr)?
+
+  write_gh_files_full(r, "not-a-sha", r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "owner/repo", "main")?
+  let bad_head = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a non-object-id PR head SHA", bad_head.code, 3)?
+  assert_true("invalid head SHA is named", "PR head SHA is not a valid object id" in bad_head.stderr)?
+  write_gh_files_full(r, r.head_sha, "not-a-sha", "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "owner/repo", "main")?
+  let bad_base = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses a non-object-id PR base SHA", bad_base.code, 3)?
+  assert_true("invalid base SHA is named", "PR base SHA is not a valid object id" in bad_base.stderr)?
+
+
+  write_default_view(r)?
+  let repo_slug = run_accept(launcher, r, [], {FAKE_GH_REPO_SLUG: "other/repo"})?
+  assert_eq_int("accept refuses a GitHub repository slug mismatch", repo_slug.code, 3)?
+  assert_true("repository slug mismatch is named", "GitHub repository other/repo does not match origin owner/repo" in repo_slug.stderr)?
+  let default_branch = run_accept(launcher, r, [], {FAKE_GH_DEFAULT_BRANCH: "feat/lane"})?
+  assert_eq_int("accept refuses to delete the default branch", default_branch.code, 3)?
+  assert_true("default branch refusal is named", "repository default branch" in default_branch.stderr)?
+  assert_true("no merge ran for repository or branch refusals", !("[pr][merge]" in r.gh_log.read_text()?))?
+  Ok()
+}
+
+proc test_accept_checks_empty_unknown_and_ignore_case(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = accept_fixture(scratch, "accept_checks_edge", launcher.parent().parent().parent().parent().parent())?
+  write_succeeded_local_run(r)?
+
+  write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", "[]")?
+  let empty = run_accept(launcher, r, [], {})?
+  assert_eq_int("no checks pending exits 5", empty.code, 5)?
+  assert_true("no checks is named as pending", "no checks were reported" in empty.stderr)?
+  let allowed = run_accept(launcher, r, ["--allow-no-checks", "--dry-run", "--json"], {})?
+  assert_eq_int("--allow-no-checks accepts no checks", allowed.code, 0)?
+  let allowed_report = json.decode(allowed.stdout)?.require(Map[Any])?
+  assert_true("no-checks report ok", bool_at(allowed_report, "ok")? and list_at(allowed_report, "checks")?.len() == 0)?
+
+  write_gh_files(r, r.head_sha, "OPEN", false, "UNKNOWN", ACCEPT_PASSING_CHECKS)?
+  let unknown = run_accept(launcher, r, [], {})?
+  assert_eq_int("mergeable UNKNOWN is retryable", unknown.code, 5)?
+  assert_true("mergeable UNKNOWN is named", "UNKNOWN" in unknown.stderr)?
+
+  let mixed_case_checks = """[{"__typename":"CheckRun","name":"macOS-Arm","status":"QUEUED","conclusion":""},{"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"SUCCESS"}]"""
+  write_gh_files(r, r.head_sha, "OPEN", false, "MERGEABLE", mixed_case_checks)?
+  let case_ignored = run_accept(launcher, r, ["--dry-run", "--json", "--ignore-check", "MACOS-ARM"], {})?
+  assert_eq_int("--ignore-check matches check names case-insensitively", case_ignored.code, 0)?
+  let case_report = json.decode(case_ignored.stdout)?.require(Map[Any])?
+  var saw_ignored = false
+  for item in list_at(case_report, "checks")? {
+    let table = item.require(Map[Any])?
+    if str_at(table, "name")? == "macOS-Arm" and bool_at(table, "ignored")? { saw_ignored = true }
+  }
+  assert_true("case-insensitive ignored check is recorded as ignored", saw_ignored)?
+  let not_exact_case = run_accept(launcher, r, ["--dry-run", "--ignore-check", "macos"], {})?
+  assert_eq_int("--ignore-check still requires the full name", not_exact_case.code, 5)?
+  Ok()
+}
+
+proc test_accept_merge_race_and_failure_paths(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let usr_root = launcher.parent().parent().parent().parent().parent()
+
+  let r_move = accept_fixture(scratch, "accept_head_moved", usr_root)?
+  write_default_view(r_move)?
+  write_succeeded_local_run(r_move)?
+  let git_env_move = accept_rig_env(r_move, {})
+  let record_move_before = fp"{r_move.run_dir}/run.json".read_text()?
+  let moved = run_accept(launcher, r_move, [], {FAKE_GH_ADVANCE_ON_MERGE: "1"})?
+  assert_eq_int("a head moved before merge refuses the merge", moved.code, 1)?
+  assert_true("moved head is reported as still OPEN", "still OPEN" in moved.stderr and "Head branch was modified" in moved.stderr)?
+  assert_true("merge used --match-head-commit", "[--match-head-commit][" + r_move.head_sha + "]" in r_move.gh_log.read_text()?)?
+  let branch_after_move = invoke(p"/bin/sh", ["-c", "git --git-dir=" + shell_quote(r_move.origin.display()) + " show-ref --verify --quiet refs/heads/feat/lane"], git_env_move)?
+  assert_true("moved-head refusal keeps the remote branch", branch_after_move.code == 0)?
+  assert_true("moved-head refusal keeps the worktree", r_move.lane.is_dir() ?? false)?
+  assert_eq_str("moved-head refusal does not touch run.json", fp"{r_move.run_dir}/run.json".read_text()?, record_move_before)?
+
+  let r_head = accept_fixture(scratch, "accept_post_head_mismatch", usr_root)?
+  write_default_view(r_head)?
+  write_succeeded_local_run(r_head)?
+  let other_sha = "2222222222222222222222222222222222222222"
+  patch_file(fp"{r_head.gh_dir}/view-merged.json", "\"headRefOid\":\"" + r_head.head_sha + "\"", "\"headRefOid\":\"" + other_sha + "\"")?
+  let record_head_before = fp"{r_head.run_dir}/run.json".read_text()?
+  let head_mismatch = run_accept(launcher, r_head, [], {})?
+  let head_merge_sha = fp"{r_head.gh_dir}/merge-sha".read_text()?.trim()
+  assert_eq_int("a merged head mismatch fails", head_mismatch.code, 1)?
+  assert_true("merged head mismatch is named", "does not equal the checked head" in head_mismatch.stderr)?
+  assert_true("post-merge failure prints the human summary with merge sha", f"accept owner/repo#7: merged {head_merge_sha}" in head_mismatch.stdout)?
+  assert_eq_str("merged head mismatch does not record accept", fp"{r_head.run_dir}/run.json".read_text()?, record_head_before)?
+  let branch_head = invoke(p"/bin/sh", ["-c", "git --git-dir=" + shell_quote(r_head.origin.display()) + " show-ref --verify --quiet refs/heads/feat/lane"], accept_rig_env(r_head, {}))?
+  assert_true("merged head mismatch keeps the branch", branch_head.code == 0)?
+  assert_true("merged head mismatch keeps the worktree", r_head.lane.is_dir() ?? false)?
+
+  let r_open = accept_fixture(scratch, "accept_merge_open", usr_root)?
+  write_default_view(r_open)?
+  write_succeeded_local_run(r_open)?
+  let record_open_before = fp"{r_open.run_dir}/run.json".read_text()?
+  let merge_open = run_accept(launcher, r_open, [], {FAKE_GH_MERGE_RESULT: "fail-open"})?
+  assert_eq_int("a failed merge that stays OPEN exits 1", merge_open.code, 1)?
+  assert_true("failed merge reports auto-merge or queue distinctly", "still OPEN" in merge_open.stderr and "auto-merge" in merge_open.stderr)?
+  assert_true("failed merge prints no merged summary", merge_open.stdout == "")?
+  assert_eq_str("failed merge does not touch run.json", fp"{r_open.run_dir}/run.json".read_text()?, record_open_before)?
+  let branch_open = invoke(p"/bin/sh", ["-c", "git --git-dir=" + shell_quote(r_open.origin.display()) + " show-ref --verify --quiet refs/heads/feat/lane"], accept_rig_env(r_open, {}))?
+  assert_true("failed merge does not delete the branch", branch_open.code == 0)?
+  assert_true("failed merge does not retire the worktree", r_open.lane.is_dir() ?? false)?
+
+  let r_after = accept_fixture(scratch, "accept_merge_timeout", usr_root)?
+  write_default_view(r_after)?
+  write_succeeded_local_run(r_after)?
+  let fail_after = run_accept(launcher, r_after, [], {FAKE_GH_MERGE_RESULT: "fail-after-merge"})?
+  assert_eq_int("a failed merge call that actually merged continues", fail_after.code, 0)?
+  assert_true("timeout-then-merged retires the worktree", !r_after.lane.exists()?)?
+  let rec_after = read_json_map(fp"{r_after.run_dir}/run.json")?
+  let accept_after = map_at(rec_after, "accept")?
+  assert_eq_str("timeout-then-merged records the merge sha", str_at(accept_after, "merge_sha")?, fp"{r_after.gh_dir}/merge-sha".read_text()?.trim())?
+
+  let r_deleted = accept_fixture(scratch, "accept_delete_on_merge", usr_root)?
+  write_default_view(r_deleted)?
+  write_succeeded_local_run(r_deleted)?
+  let deleted_on_merge = run_accept(launcher, r_deleted, [], {FAKE_GH_DELETE_ON_MERGE: "1"})?
+  assert_eq_int("an already-deleted remote branch after merge is not a failure", deleted_on_merge.code, 0)?
+  assert_true("already-deleted remote branch still retires", !r_deleted.lane.exists()?)?
+
+  let r_later = accept_fixture(scratch, "accept_later_push", usr_root)?
+  write_default_view(r_later)?
+  write_succeeded_local_run(r_later)?
+  let later = run_accept(launcher, r_later, [], {FAKE_GH_ADVANCE_AFTER_MERGE: "1"})?
+  assert_eq_int("a later remote push is not deleted by the lease", later.code, 1)?
+  let later_sha = fp"{r_later.gh_dir}/later-sha".read_text()?.trim()
+  let later_merge_sha = fp"{r_later.gh_dir}/merge-sha".read_text()?.trim()
+  assert_true("later push failure is reported", "failed to delete remote branch" in later.stderr)?
+  assert_true("later push failure still prints the merge summary", f"accept owner/repo#7: merged {later_merge_sha}" in later.stdout)?
+  let branch_later = git_checked(accept_rig_env(r_later, {}), ["--git-dir=" + r_later.origin.display(), "rev-parse", "refs/heads/feat/lane"])?
+  assert_eq_str("later push keeps the remote branch at the later tip", branch_later, later_sha)?
+  assert_true("later tip is not the reviewed head", later_sha != r_later.head_sha)?
+
+  let r_base = accept_fixture(scratch, "accept_moved_base", usr_root)?
+  write_succeeded_local_run(r_base)?
+  let git_env_base = accept_rig_env(r_base, {})
+  let seed = fp"{r_base.root}/seed"
+  fp"{seed}/moved.txt".write("moved base\n")?
+  let _ = git_checked(git_env_base, ["-C", seed.display(), "add", "moved.txt"])?
+  let _ = git_checked(git_env_base, ["-C", seed.display(), "commit", "-q", "-m", "moved base"])?
+  let _ = git_checked(git_env_base, ["-C", seed.display(), "push", "-q", "origin", "main"])?
+  let new_base = git_checked(git_env_base, ["-C", seed.display(), "rev-parse", "HEAD"])?
+  write_gh_files_full(r_base, r_base.head_sha, new_base, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r_base.branch, false, "owner/repo", "owner/repo", "main")?
+  let base_before = invoke(p"/bin/sh", ["-c", "git -C " + shell_quote(r_base.lane.display()) + " cat-file -e " + shell_quote(new_base + "^{commit}")], git_env_base)?
+  assert_true("moved base starts absent from the lane clone", base_before.code != 0)?
+  let moved_base = run_accept(launcher, r_base, ["--dry-run"], {})?
+  assert_eq_int("accept fetches a moved base before diff --check", moved_base.code, 0)?
+  let base_after = invoke(p"/bin/sh", ["-c", "git -C " + shell_quote(r_base.lane.display()) + " cat-file -e " + shell_quote(new_base + "^{commit}")], git_env_base)?
+  assert_true("moved base object is present after the check", base_after.code == 0)?
+
+  let r_placeholder = accept_fixture(scratch, "accept_placeholder_branch", usr_root)?
+  write_succeeded_local_run(r_placeholder)?
+  let git_env_ph = accept_rig_env(r_placeholder, {})
+  let placeholder_branch = "feat/@DIFF_RANGE@"
+  let _ = git_checked(git_env_ph, ["-C", r_placeholder.lane.display(), "branch", "-m", placeholder_branch])?
+  let _ = git_checked(git_env_ph, ["-C", r_placeholder.lane.display(), "push", "-q", "origin", placeholder_branch])?
+  write_gh_files_full(r_placeholder, r_placeholder.head_sha, r_placeholder.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, placeholder_branch, false, "owner/repo", "owner/repo", "main")?
+  let placeholder = run_accept(launcher, r_placeholder, ["--dry-run"], {})?
+  assert_eq_int("placeholder-like branch text is substituted in one pass", placeholder.code, 0)?
   Ok()
 }
 
@@ -2080,6 +2350,12 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: accept reports a missing fleet command and container-ownership retirement failures"
   test_accept_host_uses_ssh(launcher, scratch)?
   print "ok: accept runs host checks over bounded ssh helpers"
+  test_accept_repo_and_branch_safety(launcher, scratch)?
+  print "ok: accept refuses detached/mismatched branches, cross-repository PRs, repo mismatches, and protected branches"
+  test_accept_checks_empty_unknown_and_ignore_case(launcher, scratch)?
+  print "ok: accept treats empty checks and UNKNOWN as retryable and matches ignore-check case-insensitively"
+  test_accept_merge_race_and_failure_paths(launcher, scratch)?
+  print "ok: accept guards head races, re-reads after failed merges, leases branch deletes, fetches moved bases, and substitutes placeholders once"
   Ok()
 }
 

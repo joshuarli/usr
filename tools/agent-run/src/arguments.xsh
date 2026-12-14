@@ -55,6 +55,7 @@ export type AcceptOptions = {
   run_dir: Str,
   pr: Str,
   ignore_checks: List[Str],
+  allow_no_checks: Bool,
   as_json: Bool,
   dry_run: Bool,
 }
@@ -190,25 +191,28 @@ const LIST_HELP = """
   """
 
 const ACCEPT_HELP = """
-  usage: agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--json] [--dry-run]
+  usage: agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-no-checks] [--json] [--dry-run]
 
   Verifies a succeeded run before merging its pull request, then retires the lane worktree and records
   the outcome in run.json. All checks run before any mutation:
     1. the run is terminal and succeeded, with no live tmux session or process and exit code 0;
     2. the lane worktree is clean (ignored files are reported, not blocking);
-    3. the lane branch HEAD equals the PR head SHA and origin's branch ref;
-    4. git diff --check over base...head is clean;
-    5. the PR is open, not draft, mergeable, and its checks concluded success, skipped or neutral.
+    3. the lane branch HEAD equals the PR head SHA and origin's branch ref, the worktree's origin
+       matches the PR's repository, and the PR is not cross-repository;
+    4. the PR base is fetched and git diff --check over base...head is clean;
+    5. the PR is open, not draft, mergeable (UNKNOWN is retryable), and its checks concluded
+       success, skipped or neutral; no checks is pending unless --allow-no-checks is given.
 
   Options:
     --pr OWNER/REPO#N     Pull request to merge (required)
-    --ignore-check NAME   Ignore one check by exact name (repeatable)
+    --ignore-check NAME   Ignore one check by exact name, case-insensitively (repeatable)
+    --allow-no-checks     Allow a PR that reports no checks at all
     --json                Print one result object
     --dry-run             Run every check and print the plan without mutating anything
     -h, --help            Show this help text
 
-  Exit status: 0 accepted (or dry run passed), 2 usage, 3 refused by a check, 5 checks pending,
-  1 a command or post-merge step failed.
+  Exit status: 0 accepted (or dry run passed), 2 usage, 3 refused by a check, 5 retryable (pending
+  checks, mergeable UNKNOWN or no checks), 1 a command or post-merge step failed.
 
   Examples:
     agent-run accept .work/tmp/lane-1 --pr joshuarli/usr#140
@@ -588,6 +592,7 @@ proc parse_accept(argv: List[Str]) -> Result[CliCommand, Error] {
   var run_dir: Str? = null
   var pr: Str? = null
   var ignore_checks: List[Str] = []
+  var allow_no_checks = false
   var as_json = false
   var dry_run = false
   var i = 0
@@ -605,6 +610,9 @@ proc parse_accept(argv: List[Str]) -> Result[CliCommand, Error] {
       }
       ignore_checks = ignore_checks.push(name)
       i += 2
+    } else if token == "--allow-no-checks" {
+      allow_no_checks = true
+      i += 1
     } else if token == "--json" {
       as_json = true
       i += 1
@@ -634,7 +642,7 @@ proc parse_accept(argv: List[Str]) -> Result[CliCommand, Error] {
     status: null,
     wait: null,
     list: null,
-    accept: AcceptOptions(run_dir: chosen_dir, pr: chosen_pr, ignore_checks: ignore_checks, as_json: as_json, dry_run: dry_run),
+    accept: AcceptOptions(run_dir: chosen_dir, pr: chosen_pr, ignore_checks: ignore_checks, allow_no_checks: allow_no_checks, as_json: as_json, dry_run: dry_run),
   ))
 }
 
