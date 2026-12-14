@@ -226,7 +226,7 @@ class PlannerTests(unittest.TestCase):
     def test_each_xsh_test_module_selects_its_own_check(self):
         modules = {"test_json_text.xsh": "xsh-json-text", "test_xsh_host.py": "xsh-host", "test_xsh_tools_pi.py": "xsh-tools-pi",
                    "test_links.py": "xsh-links", "test_xsh_acquire.py": "xsh-acquire", "test_xsh_concurrency.py": "xsh-concurrency",
-                   "test_xsh_bridges.py": "xsh-bridges"}
+                   "test_xsh_bridges.xsh": "xsh-bridges"}
         for module, check_id in modules.items():
             with self.subTest(module=module):
                 self.assertIn(check_id, ids(checks.plan([Change(f"tools/sync/{module}")], LINUX, no_shebang)))
@@ -259,7 +259,7 @@ class PlannerTests(unittest.TestCase):
         plan = checks.plan([Change("tools/sync/sync_host.xsh")], offline, no_shebang)
         skips = {p.check.id: p.skip for p in plan.checks}
         self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-host"])
-        self.assertEqual('slow; run `TMPDIR="$PWD/.work/tmp" sh bootstrap/buildlib-run -- -P -s tools/sync/test_xsh_bridges.py` before merging', skips["xsh-bridges"])
+        self.assertEqual('slow; run `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_bridges` before merging', skips["xsh-bridges"])
         self.assertEqual("requires the pinned XSH runtime: no network", skips["xsh-lock"])
         self.assertEqual(len(PER_PUSH_XSH), len(asked))
         self.assertEqual([], [p.check.id for p in checks.plan([Change("tools/decide/new.txt")], offline, no_shebang).checks if p.check.xsh])
