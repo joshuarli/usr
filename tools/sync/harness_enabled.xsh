@@ -52,6 +52,8 @@ Bare invocation prints this help. After --launch, all arguments belong to the
 selected harness, including --help and --; they are not rewritten.
 """
 
+const NEGATIVE_NUMBER = rx"^-([0-9]+|[0-9]*\.[0-9]+)$"
+
 type Parsed = {harness: Str?, auth_export: Bool, launch: List[Str]?, remaining: List[Str]}
 
 error Usage = Invalid(message: Str)
@@ -65,17 +67,7 @@ pure choices() -> List[Str] {
 }
 
 pure number_like(token: Str) -> Bool {
-  let digits = if token.starts_with("-") { token.byte_slice(1) } else { "" }
-  if digits == "" { return false }
-  let parts = digits.split(".")
-  if parts.len() > 2 { return false }
-  for part in parts {
-    for index in range(part.byte_len()) {
-      let digit = part.byte_slice(index, length: 1)
-      if digit < "0" or digit > "9" { return false }
-    }
-  }
-  if parts.len() == 1 { parts[0] != "" } else { parts[1] != "" }
+  NEGATIVE_NUMBER.matches(token)
 }
 
 pure positional(token: Str) -> Bool {

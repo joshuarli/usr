@@ -493,7 +493,7 @@ proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig:
 
 proc switch_helper_parser_rejects_usage_errors_and_preserves_launch_help(rig: Rig) -> Result[Unit, Error] {
   for args in [["missing"], ["--auth-export"], ["cmd", "--launch"], ["pi", "--auth-export"], ["opencode", "--auth-export", "extra"],
-               ["pi", "--la"], ["pi", "--bad", "--launch", "--"]] {
+               ["pi", "--la"], ["pi", "--bad", "--launch", "--"], ["-é"], ["pi", "-é"]] {
     let result = helper_run(rig, rig.scene, args)?
     xsh_test.same_int(json.encode(args)?, result.code, 2)?
     xsh_test.has(json.encode(args)?, result.err, "usage: harness-enabled")?
