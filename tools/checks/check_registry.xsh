@@ -148,7 +148,8 @@ const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instruct
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md",
   "docs/agent-setup.md"]
-const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled"]
+const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.py", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
+                          "dotfiles/base/.local/bin/harness-enabled"]
 const DEVIN_GUARD = Area(label: "Devin native bridge guard")
 const STANDARDS_INPUTS = ["tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
   "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run"]
@@ -221,7 +222,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       ["tools/pi-subagent-bridge/src/worker-env.ts", "tools/pi-subagent-bridge/src/pi-port.ts", "tools/pi-subagent-bridge/src/sdk-worker.ts",
       "tools/pi-subagent-bridge/src/codex.ts", "tools/pi-subagent-bridge/src/command.ts", "tools/pi-subagent-bridge/test/worker-env.test.ts"],
       needs: ["node"]),
-    chk("bridge", [BRIDGE], ["npm", "test"], ["tools/pi-subagent-bridge/", "harnesses.json"], cwd: "tools/pi-subagent-bridge", tmpdir: true,
+    chk("bridge", [BRIDGE], ["npm", "test"], ["tools/pi-subagent-bridge/", @HARNESS_SWITCHES, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], cwd: "tools/pi-subagent-bridge", tmpdir: true,
       needs: ["npm"]),
     chk("devin-provider", [DEVIN_PROVIDER], ["node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/devin-provider.test.ts"],
       ["harnesses.json", "tools/pi-subagent-bridge/src/devin-provider.ts", "tools/pi-subagent-bridge/src/harnesses.ts",
