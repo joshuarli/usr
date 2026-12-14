@@ -1030,8 +1030,17 @@ proc test_claude_failures_and_refusals(launcher: Path, scratch: Path) -> Result[
   for word in script_pids.split("\n") {
     if let Ok(orphan_pid) = word.trim().parse_int() { let _ = process.kill(orphan_pid, signal: "KILL") }
   }
-  let orphaned = invoke(launcher, ["status", out_orphan.display(), "--json"], rig_env(r, {}))?
-  let rec_orphan = json.decode(orphaned.stdout)?.require(Map[Any])?
+  var orphaned = invoke(launcher, ["status", out_orphan.display(), "--json"], rig_env(r, {}))?
+  var rec_orphan = json.decode(orphaned.stdout)?.require(Map[Any])?
+  var orphan_detail = opt_str_at(map_at(map_at(rec_orphan, "completion")?, "execution")?, "detail")? ?? ""
+  var orphan_tries = 0
+  while !("lane process(es) are still running" in orphan_detail) and orphan_tries < 30 {
+    time.sleep(100ms)?
+    orphaned = invoke(launcher, ["status", out_orphan.display(), "--json"], rig_env(r, {}))?
+    rec_orphan = json.decode(orphaned.stdout)?.require(Map[Any])?
+    orphan_detail = opt_str_at(map_at(map_at(rec_orphan, "completion")?, "execution")?, "detail")? ?? ""
+    orphan_tries = orphan_tries + 1
+  }
   let exec_orphan = map_at(map_at(rec_orphan, "completion")?, "execution")?
   assert_eq_str("a killed session is not running", str_at(map_at(map_at(rec_orphan, "completion")?, "transport")?, "state")?, "unknown")?
   assert_eq_str("a killed session is unknown", str_at(exec_orphan, "status")?, "unknown")?
