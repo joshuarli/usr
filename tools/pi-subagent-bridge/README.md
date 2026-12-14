@@ -62,7 +62,7 @@ The explicit CLI shim is installed at `~/.local/bin/pi-subagent-bridge`. No Open
 
 The core runs on Node without npm production dependencies. Pi packages and YAML belong to the optional Pi adapter. Production routes and saved session formats remain unchanged. Missing Pi reports an unavailable optional route. Reading historical Pi process evidence does not require the SDK.
 
-To register the bridge without installing Pi, run `python3 -I tools/sync/claude-worker.py install --core` from the repository root. `check --core` checks that registration. The Pi registration helper also accepts `--core`. These commands preserve existing dependency links and companion files. Supply executable locations through `PATH`; caller locations take priority over conventional tool directories appended by the server.
+To register the bridge without installing Pi, run `sh tools/sync/run-xsh.sh bridge_worker claude install --core` from the repository root. `check --core` checks that registration. `bridge_worker pi` registers with Pi and also accepts `--core`. These commands preserve existing dependency links and companion files. Supply executable locations through `PATH`; caller locations take priority over conventional tool directories appended by the server.
 
 For core development, run `./dev-install.sh --core` from this directory. Use a fresh checkout to verify package absence. The default developer installation includes the pinned optional adapter dependencies.
 
@@ -280,8 +280,7 @@ npm test
 cd ../..
 sh dotfiles/xsh-test.sh pi
 sh dotfiles/xsh-test.sh orchestrate
-python3 -I tools/sync/claude-worker-test.py
-python3 -I tools/sync/pi-worker-test.py
+TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_bridge_worker
 TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_bridges
 ```
 

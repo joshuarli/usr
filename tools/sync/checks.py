@@ -71,7 +71,6 @@ def xs(path: str, *tests: str) -> tuple[str, ...]:
 
 SBX = Area("`dotfiles/base/.local/bin/sbx` or its policy spec")
 DECIDE = Area("`tools/decide`")
-DOCTOR = Area("`sync doctor` and default tool inventory")
 GUARD = Area("Pi Git tool-call guard")
 PI_RELEASE = Area("Pi release pin, installer, launcher, or SDK closure")
 CPUGUARD = Area("`cpu-guard`")
@@ -165,7 +164,7 @@ USR_HOOK_RELEASE_INPUTS = tuple("tools/usr-hook/" if path == "tools/usr-hook" el
 STANDARDS_INPUTS = ("tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
                     "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")
 BOOTSTRAP = ("bootstrap/buildlib-run", "bootstrap/python.lock")
-WORKER_REG = ("tools/sync/claude-worker.py", "tools/sync/pi-worker.py", "tools/pi/sync_bridge.py")
+WORKER_REG = ("tools/pi/sync_bridge.py",)
 XSH_RUNTIME = ("bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
                "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh")
 WORKFLOW_LINT_INPUTS = ("tools/workflow-lint/", "dotfiles/base/.local/bin/workflow-lint", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run")
@@ -211,8 +210,6 @@ REGISTRY: tuple[Check, ...] = (
     Check("pi-sync-bridge-offline", (PI_BRIDGE_INSTALL,), bl("tools/pi/test_sync_bridge_offline.py"),
           (*WORKER_REG, *HARNESS_SWITCHES, *XSH_RUNTIME, "sync", "tools/sync/*.xsh", "tools/pi/test_sync_bridge_offline.py",
            "tools/pi/runtime.pin.json", "tools/pi/release_cache.py"), note="in a disposable checkout"),
-    Check("claude-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/claude-worker-test.py"), ("tools/sync/claude-worker.py", "tools/sync/claude-worker-test.py")),
-    Check("pi-worker", (PI_BRIDGE_INSTALL,), py("tools/sync/pi-worker-test.py"), ("tools/sync/pi-worker.py", "tools/sync/pi-worker-test.py")),
     Check("mail", (MAIL_CLIENT,), ("python3", "-m", "unittest", "discover", "-s", "tools/mail"),
           ("tools/mail/", "dotfiles/base/.local/bin/agent-mail", "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "harnesses.json"), tmpdir=True),
     Check("worker-env", (BRIDGE,), ("node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/worker-env.test.ts"),
@@ -240,7 +237,9 @@ REGISTRY: tuple[Check, ...] = (
           ("sync", *BOOTSTRAP, *XSH_RUNTIME, "tools/sync/test_launcher.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"), tmpdir=True, xsh=True),
     xsh_check("xsh-json-text", "test_json_text.xsh", run=xs, replayed=True),
     xsh_check("xsh-prepared", "test_xsh_prepared.xsh", run=xs, replayed=True),
-    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", run=xs, replayed=True),
+    xsh_check("xsh-bridge-worker", "test_xsh_bridge_worker.xsh", run=xs, fixture=("harnesses.json", "tools/pi/runtime.pin.json")),
+    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", run=xs, replayed=True,
+              fixture=("tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
     xsh_check("xsh-auth", "test_xsh_auth.xsh", run=xs, replayed=True),
     xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.xsh", run=xs, replayed=True),
     xsh_check("xsh-host", "test_xsh_host.xsh", run=xs, replayed=True),
@@ -362,7 +361,6 @@ REGISTRY: tuple[Check, ...] = (
     Check("standards-xsh", (STANDARDS,), ("sh", "tools/standards/reference-corpus.sh", "check"), STANDARDS_INPUTS),
     Check("policy-generated", (POLICY,), ("node", "tools/policy/generate.ts", "--check"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", *GENERATED_POLICY), needs=("node",)),
     Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts", "tools/policy/claim.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
-    Check("capability-inventory", (POLICY, DOCTOR), py("tools/sync/test_capabilities.py"), ("tools/sync/capabilities.py", "tools/sync/test_capabilities.py", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
     Check("policy-visualization", (POLICY,), ("node", "tools/policy/subagent-visualization.ts", "--check"),
           ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "docs/subagents.html"), needs=("node",)),
     Check("policy-visualization-test", (POLICY,), ("node", "--test", "tools/policy/subagent-visualization.test.ts"),
@@ -463,8 +461,8 @@ SUITE: tuple[str, ...] = (
     "ci-campaign", "xsh-tools-pi", "xsh-tools-harness-b", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-node", "xsh-acquire",
     "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign",
     "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline",
-    "pi-release-install", "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "claude-worker", "pi-worker",
-    "sync-integration", "xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock",
+    "pi-release-install", "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync",
+    "sync-integration", "xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock",
     "workflow-lint-parity", "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider",
     "orchestrate", "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
     "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",

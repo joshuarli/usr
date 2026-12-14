@@ -1,4 +1,4 @@
-##! sync_capabilities on synthetic inventories, replayed against fixtures recorded from `capabilities.py --doctor`.
+##! sync_capabilities on synthetic inventories, replayed against fixtures recorded from the retired Python `capabilities.py --doctor`, with cases that assert directly.
 
 use sync_capabilities
 use xsh_prepared as xp
@@ -12,6 +12,19 @@ const INVENTORY = r"""{"capabilities": [
   {"id": "b", "label": "fork", "status": {"zeta": "unverified", "codex": "verified", "alpha": "manual"}, "evidence": {"codex": "check-codex"}},
   {"id": "c", "label": "hooks", "status": {"zeta": "manual", "codex": "manual", "alpha": "unsupported"}, "evidence": {}}
 ]}"""
+
+## What one doctor run on a policy and switches written under the case root reported: the lines, or the reason it failed.
+type Reported = {failed: Bool, lines: List[Str], reason: Str}
+
+proc reported(c: xp.Case, policy: Bytes, found: Str) -> Result[Reported, Error] {
+  let policy_file = fp"{c.root}/policy.json"
+  policy_file.write(policy)?
+  fp"{c.root}/harnesses.json".write(found)?
+  match sync_capabilities.unverified(policy_file, fp"{c.root}/harnesses.json") {
+    Ok(lines) => Ok(Reported(failed: false, lines: lines, reason: ""))
+    Err(failure) => Ok(Reported(failed: true, lines: [], reason: failure.message))
+  }
+}
 
 ## The switchboard in HARNESSES order, as Python wrote it; overrides replace a value.
 pure switches(overrides: Map[Any]) -> Str {
@@ -97,14 +110,44 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc doctor_reports_only_enabled_unverified_capabilities(c: xp.Case) -> Result[Unit, Error] {
+  let policy = r"""{"capabilities": [{"id": "bridge", "label": "Bridge", "status": {"claude": "verified", "opencode": "unverified", "codex": "unverified", "devin": "manual"}, "evidence": {"claude": "check.ts"}}]}"""
+  let found = r"""{"claude": true, "opencode": true, "codex": false, "devin": true}"""
+  let result = reported(c, bytes.from_text(policy), found)?
+  xp.expect(!result.failed, f"the doctor failed: {result.reason}")?
+  xp.same_json("enabled and unverified only", result.lines, ["opencode: unverified Bridge"])
+}
+
+proc bridge_feature_switch_is_not_a_harness_capability(c: xp.Case) -> Result[Unit, Error] {
+  let policy = r"""{"capabilities": [{"id": "bridge", "label": "Bridge", "status": {"claude": "manual"}, "evidence": {}}]}"""
+  for enabled in [false, true] {
+    let found = f"{{\"claude\": true, \"pi-subagent-bridge\": {json.encode(enabled)?}, \"devin-free\": {json.encode(enabled)?}}}"
+    let result = reported(c, bytes.from_text(policy), found)?
+    xp.expect(!result.failed, f"the doctor failed with the feature switches {json.encode(enabled)?}: {result.reason}")?
+    xp.same_json(f"feature switches {json.encode(enabled)?}", result.lines, [])?
+  }
+  Ok()
+}
+
+proc non_utf8_inventory_fails_loudly(c: xp.Case) -> Result[Unit, Error] {
+  let result = reported(c, bytes.from_ints([255, 254])?, r"""{"claude": true}""")?
+  xp.expect(result.failed, "an inventory that is not UTF-8 was accepted")?
+  xp.has("the reason", result.reason, "not UTF-8")?
+  xp.same_json("no lines", result.lines, [])
+}
+
 const CASES = [ORDER, "CapabilityTests.test_invalid_inventories_fail"]
-const REPLAY_CASES = ["CapabilityTests.test_a_corrupted_fixture_fails_the_replay"]
+const REPLAY_CASES = ["CapabilityTests.test_a_corrupted_fixture_fails_the_replay", "CapabilityTests.test_doctor_reports_only_enabled_unverified_capabilities",
+                      "CapabilityTests.test_bridge_feature_switch_is_not_a_harness_capability", "CapabilityTests.test_non_utf8_inventory_fails_loudly"]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "CapabilityTests.test_lines_follow_switchboard_and_inventory_order" => lines_follow_switchboard_and_inventory_order(c)
     "CapabilityTests.test_invalid_inventories_fail" => invalid_inventories_fail(c)
     "CapabilityTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
+    "CapabilityTests.test_doctor_reports_only_enabled_unverified_capabilities" => doctor_reports_only_enabled_unverified_capabilities(c)
+    "CapabilityTests.test_bridge_feature_switch_is_not_a_harness_capability" => bridge_feature_switch_is_not_a_harness_capability(c)
+    "CapabilityTests.test_non_utf8_inventory_fails_loudly" => non_utf8_inventory_fails_loudly(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

@@ -6,7 +6,7 @@ use xsh_prepared as xp
 
 ## The path in a home that holds the seeded tool cache, which fixtures do not record.
 export const SKIPPED = [".local/share/buildlib/cache"]
-const COPIED_FILES = ["capabilities.py", "claude-worker.py", "pi-worker.py", "usr-hook.pin.json"]
+const COPIED_FILES = ["usr-hook.pin.json"]
 const PROGRAM_TEXT = "#!/bin/sh\nexit 0\n"
 
 ## The host identity the launcher reads from uname.

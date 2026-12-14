@@ -53,8 +53,7 @@ jobs:
           TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline
           sh bootstrap/buildlib-run -- -P -s tools/pi/test_sync_bridge_offline.py
           sh dotfiles/xsh-test.sh pi
-          python3 -I tools/sync/pi-worker-test.py
-          python3 -I tools/sync/claude-worker-test.py
+          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_bridge_worker
           # The full repository suite expects no system PyYAML C extension; isolate it
           # from GitHub runner site-packages without installing any pip packages.
           python3 -m venv --without-pip .work/isolated-python
