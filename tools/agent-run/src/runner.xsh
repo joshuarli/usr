@@ -14,7 +14,8 @@ type ExecOutcome = {
   exit_code: Int?,
 }
 
-type SshResult = {
+## Exit code and output of a script run on a lane host.
+export type SshResult = {
   code: Int,
   stdout: Str,
   stderr: Str,
@@ -26,24 +27,68 @@ export type LaneResult = {
   rec: record.RunRecord,
 }
 
-const REMOTE_PATH = r"$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin"
+## The prompt that resumes a lane whose turn ended with work outstanding.
+export const CONTINUE_PROMPT = "Your previous turn ended while background work was still running, or while you said you were waiting. Do not end your turn until that work has finished: wait for it inline (poll its output with bounded sleeps), read its result, finish the original task, and report. If everything is already complete, reply with the final result."
 
-pure sh_quote(text: Str) -> Str {
+## PATH prefix for scripts run on a lane host, since a login shell may ignore an exported PATH.
+export const REMOTE_PATH = r"$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin"
+
+## Single-quote text as one POSIX shell word.
+export pure sh_quote(text: Str) -> Str {
   "'" + text.replace("'", with: "'\"'\"'") + "'"
 }
 
-pure sanitize_session(raw: Str) -> Str {
+# The longest tmux session name suffix agent-run derives from a run directory name.
+const SESSION_NAME_CHARS = 36
+
+## Derive a tmux session name from a run directory name.
+export pure sanitize_session(raw: Str) -> Str {
   let clean = match regex.compile("[^A-Za-z0-9_-]+") {
     Ok(compiled) => compiled.replace(raw, with: "-")
     Err(_) => "run"
   }
   let trimmed = clean.trim()
   let base = if trimmed == "" { "run" } else { trimmed }
-  let capped = if base.count_chars() > 36 { base[0..36] } else { base }
+  # A longer name keeps a prefix and gains a digest of the whole raw name, so long names that share a prefix stay distinct.
+  let capped = if base.count_chars() > SESSION_NAME_CHARS {
+    let digest = bytes.from_text(raw).sha256().hex()[0..8]
+    base[0..SESSION_NAME_CHARS - 9] + "-" + digest
+  } else {
+    base
+  }
   f"agent-run-{capped}"
 }
 
-proc absolute_path(raw: Str) -> Result[Path, Error] {
+# How long a run-directory lock is waited for, in seconds.
+const LOCK_WAIT_SECONDS = 120
+
+## Take the run directory's lock (a `.lock` directory holding the owner's pid), waiting for another launcher to release it.
+## A lock whose owner is gone is taken over. Lost updates to run.json are prevented only for callers that hold it.
+export proc lock_run(run_dir: Path) -> Result[Unit, Error] {
+  let pid = process.current_pid()?
+  let lock = sh_quote(f"{run_dir.display()}/.lock")
+  let script = f"i=0; while ! mkdir {lock} 2>/dev/null; do " +
+    f"p=$(cat {lock}/pid 2>/dev/null); " +
+    r"""if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf """ + lock + r"""; continue; fi; """ +
+    f"i=$((i + 1)); if [ \"$i\" -ge {LOCK_WAIT_SECONDS * 5} ]; then echo 'run directory is locked by another agent-run: remove ' {lock} ' if no agent-run is using it' >&2; exit 1; fi; sleep 0.2; done; " +
+    f"printf '%s\\n' {pid} > {lock}/pid"
+  let held = ssh_run("localhost", script, p"/dev/null", LOCK_WAIT_SECONDS + 30)?
+  if held.code != 0 {
+    return Err(RunnerError.Failed(held.stderr.trim()))
+  }
+  Ok()
+}
+
+## Release the run directory's lock. A lock that is already gone is not an error.
+export proc unlock_run(run_dir: Path) {
+  let pid_file = fp"{run_dir}/.lock/pid"
+  if pid_file.exists() ?? false { let _ = pid_file.remove() }
+  let lock = fp"{run_dir}/.lock"
+  if lock.exists() ?? false { let _ = lock.remove() }
+}
+
+## Resolve raw against the working directory and normalize it.
+export proc absolute_path(raw: Str) -> Result[Path, Error] {
   let location = Path(raw)
   if location.starts_with(p"/") {
     return Ok(location.normalize())
@@ -52,7 +97,8 @@ proc absolute_path(raw: Str) -> Result[Path, Error] {
   Ok(fp"{here}/{location}".normalize())
 }
 
-proc mkdir_p(location: Path) -> Result[Unit, Error] {
+## Create location and any missing parents.
+export proc mkdir_p(location: Path) -> Result[Unit, Error] {
   if location.is_dir() ?? false { return Ok() }
   let parent = location.parent()
   if parent != location {
@@ -64,7 +110,8 @@ proc mkdir_p(location: Path) -> Result[Unit, Error] {
   Ok()
 }
 
-proc default_run_dir(cwd: Str, harness: Str, host: Str?) -> Result[Path, Error] {
+## Choose a timestamped run directory: local lanes under the cwd, remote lanes under the scratch directory.
+export proc default_run_dir(cwd: Str, harness: Str, host: Str?) -> Result[Path, Error] {
   let stamp = time.now()
   let pid = process.current_pid()?
   let name = f"{stamp}-{harness}-{pid}"
@@ -182,14 +229,23 @@ proc run_process(program: Str, argv: List[Str], work_dir: Path, stdin_path: Path
   Ok(ExecOutcome(state: "exited", exit_code: code))
 }
 
-proc ssh_run(host: Str, script: Str, stdin_path: Path, timeout_seconds: Int) -> Result[SshResult, Error] {
+## Run a POSIX sh script on host with a timeout: over non-interactive ssh, or directly for this machine.
+export proc ssh_run(host: Str, script: Str, stdin_path: Path, timeout_seconds: Int) -> Result[SshResult, Error] {
+  if host.starts_with("-") {
+    return Err(RunnerError.Failed(f"refusing host {host}: a host name must not start with -"))
+  }
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let dir = scratch.host_path()?
   let out = fp"{dir}/stdout"
   let err = fp"{dir}/stderr"
-  let argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "sh -c " + sh_quote(script)]
-  let plan = process.command_argv("ssh", argv, stdin: stdin_path, stdout: out, stderr: err, timeout: time.seconds(timeout_seconds))
+  let program = if arguments.is_local_host(host) { "sh" } else { "ssh" }
+  let argv = if arguments.is_local_host(host) {
+    ["sh", "-c", script]
+  } else {
+    ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", host, "sh -c " + sh_quote(script)]
+  }
+  let plan = process.command_argv(program, argv, stdin: stdin_path, stdout: out, stderr: err, timeout: time.seconds(timeout_seconds))
   let status = match process.run(plan) {
     Ok(found) => found
     Err(failure) => {
@@ -357,6 +413,7 @@ proc launch_remote(
     ids: record.Ids(
       thread_id: if harness == "codex" { resume_id } else { null },
       conversation_id: if harness == "agy" { resume_id } else { null },
+      session_id: null,
     ),
     model_evidence: evidence.ModelEvidence(
       level: "requested",
@@ -377,6 +434,8 @@ proc launch_remote(
       last_message: last_local.display(),
     ),
     turns: turn,
+    slot: null,
+    turn_guard: null,
   )
   record.save(run_dir, rec)?
   Ok(rec)
@@ -427,7 +486,7 @@ proc refresh_remote(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRe
   let sess = remote.tmux_session
   let script = "PATH=" + REMOTE_PATH + "; export PATH; " +
     "tm=$(command -v tmux || true); " +
-    r"""if [ -n "$tm" ] && "$tm" has-session -t """ + sh_quote(sess) + r""" 2>/dev/null; then printf 'ALIVE=1\n'; else printf 'ALIVE=0\n'; fi; """ +
+    r"""if [ -n "$tm" ] && "$tm" has-session -t """ + sh_quote("=" + sess) + r""" 2>/dev/null; then printf 'ALIVE=1\n'; else printf 'ALIVE=0\n'; fi; """ +
     "if [ -f " + sh_quote(rdir + "/exit_code") + r""" ]; then printf 'EXIT=%s\n' "$(cat """ + sh_quote(rdir + "/exit_code") + r""")"; else printf 'EXIT=\n'; fi; """ +
     "printf 'EVENTS_BEGIN\\n'; " +
     "if [ -f " + sh_quote(rdir + "/events.jsonl") + " ]; then cat " + sh_quote(rdir + "/events.jsonl") + "; fi"
@@ -480,7 +539,7 @@ proc refresh_remote(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRe
     cwd: rec.cwd,
     host: rec.host,
     remote: rec.remote,
-    ids: record.Ids(thread_id: tid, conversation_id: cid),
+    ids: record.Ids(thread_id: tid, conversation_id: cid, session_id: rec.ids.session_id),
     model_evidence: ev,
     completion: record.Completion(
       transport: record.Transport(state: transport_state, exit_code: exit_code, terminal_event: parsed.terminal_event),
@@ -494,6 +553,8 @@ proc refresh_remote(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRe
     ),
     artifacts: rec.artifacts,
     turns: rec.turns,
+    slot: rec.slot,
+    turn_guard: rec.turn_guard,
   )
   record.save(run_dir, updated)?
   Ok(updated)
@@ -523,7 +584,7 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
     cwd: rec.cwd,
     host: rec.host,
     remote: rec.remote,
-    ids: record.Ids(thread_id: tid, conversation_id: cid),
+    ids: record.Ids(thread_id: tid, conversation_id: cid, session_id: rec.ids.session_id),
     model_evidence: ev,
     completion: record.Completion(
       transport: record.Transport(
@@ -541,6 +602,8 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
     ),
     artifacts: rec.artifacts,
     turns: rec.turns,
+    slot: rec.slot,
+    turn_guard: rec.turn_guard,
   )
   if transport_state == "running" { return Ok(updated) }
   record.save(run_dir, updated)?
@@ -595,6 +658,8 @@ proc save_running_local(
     ),
     artifacts: artifacts,
     turns: turns,
+    slot: null,
+    turn_guard: null,
   )
   fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
   record.save(run_dir, rec)
@@ -636,7 +701,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
   let last_path = fp"{run_dir}/last.md"
   save_running_local(
     run_dir, opts.harness, resolved, opts.profile, cwd_str,
-    record.Ids(thread_id: null, conversation_id: null),
+    record.Ids(thread_id: null, conversation_id: null, session_id: null),
     record.Artifacts(brief: brief_copy.display(), events: events_path.display(), stderr: stderr_path.display(), last_message: last_path.display()),
     1,
   )?
@@ -668,7 +733,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
     cwd: cwd_str,
     host: null,
     remote: null,
-    ids: record.Ids(thread_id: parsed.thread_id, conversation_id: parsed.conversation_id),
+    ids: record.Ids(thread_id: parsed.thread_id, conversation_id: parsed.conversation_id, session_id: null),
     model_evidence: ev,
     completion: record.Completion(
       transport: record.Transport(state: outcome.state, exit_code: outcome.exit_code, terminal_event: parsed.terminal_event),
@@ -687,6 +752,8 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
       last_message: last_path.display(),
     ),
     turns: 1,
+    slot: null,
+    turn_guard: null,
   )
   record.save(run_dir, rec)?
   Ok(LaneResult(run_dir: run_dir, rec: rec))
@@ -710,10 +777,14 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[Lan
       return Err(RunnerError.Failed("cannot resume agy run: no conversation_id recorded in run.json"))
     }
   }
-  let brief_src = absolute_path(opts.brief)?
-  let brief_text = match brief_src.read_text() {
-    Ok(content) => content
-    Err(failure) => { return Err(RunnerError.Failed(f"cannot read brief {brief_src.display()}: {failure.message}")) }
+  let brief_text = if let brief_path = opts.brief {
+    let brief_src = absolute_path(brief_path)?
+    match brief_src.read_text() {
+      Ok(content) => content
+      Err(failure) => { return Err(RunnerError.Failed(f"cannot read brief {brief_src.display()}: {failure.message}")) }
+    }
+  } else {
+    CONTINUE_PROMPT
   }
   let next_turn = existing.turns + 1
   let brief_copy = fp"{run_dir}/brief-turn-{next_turn}.md"
@@ -787,7 +858,7 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[Lan
     cwd: existing.cwd,
     host: null,
     remote: null,
-    ids: record.Ids(thread_id: tid, conversation_id: cid),
+    ids: record.Ids(thread_id: tid, conversation_id: cid, session_id: null),
     model_evidence: ev,
     completion: record.Completion(
       transport: record.Transport(state: outcome.state, exit_code: outcome.exit_code, terminal_event: parsed.terminal_event),
@@ -806,6 +877,8 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[Lan
       last_message: last_path.display(),
     ),
     turns: next_turn,
+    slot: existing.slot,
+    turn_guard: existing.turn_guard,
   )
   record.save(run_dir, updated)?
   Ok(LaneResult(run_dir: run_dir, rec: updated))

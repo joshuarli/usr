@@ -294,7 +294,7 @@ function laneMap(policy: Policy): string {
         return { kind: "pilot", title: pin.name, model: pin.model, effort: pin.effort, detail: "candidate; attest first" }
       }
       case "claude":
-        if (tier === "expert") return { kind: "native", title: "native expert", model: "opus", effort: "xhigh", detail: "verify availability" }
+        if (tier === "expert") return { kind: "native", title: "native expert", model: policy.claudeNative.expert.model, effort: policy.claudeNative.expert.effort, detail: "verify availability" }
     }
     const route = policy.rootRoutes[tier][0]
     if (!route) return { kind: "undefined", title: "blocked", detail: "no enabled route" }
@@ -348,7 +348,7 @@ function hardRules(policy: Policy): string {
     ...(policy.harnesses.antigravity ? ["Antigravity flash/pro selectors do not enforce exact model IDs or efforts: verify or block. God is a direct main-session mode."] : []),
     ...(policy.harnesses.copilot ? ["Copilot CLI is an unqualified native-only pilot. Attest model and effort before dispatch. Never use Auto, built-in agents or the bridge as fallback. Children are leaves."] : []),
     ...(bridgeEnabled(policy.harnesses) && bridgeParents ? [`${bridgeParents} sessions use the enabled bridge routes; the bridge owns fallback only before edits. Expert lanes with an unavailable provider block without fallback.`] : []),
-    ...(policy.harnesses.claude ? ["Claude Code uses native `opus` at `xhigh` for expert assignments while the bridge expert provider is unavailable."] : []),
+    ...(policy.harnesses.claude ? [`Claude Code uses native \`${policy.claudeNative.expert.model}\` at \`${policy.claudeNative.expert.effort}\` for expert assignments while the bridge expert provider is unavailable.`] : []),
     "An admitted session keeps its recorded model and route. Disabling its harness or provider prevents new work and resume; inspection and cancellation remain available.",
     ...(bridgeEnabled(policy.harnesses) && leaves ? [`${leaves} bridge workers are leaves.`] : []),
     ...(policy.harnesses.pi ? ['Pi workers may fan out one nested generation to equal-or-weaker approved tiers; depth is 2, and `options: { agentScope: "user" }` is required. Disabled providers cannot receive new work.'] : []),

@@ -345,6 +345,21 @@
       "worker": "medium"
     }
   },
+  "claudeNative": {
+    "scout": {
+      "model": "haiku"
+    },
+    "mechanic": {
+      "model": "sonnet"
+    },
+    "worker": {
+      "model": "sonnet"
+    },
+    "expert": {
+      "model": "opus",
+      "effort": "xhigh"
+    }
+  },
   "antigravityDirect": {
     "models": [
       "gemini-4-neon-high",

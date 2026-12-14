@@ -32,8 +32,13 @@ const [PI_SETTINGS_SOURCE] = TEMPLATE_PATHS
 const LABELS = { codex: "Codex", "command-code": "Command Code", pi: "Pi" } as const
 
 function code(value: string): string {
-  if (!/^[a-zA-Z0-9_./#:-]+$/.test(value)) throw new Error(`Invalid policy identifier: ${value}`)
+  if (typeof value !== "string" || !/^[a-zA-Z0-9_./#:-]+$/.test(value)) throw new Error(`Invalid policy identifier: ${value}`)
   return "`" + value + "`"
+}
+
+/** The Claude Code expert pin as prose, for example `opus` at `xhigh`. */
+function claudeExpert(policy: Policy): string {
+  return `${code(policy.claudeNative.expert.model)} at ${code(policy.claudeNative.expert.effort)}`
 }
 
 function model(route: Route): string {
@@ -91,7 +96,7 @@ function summary(policy: Policy): string {
   return `Bridge tiers: ${policy.tiers.map(code).join(", ")}. ` + expertSummary(policy) +
     (enabled(policy, "pi") && enabled(policy, "devin") && DEVIN_BRIDGE_DISABLED ?
       "Devin bridge lanes are currently blocked by free-tier throttling. " : "") +
-    (enabled(policy, "claude") ? "Claude Code expert assignments use native subagents pinned to `opus` at `xhigh`. " : "") +
+    (enabled(policy, "claude") ? `Claude Code expert assignments use native subagents pinned to ${claudeExpert(policy)}. ` : "") +
     (parents.length ? `Top-level ${conjunction(parents)} parents keep their native expert agents. ` : "") +
     (!bridgeEnabled(policy) ? "No bridge routes are enabled. " : "") +
     godScope(policy) +
@@ -158,8 +163,8 @@ function nativeFallback(policy: Policy): string {
   if (!enabled(policy, "claude")) return ""
   const tiers = policy.nativeFallback.tiers.join("/")
   const mappings = policy.nativeFallback.tiers.map(tier => `${tier}: ${code(policy.nativeFallback.claudeModels[tier])}`).join("; ")
-  if (!bridgeSwitchEnabled(policy.harnesses)) return `**Claude Code native subagents:** Use tier-matched native subagents directly: ${mappings}. ${code("expert")} uses ${code("opus")} with ${code("xhigh")} effort. Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.`
-  return `**Claude Code native subagents:** ${code("expert")} assignments use native subagents pinned to ${code("opus")} with ${code("xhigh")} effort; if that model is unavailable the expert lane is blocked, never substituted. ` +
+  if (!bridgeSwitchEnabled(policy.harnesses)) return `**Claude Code native subagents:** Use tier-matched native subagents directly: ${mappings}. ${code("expert")} uses ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort. Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.`
+  return `**Claude Code native subagents:** ${code("expert")} assignments use native subagents pinned to ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort; if that model is unavailable the expert lane is blocked, never substituted. ` +
     `When no approved bridge backend can run because it is unavailable or exhausted, ${tiers} use tier-matched native subagents with the same brief, worktree, scope, and independent verification: ${mappings}. ` +
     "A host or session whose environment sets `USR_DELEGATION=native`, such as a cloud environment without bridge providers, uses these native subagents directly; the runtime blocks bridge workers and provider probes while retaining local scope registration. " +
     "Preserve partial work before relaunch. Register native lanes with `scope-check --register` and record their final check with `scope-check --lane`. No hook gates native subagents. Return to the bridge when capacity recovers, unless `USR_DELEGATION=native` is set."
@@ -220,7 +225,7 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
     parts.push(parent === "codex"
       ? "Codex scout/mechanic/worker coding subagents use `pi-subagent-bridge` by default."
       : "All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default.")
-    if (claude) parts.push(`Claude Code expert work uses native \`opus\` at \`xhigh\`. Only ${policy.nativeFallback.tiers.join("/")} may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets \`USR_DELEGATION=native\`, with the same scope, worktree and independent parent review.`)
+    if (claude) parts.push(`Claude Code expert work uses native ${claudeExpert(policy)}. Only ${policy.nativeFallback.tiers.join("/")} may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets \`USR_DELEGATION=native\`, with the same scope, worktree and independent parent review.`)
     else if (parent === "codex" && enabled(policy, "codex")) {
       parts.push("Codex native subagents always handle expert and god assignments; lower tiers use native subagents after bridge exhaustion or when `USR_DELEGATION=native` is set. Use the explicit per-tier model and reasoning-effort mappings in `orchestrate`; never rely on the unspecified-child defaults.")
     }
@@ -284,7 +289,7 @@ function expertGuidance(policy: Policy): string {
   const codex = enabled(policy, "codex") ? "Codex expert work uses its native pin; Codex also has a native `god` lane above expert. " : ""
   if (!bridgeSwitchEnabled(policy.harnesses)) return "**Expert assignments:** Use the harness's configured native expert lane when available. Keep the work with the parent if no native expert pin is configured. " + codex + "Reserve expert work for exceptional architectural decisions and independent adversarial review; never launch a bridge provider to supply a missing native lane."
   return "**Expert assignments:** " + expertSummary(policy) +
-    (enabled(policy, "claude") ? "Claude Code parents use native `opus` at `xhigh` for expert work. " : "") +
+    (enabled(policy, "claude") ? `Claude Code parents use native ${claudeExpert(policy)} for expert work. ` : "") +
     codex +
     (parents.length ? `Native-only ${conjunction(parents)} parents keep their configured expert agent. ` : "") +
     "Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. Never substitute a weaker model for a blocked expert lane."
@@ -482,6 +487,12 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
     code(pin.effort)
   }
   for (const value of Object.values(policy.nativeFallback.claudeModels)) validateModel(value)
+  const claudeTiers = [...policy.nativeFallback.tiers, "expert"]
+  if (Object.keys(policy.claudeNative).length !== claudeTiers.length ||
+      claudeTiers.some(tier => !Object.hasOwn(policy.claudeNative, tier)))
+    throw new Error("Claude native pins must cover the fallback tiers and expert")
+  if (typeof policy.claudeNative.expert.effort !== "string") throw new Error("Claude native expert pin requires an effort")
+  for (const pin of Object.values(policy.claudeNative)) { validateModel(pin.model); if ("effort" in pin) code(pin.effort) }
   if (Object.keys(policy.nativeFallback.codexModels).length !== policy.nativeFallback.tiers.length ||
       Object.keys(policy.nativeFallback.codexEfforts).length !== policy.nativeFallback.tiers.length)
     throw new Error("Codex native fallback must map every fallback tier")

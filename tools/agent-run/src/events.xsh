@@ -15,7 +15,8 @@ export type ParsedEvents = {
   last_message: Str?,
 }
 
-proc opt_str(table: Map[Any], key: Str) -> Str? {
+## Read a non-empty string field, or null.
+export proc opt_str(table: Map[Any], key: Str) -> Str? {
   match table.get(key) {
     Ok(value) => match value.require(Str) {
       Ok(text) => if text != "" { text } else { null }
@@ -25,7 +26,8 @@ proc opt_str(table: Map[Any], key: Str) -> Str? {
   }
 }
 
-proc opt_map(table: Map[Any], key: Str) -> Map[Any]? {
+## Read an object field, or null.
+export proc opt_map(table: Map[Any], key: Str) -> Map[Any]? {
   match table.get(key) {
     Ok(value) => match value.require(Map[Any]) {
       Ok(found) => found
