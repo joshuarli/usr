@@ -17,7 +17,9 @@ const REPLAY_CASES = ["XshRecoveryTests.test_a_corrupted_recording_fails_the_rep
 ## What a gated command is expected to do once recovered.
 type Scenario = {command: List[Str], task: Str, recovered: Str}
 
-type Step = {executor: Str, act: Str}
+enum Act { Interrupt, Recover, Rerun }
+
+type Step = {executor: rc.Executor, act: Act}
 
 proc scenario(scene: Str) -> Scenario {
   match scene {
@@ -121,7 +123,7 @@ proc stranded(c: xp.Case, scene: Str, home: Map[List[Any]], plan: rc.Report) -> 
   }
 }
 
-proc interrupt(c: xp.Case, scene: Str, executor: Str) -> Result[Unit, Error] {
+proc interrupt(c: xp.Case, scene: Str, executor: rc.Executor) -> Result[Unit, Error] {
   let name = arm(c, scene)?
   let running = rc.start(c, executor, scenario(scene).command)?
   rc.reached(c, running, name)?
@@ -130,12 +132,12 @@ proc interrupt(c: xp.Case, scene: Str, executor: Str) -> Result[Unit, Error] {
   rc.restore_sources(c)
 }
 
-proc recover(c: xp.Case, scene: Str, executor: Str, killed: Str, reference: Map[List[Any]]) -> Result[Unit, Error] {
+proc recover(c: xp.Case, scene: Str, executor: rc.Executor, killed: rc.Executor, reference: Map[List[Any]]) -> Result[Unit, Error] {
   let found = scenario(scene)
   let home = rc.snapshot(c)?
   stranded(c, scene, home, rc.tasks(c, executor, ["plan"])?)?
   let lost = rc.unrecorded(c, home, reference, if found.recovered == "current" { ["E", "F", "D"] } else { ["E"] })?
-  if killed == "xsh" { xp.same_json("claims a killed XSH run created and never recorded", lost, [])? }
+  if killed == .Xsh { xp.same_json("claims a killed XSH run created and never recorded", lost, [])? }
   let expected = rc.without_claims(c, reference, lost)?
   let abandoned = rc.scratch_files(c)?
   xp.same("task state", rc.state_of(rc.tasks(c, executor, found.command)?, found.task)?, found.recovered)?
@@ -146,7 +148,7 @@ proc recover(c: xp.Case, scene: Str, executor: Str, killed: Str, reference: Map[
   rc.settled(c, executor, [found.task])
 }
 
-proc rerun(c: xp.Case, scene: Str, executor: Str) -> Result[Unit, Error] {
+proc rerun(c: xp.Case, scene: Str, executor: rc.Executor) -> Result[Unit, Error] {
   let found = scenario(scene)
   let recovered = rc.snapshot(c)?
   let state = rc.state_of(rc.tasks(c, executor, found.command)?, found.task)?
@@ -154,16 +156,14 @@ proc rerun(c: xp.Case, scene: Str, executor: Str) -> Result[Unit, Error] {
   rc.same_home("rerun", rc.snapshot(c)?, recovered)
 }
 
-proc act(c: xp.Case, scene: Str, step: Step, killed: Str, reference: Map[List[Any]]) -> Result[Unit, Error] {
-  match step.act {
-    "interrupt" => interrupt(c, scene, step.executor)
-    "recover" => recover(c, scene, step.executor, killed, reference)
-    else => rerun(c, scene, step.executor)
-  }
+proc act(c: xp.Case, scene: Str, step: Step, killed: rc.Executor, reference: Map[List[Any]]) -> Result[Unit, Error] {
+  if step.act == .Interrupt { return interrupt(c, scene, step.executor) }
+  if step.act == .Recover { return recover(c, scene, step.executor, killed, reference) }
+  rerun(c, scene, step.executor)
 }
 
-proc relay(c: xp.Case, scene: Str, steps: List[Step], killed: Str, reference: Map[List[Any]]) -> Result[Unit, Error] {
-  var previous = ""
+proc relay(c: xp.Case, scene: Str, steps: List[Step], killed: rc.Executor, reference: Map[List[Any]]) -> Result[Unit, Error] {
+  var previous: rc.Executor? = null
   for step in steps {
     rc.hand_over(c, previous, step.executor)?
     if rc.runnable(step.executor) { act(c, scene, step, killed, reference)? }
@@ -176,12 +176,12 @@ proc interrupted(c: xp.Case, scene: Str) -> Result[Unit, Error] {
   let found = scenario(scene)
   rc.reset_home(c)?
   prepare(c, scene)?
-  let reference = rc.reference(c, "xsh", [["plan"], found.command])?
+  let reference = rc.reference(c, .Xsh, [["plan"], found.command])?
   for killed in rc.EXECUTORS {
     for recovering in rc.EXECUTORS {
       rc.reset_home(c)?
       prepare(c, scene)?
-      relay(c, scene, [Step(executor: killed, act: "interrupt"), Step(executor: recovering, act: "recover"), Step(executor: rc.other(recovering), act: "rerun")], killed, reference)?
+      relay(c, scene, [Step(executor: killed, act: .Interrupt), Step(executor: recovering, act: .Recover), Step(executor: rc.other(recovering), act: .Rerun)], killed, reference)?
     }
   }
   Ok()
@@ -205,7 +205,7 @@ proc malformed_snapshot_keeps_the_existing_home(c: xp.Case) -> Result[Unit, Erro
 }
 
 proc recovered_links(c: xp.Case) -> Result[Unit, Error] {
-  xp.same("links", rc.state_of(rc.tasks(c, "xsh", ["links"])?, "links")?, "applied")?
+  xp.same("links", rc.state_of(rc.tasks(c, .Xsh, ["links"])?, "links")?, "applied")?
   xp.same_json("leftovers", rc.leftovers(c)?, [])
 }
 
@@ -216,8 +216,8 @@ proc replayed(c: xp.Case, home: Any, index: Int) -> Result[Unit, Error] {
   let fixture = xp.open_fixture(MODULE, c.name, c.root, fp"{c.scratch}/observed-{index}", directory)?
   let replay = xp.Case(name: c.name, scratch: c.scratch, root: c.root, fixture: fixture)
   rc.reset_home(replay)?
-  rc.hand_over(replay, "", "python")?
-  rc.hand_over(replay, "python", "xsh")?
+  rc.hand_over(replay, null, .Python)?
+  rc.hand_over(replay, .Python, .Xsh)?
   recovered_links(replay)?
   xp.finish(fixture)
 }
@@ -250,7 +250,7 @@ proc tools_sweeps_beside_records_under_state_home(c: xp.Case) -> Result[Unit, Er
   records.mkdir(parents: true)?
   let debris = ["dl-owned.999999.claims", ".dl-owned.Ab12Cd.tmp", ".dl-owned.tmp.999999.1"]
   for name in debris { fp"{records}/{name}".write("")? }
-  xp.same("fd", rc.state_of(rc.tasks(c, "xsh", ["tools", "fd"])?, "tool:fd")?, "applied")?
+  xp.same("fd", rc.state_of(rc.tasks(c, .Xsh, ["tools", "fd"])?, "tool:fd")?, "applied")?
   xp.same_json("debris left", [name for name in debris if xp.has_entry(fp"{records}/{name}")], [])?
   let lines = rig.lines_of(fp"{records}/dl-owned".read_text()?)
   xp.expect([line for line in lines if line.ends_with("/.local/bin/fd")].len() > 0, "the record names no fd launcher")

@@ -16,14 +16,14 @@ proc goals() -> List[Str] {
   ["links"] + [f"tool:{tool}" for tool in TOOLS]
 }
 
-proc produce(c: xp.Case, executor: Str) -> Result[Unit, Error] {
+proc produce(c: xp.Case, executor: rc.Executor) -> Result[Unit, Error] {
   let _ = rc.complete(c, executor, ["links"])?
   let _ = rc.complete(c, executor, ["tools"] + TOOLS)?
   Ok()
 }
 
 ## plan, doctor, links and tools report no work and leave the home byte for byte, and uninstall's checks accept every record.
-proc adopt(c: xp.Case, executor: Str) -> Result[Unit, Error] {
+proc adopt(c: xp.Case, executor: rc.Executor) -> Result[Unit, Error] {
   let produced = rc.snapshot(c)?
   rc.settled(c, executor, goals())?
   let links: Map[Any] = {links: {name: "links", state: "current", detail: "links match"}}
@@ -39,12 +39,12 @@ proc adopt(c: xp.Case, executor: Str) -> Result[Unit, Error] {
   xp.same_json("unverified", rc.unverified(c)?, [])
 }
 
-proc adopted(c: xp.Case, producer: Str, adopter: Str) -> Result[Unit, Error] {
+proc adopted(c: xp.Case, producer: rc.Executor, adopter: rc.Executor) -> Result[Unit, Error] {
   rc.reset_home(c)?
   b.fastermod_release(c)?
   b.bctl_release(c)?
   let _ = b.ffmpeg_release(c)?
-  rc.hand_over(c, "", producer)?
+  rc.hand_over(c, null, producer)?
   if rc.runnable(producer) { produce(c, producer)? }
   rc.hand_over(c, producer, adopter)?
   if rc.runnable(adopter) { adopt(c, adopter)? }
@@ -60,13 +60,13 @@ proc corrupted_adoption(c: xp.Case) -> Result[Unit, Error] {
   directory.mkdir()?
   fp"{directory}/{c.name}.json".write(json.encode([changed] + recorded[1..recorded.len()])?)?
   let fixture = xp.open_fixture(MODULE, c.name, c.root, fp"{c.scratch}/observed-corrupted", directory)?
-  xp.refused("corrupted recording", adopted(xp.Case(name: c.name, scratch: c.scratch, root: c.root, fixture: fixture), "python", "xsh"))
+  xp.refused("corrupted recording", adopted(xp.Case(name: c.name, scratch: c.scratch, root: c.root, fixture: fixture), .Python, .Xsh))
 }
 
 proc body(c: xp.Case, scene: Str) -> Result[Unit, Error] {
   match scene {
-    "python_adopts_an_xsh_home" => adopted(c, "xsh", "python")
-    "xsh_adopts_a_python_home" => adopted(c, "python", "xsh")
+    "python_adopts_an_xsh_home" => adopted(c, .Xsh, .Python)
+    "xsh_adopts_a_python_home" => adopted(c, .Python, .Xsh)
     "a_corrupted_recording_fails_the_replay" => corrupted_adoption(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

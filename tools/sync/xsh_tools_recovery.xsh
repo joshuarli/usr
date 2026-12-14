@@ -7,8 +7,11 @@ use xsh_tools_builds as b
 use xsh_tools_rig as rig
 use xsh_home_capture as hc
 
-## The executors a handover can be between.
-export const EXECUTORS = ["python", "xsh"]
+## The executors a home can be handed between.
+export enum Executor: Str { Python = "python", Xsh = "xsh" }
+
+## Both executors, in the order the recordings were made.
+export const EXECUTORS: List[Executor] = [.Python, .Xsh]
 const CLAIM_KINDS = ["F", "D", "E", "K", "S"]
 const STEPS = 30000
 const LAYERS = [["base/.bashrc", "bash"], ["base/.config/mpv/mpv.conf", "mpv"], ["base/agent/.sym-dir", ""], ["base/agent/keep", "keep"],
@@ -27,18 +30,23 @@ printf '\n' >&3
 while kill -0 "$2" 2>/dev/null; do sleep 0.02; done
 """
 
-## The executors this run starts: a replay starts no Python.
-export proc runnable(executor: Str) -> Bool {
-  executor == "xsh"
+## Whether this run starts the executor: a replay starts no Python.
+export proc runnable(executor: Executor) -> Bool {
+  executor == .Xsh
 }
 
 ## The other executor.
-export proc other(executor: Str) -> Str {
-  if executor == "python" { "xsh" } else { "python" }
+export proc other(executor: Executor) -> Executor {
+  if executor == .Python { .Xsh } else { .Python }
+}
+
+## The executor's name.
+export proc label(executor: Executor) -> Str {
+  if executor == .Python { "python" } else { "xsh" }
 }
 
 ## One sync process started in its own session, its output in the logs directory.
-export type Running = {executor: Str, child: ProcessHandle, index: Int}
+export type Running = {executor: Executor, child: ProcessHandle, index: Int}
 
 ## One task's report line by name.
 export type Report = Map[Map[Any]]
@@ -155,7 +163,7 @@ proc count_started(c: xp.Case) -> Result[Int, Error] {
 }
 
 ## Starts "sh sync ARGS" in its own session with the case environment.
-export proc start(c: xp.Case, executor: Str, args: List[Str]) -> Result[Running, Error] {
+export proc start(c: xp.Case, executor: Executor, args: List[Str]) -> Result[Running, Error] {
   let found = rig.environment(c)?
   xp.verify(found, c.root)?
   let index = count_started(c)?
@@ -187,10 +195,10 @@ export proc reached(c: xp.Case, running: Running, name: Str) -> Result[Unit, Err
   for _ in range(STEPS) {
     return Ok() when xp.has_entry(fp"{gates(c)}/{name}.reached")
     let code = exit_code(c, running)?
-    if code != null { return xp.fail(f"{running.executor} exited {code} before gate {name}:\n{output(c, running)?}") }
+    if code != null { return xp.fail(f"{label(running.executor)} exited {code} before gate {name}:\n{output(c, running)?}") }
     time.sleep(20ms)?
   }
-  xp.fail(f"{running.executor} did not reach gate {name}:\n{output(c, running)?}")
+  xp.fail(f"{label(running.executor)} did not reach gate {name}:\n{output(c, running)?}")
 }
 
 proc holds_lease(pid: Int) -> Result[Bool, Error] {
@@ -219,10 +227,10 @@ export proc waiting_on_lease(c: xp.Case, running: Running) -> Result[Unit, Error
   for _ in range(STEPS) {
     return Ok() when holds_lease(running.child.pid)?
     let code = exit_code(c, running)?
-    if code != null { return xp.fail(f"{running.executor} exited {code} before the writer lease:\n{output(c, running)?}") }
+    if code != null { return xp.fail(f"{label(running.executor)} exited {code} before the writer lease:\n{output(c, running)?}") }
     time.sleep(20ms)?
   }
-  xp.fail(f"{running.executor} did not reach the writer lease:\n{output(c, running)?}")
+  xp.fail(f"{label(running.executor)} did not reach the writer lease:\n{output(c, running)?}")
 }
 
 ## Lets the process blocked at gate name continue: it reads one byte from the FIFO and exits.
@@ -260,15 +268,15 @@ export proc reap(c: xp.Case) -> Result[Unit, Error] {
 ## Waits for a run; status is the exit status it must have, or any status when any is set.
 export proc finish(c: xp.Case, running: Running, status: Int = 0, any: Bool = false) -> Result[xp.Run, Error] {
   let code = exit_code(c, running, 600s)?
-  guard let done = code else { return Err(xp.TestError.Failed(f"{running.executor} did not finish:\n{output(c, running)?}")) }
+  guard let done = code else { return Err(xp.TestError.Failed(f"{label(running.executor)} did not finish:\n{output(c, running)?}")) }
   let ran = xp.Run(code: done, out: fp"{logs(c)}/{running.index}.out".read_text()?, err: fp"{logs(c)}/{running.index}.err".read_text()?)
-  if !any { xp.expect(done == status, f"{running.executor}: expected status {status}, got {done}: {ran.out}{ran.err}")? }
+  if !any { xp.expect(done == status, f"{label(running.executor)}: expected status {status}, got {done}: {ran.out}{ran.err}")? }
   xp.lacks("python was attempted", ran.err, "python-attempted")?
   Ok(ran)
 }
 
 ## Starts a run and waits for it.
-export proc complete(c: xp.Case, executor: Str, args: List[Str], status: Int = 0, any: Bool = false) -> Result[xp.Run, Error] {
+export proc complete(c: xp.Case, executor: Executor, args: List[Str], status: Int = 0, any: Bool = false) -> Result[xp.Run, Error] {
   finish(c, start(c, executor, args)?, status, any)
 }
 
@@ -282,7 +290,7 @@ export proc task_lines(ran: xp.Run) -> Result[Report, Error] {
 }
 
 ## Runs with --json and maps each reported task name to its line.
-export proc tasks(c: xp.Case, executor: Str, args: List[Str], status: Int = 0, any: Bool = false) -> Result[Report, Error] {
+export proc tasks(c: xp.Case, executor: Executor, args: List[Str], status: Int = 0, any: Bool = false) -> Result[Report, Error] {
   task_lines(complete(c, executor, args + ["--json"], status, any)?)
 }
 
@@ -293,7 +301,7 @@ export proc state_of(report: Report, name: Str) -> Result[Str, Error] {
 }
 
 ## plan and doctor report every goal current and nothing in conflict.
-export proc settled(c: xp.Case, executor: Str, goals: List[Str]) -> Result[Unit, Error] {
+export proc settled(c: xp.Case, executor: Executor, goals: List[Str]) -> Result[Unit, Error] {
   for command in ["plan", "doctor"] {
     let found = tasks(c, executor, [command], 0, command == "doctor")?
     var conflicts: List[Str] = []
@@ -497,16 +505,16 @@ export proc unverified(c: xp.Case) -> Result[List[Str], Error] {
 }
 
 ## The home a run of each command leaves after an uninterrupted run by executor, from the home reset and prepared as prepare did.
-export proc reference(c: xp.Case, executor: Str, commands: List[List[Str]]) -> Result[Map[List[Any]], Error] {
+export proc reference(c: xp.Case, executor: Executor, commands: List[List[Str]]) -> Result[Map[List[Any]], Error] {
   for command in commands { let _ = complete(c, executor, command)? }
   snapshot(c)
 }
 
 ## Hands the home from the previous step's executor to the next: where Python hands it to XSH it is restored from the recorded run, and where XSH hands it to Python it is checked against the recorded one.
-export proc hand_over(c: xp.Case, previous: Str, executor: Str) -> Result[Unit, Error] {
+export proc hand_over(c: xp.Case, previous: Executor?, executor: Executor) -> Result[Unit, Error] {
   let home = fp"{c.root}/home"
-  if previous == "python" and executor == "xsh" { hc.restore(xp.given(c.fixture)?, home, c.root)? }
-  if previous == "xsh" and executor == "python" { xp.check(c.fixture, hc.capture(home, c.root)?)? }
+  if previous == .Python and executor == .Xsh { hc.restore(xp.given(c.fixture)?, home, c.root)? }
+  if previous == .Xsh and executor == .Python { xp.check(c.fixture, hc.capture(home, c.root)?)? }
   Ok()
 }
 

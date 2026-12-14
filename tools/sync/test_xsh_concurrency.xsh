@@ -11,7 +11,11 @@ const MODULE = "test_xsh_concurrency"
 const CASES = ["XshConcurrencyTests.test_links_runs_serialize", "XshConcurrencyTests.test_tools_runs_with_overlapping_selections_serialize",
                "XshConcurrencyTests.test_a_killed_links_holder_is_recovered_by_the_waiter", "XshConcurrencyTests.test_a_killed_tools_holder_is_recovered_by_the_waiter"]
 const REPLAY_CASES = ["XshConcurrencyTests.test_a_corrupted_recording_fails_the_replay"]
-const PAIRS = [["python", "xsh"], ["xsh", "python"], ["xsh", "xsh"]]
+
+## The executor pairs with a run to start: a replay leaves out Python's own pairing.
+proc pairs() -> List[List[rc.Executor]] {
+  [[.Python, .Xsh], [.Xsh, .Python], [.Xsh, .Xsh]]
+}
 
 ## The first holder, the waiter that contends with it, and the gate the holder stalls at.
 type Contended = {name: Str, holder: rc.Running, waiter: rc.Running}
@@ -40,7 +44,7 @@ proc expected_states(scene: Str, index: Int) -> Map[Str] {
 
 proc prepare_killed_tools(c: xp.Case) -> Result[Unit, Error] {
   b.fastermod_release(c)?
-  let _ = rc.complete(c, "xsh", ["plan"])?
+  let _ = rc.complete(c, .Xsh, ["plan"])?
   Ok()
 }
 
@@ -82,7 +86,7 @@ proc arm(c: xp.Case, scene: Str) -> Result[Str, Error] {
 }
 
 ## Starts the first run, waits until it holds the lease at its gate, then starts the second and waits until it waits on the lease.
-proc contend(c: xp.Case, scene: Str, first: List[Str], second: List[Str], executors: List[Str]) -> Result[Contended, Error] {
+proc contend(c: xp.Case, scene: Str, first: List[Str], second: List[Str], executors: List[rc.Executor]) -> Result[Contended, Error] {
   rc.reset_home(c)?
   prepare(c, scene)?
   let name = arm(c, scene)?
@@ -102,17 +106,17 @@ proc check_states(scene: Str, index: Int, report: rc.Report) -> Result[Unit, Err
 }
 
 ## The home and the reports of the two runs one after the other, on the executors the replay runs.
-proc sequential(c: xp.Case, scene: Str, pair: List[Str]) -> Result[Map[List[Any]], Error] {
+proc sequential(c: xp.Case, scene: Str, pair: List[rc.Executor]) -> Result[Map[List[Any]], Error] {
   rc.reset_home(c)?
   prepare(c, scene)?
-  rc.hand_over(c, "", pair[0])?
+  rc.hand_over(c, null, pair[0])?
   if rc.runnable(pair[0]) { check_states(scene, 0, rc.tasks(c, pair[0], first_command(scene))?)? }
   rc.hand_over(c, pair[0], pair[1])?
   if rc.runnable(pair[1]) { check_states(scene, 1, rc.tasks(c, pair[1], second_command(scene))?)? }
   rc.snapshot(c)
 }
 
-proc serialized_pair(c: xp.Case, scene: Str, pair: List[Str]) -> Result[Unit, Error] {
+proc serialized_pair(c: xp.Case, scene: Str, pair: List[rc.Executor]) -> Result[Unit, Error] {
   let reference = sequential(c, scene, pair)?
   if rc.runnable(pair[0]) and rc.runnable(pair[1]) {
     let held = contend(c, scene, first_command(scene), second_command(scene), pair)?
@@ -127,25 +131,25 @@ proc serialized_pair(c: xp.Case, scene: Str, pair: List[Str]) -> Result[Unit, Er
 }
 
 proc serialized(c: xp.Case, scene: Str) -> Result[Unit, Error] {
-  for pair in PAIRS { serialized_pair(c, scene, pair)? }
+  for pair in pairs() { serialized_pair(c, scene, pair)? }
   Ok()
 }
 
-proc took_over(c: xp.Case, executor: Str, task: Str, reference: Map[List[Any]]) -> Result[Unit, Error] {
+proc took_over(c: xp.Case, executor: rc.Executor, task: Str, reference: Map[List[Any]]) -> Result[Unit, Error] {
   rc.same_home("the taken over home", rc.snapshot(c)?, reference)?
   xp.same_json("leftovers", rc.leftovers(c)?, [])?
   xp.same_json("unverified", rc.unverified(c)?, [])?
   rc.settled(c, executor, [task])
 }
 
-proc take_over(c: xp.Case, scene: Str, executor: Str, killed: Str, reference: Map[List[Any]]) -> Result[Unit, Error] {
+proc take_over(c: xp.Case, scene: Str, executor: rc.Executor, killed: rc.Executor, reference: Map[List[Any]]) -> Result[Unit, Error] {
   let lost = rc.unrecorded(c, rc.snapshot(c)?, reference, ["E"])?
-  if killed == "xsh" { xp.same_json("claims a killed XSH run created and never recorded", lost, [])? }
+  if killed == .Xsh { xp.same_json("claims a killed XSH run created and never recorded", lost, [])? }
   xp.same("the state after taking over", rc.state_of(rc.tasks(c, executor, first_command(scene))?, killed_task(scene))?, "applied")?
   took_over(c, executor, killed_task(scene), rc.without_claims(c, reference, lost)?)
 }
 
-proc interrupt(c: xp.Case, scene: Str, executor: Str) -> Result[Unit, Error] {
+proc interrupt(c: xp.Case, scene: Str, executor: rc.Executor) -> Result[Unit, Error] {
   let name = arm(c, scene)?
   let running = rc.start(c, executor, first_command(scene))?
   rc.reached(c, running, name)?
@@ -154,7 +158,7 @@ proc interrupt(c: xp.Case, scene: Str, executor: Str) -> Result[Unit, Error] {
   rc.restore_sources(c)
 }
 
-proc killed_pair(c: xp.Case, scene: Str, pair: List[Str]) -> Result[Unit, Error] {
+proc killed_pair(c: xp.Case, scene: Str, pair: List[rc.Executor]) -> Result[Unit, Error] {
   let command = first_command(scene)
   let task = killed_task(scene)
   var reference: Map[List[Any]] = {}
@@ -171,10 +175,10 @@ proc killed_pair(c: xp.Case, scene: Str, pair: List[Str]) -> Result[Unit, Error]
     rc.restore_sources(c)?
     took_over(c, pair[1], task, reference)?
   }
-  if "python" in pair {
+  if pair[0] == .Python or pair[1] == .Python {
     rc.reset_home(c)?
     prepare(c, scene)?
-    rc.hand_over(c, "", pair[0])?
+    rc.hand_over(c, null, pair[0])?
     if rc.runnable(pair[0]) { interrupt(c, scene, pair[0])? }
     rc.hand_over(c, pair[0], pair[1])?
     if rc.runnable(pair[1]) { take_over(c, scene, pair[1], pair[0], reference)? }
@@ -183,15 +187,15 @@ proc killed_pair(c: xp.Case, scene: Str, pair: List[Str]) -> Result[Unit, Error]
 }
 
 proc killed_holder(c: xp.Case, scene: Str) -> Result[Unit, Error] {
-  for pair in PAIRS { killed_pair(c, scene, pair)? }
+  for pair in pairs() { killed_pair(c, scene, pair)? }
   Ok()
 }
 
 proc contended_links_after_a_corrupted_recording(c: xp.Case) -> Result[Unit, Error] {
   rc.reset_home(c)?
-  rc.hand_over(c, "", "python")?
-  rc.hand_over(c, "python", "xsh")?
-  xp.same("links", rc.state_of(rc.tasks(c, "xsh", ["links"])?, "links")?, "current")
+  rc.hand_over(c, null, .Python)?
+  rc.hand_over(c, .Python, .Xsh)?
+  xp.same("links", rc.state_of(rc.tasks(c, .Xsh, ["links"])?, "links")?, "current")
 }
 
 proc corrupted_recording(c: xp.Case) -> Result[Unit, Error] {
