@@ -1,14 +1,15 @@
 ---
 name: simplify
-description: "Use for /simplify: reduce a repo, subsystem, path, or change's conceptual and operational complexity while preserving supported behavior and performance. Implement bounded improvements; honor review-only requests. Skip new features, capability removal, and optimization campaigns."
-disable-model-invocation: true
+description: "Use for explicit /simplify or when a consequential design or change introduces or exposes avoidable layers, state, configuration, or coordination. Choose the smallest sufficient design within the requested scope; preserve supported behavior and performance. Skip routine edits and unrelated cleanup."
 metadata:
-  opencode/autoinvoke: "false"
+  opencode/slash: "true"
 ---
 
 # Simplify
 
 Reduce what a maintainer must understand, remember, or coordinate to change the system correctly. Preserve its supported behavior and required performance envelope. A smaller design may need a new type, boundary function, or focused test; each addition must remove a demonstrated burden elsewhere. A justified no-op is a successful outcome.
+
+For implicit use, apply the relevant judgment inside the current design, implementation, or review, before committing to the shape. Do not start a separate refactor, audit, delegation, report, or verification pass. For a new feature, simplify its design without expanding scope or dropping requested behavior; for design-only or review-only work, make no edits. Use the full workflow below for a requested simplification or when its steps resolve a concrete uncertainty. Reuse the task's existing checks and reporting.
 
 ## Bound and understand
 

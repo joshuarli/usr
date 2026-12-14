@@ -14,6 +14,8 @@ In Claude Code and Codex, a PostToolUse hook (`standards hook`) names each stand
    - **consider:** a subjective improvement, or a violation in nearby code the change did not touch.
    - **skip:** the rule does not apply here, with the reason.
 
+   In an already-required standards review, also check whether a simpler in-scope alternative satisfies the same concrete requirements and guarantees. Demonstrate the unnecessary burden before raising it; subjective preferences remain consider findings. Do not select extra standards, commission another review, or run a separate simplification pass for this.
+
    A delegated worker, a review-only session, or a harness without delegation reads the listed standards and checks the diff directly instead.
 3. **Apply.** Fix must-fix findings that are low-risk and in scope, then rerun the narrowest check that covers the edit. Report consider findings and any must-fix you did not apply, with the reason; do not widen the task to fix code the change did not touch.
 
