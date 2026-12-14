@@ -319,11 +319,16 @@ proc evaluate(rule: Trigger, change: Change, explain: Bool) -> List[Condition] {
   conditions
 }
 
+pure scratch(file: Str) -> Bool {
+  file == ".work" or file.starts_with(".work/")
+}
+
 proc select(standards: List[Standard], changes: List[Change], first: Bool) -> List[Selected] {
   var selected: List[Selected] = []
   for standard in standards {
     var reasons: List[Reason] = []
     for change in changes {
+      if scratch(change.file) { continue }
       for i in range(standard.triggers.len()) {
         let conditions = evaluate(standard.triggers[i], change, false)
         if conditions.len() > 0 {
@@ -384,6 +389,10 @@ proc describe(conditions: List[Condition]) -> Str {
 proc explain(standards: List[Standard], changes: List[Change]) {
   for change in changes {
     print $change.file
+    if scratch(change.file) {
+      print "  .work/ is disposable scratch: no standard applies"
+      continue
+    }
     for standard in standards {
       for i in range(standard.triggers.len()) {
         let conditions = evaluate(standard.triggers[i], change, true)

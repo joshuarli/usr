@@ -303,13 +303,17 @@ fn gate(trigger: &Trigger, change: &Change) -> Native<bool> {
     any_match(&trigger.shebang, line)
 }
 
+fn scratch(path: &str) -> bool {
+    path == ".work" || path.starts_with(".work/")
+}
+
 fn select<'a>(standards: &'a [Standard], announced: &BTreeSet<String>, changes: &'a [Change]) -> Native<Vec<(&'a Standard, &'a Change)>> {
     let pending: Vec<&Standard> = standards.iter().filter(|s| !announced.contains(&s.name)).collect();
     if pending.iter().any(|standard| !standard.exact) {
         return Err(Fallback);
     }
     let mut found: Vec<Option<&Change>> = vec![None; pending.len()];
-    for change in changes {
+    for change in changes.iter().filter(|change| !scratch(&change.path)) {
         let mut patterns: Vec<&str> = Vec::new();
         let mut owners: Vec<usize> = Vec::new();
         for (index, standard) in pending.iter().enumerate() {
@@ -602,6 +606,16 @@ mod tests {
         assert!(!glob(".github/workflows/**", "svc/.github/workflows/ci.yml", true, false));
         assert!(glob("a?c", "abc", false, false));
         assert!(!glob("a?c", "a/c", false, false));
+    }
+
+    #[test]
+    fn disposable_scratch_under_work_is_never_selected() {
+        assert!(scratch(".work/tmp/brief.md"));
+        assert!(scratch(".work/wt"));
+        assert!(scratch(".work"));
+        assert!(!scratch("docs/.work/notes.md"));
+        assert!(!scratch(".workspace/a.md"));
+        assert!(!scratch("work/a.md"));
     }
 
     #[test]

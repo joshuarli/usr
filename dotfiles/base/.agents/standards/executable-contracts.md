@@ -7,7 +7,7 @@ paths = ["*.md","*.rst","AGENTS","*.lean","*.proto","*.schema.json","*.schema.ya
 
 [examples]
 match = ["AGENTS.md", "docs/api.md", "docs/spec.rst", "formal/Semantics.lean", "api/v1.proto", "api/request.schema.json", "schemas/config.json", "src/contracts/parser.rs", "tests/test_conformance.xsh", ".github/workflows/ci.yml", ".githooks/pre-push", ".pre-commit-config.yaml"]
-skip = ["src/math.rs", "assets/photo.png", "fixtures/output.json", "vendor/specs/grammar.md", "node_modules/package/README.md", "TODO.md", "CHANGELOG.md", "docs/evidence/2026-12-audit.md"]
+skip = ["src/math.rs", "assets/photo.png", "fixtures/output.json", "vendor/specs/grammar.md", "node_modules/package/README.md", "TODO.md", "CHANGELOG.md", "docs/evidence/2026-12-audit.md", ".work/tmp/lane-brief.md"]
 +++
 
 # Executable Contracts
