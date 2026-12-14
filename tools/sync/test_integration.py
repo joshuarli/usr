@@ -242,7 +242,7 @@ class XshToolsFixture(SyncFixture):
 
     def setUp(self):
         super().setUp()
-        for source in [*(SOURCE / name for name in ("capabilities.py", "claude-worker.py", "pi-worker.py")),
+        for source in [*(SOURCE / name for name in ("claude-worker.py", "pi-worker.py")),
                        *SOURCE.glob("*.xsh"), SOURCE / "usr-hook.pin.json"]:
             shutil.copy2(source, self.root / "tools/sync" / source.name)
         (self.root / "bin/uname").unlink()

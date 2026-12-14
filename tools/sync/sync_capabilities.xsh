@@ -1,11 +1,11 @@
-##! Report harness lifecycle capabilities an enabled harness has not demonstrated, as `capabilities.py --doctor` does.
+##! Report harness lifecycle capabilities an enabled harness has not demonstrated, as the retired Python `capabilities.py --doctor` did.
 
 use sync_json_text
 
 const STATUSES = ["verified", "manual", "unverified", "unsupported"]
 const FEATURE_SWITCHES = ["pi-subagent-bridge", "devin-free"]
 
-## An inventory `capabilities.py` would refuse to read.
+## An inventory the doctor refuses to read.
 export error CapabilityError = Invalid
 
 proc invalid(message: Str) -> Error {
@@ -15,7 +15,10 @@ proc invalid(message: Str) -> Error {
 proc document(location: Path) -> Result[Str, Error] {
   match location.read_text() {
     Ok(text) => Ok(text)
-    Err(failure) => Err(invalid(f"cannot read {location}: {failure.message}"))
+    Err(failure) => {
+      if "not valid UTF-8" in failure.message { return Err(invalid(f"{location} is not UTF-8: {failure.message}")) }
+      Err(invalid(f"cannot read {location}: {failure.message}"))
+    }
   }
 }
 

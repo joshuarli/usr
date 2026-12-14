@@ -439,7 +439,7 @@ class XshDoctorTests(XshHomeFixture):
                 self.assertIn("capabilities: ", doctor.stdout)
                 self.assertNotIn("problem: ", "".join(line for line in doctor.stdout.splitlines() if "capab" in line))
         self.write("tools/policy/policy.generated.json", "{}")
-        (self.root / "tools/sync/capabilities.py").unlink()
+        (self.root / "tools/policy/policy.generated.json").unlink()
         self.assertNotIn("capabilit", self.compare().stdout)
 
     def test_agent_instructions_and_skills_present_and_absent(self):

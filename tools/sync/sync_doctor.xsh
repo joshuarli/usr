@@ -307,7 +307,7 @@ proc opencode_section(ctx: Context, log: Log) -> Result[Log, Error] {
 
 proc capability_section(ctx: Context, log: Log) -> Result[Log, Error] {
   let policy = fp"{ctx.root}/tools/policy/policy.generated.json"
-  return Ok(log) when !is_file(policy) or !is_file(fp"{ctx.root}/tools/sync/capabilities.py")
+  return Ok(log) when !is_file(policy)
   match sync_capabilities.unverified(policy, fp"{ctx.root}/harnesses.json") {
     Ok(found) => {
       if found.len() == 0 { return Ok(ok(log, "enabled harness lifecycle capabilities are verified or documented")) }

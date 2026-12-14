@@ -71,7 +71,6 @@ def xs(path: str, *tests: str) -> tuple[str, ...]:
 
 SBX = Area("`dotfiles/base/.local/bin/sbx` or its policy spec")
 DECIDE = Area("`tools/decide`")
-DOCTOR = Area("`sync doctor` and default tool inventory")
 GUARD = Area("Pi Git tool-call guard")
 PI_RELEASE = Area("Pi release pin, installer, launcher, or SDK closure")
 CPUGUARD = Area("`cpu-guard`")
@@ -239,7 +238,8 @@ REGISTRY: tuple[Check, ...] = (
           ("sync", *BOOTSTRAP, *XSH_RUNTIME, "tools/sync/test_launcher.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"), tmpdir=True, xsh=True),
     xsh_check("xsh-json-text", "test_json_text.xsh", run=xs, replayed=True),
     xsh_check("xsh-prepared", "test_xsh_prepared.xsh", run=xs, replayed=True),
-    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", run=xs, replayed=True),
+    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", run=xs, replayed=True,
+              fixture=("tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
     xsh_check("xsh-auth", "test_xsh_auth.xsh", run=xs, replayed=True),
     xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.xsh", run=xs, replayed=True),
     xsh_check("xsh-host", "test_xsh_host.py", replayed=True),
@@ -361,7 +361,6 @@ REGISTRY: tuple[Check, ...] = (
     Check("standards-xsh", (STANDARDS,), ("sh", "tools/standards/reference-corpus.sh", "check"), STANDARDS_INPUTS),
     Check("policy-generated", (POLICY,), ("node", "tools/policy/generate.ts", "--check"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", *GENERATED_POLICY), needs=("node",)),
     Check("policy-generator", (POLICY,), ("node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts", "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts", "tools/policy/claim.test.ts"), ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"), needs=("node",)),
-    Check("capability-inventory", (POLICY, DOCTOR), py("tools/sync/test_capabilities.py"), ("tools/sync/capabilities.py", "tools/sync/test_capabilities.py", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/policy/policy.generated.json", "harnesses.json")),
     Check("policy-visualization", (POLICY,), ("node", "tools/policy/subagent-visualization.ts", "--check"),
           ("harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts", "docs/subagents.html"), needs=("node",)),
     Check("policy-visualization-test", (POLICY,), ("node", "--test", "tools/policy/subagent-visualization.test.ts"),

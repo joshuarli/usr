@@ -12,7 +12,6 @@ tools/mdtool/src/mdtool.py
 tools/pi/release_cache.py
 tools/pi/test_release_install.py
 tools/pi/test_sync_bridge_offline.py
-tools/sync/capabilities.py
 tools/sync/checks.py
 tools/sync/claude-worker-test.py
 tools/sync/claude-worker.py
@@ -21,7 +20,6 @@ tools/sync/pi-worker-test.py
 tools/sync/pi-worker.py
 tools/sync/pi_offline.py
 tools/sync/pi_release.py
-tools/sync/test_capabilities.py
 tools/sync/test_checks.py
 tools/sync/test_integration.py
 tools/sync/test_xsh_acquire.py
