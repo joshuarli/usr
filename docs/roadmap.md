@@ -81,7 +81,7 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
 - **Next:**
   - After PY-8b: `test_xsh_tools_archive`, `test_xsh_recovery`, `test_xsh_rollback` and `test_xsh_concurrency` together, because recovery subclasses the archive tests and those import the release tests.
   - PY-8f: the remaining non-test `tools/sync` Python (`claude-worker`, `pi-worker` and their tests, `capabilities`, `harnesses`, `report`, `pi_release`, `ctrs_release`, `pi_offline`, `offline/sitecustomize`).
-  - PY-9: `checks.py`, `test_checks.py`, `xsh_prepared.py`, then closeout.
+  - PY-9: `checks.py`, `test_checks.py` and `test_integration.py` are XSH (`tools/checks/`); `xsh_prepared.py` stays, trimmed to the runtime lookup and hermetic environment that `test_xsh_acquire.py` and `tools/pi/test_sync_bridge_offline.py` import, until those two port; then closeout.
 - **Blocked on XSH runtime features** (stay Python until a pinned XSH has them):
   - `tools/mdtool`: Unicode normalization, regex lookaround and backreferences, Unicode `\w`, and a diff library ([xsh#225](https://github.com/laputa-systems/xsh/issues/225)).
   - `src/wol.py`: UDP ([xsh#229](https://github.com/laputa-systems/xsh/issues/229)).
