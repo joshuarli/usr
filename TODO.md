@@ -1,5 +1,23 @@
 Prefix: USR
-Next: 215
+Next: 217
+
+### USR-215 · P3 · agent-run accept follow-ups from the #138 re-review
+
+- **Area:** agent-run accept
+- **Where:** tools/agent-run/src/accept.xsh (GH_VIEW_FIELDS, PR repository read, merge failure re-read, origin_slug, exact ls-remote match); tools/agent-run/tests/test.xsh
+- **Problem:** `accept` reads `baseRepository` from `gh pr view`, but real `gh` rejects that field, so production always falls back to the `--pr` repository and the base-repository test only exercises the fake `gh`. After a failed merge, accept re-reads the PR but cannot tell auto-merge or a merge queue from other failures (exit 1 either way), and rerunning accept on a queued PR that has since merged exits 3 because the PR must be open. `origin_slug` compares owner and repository but not host. The exact `ls-remote` ref match has no test.
+- **Recommendation:** Drop the `baseRepository` read and test the real fallback; query `autoMergeRequest` and the merge queue state and give a pending merge its own exit code; let a rerun close out a PR that merged at the checked head; compare host in `origin_slug`; add a test where `ls-remote` returns a prefix-matching ref.
+- **Fix with:** worker
+- **Effort:** M
+
+### USR-216 · P3 · cpu-slot run stops interactive children
+
+- **Area:** cpu-slot
+- **Where:** tools/cpu-slot/main.xsh (child spawn, process group handling near 330-362)
+- **Problem:** `cpu-slot run` starts its child in a new process group and never makes it the terminal's foreground group. On threadripper on 2026-12-14, `flock ... cpu-slot run --cpus 8 -- sh -c 'make asterinas-boot'` in a tmux pane left `make`, `viability.sh` and Firecracker stopped in `do_signal_stop` (`T`) as soon as Firecracker read `</dev/tty`. `taskset` in place of `cpu-slot` booted the guest and accepted input. (A separate cause in the same session, `ish -c` keeping the foreground group, is joshuarli/ish#87.)
+- **Recommendation:** When stdin is a terminal, hand the child's process group the terminal with `tcsetpgrp` and restore it on exit, or keep the child in the caller's group and signal it by pid. Acceptance: `cpu-slot run --cpus 2 -- bash -ic 'read x; echo $x'` in a real pty reads a line, and the group-kill cleanup tests still pass.
+- **Fix with:** mechanic
+- **Effort:** S
 
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
