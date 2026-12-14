@@ -10,6 +10,7 @@ export error TestError = Failed
 export error LeakedEnvironment = Leaked
 
 use sync_json_text
+use sync_ownership
 
 ## The root of the test's scratch tree in every recorded observation.
 export const ROOT_TOKEN = "$ROOT"
@@ -171,6 +172,7 @@ export proc prepared_cache() -> Result[Str, Error] {
   let base = env.get("TMPDIR") ?? "/tmp"
   let found = fp"{Path(base).resolve()?}/xsh-prepared-{process.current_pid()?}"
   found.mkdir(parents: true)?
+  sync_ownership.make_private(found)?
   Ok(found.display())
 }
 
