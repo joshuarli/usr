@@ -319,6 +319,12 @@ type = "command"
 command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit'
 timeout = 10
 
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = '"$HOME/.local/bin/agent-instructions" codex'
+timeout = 5
+additionalContextLimit = 0
+
 [[hooks.PreToolUse]]
 matcher = "Bash"
 
@@ -412,6 +418,9 @@ trusted_hash = "sha256:490bb9d9a1e5f88a6ed445398995e9b698c0a04559e3fdbecee7cd4bf
 [hooks.state."/Users/josh/.codex/config.toml:user_prompt_submit:0:0"]
 trusted_hash = "sha256:a817326a67aabea519f02032e65cf335cd467c02c283ace27c1a699e26962e5c"
 
+[hooks.state."/Users/josh/.codex/config.toml:user_prompt_submit:0:1"]
+trusted_hash = "sha256:6b59f23216cd12bab1cb4f97252792bb4ca15e35dbc5c61e28739ec9c8bfca31"
+
 [hooks.state."/Users/josh/.codex/config.toml:post_tool_use:2:0"]
 trusted_hash = "sha256:1c6bdf464f627963d7d74f5c4d28a1ba584b999b06ce00067b61bb4a6127f588"
 
@@ -420,6 +429,9 @@ trusted_hash = "sha256:1dcf1d7690f918bde0bee543042ec1c796c53ed126265723902d8900b
 
 [hooks.state."/home/josh/.codex/config.toml:user_prompt_submit:0:0"]
 trusted_hash = "sha256:a817326a67aabea519f02032e65cf335cd467c02c283ace27c1a699e26962e5c"
+
+[hooks.state."/home/josh/.codex/config.toml:user_prompt_submit:0:1"]
+trusted_hash = "sha256:6b59f23216cd12bab1cb4f97252792bb4ca15e35dbc5c61e28739ec9c8bfca31"
 
 [hooks.state."/home/josh/.codex/config.toml:post_tool_use:2:0"]
 trusted_hash = "sha256:1c6bdf464f627963d7d74f5c4d28a1ba584b999b06ce00067b61bb4a6127f588"

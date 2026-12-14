@@ -21,7 +21,7 @@ You rarely need to name a skill. Auto skills load from an ordinary request. Name
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
-| `p` | Explicit | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. Can also restate intent only. |
+| `p` | Explicit; inline procedure for long owner messages | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. The shared >2,048 UTF-8 byte rule instead uses the inline procedure and `simplify` in the original task, without emitting a draft. |
 | `eli5` | Explicit | Give a short, simple, technically correct version of the topic, or of your last reply, without dumbing it down. |
 | `yea` | Explicit | Approve everything in the agent's last reply: it continues, does every recommendation in full, and settles each open question as it recommended. Nothing the reply did not name is approved. |
 | `hurry-up` | Explicit | Tell the agent to finish and cut verification. Run it with `/hurry-up`. |
