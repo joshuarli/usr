@@ -32,7 +32,7 @@ const [PI_SETTINGS_SOURCE] = TEMPLATE_PATHS
 const LABELS = { codex: "Codex", "command-code": "Command Code", pi: "Pi" } as const
 
 function code(value: string): string {
-  if (!/^[a-zA-Z0-9_./#:-]+$/.test(value)) throw new Error(`Invalid policy identifier: ${value}`)
+  if (typeof value !== "string" || !/^[a-zA-Z0-9_./#:-]+$/.test(value)) throw new Error(`Invalid policy identifier: ${value}`)
   return "`" + value + "`"
 }
 
@@ -491,6 +491,7 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   if (Object.keys(policy.claudeNative).length !== claudeTiers.length ||
       claudeTiers.some(tier => !Object.hasOwn(policy.claudeNative, tier)))
     throw new Error("Claude native pins must cover the fallback tiers and expert")
+  if (typeof policy.claudeNative.expert.effort !== "string") throw new Error("Claude native expert pin requires an effort")
   for (const pin of Object.values(policy.claudeNative)) { validateModel(pin.model); if ("effort" in pin) code(pin.effort) }
   if (Object.keys(policy.nativeFallback.codexModels).length !== policy.nativeFallback.tiers.length ||
       Object.keys(policy.nativeFallback.codexEfforts).length !== policy.nativeFallback.tiers.length)

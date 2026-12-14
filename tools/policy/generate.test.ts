@@ -409,6 +409,8 @@ const dimensions: Dimension[] = [
   { name: "Claude native expert model", mutate: p => { p.claudeNative.expert.model = FIXTURE_MODEL } },
   { name: "Claude native expert effort", mutate: p => { p.claudeNative.expert.effort = "high" } },
   { name: "Claude native banned model", mutate: p => { p.claudeNative.expert.model = "claude-fable-5-2" }, rejects: /Prohibited model in active policy/ },
+  { name: "Claude native expert without effort", mutate: p => { Reflect.deleteProperty(p.claudeNative.expert, "effort") }, rejects: /Claude native expert pin requires an effort/ },
+  { name: "Claude native expert effort undefined", mutate: p => { p.claudeNative.expert.effort = undefined }, rejects: /Claude native expert pin requires an effort/ },
   { name: "Claude native missing expert", mutate: p => { Reflect.deleteProperty(p.claudeNative, "expert") }, rejects: /Claude native pins must cover/ },
   ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
     { name: "native fallback Codex " + tier + " model drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexModels[tier] = FIXTURE_MODEL }, rejects: /Codex native and fallback pins disagree/ },
