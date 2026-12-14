@@ -27,7 +27,7 @@ toggle-devin-free: ## Switch Devin between SWE-2.1 Max only and native Fusion; s
 	@$(NODE) tools/policy/toggle-devin-free.ts
 
 toggle-claude-code-mode: ## Turn Claude Code's experimental Code Mode on or off for new sessions; stage the settings
-	@python3 -I tools/code-mode/toggle.py
+	@sh tools/code-mode/toggle
 
 toggle-pi-code-mode: ## Toggle hybrid Code Mode for qualified Pi profiles; stage policy
 	@$(NODE) tools/policy/toggle-pi-code-mode.ts

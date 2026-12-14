@@ -38,4 +38,4 @@ jobs:
       - name: Verify Devin provider preflight and conditional Pi launcher
         run: |
           node --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts
-          python3 -I tools/pi/test_runtime_profiles.py
+          sh tools/pi/tests/test.sh runtime_profiles

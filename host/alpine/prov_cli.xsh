@@ -1,0 +1,330 @@
+##! The provisioner's preflight, plan, apply and verify commands and their command line.
+
+use dag
+use prov_sys
+use prov_tasks
+use sync_report
+use tuning
+
+## Where the host's files and the checkout live; tests point every field at a scratch tree.
+export type Host = {root: Str, usr: Str, here: Str, euid: Int, min_uid: Int, reflink: Bool, owner_uid: Int, owner_gid: Int, pause: Duration}
+
+## What a command asks the process to do: exit with the code after writing the message to standard error.
+export type Exit = {code: Int, message: Str}
+
+type Parsed = {command: Str, mode: Str, all: Bool}
+
+const STATES = ["failed", "blocked", "applied", "current", "tolerated", "login", "conflict", "apply", "check", "warn"]
+const ORIGINS = [prov_sys.USR_URL, prov_sys.USR_URL + ".git", "git@github.com:joshuarli/usr", "git@github.com:joshuarli/usr.git"]
+const COMMANDS = ["apply", "plan", "verify"]
+
+pure refuse(message: Str) -> Result[Unit, Error] {
+  Err(prov_sys.ProvisionError.Refusal(message))
+}
+
+## The host the provisioner is running on.
+export proc real_host() -> Result[Host, Error] {
+  let script = path.absolute(process.script_path()?)?
+  let here = script.parent()
+  Ok(Host(root: "", usr: here.parent().parent().display(), here: here.display(), euid: unix.id()?.euid, min_uid: 1000, reflink: true,
+          owner_uid: 0, owner_gid: 0, pause: 1s))
+}
+
+proc os_release(root: Str) -> Result[Map[Str], Error] {
+  let text = prov_sys.text_or_empty(Path(root + "/etc/os-release"))?
+  var values: Map[Str] = {}
+  for line in text.lines() {
+    let parts = line.split("=", maxsplit: 1)
+    if parts.len() == 2 { values[parts[0]] = strip_quotes(parts[1].trim()) }
+  }
+  Ok(values)
+}
+
+pure strip_quotes(value: Str) -> Str {
+  var text = value
+  while text.starts_with("\"") { text = text[1..] }
+  while text.ends_with("\"") { text = text[0..text.count_chars() - 1] }
+  text
+}
+
+## Why the repositories are not the supported edge pair, or an empty string when they are.
+export pure repository_refusal(repositories: Str) -> Str {
+  let repos = [line.split("#")[0].trim() for line in repositories.lines() if line.split("#")[0].trim() != ""]
+  if repos.is_empty() { return "/etc/apk/repositories is empty; run setup-apkrepos" }
+  if [repo for repo in repos if !rx"/edge/(main|community)/*$".matches(repo)].len() > 0 {
+    return "only edge main and community repositories are supported; this provisioner targets edge, so convert stable installs first (see README)"
+  }
+  if [repo for repo in repos if rx"/edge/community/*$".matches(repo)].is_empty() {
+    return "enable the edge community repository in /etc/apk/repositories"
+  }
+  ""
+}
+
+## The login account a name refers to, refusing system accounts and homes the account does not own.
+export proc resolve_user(host: Host, name: Str) -> Result[prov_sys.Account, Error] {
+  if name == "root" { refuse("USER_NAME must be a regular user, not root")? }
+  var entry: List[Str] = []
+  for line in prov_sys.text_or_empty(Path(host.root + "/etc/passwd"))?.lines() {
+    let fields = line.split(":")
+    if fields.len() >= 6 and fields[0] == name { entry = fields }
+  }
+  if entry.is_empty() { refuse(f"user {name} does not exist; create it with setup-user or adduser")? }
+  let uid = entry[2].parse_int()?
+  if uid < host.min_uid { refuse(f"user {name} has uid {uid}; a regular login (uid >= 1000) is required")? }
+  let home = Path(entry[5])
+  if !prov_sys.is_dir(home)? or fs.stat(home, follow_symlinks: true)?.uid != uid {
+    refuse(f"home directory {home} of {name} is missing or not owned by {name}")?
+  }
+  Ok(prov_sys.Account(name: name, uid: uid, gid: entry[3].parse_int()?, home: home))
+}
+
+## The message a filesystem that cannot share file extents is refused with.
+export pure reflink_refusal(home: Path, reason: Str) -> Str {
+  f"the filesystem holding {home} cannot share file extents ({reason}); reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see README)"
+}
+
+pure strerror_of(message: Str) -> Str {
+  let tail = message.split(": ")
+  let text = tail[tail.len() - 1]
+  let cut = text.find(" (os error")
+  if let at = cut { text.byte_slice(0, length: at) } else { text }
+}
+
+## Refuse a home whose filesystem cannot clone a file's extents, leaving nothing behind.
+export proc ensure_reflink(home: Path) -> Result[Unit, Error] {
+  let scratch = fs.tempdir_in(home)?
+  defer { let _ = scratch.close() }
+  let dir = scratch.host_path()?
+  let source = fp"{dir}/source"
+  let clone = fp"{dir}/clone"
+  source.write("reflink probe\n")?
+  match fs.copy_file(source, clone, reflink: "always") {
+    Ok(_) => Ok()
+    Err(failure) => refuse(reflink_refusal(home, strerror_of(failure.message)))
+  }
+}
+
+## Check every precondition and describe the host, changing nothing.
+export proc preflight(host: Host, mode: Str, user_name: Str) -> Result[prov_sys.Context, Error] {
+  let root = host.root
+  if host.euid != 0 { refuse("run as root, for example: doas sh usr/host/alpine/install.sh")? }
+  if (os_release(root)?.get("ID") ?? "") != "alpine" { refuse("this provisioner supports only Alpine Linux")? }
+  let refusal = repository_refusal(prov_sys.text_or_empty(Path(root + "/etc/apk/repositories"))?)
+  if refusal != "" { refuse(refusal)? }
+  let scout = prov_sys.Context(mode: mode, user: prov_sys.Account(name: user_name, uid: 0, gid: 0, home: Path(root + "/")),
+                               arch: "", cpu: tuning.parse_cpuinfo("", ""), authkey: "", root: root, usr: host.usr, here: host.here,
+                               owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause)
+  let arch = prov_sys.checked(scout, ["apk", "--print-arch"])?.stdout.trim()
+  if arch not in ["x86_64", "aarch64"] { refuse(f"architecture {arch} is not supported")? }
+  var rootfs = ""
+  for line in prov_sys.text_or_empty(Path(root + "/proc/mounts"))?.lines() {
+    let fields = line.fields()
+    if fields.len() > 2 and fields[1] == "/" { rootfs = fields[2] }
+  }
+  if rootfs in ["tmpfs", "ramfs", ""] { refuse(f"root filesystem is {rootfs}; install Alpine to disk (sys mode) first")? }
+  let shallow = prov_sys.capture(scout, ["git", "-c", f"safe.directory={host.usr}", "-C", host.usr, "rev-parse", "--is-shallow-repository"])?
+  if shallow.stdout.trim() != "false" {
+    refuse("this checkout is shallow; home recognizes its installed files from full history: git fetch --unshallow")?
+  }
+  let account = resolve_user(host, user_name)?
+  if host.reflink { ensure_reflink(account.home)? }
+  var password = ""
+  for line in prov_sys.text_or_empty(Path(root + "/etc/shadow"))?.lines() {
+    let fields = line.split(":")
+    if fields.len() >= 2 and fields[0] == account.name { password = fields[1] }
+  }
+  if !password.starts_with("$") { refuse(f"user {account.name} has no usable password; set one with: passwd {account.name}")? }
+  let c = prov_sys.Context(mode: mode, user: account, arch: arch, cpu: tuning.parse_cpuinfo(arch, prov_sys.text_or_empty(Path(root + "/proc/cpuinfo"))?),
+                           authkey: env.get_or("TS_AUTHKEY", "")?, root: root, usr: host.usr, here: host.here,
+                           owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause)
+  if mode == "server" and prov_sys.list_file(c, "tools-server.txt")?.is_empty() {
+    refuse("tools-server.txt is missing or empty; the server tool profile cannot be selected")?
+  }
+  if !prov_sys.is_file(fp"{host.usr}/sync")? or !prov_sys.is_file(fp"{host.usr}/tools/sync/sync.xsh")? {
+    refuse(f"{host.usr} is not the usr checkout; clone {prov_sys.USR_URL} and run usr/host/alpine/install.sh from it")?
+  }
+  let origin = prov_sys.as_user_capture(c, f"git -C '{host.usr}' remote get-url origin")?
+  if origin.code != 0 { refuse(f"{host.usr} is not a git checkout")? }
+  if origin.stdout.trim() not in ORIGINS {
+    refuse(f"{host.usr} is a checkout of {origin.stdout.trim()}, not {prov_sys.USR_URL}")?
+  }
+  if mode == "desktop" {
+    if prov_sys.succeeds(c, ["apk", "info", "-e", "linux-lts"])? {
+      refuse("linux-lts is installed; this desktop runs linux-stable: apk add linux-stable && apk del linux-lts, then reboot")?
+    }
+    for line in prov_sys.text_or_empty(Path(root + "/etc/inittab"))?.lines() {
+      let fields = line.split(":")
+      if fields.len() > 2 and fields[0] == "tty0" and fields[2] == "respawn" {
+        refuse("a getty on tty0 shares the tty1 console with the desktop login; comment out the tty0 line in /etc/inittab and run: kill -HUP 1")?
+      }
+    }
+  }
+  Ok(c)
+}
+
+## Why the running kernel lacks the boot configuration, or an empty string when it matches.
+export proc reboot_needed(c: prov_sys.Context) -> Result[Str, Error] {
+  let missing = tuning.cmdline_missing(prov_sys.text_or_empty(prov_sys.at(c, "/proc/cmdline"))?, c.cpu)
+  if !missing.is_empty() { return Ok("the running kernel was booted without " + missing.join(" ")) }
+  let clock = prov_sys.text_or_empty(prov_sys.at(c, "/sys/devices/system/clocksource/clocksource0/current_clocksource"))?.trim()
+  if tuning.stable_tsc(c.cpu) and !c.cpu.hypervisor and clock != "tsc" { return Ok(f"the kernel clocksource is {clock}, not tsc") }
+  Ok("")
+}
+
+## One reported line per task.
+export pure line_of(name: Str, state: Str, detail: Str) -> sync_report.TaskLine {
+  sync_report.TaskLine(name: name, state: state, detail: detail)
+}
+
+## The plan: one line per task in dependency order.
+export proc plan_lines(c: prov_sys.Context, tasks: List[dag.Task]) -> Result[List[sync_report.TaskLine], Error] {
+  let inspected = prov_tasks.inspect(c, tasks)?
+  Ok([line_of(item.task.name, if item.probe.conflict { "conflict" } else if item.probe.current { "current" } else { "apply" }, item.probe.detail) for item in inspected])
+}
+
+proc render(title: Str, lines: List[sync_report.TaskLine], show_all: Bool) -> Result[Bool, Error] {
+  let color = sync_report.color_output()?
+  print (sync_report.paint(f"home {title}", "1", color))
+  for row in sync_report.rows(lines, show_all, color) { print $row }
+  let tally = sync_report.counts(lines, STATES)
+  let healthy = sync_report.healthy(tally, "apply")
+  let mark = if healthy { sync_report.paint("✓", "32", color) } else { sync_report.paint("✗", "31", color) }
+  print f"  {mark} {sync_report.summary(tally, color)}"
+  Ok(healthy)
+}
+
+## Probe every task, stop on any conflict, then apply the graph in dependency order; the exit code.
+export proc apply_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Bool) -> Result[Int, Error] {
+  let planned = plan_lines(c, tasks)?
+  if [line for line in planned if line.state == "conflict"].len() > 0 {
+    let _ = render("plan", planned, show_all)?
+    eprint "home: resolve each conflict, then rerun; nothing was changed"
+    return Ok(1)
+  }
+  let results = prov_tasks.run_graph(c, tasks, 1)?
+  if !render("apply", [line_of(item.name, item.state, item.detail) for item in results], show_all)? { return Ok(1) }
+  let reason = reboot_needed(c)?
+  if reason != "" { print f"home: {reason}; reboot to apply the boot configuration" }
+  if c.mode == "server" {
+    print f"home: provisioned server for {c.user.name}. Run: doas sh usr/host/alpine/verify.sh server"
+  } else {
+    print f"home: provisioned desktop. Log out, then log in as {c.user.name} on tty1. Run: doas sh usr/host/alpine/verify.sh"
+  }
+  Ok(0)
+}
+
+## Verify every task's postcondition and the runtime checks; the exit code.
+export proc verify_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Bool) -> Result[Int, Error] {
+  dag.validate(tasks)?
+  var lines: List[sync_report.TaskLine] = []
+  for t in dag.order(tasks) {
+    let found = prov_tasks.verify_guarded(c, t)
+    lines += [line_of(t.name, if found.conflict { "conflict" } else if found.current { "current" } else { "failed" }, found.detail)]
+  }
+  for check in prov_tasks.checks(c)? {
+    match prov_tasks.run_check(c, check) {
+      Ok(passed) => { lines += [line_of(check.label, if passed { "current" } else { "failed" }, "")] }
+      Err(failure) => { lines += [line_of(f"{check.label}: {prov_sys.label(failure)}: {failure.message}", "failed", "")] }
+    }
+  }
+  let reason = reboot_needed(c)?
+  if reason != "" { lines += [line_of("reboot", "failed", f"{reason}; reboot to apply the boot configuration")] }
+  Ok(if render(f"verify {c.mode}", lines, show_all)? { 0 } else { 1 })
+}
+
+proc ask_mode() -> Result[Str, Error] {
+  let tty = match unix.open_fd(p"/dev/tty", write: true) {
+    Ok(found) => found
+    Err(_) => { return Err(prov_sys.ProvisionError.Refusal("no terminal for the install type prompt; set INSTALL_MODE=server or INSTALL_MODE=desktop")) }
+  }
+  let input = unix.open_fd(p"/dev/tty")?
+  defer {
+    let _ = unix.close_fd(input)
+    let _ = unix.close_fd(tty)
+  }
+  while true {
+    let _ = unix.write_fd(tty, bytes.from_text("home: install type, server or desktop: "))?
+    var answer = ""
+    var finished = false
+    while !finished {
+      let chunk = unix.read_fd(input, 1)?
+      if chunk.is_empty() { refuse("no install type chosen; set INSTALL_MODE=server or INSTALL_MODE=desktop")? }
+      let letter = chunk.utf8() ?? ""
+      if letter == "\n" { finished = true } else { answer += letter }
+    }
+    let choice = if answer.trim() == "s" { "server" } else if answer.trim() == "d" { "desktop" } else { answer.trim() }
+    if choice in prov_sys.MODES { return Ok(choice) }
+    let _ = unix.write_fd(tty, bytes.from_text("home: answer server or desktop\n"))?
+  }
+  Ok("")
+}
+
+## The install mode: the given one when valid, otherwise asked for on the terminal.
+export proc choose_mode(given: Str) -> Result[Str, Error] {
+  if given != "" {
+    if given not in prov_sys.MODES { refuse(f"INSTALL_MODE must be server or desktop, not {given}")? }
+    return Ok(given)
+  }
+  ask_mode()
+}
+
+pure usage_error(prefix: Str, message: Str) -> Exit {
+  Exit(code: 2, message: f"{prefix}\n{message}")
+}
+
+proc parse(argv: List[Str]) -> Result[Parsed, Exit] {
+  let top = "usage: provision [-h] {apply,plan,verify} ..."
+  if argv.is_empty() { return Err(usage_error(top, "provision: error: the following arguments are required: command")) }
+  let command = argv[0]
+  if command in ["-h", "--help"] { return Err(Exit(code: 0, message: top)) }
+  if command not in COMMANDS {
+    return Err(usage_error(top, f"provision: error: argument command: invalid choice: '{command}' (choose from 'apply', 'plan', 'verify')"))
+  }
+  let sub = f"usage: provision {command} [-h] [--all] [{{server,desktop}}]"
+  var mode = ""
+  var all = false
+  var extra: List[Str] = []
+  for word in argv[1..] {
+    if word in ["-h", "--help"] { return Err(Exit(code: 0, message: sub)) }
+    if word == "--all" { all = true } else if word in prov_sys.MODES and mode == "" { mode = word } else { extra += [word] }
+  }
+  if !extra.is_empty() {
+    let first = extra[0]
+    if !first.starts_with("-") and mode == "" {
+      return Err(usage_error(sub, f"provision {command}: error: argument mode: invalid choice: '{first}' (choose from 'server', 'desktop')"))
+    }
+    return Err(usage_error(top, "provision: error: unrecognized arguments: " + extra.join(" ")))
+  }
+  Ok(Parsed(command: command, mode: mode, all: all))
+}
+
+proc dispatch(host: Host, parsed: Parsed) -> Result[Int, Error] {
+  let account_name = if env.get_or("USER_NAME", "")? == "" { "josh" } else { env.get_or("USER_NAME", "")? }
+  let installed = prov_sys.text_or_empty(Path(host.root + "/etc/home/install-mode"))?.trim()
+  if parsed.command == "apply" {
+    let mode = choose_mode(if parsed.mode != "" { parsed.mode } else { env.get_or("INSTALL_MODE", "")? })?
+    print f"home: installing {mode}"
+    let c = preflight(host, mode, account_name)?
+    return apply_with(c, prov_tasks.graph(c)?, parsed.all)
+  }
+  let mode = if parsed.mode != "" { parsed.mode } else if installed != "" { installed } else { "desktop" }
+  let c = preflight(host, mode, account_name)?
+  if parsed.command == "verify" { return verify_with(c, prov_tasks.graph(c)?, parsed.all) }
+  let lines = plan_lines(c, prov_tasks.graph(c)?)?
+  Ok(if render(f"plan {mode}", lines, true)? { 0 } else { 1 })
+}
+
+## Run one command line against a host: the exit code and what to tell the operator on standard error.
+export proc entry(argv: List[Str], host: Host) -> Result[Exit, Error] {
+  let parsed = match parse(argv) {
+    Ok(found) => found
+    Err(stop) => { return Ok(stop) }
+  }
+  match dispatch(host, parsed) {
+    Ok(code) => Ok(Exit(code: code, message: ""))
+    Err(failure) => {
+      if failure is prov_sys.ProvisionError.Refusal { return Ok(Exit(code: 1, message: f"home: {failure.message}")) }
+      Err(failure)
+    }
+  }
+}

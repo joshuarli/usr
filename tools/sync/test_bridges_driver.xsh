@@ -1,4 +1,4 @@
-##! Run one sync_bridges action for test_xsh_bridges.py as the matching Python helper's command line would, reading its environment and the switchboard under BRIDGE_ROOT.
+##! Run one sync_bridges action for test_xsh_bridges.xsh as the matching Python helper's command line would, reading its environment and the switchboard under BRIDGE_ROOT.
 
 use sync_bridges
 use sync_links

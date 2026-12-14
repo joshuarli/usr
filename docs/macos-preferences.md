@@ -6,7 +6,7 @@ Use `macos` to find preference changes, select portable values, compare them wit
 
 `host/macos/preferences.plist` holds only selected user preferences: keyboard repeat and text substitution, trackpad clicking (built-in and Bluetooth), scroll direction, Finder view and desktop items, the Dock's bottom-right hot corner, menu bar clock format, the Fn key action and Terminal secure keyboard entry. It was last refreshed from macOS 27.2.1.
 
-`macos lean` owns the animation, Dock timing, Software Update, window-restore and iCloud-save defaults. Keep each key in one owner; do not promote a key that `host/macos/lean.py` already writes.
+`macos lean` owns the animation, Dock timing, Software Update, window-restore and iCloud-save defaults. Keep each key in one owner; do not promote a key that `host/macos/lean.xsh` already writes.
 
 ## Capture preference changes
 
