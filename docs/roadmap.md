@@ -73,6 +73,29 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
 | PY-8 | `tools/sync` Python tests, after PY-T | L |
 | PY-9 | Closeout: empty allowlist, drop Python-only bootstrap and CI setup, final `make test` timing on both platforms | S |
 
+### Status (2026-12-14)
+
+- **PY-T done** ([#107](https://github.com/joshuarli/usr/pull/107)): checks run concurrently, and `make test` fell from 1313 s to 287–380 s on macOS arm64. PY-9 re-measures it on both platforms.
+- **Landed:** PY-1 (#108), PY-2 (#114), PY-3 (#113), PY-4 `decide` (#109), PY-4 `experiment`, `bench`, `skills` and `session` (#110), PY-5 (#111), PY-6 partial (#112), PY-7 (#116), PY-8 fixture harness (#115), harness and bridges tests (#119), link and integration tests (#120). Alongside: #117 fixed the `decide` redirect flake and USR-212, and #118 cut the warm `xsh-run` launch from 65.5 to 30.6 ms on macOS and from 2.31 to 1.09 ms on Linux.
+- **Running:** PY-8b (`test_xsh_tools_node`, `_pi`, `_bundles`, `_release`) and PY-8e (`test_xsh_ownership`, `_fleet`, `_doctor`, `_uninstall`, `_host`).
+- **Next:**
+  - After PY-8b: `test_xsh_tools_archive`, `test_xsh_recovery`, `test_xsh_rollback` and `test_xsh_concurrency` together, because recovery subclasses the archive tests and those import the release tests.
+  - PY-8f: the remaining non-test `tools/sync` Python (`claude-worker`, `pi-worker` and their tests, `capabilities`, `harnesses`, `report`, `pi_release`, `ctrs_release`, `pi_offline`, `offline/sitecustomize`).
+  - PY-9: `checks.py`, `test_checks.py`, `xsh_prepared.py`, then closeout.
+- **Blocked on XSH runtime features** (stay Python until a pinned XSH has them):
+  - `tools/mdtool`: Unicode normalization, regex lookaround and backreferences, Unicode `\w`, and a diff library ([xsh#225](https://github.com/laputa-systems/xsh/issues/225)).
+  - `src/wol.py`: UDP ([xsh#229](https://github.com/laputa-systems/xsh/issues/229)).
+  - `tools/hook-fastpath` replay and shell: a TCP listener and child rusage (xsh#229).
+  - `tools/sync/test_xsh_acquire.py`: a TCP/TLS loopback server (xsh#229) and spawning a child in a new session ([xsh#232](https://github.com/laputa-systems/xsh/issues/232)).
+- **Blocked on releases:**
+  - `tools/usr-hook` release inputs need the next usr-hook release.
+  - USR-173 needs the next scheduled XSH release, which carries xsh#223. Then bump `bootstrap/xsh-runtime.lock` and finish branch `perf/ownership-stream-digest`.
+  - USR-175 and USR-176 need a buildlib release containing BLIB-12 and BLIB-13 (buildlib #105, merged) published to the registry. That release is the owner's.
+- **Follow-ups:**
+  - `bootstrap/xsh-library-run` hashes its lock and every module on each launch, about 30 ms on macOS. Cutting it needs a library stamp kept outside the library directory.
+  - The bridges tests run 10–20% slower in XSH than in Python, at about 50 ms per `env -i` driver step.
+  - `host/alpine/tests/vm.sh` fails at the desktop install step on main as well: the player release lacks `librust_fontconfig.so.5.0.2`, and helium runs out of space.
+
 ## Campaign: Tool Call Fast Path
 
 ### State and goal
