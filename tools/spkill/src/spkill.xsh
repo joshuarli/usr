@@ -16,7 +16,7 @@ pattern. Only processes with the caller's real user ID are considered.
   -h, --help          show this help
 
 Each match is rechecked (same owner, same command line) just before it is
-signaled, so a reused PID is skipped. Entryesses are read from the host
+signaled, so a reused PID is skipped. Processes are read from the host
 process table.
 
 Ctrl-C during --wait stops waiting at once; signals already sent stay sent,
