@@ -1,0 +1,492 @@
+##! The repository check registry: each check `sync check` can run, the areas that group them in the docs table, and the suite `make test` runs.
+##!
+##! Checks are data. The planner in `check_driver` selects them from changed paths, the runners execute them, and the docs generator renders them, so none of those reads a check by name.
+
+## The host operating systems a check can be limited to; `Everywhere` places no limit.
+export enum Platform: Str { Everywhere = "any", Darwin = "darwin", Linux = "linux" }
+
+enum Runner { Bl, Xs, Py }
+
+## One row of the generated table in docs/development.md: what changed, and a note appended to the commands that cover it.
+export type Area = {label: Str, note: Str = ""}
+
+## A check: its identifier, the areas it is listed under, the command, the changed-path patterns that select it, and how it runs.
+export type Check = {
+  id: Str,
+  areas: List[Area],
+  argv: List[Str],
+  covers: List[Str],
+  cwd: Str = ".",
+  tmpdir: Bool = false,
+  needs: List[Str] = [],
+  platform: Platform = Everywhere,
+  per_file: Bool = false,
+  sh_shebang: Bool = false,
+  lint: Bool = false,
+  xsh: Bool = false,
+  slow: Bool = false,
+  note: Str = "",
+}
+
+type Pins = {ruff: Str, ty: Str}
+
+pure chk(id: Str, areas: List[Area], argv: List[Str], covers: List[Str], cwd: Str = ".", tmpdir: Bool = false, needs: List[Str] = [],
+         platform: Platform = Everywhere, per_file: Bool = false, sh_shebang: Bool = false, lint: Bool = false, xsh: Bool = false,
+         slow: Bool = false, note: Str = "") -> Check {
+  Check(id: id, areas: areas, argv: argv, covers: covers, cwd: cwd, tmpdir: tmpdir, needs: needs, platform: platform, per_file: per_file,
+        sh_shebang: sh_shebang, lint: lint, xsh: xsh, slow: slow, note: note)
+}
+
+pure py(args: List[Str]) -> List[Str] {
+  ["python3", "-I", @args]
+}
+
+pure bl(args: List[Str]) -> List[Str] {
+  ["sh", "bootstrap/buildlib-run", "--", "-P", "-s", @args]
+}
+
+pure stem(name: Str) -> Str {
+  let file = name.split("/")
+  file[file.len() - 1].split(".")[0]
+}
+
+pure xs(source: Str, tests: List[Str]) -> List[Str] {
+  ["sh", "tools/sync/run-xsh.sh", stem(source), @tests]
+}
+
+pure xt(name: Str, cases: List[Str]) -> List[Str] {
+  ["sh", "dotfiles/xsh-test.sh", name, @cases]
+}
+
+const SBX = Area(label: "`dotfiles/base/.local/bin/sbx` or its policy spec")
+const DECIDE = Area(label: "`tools/decide`")
+const GUARD = Area(label: "Pi Git tool-call guard")
+const PI_RELEASE = Area(label: "Pi release pin, installer, launcher, or SDK closure")
+const CPUGUARD = Area(label: "`cpu-guard`")
+const CPUSLOT = Area(label: "`cpu-slot`")
+const ALPINE = Area(label: "Alpine provisioner (`host/alpine`)", note: "run `sh host/alpine/tests/vm.sh` for behavior changes")
+const PI_BRIDGE_INSTALL = Area(label: "Pi bridge installation or MCP registration")
+const MAIL_CLIENT = Area(label: "Agent mail hub, clients, and hooks")
+const BRIDGE = Area(label: "`tools/pi-subagent-bridge`", note: "run `./dev-install.sh` once first")
+const PI_PROFILE = Area(label: "Pi profile and extensions")
+const DAG = Area(label: "`sync` DAG/bootstrap")
+const CHECK_PLANNING = Area(label: "`sync check` planner and check registry")
+const INSTALLER = Area(label: "Private tool installer")
+const OWNED_HELP = Area(label: "owned shell tool help")
+const CTRS = Area(label: "`docker` (ctrs) launcher, ctrs install, or shell PATH")
+const KACHE = Area(label: "`kache` setup")
+const WORKFLOW_LOCK = Area(label: "GitHub Actions workflows and lockfile")
+const WORKFLOW_LINT = Area(label: "`workflow-lint` and GitHub Actions workflow and action metadata")
+const YTDLP = Area(label: "`yt-dlp` shim")
+const PK = Area(label: "`pk` process picker")
+const SPKILL = Area(label: "`spkill` safe pkill")
+const DSH = Area(label: "DeepSeek launcher")
+const CLAUDE_API = Area(label: "Claude API launcher")
+const CLAUDE_GATEWAYS = Area(label: "Claude gateway launchers (`claude-or`, `claude-ds`)")
+const CODEX_API = Area(label: "Codex API launcher")
+const PI_CODEX_API = Area(label: "Pi direct OpenAI API launcher")
+const CLI_STATUS = Area(label: "CLI failure propagation")
+const HARNESS_SHIMS = Area(label: "Lean harness launchers and shell PATH")
+const GHOSTTY = Area(label: "`ghostty-fda-check`")
+const CLEANUP_SESSIONS = Area(label: "`cleanup-sessions`")
+const MODEL_ATTEST = Area(label: "`model-attest`")
+const SESSION_SUPERVISOR = Area(label: "`session-supervisor`")
+const DRIVE_ARTIFACTS = Area(label: "`drive-artifacts` Drive-staged artifact registry")
+const SWEEP = Area(label: "`sweep`")
+const SKILLS = Area(label: "a skill or agent definition",
+  note: "`node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration")
+const POLICY = Area(label: "model routes, native Pi policy, or generated policy blocks", note: "use `make generate` to refresh projections")
+const ORCHESTRATE = Area(label: "`orchestrate` skill")
+const INSTRUCTIONS = Area(label: "instruction profiles and their harness adapters")
+const HOOKS = Area(label: "git hooks and worktree helpers")
+const PUSH_GUARD = Area(label: "the repository pre-push hook (`.githooks`)")
+const PY_ALLOWLIST = Area(label: "a Python file or the Python allowlist (`tools/python-allowlist`)")
+const XSH_FS_LINT = Area(label: "an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`)")
+const ZSH = Area(label: "zsh shim")
+const SH_SHIM = Area(label: "`sh` shim and shared shell environment")
+const MDTOOL = Area(label: "a hook or `mdtool`")
+const PERF_GATE = Area(label: "`perf-gate-ready`")
+const GPU_GATE = Area(label: "`gpu-gate-ready`")
+const WOL = Area(label: "`src/wol.py`")
+const WIFI = Area(label: "`wifi` benchmark and SSID profiles (`wifi/`)")
+const SETUP_LINUX = Area(label: "`host/setup-linux`")
+const MACOS_SYNC = Area(label: "macOS sync side effects")
+const POWER = Area(label: "Linux `power-policy` or its test harness")
+const SHELL = Area(label: "a shell script")
+const PYTHON = Area(label: "a Python script",
+  note: "both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint`")
+const MACOS_TOOLS = Area(label: "macOS tools")
+const BENCH = Area(label: "`make bench` workloads (`tools/bench`)", note: "run `make bench` for a timed run")
+const EXPERIMENT = Area(label: "`tools/experiment` candidate-versus-accepted runner", note: "run `experiment run --hypothesis TEXT`")
+const CI_CAMPAIGN = Area(label: "`ci-campaign` GitHub Actions evidence and experiment records")
+const SESSION = Area(label: "`tools/session` session inspector")
+const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
+const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
+const USAGE_TOOL = Area(label: "`usage` quota reader (`tools/usage`)")
+const CLOSE_STALE_PRS = Area(label: "`close-stale-prs`")
+const STANDARDS = Area(label: "coding standards or the `standards` selector")
+const WORKFLOW_SCRIPTS = Area(label: "`actions/github-script` modules (`.github/scripts`)")
+const USR_HOOK = Area(label: "`usr-hook` native hooks (`tools/usr-hook`)")
+const HOOK_FASTPATH = Area(label: "tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
+  note: "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
+const CODE_MODE = Area(label: "Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
+  note: "run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
+const EXPORT_COOKIES = Area(label: "`export-cookies`")
+const DEVIN_PROVIDER = Area(label: "Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`)")
+const MARKDOWN = Area(label: "Markdown", note: "see below for `mdtool refs`, `router`, and `check`")
+const XSH = Area(label: "XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment",
+  note: "a check is skipped when the pinned XSH runtime cannot be obtained, and `--changed` names a slow one instead of running it: run those before merging an executor change")
+const SKILL_PATHS = ["dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md"]
+const CONTRACT_PROJECTIONS = ["dotfiles/base/.commandcode/AGENTS.md", "dotfiles/base/.copilot/copilot-instructions.md",
+  "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md",
+  "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
+const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
+  @CONTRACT_PROJECTIONS]
+const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
+  "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md",
+  "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/", "dotfiles/base/.commandcode/agents/",
+  "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
+  "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md",
+  "docs/agent-setup.md"]
+const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.py", "dotfiles/base/.local/bin/harness-enabled"]
+const DEVIN_GUARD = Area(label: "Devin native bridge guard")
+const STANDARDS_INPUTS = ["tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
+  "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run"]
+const BOOTSTRAP = ["bootstrap/buildlib-run", "bootstrap/python.lock"]
+const WORKER_REG = ["tools/pi/sync_bridge.py"]
+const XSH_RUNTIME = ["bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
+  "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh"]
+const WORKFLOW_LINT_INPUTS = ["tools/workflow-lint/", "dotfiles/base/.local/bin/workflow-lint", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run"]
+const PI_FIXTURE = ["harnesses.json", "dotfiles/base/.pi/agent/settings.json", "host/alpine/tools-server.txt", "host/macos/Brewfile"]
+const HOME_FIXTURE = ["harnesses.json", "host/alpine/tools-server.txt", "host/macos/Brewfile"]
+const XSH_TEST = ["dotfiles/xsh-test.sh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
+
+pure xsh_check(id: Str, script: Str, tests: List[Str], fixture: List[Str] = [], slow: Bool = false, runner: Runner = Bl, replayed: Bool = false) -> Check {
+  let source = f"tools/sync/{script}"
+  let argv = match runner {
+    Bl => bl([source, @tests])
+    Xs => xs(source, tests)
+    Py => py([source, @tests])
+  }
+  let shared = ["sync", @XSH_RUNTIME, "tools/sync/*.xsh"]
+  let launcher = if runner == Xs { [@shared, "tools/sync/run-xsh.sh"] } else { shared }
+  let recordings = if replayed { [@launcher, f"tools/sync/fixtures/{stem(script)}/", "tools/sync/fixtures/update"] } else { launcher }
+  chk(id, [XSH], argv, [@recordings, @fixture, source], tmpdir: true, xsh: true, slow: slow)
+}
+
+proc lint_pins(root: Path) -> Result[Pins, Error] {
+  var found: Map[Str] = {}
+  for line in fp"{root}/bootstrap/python-lint.pin".read_lines()? {
+    let words = line.fields()
+    if words.len() == 2 { found = found.set(words[0], words[1]) }
+  }
+  Ok(Pins(ruff: found.get("ruff")?, ty: found.get("ty")?))
+}
+
+## The linter versions pinned in bootstrap/python-lint.pin, which the ruff and ty checks run at.
+export proc linter_pins(root: Path) -> Result[Map[Str], Error] {
+  let pins = lint_pins(root)?
+  Ok({ruff: pins.ruff, ty: pins.ty})
+}
+
+## Every check, in the order the planner and the docs table list them. The usr-hook release inputs and the linter pins come from files under root.
+export proc registry(root: Path) -> Result[List[Check], Error] {
+  let pins = lint_pins(root)?
+  let RUFF = f"ruff@{pins.ruff}"
+  let TY = f"ty@{pins.ty}"
+  let USR_HOOK_RELEASE_INPUTS = [if entry == "tools/usr-hook" { "tools/usr-hook/" } else { entry } for entry in fp"{root}/tools/sync/usr-hook-release-inputs.txt".read_text()?.fields()]
+  Ok([
+    chk("sync-checks", [CHECK_PLANNING], ["sh", "tools/checks/tests/test.sh"], ["tools/checks/", "bootstrap/python-lint.pin", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock", "dotfiles/xsh_test.xsh", "docs/development.md", "Makefile", ".github/workflows/ci.yml", "lint"], tmpdir: true),
+    chk("sbx", [SBX], xt("sbx", []), ["dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true),
+    chk("sbx-live", [SBX], xt("sbx", ["--live"]), ["dotfiles/base/.local/bin/sbx", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true,
+      platform: Darwin),
+    chk("decide", [DECIDE], ["sh", "tools/decide/tests/test.sh"], ["tools/decide/", "dotfiles/base/.local/bin/decide", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", @CONTRACTS, "dotfiles/base/.agents/skills/do/",
+      "dotfiles/base/.agents/skills/orchestrate/"], tmpdir: true),
+    chk("pi-git-guard", [GUARD], ["node", "dotfiles/pi-git-guard-test.mjs"], ["dotfiles/pi-git-guard-test.mjs",
+      "dotfiles/base/.pi/agent/extensions/git-guard"], needs: ["node"], note: "no Pi login or network"),
+    chk("pi-release-install", [PI_RELEASE], bl(["tools/pi/test_release_install.py"]), ["tools/pi/"], tmpdir: true),
+    chk("pi-offline", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "offline"], ["tools/pi/", "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME],
+      tmpdir: true),
+    chk("pi-runtime-profiles", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "runtime_profiles"], ["tools/pi/tests/", "tools/pi/runtime.pin.json",
+      "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME], tmpdir: true),
+    chk("pi-sync-bridge-offline", [PI_BRIDGE_INSTALL], bl(["tools/pi/test_sync_bridge_offline.py"]), [@WORKER_REG, @HARNESS_SWITCHES, @XSH_RUNTIME,
+      "sync", "tools/sync/*.xsh", "tools/pi/test_sync_bridge_offline.py", "tools/pi/runtime.pin.json", "tools/pi/release_cache.py"],
+      note: "in a disposable checkout"),
+    chk("mail", [MAIL_CLIENT], ["python3", "-m", "unittest", "discover", "-s", "tools/mail"], ["tools/mail/", "dotfiles/base/.local/bin/agent-mail",
+      "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js",
+      "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "harnesses.json"], tmpdir: true),
+    chk("worker-env", [BRIDGE], ["node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/worker-env.test.ts"],
+      ["tools/pi-subagent-bridge/src/worker-env.ts", "tools/pi-subagent-bridge/src/pi-port.ts", "tools/pi-subagent-bridge/src/sdk-worker.ts",
+      "tools/pi-subagent-bridge/src/codex.ts", "tools/pi-subagent-bridge/src/command.ts", "tools/pi-subagent-bridge/test/worker-env.test.ts"],
+      needs: ["node"]),
+    chk("bridge", [BRIDGE], ["npm", "test"], ["tools/pi-subagent-bridge/", "harnesses.json"], cwd: "tools/pi-subagent-bridge", tmpdir: true,
+      needs: ["npm"]),
+    chk("devin-provider", [DEVIN_PROVIDER], ["node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/devin-provider.test.ts"],
+      ["harnesses.json", "tools/pi-subagent-bridge/src/devin-provider.ts", "tools/pi-subagent-bridge/src/harnesses.ts",
+      "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/pi-subagent-bridge/test/devin-provider.test.ts"], needs: ["node"]),
+    chk("pi-profile", [PI_PROFILE], xt("pi", []), ["dotfiles/base/.pi/", "dotfiles/pi-test.xsh", @XSH_TEST, "tools/policy/policy.generated.json",
+      "dotfiles/base/.agents/skills/orchestrate/"]),
+    chk("pi-provider-switches", [PI_PROFILE], ["node", "dotfiles/pi-provider-switches-test.mjs"], [@HARNESS_SWITCHES,
+      "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js",
+      "dotfiles/pi-provider-switches-test.mjs"], needs: ["node"]),
+    chk("pi-provider-switches-sdk", [PI_PROFILE], ["node", "tools/pi/test_provider_switches.mjs"], [@HARNESS_SWITCHES,
+      "tools/pi-subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/test_provider_switches.mjs"],
+      needs: ["node"], note: "requires bridge development install; no provider requests"),
+    chk("alpine-tuning", [ALPINE], ["sh", "host/alpine/tests/static.sh", "tuning"], ["host/alpine/tuning.xsh", "host/alpine/tuning-test.xsh",
+      "host/alpine/tests/static.sh", "host/alpine/config/sysctl.conf", @XSH_RUNTIME], tmpdir: true),
+    chk("alpine-provision", [ALPINE], ["sh", "host/alpine/provision.sh", "--test"], ["host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt",
+      "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "sync", "tools/sync/*.xsh",
+      "tools/sync/tools.lock.json", @XSH_RUNTIME], tmpdir: true),
+    chk("cpu-guard", [CPUGUARD], xt("cpu-guard", []), ["dotfiles/base/.local/bin/cpu-guard", "dotfiles/cpu-guard-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("cpu-slot", [CPUSLOT], xt("cpu-slot", []), ["dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.xsh", @XSH_TEST, "docs/cpu-slot.md"],
+      tmpdir: true, platform: Linux),
+    chk("sync-sh-syntax", [DAG], ["sh", "-n", "sync"], ["sync"]),
+    chk("xsh-run", [XSH], ["sh", "bootstrap/xsh-run-test.sh"], ["bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"], tmpdir: true),
+    xsh_check("xsh-lock", "test_xsh_lock.xsh", [], runner: Xs),
+    chk("sync-launcher", [DAG], xs("tools/sync/test_launcher.xsh", []), ["sync", @BOOTSTRAP, @XSH_RUNTIME, "tools/sync/test_launcher.xsh",
+      "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"], tmpdir: true, xsh: true),
+    xsh_check("xsh-json-text", "test_json_text.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-prepared", "test_xsh_prepared.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-bridge-worker", "test_xsh_bridge_worker.xsh", [], runner: Xs, fixture: ["harnesses.json", "tools/pi/runtime.pin.json"]),
+    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", [], runner: Xs, replayed: true, fixture: ["tools/pi-subagent-bridge/src/capabilities.ts",
+      "tools/policy/policy.generated.json", "harnesses.json"]),
+    xsh_check("xsh-auth", "test_xsh_auth.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-host", "test_xsh_host.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-fleet", "test_xsh_fleet.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-uninstall", "test_xsh_uninstall.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-recovery", "test_xsh_recovery.xsh", [], runner: Xs, fixture: HOME_FIXTURE, replayed: true),
+    xsh_check("xsh-rollback", "test_xsh_rollback.xsh", [], runner: Xs, fixture: HOME_FIXTURE, replayed: true),
+    xsh_check("xsh-tools-bundles", "test_xsh_tools_bundles.xsh", [], runner: Xs, fixture: ["harnesses.json"], replayed: true),
+    xsh_check("xsh-tools-harness-a", "test_xsh_tools_harness_a.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-tools-harness-b", "test_xsh_tools_harness_b.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-tools-node", "test_xsh_tools_node.xsh", [], runner: Xs, fixture: ["harnesses.json"], replayed: true),
+    xsh_check("xsh-tools-pi", "test_xsh_tools_pi.xsh", [], runner: Xs, fixture: PI_FIXTURE, replayed: true),
+    xsh_check("xsh-tools-release", "test_xsh_tools_release.xsh", [], runner: Xs, fixture: ["harnesses.json"], replayed: true),
+    xsh_check("xsh-ownership", "test_xsh_ownership.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-concurrency", "test_xsh_concurrency.xsh", [], runner: Xs, fixture: HOME_FIXTURE, replayed: true),
+    xsh_check("xsh-acquire", "test_xsh_acquire.py", [], fixture: ["sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"],
+      runner: Py),
+    xsh_check("xsh-links", "test_links.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-integration", "test_integration.xsh", [], runner: Xs, replayed: true),
+    xsh_check("xsh-bridges", "test_xsh_bridges.xsh", [], runner: Xs, slow: true, replayed: true),
+    xsh_check("xsh-doctor", "test_xsh_doctor.xsh", [], runner: Xs, slow: true, replayed: true),
+    xsh_check("xsh-tools-archive", "test_xsh_tools_archive.xsh", [], runner: Xs, fixture: ["harnesses.json", "tools/sync/build.pin.json"], slow: true,
+      replayed: true),
+    chk("fx-node-mirror", [Area(label: "FX Alpine Node mirror pins")], ["sh", "tools/pi-subagent-bridge/experiment/fx/run-xsh.sh",
+      "node-mirror-test.xsh"], ["tools/pi-subagent-bridge/experiment/fx/", "tools/sync/sync_node.xsh", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock"], tmpdir: true, xsh: true),
+    chk("usr-hook-release", [INSTALLER], ["sh", "tools/sync/usr-hook-release.sh", "--test"], ["tools/sync/usr-hook-release.sh",
+      "tools/sync/usr_hook_release.xsh", "tools/sync/usr_hook_release_cli.xsh", "tools/sync/test_usr_hook_release.xsh",
+      "tools/sync/usr-hook-release-inputs.txt", "tools/sync/sync_usr_hook.xsh", "tools/sync/usr-hook.pin.json",
+      ".github/workflows/usr-hook-release.yml", ".github/scripts/require-green-ci.mts", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock",
+      "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run", @USR_HOOK_RELEASE_INPUTS], tmpdir: true, xsh: true),
+    chk("owned-help", [OWNED_HELP], ["sh", "dotfiles/owned-help-test.sh"], ["dotfiles/base/.local/bin/drive-artifacts", "dotfiles/base/.local/bin/pk",
+      "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/ecount", "dotfiles/base/.local/bin/gr", "dotfiles/base/.local/bin/git-bench",
+      "dotfiles/base/.local/bin/git-branch-consolidation", "dotfiles/base/.local/bin/git-tune", "dotfiles/base/.local/bin/gh-cancel-pr-runs",
+      "dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/base/.local/bin/perf-gate-ready",
+      "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/base/.local/bin/reset-agents", "dotfiles/base/.local/bin/setup-git-client.sh",
+      "dotfiles/base/.local/bin/setup-kache", "dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-remove",
+      "dotfiles/linux/.local/bin/setup-mold", "dotfiles/owned-help-test.sh"]),
+    chk("ctrs-docker", [CTRS], xt("ctrs-docker", []), ["dotfiles/base/.local/bin/docker", "dotfiles/darwin/.local/bin/docker",
+      "dotfiles/ctrs-docker-test.xsh", @XSH_TEST, "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/sh/config.sh"], tmpdir: true),
+    chk("setup-kache", [KACHE], xt("setup-kache", []), ["dotfiles/base/.local/bin/setup-kache", "dotfiles/setup-kache-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("cargo-wrappers", [KACHE], ["sh", "dotfiles/cargo-wrappers-test.sh"], ["dotfiles/cargo-wrappers-test.sh", "dotfiles/base/.cargo/config.toml"]),
+    chk("actions-lock", [WORKFLOW_LOCK], ["gh", "actions-lock", "--verify-local", "--fail-on-warning"], [".github/workflows/"], needs: ["gh"]),
+    chk("workflow-lint-parity", [WORKFLOW_LINT], ["sh", "tools/workflow-lint/check.sh", "parity"], WORKFLOW_LINT_INPUTS, tmpdir: true),
+    chk("workflow-lint", [WORKFLOW_LINT], ["sh", "tools/workflow-lint/check.sh", "default"], [@WORKFLOW_LINT_INPUTS, ".github/workflows/", "action.yml",
+      "action.yaml", "*/action.yml", "*/action.yaml"], tmpdir: true),
+    chk("yt-dlp", [YTDLP], ["sh", "dotfiles/yt-dlp-shim-test.sh"], ["dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"]),
+    chk("yt-dlp-shellcheck", [YTDLP], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"],
+      ["dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"], needs: ["shellcheck"]),
+    chk("cleanup-sessions", [CLEANUP_SESSIONS], xt("cleanup-sessions", []), ["dotfiles/base/.local/bin/cleanup-sessions",
+      "dotfiles/cleanup-sessions-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("session-supervisor", [SESSION_SUPERVISOR], xt("session-supervisor", []), ["dotfiles/base/.local/bin/session-supervisor",
+      "dotfiles/session-supervisor-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("model-attest", [MODEL_ATTEST], xt("model-attest", []), ["dotfiles/base/.local/bin/model-attest", "dotfiles/model-attest-test.xsh", @XSH_TEST]),
+    chk("sweep", [SWEEP], xt("sweep", []), ["dotfiles/base/.local/bin/sweep", "dotfiles/sweep-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("export-cookies", [EXPORT_COOKIES], xt("export-cookies", []), ["tools/export-cookies/", "dotfiles/darwin/.local/bin/export-cookies",
+      "dotfiles/export-cookies-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
+    chk("pk", [PK], xt("pk", []), ["dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("spkill", [SPKILL], xt("spkill", []), ["dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", @XSH_TEST], xsh: true),
+    chk("pk-sh-syntax", [PK], ["sh", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"]),
+    chk("pk-dash-syntax", [PK], ["dash", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["dash"]),
+    chk("pk-shellcheck", [PK], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["shellcheck"]),
+    chk("dsh", [DSH], ["sh", "dotfiles/dsh-launcher-test.sh"], ["dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"]),
+    chk("dsh-shellcheck", [DSH], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"],
+      ["dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"], needs: ["shellcheck"]),
+    chk("claude-api", [CLAUDE_API], ["sh", "dotfiles/claude-api-test.sh"], ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"]),
+    chk("claude-api-shellcheck", [CLAUDE_API], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"],
+      ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"], needs: ["shellcheck"]),
+    chk("claude-gateways", [CLAUDE_GATEWAYS], ["sh", "dotfiles/claude-gateways-test.sh"], ["dotfiles/base/.local/bin/claude-or",
+      "dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh"]),
+    chk("codex-api", [CODEX_API], xt("codex-api", []), ["dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.xsh", @XSH_TEST,
+      "tools/policy/policy.generated.json"], tmpdir: true),
+    chk("pi-codex-api", [PI_CODEX_API], xt("pi-codex-api", []), ["dotfiles/base/.local/bin/pi-codex-api", "dotfiles/pi-codex-api-test.xsh",
+      "dotfiles/pi_launcher.xsh", @XSH_TEST, "tools/pi/runtime.pin.json", "tools/pi/codex-api*.mjs", "tools/sync/pi_offline.py",
+      "tools/sync/pi_release.py", "harnesses.json"], tmpdir: true),
+    chk("pi-codex-api-interactive", [PI_CODEX_API], xt("pi-codex-api-interactive", []), ["dotfiles/base/.local/bin/pi-codex-api*",
+      "dotfiles/pi-codex-api-interactive-test.xsh", "dotfiles/pi_launcher.xsh", @XSH_TEST, "tools/pi/runtime.pin.json", "tools/pi/codex-api*.mjs",
+      "tools/sync/pi_offline.py", "tools/sync/pi_release.py", "harnesses.json"], tmpdir: true),
+    chk("cli-status", [CLI_STATUS], xt("cli-status", []), ["dotfiles/cli-status-test.xsh", @XSH_TEST, "dotfiles/base/.local/bin/ecount",
+      "dotfiles/base/.local/bin/encode", "dotfiles/base/.local/bin/stream", "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/git-bench",
+      "dotfiles/base/.local/bin/optimize-epub", "dotfiles/base/.local/bin/git-review", "dotfiles/base/.local/bin/git-branch-consolidation",
+      "dotfiles/base/.local/bin/pi-subagent-bridge-reload", "dotfiles/base/.local/bin/gh-cancel-pr-runs"], tmpdir: true),
+    chk("harness-lean", [HARNESS_SHIMS], xt("harness-lean", []), [@HARNESS_SWITCHES, "dotfiles/base/.local/lib/harness-shims/",
+      "dotfiles/harness-lean-test.xsh", @XSH_TEST, "dotfiles/base/.config/sh/config.sh", "dotfiles/base/.config/ish/config.ish",
+      "dotfiles/base/.config/xshi/config.ini"], tmpdir: true),
+    chk("harness-shims-shellcheck", [HARNESS_SHIMS], ["shellcheck", "-s", "sh", "{file}"], ["dotfiles/base/.local/lib/harness-shims/*"],
+      needs: ["shellcheck"], per_file: true),
+    chk("devin-guard", [DEVIN_GUARD], xt("devin-guard", []), ["dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/devin/hooks/",
+      "dotfiles/devin-guard-test.xsh", @XSH_TEST], xsh: true),
+    chk("ghostty-fda", [GHOSTTY], ["sh", "dotfiles/ghostty-fda-test.sh"], ["dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"]),
+    chk("ghostty-fda-shellcheck", [GHOSTTY], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"],
+      ["dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/ghostty-fda-test.sh"], needs: ["shellcheck"]),
+    chk("drive-artifacts", [DRIVE_ARTIFACTS], ["sh", "dotfiles/drive-artifacts-test.sh"], ["dotfiles/base/.local/bin/drive-artifacts",
+      "dotfiles/drive-artifacts-test.sh"]),
+    chk("drive-artifacts-shellcheck", [DRIVE_ARTIFACTS], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/drive-artifacts",
+      "dotfiles/drive-artifacts-test.sh"], ["dotfiles/base/.local/bin/drive-artifacts", "dotfiles/drive-artifacts-test.sh"], needs: ["shellcheck"]),
+    chk("skills", [SKILLS], ["node", "tools/skills/skills.ts", "check"], SKILL_PATHS, needs: ["node"]),
+    chk("project-skills", [SKILLS], ["node", "tools/skills/skills.ts", "check", "--root", ".agents/skills"], SKILL_PATHS, needs: ["node"]),
+    chk("skills-tool", [SKILLS], ["node", "--test", "tools/skills/skills.test.ts"], ["tools/skills/"], needs: ["node"]),
+    chk("skills-campaign", [SKILLS], xt("skills-campaign", []), [@SKILL_PATHS, @CONTRACTS, "dotfiles/skills-campaign-test.xsh",
+      "dotfiles/skill_fixtures.xsh", "dotfiles/skill-evals/", "dotfiles/scratch-check.sh", @XSH_TEST], tmpdir: true),
+    chk("standards", [STANDARDS], ["dotfiles/base/.local/bin/standards", "check"], STANDARDS_INPUTS, tmpdir: true),
+    chk("standards-manifest", [STANDARDS], ["dotfiles/base/.local/bin/standards", "manifest", "--check"], STANDARDS_INPUTS, tmpdir: true),
+    chk("standards-xsh", [STANDARDS], ["sh", "tools/standards/reference-corpus.sh", "check"], STANDARDS_INPUTS),
+    chk("policy-generated", [POLICY], ["node", "tools/policy/generate.ts", "--check"], ["harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts",
+      "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts",
+      "tools/pi-subagent-bridge/src/tier-policy.ts", @GENERATED_POLICY], needs: ["node"]),
+    chk("policy-generator", [POLICY], ["node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts",
+      "tools/policy/toggle-pi-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts", "tools/policy/claim.test.ts"], ["harnesses.json",
+      "tools/pi-subagent-bridge/src/harnesses.ts", "tools/pi-subagent-bridge/src/capabilities.ts", "tools/pi-subagent-bridge/src/policy.ts",
+      "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/policy/"], needs: ["node"]),
+    chk("policy-visualization", [POLICY], ["node", "tools/policy/subagent-visualization.ts", "--check"], ["harnesses.json",
+      "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/pi-subagent-bridge/src/policy.ts",
+      "tools/pi-subagent-bridge/src/tier-policy.ts", "docs/subagents.html"], needs: ["node"]),
+    chk("policy-visualization-test", [POLICY], ["node", "--test", "tools/policy/subagent-visualization.test.ts"], ["harnesses.json",
+      "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/policy/subagent-visualization.test.ts",
+      "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts"], needs: ["node"]),
+    chk("orchestrate", [ORCHESTRATE], xt("orchestrate", []), ["dotfiles/base/.agents/skills/orchestrate/", "dotfiles/orchestrate-test.xsh", @XSH_TEST,
+      @CONTRACTS, "tools/policy/policy.generated.json", "dotfiles/base/.copilot/", "dotfiles/base/.commandcode/agents/",
+      "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json",
+      "dotfiles/base/.config/devin/"], tmpdir: true),
+    chk("instructions", [INSTRUCTIONS], xt("instructions", []), [@CONTRACTS, "tools/agent-instructions/", "dotfiles/base/.local/bin/agent-instructions",
+      "dotfiles/instructions-test.xsh", "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/scratch-check.sh",
+      @XSH_TEST, "harnesses.json"], tmpdir: true),
+    chk("reset-agents", [HOOKS], ["sh", "dotfiles/reset-agents-test.sh"], ["dotfiles/base/.local/bin/reset-agents",
+      "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/reset-agents-test.sh"]),
+    chk("pre-push", [HOOKS], ["sh", "pre-push-test.sh"], ["dotfiles/base/.config/git/hooks/", "dotfiles/pre-push-test.sh"], cwd: "dotfiles"),
+    chk("pre-push-checks", [PUSH_GUARD], ["sh", ".githooks/pre-push-test.sh"], [".githooks/"], tmpdir: true),
+    chk("python-allowlist", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check.sh"], ["*.py", "tools/python-allowlist/"], lint: true),
+    chk("python-allowlist-test", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check-test.sh"], ["tools/python-allowlist/"], tmpdir: true),
+    chk("xsh-fs-lint", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check.sh"], ["tools/sync/*.xsh", "tools/xsh-fs-lint/"], lint: true),
+    chk("xsh-fs-lint-test", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check-test.sh"], ["tools/xsh-fs-lint/"], tmpdir: true),
+    chk("worktree-remove", [HOOKS], ["sh", "worktree-remove-test.sh"], ["dotfiles/base/.local/bin/worktree-remove",
+      "dotfiles/base/.local/bin/worktree-retire", "dotfiles/worktree-remove-test.sh"], cwd: "dotfiles"),
+    chk("worktree-retire", [HOOKS], xt("worktree-retire", []), ["dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-retire",
+      "dotfiles/worktree-retire-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("worktree-prepare", [HOOKS], xt("worktree-prepare", []), ["dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-prepare",
+      "dotfiles/worktree-prepare-test.xsh", @XSH_TEST, "docs/worktree-cow.md", "docs/sync.md"], tmpdir: true),
+    chk("disk-pressure", [HOOKS], xt("disk-pressure", []), ["dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/disk-pressure-test.xsh", @XSH_TEST,
+      "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "docs/agent-disk-pressure.md"], tmpdir: true),
+    chk("pi-disk-pressure", [HOOKS], ["node", "dotfiles/pi-disk-pressure-test.mjs"], ["dotfiles/base/.pi/agent/extensions/disk-pressure.js",
+      "dotfiles/pi-disk-pressure-test.mjs"], needs: ["node"]),
+    chk("campaign-closeout", [HOOKS], ["sh", "dotfiles/codex-campaign-closeout-test.sh"], ["dotfiles/base/.local/bin/codex-campaign-closeout",
+      "dotfiles/base/.local/bin/codex_campaign_closeout.xsh", "dotfiles/codex-campaign-closeout-test.sh", "dotfiles/codex-campaign-closeout-test.xsh",
+      "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("sh-shim", [SH_SHIM], ["sh", "dotfiles/sh-shim-test.sh"], ["dotfiles/base/.local/bin/sh", "dotfiles/base/.config/sh/config.sh",
+      "dotfiles/sh-shim-test.sh", "dotfiles/dsh-launcher-test.sh", "dotfiles/base/.local/bin/dsh"]),
+    chk("zshenv", [ZSH], ["sh", "zshenv-test.sh"], ["dotfiles/base/.zshenv", "dotfiles/base/.zprofile", "dotfiles/base/.config/sh/config.sh",
+      "dotfiles/zshenv-test.sh"], cwd: "dotfiles"),
+    chk("zsh-shim", [ZSH], ["sh", "zsh-shim-test.sh"], ["dotfiles/darwin/.local/bin/zsh", "dotfiles/base/.local/bin/bash",
+      "dotfiles/base/.config/sh/config.sh", "dotfiles/zsh-shim-test.sh"], cwd: "dotfiles"),
+    chk("mdtool-selftest", [MDTOOL], py(["tools/mdtool/src/mdtool.py", "selftest"]), ["tools/mdtool/", "dotfiles/base/.local/bin/mdtool"]),
+    chk("mdtool-suite", [MDTOOL], ["sh", "tools/mdtool/tests/mdtool-test.sh"], ["tools/mdtool/src/", "tools/mdtool/tests/mdtool-test.sh",
+      "dotfiles/base/.local/bin/mdtool"]),
+    chk("mdtool-hook-test", [MDTOOL], ["sh", "{file}"], ["tools/mdtool/tests/*-test.sh"], per_file: true),
+    chk("perf-gate-ready", [PERF_GATE], ["sh", "dotfiles/perf-gate-ready-test.sh"], ["dotfiles/base/.local/bin/perf-gate-ready",
+      "dotfiles/perf-gate-ready-test.sh"]),
+    chk("perf-gate-ready-dash", [PERF_GATE], ["dash", "dotfiles/perf-gate-ready-test.sh"], ["dotfiles/base/.local/bin/perf-gate-ready",
+      "dotfiles/perf-gate-ready-test.sh"], needs: ["dash"]),
+    chk("gpu-gate-ready", [GPU_GATE], ["sh", "dotfiles/gpu-gate-ready-test.sh"], ["dotfiles/base/.local/bin/gpu-gate-ready",
+      "dotfiles/gpu-gate-ready-test.sh"]),
+    chk("gpu-gate-ready-dash", [GPU_GATE], ["dash", "dotfiles/gpu-gate-ready-test.sh"], ["dotfiles/base/.local/bin/gpu-gate-ready",
+      "dotfiles/gpu-gate-ready-test.sh"], needs: ["dash"]),
+    chk("wol", [WOL], py(["src/test_wol.py"]), ["src/wol.py", "src/test_wol.py"], tmpdir: true),
+    chk("wifi", [WIFI], xt("wifi", []), ["wifi/bin/", "dotfiles/wifi-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
+    chk("setup-linux", [SETUP_LINUX], ["sh", "host/setup-linux-test.sh"], ["host/setup-linux", "host/setup-linux-test.sh"]),
+    chk("setup-linux-shellcheck", [SETUP_LINUX], ["shellcheck", "-s", "sh", "host/setup-linux", "host/setup-linux-test.sh"], ["host/setup-linux",
+      "host/setup-linux-test.sh"], needs: ["shellcheck"]),
+    chk("macos-sync", [MACOS_SYNC], ["sh", "host/macos/test.sh", "sync-test.xsh"], ["host/macos/", "tools/sync/sync_host.xsh", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("power-policy", [POWER], ["sh", "dotfiles/power-policy-test.sh"], ["dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"]),
+    chk("power-policy-dash", [POWER], ["dash", "dotfiles/power-policy-test.sh"], ["dotfiles/linux/.local/bin/power-policy",
+      "dotfiles/power-policy-test.sh"], needs: ["dash"]),
+    chk("power-policy-busybox", [POWER], ["busybox", "ash", "dotfiles/power-policy-test.sh"], ["dotfiles/linux/.local/bin/power-policy",
+      "dotfiles/power-policy-test.sh"], needs: ["busybox"]),
+    chk("power-policy-shellcheck", [POWER], ["shellcheck", "-s", "sh", "dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"],
+      ["dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"], needs: ["shellcheck"]),
+    chk("shellcheck", [SHELL], ["shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "{file}"], ["*"], needs: ["shellcheck"], per_file: true,
+      sh_shebang: true),
+    chk("ruff", [PYTHON], ["uvx", RUFF, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
+    chk("ty", [PYTHON], ["uvx", TY, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
+    chk("markdown-links", [MARKDOWN], py(["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"]), ["*.md"], per_file: true),
+    chk("hook-fastpath", [HOOK_FASTPATH], py(["tools/hook-fastpath/test_replay.py"]), ["tools/hook-fastpath/", "harnesses.json",
+      "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
+      "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail",
+      "tools/mail/mail.py", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true),
+    chk("workflow-scripts", [WORKFLOW_SCRIPTS], ["node", "--test", ".github/scripts/pnpm-release.test.mts", ".github/scripts/require-green-ci.test.mts"],
+      [".github/scripts/"], needs: ["node"]),
+    chk("usr-hook", [USR_HOOK], ["env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked",
+      "--manifest-path", "tools/usr-hook/Cargo.toml"], ["tools/usr-hook/"], needs: ["cargo"]),
+    chk("usr-hook-notices", [USR_HOOK], py(["tools/usr-hook/test_notices.py"]), ["tools/usr-hook/"], tmpdir: true, needs: ["cargo"]),
+    chk("usr-hook-standards", [USR_HOOK, STANDARDS], xt("standards-native", []), ["tools/usr-hook/", "tools/standards/",
+      "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/standards-native-test.xsh", @XSH_TEST], tmpdir: true,
+      needs: ["cargo"], xsh: true),
+    chk("code-mode-toggle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "toggle"], ["tools/code-mode/", "dotfiles/base/.claude/settings.json",
+      "dotfiles/base/.local/lib/harness-shims/claude", @XSH_TEST], tmpdir: true),
+    chk("code-mode-admission", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "admission"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
+    chk("code-mode-probe", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "probe"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
+    chk("code-mode-journey", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "journey"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
+    chk("code-mode-lifecycle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "lifecycle"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
+    chk("code-mode-matrix", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "matrix"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
+    chk("code-mode-tools", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "tools"], ["tools/code-mode/", "tools/todo/",
+      "dotfiles/base/.local/bin/todo", @XSH_TEST], tmpdir: true),
+    chk("todo", [TODO], ["sh", "tools/todo/tests/parity.sh"], ["tools/todo/", "dotfiles/base/.local/bin/todo", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
+    chk("agent-run", [AGENT_RUN], ["sh", "tools/agent-run/tests/test.sh"], ["tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
+    chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("close-stale-prs", [CLOSE_STALE_PRS], xt("close-stale-prs", []), ["tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs",
+      "dotfiles/close-stale-prs-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("bench", [BENCH], ["sh", "tools/bench/tests/test.sh"], ["tools/bench/", "tools/sync/sync_inventory.xsh", "tools/sync/sync_links.xsh",
+      "tools/sync/sync_ownership.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("experiment", [EXPERIMENT], ["sh", "tools/experiment/tests/test.sh"], ["tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment",
+      "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("ci-campaign", [CI_CAMPAIGN], ["sh", "tools/ci-campaign/tests/test.sh"], ["tools/ci-campaign/", "dotfiles/base/.local/bin/ci-campaign",
+      "dotfiles/base/.agents/skills/optimize-ci/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
+    chk("session", [SESSION], ["sh", "tools/session/tests/test.sh"], ["tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock", "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"], tmpdir: true),
+    chk("macos-tool", [MACOS_TOOLS], ["sh", "host/macos/test.sh", "macos-test.xsh"], ["host/macos/macos", "host/macos/macos.xsh",
+      "host/macos/macos_args.xsh", "host/macos/macos_prefs.xsh", "host/macos/plist.xsh", "host/macos/lean.xsh", "host/macos/lean-worker.xsh",
+      "host/macos/macos-test.xsh", "host/macos/test.sh", @XSH_RUNTIME], tmpdir: true),
+    chk("macos-lean", [MACOS_TOOLS], ["sh", "host/macos/test.sh", "lean-test.xsh"], ["host/macos/lean.xsh", "host/macos/lean-worker.xsh",
+      "host/macos/plist.xsh", "host/macos/lean-test.xsh", "host/macos/test.sh", @XSH_RUNTIME], tmpdir: true)
+  ])
+}
+
+## The checks `make test` runs, longest first so they start first: put a new check that takes more than about 25 seconds with them.
+export const SUITE = [
+  "ci-campaign", "xsh-tools-pi", "xsh-tools-harness-b", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-node", "xsh-acquire",
+  "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign",
+  "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install",
+  "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities",
+  "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
+  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate",
+  "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
+  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",
+  "session", "skills", "project-skills", "wol", "wifi",
+]

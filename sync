@@ -146,7 +146,8 @@ case $runner in
   check)
     : "${HOME:?HOME is required}"
     shift
-    exec sh "$root/bootstrap/buildlib-run" -- -P -s "$root/tools/sync/checks.py" "$@"
+    xsh_triple
+    exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/checks/checks.xsh" -- "$@"
     ;;
   check-parallel)
     : "${HOME:?HOME is required}"
