@@ -171,15 +171,15 @@ proc pump(child: ProcessHandle, reader: Int, capturing: Bool) -> Result[Finished
 }
 
 ## Run argv in this process group, so it keeps the controlling terminal, with this process's input and errors.
-## The standard output is captured when capturing, or else it is this process's own.
-export proc foreground(argv: List[Str], capturing: Bool) -> Result[Finished, Error] {
+## The standard output is captured when capturing, or else it is this process's own. The overlay adds to the environment.
+export proc foreground(argv: List[Str], capturing: Bool, overlay: Map[Bytes]) -> Result[Finished, Error] {
   let scratch = fs.tempdir()?
   defer { let _ = try { scratch.close() } }
   var pipeline = Fifo(location: p"/dev/null", reader: -1, holder: -1)
-  var plan = process.command_argv(argv[0], argv, same_group: true)
+  var plan = process.command_argv(argv[0], argv, env: overlay, same_group: true)
   if capturing {
     pipeline = open_fifo(scratch.host_path()?, "output")?
-    plan = process.command_argv(argv[0], argv, stdout: pipeline.location, same_group: true)
+    plan = process.command_argv(argv[0], argv, env: overlay, stdout: pipeline.location, same_group: true)
   }
   defer { close_fd(pipeline.reader) }
   let started = spawn plan
@@ -224,4 +224,154 @@ export proc complain(text: Str) {
     io.write_stderr(text + "\n")?
     io.flush_stderr()?
   }
+}
+
+## The name of a signal number.
+export pure signal_name(number: Int) -> Result[Str, Error] {
+  for entry in process.signals() {
+    if entry.number == number { return Ok(entry.name) }
+  }
+  fail f"unknown signal {number}"
+}
+
+## An empty environment overlay.
+export pure no_overlay() -> Map[Bytes] {
+  let empty: Map[Bytes] = {}
+  empty
+}
+
+## What a path is, without following a final symbolic link: "file", "dir", "symlink", or "" when it is missing.
+export proc entry_kind(location: Path) -> Str {
+  match fs.stat(location, follow_symlinks: false) {
+    Ok(entry) => entry.kind
+    Err(_) => ""
+  }
+}
+
+## Create a directory and its missing parents with mode 0700, refusing a symbolic link; an existing directory keeps its mode unless always.
+export proc private_directory(directory: Path, always: Bool) -> Result[Unit, Error] {
+  let kind = entry_kind(directory)
+  if kind == "symlink" { fail f"refusing symlinked directory: {directory}" }
+  if kind == "" {
+    directory.mkdir(true)?
+    directory.chmod(0o700)?
+  } else if always {
+    directory.chmod(0o700)?
+  }
+  Ok()
+}
+
+## The words of a prompt typed in the editor named by EDITOR, which may include arguments, or the given words joined.
+export proc compose_prompt(words: List[Str]) -> Result[Str, Error] {
+  if !words.is_empty() { return Ok(words.join(" ")) }
+  let command = env.get("EDITOR") ?? ""
+  let editor = process.argv_words(command) ?? { |failure| fail USAGE_TAG + "No closing quotation" }
+  if editor.is_empty() { usage_fail("EDITOR is not set; set EDITOR to compose a prompt")? }
+  let scratch = fs.tempdir()?
+  defer { let _ = try { scratch.close() } }
+  let prompt = fp"{scratch.host_path()?}/prompt.txt"
+  prompt.touch()?
+  prompt.chmod(0o600)?
+  let finished = foreground(editor + [prompt.display()], false, no_overlay())?
+  if finished.code != 0 or finished.signal != 0 { usage_fail("editor failed; no prompt was sent")? }
+  let text = prompt.read_text() ?? { |failure| fail USAGE_TAG + failure.message }
+  Ok(text)
+}
+
+## Create a private job log named prefix, the time and a random suffix under root/.work/logs, and keep .work/ out of the repository.
+export proc log_path(root: Path, prefix: Str) -> Result[Path, Error] {
+  let logs = fp"{root}/.work/logs"
+  private_directory(fp"{root}/.work", false)?
+  private_directory(logs, true)?
+  let exclude = fp"{capture(["git", "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])?.trim()}"
+  exclude.parent().mkdir(true)?
+  let existing = if entry_kind(exclude) == "" { "" } else { exclude.read_text()? }
+  if ".work/" not in existing.lines() {
+    exclude.write(existing + (if existing != "" and !existing.ends_with("\n") { "\n" } else { "" }) + ".work/\n")?
+  }
+  let stamp = time.format(time.now() * 1000000, "%Y%m%dT%H%M%S")?
+  let sibling = fs.temp_sibling(fp"{logs}/{prefix}")?
+  let suffix = sibling.name().split(".")[2]
+  let log = fp"{logs}/{prefix}-{stamp}-{suffix}.jsonl"
+  log.touch()?
+  log.chmod(0o600)?
+  Ok(log)
+}
+
+## The Git status and diff summary of root, as the final report prints it.
+export proc git_changes(root: Path) -> Result[Str, Error] {
+  let status = capture(["git", "-C", root.display(), "status", "--short"])?
+  let stat = capture(["git", "-C", root.display(), "diff", "--stat"])?
+  Ok(status + stat)
+}
+
+## Print changes without adding a line after its last one.
+export proc say_block(text: Str) {
+  if text == "" { return }
+  say(text.byte_slice(0, length: text.byte_len() - (if text.ends_with("\n") { 1 } else { 0 })))
+}
+
+pure valid_width(rest: Bytes) -> Int {
+  for width in [4, 3, 2, 1] {
+    if width <= rest.len() {
+      match rest.slice(0, length: width).utf8() {
+        Ok(_) => { return width }
+        Err(_) => {}
+      }
+    }
+  }
+  0
+}
+
+## Replace each byte that is not part of valid UTF-8 with the replacement character.
+export pure lossy_text(data: Bytes) -> Str {
+  match data.utf8() {
+    Ok(text) => text
+    Err(_) => {
+      var out = ""
+      var index = 0
+      while index < data.len() {
+        let rest = data.slice(index, length: 4)
+        let size = valid_width(rest)
+        if size == 0 {
+          out = out + "�"
+          index += 1
+        } else {
+          out = out + (rest.slice(0, length: size).utf8() ?? "")
+          index += size
+        }
+      }
+      out
+    }
+  }
+}
+
+## A descriptor, inherited by the next child, that holds the key and nothing else; the pipe has no name left and carries no file.
+export proc key_descriptor(key: Str) -> Result[Int, Error] {
+  let scratch = fs.tempdir()?
+  defer { let _ = try { scratch.close() } }
+  let location = fp"{scratch.host_path()?}/key"
+  fs.mkfifo(location, 0o600)?
+  let reader = unix.open_fd(location, nonblock: true)?
+  let writer = unix.open_fd(location, write: true, nonblock: true) ?? { |failure|
+    close_fd(reader)
+    return Err(failure)
+  }
+  let written = try { write_all(writer, bytes.from_text(key)) }
+  close_fd(writer)
+  location.remove()?
+  match written {
+    Ok(_) => {}
+    Err(failure) => {
+      close_fd(reader)
+      return Err(failure)
+    }
+  }
+  let moved = try {
+    let high = unix.duplicate_fd(reader, 100)?
+    unix.dup_fd(high, high)?
+    high
+  }
+  close_fd(reader)
+  moved
 }

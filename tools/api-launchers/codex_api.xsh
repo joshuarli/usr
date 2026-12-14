@@ -353,57 +353,6 @@ proc verify_spawn_guard(hook: Hook) -> Result[Unit, Error] {
   check_hooks(hooks, hook.digest)
 }
 
-proc compose_prompt(words: List[Str]) -> Result[Str, Error] {
-  let given = if !words.is_empty() and words[0] == "--" { words[1..] } else { words }
-  if !given.is_empty() { return Ok(given.join(" ")) }
-  let command = env.get("EDITOR") ?? ""
-  let editor = process.argv_words(command) ?? { |failure| fail api_job.USAGE_TAG + "No closing quotation" }
-  if editor.is_empty() { api_job.usage_fail("EDITOR is not set; set EDITOR to compose a prompt")? }
-  let scratch = fs.tempdir()?
-  defer { let _ = try { scratch.close() } }
-  let prompt = fp"{scratch.host_path()?}/prompt.txt"
-  prompt.touch()?
-  prompt.chmod(0o600)?
-  let finished = api_job.foreground(editor + [prompt.display()], false)?
-  if finished.code != 0 or finished.signal != 0 { api_job.usage_fail("editor failed; no prompt was sent")? }
-  let text = prompt.read_text() ?? { |failure| fail api_job.USAGE_TAG + failure.message }
-  Ok(text)
-}
-
-proc directory_kind(directory: Path) -> Str {
-  match fs.stat(directory, follow_symlinks: false) {
-    Ok(entry) => entry.kind
-    Err(_) => ""
-  }
-}
-
-proc log_path(root: Path) -> Result[Path, Error] {
-  let work = fp"{root}/.work"
-  let logs = fp"{root}/.work/logs"
-  for directory in [work, logs] {
-    let kind = directory_kind(directory)
-    if kind == "symlink" { fail f"refusing symlinked log directory: {directory}" }
-    if kind == "" {
-      directory.mkdir()?
-      directory.chmod(0o700)?
-    }
-  }
-  logs.chmod(0o700)?
-  let exclude = fp"{api_job.capture(["git", "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])?.trim()}"
-  exclude.parent().mkdir(true)?
-  let existing = if directory_kind(exclude) == "" { "" } else { exclude.read_text()? }
-  if ".work/" not in existing.lines() {
-    exclude.write(existing + (if existing != "" and !existing.ends_with("\n") { "\n" } else { "" }) + ".work/\n")?
-  }
-  let stamp = time.format(time.now() * 1000000, "%Y%m%dT%H%M%S")?
-  let sibling = fs.temp_sibling(fp"{logs}/codex-api")?
-  let suffix = sibling.name().split(".")[2]
-  let log = fp"{logs}/codex-api-{stamp}-{suffix}.jsonl"
-  log.touch()?
-  log.chmod(0o600)?
-  Ok(log)
-}
-
 pure compact(value: Any) -> Str {
   json.encode(value) ?? "null"
 }
@@ -458,13 +407,6 @@ Canceling the benefit forfeits its unused promotional credits. Details: https://
     }
   }
   compact(current)
-}
-
-pure signal_name(number: Int) -> Result[Str, Error] {
-  for entry in process.signals() {
-    if entry.number == number { return Ok(entry.name) }
-  }
-  fail f"unknown signal {number}"
 }
 
 proc handle_line(line: Bytes, state: State, start: Int) -> Result[State, Error] {
@@ -535,7 +477,7 @@ proc run_job(argv: List[Str], key: Str, log: Path, start: Int) -> Result[Outcome
   defer { api_job.stop_group(child) }
   let state = stream_events(child, output.reader, sink, start)?
   let ended = api_job.wait_exit(child)?
-  if ended.signal != 0 { fail api_job.INTERRUPT_TAG + signal_name(ended.signal)? }
+  if ended.signal != 0 { fail api_job.INTERRUPT_TAG + api_job.signal_name(ended.signal)? }
   if ended.code != 0 {
     api_job.complain(f"codex-api: Codex exited with status {ended.code}")
     return Ok(Outcome(code: ended.code, usage: state.usage))
@@ -550,11 +492,7 @@ proc run_job(argv: List[Str], key: Str, log: Path, start: Int) -> Result[Outcome
 proc report(root: Path, log: Path, start: Int, status: Int, usage: Map[Any]) -> Result[Int, Error] {
   var code = status
   var changes = ""
-  let summary = try {
-    let short = api_job.capture(["git", "-C", root.display(), "status", "--short"])?
-    let stat = api_job.capture(["git", "-C", root.display(), "diff", "--stat"])?
-    short + stat
-  }
+  let summary = api_job.git_changes(root)
   match summary {
     Ok(text) => { changes = text }
     Err(error) => {
@@ -573,7 +511,7 @@ proc report(root: Path, log: Path, start: Int, status: Int, usage: Map[Any]) -> 
   }
   api_job.say("reported tokens: " + (if tokens.is_empty() { "unavailable" } else { tokens.join(" ") }))
   api_job.say(f"cost: not reported by Codex; see API billing\nlog: {log}\n")
-  if changes != "" { api_job.say(changes.byte_slice(0, length: changes.byte_len() - (if changes.ends_with("\n") { 1 } else { 0 }))) }
+  api_job.say_block(changes)
   Ok(code)
 }
 
@@ -586,7 +524,8 @@ proc job(argv: List[Str]) -> Result[Int, Error] {
   }
   if options.model.trim() == "" { api_job.usage_fail("--model cannot be empty")? }
   if prohibited_model(root, options.model, false)? { api_job.usage_fail(f"prohibited model: {options.model}")? }
-  let prompt = compose_prompt(options.prompt)?
+  let words = if !options.prompt.is_empty() and options.prompt[0] == "--" { options.prompt[1..] } else { options.prompt }
+  let prompt = api_job.compose_prompt(words)?
   if prompt.trim() == "" { api_job.usage_fail("no prompt entered")? }
   require_hook_support()?
   if "CODEX_API_KEY" not in api_job.capture(["vault", "ls"])?.lines() { fail "no CODEX_API_KEY in vault (vault set CODEX_API_KEY)" }
@@ -597,13 +536,13 @@ proc job(argv: List[Str]) -> Result[Int, Error] {
   let launcher = fp"{root}/dotfiles/base/.local/bin/codex-api"
   let hook = spawn_guard_config(scratch.host_path()?, launcher)?
   verify_spawn_guard(hook)?
-  let fetched = api_job.foreground(api_job.without_environment(["vault", "get", "CODEX_API_KEY"], api_job.API_ENVIRONMENT), true)?
-  if fetched.signal != 0 { fail api_job.INTERRUPT_TAG + signal_name(fetched.signal)? }
+  let fetched = api_job.foreground(api_job.without_environment(["vault", "get", "CODEX_API_KEY"], api_job.API_ENVIRONMENT), true, api_job.no_overlay())?
+  if fetched.signal != 0 { fail api_job.INTERRUPT_TAG + api_job.signal_name(fetched.signal)? }
   if fetched.code != 0 { fail f"vault get CODEX_API_KEY failed (exit {fetched.code})" }
   var raw = fetched.output.utf8() ?? { |failure| fail "vault contains an empty or invalid CODEX_API_KEY" }
   if raw.ends_with("\n") { raw = raw.byte_slice(0, length: raw.byte_len() - 1) }
   if raw.trim() == "" or "\x00" in raw { fail "vault contains an empty or invalid CODEX_API_KEY" }
-  let log = log_path(top)?
+  let log = api_job.log_path(top, "codex-api")?
   api_job.complain(f"raw log: {log}")
   let start = time.monotonic()?
   let keep = [name for name in api_job.API_ENVIRONMENT if name != "CODEX_API_KEY"]
