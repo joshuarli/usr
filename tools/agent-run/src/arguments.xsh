@@ -1,5 +1,7 @@
 ##! Parse CLI arguments and durations for agent-run.
 
+use slots
+
 ## Errors raised while parsing CLI arguments or displaying help.
 export error ArgError = Usage | Help
 
@@ -15,12 +17,15 @@ export type RunOptions = {
   host: Str?,
   profile: Str?,
   timeout_seconds: Int?,
+  slot_pool: Str?,
+  auto_continue: Int?,
 }
 
-## Options for `agent-run resume`.
+## Options for `agent-run resume`: the follow-up brief, or the standard continue prompt.
 export type ResumeOptions = {
   run_dir: Str,
-  brief: Str,
+  brief: Str?,
+  continue_run: Bool,
   timeout_seconds: Int?,
 }
 
@@ -34,6 +39,14 @@ export type StatusOptions = {
 export type WaitOptions = {
   run_dir: Str,
   timeout_seconds: Int?,
+  auto_continue: Int?,
+  as_json: Bool,
+}
+
+## Options for `agent-run list`.
+export type ListOptions = {
+  dirs: List[Str],
+  active_only: Bool,
   as_json: Bool,
 }
 
@@ -44,19 +57,21 @@ export type CliCommand = {
   resume: ResumeOptions?,
   status: StatusOptions?,
   wait: WaitOptions?,
+  list: ListOptions?,
 }
 
 ## Top-level help text.
 export const MAIN_HELP = """
   usage: agent-run <command> [options]
 
-  Unified launcher for Codex and Antigravity (agy) lanes.
+  Unified launcher for Codex, Antigravity (agy), and Claude Code lanes.
 
   Commands:
-    run <codex|agy>   Launch a new lane run
-    resume <run-dir>  Resume an existing lane run with a new brief
-    status <run-dir>  Inspect run state, IDs, model evidence, and completion
-    wait <run-dir>    Wait for a run to reach a terminal state
+    run <codex|agy|claude>  Launch a new lane run
+    resume <run-dir>        Resume an existing lane run with a new brief or the continue prompt
+    status <run-dir>        Inspect run state, IDs, model evidence, and completion
+    wait <run-dir>          Wait for a run to reach a terminal state
+    list [dir...]           List run records with their live process or remote state
 
   Options:
     -h, --help        Show this help text
@@ -67,40 +82,53 @@ export const MAIN_HELP = """
     agent-run resume .work/tmp/lane-1 --brief followup.md
     agent-run status .work/tmp/lane-1 --json
     agent-run wait .work/tmp/lane-1 --timeout 600
+    agent-run run claude --tier scout --host threadripper --slot-pool build --cwd /home/josh/repos/x --brief brief.md
+    agent-run resume .work/tmp/lane-1 --continue
+    agent-run list --active
 
   Maintained by Joshua Li: https://github.com/joshuarli/usr
   """
 
 const RUN_HELP = """
-  usage: agent-run run <codex|agy> (--tier scout|mechanic|worker|expert | --model ID [--effort E]) --cwd DIR --brief FILE [options]
+  usage: agent-run run <codex|agy|claude> (--tier scout|mechanic|worker|expert | --model ID [--effort E]) --cwd DIR --brief FILE [options]
 
   Options:
     --tier TIER         Resolve model and effort from usr typed model policy (scout|mechanic|worker|expert)
     --model ID          Explicit model ID (mutually exclusive with --tier)
-    --effort EFFORT     Reasoning effort for Codex with --model (refused for agy; effort is part of agy model ID)
+    --effort EFFORT     Reasoning effort for Codex or Claude with --model (refused for agy; effort is part of agy model ID)
     --cwd DIR           Working directory for the lane (required)
     --brief FILE        Path to the brief file (required)
     --out DIR           Directory for run.json, events.jsonl, stderr.log, and last.md
-    --host SSH_HOST     Run remotely over ssh in a detached tmux session
+    --host HOST         Run on HOST over ssh in a detached tmux session; localhost, 127.0.0.1 and ::1 skip ssh.
+                        A claude lane always runs in tmux (no --host means localhost) and returns at once.
     --profile AGENT     Pass agy --agent AGENT (agy only; no default profile)
-    --timeout DUR       Optional execution timeout (seconds, or suffix s/m/h)
+    --timeout DUR       Optional execution timeout (seconds, or suffix s/m/h; not supported for claude)
+    --slot-pool SPEC    claude only: reserve one free slot for the lane. SPEC is build
+                        (/tmp/stuff-build-slot-{N}.lock, N = 1 to 8) or TEMPLATE:LO-HI. The slot number is
+                        exported as AGENT_RUN_SLOT and AGENT_RUN_SLOT_LOCK and named in the brief preamble.
+    --auto-continue N   claude only: when a turn ends with background work outstanding, let `wait` continue the
+                        lane up to N times (1 to 10)
     -h, --help          Show this help text
 
   Examples:
     agent-run run codex --tier worker --cwd .work/wt/lane --brief brief.md
     agent-run run agy --model gemini-4-neon-medium --cwd .work/wt/lane --brief brief.md --profile usr-expert
+    agent-run run claude --tier scout --host threadripper --slot-pool build --cwd /home/josh/repos/x --brief brief.md
   """
 
 const RESUME_HELP = """
-  usage: agent-run resume <run-dir> --brief FILE [--timeout DUR]
+  usage: agent-run resume <run-dir> (--brief FILE | --continue) [--timeout DUR]
 
   Options:
-    --brief FILE        Path to the follow-up brief file (required)
+    --brief FILE        Path to the follow-up brief file
+    --continue          Use the standard continue prompt instead of a brief: finish outstanding background
+                        work inline, then report (for a lane that ended with background work)
     --timeout DUR       Optional execution timeout (seconds, or suffix s/m/h)
     -h, --help          Show this help text
 
   Examples:
     agent-run resume .work/tmp/lane-1 --brief followup.md
+    agent-run resume .work/tmp/lane-1 --continue
   """
 
 const STATUS_HELP = """
@@ -115,15 +143,35 @@ const STATUS_HELP = """
   """
 
 const WAIT_HELP = """
-  usage: agent-run wait <run-dir> [--timeout S] [--json]
+  usage: agent-run wait <run-dir> [--timeout S] [--auto-continue N] [--json]
 
   Options:
     --timeout DUR       Maximum wait duration (seconds, or suffix s/m/h)
+    --auto-continue N   claude only: resume a lane that ended with background work, up to N times (1 to 10);
+                        the run's own --auto-continue applies when this is omitted
     --json              Print the final run.json record
     -h, --help          Show this help text
 
   Examples:
     agent-run wait .work/tmp/lane-1 --timeout 300
+    agent-run wait .work/tmp/lane-1 --auto-continue 2 --json
+  """
+
+const LIST_HELP = """
+  usage: agent-run list [dir...] [--active] [--json]
+
+  Lists the run records under each dir (a directory of run directories, or one run directory), with live
+  process or remote state for runs still marked running. With no dir it reads .work/tmp/agent-run under the
+  current directory and agent-run under $TMPDIR. It reads existing run records only and keeps no database.
+
+  Options:
+    --active            Only runs that are still running
+    --json              Print one JSON array of rows
+    -h, --help          Show this help text
+
+  Examples:
+    agent-run list
+    agent-run list .work/tmp/agent-run --active --json
   """
 
 ## Parse a positive duration string (seconds, or s/m/h suffix) into seconds.
@@ -152,6 +200,18 @@ export proc parse_duration_seconds(raw: Str) -> Result[Int, Error] {
   Ok(parsed * factor)
 }
 
+## Parse an --auto-continue count: an integer from 1 to 10.
+export proc parse_auto_continue(raw: Str) -> Result[Int, Error] {
+  let count = match raw.trim().parse_int() {
+    Ok(value) => value
+    Err(_) => { return Err(ArgError.Usage(f"invalid --auto-continue count: {raw}")) }
+  }
+  if count < 1 or count > 10 {
+    return Err(ArgError.Usage(f"--auto-continue must be between 1 and 10: {raw}"))
+  }
+  Ok(count)
+}
+
 proc need_value(argv: List[Str], index: Int, flag: Str) -> Result[Str, Error] {
   if index + 1 >= argv.len() {
     return Err(ArgError.Usage(f"{flag} requires a value"))
@@ -171,6 +231,8 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
   var host: Str? = null
   var profile: Str? = null
   var timeout_seconds: Int? = null
+  var slot_pool: Str? = null
+  var auto_continue: Int? = null
   var i = 0
   while i < argv.len() {
     let token = argv[i]
@@ -204,6 +266,12 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
       let raw = need_value(argv, i, token)?
       timeout_seconds = parse_duration_seconds(raw)?
       i += 2
+    } else if token == "--slot-pool" {
+      slot_pool = need_value(argv, i, token)?
+      i += 2
+    } else if token == "--auto-continue" {
+      auto_continue = parse_auto_continue(need_value(argv, i, token)?)?
+      i += 2
     } else if token.starts_with("-") {
       return Err(ArgError.Usage(f"unknown option for run: {token}"))
     } else if harness == null {
@@ -214,10 +282,10 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
     }
   }
   let chosen_harness = if let value = harness { value } else {
-    return Err(ArgError.Usage("run requires a harness: codex or agy"))
+    return Err(ArgError.Usage("run requires a harness: codex, agy, or claude"))
   }
-  if chosen_harness != "codex" and chosen_harness != "agy" {
-    return Err(ArgError.Usage(f"unsupported harness: {chosen_harness} (expected codex or agy)"))
+  if chosen_harness != "codex" and chosen_harness != "agy" and chosen_harness != "claude" {
+    return Err(ArgError.Usage(f"unsupported harness: {chosen_harness} (expected codex, agy, or claude)"))
   }
   if tier == null and model == null {
     return Err(ArgError.Usage("specify either --tier or --model"))
@@ -233,6 +301,18 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
   }
   if profile != null and chosen_harness != "agy" {
     return Err(ArgError.Usage("--profile is only supported for agy"))
+  }
+  if chosen_harness == "claude" and timeout_seconds != null {
+    return Err(ArgError.Usage("--timeout is not supported for claude lanes (they run in tmux); bound the wait with: agent-run wait --timeout"))
+  }
+  if chosen_harness != "claude" and (slot_pool != null or auto_continue != null) {
+    return Err(ArgError.Usage("--slot-pool and --auto-continue are only supported for claude"))
+  }
+  if let spec = slot_pool {
+    match slots.parse_pool(spec) {
+      Ok(_) => {}
+      Err(failure) => { return Err(ArgError.Usage(failure.message), cause: failure) }
+    }
   }
   let chosen_cwd = if let value = cwd {
     if value.trim() == "" { return Err(ArgError.Usage("--cwd must not be empty")) }
@@ -259,10 +339,13 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
       host: host,
       profile: profile,
       timeout_seconds: timeout_seconds,
+      slot_pool: slot_pool,
+      auto_continue: auto_continue,
     ),
     resume: null,
     status: null,
     wait: null,
+    list: null,
   ))
 }
 
@@ -270,6 +353,7 @@ proc parse_resume(argv: List[Str]) -> Result[CliCommand, Error] {
   if argv.len() == 0 { return Err(ArgError.Help(RESUME_HELP)) }
   var run_dir: Str? = null
   var brief: Str? = null
+  var continue_run = false
   var timeout_seconds: Int? = null
   var i = 0
   while i < argv.len() {
@@ -279,6 +363,9 @@ proc parse_resume(argv: List[Str]) -> Result[CliCommand, Error] {
     } else if token == "--brief" {
       brief = need_value(argv, i, token)?
       i += 2
+    } else if token == "--continue" {
+      continue_run = true
+      i += 1
     } else if token == "--timeout" {
       timeout_seconds = parse_duration_seconds(need_value(argv, i, token)?)?
       i += 2
@@ -294,15 +381,19 @@ proc parse_resume(argv: List[Str]) -> Result[CliCommand, Error] {
   let chosen_dir = if let value = run_dir { value } else {
     return Err(ArgError.Usage("resume requires <run-dir>"))
   }
-  let chosen_brief = if let value = brief { value } else {
-    return Err(ArgError.Usage("resume requires --brief FILE"))
+  if brief == null and !continue_run {
+    return Err(ArgError.Usage("resume requires --brief FILE or --continue"))
+  }
+  if brief != null and continue_run {
+    return Err(ArgError.Usage("--brief and --continue are mutually exclusive"))
   }
   Ok(CliCommand(
     kind: "resume",
     run: null,
-    resume: ResumeOptions(run_dir: chosen_dir, brief: chosen_brief, timeout_seconds: timeout_seconds),
+    resume: ResumeOptions(run_dir: chosen_dir, brief: brief, continue_run: continue_run, timeout_seconds: timeout_seconds),
     status: null,
     wait: null,
+    list: null,
   ))
 }
 
@@ -336,6 +427,7 @@ proc parse_status(argv: List[Str]) -> Result[CliCommand, Error] {
     resume: null,
     status: StatusOptions(run_dir: chosen_dir, as_json: as_json),
     wait: null,
+    list: null,
   ))
 }
 
@@ -343,6 +435,7 @@ proc parse_wait(argv: List[Str]) -> Result[CliCommand, Error] {
   if argv.len() == 0 { return Err(ArgError.Help(WAIT_HELP)) }
   var run_dir: Str? = null
   var timeout_seconds: Int? = null
+  var auto_continue: Int? = null
   var as_json = false
   var i = 0
   while i < argv.len() {
@@ -351,6 +444,9 @@ proc parse_wait(argv: List[Str]) -> Result[CliCommand, Error] {
       return Err(ArgError.Help(WAIT_HELP))
     } else if token == "--timeout" {
       timeout_seconds = parse_duration_seconds(need_value(argv, i, token)?)?
+      i += 2
+    } else if token == "--auto-continue" {
+      auto_continue = parse_auto_continue(need_value(argv, i, token)?)?
       i += 2
     } else if token == "--json" {
       as_json = true
@@ -372,7 +468,35 @@ proc parse_wait(argv: List[Str]) -> Result[CliCommand, Error] {
     run: null,
     resume: null,
     status: null,
-    wait: WaitOptions(run_dir: chosen_dir, timeout_seconds: timeout_seconds, as_json: as_json),
+    wait: WaitOptions(run_dir: chosen_dir, timeout_seconds: timeout_seconds, auto_continue: auto_continue, as_json: as_json),
+    list: null,
+  ))
+}
+
+proc parse_list(argv: List[Str]) -> Result[CliCommand, Error] {
+  var dirs: List[Str] = []
+  var active_only = false
+  var as_json = false
+  for token in argv {
+    if token == "-h" or token == "--help" {
+      return Err(ArgError.Help(LIST_HELP))
+    } else if token == "--active" {
+      active_only = true
+    } else if token == "--json" {
+      as_json = true
+    } else if token.starts_with("-") {
+      return Err(ArgError.Usage(f"unknown option for list: {token}"))
+    } else {
+      dirs = dirs.push(token)
+    }
+  }
+  Ok(CliCommand(
+    kind: "list",
+    run: null,
+    resume: null,
+    status: null,
+    wait: null,
+    list: ListOptions(dirs: dirs, active_only: active_only, as_json: as_json),
   ))
 }
 
@@ -388,5 +512,6 @@ export proc parse(argv: List[Str]) -> Result[CliCommand, Error] {
   if first == "resume" { return parse_resume(rest) }
   if first == "status" { return parse_status(rest) }
   if first == "wait" { return parse_wait(rest) }
-  Err(ArgError.Usage(f"unknown command: {first} (expected run, resume, status, or wait)"))
+  if first == "list" { return parse_list(rest) }
+  Err(ArgError.Usage(f"unknown command: {first} (expected run, resume, status, wait, or list)"))
 }

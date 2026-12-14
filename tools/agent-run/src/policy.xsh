@@ -65,6 +65,19 @@ proc map_field(table: Map[Any], key: Str) -> Result[Map[Any], Error] {
   }
 }
 
+proc opt_str_field(table: Map[Any], key: Str) -> Result[Str?, Error] {
+  match table.get(key) {
+    Ok(raw) => {
+      if raw == null { return Ok(null) }
+      match raw.require(Str) {
+        Ok(found) => Ok(found)
+        Err(_) => Err(PolicyError.Invalid(f"model policy key {key} must be a string"))
+      }
+    }
+    Err(_) => Ok(null)
+  }
+}
+
 proc str_field(table: Map[Any], key: Str) -> Result[Str, Error] {
   let raw = match table.get(key) {
     Ok(value) => value
@@ -132,6 +145,11 @@ export proc resolve(root: Path, harness: Str, tier: Str?, model: Str?, effort: S
       let entry = map_field(tiers, chosen_tier)?
       resolved_model = str_field(entry, "model")?
       resolved_effort = str_field(entry, "effort")?
+    } else if harness == "claude" {
+      let claude = map_field(data, "claudeNative")?
+      let entry = map_field(claude, chosen_tier)?
+      resolved_model = str_field(entry, "model")?
+      resolved_effort = opt_str_field(entry, "effort")?
     } else {
       return Err(PolicyError.Invalid(f"unsupported harness: {harness}"))
     }

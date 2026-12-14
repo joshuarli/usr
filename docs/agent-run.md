@@ -1,35 +1,70 @@
 # agent-run
 
-`agent-run` launches, resumes, inspects, and waits on Codex and Antigravity (`agy`) lanes with one command. It reads tier pins and prohibited model families directly from [policy.generated.json](../tools/policy/policy.generated.json), which is generated from [tools/pi-subagent-bridge/src/policy.ts](../tools/pi-subagent-bridge/src/policy.ts).
+`agent-run` launches, resumes, inspects, waits on, and lists Codex, Antigravity (`agy`), and Claude Code lanes with one command. It reads tier pins and prohibited model families directly from [policy.generated.json](../tools/policy/policy.generated.json), which is generated from [tools/pi-subagent-bridge/src/policy.ts](../tools/pi-subagent-bridge/src/policy.ts).
 
 ## Commands
 
 ```sh
-agent-run run <codex|agy> (--tier scout|mechanic|worker|expert | --model ID [--effort E]) --cwd DIR --brief FILE [--out DIR] [--host SSH_HOST] [--profile AGY_AGENT] [--timeout DUR]
-agent-run resume <run-dir> --brief FILE [--timeout DUR]
+agent-run run <codex|agy|claude> (--tier scout|mechanic|worker|expert | --model ID [--effort E]) --cwd DIR --brief FILE [--out DIR] [--host HOST] [--profile AGY_AGENT] [--timeout DUR] [--slot-pool SPEC] [--auto-continue N]
+agent-run resume <run-dir> (--brief FILE | --continue) [--timeout DUR]
 agent-run status <run-dir> [--json]
-agent-run wait <run-dir> [--timeout S] [--json]
+agent-run wait <run-dir> [--timeout S] [--auto-continue N] [--json]
+agent-run list [dir...] [--active] [--json]
 ```
 
 - `--tier` resolves the harness's configured model and effort from `tools/policy/policy.generated.json`. `--tier` and `--model` are mutually exclusive.
 - Prohibited model families from the typed policy (`gemini-4-carbon`, `gpt-6-astra`, `gpt-6.1-astra`, `gpt-6.2-astra`, `gpt-6.1-terra`, `claude-fable`, `fable`, including effort variants) are refused with exit code 2.
-- `--effort` is accepted with `codex --model` and passed as `-c model_reasoning_effort=E`. For `agy`, effort is part of the model ID (for example `gemini-4-neon-medium`), so `--effort` is refused and never passed to `agy`.
+- `--effort` is accepted with `codex --model` and passed as `-c model_reasoning_effort=E`, and with `claude --model` and passed as `--effort E`. For `agy`, effort is part of the model ID (for example `gemini-4-neon-medium`), so `--effort` is refused and never passed to `agy`.
 - `--profile` passes `--agent AGY_AGENT` to `agy`. There is no default profile, and `--profile` is refused for `codex`.
 - `--out DIR` chooses the run directory. When omitted, local runs write under `<cwd>/.work/tmp/agent-run/<timestamp>-<harness>-<pid>`.
 
 ## Harness behavior
 
-| Aspect | Codex (`codex`) | Antigravity (`agy`) |
-| --- | --- | --- |
-| Working directory | `codex exec -C DIR` (`cd DIR` on `resume`) | `cd DIR` |
-| Brief input | stdin (`-`) | `-p "<text>"` |
-| Output stream | `--json` JSONL plus `-o last.md` | `--output-format stream-json` (`init`, `step_update`, `result`) |
-| Resume | `codex exec resume THREAD_ID -` | `agy --conversation ID` |
-| Permissions | Uses `$CODEX_HOME/config.toml` when top-level `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; otherwise passes `--dangerously-bypass-approvals-and-sandbox` | Always passes `--dangerously-skip-permissions` |
+| Aspect | Codex (`codex`) | Antigravity (`agy`) | Claude Code (`claude`) |
+| --- | --- | --- | --- |
+| Working directory | `codex exec -C DIR` (`cd DIR` on `resume`) | `cd DIR` | `cd DIR` |
+| Brief input | stdin (`-`) | `-p "<text>"` | stdin, after a standing preamble |
+| Output stream | `--json` JSONL plus `-o last.md` | `--output-format stream-json` (`init`, `step_update`, `result`) | `--output-format stream-json --verbose` (`system`/`init`, `assistant`, `result`) |
+| Resume | `codex exec resume THREAD_ID -` | `agy --conversation ID` | `claude -p --resume SESSION_ID` |
+| Permissions | Uses `$CODEX_HOME/config.toml` when top-level `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; otherwise passes `--dangerously-bypass-approvals-and-sandbox` | Always passes `--dangerously-skip-permissions` | Always passes `--permission-mode bypassPermissions` |
+| Where it runs | locally, blocking, or over `--host` in tmux | locally, blocking, or over `--host` in tmux | always in tmux, on `--host` or on this machine; `run` returns at once |
 
 ## Remote runs (`--host`)
 
-With `--host SSH_HOST`, `agent-run run` copies the brief to `<cwd>/.work/tmp/agent-run/<run-name>` on the host, resolves absolute paths for `tmux` and the harness binary through `ssh ... sh -c`, and starts a detached `tmux` session named `agent-run-<run-name>`. `agent-run status` and `agent-run wait` read the host's `events.jsonl`, `exit_code`, `tmux` liveness, and rollout/transcript evidence over `ssh` and refresh the local `run.json`.
+With `--host HOST`, `agent-run run` copies the brief to `<cwd>/.work/tmp/agent-run/<run-name>` on the host, resolves absolute paths for `tmux` and the harness binary through `ssh ... sh -c`, and starts a detached `tmux` session named `agent-run-<run-name>`. Every ssh call is non-interactive (`BatchMode=yes`, `ConnectTimeout=10`) and bounded by a timeout. `agent-run status` and `agent-run wait` read the host's `events.jsonl`, `exit_code`, `tmux` liveness, and rollout/transcript evidence over `ssh` and refresh the local `run.json`. `localhost`, `127.0.0.1` and `::1` name this machine: the same scripts run through `sh -c` with no ssh.
+
+## Claude lanes
+
+`agent-run run claude` replaces a hand-rolled `ssh`, worktree, `scp`, `tmux`, `claude -p` sequence. The worktree stays the caller's: `--cwd` names an existing directory on the host.
+
+- **Model.** `--tier` reads the `claudeNative` section of the typed policy: scout `haiku`, mechanic and worker `sonnet`, expert `opus` at `xhigh`. The policy source is `CLAUDE_NATIVE` in [policy.ts](../tools/pi-subagent-bridge/src/policy.ts), derived from the native-fallback Claude models plus the expert pin, and the prose pins in the generated instructions read the same value. `fable` and `claude-fable*` are refused with exit 2.
+- **Where it runs.** Every claude lane runs in tmux (session `agent-run-<run-name>`, `-t<N>` for turn N) so it survives the coordinator. Without `--host` it runs on this machine and the record names host `localhost`. The raw stream and the lane's files live on the host under `remote.run_dir` (`<cwd>/.work/tmp/agent-run/<run-name>/lane`); the local run directory holds `run.json`, the briefs, a digest of the stream in `events.jsonl` (the `init` and `result` events only), the last stderr lines in `stderr.log`, and `last.md`. `status`, `wait` and `list` read the host with one batched ssh call per lane.
+- **Run record.** `ids.session_id` is the session from the latest `init` event. `model_evidence.resolved` is the `model` of the latest `init` event (level `resolved`, source the host's `events.jsonl`). The stream does not report effort, so `model_evidence.effort_status` is `unverified` (it is `resolved` only for a Codex rollout that names one, and `not-applicable` for agy). `completion.transport` holds the tmux state and the claude exit code; `completion.execution` holds the classification below.
+- **Standing preamble.** Each turn's prompt starts with one line saying the run is headless and ends with the turn, so the lane must wait inline for background commands. Briefs no longer need to say it.
+- **Classification.** From process state first: tmux alive and no exit code is `running`; a non-zero exit, or an error `result`, is `failed`; exit 0 without a `result` event, or without a recorded exit code, is `unknown`; exit 0 with a success `result` is `succeeded`, unless the guard below applies. `agent-run run` and `wait` exit 0 for `succeeded` and `running`, 1 for `failed` and `unknown`, 3 for a refusal, and 4 for `ended-with-background-work`.
+- **`--timeout` is refused for claude** (the lane is not a child of the launcher); bound the wait with `agent-run wait --timeout`.
+
+### Capacity slots (`--slot-pool`)
+
+`--slot-pool SPEC` makes the lane reserve one slot of a pool before it starts. `SPEC` is `build` (the default pool: `/tmp/stuff-build-slot-{N}.lock`, N = 1 to 8, the Threadripper build slots) or `TEMPLATE:LO-HI` with an absolute path containing `{N}` once. The lane script tries the slots in order and takes the first it can `flock -n`, so two lanes can never get the same slot. A full pool fails the launch (`failed`, `no free slot in pool`, exit 1); nothing queues.
+
+- **What is locked.** Not the build lock itself. Builds take `flock /tmp/stuff-build-slot-N.lock <command>` for their own duration, and a lane that held that lock would serialize against itself. agent-run holds the sibling `<build lock>.lane` file instead. The lane gets `AGENT_RUN_SLOT=N` and `AGENT_RUN_SLOT_LOCK=<build lock path>` in its environment and a preamble line telling it to run sustained builds as `flock "$AGENT_RUN_SLOT_LOCK" COMMAND`. `run.json` records `slot` (`pool`, `id`, `lock`).
+- **Lifetime.** The reservation is held by `flock` around the whole turn script, so it ends when the turn's processes end, including after a crash. Background work the lane leaves behind inherits the lock and keeps it, and the tmux session is kept open for it (see the guard). `resume` reserves again, preferring the lane's earlier slot and taking another free one if it was reused; the lane learns the new slot from the preamble.
+- **Needs `flock` on the host** (a Linux util-linux tool). It is used here, not a `mkdir` lock, because the kernel releases it when its holder dies and because it matches how the builds already lock the slot files. Without `--slot-pool` the lane needs no `flock`.
+
+### End-of-turn guard
+
+`claude -p` exits when the turn ends, even with shell work still running. The lane script records process state when claude exits (waiting two seconds and scanning again if anything is left, so shutdown stragglers do not count): every non-zombie process in the lane's process group (the tmux pane's group, plus the groups of earlier turns), excluding the lane scripts and their direct children, is listed in the lane's `bg` file. Work the lane started is orphaned when claude exits and is never a direct child of the script.
+
+- When claude exited 0 with a success result and that list is not empty, `status` reports `ended-with-background-work` with the processes named (and how many are still running now). When the list is empty but the last 300 characters of the final message contain one of a fixed list of waiting phrases (`waiting for`, `waiting on`, `still running`, `in the background`, `will check back`, `will report back`, `check back later`), it reports the same state and names the phrase. Process state decides first; the phrase list is a fixed substring match, not a judgment, and can false-positive on a report that mentions waiting.
+- The tmux session stays open (at most 3600 seconds, polling every two seconds) while lane processes run. Closing a pane sends SIGHUP to its process group, which would kill the work the guard reports; the exit code is already recorded, so `wait` returns without waiting for it. The next turn uses a new session (`-t<N>`).
+- `agent-run resume RUN --continue` resumes the session with a standard continue prompt (wait for outstanding work inline, read its result, finish, report). It counts in `turn_guard.continues`.
+- `--auto-continue N` (1 to 10) on `run`, or on `wait`, lets `wait` do that up to N times and then return whatever state the lane is in; the ceiling is stored in `turn_guard.auto_continue_max`. Nothing continues a lane on its own: a lane that nobody waits on stays `ended-with-background-work` until someone resumes it.
+- A killed tmux session can orphan the claude process. When the session is gone with no recorded exit code but lane processes are still running, `status` reports execution `unknown`, not resumable, and names those processes in the detail; stop them, then resume or start a fresh lane. With no such processes it reports `unknown` and says the lane ended without recording an exit code.
+
+## Listing runs
+
+`agent-run list [dir...] [--active] [--json]` projects the existing `run.json` records under each directory (a directory of run directories, or one run directory; default `.work/tmp/agent-run` under the current directory and `agent-run` under `$TMPDIR`). It keeps no index. A record still marked running is refreshed first: a local launcher through its PID, a lane host through its single batched call; a host that cannot be reached is tried once and its runs keep their stored state, marked `unreachable`. Each row (`--json` prints an array) has `run_dir`, `harness`, `tier`, `host`, `requested_model`, `observed_model`, `effort`, `transport`, `execution`, `exit_code`, `turns`, `slot`, `session`, `detail`, and `state_source` (`live`, `stored` or `unreachable`).
 
 ## Run record (`run.json`)
 
@@ -37,10 +72,12 @@ Each run directory stores `run.json`, `brief.md`, `events.jsonl`, `stderr.log`, 
 
 A local run writes `run.json` with transport and execution `running` before it starts the harness, and records the launcher's PID in `launcher.pid`. While the launcher lives, `status` and `wait` report progress from `events.jsonl` without rewriting `run.json`; the launcher writes the final record when the harness exits. When `launcher.pid` names no live process, `status` records the transport as `unknown`.
 
-- `ids`: `thread_id` (Codex) or `conversation_id` (agy).
-- `model_evidence`: `level` is always `"requested"` at minimum, and `"resolved"` when a model record is found in `$CODEX_HOME/sessions/**/rollout-*-<thread>.jsonl` (Codex) or `$ANTIGRAVITY_HOME/brain/<id>/.system_generated/logs/transcript_full.jsonl` (agy). `agent-run` never reports `"verified"` or `"served"`.
+- `ids`: `thread_id` (Codex), `conversation_id` (agy), or `session_id` (Claude).
+- `model_evidence`: `level` is always `"requested"` at minimum, and `"resolved"` when a model record is found (Claude: the `init` event) in `$CODEX_HOME/sessions/**/rollout-*-<thread>.jsonl` (Codex) or `$ANTIGRAVITY_HOME/brain/<id>/.system_generated/logs/transcript_full.jsonl` (agy). `agent-run` never reports `"verified"` or `"served"`.
 - `completion.transport`: process state (`running`, `exited`, `timed-out`, `unknown`), `exit_code`, and `terminal_event`.
-- `completion.execution`: `succeeded`, `failed`, `provider-refused`, `running`, or `unknown` (when no terminal event was observed).
+- `completion.execution`: `succeeded`, `failed`, `provider-refused`, `running`, `ended-with-background-work` (Claude only), or `unknown` (when no terminal event was observed).
+- `slot` and `turn_guard`: null except for Claude lanes (`slot` only with `--slot-pool`).
+- `model_evidence.effort_status` is `resolved`, `unverified` or `not-applicable`.
 - `completion.accepted`: always `null`; acceptance belongs to the parent.
 
 When Codex fails with OpenAI's cybersecurity content filter (`flagged for possible cybersecurity risk`), `completion.execution.status` is `"provider-refused"`, `resumable` is `false`, `agent-run` exits 3, and `agent-run resume` refuses the run with a note to continue in a fresh thread (agy Neon Medium per owner direction).

@@ -569,6 +569,505 @@ proc test_remote_ssh_tmux(launcher: Path, scratch: Path) -> Result[Unit, Error] 
   Ok()
 }
 
+
+proc install_fake_claude(fake_bin: Path) -> Result[Unit, Error] {
+  let script = r"""#!/bin/sh
+set -eu
+log="${FAKE_CLAUDE_LOG:?}"
+{
+  printf 'PWD=%s\n' "$(pwd -P)"
+  printf 'ARGS='
+  for a in "$@"; do printf '[%s]' "$a"; done
+  printf '\n'
+  printf 'SLOT=%s LOCK=%s\n' "${AGENT_RUN_SLOT:-}" "${AGENT_RUN_SLOT_LOCK:-}"
+  printf 'STDIN<<\n'
+  cat
+  printf '>>\n'
+} >> "$log"
+mode="${FAKE_CLAUDE_MODE:-success}"
+if [ -n "${FAKE_CLAUDE_MODES:-}" ] && [ -s "$FAKE_CLAUDE_MODES" ]; then
+  mode=$(head -n 1 "$FAKE_CLAUDE_MODES")
+  tail -n +2 "$FAKE_CLAUDE_MODES" > "$FAKE_CLAUDE_MODES.next"
+  mv "$FAKE_CLAUDE_MODES.next" "$FAKE_CLAUDE_MODES"
+fi
+sid="${FAKE_CLAUDE_SESSION:-sess-1}"
+model="${FAKE_CLAUDE_MODEL:-claude-fake-model-1}"
+if [ -n "${FAKE_CLAUDE_GATE:-}" ]; then
+  waited=0
+  while [ ! -f "$FAKE_CLAUDE_GATE" ] && [ "$waited" -lt 600 ]; do sleep 0.1; waited=$((waited + 1)); done
+fi
+init() { printf '{"type":"system","subtype":"init","session_id":"%s","model":"%s","cwd":"x"}\n' "$sid" "$model"; }
+result() { printf '{"type":"result","subtype":"success","is_error":%s,"result":"%s","session_id":"%s"}\n' "$1" "$2" "$sid"; }
+case "$mode" in
+  success) init; printf '{"type":"assistant","message":"working"}\n'; result false "all done" ;;
+  waiting) init; result false "The build is still running in the background; I will check back." ;;
+  bg)
+    init
+    sleep 30 > /dev/null 2>&1 &
+    printf '%s\n' "$!" > "${FAKE_CLAUDE_BGPID:?}"
+    result false "started the build"
+    ;;
+  fail) init; printf '{"type":"result","subtype":"error_during_execution","is_error":true,"result":"tool command failed","session_id":"%s"}\n' "$sid"; exit 1 ;;
+  crash) exit 1 ;;
+  noresult) init ;;
+esac
+"""
+  write_exec(fp"{fake_bin}/claude", script)
+}
+
+proc install_fake_tmux_sessions(fake_bin: Path) -> Result[Unit, Error] {
+  let script = r"""#!/bin/sh
+set -eu
+sub="$1"
+shift
+dir="${FAKE_TMUX_DIR:?}"
+mkdir -p "$dir"
+case "$sub" in
+  new-session)
+    sess=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        -d) shift ;;
+        -s) sess="$2"; shift 2 ;;
+        *) break ;;
+      esac
+    done
+    printf 'NEW_SESSION=%s CMD=%s\n' "$sess" "$*" >> "${FAKE_TMUX_LOG:?}"
+    # A pane is a session leader, so its processes share one process group: give the lane its own.
+    perl -e 'use POSIX qw(setsid); setsid(); exec @ARGV or exit 127' -- "$@" > /dev/null 2>&1 &
+    printf '%s\n' "$!" > "$dir/$sess"
+    exit 0
+    ;;
+  has-session)
+    name="$2"
+    [ -f "$dir/$name" ] && kill -0 "$(cat "$dir/$name")" 2> /dev/null
+    ;;
+esac
+"""
+  write_exec(fp"{fake_bin}/tmux", script)
+}
+
+proc install_fake_flock(fake_bin: Path) -> Result[Unit, Error] {
+  let script = r"""#!/bin/sh
+conflict=1
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -n) shift ;;
+    -E) conflict="$2"; shift 2 ;;
+    *) break ;;
+  esac
+done
+file="$1"
+shift
+mkdir "$file.d" 2> /dev/null || exit "$conflict"
+"$@"
+rc=$?
+rmdir "$file.d"
+exit "$rc"
+"""
+  write_exec(fp"{fake_bin}/flock", script)
+}
+
+type Rig = {
+  root: Path,
+  fake_bin: Path,
+  home_dir: Path,
+  work_dir: Path,
+  brief: Path,
+  claude_log: Path,
+  ssh_log: Path,
+  tmux_log: Path,
+}
+
+proc rig(scratch: Path, name: Str) -> Result[Rig, Error] {
+  let root = fp"{scratch}/{name}"
+  let fake_bin = fp"{root}/bin"
+  let home_dir = fp"{root}/home"
+  let work_dir = fp"{root}/repo"
+  mkdir_p(fake_bin)?
+  mkdir_p(home_dir)?
+  mkdir_p(work_dir)?
+  install_fake_ssh_and_tmux(fake_bin)?
+  install_fake_tmux_sessions(fake_bin)?
+  install_fake_claude(fake_bin)?
+  install_fake_flock(fake_bin)?
+  let brief = fp"{root}/brief.md"
+  brief.write("print the git HEAD")?
+  Ok(Rig(root: root, fake_bin: fake_bin, home_dir: home_dir, work_dir: work_dir, brief: brief, claude_log: fp"{root}/claude.log", ssh_log: fp"{root}/ssh.log", tmux_log: fp"{root}/tmux.log"))
+}
+
+proc rig_env(r: Rig, extra: Map[Str]) -> Map[Str] {
+  var merged: Map[Str] = {
+    FAKE_CLAUDE_LOG: r.claude_log.display(),
+    FAKE_SSH_LOG: r.ssh_log.display(),
+    FAKE_TMUX_LOG: r.tmux_log.display(),
+    FAKE_TMUX_DIR: fp"{r.root}/tmux-state".display(),
+  }
+  for key in extra.keys() {
+    if let Ok(val) = extra.get(key) { merged = merged.set(key, val) }
+  }
+  base_env(r.fake_bin, r.home_dir, merged)
+}
+
+proc run_claude(launcher: Path, r: Rig, extra_args: List[Str], variables: Map[Str]) -> Result[CliResult, Error] {
+  invoke(launcher, ["run", "claude", "--cwd", r.work_dir.display(), "--brief", r.brief.display()] + extra_args, rig_env(r, variables))
+}
+
+proc wait_json(launcher: Path, r: Rig, run_dir: Path, variables: Map[Str]) -> Result[Map[Any], Error] {
+  let res = invoke(launcher, ["wait", run_dir.display(), "--timeout", "60", "--json"], rig_env(r, variables))?
+  if res.code != 0 and res.code != 1 and res.code != 4 { return Err(TestError.Failed(f"wait exited {res.code}: {res.stderr}")) }
+  json.decode(res.stdout)?.require(Map[Any])
+}
+
+proc exec_status(rec: Map[Any]) -> Result[Str, Error] {
+  str_at(map_at(map_at(rec, "completion")?, "execution")?, "status")
+}
+
+# Wait until a file exists and contains a marker: the lane script runs detached, so its pids and its claude start asynchronously.
+proc wait_for_text(label: Str, location: Path, marker: Str) -> Result[Unit, Error] {
+  var tries = 0
+  while tries < 300 {
+    if location.exists() {
+      let body = location.read_text()?
+      if marker in body { return Ok() }
+    }
+    time.sleep(100ms)?
+    tries = tries + 1
+  }
+  fail(f"{label}: timed out waiting for {marker} in {location.display()}")
+}
+
+proc stop_pid_file(location: Path) -> Result[Unit, Error] {
+  if !(location.is_file() ?? false) { return Ok() }
+  let pid = location.read_text()?.trim().parse_int()?
+  let _ = process.kill(pid, signal: "TERM")
+  Ok()
+}
+
+proc test_claude_tiers_and_record(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_tiers")?
+  let out1 = fp"{r.root}/run1"
+  let res1 = run_claude(launcher, r, ["--tier", "scout", "--out", out1.display()], {})?
+  assert_eq_int("claude scout run exit", res1.code, 0)?
+  assert_true("claude on this machine skips ssh", !r.ssh_log.exists()?)?
+  assert_true("claude runs in tmux", "NEW_SESSION=agent-run-run1" in r.tmux_log.read_text()?)?
+  let rec1 = wait_json(launcher, r, out1, {})?
+  assert_eq_str("claude harness", str_at(rec1, "harness")?, "claude")?
+  assert_eq_str("claude host defaults to localhost", opt_str_at(rec1, "host")? ?? "", "localhost")?
+  assert_eq_str("claude scout model comes from policy", str_at(map_at(rec1, "requested")?, "model")?, "haiku")?
+  assert_true("claude scout requests no effort", opt_str_at(map_at(rec1, "requested")?, "effort")? == null)?
+  assert_eq_str("claude session id", opt_str_at(map_at(rec1, "ids")?, "session_id")? ?? "", "sess-1")?
+  let ev1 = map_at(rec1, "model_evidence")?
+  assert_eq_str("claude observed model level", str_at(ev1, "level")?, "resolved")?
+  assert_eq_str("claude observed model", opt_str_at(ev1, "resolved")? ?? "", "claude-fake-model-1")?
+  assert_eq_str("claude effort is unverified", str_at(ev1, "effort_status")?, "unverified")?
+  let comp1 = map_at(rec1, "completion")?
+  assert_eq_str("claude transport", str_at(map_at(comp1, "transport")?, "state")?, "exited")?
+  assert_eq_int("claude exit code", int_at(map_at(comp1, "transport")?, "exit_code")?, 0)?
+  assert_eq_str("claude terminal event", opt_str_at(map_at(comp1, "transport")?, "terminal_event")? ?? "", "result:success")?
+  assert_eq_str("claude execution", str_at(map_at(comp1, "execution")?, "status")?, "succeeded")?
+  assert_eq_str("claude last message", fp"{out1}/last.md".read_text()?.trim(), "all done")?
+  let logged = r.claude_log.read_text()?
+  assert_true("claude headless argv", "[-p][--model][haiku]" in logged and "[--permission-mode][bypassPermissions][--output-format][stream-json][--verbose]" in logged)?
+  assert_true("claude scout passes no --effort", !("--effort" in logged))?
+  assert_true("claude runs in the lane cwd", f"PWD={r.work_dir.resolve()?.display()}" in logged)?
+  assert_true("claude brief carries the wait-inline preamble", "Wait inline for any background command" in logged and "print the git HEAD" in logged)?
+  assert_true("claude without a pool exports no slot", "SLOT= LOCK=" in logged)?
+
+  let out2 = fp"{r.root}/run2"
+  r.claude_log.write("")?
+  let res2 = run_claude(launcher, r, ["--tier", "expert", "--out", out2.display()], {})?
+  assert_eq_int("claude expert run exit", res2.code, 0)?
+  let rec2 = wait_json(launcher, r, out2, {})?
+  assert_eq_str("claude expert model from policy", str_at(map_at(rec2, "requested")?, "model")?, "opus")?
+  assert_eq_str("claude expert effort from policy", opt_str_at(map_at(rec2, "requested")?, "effort")? ?? "", "xhigh")?
+  assert_true("claude expert argv", "[--model][opus][--effort][xhigh]" in r.claude_log.read_text()?)?
+
+  let out3 = fp"{r.root}/run3"
+  r.claude_log.write("")?
+  let res3 = run_claude(launcher, r, ["--model", "claude-sonnet-fixture", "--effort", "high", "--out", out3.display()], {})?
+  assert_eq_int("claude explicit model run exit", res3.code, 0)?
+  let rec3 = wait_json(launcher, r, out3, {})?
+  assert_eq_str("claude explicit effort recorded", opt_str_at(map_at(rec3, "requested")?, "effort")? ?? "", "high")?
+  assert_eq_str("claude explicit effort stays unverified", str_at(map_at(rec3, "model_evidence")?, "effort_status")?, "unverified")?
+  assert_true("claude explicit argv", "[--model][claude-sonnet-fixture][--effort][high]" in r.claude_log.read_text()?)?
+
+  Ok()
+}
+
+proc test_claude_remote_host(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_remote")?
+  let out = fp"{r.root}/remote_run"
+  let res = run_claude(launcher, r, ["--tier", "mechanic", "--host", "buildbox", "--out", out.display()], {})?
+  assert_eq_int("claude remote run exit", res.code, 0)?
+  assert_true("claude remote uses ssh for the host", "SSH_HOST=buildbox" in r.ssh_log.read_text()?)?
+  assert_true("claude remote starts tmux", "NEW_SESSION=agent-run-remote_run" in r.tmux_log.read_text()?)?
+  let rec = wait_json(launcher, r, out, {})?
+  assert_eq_str("claude remote host", opt_str_at(rec, "host")? ?? "", "buildbox")?
+  assert_eq_str("claude mechanic model from policy", str_at(map_at(rec, "requested")?, "model")?, "sonnet")?
+  let remote = map_at(rec, "remote")?
+  let remote_dir = str_at(remote, "run_dir")?
+  assert_eq_str("claude remote run dir", remote_dir, f"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/remote_run/lane")?
+  assert_eq_str("claude remote tmux session", str_at(remote, "tmux_session")?, "agent-run-remote_run")?
+  assert_eq_str("claude remote succeeded", exec_status(rec)?, "succeeded")?
+  let raw = fp"{remote_dir}/events.jsonl".read_text()?
+  assert_true("claude remote keeps the raw stream on the host", "\"type\":\"assistant\"" in raw)?
+  let digest = fp"{out}/events.jsonl".read_text()?
+  assert_true("claude local events are the init and result digest", "\"subtype\":\"init\"" in digest and "\"type\":\"result\"" in digest and !("\"type\":\"assistant\"" in digest))?
+  Ok()
+}
+
+proc test_claude_slots(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_slots")?
+  let slot_dir = fp"{r.root}/slots"
+  mkdir_p(slot_dir)?
+  let pool = f"{slot_dir}/slot-{{N}}.lock:1-2"
+  let gate_a = fp"{r.root}/gate-a"
+  let gate_b = fp"{r.root}/gate-b"
+  let out_a = fp"{r.root}/lane_a"
+  let out_b = fp"{r.root}/lane_b"
+  let out_c = fp"{r.root}/lane_c"
+
+  let res_a = run_claude(launcher, r, ["--tier", "scout", "--slot-pool", pool, "--out", out_a.display()], {FAKE_CLAUDE_GATE: gate_a.display()})?
+  assert_eq_int("slot lane A run exit", res_a.code, 0)?
+  let res_b = run_claude(launcher, r, ["--tier", "scout", "--slot-pool", pool, "--out", out_b.display()], {FAKE_CLAUDE_GATE: gate_b.display()})?
+  assert_eq_int("slot lane B run exit", res_b.code, 0)?
+  let rec_a = read_json_map(fp"{out_a}/run.json")?
+  let rec_b = read_json_map(fp"{out_b}/run.json")?
+  assert_eq_str("lane A holds slot 1", opt_str_at(map_at(rec_a, "slot")?, "id")? ?? "", "1")?
+  assert_eq_str("lane B holds slot 2", opt_str_at(map_at(rec_b, "slot")?, "id")? ?? "", "2")?
+  assert_eq_str("slot lock names the build lock", opt_str_at(map_at(rec_a, "slot")?, "lock")? ?? "", f"{slot_dir}/slot-1.lock")?
+  assert_true("reservation is held on the lane lock, not the build lock", fp"{slot_dir}/slot-1.lock.lane.d".exists()? and !fp"{slot_dir}/slot-1.lock.d".exists()?)?
+
+  let res_c = run_claude(launcher, r, ["--tier", "scout", "--slot-pool", pool, "--out", out_c.display()], {})?
+  assert_eq_int("a full pool fails the launch", res_c.code, 1)?
+  let rec_c = read_json_map(fp"{out_c}/run.json")?
+  assert_eq_str("full pool status", exec_status(rec_c)?, "failed")?
+  assert_true("full pool names the pool", "no free slot in pool" in (opt_str_at(map_at(map_at(rec_c, "completion")?, "execution")?, "detail")? ?? ""))?
+  assert_true("full pool reserves no slot", opt_str_at(map_at(rec_c, "slot")?, "id")? == null)?
+
+  let listed = invoke(launcher, ["list", r.root.display(), "--active", "--json"], rig_env(r, {}))?
+  assert_eq_int("list exit", listed.code, 0)?
+  let rows = json.decode(listed.stdout)?.require(List[Any])?
+  assert_eq_int("list --active shows the two running lanes", rows.len(), 2)?
+  let first = rows[0].require(Map[Any])?
+  assert_eq_str("list row state source is live", str_at(first, "state_source")?, "live")?
+  assert_eq_str("list row slot", str_at(first, "slot")?, "1")?
+  assert_eq_str("list row host", str_at(first, "host")?, "localhost")?
+  let table = invoke(launcher, ["list", r.root.display()], rig_env(r, {}))?
+  assert_true("list table has a header and every lane", "RUN" in table.stdout and "lane_a" in table.stdout and "lane_c" in table.stdout and "failed" in table.stdout)?
+
+  let logged = r.claude_log.read_text()?
+  assert_true("lane A sees its slot in the environment", f"SLOT=1 LOCK={slot_dir}/slot-1.lock" in logged)?
+  assert_true("lane B sees its slot in the environment", f"SLOT=2 LOCK={slot_dir}/slot-2.lock" in logged)?
+  assert_true("the brief names the slot", "build slot 1 is reserved for this lane" in logged)?
+
+  gate_a.write("")?
+  gate_b.write("")?
+  let done_a = wait_json(launcher, r, out_a, {})?
+  let done_b = wait_json(launcher, r, out_b, {})?
+  assert_eq_str("lane A succeeded", exec_status(done_a)?, "succeeded")?
+  assert_eq_str("lane B succeeded", exec_status(done_b)?, "succeeded")?
+  assert_true("the reservation is released when the turn ends", !fp"{slot_dir}/slot-1.lock.lane.d".exists()?)?
+
+  r.claude_log.write("")?
+  let held = invoke(launcher, ["run", "claude", "--tier", "scout", "--slot-pool", pool, "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--out", fp"{r.root}/lane_d".display()], rig_env(r, {FAKE_CLAUDE_GATE: fp"{r.root}/gate-d".display()}))?
+  assert_eq_int("a freed slot is reusable", held.code, 0)?
+  let resumed = invoke(launcher, ["resume", out_b.display(), "--continue"], rig_env(r, {FAKE_CLAUDE_GATE: fp"{r.root}/gate-e".display()}))?
+  assert_eq_int("resume re-reserves a slot", resumed.code, 0)?
+  let rec_resumed = read_json_map(fp"{out_b}/run.json")?
+  assert_eq_str("resume prefers the lane's earlier slot, taking another when it is busy", opt_str_at(map_at(rec_resumed, "slot")?, "id")? ?? "", "2")?
+  fp"{r.root}/gate-d".write("")?
+  fp"{r.root}/gate-e".write("")?
+  let _ = wait_json(launcher, r, fp"{r.root}/lane_d", {})?
+  let _ = wait_json(launcher, r, out_b, {})?
+  Ok()
+}
+
+proc test_claude_end_of_turn_guard(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_guard")?
+  let bg_pid = fp"{r.root}/bg.pid"
+  defer { let _ = stop_pid_file(bg_pid) }
+
+  let out1 = fp"{r.root}/bg_lane"
+  let env_bg: Map[Str] = {FAKE_CLAUDE_MODE: "bg", FAKE_CLAUDE_BGPID: bg_pid.display()}
+  let res1 = run_claude(launcher, r, ["--tier", "worker", "--out", out1.display()], env_bg)?
+  assert_eq_int("guard run exit", res1.code, 0)?
+  let waited = invoke(launcher, ["wait", out1.display(), "--timeout", "60", "--json"], rig_env(r, env_bg))?
+  assert_eq_int("a turn that ended with background work exits 4", waited.code, 4)?
+  let rec1 = json.decode(waited.stdout)?.require(Map[Any])?
+  let exec1 = map_at(map_at(rec1, "completion")?, "execution")?
+  assert_eq_str("background status", str_at(exec1, "status")?, "ended-with-background-work")?
+  assert_true("background detail names the live process", "sleep" in (opt_str_at(exec1, "detail")? ?? "") and "still running" in (opt_str_at(exec1, "detail")? ?? ""))?
+  assert_true("background note names the continue command", "resume RUN_DIR --continue" in (opt_str_at(exec1, "note")? ?? ""))?
+  assert_eq_int("the claude process itself exited 0", int_at(map_at(map_at(rec1, "completion")?, "transport")?, "exit_code")?, 0)?
+  let status1 = invoke(launcher, ["status", out1.display(), "--json"], rig_env(r, {}))?
+  assert_eq_str("status reports the same state", exec_status(json.decode(status1.stdout)?.require(Map[Any])?)?, "ended-with-background-work")?
+
+  let session_pid = fp"{r.root}/tmux-state/agent-run-bg_lane".read_text()?.trim().parse_int()?
+  let lingering = match process.kill(session_pid, signal: "0") {
+    Ok(_) => true
+    Err(_) => false
+  }
+  assert_true("the session lingers while background work runs, so closing the pane cannot kill it", lingering)?
+  stop_pid_file(bg_pid)?
+  r.claude_log.write("")?
+  let resumed = invoke(launcher, ["resume", out1.display(), "--continue"], rig_env(r, {}))?
+  assert_eq_int("resume --continue exit", resumed.code, 0)?
+  let rec_resumed = wait_json(launcher, r, out1, {})?
+  assert_eq_str("the continued lane succeeds", exec_status(rec_resumed)?, "succeeded")?
+  assert_eq_int("continue adds a turn", int_at(rec_resumed, "turns")?, 2)?
+  assert_eq_int("continue is counted", int_at(map_at(rec_resumed, "turn_guard")?, "continues")?, 1)?
+  let logged = r.claude_log.read_text()?
+  assert_true("continue resumes the recorded session", "[--resume][sess-1]" in logged)?
+  assert_true("a continued turn gets its own tmux session", "NEW_SESSION=agent-run-bg_lane-t2" in r.tmux_log.read_text()?)?
+  assert_eq_str("the record follows the new session", str_at(map_at(rec_resumed, "remote")?, "tmux_session")?, "agent-run-bg_lane-t2")?
+  assert_true("continue sends the standard prompt", "Do not end your turn until that work has finished" in logged)?
+  assert_true("resume keeps the model flag", "[--model][sonnet]" in logged)?
+
+  let out2 = fp"{r.root}/waiting_lane"
+  let env_wait: Map[Str] = {FAKE_CLAUDE_MODE: "waiting"}
+  let _ = run_claude(launcher, r, ["--tier", "worker", "--out", out2.display()], env_wait)?
+  let rec2 = wait_json(launcher, r, out2, env_wait)?
+  let exec2 = map_at(map_at(rec2, "completion")?, "execution")?
+  assert_eq_str("a waiting final message is flagged", str_at(exec2, "status")?, "ended-with-background-work")?
+  assert_true("the waiting phrase is named", "says the lane is waiting" in (opt_str_at(exec2, "detail")? ?? ""))?
+
+  let out3 = fp"{r.root}/auto_lane"
+  let modes3 = fp"{r.root}/modes3"
+  modes3.write("waiting\nsuccess\n")?
+  let env3: Map[Str] = {FAKE_CLAUDE_MODES: modes3.display()}
+  r.claude_log.write("")?
+  let _ = run_claude(launcher, r, ["--tier", "worker", "--auto-continue", "2", "--out", out3.display()], env3)?
+  let rec3 = wait_json(launcher, r, out3, env3)?
+  assert_eq_str("auto-continue finishes the lane", exec_status(rec3)?, "succeeded")?
+  assert_eq_int("auto-continue ran one extra turn", int_at(rec3, "turns")?, 2)?
+  assert_eq_int("auto-continue ceiling is recorded", int_at(map_at(rec3, "turn_guard")?, "auto_continue_max")?, 2)?
+  assert_true("auto-continue resumed the session", "[--resume][sess-1]" in r.claude_log.read_text()?)?
+
+  let out4 = fp"{r.root}/capped_lane"
+  let modes4 = fp"{r.root}/modes4"
+  modes4.write("waiting\nwaiting\nwaiting\n")?
+  let env4: Map[Str] = {FAKE_CLAUDE_MODES: modes4.display()}
+  let _ = run_claude(launcher, r, ["--tier", "worker", "--out", out4.display()], env4)?
+  let capped = invoke(launcher, ["wait", out4.display(), "--timeout", "60", "--auto-continue", "1", "--json"], rig_env(r, env4))?
+  assert_eq_int("an exhausted auto-continue ceiling leaves the guard status", capped.code, 4)?
+  let rec4 = json.decode(capped.stdout)?.require(Map[Any])?
+  assert_eq_int("the ceiling bounds the continues", int_at(rec4, "turns")?, 2)?
+  Ok()
+}
+
+proc test_claude_failures_and_refusals(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_failures")?
+  let out_fail = fp"{r.root}/fail_lane"
+  let env_fail: Map[Str] = {FAKE_CLAUDE_MODE: "fail"}
+  let _ = run_claude(launcher, r, ["--tier", "scout", "--out", out_fail.display()], env_fail)?
+  let failed = invoke(launcher, ["wait", out_fail.display(), "--timeout", "60", "--json"], rig_env(r, env_fail))?
+  assert_eq_int("a failed claude turn exits 1", failed.code, 1)?
+  let rec_fail = json.decode(failed.stdout)?.require(Map[Any])?
+  let exec_fail = map_at(map_at(rec_fail, "completion")?, "execution")?
+  assert_eq_str("failed status", str_at(exec_fail, "status")?, "failed")?
+  assert_eq_str("failed detail is the result text", opt_str_at(exec_fail, "detail")? ?? "", "tool command failed")?
+  assert_true("a failed turn with a session is resumable", bool_at(exec_fail, "resumable")?)?
+  assert_eq_int("failed exit code is recorded", int_at(map_at(map_at(rec_fail, "completion")?, "transport")?, "exit_code")?, 1)?
+  assert_true("failed stderr path is recorded", str_at(map_at(rec_fail, "artifacts")?, "stderr")?.ends_with("stderr.log"))?
+
+  let out_crash = fp"{r.root}/crash_lane"
+  let env_crash: Map[Str] = {FAKE_CLAUDE_MODE: "crash"}
+  let _ = run_claude(launcher, r, ["--tier", "scout", "--out", out_crash.display()], env_crash)?
+  let crashed = invoke(launcher, ["wait", out_crash.display(), "--timeout", "60", "--json"], rig_env(r, env_crash))?
+  assert_eq_int("a crash before a session exits 1", crashed.code, 1)?
+  let rec_crash = json.decode(crashed.stdout)?.require(Map[Any])?
+  assert_true("a crash records no session", opt_str_at(map_at(rec_crash, "ids")?, "session_id")? == null)?
+  let refused = invoke(launcher, ["resume", out_crash.display(), "--continue"], rig_env(r, {}))?
+  assert_eq_int("resuming a lane without a session is refused", refused.code, 3)?
+  assert_true("the refusal says why", "no session id" in refused.stderr)?
+
+  let out_none = fp"{r.root}/noresult_lane"
+  let env_none: Map[Str] = {FAKE_CLAUDE_MODE: "noresult"}
+  let _ = run_claude(launcher, r, ["--tier", "scout", "--out", out_none.display()], env_none)?
+  let unknown = invoke(launcher, ["wait", out_none.display(), "--timeout", "60", "--json"], rig_env(r, env_none))?
+  assert_eq_int("exit 0 without a result is unknown", unknown.code, 1)?
+  assert_eq_str("unknown status", exec_status(json.decode(unknown.stdout)?.require(Map[Any])?)?, "unknown")?
+
+  let out_orphan = fp"{r.root}/orphan_lane"
+  let gate_orphan = fp"{r.root}/gate-orphan"
+  let env_orphan: Map[Str] = {FAKE_CLAUDE_GATE: gate_orphan.display()}
+  let _ = run_claude(launcher, r, ["--tier", "scout", "--out", out_orphan.display()], env_orphan)?
+  # The pane runs its script through a shell wrapper, so kill the script itself, as a dying pane would.
+  let script_pids_file = fp"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/orphan_lane/lane/script.pids"
+  wait_for_text("the lane script started", script_pids_file, "\n")?
+  wait_for_text("claude started", r.claude_log, ">>")?
+  let script_pids = script_pids_file.read_text()?
+  for word in script_pids.split("\n") {
+    if let Ok(orphan_pid) = word.trim().parse_int() { let _ = process.kill(orphan_pid, signal: "KILL") }
+  }
+  let orphaned = invoke(launcher, ["status", out_orphan.display(), "--json"], rig_env(r, {}))?
+  let rec_orphan = json.decode(orphaned.stdout)?.require(Map[Any])?
+  let exec_orphan = map_at(map_at(rec_orphan, "completion")?, "execution")?
+  assert_eq_str("a killed session is not running", str_at(map_at(map_at(rec_orphan, "completion")?, "transport")?, "state")?, "unknown")?
+  assert_eq_str("a killed session is unknown", str_at(exec_orphan, "status")?, "unknown")?
+  assert_true("the orphaned lane process is counted", "lane process(es) are still running" in (opt_str_at(exec_orphan, "detail")? ?? ""))?
+  assert_true("an orphaned lane is not resumable until it is stopped", !bool_at(exec_orphan, "resumable")?)?
+  gate_orphan.write("")?
+
+  let out_live = fp"{r.root}/live_lane"
+  let gate = fp"{r.root}/gate"
+  let env_live: Map[Str] = {FAKE_CLAUDE_GATE: gate.display()}
+  let _ = run_claude(launcher, r, ["--tier", "scout", "--out", out_live.display()], env_live)?
+  let live = invoke(launcher, ["status", out_live.display(), "--json"], rig_env(r, {}))?
+  let rec_live = json.decode(live.stdout)?.require(Map[Any])?
+  assert_eq_str("status of a running lane", str_at(map_at(map_at(rec_live, "completion")?, "transport")?, "state")?, "running")?
+  assert_eq_str("running execution", exec_status(rec_live)?, "running")?
+  let early = invoke(launcher, ["resume", out_live.display(), "--continue"], rig_env(r, {}))?
+  assert_eq_int("resuming a running lane is refused", early.code, 3)?
+  gate.write("")?
+  let finished = wait_json(launcher, r, out_live, env_live)?
+  assert_eq_str("the gated lane finishes", exec_status(finished)?, "succeeded")?
+  Ok()
+}
+
+proc test_claude_policy_and_validation(launcher: Path, scratch: Path, root: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_validation")?
+  let env0 = rig_env(r, {})
+  let base = ["run", "claude", "--cwd", r.work_dir.display(), "--brief", r.brief.display()]
+  for banned in ["fable", "claude-fable-5-1", "fable-high"] {
+    let res = invoke(launcher, base + ["--model", banned], env0)?
+    assert_eq_int(f"banned claude model {banned} refused", res.code, 2)?
+    assert_true(f"banned claude model {banned} message", "prohibited" in res.stderr)?
+  }
+  let timeout = invoke(launcher, base + ["--tier", "scout", "--timeout", "5"], env0)?
+  assert_eq_int("--timeout is refused for claude", timeout.code, 2)?
+  let profile = invoke(launcher, base + ["--tier", "scout", "--profile", "x"], env0)?
+  assert_eq_int("--profile is refused for claude", profile.code, 2)?
+  let codex_pool = invoke(launcher, ["run", "codex", "--tier", "worker", "--slot-pool", "build", "--cwd", r.work_dir.display(), "--brief", r.brief.display()], env0)?
+  assert_eq_int("--slot-pool is refused for codex", codex_pool.code, 2)?
+  let bad_pool = invoke(launcher, base + ["--tier", "scout", "--slot-pool", "bogus"], env0)?
+  assert_eq_int("a malformed slot pool is a usage error", bad_pool.code, 2)?
+  let bad_range = invoke(launcher, base + ["--tier", "scout", "--slot-pool", "/tmp/x-{N}.lock:5-1"], env0)?
+  assert_eq_int("a reversed slot range is a usage error", bad_range.code, 2)?
+  let too_many = invoke(launcher, base + ["--tier", "scout", "--auto-continue", "11"], env0)?
+  assert_eq_int("--auto-continue above the bound is a usage error", too_many.code, 2)?
+  let neither = invoke(launcher, ["resume", r.root.display()], env0)?
+  assert_eq_int("resume needs a brief or --continue", neither.code, 2)?
+  let both = invoke(launcher, ["resume", r.root.display(), "--brief", r.brief.display(), "--continue"], env0)?
+  assert_eq_int("--brief and --continue are exclusive", both.code, 2)?
+
+  let policy_text = fp"{root}/tools/policy/policy.generated.json".read_text()?
+  let fixture_dir = fp"{r.root}/policy"
+  mkdir_p(fixture_dir)?
+  fp"{fixture_dir}/changed.json".write(policy_text.replace("\"haiku\"", with: "\"fixture-haiku\""))?
+  let out = fp"{r.root}/policy_lane"
+  let changed = run_claude(launcher, r, ["--tier", "scout", "--out", out.display()], {AGENT_RUN_POLICY: fp"{fixture_dir}/changed.json".display()})?
+  assert_eq_int("a policy-pinned claude run exits 0", changed.code, 0)?
+  let _ = wait_json(launcher, r, out, {})?
+  assert_true("the scout model is read from the policy file", "[--model][fixture-haiku]" in r.claude_log.read_text()?)?
+  fp"{fixture_dir}/disabled.json".write(policy_text.replace("\"claude\": true,", with: "\"claude\": false,"))?
+  let disabled = run_claude(launcher, r, ["--tier", "scout"], {AGENT_RUN_POLICY: fp"{fixture_dir}/disabled.json".display()})?
+  assert_eq_int("a disabled claude harness is refused", disabled.code, 2)?
+  Ok()
+}
+
 proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   if argv.len() < 2 { return fail("expected ROOT LAUNCHER") }
   let launcher = Path(argv[1])
@@ -589,6 +1088,18 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: policy prohibitions and argument validation"
   test_remote_ssh_tmux(launcher, scratch)?
   print "ok: remote ssh + detached tmux run and wait"
+  test_claude_tiers_and_record(launcher, scratch)?
+  print "ok: claude tiers from policy, observed model, unverified effort, localhost tmux"
+  test_claude_remote_host(launcher, scratch)?
+  print "ok: claude on an ssh host: remote paths in the record and a digest of the stream"
+  test_claude_slots(launcher, scratch)?
+  print "ok: claude slot pool: atomic reservation, full pool, list, release and re-reservation"
+  test_claude_end_of_turn_guard(launcher, scratch)?
+  print "ok: claude end-of-turn guard: background process, waiting phrase, continue, auto-continue"
+  test_claude_failures_and_refusals(launcher, scratch)?
+  print "ok: claude failure, crash, unknown, and resume refusals"
+  test_claude_policy_and_validation(launcher, scratch, Path(argv[0]))?
+  print "ok: claude policy pins, prohibited models, and argument validation"
   Ok()
 }
 
