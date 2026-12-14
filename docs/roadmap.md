@@ -371,7 +371,7 @@ Freeze workload and thresholds at CM-0; no post-hoc exclusion of failed tasks. A
 - **Default:** by owner decision (2026-12-12) sync runs XSH from `bootstrap/xsh-runtime.lock` and `bootstrap/xsh-library.lock`; a nonempty `SYNC_EXECUTOR` exits 2. The open qualification gaps (USR-183, Linux arm64 public fetch) and cost gaps (fresh `links` 9.5 to 14 times Python wall time before the durability change; 89 to 132 MiB peak RSS) are accepted. Until the executor deletion lands, reverting the flip commit is the only rollback; formats are unchanged, so a reverted Python reads an XSH home.
 - **No fallback:** a command XSH cannot run exits 2 before anything changes; it never falls back to Python.
 - **Compatibility:** XSH keeps reading Python-era state (records, proofs, `.dl-owned-*` temporaries, hard-link-published links, link journals); tests pin it as recorded input.
-- **Out of scope:** the developer runners (`check`, `check docs`, `check-parallel`) on `bootstrap/buildlib-run`; `buildlib-run` and `python.lock`; bridge workers, `harnesses.py`, `pi_release.py`, `pi_offline.py`; other allowlisted Python tools; the standalone Buildlib archive.
+- **Out of scope:** the developer runners (`check`, `check docs`, `check-parallel`) on `bootstrap/buildlib-run`; `buildlib-run` and `python.lock`; `harnesses.py`, `pi_release.py`, `pi_offline.py`; other allowlisted Python tools; the standalone Buildlib archive.
 - **Performance acceptance:** the usr sync rows (`make bench`, `tools/bench/bench.py`) are XSH's performance workload. Measure it only after correctness, on a quiet host, in the cold, warm and edited prepared-cache states, with exact runtime and source identities.
 
 ### State
