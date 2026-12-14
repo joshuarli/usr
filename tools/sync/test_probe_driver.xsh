@@ -1,4 +1,4 @@
-##! Probe each URL argument through sync_fetch.probe and print one line per URL for test_xsh_tools_bundles.py: `ok STATUS BODY_BYTES ETAG` or `err MESSAGE`.
+##! Probe each URL argument through sync_fetch.probe and print one line per URL for test_xsh_tools_bundles.xsh: `ok STATUS BODY_BYTES ETAG` or `err MESSAGE`.
 
 use sync_fetch
 
