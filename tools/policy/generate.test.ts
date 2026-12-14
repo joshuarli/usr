@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { HARNESS_IDS, SWITCH_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
-import { main, renderOutputs, replaceBlocks, writeOutputs, LEAN_CONTRACTS, NATIVE_LANE_GUARD, NORMAL_CONTRACTS, TEMPLATE_PATHS, type Policy } from "./generate.ts"
+import { main, renderOutputs, replaceBlocks, writeOutputs, CHILD_CEILING, LEAN_CONTRACTS, NATIVE_LANE_GUARD, NORMAL_CONTRACTS, TEMPLATE_PATHS, type Policy } from "./generate.ts"
 import { SHARED_RULES } from "./contract-rules.ts"
 import { HISTORICAL_SOURCES } from "./harness-context.ts"
 
@@ -60,6 +60,24 @@ test("writer lane publication renders in native and bridge worker contracts", ()
         assert.match(block(name), /must push the reviewed lane branch before terminal handoff/, name)
         assert.match(block(name), /force-push/, name)
         assert.doesNotMatch(block(name), /switch branches or push/, name)
+      }
+    }
+  } finally { f.close() }
+})
+
+test("every delegating contract forbids a child above its parent in both bridge states", () => {
+  const f = fixture(ENABLED_POLICY)
+  try {
+    for (const bridge of [false, true]) {
+      const outputs = renderOutputs(f.root, policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge }))
+      const paths = [...Object.entries(NORMAL_CONTRACTS), ...Object.entries(LEAN_CONTRACTS)]
+        .filter(([harness, path]) => harness !== "devin" && typeof path === "string").map(([, path]) => path as string)
+      assert.ok(paths.length > 0)
+      for (const path of new Set(paths)) {
+        const content = outputs.find(output => output.path === path)?.content
+        assert.ok(content, path)
+        const block = content.split("<!-- policy:begin delegation -->")[1]!.split("<!-- policy:end delegation -->")[0]!
+        assert.ok(block.includes(CHILD_CEILING), `${path} (bridge ${bridge})`)
       }
     }
   } finally { f.close() }
