@@ -61,6 +61,23 @@ test("native terminal receipts require one successful child and actual proof out
   assert.equal(terminal({ success: false, summary: "quota local assertion", results: [{ success: false }] }, "r", "/session").error, "Native subagent failed")
 })
 
+test("native terminal receipts carry pi-subagents usage for opencode-go runs", () => {
+  const usage = { input: 216204, output: 100210, cacheRead: 6041728, cacheWrite: 0, cost: 0.110681784, turns: 46 }
+  const result = terminal({ success: true, results: [{ success: true, output: "proof\nACCEPTANCE: met", usage }] }, "r", "/session")
+  assert.equal(result.state, "succeeded")
+  assert.deepEqual(result.usage, usage)
+  const failed = terminal({ success: false, results: [{ success: false, error: "boom", usage }] }, "r", "/session")
+  assert.equal(failed.state, "failed")
+  assert.deepEqual(failed.usage, usage)
+  const summary = terminal({
+    success: true, results: [{ success: true, output: "proof" }],
+    totalTokens: { input: 300, output: 150, total: 450 },
+    totalCost: { inputTokens: 300, outputTokens: 150, costUsd: 0.25 },
+  }, "r", "/session")
+  assert.equal(summary.state, "succeeded")
+  assert.deepEqual(summary.usage, { input: 300, output: 150, totalTokens: 450, cost: 0.25 })
+})
+
 test("a deadline-expired run is its own state with the partial output preserved", () => {
   const partial = { timedOut: true, success: false, error: "Subagent timed out after 14400000ms.",
     results: [{ success: false, timedOut: true, error: "Subagent timed out after 14400000ms.", output: "Partial output before timeout:\nimplemented fix" }] }

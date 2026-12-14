@@ -63,6 +63,28 @@ export function runDetails(reply: Reply): { runId: string; asyncDir: string | nu
   return { runId, asyncDir: string(details?.asyncDir) }
 }
 export function runId(reply: Reply): string { return runDetails(reply).runId }
+export function recordedUsage(...sources: unknown[]): unknown {
+  const records = sources.map(record).filter((value): value is Record<string, unknown> => value !== null)
+  for (const source of records) {
+    const direct = record(source.usage)
+    if (direct) return direct
+  }
+  for (const source of records) {
+    const tokens = record(source.totalTokens), cost = record(source.totalCost)
+    if (!tokens && !cost) continue
+    const input = typeof tokens?.input === "number" ? tokens.input : typeof cost?.inputTokens === "number" ? cost.inputTokens : undefined
+    const output = typeof tokens?.output === "number" ? tokens.output : typeof cost?.outputTokens === "number" ? cost.outputTokens : undefined
+    const total = typeof tokens?.total === "number" ? tokens.total : undefined
+    const usd = typeof cost?.costUsd === "number" ? cost.costUsd : undefined
+    return {
+      ...(input === undefined ? {} : { input }),
+      ...(output === undefined ? {} : { output }),
+      ...(total === undefined ? {} : { totalTokens: total }),
+      ...(usd === undefined ? {} : { cost: usd }),
+    }
+  }
+  return null
+}
 /** True when an error string reports the pi-subagents wall-clock deadline, not a provider or task failure. */
 export function deadlineExpiredError(value: unknown): boolean {
   return typeof value === "string" && /timed out after \d+\s*ms/i.test(value)
@@ -76,16 +98,17 @@ export function terminal(event: Record<string, unknown>, id: string, sessionFile
   const results = Array.isArray(event.results) ? event.results : []
   const child = results.length === 1 ? record(results[0]) : null
   const text = string(child?.output)
+  const usage = recordedUsage(child, event)
   const cancelled = event.state === "stopped" || event.state === "paused" || child?.stopped === true
   if (cancelled)
-    return { state: "cancelled", error: string(child?.error) ?? "Native subagent stopped", text, sessionFile, runId: id, usage: null }
+    return { state: "cancelled", error: string(child?.error) ?? "Native subagent stopped", text, sessionFile, runId: id, usage }
   if (eventTimedOut(event, child) || deadlineExpiredError(child?.error) || deadlineExpiredError(event.error))
-    return { state: "timed_out", error: string(child?.error) ?? string(event.error) ?? "Subagent timed out after the run deadline", text, sessionFile, runId: id, usage: null }
+    return { state: "timed_out", error: string(child?.error) ?? string(event.error) ?? "Subagent timed out after the run deadline", text, sessionFile, runId: id, usage }
   if (event.success !== true || child?.success !== true)
-    return { state: "failed", error: string(child?.error) ?? "Native subagent failed", text, sessionFile, runId: id, usage: null }
+    return { state: "failed", error: string(child?.error) ?? "Native subagent failed", text, sessionFile, runId: id, usage }
   if (!text)
-    return { state: "failed", error: "Native subagent completed without a proof record", text, sessionFile, runId: id, usage: null }
-  return { state: "succeeded", error: null, text, sessionFile, runId: id, usage: null }
+    return { state: "failed", error: "Native subagent completed without a proof record", text, sessionFile, runId: id, usage }
+  return { state: "succeeded", error: null, text, sessionFile, runId: id, usage }
 }
 
 
@@ -114,7 +137,7 @@ export function artifactResult(sessionDir: string, asyncDir: string | null, runI
       const output = outputName ? readFileSync(join(root, outputName), "utf8") : null
       const error = typeof meta.error === "string" && meta.error ? meta.error : null
       const text = typeof output === "string" && output.trim() ? output : null
-      const usage = meta.usage ?? null
+      const usage = recordedUsage(meta)
       if (meta.exitCode === 0 || meta.success === true) {
         if (text) return { state: "succeeded", error: null, text, sessionFile, runId, usage }
         return { state: "failed", error: error ?? "Native subagent completed without a proof record", text, sessionFile, runId, usage }

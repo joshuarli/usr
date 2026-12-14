@@ -1,6 +1,9 @@
 import test, { after, before } from "node:test"
 import assert from "node:assert/strict"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
+import { supervisorTempRoot, writeAdmission } from "../src/pi-supervisor.ts"
 import { watchSession } from "../src/watch.ts"
 import {
   Scratch, collect, commandLane, commandResultLine, migrate, piSession, piSuccess, realDeps, runFor, sessionId,
@@ -122,6 +125,37 @@ test("Pi SDK receipt does not precede host termination", async () => {
   const id = piSession(repo, 11)
   const { text } = await watch(id, 10, true, realDeps(optionalPiAdapter()))
   assert.equal(text, "running\n")
+})
+
+test("a pending supervisor question exits 5 and prints the question and reply command", async () => {
+  const questionRepo = scratch.repo(), pid = scratch.alive()
+  writePiChild(questionRepo, pid, piSuccess())
+  const id = piSession(questionRepo, 30)
+  const previous = process.env.PI_SUBAGENTS_TEMP_ROOT
+  process.env.PI_SUBAGENTS_TEMP_ROOT = join(scratch.path, "watch-question-temp")
+  try {
+    const output = join(questionRepo.directory, "pi.result.json")
+    writeAdmission(output, "run_question_watch", null)
+    const questionId = "5f0d3b3e-5f9a-4d8d-8a3e-1f4a8b5c9d01"
+    const channel = join(supervisorTempRoot(), "supervisor-channels", "run_question_watch-worker-0")
+    mkdirSync(join(channel, "requests"), { recursive: true })
+    writeFileSync(join(channel, "requests", questionId + ".json"), JSON.stringify({
+      type: "subagent.supervisor.request", id: questionId, createdAt: Date.now(), expiresAt: Date.now() + 60_000,
+      reason: "need_decision", message: "Choose the migration order.", expectsReply: true,
+    }))
+    const out = collect()
+    const status = await watchSession(questionRepo.root, id, { idleMinutes: 10, stateOnly: false, pollMs: 5 },
+      realDeps(optionalPiAdapter()), out.write)
+    assert.equal(status, 5, out.text())
+    const text = out.text()
+    assert.match(text, new RegExp(questionId))
+    assert.match(text, /need_decision/)
+    assert.match(text, /Choose the migration order\./)
+    assert.ok(text.includes("pi-subagent-bridge reply " + JSON.stringify(questionRepo.cwd) + " " + id + " " + questionId), text)
+  } finally {
+    if (previous === undefined) delete process.env.PI_SUBAGENTS_TEMP_ROOT
+    else process.env.PI_SUBAGENTS_TEMP_ROOT = previous
+  }
 })
 
 const codexLines = [

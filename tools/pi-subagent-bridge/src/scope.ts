@@ -20,6 +20,64 @@ export const SCOPE_SCHEMA = {
   additionalProperties: false,
 } as const
 
+const PROPERTIES = SCOPE_SCHEMA.properties
+const REVISION_LENGTH = Number(PROPERTIES.base_revision.pattern.match(/\{(\d+)\}/)?.[1] ?? 40)
+const MAX_WRITABLE_PATHS = PROPERTIES.writable_paths.maxItems
+const MAX_PATH_LENGTH = PROPERTIES.writable_paths.items.maxLength
+const MAX_PROOF_LENGTH = PROPERTIES.acceptance_proof.maxLength
+const MAX_STOP_LENGTH = PROPERTIES.stop_on.maxLength
+const ATTEMPT_LIMIT_EXPECTATION = ATTEMPT_LIMITS.join(" or ")
+
+const SPECS = {
+  base_revision: {
+    expectation: REVISION_LENGTH + " hex characters: one string of exactly " + REVISION_LENGTH + " lowercase hex digits (0-9, a-f)",
+    example: "0123456789abcdef0123456789abcdef01234567".slice(0, REVISION_LENGTH).padEnd(REVISION_LENGTH, "0"),
+  },
+  writable_paths: {
+    expectation: "an array of unique relative path strings, at most " + MAX_WRITABLE_PATHS + " items, each a non-empty string of at most " + MAX_PATH_LENGTH + " characters with no leading /, no *, ?, [, ] or \\ characters, and no . / .. / .git / .work segments",
+    example: ["src/"],
+  },
+  acceptance_proof: {
+    expectation: "one non-empty string of at most " + MAX_PROOF_LENGTH + " characters",
+    example: "cd tools/pi-subagent-bridge && npm test exits 0",
+  },
+  attempt_limit: {
+    expectation: "the integer " + ATTEMPT_LIMIT_EXPECTATION,
+    example: ATTEMPT_LIMITS[0],
+  },
+  stop_on: {
+    expectation: "one non-empty string of at most " + MAX_STOP_LENGTH + " characters",
+    example: "Stop on: ambiguity; new dependency; ...",
+  },
+} as const
+
+type ScopeField = keyof typeof SPECS
+
+function requirement(field: ScopeField): string {
+  return field + " must be " + SPECS[field].expectation + ", such as " + JSON.stringify(SPECS[field].example)
+}
+
+function got(value: unknown): string {
+  if (value === null) return "null"
+  if (Array.isArray(value)) return "array"
+  if (typeof value === "string") return "string"
+  return typeof value
+}
+
+function fieldError(field: ScopeField, detail?: string, value?: unknown): string {
+  return requirement(field) + (value === undefined ? "" : " (got " + got(value) + ")") + (detail ? "; " + detail : "")
+}
+
+function scopeExample(): string {
+  return JSON.stringify({
+    base_revision: SPECS.base_revision.example,
+    writable_paths: SPECS.writable_paths.example,
+    acceptance_proof: SPECS.acceptance_proof.example,
+    attempt_limit: SPECS.attempt_limit.example,
+    stop_on: SPECS.stop_on.example,
+  })
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
@@ -35,32 +93,42 @@ function isStringList(value: unknown): value is string[] {
 }
 
 export function parseScope(value: unknown, tier: Tier, expectedRevision?: string) {
-  if (!isRecord(value)) throw new Error("scope must be an object")
+  if (!isRecord(value)) throw new Error("scope must be an object with fields " + SCOPE_SCHEMA.required.join(", ") + ", such as " + scopeExample())
   const fields = SCOPE_SCHEMA.properties
   for (const key of SCOPE_SCHEMA.required) {
-    if (!Object.hasOwn(value, key)) throw new Error("Missing scope field: " + key)
+    if (!Object.hasOwn(value, key)) throw new Error("Missing scope field: " + key + "; " + requirement(key as ScopeField))
   }
   for (const key of Object.keys(value)) {
-    if (!Object.hasOwn(fields, key)) throw new Error("Unknown scope field: " + key)
+    if (!Object.hasOwn(fields, key))
+      throw new Error("Unknown scope field: " + key + "; allowed fields are " + SCOPE_SCHEMA.required.join(", ") + ", such as " + scopeExample())
   }
-  const base_revision = requiredText(value.base_revision, "base_revision", 40)
-  if (!new RegExp(fields.base_revision.pattern).test(base_revision)) throw new Error("base_revision must be 40 hex characters")
-  if (expectedRevision !== undefined && base_revision !== expectedRevision) throw new Error("base_revision differs from HEAD")
+  if (typeof value.base_revision !== "string" || !new RegExp(fields.base_revision.pattern).test(value.base_revision))
+    throw new Error(fieldError("base_revision", undefined, value.base_revision))
+  const base_revision = value.base_revision
+  if (expectedRevision !== undefined && base_revision !== expectedRevision)
+    throw new Error(fieldError("base_revision", "differs from HEAD " + expectedRevision))
   if (!isStringList(value.writable_paths) || value.writable_paths.length > fields.writable_paths.maxItems)
-    throw new Error("writable_paths must name at most " + fields.writable_paths.maxItems + " exact files or directories")
+    throw new Error(fieldError("writable_paths", "must name at most " + fields.writable_paths.maxItems + " exact files or directories", value.writable_paths))
   const writable_paths = [...value.writable_paths]
   if (tier === "scout" ? writable_paths.length > 0 : writable_paths.length === 0)
-    throw new Error("scouts are read-only; writers need specific writable_paths")
+    throw new Error(tier === "scout"
+      ? "writable_paths: scouts are read-only and writable_paths must be an empty array [] (type: array, limit: 0 items), such as []"
+      : "writable_paths: writers need specific writable_paths; " + requirement("writable_paths") + " and the array must be non-empty")
   for (const path of writable_paths) {
     const segments = (path.endsWith("/") ? path.slice(0, -1) : path).split("/")
     if (path.startsWith("/") || path.length > fields.writable_paths.items.maxLength || path.includes("\\") || /[*?[\]\u0000]/.test(path) ||
         segments.some(segment => !segment || segment === "." || segment === ".." || segment === ".git" || segment === ".work"))
-      throw new Error("Invalid writable path: " + path)
+      throw new Error("Invalid writable path: " + JSON.stringify(path) + "; " + requirement("writable_paths"))
   }
-  if (new Set(writable_paths).size !== writable_paths.length) throw new Error("Duplicate writable_paths")
-  const acceptance_proof = requiredText(value.acceptance_proof, "acceptance_proof", fields.acceptance_proof.maxLength)
-  const stop_on = requiredText(value.stop_on, "stop_on", fields.stop_on.maxLength)
-  if (!isAttemptLimit(value.attempt_limit)) throw new Error("attempt_limit must be " + ATTEMPT_LIMITS.join(" or "))
+  if (new Set(writable_paths).size !== writable_paths.length)
+    throw new Error("Duplicate writable_paths; " + requirement("writable_paths"))
+  if (typeof value.acceptance_proof !== "string" || !value.acceptance_proof.trim() || value.acceptance_proof.length > fields.acceptance_proof.maxLength)
+    throw new Error(fieldError("acceptance_proof", undefined, value.acceptance_proof))
+  const acceptance_proof = value.acceptance_proof
+  if (typeof value.stop_on !== "string" || !value.stop_on.trim() || value.stop_on.length > fields.stop_on.maxLength)
+    throw new Error(fieldError("stop_on", undefined, value.stop_on))
+  const stop_on = value.stop_on
+  if (!isAttemptLimit(value.attempt_limit)) throw new Error(fieldError("attempt_limit", undefined, value.attempt_limit))
   return { base_revision, writable_paths, acceptance_proof, attempt_limit: value.attempt_limit, stop_on }
 }
 export type Scope = ReturnType<typeof parseScope>

@@ -1,11 +1,13 @@
 import test, { after, before } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 import { ALL_HARNESSES } from "./harness-fixtures.ts"
-import { Scratch, commandLane, commandResultLine, toolQueued, type Repo } from "./worker-fixtures.ts"
+import { writeAdmission } from "../src/pi-supervisor.ts"
+import { Scratch, commandLane, commandResultLine, git, piSession, piSuccess, toolQueued, writePiChild, type Repo } from "./worker-fixtures.ts"
 
 const enabled = bridgeFixture(ALL_HARNESSES)
 const disabled = bridgeFixture({ ...ALL_HARNESSES, "pi-subagent-bridge": false })
@@ -61,6 +63,66 @@ test("watch keeps its exit-code contract", () => {
   const unknown = run("watch", repo.root, "usrw_01234567-89ab-cdef-0123-4567890000ff")
   assert.equal(unknown.status, 4)
   assert.match(unknown.stdout, /no session record at/)
+})
+
+test("watch gives a pending question exit 5 and prints the question and reply command", () => {
+  const qrepo = scratch.repo("question-watch"), pid = scratch.alive()
+  writePiChild(qrepo, pid, piSuccess())
+  const id = piSession(qrepo, 30)
+  const temp = join(scratch.path, "cli-question-temp")
+  const questionId = "5f0d3b3e-5f9a-4d8d-8a3e-1f4a8b5c9d01"
+  writeAdmission(join(qrepo.directory, "pi.result.json"), "run_cli_question", null)
+  const channel = join(temp, "supervisor-channels", "run_cli_question-worker-0")
+  mkdirSync(join(channel, "requests"), { recursive: true })
+  writeFileSync(join(channel, "requests", questionId + ".json"), JSON.stringify({
+    type: "subagent.supervisor.request", id: questionId, createdAt: Date.now(), expiresAt: Date.now() + 60_000,
+    reason: "need_decision", message: "Choose the migration order.", expectsReply: true,
+  }))
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", enabled.cli, "watch", qrepo.root, id], {
+    encoding: "utf8", timeout: 30000, cwd: scratch.path,
+    env: { ...process.env, XDG_STATE_HOME: join(scratch.path, "state"), WORKER_CAMPAIGN_ROOTS: "", PI_SUBAGENTS_TEMP_ROOT: temp },
+  })
+  assert.equal(result.status, 5, result.stderr)
+  assert.match(result.stdout, new RegExp(questionId))
+  assert.match(result.stdout, /need_decision/)
+  assert.match(result.stdout, /Choose the migration order\./)
+  assert.ok(result.stdout.includes("pi-subagent-bridge reply " + JSON.stringify(qrepo.cwd) + " " + id + " " + questionId), result.stdout)
+})
+
+test("inspect works from another lane worktree and refuses another repository", () => {
+  const otherLane = join(repo.root, ".work", "wt", "other")
+  git(repo.root, "worktree", "add", "-qb", "lane-other", otherLane)
+  const otherRepo = scratch.repo("other-repo")
+  const inspected = run("inspect", otherLane, finished)
+  assert.equal(inspected.status, 0, inspected.stderr)
+  assert.equal(JSON.parse(inspected.stdout).id, finished)
+  const different = run("inspect", otherRepo.root, finished)
+  assert.equal(different.status, 1)
+  assert.match(different.stderr, /no session record|different repository/)
+})
+
+test("inspect and watch from the primary checkout still report final state after the lane worktree is removed", async () => {
+  const removedRepo = scratch.repo("removed-worktree")
+  const id = commandLane(removedRepo, 40, await scratch.gone(),
+    [commandResultLine("success", { finalText: "complete\nACCEPTANCE: met" })])
+  rmSync(removedRepo.cwd, { recursive: true, force: true })
+  const inspected = run("inspect", removedRepo.root, id)
+  assert.equal(inspected.status, 0, inspected.stderr)
+  const snapshot = JSON.parse(inspected.stdout)
+  assert.equal(snapshot.id, id)
+  assert.equal(snapshot.execution_state, "succeeded")
+  assert.equal(snapshot.acceptance_claim, "met")
+  const watched = run("watch", removedRepo.root, id)
+  assert.equal(watched.status, 0, watched.stderr)
+  assert.match(watched.stdout, /^finished: succeeded\ncomplete\nACCEPTANCE: met\n$/)
+})
+
+test("watch works from another lane worktree in the same repository", () => {
+  const otherLane = join(repo.root, ".work", "wt", "watch-other")
+  git(repo.root, "worktree", "add", "-qb", "lane-watch-other", otherLane)
+  const watched = run("watch", otherLane, finished)
+  assert.equal(watched.status, 0, watched.stderr)
+  assert.match(watched.stdout, /^finished: succeeded\nreport written\n$/)
 })
 
 test("watch --state prints one state word", () => {

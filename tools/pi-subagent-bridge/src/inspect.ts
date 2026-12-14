@@ -137,6 +137,7 @@ export type Inspection = {
   acceptance_claim: Claim
   stopped_on: string | null
   stop_condition_valid: boolean
+  incomplete_reason: string | null
 }
 export type Snapshot = {
   observed_at: string
@@ -168,6 +169,7 @@ export type Snapshot = {
   acceptance_claim: OrUnknown<Claim>
   stopped_on: OrUnknown<string | null>
   stop_condition_valid: OrUnknown<boolean>
+  incomplete_reason: string | null
   continuations: OrUnknown<number>
   attempt_extensions: OrUnknown<number>
   continuation_limit: number
@@ -202,6 +204,22 @@ function stopCondition(text: string | null, scope: string): { stopped_on: string
   const stopped_on = match?.[1]?.trim() || null
   const normalize = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase()
   return { stopped_on, stop_condition_valid: stopped_on !== null && normalize(scope).includes(normalize(stopped_on)) }
+}
+function hasStopCondition(text: string | null): boolean {
+  return text?.split("\n").some(line => /^STOPPED_ON:/i.test(line.replace(/[`*]/g, "").trim())) ?? false
+}
+export function incompleteContinuation(finalText: string | null): boolean {
+  const tail = finalText?.slice(-5000) ?? null
+  return acceptanceClaim(tail) === "missing" && !hasStopCondition(tail)
+}
+function incompleteReason(finalText: string | null, claim: Claim, validStop: boolean, state: string): string | null {
+  if (state !== "incomplete" && !(state === "succeeded" && claim !== "met")) return null
+  if (claim === "missing") {
+    const text = finalText?.slice(-5000).trim() ?? ""
+    return "turn ended without an acceptance line; last assistant text: " + (text ? text.slice(0, 200) : "(none)")
+  }
+  if (claim === "not_met" && !validStop) return "stopped without a listed stop condition"
+  return null
 }
 
 function providerLabel(providerID: string): string {
@@ -315,7 +333,8 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
     return {
       state: typeof response.state === "string" ? response.state : "unknown",
       final_text: response.last_assistant_text, error: response.error,
-      usage: usageRecord({ cost_reported_usd: response.cost_reported_usd, tokens: response.tokens },
+      usage: usageRecord({ tokens: response.tokens, cost_reported_usd: response.cost_reported_usd ?? null,
+        cost_estimated_usd: response.cost_estimated_usd ?? null },
         run?.started_at ?? null, new Date().toISOString()),
       pid: run?.pid ?? null,
       last_activity_ms: lastActivity([run?.output, run?.errors], sessionFile),
@@ -405,10 +424,12 @@ function compose(s: Session, observation: Observation, blocked?: Known["blocked"
   const claim = acceptanceClaim(observation.final_text?.slice(-5000) ?? null)
   const stop = stopCondition(observation.final_text?.slice(-5000) ?? null, s.scope.stop_on)
   const invalidStop = attentionOf(settled.state) === "finished" && claim === "not_met" && !stop.stop_condition_valid
+  const state = invalidStop ? "incomplete" : settled.state
   return {
-    observed_at: new Date().toISOString(), session: s, observation, state: invalidStop ? "incomplete" : settled.state,
+    observed_at: new Date().toISOString(), session: s, observation, state,
     notice: invalidStop ? "stopped without a listed stop condition" : settled.notice ?? inheritedNotice(s, settled.state), route: routeOf(s), worktree,
     acceptance_claim: claim, ...stop,
+    incomplete_reason: incompleteReason(observation.final_text, claim, stop.stop_condition_valid, state),
   }
 }
 
@@ -450,6 +471,7 @@ export function toSnapshot(i: Inspection): Snapshot {
     head_on_lane: read ? laneHead(s, inspectionGit).head_on_lane : "unknown",
     commits_since_base: read ? laneHead(s, inspectionGit).commits_since_base : "unknown",
     acceptance_claim: i.acceptance_claim, stopped_on: i.stopped_on, stop_condition_valid: i.stop_condition_valid,
+    incomplete_reason: i.incomplete_reason,
     continuations: s.continuations ?? 0, attempt_extensions: (s.attempt_extensions ?? []).reduce((sum, entry) => sum + entry.added, 0), continuation_limit: TURN_LIMIT_CONTINUATIONS,
     steers: s.steers ?? 0, steer_limit: STEER_LIMIT, pending_steer: s.pending_steer ?? null, last_steer: s.last_steer ?? null,
     fallback_reason: s.fallback_reason ?? null, fallback_notice: i.notice, fallback_detail: s.fallback_detail ?? null,
@@ -466,7 +488,7 @@ function unreadableSnapshot(id: string, raw: unknown, reason: string): Snapshot 
     base_revision: "unknown", head: "unknown", backend: text(record.backend), model: "unknown", effort: "unknown",
     execution_state: "unknown", attention: "unknown", last_assistant_text: "unknown", error: reason, usage: "unknown", pid: "unknown",
     last_activity: "unknown", last_event: "unknown", tool: null, pending_questions: [], changed_paths: "unknown", out_of_scope_paths: "unknown",
-    head_unchanged: "unknown", head_on_lane: "unknown", commits_since_base: "unknown", acceptance_claim: "unknown", stopped_on: "unknown", stop_condition_valid: "unknown", continuations: "unknown",
+    head_unchanged: "unknown", head_on_lane: "unknown", commits_since_base: "unknown", acceptance_claim: "unknown", stopped_on: "unknown", stop_condition_valid: "unknown", incomplete_reason: null, continuations: "unknown",
     continuation_limit: TURN_LIMIT_CONTINUATIONS, attempt_extensions: "unknown", steers: "unknown", steer_limit: STEER_LIMIT, pending_steer: null, last_steer: null,
     fallback_reason: "unknown", fallback_notice: "unknown", fallback_detail: "unknown", reason,
     owner_id: null, owner_generation: null, owner_active: "unknown",
