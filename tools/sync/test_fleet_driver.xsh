@@ -1,4 +1,4 @@
-##! Drive sync_fleet from test_xsh_fleet.py with short limits so a timeout is observable; args are ROOT PULL_SECONDS SYNC_SECONDS then the `hosts` arguments.
+##! Drive sync_fleet from test_xsh_fleet.xsh with short limits so a timeout is observable; args are ROOT PULL_SECONDS SYNC_SECONDS then the `hosts` arguments.
 
 use sync_fleet
 
