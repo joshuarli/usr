@@ -332,8 +332,10 @@ proc serve_once(port: Int, reply: Str, record: Path) -> Result[Int, Error] {
   Ok(port)
 }
 
+# Reply only after the whole request head is on disk: the test reads the record as soon as the
+# client has the answer, so recording and replying must be ordered, not racing through a pipe.
 proc serve_http(port: Int, reply: Str, record: Path) -> Result[Int, Error] {
-  let script = f"fifo='{record}.fifo'; mkfifo \"$fifo\"; exec 3<>\"$fifo\"; {{ {{ nc -l 127.0.0.1 {port} <&3 || nc -l -p {port} -s 127.0.0.1 <&3; }} | {{ tee '{record}' | {{ IFS= read -r _first; printf '{reply}' >&3; cat > /dev/null; }}; }}; }} 2>/dev/null; rm -f \"$fifo\""
+  let script = f"fifo='{record}.fifo'; mkfifo \"$fifo\"; exec 3<>\"$fifo\"; cr=$(printf '\\r'); {{ {{ nc -l 127.0.0.1 {port} <&3 || nc -l -p {port} -s 127.0.0.1 <&3; }} | {{ {{ while IFS= read -r line; do printf '%s\\n' \"$line\"; if [ -z \"$line\" ] || [ \"$line\" = \"$cr\" ]; then break; fi; done; }} > '{record}'; printf '{reply}' >&3; cat > /dev/null; }}; }} 2>/dev/null; rm -f \"$fifo\""
   let _ = process.spawn(process.command_argv("sh", ["sh", "-c", script]))?
   Ok(port)
 }
