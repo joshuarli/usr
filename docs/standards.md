@@ -4,7 +4,9 @@ Standards are plain files in [`dotfiles/base/.agents/standards/`](../dotfiles/ba
 
 The [standards gate](../dotfiles/base/.agents/instructions/coding-standards.md) owns how agents select and apply standards; `do` and `review` run the same gate. `standards explain FILE` shows each trigger's verdict.
 
-A standard's body splits into `## Code`, which the gate applies to touched code, and `## Adoption`, repository-wide work that only an explicit `/standardize` run performs. `/standardize` selects standards with `standards select --tree` and owns the shared process: scope, contract inspection, ordered passes, and verification.
+A standard's body splits into `## Code`, which the gate applies to touched code and contracts, and `## Adoption`, repository-wide work that only an explicit `/standardize` run performs. `/standardize` selects standards with `standards select --tree` and owns the shared process: scope, contract inspection, ordered passes, and verification.
+
+The `executable-contracts` standard applies to touched behavioral contracts, including agent-facing prose, formal specifications, schemas, conformance checks and verification wiring. It uses the same gate; routine explanatory or editorial changes need no migration. An explicit `/standardize executable-contracts` inventories and migrates first-party contracts across a repository. Prove the replacement rejects a violation before removing written rules.
 
 ## Adding a standard
 
