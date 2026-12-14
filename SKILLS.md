@@ -21,7 +21,7 @@ You rarely need to name a skill. Auto skills load from an ordinary request. Name
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
-| `p` | Explicit | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. Can also restate intent only. |
+| `p` | Explicit; inline procedure for long owner messages | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. The shared >2,048 UTF-8 byte rule instead uses the inline procedure and `simplify` in the original task, without emitting a draft. |
 | `eli5` | Explicit | Give a short, simple, technically correct version of the topic, or of your last reply, without dumbing it down. |
 | `yea` | Explicit | Approve everything in the agent's last reply: it continues, does every recommendation in full, and settles each open question as it recommended. Nothing the reply did not name is approved. |
 | `hurry-up` | Explicit | Tell the agent to finish and cut verification. Run it with `/hurry-up`. |
@@ -37,13 +37,13 @@ These workflows differ in what they change and how wide they look.
 | --- | --- | --- | --- | --- |
 | `review` | Auto | No | The change you name: a diff, branch, or finished high-risk work | You want a verdict with evidence on any change, including one you did not write. |
 | `double-take` | Explicit | Trivial fixes only | This session's last change or review, then the wider repo if you say yes | The agent just finished something and you want it to look again. It names the pattern, finds what still contradicts it and where the same defect recurs, and fixes the trivial ones. It then asks whether to search the rest of the repo for other places the change applies. |
-| `simplify` | Explicit | Yes; read-only when requested | A repo, subsystem, path, or change | Reduce concepts, state, layers, and coordination while preserving supported behavior and performance. |
+| `simplify` | Auto | Yes within task authority; no edits for design or review-only requests | Requested scope | Prevent or reduce avoidable concepts, state, layers and coordination in consequential designs or changes; skip routine edits. |
 | `ultrareview` | Explicit | Docs, tickets, RFCs | One whole repository | A thorough audit that refreshes docs and files ranked findings in `TODO.md` and `docs/rfc/`. |
 
 Rule of thumb:
 - **Read a change** with `review`.
 - **Re-check your own just-finished work, and spread the fix** with `double-take`. Answer its widening question yes to search the wider repo.
-- **Simplify the design and its upkeep** with `simplify`.
+- **Prevent or reduce avoidable complexity** with `simplify`; implicit use stays within the current task, with no separate cleanup pass.
 - **Audit everything** with `ultrareview`.
 
 `review` never edits. Everything else in the table can.

@@ -37,14 +37,14 @@ replace the configured native harness permissions.
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `gpt-6.1-terra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. Claude Code expert assignments use native subagents pinned to `opus` at `xhigh`. Top-level OpenCode, Devin, Antigravity and Copilot CLI parents keep their native expert agents. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `gpt-6.1-terra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 
 | Tier | Primary | Fallback (in order) |
 | --- | --- | --- |
-| scout | **Blocked. No enabled route.** | **None. Fail closed.** |
-| mechanic | **Blocked. No enabled route.** | **None. Fail closed.** |
-| worker | **Blocked. No enabled route.** | **None. Fail closed.** |
-| expert | **Blocked. No enabled route.** | **None. Fail closed.** |
+| scout | Pi `opencode-go/muse-spark-1.3-contributor` (`medium`) | Codex `gpt-6-luna` (`medium`) |
+| mechanic | Pi `opencode-go/muse-spark-1.3-contributor` (`high`) | Codex `gpt-6-luna` (`high`) |
+| worker | Pi `opencode-go/deepseek-v4.1-flash` (`high`) | Codex `gpt-6.2-sol` (`medium`) |
+| expert | Pi `devin/swe-2.1` (`max`) | **None. Fail closed.** |
 <!-- policy:end routing-summary -->
 
 Parents with native-only delegation use their prescribed native agents and check scope directly. Bridge-capable parents may use local scope registration for their native expert/fallback lanes, including sessions with `USR_DELEGATION=native`: `scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE` records a native lane, and `scope-check --lane ID` from its repository records its latest Git scope check. `campaign list` includes these lanes. This bookkeeping does not probe providers or admit a bridge worker (see `pi-subagent-bridge scope-check -h`).

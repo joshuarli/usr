@@ -1,6 +1,14 @@
 #!/bin/sh
 # Acquire a raw, pinned XSH executable before loading any XSH code.
 set -eu
+PATH=${PATH:-/usr/bin:/bin}
+for path_entry in /usr/sbin /sbin; do
+    case ":$PATH:" in
+        *":$path_entry:"*) ;;
+        *) PATH="$PATH:$path_entry" ;;
+    esac
+done
+export PATH
 fail() { printf 'xsh-run: %s\n' "$*" >&2; exit 1; }
 [ "$#" -ge 3 ] || fail 'expected TARGET LOCK ENTRY [ARGS...]'
 target=$1

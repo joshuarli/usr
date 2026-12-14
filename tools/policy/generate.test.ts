@@ -184,7 +184,7 @@ test("retired roles cannot silently survive in native profiles or harness config
     for (const record of [policy.rootRoutes, policy.nativePi.goModels, policy.nativePi.tools,
       policy.nativePi.delegation, policy.nativePi.devinModels, policy.nativePi.devinAgentNames,
       policy.nativePi.devinDelegation, policy.opencode.models, policy.opencode.efforts, policy.nativeFallback.claudeModels,
-      policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts, policy.codexNative])
+      policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts, policy.codexNative, policy.claudeNative])
       Reflect.deleteProperty(record, "mechanic")
     for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation])
       for (const [tier, children] of Object.entries(record))
@@ -318,6 +318,7 @@ type MutablePolicy = {
   devinSession: { mode: string; model: string; subagentModel: string | null }
   copilotNative: Record<string, { name: string; model: string; effort: string }>
   codexNative: Record<string, { model: string; effort: string }>
+  claudeNative: Record<string, { model: string; effort?: string }>
   nativeFallback: { tiers: string[]; claudeModels: Record<string, string>; codexModels: Record<string, string>; codexEfforts: Record<string, string> }
   antigravityDirect: { models: string[]; main: { model: string; effort: string }; god: { model: string; effort: string }; tiers: Record<string, { name: string; model: string; effort: string; selector: string }>; manualCarbon: string }
   bannedModels: string[]
@@ -405,6 +406,12 @@ const dimensions: Dimension[] = [
   { name: "native fallback scout Claude model", mutate: p => { p.nativeFallback.claudeModels.scout = "opus" } },
   { name: "native fallback mechanic Claude model", mutate: p => { p.nativeFallback.claudeModels.mechanic = "haiku" } },
   { name: "native fallback worker Claude model", mutate: p => { p.nativeFallback.claudeModels.worker = "opus" } },
+  { name: "Claude native expert model", mutate: p => { p.claudeNative.expert.model = FIXTURE_MODEL } },
+  { name: "Claude native expert effort", mutate: p => { p.claudeNative.expert.effort = "high" } },
+  { name: "Claude native banned model", mutate: p => { p.claudeNative.expert.model = "claude-fable-5-2" }, rejects: /Prohibited model in active policy/ },
+  { name: "Claude native expert without effort", mutate: p => { Reflect.deleteProperty(p.claudeNative.expert, "effort") }, rejects: /Claude native expert pin requires an effort/ },
+  { name: "Claude native expert effort undefined", mutate: p => { p.claudeNative.expert.effort = undefined }, rejects: /Claude native expert pin requires an effort/ },
+  { name: "Claude native missing expert", mutate: p => { Reflect.deleteProperty(p.claudeNative, "expert") }, rejects: /Claude native pins must cover/ },
   ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
     { name: "native fallback Codex " + tier + " model drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexModels[tier] = FIXTURE_MODEL }, rejects: /Codex native and fallback pins disagree/ },
     { name: "native fallback Codex " + tier + " effort drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexEfforts[tier] = "low" }, rejects: /Codex native and fallback pins disagree/ },

@@ -12,8 +12,14 @@ export type Requested = {model: Str, effort: Str?}
 ## Remote host run directory and tmux session metadata.
 export type RemoteInfo = {run_dir: Str, tmux_session: Str}
 
-## Harness-specific thread or conversation identifiers.
-export type Ids = {thread_id: Str?, conversation_id: Str?}
+## Harness-specific thread, conversation, or session identifiers.
+export type Ids = {thread_id: Str?, conversation_id: Str?, session_id: Str?}
+
+## A capacity slot request: the pool spec, and once reserved the slot id and the build lock the lane takes for its own work.
+export type Slot = {pool: Str, id: Str?, lock: Str?}
+
+## End-of-turn guard settings: the auto-continue ceiling and how many continue turns have run.
+export type TurnGuard = {auto_continue_max: Int, continues: Int}
 
 ## Process transport state, exit code, and terminal event.
 export type Transport = {state: Str, exit_code: Int?, terminal_event: Str?}
@@ -42,6 +48,14 @@ export type RunRecord = {
   completion: Completion,
   artifacts: Artifacts,
   turns: Int,
+  slot: Slot?,
+  turn_guard: TurnGuard?,
+}
+
+## State of a lane's effort evidence: "resolved" when observed, "unverified" when only requested or never reported, "not-applicable" for agy.
+export pure effort_status(harness: Str, resolved_effort: Str?) -> Str {
+  if harness == "agy" { return "not-applicable" }
+  if resolved_effort != null { "resolved" } else { "unverified" }
 }
 
 proc json_str(value: Str?) -> Result[Str, Error] {
@@ -63,6 +77,16 @@ export proc encode_json(rec: RunRecord) -> Result[Str, Error] {
   } else {
     "null"
   }
+  let slot_json = if let held = rec.slot {
+    "{\"pool\":" + json.encode(held.pool)? + ",\"id\":" + json_str(held.id)? + ",\"lock\":" + json_str(held.lock)? + "}"
+  } else {
+    "null"
+  }
+  let guard_json = if let setting = rec.turn_guard {
+    "{\"auto_continue_max\":" + f"{setting.auto_continue_max}" + ",\"continues\":" + f"{setting.continues}" + "}"
+  } else {
+    "null"
+  }
   let raw = "{" +
     "\"schema_version\":" + f"{rec.schema_version}" +
     ",\"harness\":" + json.encode(rec.harness)? +
@@ -72,12 +96,13 @@ export proc encode_json(rec: RunRecord) -> Result[Str, Error] {
     ",\"cwd\":" + json.encode(rec.cwd)? +
     ",\"host\":" + json_str(rec.host)? +
     ",\"remote\":" + remote_json +
-    ",\"ids\":{\"thread_id\":" + json_str(rec.ids.thread_id)? + ",\"conversation_id\":" + json_str(rec.ids.conversation_id)? + "}" +
+    ",\"ids\":{\"thread_id\":" + json_str(rec.ids.thread_id)? + ",\"conversation_id\":" + json_str(rec.ids.conversation_id)? + ",\"session_id\":" + json_str(rec.ids.session_id)? + "}" +
     ",\"model_evidence\":{\"level\":" + json.encode(rec.model_evidence.level)? +
       ",\"requested\":" + json.encode(rec.model_evidence.requested)? +
       ",\"resolved\":" + json_str(rec.model_evidence.resolved)? +
       ",\"resolved_effort\":" + json_str(rec.model_evidence.resolved_effort)? +
-      ",\"source\":" + json_str(rec.model_evidence.source)? + "}" +
+      ",\"source\":" + json_str(rec.model_evidence.source)? +
+      ",\"effort_status\":" + json.encode(effort_status(rec.harness, rec.model_evidence.resolved_effort))? + "}" +
     ",\"completion\":{\"transport\":{\"state\":" + json.encode(rec.completion.transport.state)? +
       ",\"exit_code\":" + json_int(rec.completion.transport.exit_code) +
       ",\"terminal_event\":" + json_str(rec.completion.transport.terminal_event)? + "}" +
@@ -91,6 +116,8 @@ export proc encode_json(rec: RunRecord) -> Result[Str, Error] {
       ",\"stderr\":" + json.encode(rec.artifacts.stderr)? +
       ",\"last_message\":" + json.encode(rec.artifacts.last_message)? + "}" +
     ",\"turns\":" + f"{rec.turns}" +
+    ",\"slot\":" + slot_json +
+    ",\"turn_guard\":" + guard_json +
     "}"
   let tokens = sync_json_text.tokens(raw)?
   Ok(sync_json_text.render(tokens, false)? + "\n")
@@ -209,6 +236,18 @@ export proc load(run_dir: Path) -> Result[RunRecord, Error] {
   } else {
     null
   }
+  let slot_raw = opt_map(decoded, "slot")?
+  let slot = if let held = slot_raw {
+    Slot(pool: req_str(held, "pool")?, id: opt_str(held, "id")?, lock: opt_str(held, "lock")?)
+  } else {
+    null
+  }
+  let guard_raw = opt_map(decoded, "turn_guard")?
+  let turn_guard = if let setting = guard_raw {
+    TurnGuard(auto_continue_max: req_int(setting, "auto_continue_max")?, continues: req_int(setting, "continues")?)
+  } else {
+    null
+  }
   Ok(RunRecord(
     schema_version: req_int(decoded, "schema_version")?,
     harness: req_str(decoded, "harness")?,
@@ -218,7 +257,7 @@ export proc load(run_dir: Path) -> Result[RunRecord, Error] {
     cwd: req_str(decoded, "cwd")?,
     host: opt_str(decoded, "host")?,
     remote: remote,
-    ids: Ids(thread_id: opt_str(ids, "thread_id")?, conversation_id: opt_str(ids, "conversation_id")?),
+    ids: Ids(thread_id: opt_str(ids, "thread_id")?, conversation_id: opt_str(ids, "conversation_id")?, session_id: opt_str(ids, "session_id")?),
     model_evidence: evidence.ModelEvidence(
       level: req_str(ev, "level")?,
       requested: req_str(ev, "requested")?,
@@ -247,6 +286,8 @@ export proc load(run_dir: Path) -> Result[RunRecord, Error] {
       last_message: req_str(artifacts, "last_message")?,
     ),
     turns: req_int(decoded, "turns")?,
+    slot: slot,
+    turn_guard: turn_guard,
   ))
 }
 
@@ -264,8 +305,16 @@ export proc format_human(run_dir: Path, rec: RunRecord) -> Str {
   if let r = rec.remote { lines = lines.push(f"remote: {r.run_dir} (tmux: {r.tmux_session})") }
   if let tid = rec.ids.thread_id { lines = lines.push(f"thread_id: {tid}") }
   if let cid = rec.ids.conversation_id { lines = lines.push(f"conversation_id: {cid}") }
+  if let sid = rec.ids.session_id { lines = lines.push(f"session_id: {sid}") }
   let resolved_text = if let value = rec.model_evidence.resolved { f" -> {value}" } else { "" }
   lines = lines.push(f"model_evidence: {rec.model_evidence.level}{resolved_text}")
+  lines = lines.push(f"effort: {effort_status(rec.harness, rec.model_evidence.resolved_effort)}")
+  if let held = rec.slot {
+    let slot_id = held.id ?? "pending"
+    let slot_lock = if let lock = held.lock { f", lock: {lock}" } else { "" }
+    lines = lines.push(f"slot: {slot_id} (pool: {held.pool}{slot_lock})")
+  }
+  if let setting = rec.turn_guard { lines = lines.push(f"turn_guard: auto_continue_max={setting.auto_continue_max}, continues={setting.continues}") }
   let exit_text = if let code = rec.completion.transport.exit_code { f", exit={code}" } else { "" }
   let term_text = if let ev = rec.completion.transport.terminal_event { f", event={ev}" } else { "" }
   lines = lines.push(f"transport: {rec.completion.transport.state}{exit_text}{term_text}")

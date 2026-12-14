@@ -179,7 +179,7 @@ proc skill_errors(skill_dir: Path) -> Result[List[Str], Error] {
 }
 
 proc changed_skills_reconcile_automatic_and_explicit_host_metadata() -> Result[Unit, Error] {
-  for name in ["architect", "review", "blast-radius"] {
+  for name in ["architect", "review", "blast-radius", "simplify"] {
     let skill = fp"{skills_source}/{name}"
     let content = text_of(fp"{skill}/SKILL.md")?
     xsh_test.lacks(name, content, "disable-model-invocation: true")?

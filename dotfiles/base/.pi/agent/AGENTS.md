@@ -36,7 +36,7 @@
 - Use task-specific skills when useful. Do not load `do` solely because work is substantive, and never to answer a question you can answer directly; keep straightforward edits and one-step information requests on the short path.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-- Before delegation, read `orchestrate`, not earlier. The shared bridge is disabled in harnesses.json; use this harness's native subagents directly, without bridge probes, fallback or lane registration. Use Pi's native subagent tool and enabled named tier profiles. The parent supplies scope, worktree isolation, acceptance proof and independent review. No `god` subagent tier exists in this harness. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `gpt-6.1-terra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
+- Before delegation, read `orchestrate`, not earlier. All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. No `god` subagent tier exists in this harness. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `gpt-6.1-terra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
 <!-- policy:end delegation -->
 <!-- policy:begin routing-advice -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
@@ -65,6 +65,7 @@ When the user grants run-until-done authority ("don't stop until it's done", "I'
 
 <!-- policy:begin shared-rules -->
 <!-- Generated from tools/policy/contract-rules.ts; run make generate. -->
+- Prefer the smallest sufficient design: challenge new abstractions, dependencies, state and coordination; reuse or remove first. Preserve correctness, behavior and performance. For owner messages over 2,048 UTF-8 bytes, use `p` inline, then `simplify` in scope; heed the hook notice or estimate if unavailable. Skip delegated/generated input and explicit prompt-only requests. No separate ritual or byte-count tool call.
 - macOS/Linux: prefer native search, otherwise `rg`/`fd`, not `grep`/`find`. Use `jaq`, not `jq`/`yq` or parser scripts, for structured data; for non-JSON formats read `~/.agents/instructions/structured-data.md`. Use `fastermod`, not `sed`/`perl`, for renames across a tree (`fastermod --rename OLD NEW .` is binding-aware and fails closed); non-TTY runs preview and `--apply` writes. For non-trivial renames read `~/.agents/instructions/fastermod.md`. Rust uses `kache`; Linux musl links with `mold`.
 - Write POSIX sh for shell commands and scripts, with no bash or zsh extensions (arrays, `[[`, `${=var}`, `setopt`, reliance on unquoted word splitting); the macOS agent shell may enable `SH_WORD_SPLIT`, other hosts do not. Put multi-line logic in a script in the repository's preferred language (XSH in `~/usr`); before writing XSH, read `~/.agents/instructions/xsh.md`.
 - Shell state does not persist between tool calls: pass values in each command or write them under `.work/tmp`.
