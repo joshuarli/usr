@@ -560,6 +560,13 @@ pure alone(place: Str, name: Str) -> Str {
   "mkdir " + place + "/" + name + "; sleep 0.2; test \"$(ls " + place + " | wc -l | tr -d ' ')\" = 1; status=$?; rmdir " + place + "/" + name + "; exit $status"
 }
 
+proc suite_checks_get_the_default_sigpipe_action() -> Result[Unit, Error] {
+  process.set_signal_action("PIPE", "ignore")?
+  let ran = suite_of("suite-sigpipe", [fake("fake-pipe", "yes | head -n 1 > /dev/null")], linux_host, 1)?
+  xsh_test.same_int(f"exit code with errors {ran.err}", ran.code, 0)?
+  xsh_test.expect(!("Broken pipe" in ran.out) and !("Broken pipe" in ran.err), f"a check inherited an ignored SIGPIPE: {ran.out}{ran.err}")
+}
+
 proc suite_job_limit_bounds_concurrency() -> Result[Unit, Error] {
   let directory = fresh("suite-bounded")?
   let place = directory.display()
@@ -945,6 +952,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "suite-skips-xsh-checks-without-the-runtime-and-runs-the-rest" => suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest()
     "suite-runs-every-check-after-a-failure-and-summarises-durations" => suite_runs_every_check_after_a_failure_and_summarises_durations()
     "suite-runs-independent-checks-concurrently" => suite_runs_independent_checks_concurrently()
+    "suite-checks-get-the-default-sigpipe-action" => suite_checks_get_the_default_sigpipe_action()
     "suite-job-limit-bounds-concurrency" => suite_job_limit_bounds_concurrency()
     "suite-keeps-each-checks-output-together-and-summarises-in-suite-order" => suite_keeps_each_checks_output_together_and_summarises_in_suite_order()
     "suite-job-count-comes-from-the-environment-or-the-cpu-count" => suite_job_count_comes_from_the_environment_or_the_cpu_count()
@@ -1005,6 +1013,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "suite-skips-xsh-checks-without-the-runtime-and-runs-the-rest",
          "suite-runs-every-check-after-a-failure-and-summarises-durations",
          "suite-runs-independent-checks-concurrently",
+         "suite-checks-get-the-default-sigpipe-action",
          "suite-job-limit-bounds-concurrency",
          "suite-keeps-each-checks-output-together-and-summarises-in-suite-order",
          "suite-job-count-comes-from-the-environment-or-the-cpu-count",

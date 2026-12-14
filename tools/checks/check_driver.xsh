@@ -450,6 +450,9 @@ proc scratch_directory(root: Path, check: reg.Check) -> Result[Map[Bytes], Error
 
 proc start(root: Path, check: reg.Check, argv: List[Str], output: Path) -> Result[ProcessHandle, Error] {
   output.write("")?
+  # Checks are shell pipelines written for the default SIGPIPE action: an ignored SIGPIPE, which
+  # children inherit, makes `tr` or `yes` report "Broken pipe" instead of exiting quietly.
+  process.set_signal_action("PIPE", "default")?
   let overlay = scratch_directory(root, check)?
   let command = process.command_argv(argv[0], argv, cwd: fp"{root}/{check.cwd}", env: overlay, stdin: p"/dev/null", stdout: output, stderr: output,
                                      stdout_append: true, stderr_append: true, same_group: true)
