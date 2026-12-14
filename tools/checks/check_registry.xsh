@@ -64,6 +64,7 @@ const GUARD = Area(label: "Pi Git tool-call guard")
 const PI_RELEASE = Area(label: "Pi release pin, installer, launcher, or SDK closure")
 const CPUGUARD = Area(label: "`cpu-guard`")
 const CPUSLOT = Area(label: "`cpu-slot`")
+const MEMFREE = Area(label: "`macos-free-memory`")
 const ALPINE = Area(label: "Alpine provisioner (`host/alpine`)", note: "run `sh host/alpine/tests/vm.sh` for behavior changes")
 const PI_BRIDGE_INSTALL = Area(label: "Pi bridge installation or MCP registration")
 const MAIL_CLIENT = Area(label: "Agent mail hub, clients, and hooks")
@@ -242,6 +243,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("cpu-guard", [CPUGUARD], xt("cpu-guard", []), ["dotfiles/base/.local/bin/cpu-guard", "tools/cpu-guard/", "dotfiles/cpu-guard-test.xsh", @XSH_TEST], tmpdir: true),
     chk("cpu-slot", [CPUSLOT], xt("cpu-slot", []), ["dotfiles/linux/.local/bin/cpu-slot", "tools/cpu-slot/", "dotfiles/cpu-slot-test.xsh", @XSH_TEST, "docs/cpu-slot.md"],
       tmpdir: true, platform: Linux),
+    chk("macos-free-memory", [MEMFREE], xt("macos-free-memory", []), ["dotfiles/darwin/.local/bin/macos-free-memory", "tools/macos-free-memory/", "dotfiles/macos-free-memory-test.xsh", @XSH_TEST], tmpdir: true),
     chk("sync-sh-syntax", [DAG], ["sh", "-n", "sync"], ["sync"]),
     chk("xsh-run", [XSH], ["sh", "bootstrap/xsh-run-test.sh"], ["bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"], tmpdir: true),
     xsh_check("xsh-lock", "test_xsh_lock.xsh", [], runner: Xs),
