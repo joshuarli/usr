@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { checkedWorktree, type PiPort } from "../src/bridge.ts"
+import { checkedRepositoryPath, checkedWorktree, type PiPort } from "../src/bridge.ts"
 import { GO_TIER_MODELS } from "../src/tier-policy.ts"
 
 const MODEL = GO_TIER_MODELS.worker
@@ -87,6 +87,20 @@ test("requires a clean linked worktree in .work/wt, not primary repo", () => {
   } finally { f.close() }
 })
 
+test("model-check accepts any directory inside a repository, including the primary checkout and subdirectories", async () => {
+  const f = fixture()
+  try {
+    const mock = fake(f.cwd)
+    const bridge = makeWorkerBridge(mock.api, MODEL)
+    mkdirSync(join(f.cwd, "subdir"))
+    assert.equal(checkedRepositoryPath(f.root), f.root)
+    assert.equal(checkedRepositoryPath(join(f.cwd, "subdir")), join(f.cwd, "subdir"))
+    assert.deepEqual(await bridge.modelCheck(f.root), { model: MODEL, available: true })
+    assert.deepEqual(await bridge.modelCheck(join(f.cwd, "subdir")), { model: MODEL, available: true })
+    await assert.rejects(bridge.modelCheck(join(f.root, "missing-directory")), /not a Git worktree/)
+  } finally { f.close() }
+})
+
 test("worker session is admitted, observable, resumable, interruptible; model and directory pinned", async () => {
   const f = fixture()
   try {
@@ -99,6 +113,8 @@ test("worker session is admitted, observable, resumable, interruptible; model an
     const admission = mock.calls.find((c) => c.op === "prompt")?.input as { text?: string }
     assert.match(String(admission?.text), /must push the reviewed lane branch before terminal handoff/)
     assert.doesNotMatch(String(admission?.text), /switch branches, push/)
+    assert.match(String(admission?.text), /Co-Authored-By: opencode-go\/deepseek-v4\.1-flash/)
+    assert.doesNotMatch(String(admission?.text), /Co-Authored-By: DeepSeek/)
     assert.deepEqual((mock.calls.find((c) => c.op === "create")?.input as { model: unknown }).model, MODEL)
     const status = await bridge.status(f.cwd, "ses_fixture")
     assert.equal(status.state, "succeeded")

@@ -4,6 +4,7 @@ import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { deadlineTimeout } from "./steer-deadline.ts"
 import { LANE_PUSH_PERMISSION } from "./lane-contract.ts"
+import { isRecord } from "./scope.ts"
 
 export type ModelRef = { id: string; providerID: string; variant?: string }
 export type SessionArgs = { sessionID: string; cwd?: string }
@@ -59,6 +60,16 @@ export function checkedWorktree(directory: unknown, requireClean = false): strin
   return cwd
 }
 
+export function checkedRepositoryPath(directory: unknown): string {
+  const input = resolve(requiredText(directory, "cwd", 4096))
+  let cwd: string
+  try {
+    cwd = realpathSync(input)
+    git(cwd, "rev-parse", "--show-toplevel")
+  } catch { throw new Error("not a Git worktree: " + input) }
+  return cwd
+}
+
 function statusLines(cwd: string): string[] {
   const output = git(cwd, "status", "--short", "--untracked-files=all")
   return output ? output.split("\n").slice(0, 100) : []
@@ -105,7 +116,7 @@ export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: Harnes
     preflightResume,
     async modelCheck(cwd: unknown) {
       if (!bridgeDelegationEnabled(switches) || !piProviderEnabled(model.providerID, switches)) return { model, available: false }
-      const directory = checkedWorktree(cwd)
+      const directory = checkedRepositoryPath(cwd)
       return { model, available: modelAvailable(await api.models({ cwd: directory }), model) }
     },
     async start(cwd: unknown, title: unknown, brief: unknown, readOnly = false) {
@@ -127,6 +138,7 @@ export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: Harnes
         readOnly ? "Do not commit, merge, switch branches, push, add dependencies, clean worktrees, or edit outside the brief." :
           `You may commit your work on the current branch of this worktree (Conventional Commits, explaining why) and ${LANE_PUSH_PERMISSION}; do not amend or rewrite commits that existed at admission, merge, rebase, switch branches, add dependencies, clean worktrees, or edit outside the brief.`,
         "The brief's acceptance proof is the goal: keep working until it is met or a listed stop condition truly applies. Resolve ambiguity from the brief, code, or repository conventions; that ambiguity is not a stop condition. A needed commit, missing scratch directory, slow command, or recoverable tool error is not a blocker. Stopping early without a named stop condition from the brief counts as an incomplete run.",
+        "When committing, add a Co-Authored-By trailer naming exactly the admitted provider/model id from this record: \"Co-Authored-By: " + model.providerID + "/" + model.id + "\". Never substitute a self-described model name.",
         "Report changed files, checks with results, and unverified work. The parent will review and integrate.",
         "When acceptance is not met, end with `STOPPED_ON: <the stop condition, quoted verbatim from the scope's stop_on>` followed by `ACCEPTANCE: not met`.",
         "", text,
@@ -146,10 +158,13 @@ export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: Harnes
       ])
       const running = active.includes(id)
       const pending = inbox
+      const rawUsage = isRecord(info.tokens) ? info.tokens : null
+      const reportedCost = typeof info.cost === "number" ? info.cost : null
+      const estimatedCost = reportedCost === null && rawUsage && typeof rawUsage.cost === "number" ? rawUsage.cost : null
       return {
         session_id: id, cwd: directory, model, state: running ? "running" : pending ? "queued" : info.outcome ?? "idle_or_queued",
         pending_inputs: pending,
-        cost_reported_usd: info.cost ?? null, tokens: info.tokens ?? null, error: info.error ?? messages.error,
+        cost_reported_usd: reportedCost, cost_estimated_usd: estimatedCost, tokens: info.tokens ?? null, error: info.error ?? messages.error,
         last_assistant_text: messages.text?.slice(-5000) || null, git_status: statusLines(directory),
         note: "Status is observational; verify the diff and acceptance checks before integration.",
       }

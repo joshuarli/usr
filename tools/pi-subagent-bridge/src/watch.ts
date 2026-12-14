@@ -1,6 +1,6 @@
-import { readStateDir } from "./git.ts"
 import { inspectStored, type InspectionDeps, type Snapshot } from "./inspect.ts"
 import { isSessionId } from "./session.ts"
+import { resolveSessionLocation } from "./session-location.ts"
 
 export const WATCH_POLL_MS = 15_000
 const TEXT_LIMIT = 2000
@@ -8,6 +8,7 @@ const TEXT_LIMIT = 2000
 export const EXIT_STALLED = 2
 export const EXIT_GONE = 3
 export const EXIT_UNINSPECTABLE = 4
+export const EXIT_QUESTION = 5
 
 export type Clock = {
   now: () => number
@@ -38,13 +39,21 @@ export async function watchSession(
     return EXIT_UNINSPECTABLE
   }
   if (!isSessionId(id)) return refuse("not a worker session ID")
-  let directory: string
-  try { directory = readStateDir(path) } catch { return refuse("not a Git repository: " + path) }
+  let location: ReturnType<typeof resolveSessionLocation>
+  try { location = resolveSessionLocation(path, id) } catch (error) { return refuse(error instanceof Error ? error.message : String(error)) }
+  const directory = location.stateDirectory
   let previousActivity: string | undefined, delay = pollMs, lastToolNotice = ""
   for (;;) {
     const snapshot = await inspectStored(directory, id, deps, { omitRunningWorktree: true, settleLease: true })
     const state = snapshot.execution_state
     if (options.stateOnly) { stdout(state + "\n"); return 0 }
+    const question = snapshot.pending_questions[0]
+    if (question) {
+      const body = question.body.trim().replace(/\s+/g, " ").slice(0, 400)
+      stdout("pending question " + question.id + " (" + question.reason + "): " + body + "\n")
+      stdout("answer: pi-subagent-bridge reply " + JSON.stringify(location.worktree) + " " + id + " " + question.id + " REPLY_FILE\n")
+      return EXIT_QUESTION
+    }
     if (snapshot.attention === "unknown" || snapshot.attention === "needs_attention")
       return refuse(snapshot.reason ?? (text(snapshot.error) || state))
     if (snapshot.attention === "finished") {

@@ -197,11 +197,12 @@ test("help is a complete reference with examples and the owned footer", () => {
   }
 })
 
-test("watch help reports the 45 minute default", () => {
+test("watch help reports the 45 minute default and exit codes", () => {
   const cli = runtime.cli
   const result = spawnSync(process.execPath, ["--experimental-strip-types", cli, "watch", "--help"], { encoding: "utf8" })
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /default: 45/)
+  assert.match(result.stdout, /Exit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question/)
 })
 
 test("scope-check reports a native lane's changed paths, out-of-scope paths and lane drift", () => {

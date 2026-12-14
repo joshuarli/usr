@@ -4,7 +4,7 @@ import { appendFileSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createRequire } from "node:module"
-import { REQUEST, REPLY, COMPLETE, record, string, role, steerNative, unwrap, runDetails, terminal, deadlineExpiredError, dispatchParams, type Job, type Reply, type Result, type Rpc, artifactResult, executeJob, type Admission } from "./native-delegation.ts"
+import { REQUEST, REPLY, COMPLETE, record, string, role, steerNative, unwrap, runDetails, terminal, deadlineExpiredError, dispatchParams, type Job, type Reply, type Result, type Rpc, artifactResult, executeJob, recordedUsage, type Admission } from "./native-delegation.ts"
 import { writeAdmission } from "./pi-supervisor.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
@@ -40,21 +40,22 @@ async function statusResult(rpc: Rpc, runId: string, sessionFile: string): Promi
       const details = record(data.details) ?? {}
       const results = Array.isArray(details.results) ? details.results : (Array.isArray(data.results) ? data.results : [])
       const child = results.length === 1 ? record(results[0]) : null
+      const usage = recordedUsage(child, details, data)
       const state = string(details.state) ?? string(data.state) ?? string(child?.state)
       const terminalState = ["succeeded", "failed", "cancelled", "canceled", "stopped", "completed", "error"].includes(state ?? "")
       const text = string(child?.output) ?? string(details.output) ?? string(data.text) ?? (typeof data.text === "string" ? data.text : null)
       const error = string(child?.error) ?? string(details.error) ?? string(data.error)
       if (state === "stopped" || state === "cancelled" || state === "canceled")
-        return { state: "cancelled", error: error ?? "Native subagent stopped", text, sessionFile, runId, usage: details.usage ?? null }
+        return { state: "cancelled", error: error ?? "Native subagent stopped", text, sessionFile, runId, usage }
       if (child?.timedOut === true || details.timedOut === true || data.timedOut === true ||
           deadlineExpiredError(child?.error) || deadlineExpiredError(details.error) || deadlineExpiredError(data.error) ||
           deadlineExpiredError(error))
-        return { state: "timed_out", error: error ?? "Subagent timed out after the run deadline", text, sessionFile, runId, usage: details.usage ?? null }
+        return { state: "timed_out", error: error ?? "Subagent timed out after the run deadline", text, sessionFile, runId, usage }
       if (state === "failed" || state === "error" || (terminalState && (details.success === false || child?.success === false)))
-        return { state: "failed", error: error ?? "Native subagent failed", text, sessionFile, runId, usage: details.usage ?? null }
+        return { state: "failed", error: error ?? "Native subagent failed", text, sessionFile, runId, usage }
       if (state === "succeeded" || state === "completed" || details.success === true)
-        return text ? { state: "succeeded", error: null, text, sessionFile, runId, usage: details.usage ?? null }
-          : { state: "failed", error: "Native subagent completed without a proof record", text, sessionFile, runId, usage: details.usage ?? null }
+        return text ? { state: "succeeded", error: null, text, sessionFile, runId, usage }
+          : { state: "failed", error: "Native subagent completed without a proof record", text, sessionFile, runId, usage }
     } catch { /* try next shape */ }
   }
   return null
@@ -238,7 +239,9 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     })
     const synthesized = event.__bridge_result as Result | undefined
     if (synthesized && typeof synthesized === "object" && "state" in synthesized) return synthesized
-    return terminal(event, id, sessionFile)
+    const result = terminal(event, id, sessionFile)
+    const artifact = artifactResult(job.sessionDir, asyncDir, id, sessionFile)
+    return artifact?.usage != null ? { ...result, usage: artifact.usage } : result
   } finally {
     session.dispose()
   }

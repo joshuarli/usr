@@ -4,21 +4,22 @@ import { randomUUID } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { PreAdmissionError, checkedWorktree } from "./bridge.ts"
+import { PreAdmissionError, checkedRepositoryPath, checkedWorktree } from "./bridge.ts"
 import { LANE_PUSH_PERMISSION } from "./lane-contract.ts"
 import { cancelCommand, commandResult, commandSession, processStartTime, startCommand, type CommandRun } from "./command.ts"
 import { codexAvailable, codexResult, codexSession, cancelCodex, startCodex } from "./codex.ts"
 import { activeWorktreeOwner, claimWorktree, ensureWorktree, releaseWorktree } from "./worktree-lease.ts"
 import { releaseOwnTerminalLease } from "./inspect.ts"
 import { acquireLock } from "./session-lock.ts"
+import { resolveSessionLocation, type SessionLocation } from "./session-location.ts"
 
 import { DELEGATION, DEVIN_BRIDGE_DISABLED, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
 import { diagnoseGoModel } from "./optional-pi.ts"
 import { devinPreflight } from "./devin-provider.ts"
 import { changes, clearHarnessState, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
 import {
-  attentionOf, fallbackNotice, fallbackSource, inspectSession, observeExecution, piSteerReceipt, quota, runnerStatus, settledState,
-  type Inspection, type InspectionDeps, type Known,
+  acceptanceClaim, attentionOf, fallbackNotice, fallbackSource, incompleteContinuation, inspectSession, observeExecution, piSteerReceipt, quota,
+  runnerStatus, settledState, type Inspection, type InspectionDeps, type Known,
 } from "./inspect.ts"
 import { ExhaustionStore, type ExhaustedRoute, type RouteRef } from "./exhaustion.ts"
 import {
@@ -79,11 +80,14 @@ function save(s: Session): void {
     rmSync(tmp, { force: true })
   }
 }
+function decodeAt(location: SessionLocation, sessionId: string): Session {
+  const raw: unknown = JSON.parse(readFileSync(join(location.stateDirectory, sessionId + ".json"), "utf8"))
+  return decodeSession(raw, location.worktree, sessionId)
+}
 function load(cwd: unknown, id: unknown): Session {
-  const dir = checkedWorktree(cwd)
+  const location = resolveSessionLocation(cwd, id)
   const sessionId = required(id, "session_id", 64)
-  const raw: unknown = JSON.parse(readFileSync(pathFor(dir, sessionId), "utf8"))
-  return decodeSession(raw, dir, sessionId)
+  return decodeAt(location, sessionId)
 }
 function callerAlive(pid: number): boolean {
   try { process.kill(pid, 0); return true } catch (error) { return (error as NodeJS.ErrnoException).code !== "ESRCH" }
@@ -120,17 +124,18 @@ function recoveredRun(planned: PlannedRun): CommandRun | null {
 }
 
 async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Session) => Promise<T>): Promise<T> {
-  const directory = checkedWorktree(cwd)
+  const location = resolveSessionLocation(cwd, id)
   const sessionID = required(id, "session_id", 64)
-  const lock = acquireLock(pathFor(directory, sessionID) + ".lock")
+  const recordPath = join(location.stateDirectory, sessionID + ".json")
+  const lock = acquireLock(recordPath + ".lock")
   if (lock.kind === "busy") {
     if (lock.holder === "unverified")
-      throw new Error("Worker session lock has no recorded holder; remove " + pathFor(directory, sessionID) + ".lock once no bridge process is running")
-    if (load(directory, sessionID).pending_steer) throw new Error("A steer is already pending for this session")
+      throw new Error("Worker session lock has no recorded holder; remove " + recordPath + ".lock once no bridge process is running")
+    if (decodeAt(location, sessionID).pending_steer) throw new Error("A steer is already pending for this session")
     throw new Error("Worker session transition in progress or interrupted; inspect and retry safely")
   }
   try {
-    return await work(load(directory, sessionID))
+    return await work(decodeAt(location, sessionID))
   } finally {
     lock.release()
   }
@@ -142,6 +147,13 @@ function cmdAvailable(switches?: HarnessSwitches): boolean {
     execFileSync("cmd", ["--version"], { timeout: 5000, stdio: "ignore", env: workerEnvironment() })
     return true
   } catch { return false }
+}
+function admittedAttribution(s: Session): string {
+  const target = targetOf(s)
+  if (target.executor === "pi") return target.selection.providerID + "/" + target.selection.id
+  if (target.executor === "fx") return target.selection.provider + "/" + target.selection.model
+  if (target.executor === "codex") return "openai/" + target.selection.model
+  return target.selection.model
 }
 function prompt(s: Session): string {
   return [
@@ -159,6 +171,7 @@ function prompt(s: Session): string {
     ...(s.tier !== "scout" && executorOf(s) === "codex" ? ["Before other work, call create_goal with the required acceptance proof as its objective. Mark the goal complete only when that proof is met; a listed stop condition ends the run with the goal still active."] : []),
     s.tier === "scout" ? "Do not commit, switch branches, merge, push, add dependencies, or edit outside writable paths." :
       `You may commit your work on the current branch of this worktree (Conventional Commits, explaining why) and ${LANE_PUSH_PERMISSION}; do not amend or rewrite commits that existed at admission, merge, rebase, switch branches, add dependencies, or edit outside writable paths.`,
+    "When committing, add a Co-Authored-By trailer naming exactly the admitted provider/model id from this record: \"Co-Authored-By: " + admittedAttribution(s) + "\". Never substitute a self-described model name.",
     "The brief's acceptance proof is the goal: keep working until it is met or a listed stop condition truly applies. Resolve ambiguity from the brief, code, or repository conventions; that ambiguity is not a stop condition. A needed commit, missing scratch directory, slow command, or recoverable tool error is not a blocker. Stopping early without a named stop condition from the brief counts as an incomplete run.",
     "Stop if blocked or if the requirements demand more scope. Do not broaden the task.",
     "A slow or still-running required command is not a blocker: run it detached, poll its log until it exits, and never end your turn while a required command is still running.",
@@ -487,6 +500,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       children_active: s.execution.kind === "process" && s.execution.executor === "fx" ? fxChildren(s.execution.run).active : [],
       changed_paths, out_of_scope_paths, head_unchanged, head_on_lane, commits_since_base,
       acceptance_claim: i.acceptance_claim, stopped_on: i.stopped_on, stop_condition_valid: i.stop_condition_valid,
+      incomplete_reason: i.incomplete_reason,
       attention: i.observation.pending_questions.length ? "needs_attention" : attentionOf(state),
       pending_questions: i.observation.pending_questions,
       tool: i.observation.tool,
@@ -519,7 +533,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
   const bridge = {
     async modelCheck(cwd: unknown, tierInput: unknown) {
       assertBridgeEnabled(switches)
-      const dir = checkedWorktree(cwd)
+      const dir = checkedRepositoryPath(cwd)
       if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
       const plan = resolvePolicy(tierInput)
       if (plan.kind === "leaf") return { primary: targetEnabled(plan.target)
@@ -768,9 +782,21 @@ export function makeHybridBridge(api: PiAdapter, command = {
       const reason = extension ? required(extension.extension_reason, "extension_reason", 2000) : undefined
       const total = (s.attempt_extensions ?? []).reduce((sum, entry) => sum + entry.added, 0)
       if (total + added > 2) throw new Error("Attempt extension limit reached")
-      const continuation = s.execution.kind === "process" && observe(s.execution).state === "turn_limit"
+      let observedState = "unknown", observedText: string | null = null
+      if (s.execution.kind === "process") {
+        const status = observe(s.execution)
+        observedState = status.state
+        observedText = status.result?.finalText ?? null
+      } else if (s.execution.kind === "pi") {
+        const observation = await observeExecution(s, stateDir(s.cwd), inspection)
+        observedState = observation.state
+        observedText = observation.final_text
+      }
+      const turnLimit = observedState === "turn_limit"
+      const incompleteTurn = observedState === "succeeded" && incompleteContinuation(observedText)
+      const continuation = turnLimit || incompleteTurn
       if (continuation && (s.continuations ?? 0) >= TURN_LIMIT_CONTINUATIONS)
-        throw new Error("Turn-limit continuation limit reached")
+        throw new Error((turnLimit ? "Turn-limit" : "Incomplete-run") + " continuation limit reached")
       if (!laneHead(s).head_on_lane ||
         outside(changes(s.cwd, s.scope.base_revision), s.scope.writable_paths).length)
         throw new Error("Cannot resume changed HEAD or out-of-scope work: " + describeDrift(s))
@@ -779,12 +805,16 @@ export function makeHybridBridge(api: PiAdapter, command = {
       if (!continuation && s.attempts >= s.scope.attempt_limit + total + added) throw new Error("Task attempt limit reached")
       if (s.execution.kind === "pi") {
         const { selection, session_id: sessionId } = s.execution
-        const dispatch = await api(selection).preflightResume(s.cwd, sessionId, "Same-scope correction only: " + correction)
+        const feedbackPrefix = continuation
+          ? (turnLimit ? "Turn-limit continuation; same scope and write boundaries: " : "Continue after the turn ended without an acceptance line; same scope and write boundaries: ")
+          : "Same-scope correction only: "
+        const dispatch = await api(selection).preflightResume(s.cwd, sessionId, feedbackPrefix + correction)
         await admitEffect?.()
         assertTargetEnabled({ executor: "pi", selection })
         ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
         if (reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
-        s.attempts++
+        if (continuation) s.continuations = (s.continuations ?? 0) + 1
+        else s.attempts++
         transition(s, { executor: "pi", selection }, true)
         save(s)
         await dispatch()
@@ -810,8 +840,10 @@ export function makeHybridBridge(api: PiAdapter, command = {
         transition(s, target)
         s.cancel_requested = false
         save(s)
-        const text = prompt(s) + (continuation ? "\nCONTINUE THE SAME TASK FROM WHERE THE TURN LIMIT STOPPED IT: " :
-          "\nSAME-SCOPE CORRECTION ONLY: ") + correction
+        const continuationText = turnLimit
+          ? "\nCONTINUE THE SAME TASK FROM WHERE THE TURN LIMIT STOPPED IT: "
+          : "\nCONTINUE THE SAME TASK FROM WHERE THE PREVIOUS TURN ENDED WITHOUT AN ACCEPTANCE LINE: "
+        const text = prompt(s) + (continuation ? continuationText : "\nSAME-SCOPE CORRECTION ONLY: ") + correction
         activateProcess(s, target, launch(s, target, text, previous.result.sessionId))
         save(s)
       }

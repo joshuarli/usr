@@ -125,6 +125,32 @@ test("a dead Pi host reports its receipt once it has exited", async () => {
   assert.equal(snapshot.acceptance_claim, "met")
 })
 
+test("inspection reports why a run without an acceptance line is incomplete", async () => {
+  const repo = scratch.repo()
+  const id = commandLane(repo, 31, await scratch.gone(), [commandResultLine("success", { finalText: "Now running the test suite (this takes a while)." })])
+  const snapshot = await inspectStored(repo.directory, id, realDeps())
+  assert.equal(snapshot.acceptance_claim, "missing")
+  assert.match(snapshot.incomplete_reason ?? "", /^turn ended without an acceptance line; last assistant text: Now running the test suite/)
+})
+
+test("Pi run usage is populated from pi-subagents records with estimated cost provenance", async () => {
+  const repo = scratch.repo(), pid = await scratch.gone()
+  const raw = { input: 216204, output: 100210, cacheRead: 6041728, cacheWrite: 0, cost: 0.110681784, turns: 46 }
+  writePiChild(repo, pid, { ...piSuccess("proof\nACCEPTANCE: met"), usage: raw })
+  const id = piSession(repo, 30)
+  const snapshot = await inspectStored(repo.directory, id, realDeps(optionalPiAdapter()))
+  assert.equal(snapshot.execution_state, "succeeded")
+  assert.notEqual(snapshot.usage, "unknown")
+  const usage = snapshot.usage as Exclude<typeof snapshot.usage, "unknown">
+  assert.equal(usage.tokens?.input_tokens, 216204)
+  assert.equal(usage.tokens?.output_tokens, 100210)
+  assert.equal(usage.tokens?.cache_read_tokens, 6041728)
+  assert.equal(usage.tokens?.cache_write_tokens, 0)
+  assert.equal(usage.tokens?.total_tokens, null)
+  assert.deepEqual(usage.cost, { usd: 0.110681784, kind: "estimated" })
+  assert.equal(usage.provenance, "mixed")
+})
+
 test("a Pi host that is alive is running whatever its receipt says, and its receipt counts after exit", async () => {
   const repo = scratch.repo(), pid = scratch.alive()
   const bridge = optionalPiAdapter()(PI_MODEL)

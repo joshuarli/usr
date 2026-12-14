@@ -133,7 +133,7 @@ function makeFakeCommand(initial?: Partial<FakeCmdBehavior>) {
           stderr: null,
           result: {
             subtype: "success",
-            text: "done\nACCEPTANCE: met",
+            finalText: "done\nACCEPTANCE: met",
             sessionId: behavior.sessionId,
             error: undefined,
             usage: null,
@@ -147,7 +147,7 @@ function makeFakeCommand(initial?: Partial<FakeCmdBehavior>) {
           stderr: err,
           result: {
             subtype: "error" as const,
-            text: "",
+            finalText: "",
             sessionId: behavior.sessionId,
             error: err,
             usage: null,
@@ -160,7 +160,7 @@ function makeFakeCommand(initial?: Partial<FakeCmdBehavior>) {
           stderr: "Turn limit reached",
           result: {
             subtype: "max_turns" as const,
-            text: "partial",
+            finalText: "partial",
             sessionId: behavior.sessionId,
             error: "Turn limit reached",
             usage: null,
@@ -171,7 +171,7 @@ function makeFakeCommand(initial?: Partial<FakeCmdBehavior>) {
         state: behavior.state,
         stderr: behavior.error ?? null,
         result: behavior.sessionId
-          ? { subtype: "error" as const, text: "", sessionId: behavior.sessionId, error: behavior.error, usage: null }
+          ? { subtype: "error" as const, finalText: "", sessionId: behavior.sessionId, error: behavior.error, usage: null }
           : null,
       }
     },

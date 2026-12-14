@@ -1,11 +1,11 @@
 #!/usr/bin/env -S node --experimental-strip-types
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { POLICY } from "./policy.ts"
 import { assertBridgeConfigured, assertBridgeEnabled, assertBridgeOwnerAccess, assertBridgeParent, bridgeDelegationEnabled } from "./harnesses.ts"
 import type { InspectionDeps } from "./inspect.ts"
 
-const WATCH_USAGE = "usage: pi-subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]"
+const WATCH_USAGE = "usage: pi-subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]\nexit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question"
 const INSPECT_USAGE = "usage: pi-subagent-bridge inspect PATH SESSION_ID"
 
 const FOOTER = `Maintained by Joshua Li: https://github.com/joshuarli/usr
@@ -32,8 +32,8 @@ const help: Record<string, Help> = {
   policy: { usage: "policy", description: "Print the approved routing policy as JSON.", details: [], example: "policy" },
   mcp: { usage: "mcp [--repo DIR]...", description: "Serve the MCP bridge.", details: ["--repo DIR  Register an owner for DIR; may be repeated."], example: "mcp --repo /work/project" },
   "scope-check": { usage: "scope-check CWD SCOPE_JSON_FILE [BRANCH]", description: "Check a lane the bridge did not admit, such as a native expert subagent, against a scope: changed and out-of-scope paths since base_revision and whether HEAD stayed on the lane. Exits 1 when the lane is out of scope.", details: ["CWD  Lane worktree root (required).", "SCOPE_JSON_FILE  Scope JSON with base_revision and writable_paths (required).", "BRANCH  Lane branch HEAD must stay on (default: the current branch).", "--register TITLE  Record a native lane; scope-check --lane ID checks it from its repository."], example: "scope-check /work/project/.work/wt/lane scope.json lane/name" },
-  inspect: { usage: "inspect PATH SESSION_ID", description: "Print a session snapshot as JSON.", details: ["PATH  Repository or worktree path (required).", "SESSION_ID  Worker session ID (required)."], example: "inspect /work/project usrw_12345678-1234-1234-1234-123456789abc" },
-  watch: { usage: "watch [--state] ROOT SESSION_ID [IDLE_MINUTES]", description: "Watch a session until it finishes or needs attention.", details: ["--state  Print state only; cannot be combined with IDLE_MINUTES.", "ROOT  Repository or worktree path (required).", "SESSION_ID  Worker session ID (required).", "IDLE_MINUTES  Idle threshold in minutes (default: 45)."], example: "watch /work/project usrw_12345678-1234-1234-1234-123456789abc 45" },
+  inspect: { usage: "inspect PATH SESSION_ID", description: "Print a session snapshot as JSON.", details: ["PATH  Repository, primary checkout, or the session's own worktree path (required).", "SESSION_ID  Worker session ID (required)."], example: "inspect /work/project usrw_12345678-1234-1234-1234-123456789abc" },
+  watch: { usage: "watch [--state] ROOT SESSION_ID [IDLE_MINUTES]", description: "Watch a session until it finishes or needs attention.", details: ["--state  Print state only; cannot be combined with IDLE_MINUTES.", "ROOT  Repository, primary checkout, or the session's own worktree path (required).", "SESSION_ID  Worker session ID (required).", "IDLE_MINUTES  Idle threshold in minutes (default: 45).", "Exit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question (prints the question ID, reason, and reply command)."], example: "watch /work/project usrw_12345678-1234-1234-1234-123456789abc 45" },
   "campaign wait": { usage: "campaign wait [--timeout DURATION] [ROOT...]", description: "Wait for unacknowledged sessions needing attention.", details: ["--timeout DURATION  Timeout in seconds, or with s, m, or h suffix (default: no timeout).", "ROOT  Repository roots, repeated; defaults to WORKER_CAMPAIGN_ROOTS (colon-separated).", "--  End options."], example: "campaign wait --timeout 5m /work/project" },
   "campaign ack": { usage: "campaign ack ID...", description: "Acknowledge sessions in campaign state.", details: ["ID  Session ID (required, repeated).", "XDG_STATE_HOME  State directory; defaults to HOME/.local/state."], example: "campaign ack usrw_12345678-1234-1234-1234-123456789abc" },
   "campaign list": { usage: "campaign list [--json] [ROOT...]", description: "List campaign sessions.", details: ["--json  Print JSON snapshots.", "ROOT  Repository roots, repeated; defaults to WORKER_CAMPAIGN_ROOTS (colon-separated)."], example: "campaign list --json /work/project" },
@@ -54,7 +54,7 @@ for (const [name, description, extra, suffix] of [
     details: [...ownerCommon, ...extra], example: "owner " + name + " --repo /work/project --owner 12345678-1234-1234-1234-123456789abc" + suffix }
 }
 const fieldHelp: Record<string, string> = {
-  CWD: "Existing clean, separate worktree root (required).", TITLE: "Short task title (required).",
+  CWD: "For start: existing clean, separate worktree root; for session commands: repository primary checkout or the session's own worktree (required).", TITLE: "Short task title (required).",
   TIER: "Routing tier: scout, mechanic, worker or expert. Expert admits only to the pinned Devin SWE-2.1 max lane and never falls back (required).", SCOPE_JSON_FILE: "Path to scope JSON file (required).",
   BRIEF_FILE: "Path to task brief text file (required).", SESSION_ID: "Worker session ID (required).",
   FEEDBACK_FILE: "Path to feedback text file (required).", NOTE_FILE: "Path to steering note text file (required).",
@@ -98,12 +98,11 @@ async function inspectionDeps(): Promise<InspectionDeps> {
 async function inspect(rest: string[]): Promise<void> {
   const [path, id] = rest
   if (!path || !id || rest.length !== 2) throw new Error(INSPECT_USAGE)
-  const [{ readStateDir }, { inspectStored, sessionPath }, { isSessionId }] =
-    await Promise.all([import("./git.ts"), import("./inspect.ts"), import("./session.ts")])
+  const [{ inspectStored }, { isSessionId }, { resolveSessionLocation }] =
+    await Promise.all([import("./inspect.ts"), import("./session.ts"), import("./session-location.ts")])
   if (!isSessionId(id)) throw new Error("Invalid worker ID")
-  const directory = readStateDir(resolve(path))
-  if (!existsSync(sessionPath(directory, id))) throw new Error("no session record at " + sessionPath(directory, id))
-  process.stdout.write(JSON.stringify(await inspectStored(directory, id, await inspectionDeps(), { settleLease: true })) + "\n")
+  const location = resolveSessionLocation(resolve(path), id)
+  process.stdout.write(JSON.stringify(await inspectStored(location.stateDirectory, id, await inspectionDeps(), { settleLease: true })) + "\n")
 }
 
 async function watch(rest: string[]): Promise<void> {

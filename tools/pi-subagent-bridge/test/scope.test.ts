@@ -39,10 +39,29 @@ test("scope decoder applies its public field bounds", () => {
   for (const attempt_limit of [0, 1.5, 3, "1"]) {
     assert.throws(() => parseScope({ ...scope(), attempt_limit }, "worker"), /attempt_limit/)
   }
-  assert.throws(() => parseScope({ ...scope(), acceptance_proof: " " }, "worker"), /Invalid acceptance_proof/)
+  assert.throws(() => parseScope({ ...scope(), acceptance_proof: " " }, "worker"), /acceptance_proof must be one non-empty string of at most 2000 characters/)
   assert.throws(() => parseScope({ ...scope(), network: true }, "worker"), /Unknown scope field: network/)
   const max = SCOPE_SCHEMA.properties.writable_paths.maxItems
-  assert.throws(() => parseScope({ ...scope(), writable_paths: Array.from({ length: max + 1 }, (_, i) => `src/${i}`) }, "worker"), /writable_paths must name at most/)
+  assert.throws(() => parseScope({ ...scope(), writable_paths: Array.from({ length: max + 1 }, (_, i) => `src/${i}`) }, "worker"), /writable_paths must be.*at most 20/)
+})
+
+test("scope errors name the field, expected type and limits, and a valid example", () => {
+  const stop = /stop_on must be one non-empty string of at most 2000 characters, such as "Stop on: ambiguity; new dependency; \.\.\."/
+  assert.throws(() => parseScope({ ...scope(), stop_on: ["a"] }, "worker"), stop)
+  assert.throws(() => parseScope({ ...scope(), stop_on: "" }, "worker"), stop)
+  assert.throws(() => parseScope({ ...scope(), base_revision: "xyz" }, "worker"), /base_revision must be 40 hex characters.*such as "0123456789abcdef0123456789abcdef01234567"/)
+  assert.throws(() => parseScope({ ...scope(), writable_paths: "src/" }, "worker"), /writable_paths must be an array of unique relative path strings.*at most 20.*such as \["src\/"\]/)
+  assert.throws(() => parseScope({ ...scope(), acceptance_proof: ["proof"] }, "worker"), /acceptance_proof must be one non-empty string of at most 2000 characters.*such as "cd tools\/pi-subagent-bridge/)
+  assert.throws(() => parseScope({ ...scope(), attempt_limit: 3 }, "worker"), /attempt_limit must be the integer 1 or 2, such as 1/)
+  assert.throws(() => parseScope({ ...scope(), extra_field: true }, "worker"), /Unknown scope field: extra_field.*allowed fields are .*such as \{/)
+  const missing: Record<string, unknown> = scope()
+  delete missing.stop_on
+  assert.throws(() => parseScope(missing, "worker"), /Missing scope field: stop_on; stop_on must be one non-empty string.*such as/)
+  assert.throws(() => parseScope({ ...scope(), writable_paths: ["../secret"] }, "worker"), /Invalid writable path.*writable_paths must be an array of unique relative path strings.*such as/)
+  assert.throws(() => parseScope({ ...scope(), writable_paths: ["src/", "src/"] }, "worker"), /Duplicate writable_paths; writable_paths must be an array of unique relative path strings.*such as/)
+  assert.throws(() => parseScope(scope(), "scout"), /writable_paths: scouts are read-only.*such as \[\]/)
+  assert.throws(() => parseScope({ ...scope(), writable_paths: [] }, "worker"), /writable_paths: writers need specific writable_paths.*such as \["src\/"\]/)
+  assert.throws(() => parseScope([], "worker"), /scope must be an object.*such as \{/)
 })
 
 test("a writable directory owns its descendants with or without a trailing slash", () => {
