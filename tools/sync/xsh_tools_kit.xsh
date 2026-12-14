@@ -102,6 +102,95 @@ export proc tar(members: List[Member]) -> Result[Bytes, Error] {
   Ok(bytes.concat(chunks))
 }
 
+pure le_bytes(value: Int, width: Int) -> List[Int] {
+  var found: List[Int] = []
+  var rest = value
+  for _ in range(width) {
+    found = found.push(rest.bit_and(255))
+    rest = rest / 256
+  }
+  found
+}
+
+## A stored zip of file and symlink members, laid out as Python's zipfile writes them apart from the modification times.
+export proc zip(members: List[Member]) -> Result[Bytes, Error] {
+  var pieces: List[Bytes] = []
+  var central: List[Bytes] = []
+  var offset = 0
+  for member in members {
+    let name = bytes.from_text(member.name)
+    let body = if member.kind == "symlink" { bytes.from_text(member.link) } else { member.data }
+    let attributes = if member.kind == "symlink" { 0o120777 * 65536 } else { 0o600 * 65536 }
+    let fields = le_bytes(20, 2) + le_bytes(0, 2) + le_bytes(0, 2) + le_bytes(0, 2) + le_bytes(33, 2) + le_bytes(hash.crc32(body), 4) + le_bytes(body.len(), 4) + le_bytes(body.len(), 4) + le_bytes(name.len(), 2) + le_bytes(0, 2)
+    let local = bytes.concat([bytes.from_ints([80, 75, 3, 4] + fields)?, name, body])
+    let entry = [80, 75, 1, 2] + le_bytes(789, 2) + fields + le_bytes(0, 2) + le_bytes(0, 2) + le_bytes(0, 2) + le_bytes(attributes, 4) + le_bytes(offset, 4)
+    central = central.push(bytes.concat([bytes.from_ints(entry)?, name]))
+    pieces = pieces.push(local)
+    offset += local.len()
+  }
+  let directory = bytes.concat(central)
+  let ending = [80, 75, 5, 6] + le_bytes(0, 2) + le_bytes(0, 2) + le_bytes(members.len(), 2) + le_bytes(members.len(), 2) + le_bytes(directory.len(), 4) + le_bytes(offset, 4) + le_bytes(0, 2)
+  Ok(bytes.concat(pieces + [directory, bytes.from_ints(ending)?]))
+}
+
+## One altered copy of a recorded value and where it was altered.
+export type Corruption = {where: Str, value: Any}
+
+proc dropped(found: Map[Any], key: Str) -> Result[Map[Any], Error] {
+  var kept: Map[Any] = {}
+  for name in found.keys() { if name != key { kept = kept.set(name, found.get(name)?) } }
+  Ok(kept)
+}
+
+## Each copy of value with one leaf changed or one key dropped, named by where the change is.
+export proc corruptions(value: Any, where: Str = "") -> Result[List[Corruption], Error] {
+  var found: List[Corruption] = []
+  match value.require(Map[Any]) {
+    Ok(members) => {
+      for key in members.keys() {
+        found = found.push(Corruption(where: f"{where}/{key} dropped", value: dropped(members, key)?))
+        for inner in corruptions(members.get(key)?, f"{where}/{key}")? { found = found.push(Corruption(where: inner.where, value: members.set(key, inner.value))) }
+      }
+      return Ok(found)
+    }
+    Err(_) => {}
+  }
+  match value.require(List[Any]) {
+    Ok(items) => {
+      found = found.push(Corruption(where: f"{where}[+]", value: items.push("extra")))
+      var index = 0
+      for item in items {
+        for inner in corruptions(item, f"{where}[{index}]")? {
+          var changed: List[Any] = []
+          var at = 0
+          for other in items {
+            changed = changed.push(if at == index { inner.value } else { other })
+            at += 1
+          }
+          found = found.push(Corruption(where: inner.where, value: changed))
+        }
+        index += 1
+      }
+      return Ok(found)
+    }
+    Err(_) => {}
+  }
+  match value.require(Str) {
+    Ok(text) => return Ok([Corruption(where: where, value: text + "x")])
+    Err(_) => {}
+  }
+  match value.require(Int) {
+    Ok(number) => return Ok([Corruption(where: where, value: number + 1)])
+    Err(_) => {}
+  }
+  match value.require(Bool) {
+    Ok(flag) => return Ok([Corruption(where: where, value: !flag)])
+    Err(_) => {}
+  }
+  Ok(found)
+}
+
+
 ## data compressed as format ("xz" or "gz"), or unchanged for "tar", through files in scratch.
 export proc compressed(data: Bytes, format: Str, scratch: Path) -> Result[Bytes, Error] {
   return Ok(data) when format == "tar"

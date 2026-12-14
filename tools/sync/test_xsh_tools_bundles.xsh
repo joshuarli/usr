@@ -1252,61 +1252,6 @@ proc uv_record_is_the_stripped_etag(c: xp.Case) -> Result[Unit, Error] {
   xp.same("record", home(c, ".local/state/dl/uv").read_text()?, "\"padded\"\n")
 }
 
-type Corruption = {where: Str, value: Any}
-
-proc dropped(found: Map[Any], key: Str) -> Result[Map[Any], Error] {
-  var kept: Map[Any] = {}
-  for name in found.keys() { if name != key { kept = kept.set(name, found.get(name)?) } }
-  Ok(kept)
-}
-
-proc corruptions(value: Any, where: Str = "") -> Result[List[Corruption], Error] {
-  var found: List[Corruption] = []
-  match value.require(Map[Any]) {
-    Ok(members) => {
-      for key in members.keys() {
-        found = found.push(Corruption(where: f"{where}/{key} dropped", value: dropped(members, key)?))
-        for inner in corruptions(members.get(key)?, f"{where}/{key}")? { found = found.push(Corruption(where: inner.where, value: members.set(key, inner.value))) }
-      }
-      return Ok(found)
-    }
-    Err(_) => {}
-  }
-  match value.require(List[Any]) {
-    Ok(items) => {
-      found = found.push(Corruption(where: f"{where}[+]", value: items.push("extra")))
-      var index = 0
-      for item in items {
-        for inner in corruptions(item, f"{where}[{index}]")? {
-          var changed: List[Any] = []
-          var at = 0
-          for other in items {
-            changed = changed.push(if at == index { inner.value } else { other })
-            at += 1
-          }
-          found = found.push(Corruption(where: inner.where, value: changed))
-        }
-        index += 1
-      }
-      return Ok(found)
-    }
-    Err(_) => {}
-  }
-  match value.require(Str) {
-    Ok(text) => return Ok([Corruption(where: where, value: text + "x")])
-    Err(_) => {}
-  }
-  match value.require(Int) {
-    Ok(number) => return Ok([Corruption(where: where, value: number + 1)])
-    Err(_) => {}
-  }
-  match value.require(Bool) {
-    Ok(flag) => return Ok([Corruption(where: where, value: !flag)])
-    Err(_) => {}
-  }
-  Ok(found)
-}
-
 proc replay(c: xp.Case, name: Str, document: Any, index: Int, observation: Any) -> Result[Unit, Error] {
   let directory = fp"{c.scratch}/corrupted-{index}"
   directory.mkdir(parents: true)?
@@ -1323,7 +1268,7 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   fresh_home(c)?
   let observation = as_map(run_tool(c, "uv")?)
   replay(c, name, recorded[0], 0, observation)?
-  let changes = corruptions(recorded[0])?
+  let changes = kit.corruptions(recorded[0])?
   xp.expect(changes.len() > 20, f"only {changes.len()} corruptions")?
   var index = 1
   for change in changes {
