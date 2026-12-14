@@ -58,7 +58,7 @@ export function routingTable(policy: Policy): string {
 }
 
 const NATIVE_DESCRIPTIONS: Record<typeof NATIVE_PARENTS[number], (policy: Policy) => string> = {
-  opencode: openCode, devin, "command-code": commandCode, antigravity, copilot,
+  opencode: openCode, devin, "command-code": commandCode, antigravity, copilot, muse,
 }
 
 function enabled(policy: Policy, id: HarnessId): boolean {
@@ -187,12 +187,17 @@ function codexNative(policy: Policy): string {
     "Use the same brief, worktree, scope registration, acceptance proof and independent verification as the bridge. Preserve partial work before relaunch. No hook gates native subagents."
 }
 
+function muse(policy: Policy): string {
+  return enabled(policy, "muse") ? "**Muse Code exception:** Use native `subagent_spawn` with the named agent definitions in `~/.config/muse/agents/` (`usr-scout`, `usr-mechanic`, `usr-worker`, `usr-expert`). Their frontmatter owns the Ember model and effort pins. Do not override them or use anonymous/workflow children for tiered assignments. Check the account offers Ember and verify effective child model and effort; reject mismatches, including inherited fallback. No bridge or `decide` call. Give each writer an isolated worktree and explicit scope; independently verify the result. Children are leaves. If a tier exceeds the parent's effort or is unavailable, keep the task with the parent. Native Muse usage requires verified account-level ZDR; Contributor mode off is not sufficient." : ""
+}
+
 const NATIVE_RULES: Readonly<Record<typeof NATIVE_PARENTS[number], string>> = {
   opencode: "A top-level OpenCode session delegates only through OpenCode native subagents with fixed tier pins.",
   devin: "A top-level Devin session delegates only through Devin native subagents.",
   "command-code": "A top-level Command Code session delegates only through native pinned `usr-*` subagents (HY4-medium worker is opt-in).",
   antigravity: "A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Carbon is never a fallback; a manual Carbon session requires the owner's explicit request.",
   copilot: "A top-level Copilot CLI session is a native-only pilot: use the named `usr-*` agents after live model/effort attestation; block otherwise, never use Auto or the bridge.",
+  muse: "A top-level Muse session delegates only through native named `usr-*` agents; use the configured Ember effort for each tier. Verify effective model and effort; if unavailable, stop rather than substitute or use the bridge.",
 }
 
 function isNativeParent(parent: HarnessId): parent is typeof NATIVE_PARENTS[number] {
