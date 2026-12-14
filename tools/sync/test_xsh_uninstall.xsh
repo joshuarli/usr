@@ -31,6 +31,17 @@ const CORRUPTED = "XshUninstallTests.test_a_corrupted_fixture_fails_the_replay"
 
 type Seen = {observation: Map[Any], before: Map[Str], after: Map[Str], ran: xp.Run}
 
+proc set_mode(c: xp.Case, value: Int, target: Path) -> Result[Unit, Error] {
+  var digits = ""
+  var rest = value
+  for index in range(5) {
+    let low = rest - rest / 8 * 8
+    digits = f"{low}" + digits
+    rest = rest / 8
+  }
+  rig.change_mode(c, digits, target)
+}
+
 proc owned_of(c: xp.Case) -> Path {
   fp"{c.root}/home/.local/state/sync/dl-owned"
 }
@@ -121,7 +132,7 @@ proc removes_verified_installs_and_both_records(c: xp.Case) -> Result[Unit, Erro
 
 proc modify_install(c: xp.Case) -> Result[Unit, Error] {
   let target = fp"{home_of(c)}/.local/bin/fd".resolve()?
-  target.chmod(0o755)?
+  set_mode(c, 0o755, target)?
   target.write("#!/bin/sh\nexit 3\n")
 }
 
@@ -325,7 +336,7 @@ proc prove_accepts_a_drifted_path_only_when_asked(c: xp.Case) -> Result[Unit, Er
   rig.setup(c, true)?
   let _ = installed(c, nothing)?
   let target = fp"{home_of(c)}/.local/bin/fd".resolve()?
-  target.chmod(0o755)?
+  set_mode(c, 0o755, target)?
   target.write("#!/bin/sh\nexit 3\n")?
   var payload = ""
   for line in owned_lines(c)? {
@@ -349,9 +360,9 @@ proc interrupted_install(c: xp.Case, user_file: Bool) -> Result[Path, Error] {
   bin_dir.mkdir(parents: true)?
   let launcher = fp"{bin_dir}/fd"
   if user_file { launcher.write("the user's own fd\n")? }
-  bin_dir.chmod(0o555)?
+  set_mode(c, 0o555, bin_dir)?
   let ran = xp.exec(["/bin/sh", f"{c.root}/sync", "tools", "fd"], rig.environment(c)?, c.root)
-  bin_dir.chmod(0o755)?
+  set_mode(c, 0o755, bin_dir)?
   let attempt = ran?
   xp.expect(attempt.code != 0, f"the interrupted install succeeded: {attempt.out}{attempt.err}")?
   Ok(launcher)

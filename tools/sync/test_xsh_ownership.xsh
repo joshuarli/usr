@@ -27,6 +27,17 @@ const UNPUBLISHABLE = "XshOwnershipTests.test_a_fold_that_cannot_publish_keeps_e
 const LEASE = "XshOwnershipTests.test_the_executor_waits_for_the_lease_on_the_earlier_record"
 const CORRUPTED = "XshOwnershipTests.test_a_corrupted_fixture_fails_the_replay"
 
+proc set_mode(c: xp.Case, value: Int, target: Path) -> Result[Unit, Error] {
+  var digits = ""
+  var rest = value
+  for index in range(5) {
+    let low = rest - rest / 8 * 8
+    digits = f"{low}" + digits
+    rest = rest / 8
+  }
+  rig.change_mode(c, digits, target)
+}
+
 proc state_dir(c: xp.Case) -> Path {
   fp"{c.root}/home/.xdg-state"
 }
@@ -412,7 +423,7 @@ proc restore(c: xp.Case, left: Map[Any]) -> Result[Unit, Error] {
       let text = raw.replace(token, with: c.root.display())
       target.write(text)?
     }
-    target.chmod(entry.get(1)?.require(Int)?)?
+    set_mode(c, entry.get(1)?.require(Int)?, target)?
   }
   Ok()
 }
@@ -446,7 +457,7 @@ proc a_folded_journal_keeps_the_set_group_id_bit_its_state_directory_passes_down
   rig.reset_home(c)?
   let record = record_of(c)
   record.parent().mkdir(parents: true)?
-  record.parent().chmod(0o2755)?
+  set_mode(c, 0o2755, record.parent())?
   let probe = fp"{record.parent()}/probe"
   probe.mkdir()?
   let made = xp.mode_at(probe)?
@@ -505,10 +516,10 @@ proc one_state_directory_under_two_spellings_is_one_record(c: xp.Case) -> Result
 proc refused(c: xp.Case, message: Str, unreadable: Bool = false) -> Result[Unit, Error] {
   let before_paths = ownership_paths(c)?
   let before_files = files(c)?
-  if unreadable { previous_of(c).parent().chmod(0)? }
+  if unreadable { set_mode(c, 0, previous_of(c).parent())? }
   let planned = ownership_tasks(c, "plan", 1)
   let ran = sync(c, ["links"], 1)
-  if unreadable { previous_of(c).parent().chmod(0o755)? }
+  if unreadable { set_mode(c, 0o755, previous_of(c).parent())? }
   let plan = planned?
   let attempt = ran?
   xp.same_json("plan", plan, [ownership_task("conflict", message)])?
@@ -612,9 +623,9 @@ proc a_fold_that_cannot_publish_keeps_everything_it_has_not_moved(c: xp.Case) ->
     lease_of(record_of(c)).write("")?
     lease_of(previous_of(c)).write("")?
     let before = files(c)?
-    blocked.chmod(0o555)?
+    set_mode(c, 0o555, blocked)?
     let ran = sync(c, ["links"], 1)
-    blocked.chmod(0o755)?
+    set_mode(c, 0o755, blocked)?
     let _ = ran?
     xp.same_json(f"{name} files", files(c)?, before)?
     let _ = sync(c, ["uninstall"], 1)?
