@@ -8,7 +8,7 @@ use sync_pi
 use xsh_prepared as xp
 use xsh_tools_kit as kit
 
-const MODULE = "test_xsh_pi_bridge_offline"
+const MODULE = "test_pi_bridge_offline"
 const REPORT = "SKIPPED test_sync_bridge_offline"
 const PI_VERSION = "1.10.0"
 const CASES = ["test_rejects_other_node_releases", "test_existing_installation_is_named_as_the_reason", "test_a_skipped_journey_prints_why_to_stderr",

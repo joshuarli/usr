@@ -6,7 +6,7 @@ use sync_pi
 use xsh_prepared as xp
 use xsh_tools_kit as kit
 
-const MODULE = "test_xsh_pi_release_install"
+const MODULE = "test_pi_release_install"
 const BASE = "https://pi.example.test/release"
 const REVISION = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const OTHER_REVISION = "cccccccccccccccccccccccccccccccccccccccc"
@@ -109,7 +109,7 @@ proc driver_environment(x: Ctx, urls: Path) -> Result[Map[Str], Error] {
 
 proc install(x: Ctx, pin: Map[Any], urls: Path? = null, prefix: Path? = null) -> Result[xp.Run, Error] {
   let location = pin_file(x, pin)?
-  let driver = fp"{xp.source()?}/test_xsh_pi_release_driver.xsh"
+  let driver = fp"{xp.source()?}/test_pi_release_driver.xsh"
   let words = [(prefix ?? x.prefix).display(), location.display(), x.key, x.cache.display()]
   xp.run_script(driver, ["install"] + words, driver_environment(x, urls ?? x.urls)?, x.root)
 }
@@ -335,7 +335,7 @@ proc bad_metadata(x: Ctx) -> Result[Unit, Error] {
 }
 
 proc driver_words(x: Ctx, pin: Path) -> Result[List[Str], Error] {
-  Ok([xp.runtime()?.exe, fp"{xp.source()?}/test_xsh_pi_release_driver.xsh".display(), "--", "install", x.prefix.display(), pin.display(), x.key, x.cache.display()])
+  Ok([xp.runtime()?.exe, fp"{xp.source()?}/test_pi_release_driver.xsh".display(), "--", "install", x.prefix.display(), pin.display(), x.key, x.cache.display()])
 }
 
 proc concurrent_installers(x: Ctx) -> Result[Unit, Error] {

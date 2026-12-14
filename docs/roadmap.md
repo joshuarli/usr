@@ -81,7 +81,7 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
 - **Next:**
   - After PY-8b: `test_xsh_tools_archive`, `test_xsh_recovery`, `test_xsh_rollback` and `test_xsh_concurrency` together, because recovery subclasses the archive tests and those import the release tests.
   - PY-8f: the remaining non-test `tools/sync` Python (`claude-worker`, `pi-worker` and their tests, `capabilities`, `harnesses`, `report`, `pi_release`, `ctrs_release`, `pi_offline`, `offline/sitecustomize`).
-  - PY-9: `checks.py`, `test_checks.py` and `test_integration.py` are XSH (`tools/checks/`); `xsh_prepared.py` stays, trimmed to the runtime lookup and hermetic environment that `test_xsh_acquire.py` and `tools/pi/test_sync_bridge_offline.py` import, until `test_xsh_acquire.py` ports and `pi-offline-verify.yml` runs `test_xsh_pi_bridge_offline` in place of the Python bridge test; then closeout.
+  - PY-9: `checks.py`, `test_checks.py` and `test_integration.py` are XSH (`tools/checks/`); `xsh_prepared.py` stays, trimmed to the runtime lookup and hermetic environment that `test_xsh_acquire.py` and `tools/pi/test_sync_bridge_offline.py` import, until `test_xsh_acquire.py` ports and `pi-offline-verify.yml` runs `test_pi_bridge_offline` in place of the Python bridge test; then closeout.
 - **Blocked on XSH runtime features** (stay Python until a pinned XSH has them):
   - `tools/mdtool`: Unicode normalization, regex lookaround and backreferences, Unicode `\w`, and a diff library ([xsh#225](https://github.com/laputa-systems/xsh/issues/225)).
   - `src/wol.py`: UDP ([xsh#229](https://github.com/laputa-systems/xsh/issues/229)).
@@ -493,7 +493,7 @@ The agreed consumer pin has `schema: 1`, `release_url`, `builder_revision`, `pro
 
 Release assets include `SHA256SUMS` and `provenance.json`. The latter repeats schema, builder revision and target records containing target/profile/archive/hash/size. Its exact bytes must match the committed provenance digest. Downloaded checksums must agree with the pin. Tags locate assets; they never replace committed digest authority. Never resolve latest.
 
-The staged consumer is `tools/sync/pi_release.py`; its acceptance command is `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_pi_release_install`. Routine sync uses it with `tools/pi/runtime.pin.json`. It retains verified generations and switches one selection symlink that the launcher and bridge both follow. The previous vendored prefix at `share/pi` is preserved for explicit removal, not adopted. Rollback is a revert of the pin commit; the earlier generation or its immutable release remains available.
+The staged consumer is `tools/sync/pi_release.py`; its acceptance command is `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_release_install`. Routine sync uses it with `tools/pi/runtime.pin.json`. It retains verified generations and switches one selection symlink that the launcher and bridge both follow. The previous vendored prefix at `share/pi` is preserved for explicit removal, not adopted. Rollback is a revert of the pin commit; the earlier generation or its immutable release remains available.
 
 ### Current baseline
 
@@ -535,7 +535,7 @@ Total compressed baseline: 111,101,952 bytes. Symlink targets are not counted tw
 
 Update or retire `tools/pi` tests, `tools/checks/check_registry.xsh`, old `vendor.py`/`build-runtime.sh`, Pi build/verify/Alpine workflows, sync/worker registration, the actual `/pi-update` SKILL.md and its SKILLS.md description, and current operator docs in the same cutover. `/pi-update` must build/verify/publish in the builder and bump the consumer only after compatibility proof. Routine sync consumes the existing pin.
 
-Retain meaningful offline/runtime fixtures. Run `test_xsh_pi_bridge_offline` only in a disposable checkout. Audit all tracked references to retired paths; historical ticket/plan evidence is not a live caller. `git ls-files vendor/pi` must become empty only after durable provenance preservation and accepted replacement delivery. Never rewrite history to remove old blobs.
+Retain meaningful offline/runtime fixtures. Run `test_pi_bridge_offline` only in a disposable checkout. Audit all tracked references to retired paths; historical ticket/plan evidence is not a live caller. `git ls-files vendor/pi` must become empty only after durable provenance preservation and accepted replacement delivery. Never rewrite history to remove old blobs.
 
 Extracted-runtime local proof commands use `node --import RUNTIME/node_modules/tsx/dist/loader.mjs` with `tools/pi/test_sdk_protocol.mjs RUNTIME` and `tools/pi/verify-extensions.mjs RUNTIME`. The separate `test_runtime_protocol.mjs RUNTIME [MUSE_EXECUTABLE]` probes the installed Muse host before any model turn. It does not establish account entitlement or close USR-50.
 
