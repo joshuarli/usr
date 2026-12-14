@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 214
+Next: 215
 
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
@@ -226,7 +226,7 @@ Next: 214
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
-### USR-213 · P3 · decide's stalled-server test reports network_error under make test load
+### USR-214 · P3 · decide's stalled-server test reports network_error under make test load
 
 - **Area:** decide · tests
 - **Where:** tools/decide/tests/test.sh (case "stalled server")
