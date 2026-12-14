@@ -3,14 +3,14 @@
 ## Preferences and boundaries
 
 - Keep scope fixed; no repo-wide sweeps unless asked. Surface API, type, schema, permission, invariant and transaction-boundary changes; update affected code/tests/docs together. Agent-authored plans do not authorize execution.
-- Prefer precise domain names/types and narrow interfaces. No speculative abstractions, compatibility shims, silent defaults or bookkeeping without a concrete consumer or failure. Delete dead code. Vet dependencies for maintenance, transitive weight, license and performance; justify choices and remove unused ones.
+- Prefer precise domain names/types and narrow interfaces. No speculative abstractions, compatibility shims, silent defaults or bookkeeping without a concrete consumer or failure. Delete dead code. Vet dependencies; justify choices and remove unused ones.
 - No formatters, pinned Rust nightly changes or CI work unless asked. "fix ci": reproduce locally (repo Dockerfiles on Linux), commit/push, retrigger with `gh`, iterate until green.
 - No code comments except external constraints, public API contracts, legal/lint/safety requirements, justified suppressions or explanatory issue/PR links. State constraints directly, not roadmap/phase refs. Follow `comment-cleanup` for unresolved constraint warnings; remove other failing comments you touch. Report unavoidable workarounds and removal conditions.
 
 ## Execution
 
-- Before non-trivial implementation in a GitHub repo, check remote branches, open PRs and issues, and TODO or roadmap records for in-flight work on the topic; piggyback on a match instead of duplicating it. One cheap read-only pass; skip for trivial edits or a user-named branch or PR. In Code Mode, batch the git and gh reads as parallel nested calls in one script returning compact JSON.
-- Use useful task-specific skills; don't load `do` solely for substantive work. Follow requested workflows. Explicit skills require the named workflow or outcome; reading a procedure grants no additional scope or authority.
+- Before non-trivial work in a GitHub repo, check branches, open PRs and issues, and TODO or roadmap records for in-flight work; piggyback on a match, never duplicate it. Code Mode: batch git and gh reads in one JSON script.
+- Use useful task-specific skills; don't load `do` solely for substantive work. Explicit skills require the named workflow or outcome; reading a procedure grants no scope or authority.
 - Finish authorized work in scope; try another in-scope approach if one fails. Honor permissions, explicit stops and binding warnings. State reasonable reversible assumptions. Ask only when missing facts, scope changes or ungranted consequential actions block progress. Verify outcomes; report failed/skipped checks and blockers.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
@@ -42,4 +42,4 @@
 
 ## Replies
 
-Be direct; disagree when warranted. Report result, evidence, failed/skipped checks, blockers and decisions; separate verified facts from assumptions. After long/delegated work use Goal / Done / Next / Needs you, retaining unresolved decisions and manual steps. Under run-until-done authority ("don't stop", "going to sleep", `/sleep`), settle choices in scope and continue without approval stops or progress reports; Needs you lists only missing facts, credentials or ungranted effects blocking work, with unblock conditions. Never generalize one-session corrections.
+Be direct; disagree when warranted. Report result, evidence, failed/skipped checks, blockers and decisions; separate verified facts from assumptions. After long/delegated work use Goal / Done / Next / Needs you, retaining unresolved decisions and manual steps. Under run-until-done authority, settle choices in scope and continue; Needs you lists only blockers with unblock conditions. Never generalize one-session corrections.
