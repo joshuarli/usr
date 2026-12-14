@@ -153,7 +153,8 @@ const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/s
                           "dotfiles/base/.local/bin/harness-enabled"]
 const DEVIN_GUARD = Area(label: "Devin native bridge guard")
 const STANDARDS_INPUTS = ["tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
-  "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run"]
+  "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run",
+  ".agents/standards.toml"]
 const BOOTSTRAP = ["bootstrap/buildlib-run", "bootstrap/python.lock"]
 const WORKER_REG = ["tools/pi/sync_bridge.py"]
 const XSH_RUNTIME = ["bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
@@ -359,6 +360,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("standards", [STANDARDS], ["dotfiles/base/.local/bin/standards", "check"], STANDARDS_INPUTS, tmpdir: true),
     chk("standards-manifest", [STANDARDS], ["dotfiles/base/.local/bin/standards", "manifest", "--check"], STANDARDS_INPUTS, tmpdir: true),
     chk("standards-xsh", [STANDARDS], ["sh", "tools/standards/reference-corpus.sh", "check"], STANDARDS_INPUTS),
+    chk("standards-declared", [STANDARDS], ["sh", "tools/standards/declared-test.sh"], STANDARDS_INPUTS, tmpdir: true),
     chk("policy-generated", [POLICY], ["node", "tools/policy/generate.ts", "--check"], ["harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts",
       "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts",
       "tools/pi-subagent-bridge/src/tier-policy.ts", @GENERATED_POLICY], needs: ["node"]),
@@ -491,5 +493,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",
-  "session", "skills", "project-skills", "wol", "wifi",
+  "session", "skills", "project-skills", "standards", "wol", "wifi",
 ]
