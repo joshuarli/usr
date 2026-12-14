@@ -9,12 +9,6 @@ tools/hook-fastpath/test_shell.py
 tools/mail/mail.py
 tools/mail/test_mail.py
 tools/mdtool/src/mdtool.py
-tools/pi/release_cache.py
-tools/pi/test_release_install.py
-tools/pi/test_sync_bridge_offline.py
-tools/sync/harnesses.py
-tools/sync/pi_offline.py
-tools/sync/pi_release.py
 tools/sync/test_xsh_acquire.py
 tools/sync/xsh_prepared.py
 tools/usr-hook/notices.py

@@ -907,7 +907,7 @@ proc t65(c: xp.Case) -> Result[Unit, Error] {
 
 proc t66(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
-  let reader = fp"{w.root}/tools/sync/harnesses.py"
+  let reader = fp"{w.root}/tools/sync/harnesses.xsh"
   reader.parent().mkdir(parents: true)?
   reader.touch(create: true)?
   put(w, ".commandcode/settings.json")?

@@ -221,7 +221,7 @@ proc git_summary_failure_does_not_report_completed(rig: pi_launcher.Rig) -> Resu
 proc interrupt_keeps_vault_foreground_and_stops_owned_descendants(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   let pty = unix.open_pty()?
   defer { unix.close_fd(pty.master)? }
-  let command = process.command_argv(rig.python, [rig.python, "-I", launcher.display(), "test"], cwd: rig.repo,
+  let command = process.command_argv("/bin/sh", ["/bin/sh", launcher.display(), "test"], cwd: rig.repo,
                                      env: {key: bytes.from_text(value) for {key, value} in pi_launcher.environment(rig, {FIXTURE_MODE: "block", FIXTURE_REQUIRE_TTY: "1"})})
   let child = unix.spawn_with_tty(command, pty.name)?
   unix.close_fd(pty.replica)?

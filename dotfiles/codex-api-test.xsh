@@ -9,6 +9,7 @@ type EventCase = {text: Str, exit: Str, status: Int}
 let source = p".".resolve()?
 let launcher = fp"{source}/dotfiles/base/.local/bin/codex-api"
 let python = process.which("python3")?
+let xsh_cache = cache_root()
 let secret = "dummy-vault-key-not-a-real-secret"
 let success = """{"type": "thread.started", "thread_id": "fixture-thread"}
 {"type": "item.started", "item": {"type": "command_execution", "command": "printf proof"}}
@@ -129,6 +130,14 @@ let inherited_names = ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "OPENAI_API_KEY", 
                        "OPENAI_IDENTITY_TOKEN_SOURCE", "OPENAI_FEDERATION_RULE_ID", "OPENAI_SPIFFE_AUDIENCE", "OPENAI_SPIFFE_ID",
                        "OPENAI_WORKLOAD_IDENTITY_CONTEXT"]
 
+proc cache_root() -> Str {
+  let given = env.get("SYNC_XSH_CACHE") ?? ""
+  if given != "" { return given }
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  if xdg != "" { return f"{xdg}/usr-xsh" }
+  f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
+}
+
 proc build(work: Path) -> Result[Rig, Error] {
   let repo = fp"{work}/repo"
   let bin = fp"{work}/bin"
@@ -142,7 +151,7 @@ proc build(work: Path) -> Result[Rig, Error] {
     xsh_test.write_exec(fp"{bin}/{entry[0]}", f"#!{python.display()}\n" + entry[1])?
   }
   let base: Map[Str] = {
-    PATH: f"{bin}:/usr/bin:/bin", HOME: home.display(), CODEX_HOME: f"{home}/.codex", TMPDIR: work.display(),
+    PATH: f"{bin}:/usr/bin:/bin", HOME: home.display(), SYNC_XSH_CACHE: xsh_cache, CODEX_HOME: f"{home}/.codex", TMPDIR: work.display(),
     GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", FIXTURE_CAPTURE: f"{work}/capture.json",
     FIXTURE_EVENTS: f"{work}/events.jsonl", FIXTURE_VAULT_CALLS: f"{work}/vault.jsonl",
     FIXTURE_EDITOR_ARGS: f"{work}/editor-args.json", FIXTURE_CHILD_STOPPED: f"{work}/child-stopped",
@@ -171,11 +180,11 @@ pure clean_argv(rig: Rig, extra: Map[Str], argv: List[Str]) -> List[Str] {
 }
 
 proc invoke(rig: Rig, argv: List[Str], extra: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec(clean_argv(rig, extra, [python.display(), "-I", launcher.display()] + argv), rig.repo, limit: 60s)
+  xsh_test.exec(clean_argv(rig, extra, ["/bin/sh", launcher.display()] + argv), rig.repo, limit: 60s)
 }
 
 proc run_guard(rig: Rig, input: Str) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec(clean_argv(rig, {}, [python.display(), "-I", launcher.display(), "--guard-spawn"]), rig.repo, input: input, limit: 30s)
+  xsh_test.exec(clean_argv(rig, {}, ["/bin/sh", launcher.display(), "--guard-spawn"]), rig.repo, input: input, limit: 30s)
 }
 
 proc no_provider(rig: Rig) -> Result[Unit, Error] {
@@ -212,7 +221,8 @@ proc help_and_invalid_options_do_not_touch_vault(rig: Rig) -> Result[Unit, Error
   }
   for argv in [["--budget", "1", "test"], ["--effort", "bogus", "test"], ["--model"], ["--model", "", "test"], ["--unknown", "test"],
                ["--model", "gpt-6.2-sol", "--model=gpt-6.3-astra", "test"], ["--effort", "low", "--effort=high", "test"],
-               ["--model", "gpt-6-astra", "test"], ["--model", "openai/gpt-6.1-astra-high", "test"]] {
+               ["--model", "gpt-6-astra", "test"], ["--model", "openai/gpt-6.1-astra-high", "test"], ["-é", "test"], ["--effort"],
+               ["-h=x"]] {
     let result = invoke(rig, argv)?
     xsh_test.same_int(f"{json.encode(argv)?} {result.err}", result.code, 2)?
   }
@@ -361,6 +371,7 @@ proc missing_empty_and_failed_editor_never_start_provider(rig: Rig) -> Result[Un
   editor_case(rig, [], {})?
   editor_case(rig, [""], {})?
   editor_case(rig, [], {EDITOR: f"{rig.bin}/editor"})?
+  editor_case(rig, [], {EDITOR: "'unterminated"})?
   editor_case(rig, [], {EDITOR: f"{rig.bin}/editor", FIXTURE_EDITOR_EXIT: "3"})
 }
 
@@ -380,7 +391,7 @@ proc missing_key_vault_failure_and_dirty_tree_prevent_launch(rig: Rig) -> Result
 proc vault_unlock_retains_controlling_terminal(rig: Rig) -> Result[Unit, Error] {
   let pty = unix.open_pty()?
   defer { unix.close_fd(pty.master)? }
-  let words = clean_argv(rig, {FIXTURE_REQUIRE_TTY: "1"}, [python.display(), "-I", launcher.display(), "test"])
+  let words = clean_argv(rig, {FIXTURE_REQUIRE_TTY: "1"}, ["/bin/sh", launcher.display(), "test"])
   let child = unix.spawn_with_tty(process.command_argv(words[0], words, cwd: rig.repo), pty.name)?
   unix.close_fd(pty.replica)?
   let output = xsh_test.pty_read(pty.master, "", 400)?
@@ -478,7 +489,7 @@ proc interrupted(rig: Rig, name: Str, number: Int) -> Result[Unit, Error] {
   rig.capture.remove()?
   let output = fp"{rig.work}/job-out"
   let errors = fp"{rig.work}/job-err"
-  let words = clean_argv(rig, {FIXTURE_BLOCK: "1"}, [python.display(), "-I", launcher.display(), "test"])
+  let words = clean_argv(rig, {FIXTURE_BLOCK: "1"}, ["/bin/sh", launcher.display(), "test"])
   let child = spawn process.command_argv(words[0], words, cwd: rig.repo, stdin: p"/dev/null", stdout: output, stderr: errors)?
   defer {
     child.cancel("KILL")?

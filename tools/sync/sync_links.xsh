@@ -306,7 +306,7 @@ export proc discover(root: Path, target: Path, platform: Str) -> Result[Discover
   if "\t" in target.display() or "\t" in target_real.display() {
     return Err(LinkError.Invalid("target directory contains a tab"))
   }
-  let has_policy = lexists(fp"{root}/harnesses.json") or followed_kind(fp"{root}/tools/sync/harnesses.py") == "file"
+  let has_policy = lexists(fp"{root}/harnesses.json") or followed_kind(fp"{root}/tools/sync/harnesses.xsh") == "file"
   let switches: Map[Bool]? = if has_policy { read_switches(root)? } else { null }
   let temporary = fs.tempdir()?
   defer { temporary.close()? }

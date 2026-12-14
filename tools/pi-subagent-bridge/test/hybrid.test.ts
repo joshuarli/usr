@@ -244,7 +244,7 @@ test("expert stays on its Devin SWE-2.1 max route and is blocked while Devin bri
 })
 
 test("Command Code availability requires the executable behind a PATH shim", async () => {
-  const f = fixture(), previous = { HOME: process.env.HOME, PATH: process.env.PATH }
+  const f = fixture(), previous = { HOME: process.env.HOME, PATH: process.env.PATH, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, SYNC_XSH_CACHE: process.env.SYNC_XSH_CACHE }
   try {
     const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), undefined, noCodex)
     const shims = fileURLToPath(new URL("../../../dotfiles/base/.local/lib/harness-shims", import.meta.url))
@@ -253,10 +253,17 @@ test("Command Code availability requires the executable behind a PATH shim", asy
     mkdirSync(bin, { recursive: true })
     mkdirSync(join(checkout, "dotfiles/base/.local/bin"), { recursive: true })
     mkdirSync(join(checkout, "tools/sync"), { recursive: true })
+    mkdirSync(join(checkout, "bootstrap"), { recursive: true })
     writeFileSync(join(checkout, "harnesses.json"), JSON.stringify(ALL_HARNESSES))
     copyFileSync(new URL("../../../dotfiles/base/.local/bin/harness-enabled", import.meta.url), checker)
-    copyFileSync(new URL("../../sync/harnesses.py", import.meta.url), join(checkout, "tools/sync/harnesses.py"))
+    for (const name of ["harness_enabled.xsh", "harnesses.xsh"]) {
+      copyFileSync(new URL(`../../sync/${name}`, import.meta.url), join(checkout, "tools/sync", name))
+    }
+    for (const name of ["xsh-run", "xsh-runtime.lock"]) {
+      copyFileSync(new URL(`../../../bootstrap/${name}`, import.meta.url), join(checkout, "bootstrap", name))
+    }
     symlinkSync(checker, join(bin, "harness-enabled"))
+    process.env.SYNC_XSH_CACHE = process.env.SYNC_XSH_CACHE ?? join(previous.XDG_CACHE_HOME ?? join(previous.HOME ?? "", ".cache"), "usr-xsh")
     process.env.HOME = f.root
     process.env.PATH = shims + ":" + previous.PATH
     assert.equal((await bridge.modelCheck(f.cwd, "scout")).command_code?.available, false)

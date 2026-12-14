@@ -84,7 +84,7 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
   - `tools/mdtool`: Unicode normalization, regex lookaround and backreferences, Unicode `\w`, and a diff library ([xsh#225](https://github.com/laputa-systems/xsh/issues/225)).
   - `src/wol.py`: UDP ([xsh#229](https://github.com/laputa-systems/xsh/issues/229)).
   - `tools/hook-fastpath` replay and shell: a TCP listener and child rusage (xsh#229).
-  - `tools/sync/test_xsh_acquire.py` and the trimmed `xsh_prepared.py` it imports: a TCP/TLS loopback server (xsh#229) and keeping a new-session child owned by its handle ([xsh#232](https://github.com/laputa-systems/xsh/issues/232), fix in xsh#234).- **Blocked on releases:**
+  - `tools/sync/test_xsh_acquire.py` and the trimmed `xsh_prepared.py` it imports: an HTTPS loopback server with server-side TLS (xsh#229; `net.listen` from xsh#238 has no TLS) and keeping a new-session child owned by its handle ([xsh#232](https://github.com/laputa-systems/xsh/issues/232), fix in xsh#234).- **Blocked on releases:**
   - `tools/usr-hook` release inputs need the next usr-hook release.
   - USR-173 needs an XSH release that carries xsh#223; releases are dispatched by hand (`release.yml`), not scheduled, and the latest (`release-439ecf3d`) predates #223. Then bump `bootstrap/xsh-runtime.lock` and finish branch `perf/ownership-stream-digest`.
   - USR-175 and USR-176 need a buildlib release containing BLIB-12 and BLIB-13 (buildlib #105, merged) published to the registry. That release is the owner's.
@@ -391,7 +391,7 @@ Freeze workload and thresholds at CM-0; no post-hoc exclusion of failed tasks. A
 - **Default:** by owner decision (2026-12-12) sync runs XSH from `bootstrap/xsh-runtime.lock` and `bootstrap/xsh-library.lock`; a nonempty `SYNC_EXECUTOR` exits 2. The open qualification gaps (USR-183, Linux arm64 public fetch) and cost gaps (fresh `links` 9.5 to 14 times Python wall time before the durability change; 89 to 132 MiB peak RSS) are accepted. Until the executor deletion lands, reverting the flip commit is the only rollback; formats are unchanged, so a reverted Python reads an XSH home.
 - **No fallback:** a command XSH cannot run exits 2 before anything changes; it never falls back to Python.
 - **Compatibility:** XSH keeps reading Python-era state (records, proofs, `.dl-owned-*` temporaries, hard-link-published links, link journals); tests pin it as recorded input.
-- **Out of scope:** the developer runners (`check`, `check docs`, `check-parallel`) on `bootstrap/buildlib-run`; `buildlib-run` and `python.lock`; `harnesses.py`, `pi_release.py`, `pi_offline.py`; other allowlisted Python tools; the standalone Buildlib archive.
+- **Out of scope:** the developer runners (`check`, `check docs`, `check-parallel`) on `bootstrap/buildlib-run`; `buildlib-run` and `python.lock`; other allowlisted Python tools; the standalone Buildlib archive.
 - **Performance acceptance:** the usr sync rows (`make bench`, `tools/bench/bench.py`) are XSH's performance workload. Measure it only after correctness, on a quiet host, in the cold, warm and edited prepared-cache states, with exact runtime and source identities.
 
 ### State
@@ -490,7 +490,7 @@ The agreed consumer pin has `schema: 1`, `release_url`, `builder_revision`, `pro
 
 Release assets include `SHA256SUMS` and `provenance.json`. The latter repeats schema, builder revision and target records containing target/profile/archive/hash/size. Its exact bytes must match the committed provenance digest. Downloaded checksums must agree with the pin. Tags locate assets; they never replace committed digest authority. Never resolve latest.
 
-The staged consumer is `tools/sync/pi_release.py`; its acceptance command is `TMPDIR="$PWD/.work/tmp" python3 -I tools/pi/test_release_install.py`. Routine sync uses it with `tools/pi/runtime.pin.json`. It retains verified generations and switches one selection symlink that the launcher and bridge both follow. The previous vendored prefix at `share/pi` is preserved for explicit removal, not adopted. Rollback is a revert of the pin commit; the earlier generation or its immutable release remains available.
+The staged consumer is `tools/sync/pi_release.py`; its acceptance command is `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_release_install`. Routine sync uses it with `tools/pi/runtime.pin.json`. It retains verified generations and switches one selection symlink that the launcher and bridge both follow. The previous vendored prefix at `share/pi` is preserved for explicit removal, not adopted. Rollback is a revert of the pin commit; the earlier generation or its immutable release remains available.
 
 ### Current baseline
 
@@ -532,7 +532,7 @@ Total compressed baseline: 111,101,952 bytes. Symlink targets are not counted tw
 
 Update or retire `tools/pi` tests, `tools/checks/check_registry.xsh`, old `vendor.py`/`build-runtime.sh`, Pi build/verify/Alpine workflows, sync/worker registration, the actual `/pi-update` SKILL.md and its SKILLS.md description, and current operator docs in the same cutover. `/pi-update` must build/verify/publish in the builder and bump the consumer only after compatibility proof. Routine sync consumes the existing pin.
 
-Retain meaningful offline/runtime fixtures. Run `test_sync_bridge_offline.py` only in a disposable checkout. Audit all tracked references to retired paths; historical ticket/plan evidence is not a live caller. `git ls-files vendor/pi` must become empty only after durable provenance preservation and accepted replacement delivery. Never rewrite history to remove old blobs.
+Retain meaningful offline/runtime fixtures. Run `test_pi_bridge_offline` only in a disposable checkout. Audit all tracked references to retired paths; historical ticket/plan evidence is not a live caller. `git ls-files vendor/pi` must become empty only after durable provenance preservation and accepted replacement delivery. Never rewrite history to remove old blobs.
 
 Extracted-runtime local proof commands use `node --import RUNTIME/node_modules/tsx/dist/loader.mjs` with `tools/pi/test_sdk_protocol.mjs RUNTIME` and `tools/pi/verify-extensions.mjs RUNTIME`. The separate `test_runtime_protocol.mjs RUNTIME [MUSE_EXECUTABLE]` probes the installed Muse host before any model turn. It does not establish account entitlement or close USR-50.
 

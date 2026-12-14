@@ -23,6 +23,14 @@ sys.stderr.write("upstream stderr\n")
 sys.exit(int(os.environ.get("HARNESS_TEST_STATUS", "0")))
 """
 
+proc xsh_cache() -> Str {
+  let given = env.get("SYNC_XSH_CACHE") ?? ""
+  if given != "" { return given }
+  let xdg = env.get("XDG_CACHE_HOME") ?? ""
+  if xdg != "" { return f"{xdg}/usr-xsh" }
+  f"{env.get("HOME") ?? ""}/.cache/usr-xsh"
+}
+
 pure env_argv(scene: Map[Str]) -> List[Str] {
   ["/usr/bin/env", "-i"] + [f"{key}={value}" for {key, value} in scene]
 }
@@ -62,9 +70,11 @@ proc build(work: Path) -> Result[Rig, Error] {
   let helper = fp"{repo}/dotfiles/base/.local/bin/harness-enabled"
   helper.parent().mkdir(parents: true)?
   xsh_test.write_exec(helper, fp"{source}/dotfiles/base/.local/bin/harness-enabled".read_text()?)?
-  let reader = fp"{repo}/tools/sync/harnesses.py"
-  reader.parent().mkdir(parents: true)?
-  reader.write(fp"{source}/tools/sync/harnesses.py".read_text()?)?
+  for file in ["tools/sync/harness_enabled.xsh", "tools/sync/harnesses.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"] {
+    let copy = fp"{repo}/{file}"
+    copy.parent().mkdir(parents: true)?
+    copy.write(fp"{source}/{file}".read_text()?)?
+  }
   var switches: Map[Bool] = {}
   for id in switch_ids {
     switches[id] = true
@@ -75,7 +85,7 @@ proc build(work: Path) -> Result[Rig, Error] {
   pi_settings.write("{\"defaultProvider\": \"opencode-go\", \"defaultModel\": \"fixture\"}")?
   let client = fp"{home}/fake.py"
   client.write(fake)?
-  var links = f"ln -s '{helper}' '{bin}/harness-enabled' && ln -s '{python}' '{bin}/python3'"
+  var links = f"ln -s '{helper}' '{bin}/harness-enabled'"
   for name in names {
     links += f" && ln -s '{shim_source}/{name}' '{shims}/{name}'"
     xsh_test.write_exec(fp"{bin}/{name}", f"#!/bin/sh\nexec '{python}' -I -S '{client}' \"$@\"\n")?
@@ -83,7 +93,7 @@ proc build(work: Path) -> Result[Rig, Error] {
   let linked = shell(links)?
   xsh_test.same_int(linked.err, linked.code, 0)?
   var scene: Map[Str] = {
-    HOME: home.display(), PATH: f"{shims}:{shims}:{bin}", HARNESS_TEST_CAPTURE: f"{home}/capture.json",
+    HOME: home.display(), PATH: f"{shims}:{shims}:{bin}:/usr/bin:/bin", SYNC_XSH_CACHE: xsh_cache(), HARNESS_TEST_CAPTURE: f"{home}/capture.json",
     HARNESS_TEST_KEEP: "ordinary inherited value",
   }
   for name in policy_env {
@@ -483,7 +493,7 @@ proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig:
 
 proc switch_helper_parser_rejects_usage_errors_and_preserves_launch_help(rig: Rig) -> Result[Unit, Error] {
   for args in [["missing"], ["--auth-export"], ["cmd", "--launch"], ["pi", "--auth-export"], ["opencode", "--auth-export", "extra"],
-               ["pi", "--la"], ["pi", "--bad", "--launch", "--"]] {
+               ["pi", "--la"], ["pi", "--bad", "--launch", "--"], ["-é"], ["pi", "-é"]] {
     let result = helper_run(rig, rig.scene, args)?
     xsh_test.same_int(json.encode(args)?, result.code, 2)?
     xsh_test.has(json.encode(args)?, result.err, "usage: harness-enabled")?

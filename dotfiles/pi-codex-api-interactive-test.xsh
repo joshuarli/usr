@@ -75,7 +75,7 @@ proc pipes_rejected_and_invalid_options_do_not_unlock(rig: pi_launcher.Rig) -> R
 proc sigint_cleans_profile_and_retains_signal_death(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   let output = fp"{rig.root}/job-out"
   let errors = fp"{rig.root}/job-err"
-  let command = process.command_argv(rig.python, [rig.python, "-I", launcher.display(), "--print", "fixture"], cwd: rig.repo,
+  let command = process.command_argv("/bin/sh", ["/bin/sh", launcher.display(), "--print", "fixture"], cwd: rig.repo,
                                      env: {key: bytes.from_text(value) for {key, value} in pi_launcher.environment(rig, {FIXTURE_WAIT: "1"})},
                                      stdin: p"/dev/null", stdout: output, stderr: errors)
   let child = spawn command?
@@ -95,6 +95,30 @@ proc sigint_cleans_profile_and_retains_signal_death(rig: pi_launcher.Rig) -> Res
   xsh_test.lacks("output", output.read_text()? + errors.read_text()?, pi_launcher.secret())?
   let capture = json.decode(fp"{rig.root}/capture.json".read_text()?)?.require(Capture)?
   xsh_test.expect(!Path(capture.argv[2]).exists()?, "profile directory was kept")
+}
+
+proc terminal_session_restores_the_terminal_and_hints_resume(rig: pi_launcher.Rig) -> Result[Unit, Error] {
+  let pty = unix.open_pty()?
+  defer { unix.close_fd(pty.master)? }
+  let command = process.command_argv("/bin/sh", ["/bin/sh", launcher.display()], cwd: rig.repo,
+                                     env: {key: bytes.from_text(value) for {key, value} in pi_launcher.environment(rig, {FIXTURE_EXIT: "3"})})
+  let child = unix.spawn_with_tty(command, pty.name)?
+  unix.close_fd(pty.replica)?
+  let rest = xsh_test.pty_read(pty.master, "", 300)?
+  xsh_test.expect(rest.closed, "the launcher never closed its terminal")?
+  var ended: List[xsh_test.Reaped] = []
+  for _ in range(400) {
+    ended = [event for event in unix.reap_child_events()? if event.pid == child.pid]
+    break when ended.len() > 0
+    time.sleep(25ms)?
+  }
+  xsh_test.same_int("reaped", ended.len(), 1)?
+  xsh_test.same_int("status", ended[0].status.exit_code()?, 3)?
+  xsh_test.has("terminal backstop", rest.text, "\u{1b}[?25h")?
+  xsh_test.has("resume hint", rest.text, "Resume this API profile with: pi-codex-api-interactive --continue")?
+  xsh_test.lacks("terminal output", rest.text, pi_launcher.secret())?
+  let capture = json.decode(fp"{rig.root}/capture.json".read_text()?)?.require(Capture)?
+  xsh_test.expect(!capture.options.print, "print option was set")
 }
 
 proc help_and_version_are_offline_and_do_not_unlock(rig: pi_launcher.Rig) -> Result[Unit, Error] {
@@ -119,6 +143,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "preflight-failure-and-list-models-never-unlock" => preflight_failure_and_list_models_never_unlock(rig)
     "pipes-rejected-and-invalid-options-do-not-unlock" => pipes_rejected_and_invalid_options_do_not_unlock(rig)
     "sigint-cleans-profile-and-retains-signal-death" => sigint_cleans_profile_and_retains_signal_death(rig)
+    "terminal-session-restores-the-terminal-and-hints-resume" => terminal_session_restores_the_terminal_and_hints_resume(rig)
     "help-and-version-are-offline-and-do-not-unlock" => help_and_version_are_offline_and_do_not_unlock(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -127,7 +152,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 let cases = if args.len() > 0 { args } else {[
   "print-credential-pipe-and-failure-status", "preflight-failure-and-list-models-never-unlock",
   "pipes-rejected-and-invalid-options-do-not-unlock", "sigint-cleans-profile-and-retains-signal-death",
-  "help-and-version-are-offline-and-do-not-unlock",
+  "terminal-session-restores-the-terminal-and-hints-resume", "help-and-version-are-offline-and-do-not-unlock",
 ]}
 var failures = 0
 for name in cases {
