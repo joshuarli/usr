@@ -1985,13 +1985,13 @@
   ],
   "report": [
    {
-    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329 already exists; refusing to overwrite it",
+    "detail": "RuntimeError: install pnpm skipped: <root>/home/.local/share/pnpm-native/releases/v10.1.0-09074196899a already exists; refusing to overwrite it",
     "name": "tool:pnpm",
     "state": "failed"
    }
   ],
   "stderr": [
-   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native/releases/v10.1.0-00c67985f329 already exists; refusing to overwrite it"
+   "✗ Skipping pnpm: <root>/home/.local/share/pnpm-native/releases/v10.1.0-09074196899a already exists; refusing to overwrite it"
   ],
   "stdout": [],
   "tree": {
@@ -2019,7 +2019,7 @@
     "dir",
     493
    ],
-   ".local/share/pnpm-native/releases/v10.1.0-00c67985f329": [
+   ".local/share/pnpm-native/releases/v10.1.0-09074196899a": [
     "dir",
     493
    ],

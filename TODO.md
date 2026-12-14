@@ -208,12 +208,12 @@ Next: 213
 - **Fix with:** isolate-effects
 - **Effort:** S
 
-### USR-200 · P3 · test_xsh_tools_node defines home_stray but never runs it
+### USR-200 · P3 · test_xsh_tools_node has no stray-home refusal case
 
 - **Area:** Tests · sync node
-- **Where:** tools/sync/test_xsh_tools_node.py:999 (nested case home_stray)
-- **Problem:** The nested case home_stray() is defined but missing from the cases tuple it belongs to, so the stray-home coverage it was written for never runs.
-- **Recommendation:** Add it to the cases tuple or delete it after confirming the behaviour is covered elsewhere. Acceptance: the case runs and passes, or a cited test covers the same behaviour.
+- **Where:** tools/sync/test_xsh_tools_node.xsh (agent_browser_refusal_rows)
+- **Problem:** The Python test defined a nested case home_stray() that was missing from the cases tuple it belonged to, so it never ran; the XSH port keeps the cases that ran and has no stray-home row, so that coverage is still missing.
+- **Recommendation:** Add a row that makes the native home an empty directory and records its refusal, or confirm the behaviour is covered elsewhere. Acceptance: the case runs and passes, or a cited test covers the same behaviour.
 - **Fix with:** root-cause
 - **Effort:** S
 
