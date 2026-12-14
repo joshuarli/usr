@@ -72,7 +72,7 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - `make test` and `make lint`: the Pi offline SDK check isolates coordinator role markers from the invoking worker.
 - `sync` CLI, links and ownership formats (suite): `tools/sync/test_links.xsh`, `test_integration.xsh`, `test_xsh_ownership.xsh`, `test_xsh_uninstall.xsh`.
 - Tool-call hook conformance and baseline: `tools/hook-fastpath/test_replay.py` (changed-only); `python3 -I tools/hook-fastpath/replay.py check --reference` (offline) and `bench --reference` (timed, separate from tests).
-- `sync` installers and archives: `tools/sync/test_xsh_tools_*.py` (suite, except `test_xsh_tools_archive.py`: direct); agent-mail MCP registration and Intercom retirement: `tools/sync/test_xsh_bridges.xsh` (direct).
+- `sync` installers and archives: `tools/sync/test_xsh_tools_*.xsh` (suite, except `test_xsh_tools_archive.xsh`: direct); agent-mail MCP registration and Intercom retirement: `tools/sync/test_xsh_bridges.xsh` (direct).
 - GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline (suite) and `gh actions-lock --verify` with GitHub authentication (CI).
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh` (suite); `decide` CLI and JSON: `tools/decide/tests/test.sh` (suite).
 - Changed-only: about 90 registered checks, including `tools/todo/tests/parity.sh`, `dotfiles/dsh-launcher-test.sh`, the `dotfiles/*-test.py` and `*-test.sh` launcher tests, and the skills, standards and power-policy checks. `sh sync check --plan` lists the ones a change selects.

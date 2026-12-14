@@ -28,9 +28,6 @@ tools/sync/test_capabilities.py
 tools/sync/test_checks.py
 tools/sync/test_integration.py
 tools/sync/test_xsh_acquire.py
-tools/sync/test_xsh_tools_archive.py
-tools/sync/test_xsh_tools_release.py
-tools/sync/test_xsh_uninstall.py
 tools/sync/xsh_prepared.py
 tools/usr-hook/notices.py
 tools/usr-hook/test_notices.py
