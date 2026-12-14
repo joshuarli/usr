@@ -4,62 +4,73 @@ type ProcRow = {pid: Int, ppid: Int, cpu: Str, start: Str, command: Str}
 
 let source = p".".resolve()?
 let tool = fp"{source}/dotfiles/base/.local/bin/cpu-guard"
-let python = process.which("python3")?
-let spin = "while True: pass"
+let xsh = applet.current_exe()?
+let spin = "while :; do :; done"
 let spawn_source = r"""
-import os, subprocess, sys
-for _ in range(2):
-    child = subprocess.Popen([sys.executable, "-c", "while True: pass"], start_new_session=True)
-    with open(sys.argv[1], "a") as pids:
-        pids.write(f"{child.pid}\n")
-while True: pass
+let command = ["sh", "-c", "while :; do :; done", "sh", args[1]]
+var started: List[Str] = []
+for _ in range(2) {
+  let child = spawn process.command_argv("sh", command, stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", detach: true)?
+  started += [f"{child.pid}"]
+}
+fp"{args[0]}".write(started.join("\n") + "\n")?
+while true {}
 """
 let adapter = r"""
-import dataclasses
-import importlib.machinery
-import importlib.util
-import json
-import sys
+use cpu_guard
 
-loader = importlib.machinery.SourceFileLoader("cpu_guard", sys.argv[1])
-spec = importlib.util.spec_from_loader("cpu_guard", loader)
-assert spec is not None
-guard = importlib.util.module_from_spec(spec)
-sys.modules["cpu_guard"] = guard
-loader.exec_module(guard)
-mode, data = sys.argv[2], sys.argv[3]
+type Row = {pid: Int, ppid: Int, cpu: Str, start: Str, command: Str}
+type Case = {cores: Any, window: Any, spin: Any, steps: List[List[Any]]}
 
+pure number(value: Any) -> Result[Float, Error] {
+  match value.require(Float) {
+    Ok(whole) => Ok(whole)
+    Err(_) => Ok(value.require(Int)?.float())
+  }
+}
 
-def row(proc):
-    return {**dataclasses.asdict(proc), "cpu": f"{proc.cpu:.3f}"}
+pure shown(found: cpu_guard.Row) -> Result[Row, Error] {
+  Ok(Row(pid: found.pid, ppid: found.ppid, cpu: found.cpu.format_number("f", 3)?, start: found.start, command: found.command))
+}
 
-
-if mode == "ps-time":
-    print(f"{guard.parse_ps_time(data):.6f}")
-elif mode == "ps":
-    print(json.dumps(row(guard.parse_ps(data)[12])))
-elif mode == "stat":
-    print(json.dumps(row(guard.parse_proc_stat(99, data, 100))))
-else:
-    case = json.loads(data)
-    detector = guard.Detector(cores=case["cores"], window=case["window"], spin=case["spin"])
-    for now, cpu in case["steps"]:
-        reason = detector.observe(now, {10: guard.Proc(10, 1, cpu, "s", "x")})
-        print("-" if reason is None else reason)
+let mode = args[0]
+let data = args[1]
+if mode == "ps-time" {
+  print (cpu_guard.parse_ps_time(data)?.format_number("f", 6)?)
+} else if mode == "ps" {
+  print (json.encode(shown(cpu_guard.parse_ps(data)?["12"])?)?)
+} else if mode == "stat" {
+  print (json.encode(shown(cpu_guard.parse_proc_stat(99, data, 100)?)?)?)
+} else {
+  let case = json.decode(data)?.require(Case)?
+  let limit: Float? = if case.spin == null { null } else { number(case.spin)? }
+  var detector = cpu_guard.detector(number(case.cores)?, number(case.window)?, limit)
+  for step in case.steps {
+    let verdict = cpu_guard.observe(detector, number(step[0])?, [cpu_guard.Row(pid: 10, ppid: 1, cpu: number(step[1])?, start: "s", command: "x")])?
+    detector = verdict.detector
+    print (verdict.reason ?? "-")
+  }
+}
 """
+let fixtures = fs.tempdir()?
+let adapter_file = fp"{fixtures.host_path()?}/adapter.xsh"
+let spawner_file = fp"{fixtures.host_path()?}/spawner.xsh"
+adapter_file.write(adapter)?
+spawner_file.write(spawn_source)?
+let module_path = fp"{source}/tools/cpu-guard".display()
 
 pure zeros(count: Int) -> List[Str] {
   ["0" for _ in range(count)]
 }
 
 proc library(mode: Str, data: Str) -> Result[Str, Error] {
-  let result = xsh_test.exec([python.display(), "-I", "-B", "-c", adapter, tool.display(), mode, data], source)?
+  let result = xsh_test.exec([xsh.display(), adapter_file.display(), mode, data], source, overlay: xsh_test.single("XSH_MODULE_PATH", module_path))?
   xsh_test.same_int(f"{mode} exit", result.code, 0)?
   Ok(result.out)
 }
 
 proc run_guard(argv: List[Str], limit: Duration = 30s) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec([python.display(), "-I", tool.display()] + argv, source, limit: limit)
+  xsh_test.exec([tool.display()] + argv, source, limit: limit)
 }
 
 proc stop_marked(marker: Str) -> Result[Unit, Error] {
@@ -167,14 +178,42 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     }
     "status-passes-through" => {
       xsh_test.same_int("exit 3", run_guard(["--", "sh", "-c", "exit 3"])?.code, 3)?
+      xsh_test.same_int("killed by KILL", run_guard(["--", "sh", "-c", "kill -9 $$"])?.code, 137)?
       xsh_test.same_int("missing command", run_guard(["--", f"{dir}/missing"])?.code, 127)?
       xsh_test.same_int("zero cores", run_guard(["--cores", "0", "--", "true"])?.code, 125)
+    }
+    "option-parsing-follows-the-argparse-contract" => {
+      let usage = "usage: cpu-guard [--cores N] [--window S] [--spin S] [--grace S] [--interval S] -- COMMAND [ARG...]\n"
+      for argv in [["--co=2", "--", "true"], ["--cores=2", "--window", "1", "true"], ["--cores", "1", "--cores", "2", "--", "true"],
+                   ["--", "true", "--cores", "2"], ["--cores", "2", "true", "--window", "x"]] {
+        let result = run_guard(argv)?
+        xsh_test.same_int(argv.join(" "), result.code, 0)?
+      }
+      let bare = run_guard(["--"])?
+      xsh_test.same_int("bare separator exit", bare.code, 125)?
+      xsh_test.same("bare separator stderr", bare.err, usage)?
+      let separated = run_guard(["--", "--cores", "2"])?
+      xsh_test.same_int("option after separator is the command", separated.code, 127)?
+      xsh_test.same("option after separator stderr", separated.err, "cpu-guard: [Errno 2] No such file or directory: '--cores'\n")?
+      let unknown = run_guard(["--bogus"])?
+      xsh_test.same_int("unknown exit", unknown.code, 2)?
+      xsh_test.same("unknown stderr", unknown.err, usage + "cpu-guard: error: unrecognized arguments: --bogus\n")?
+      let invalid = run_guard(["--cores", "abc", "--", "true"])?
+      xsh_test.same_int("invalid exit", invalid.code, 2)?
+      xsh_test.same("invalid stderr", invalid.err, usage + "cpu-guard: error: argument --cores: invalid float value: 'abc'\n")?
+      let missing = run_guard(["--spin"])?
+      xsh_test.same_int("missing exit", missing.code, 2)?
+      xsh_test.same("missing stderr", missing.err, usage + "cpu-guard: error: argument --spin: expected one argument\n")?
+      let negative = run_guard(["--cores", "-1", "--", "true"])?
+      xsh_test.same_int("negative exit", negative.code, 125)?
+      xsh_test.same("negative stderr", negative.err, usage)
     }
     "a-tree-over-its-core-limit-is-stopped-including-detached-grandchildren" => {
       let pids = fp"{dir}/pids"
       let started = time.now()
+      defer { stop_marked(dir.display())? }
       let result = run_guard(["--cores", "1.5", "--window", "2", "--interval", "0.25", "--grace", "1", "--",
-                          python.display(), "-c", spawn_source, pids.display()])?
+                          xsh.display(), spawner_file.display(), pids.display(), dir.display()])?
       xsh_test.same_int(result.err, result.code, 124)?
       xsh_test.has("stderr", result.err, "cores over")?
       xsh_test.expect(time.now() - started < 15000, "guard took 15 seconds or longer")?
@@ -184,7 +223,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     }
     "a-single-spinner-is-stopped-by-spin-even-under-the-core-limit" => {
       defer { stop_marked(dir.display())? }
-      let result = run_guard(["--cores", "64", "--spin", "2", "--interval", "1", "--", python.display(), "-c", spin, dir.display()], limit: 120s)?
+      let result = run_guard(["--cores", "64", "--spin", "2", "--interval", "1", "--", "sh", "-c", spin, "sh", dir.display()], limit: 120s)?
       xsh_test.same_int(result.err, result.code, 124)?
       xsh_test.has("stderr", result.err, "held a full core")
     }
@@ -202,7 +241,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     }
     "a-signal-to-the-guard-stops-the-tree" => {
       let pidfile = fp"{dir}/sleeper"
-      let child = spawn process.command_argv(python.display(), [python.display(), "-I", tool.display(), "--interval", "0.25", "--grace", "1", "--",
+      let child = spawn process.command_argv(tool.display(), [tool.display(), "--interval", "0.25", "--grace", "1", "--",
                                               "sh", "-c", r"""sleep 300 & echo $! > "$1"; wait""", "sh", pidfile.display()],
                                              stdin: p"/dev/null", stdout: p"/dev/null", stderr: fp"{dir}/stderr")?
       defer { child.cancel("KILL")? }
@@ -229,7 +268,7 @@ let cases = if args.len() > 0 { args } else {[
   "ps-time-formats", "ps-rows-keep-spaced-start-and-command", "proc-stat-with-parentheses-in-the-command-name",
   "tree-average-trips-only-after-a-full-window-above-the-limit", "load-at-the-limit-passes",
   "spin-needs-one-process-at-a-full-core-for-the-whole-period", "help-examples-and-bare-invocation",
-  "help-names-the-maintainer-and-support-route", "status-passes-through",
+  "help-names-the-maintainer-and-support-route", "status-passes-through", "option-parsing-follows-the-argparse-contract",
   "a-tree-over-its-core-limit-is-stopped-including-detached-grandchildren",
   "a-single-spinner-is-stopped-by-spin-even-under-the-core-limit", "light-work-completes",
   "leftover-descendants-are-stopped-when-the-command-exits", "a-signal-to-the-guard-stops-the-tree",
@@ -238,5 +277,6 @@ var failures = 0
 for name in cases {
   if !xsh_test.report(name, run_case(name)) { failures += 1 }
 }
+fixtures.close()?
 exit 1 when failures > 0
 print f"{cases.len()} cases passed"
