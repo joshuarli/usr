@@ -1,6 +1,6 @@
 # Host CPU budget
 
-[`cpu-slot`](../dotfiles/linux/.local/bin/cpu-slot) gives heavy jobs on a Linux host a share of one CPU budget, so parallel lanes cannot stack builds, test containers and proof jobs onto every core. It is Linux-only because it pins jobs with `sched_setaffinity`.
+[`cpu-slot`](../dotfiles/linux/.local/bin/cpu-slot) gives heavy jobs on a Linux host a share of one CPU budget, so parallel lanes cannot stack builds, test containers and proof jobs onto every core. It is Linux-only because it pins jobs with `sched_setaffinity`. The implementation is XSH, in [`tools/cpu-slot/main.xsh`](../tools/cpu-slot/main.xsh), run through the pinned runtime by the launcher.
 
 ## Pool and reserve
 
@@ -18,6 +18,6 @@ The command runs pinned to exactly the granted CPUs, with `CPU_SLOT_CPUS` (a com
 
 ## Timeouts and signals
 
-The command runs in its own session. When it exits, times out (`--timeout`, exit 124), or `cpu-slot` receives SIGINT, SIGTERM or SIGHUP, every process still in that process group gets SIGTERM, then SIGKILL after `--grace` (default 10s). The CPUs are released only after the group is gone, so a timed-out step cannot leave a grandchild running on budgeted CPUs, unlike BusyBox `timeout`, which signals only its direct child.
+The command leads its own process group, in the session of the caller. When it exits, times out (`--timeout`, exit 124), or `cpu-slot` receives SIGINT, SIGTERM or SIGHUP, every process still in that process group gets SIGTERM, then SIGKILL after `--grace` (default 10s). The CPUs are released only after the group is gone, so a timed-out step cannot leave a grandchild running on budgeted CPUs, unlike BusyBox `timeout`, which signals only its direct child.
 
-A descendant that starts its own session leaves the process group. Use [`cpu-guard`](../dotfiles/base/.local/bin/cpu-guard), which tracks every descendant, for commands that do that or that may spin.
+A descendant that starts its own session leaves the process group. A command that reads the terminal interactively should not run under `cpu-slot`: its group is not the terminal's foreground group, so a read stops it. Use [`cpu-guard`](../dotfiles/base/.local/bin/cpu-guard), which tracks every descendant, for commands that do that or that may spin.

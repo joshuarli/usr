@@ -240,7 +240,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "sync", "tools/sync/*.xsh",
       "tools/sync/tools.lock.json", @XSH_RUNTIME], tmpdir: true),
     chk("cpu-guard", [CPUGUARD], xt("cpu-guard", []), ["dotfiles/base/.local/bin/cpu-guard", "tools/cpu-guard/", "dotfiles/cpu-guard-test.xsh", @XSH_TEST], tmpdir: true),
-    chk("cpu-slot", [CPUSLOT], xt("cpu-slot", []), ["dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.xsh", @XSH_TEST, "docs/cpu-slot.md"],
+    chk("cpu-slot", [CPUSLOT], xt("cpu-slot", []), ["dotfiles/linux/.local/bin/cpu-slot", "tools/cpu-slot/", "dotfiles/cpu-slot-test.xsh", @XSH_TEST, "docs/cpu-slot.md"],
       tmpdir: true, platform: Linux),
     chk("sync-sh-syntax", [DAG], ["sh", "-n", "sync"], ["sync"]),
     chk("xsh-run", [XSH], ["sh", "bootstrap/xsh-run-test.sh"], ["bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"], tmpdir: true),
