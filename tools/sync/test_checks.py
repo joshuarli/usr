@@ -22,7 +22,7 @@ WORK = ROOT / ".work" / "tmp"
 ALL = frozenset({"node", "npm", "dash", "shellcheck", "uvx", "busybox"})
 LINUX = Host("linux", ALL, lambda: None, lambda: False)
 DARWIN = Host("darwin", ALL, lambda: None, lambda: False)
-PER_PUSH_XSH = {"xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
+PER_PUSH_XSH = {"xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
 SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}

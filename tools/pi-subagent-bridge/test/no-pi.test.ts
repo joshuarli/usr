@@ -2,8 +2,9 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, readFileSync, symlinkSync, readdirSync, renameSync } from "node:fs"
 import { execFileSync, spawn } from "node:child_process"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
 
 test("public Codex lifecycle works with a physically Pi-free bridge", async () => {
@@ -18,16 +19,13 @@ test("public Codex lifecycle works with a physically Pi-free bridge", async () =
     cpSync(new URL("../../sync", import.meta.url), join(root, "tools/sync"), { recursive: true })
     cpSync(new URL("../package.json", import.meta.url), join(root, "tools/pi-subagent-bridge/package.json"))
     writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: { foreign: { command: "preserve" } } }))
-    const installerEnv = { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root }
-    const guardedInstaller = `import runpy, sys, urllib.request
-def trapped(*args, **kwargs):
-    raise RuntimeError("TRAPPED installer network access")
-urllib.request.urlopen = trapped
-sys.argv = sys.argv[1:]
-runpy.run_path(sys.argv[0], run_name="__main__")
-`
+    const prepared = join(root, "xsh-prepared")
+    mkdirSync(prepared, { mode: 0o700 })
+    const cache = process.env.SYNC_XSH_CACHE ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "usr-xsh")
+    const installerEnv = { PATH: bin + ":" + process.env.PATH, HOME: home, TMPDIR: root, SYNC_XSH_CACHE: cache, XSH_PREPARED_CACHE: prepared, BRIDGE_ROOT: root }
+    const worker = fileURLToPath(new URL("../../sync/run-xsh.sh", import.meta.url))
     for (const action of ["install", "install", "check"]) {
-      execFileSync("python3", ["-I", "-c", guardedInstaller, join(root, "tools/sync/claude-worker.py"), action, "--core"], { env: installerEnv })
+      execFileSync("sh", [worker, "bridge_worker", "claude", action, "--core"], { env: installerEnv })
     }
     assert.equal(JSON.parse(readFileSync(join(home, ".claude.json"), "utf8")).mcpServers.foreign.command, "preserve")
     const piHome = join(root, "pi-home"), piConfig = join(piHome, ".pi/agent/mcp.json"), sentinel = join(piHome, ".pi/agent/sentinel.json")
@@ -35,7 +33,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     writeFileSync(piConfig, JSON.stringify({ mcpServers: { foreign: { command: "preserve" } } }))
     writeFileSync(sentinel, "preserve sentinel")
     for (const action of ["install", "install", "check"]) {
-      execFileSync("python3", ["-I", "-c", guardedInstaller, join(root, "tools/sync/pi-worker.py"), action, "--core"], { env: { ...installerEnv, HOME: piHome } })
+      execFileSync("sh", [worker, "bridge_worker", "pi", action, "--core"], { env: { ...installerEnv, HOME: piHome } })
     }
     assert.equal(JSON.parse(readFileSync(piConfig, "utf8")).mcpServers.foreign.command, "preserve")
     assert.equal(readFileSync(sentinel, "utf8"), "preserve sentinel")

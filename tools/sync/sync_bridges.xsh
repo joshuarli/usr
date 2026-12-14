@@ -903,7 +903,7 @@ export proc mail_remove(ctx: MailEnv) -> Result[Unit, Error] {
   mail_result(remove_inner_mail(ctx))
 }
 
-## What `claude-worker.py` and `pi-worker.py` read from the environment and the switchboard; an empty `state_home`, `data_home` or `path` means unset, and `enabled` is the `pi-subagent-bridge` switch.
+## What the Claude and Pi bridge workers (`bridge_worker.xsh`) read from the environment and the switchboard; an empty `state_home`, `data_home` or `path` means unset, and `enabled` is the `pi-subagent-bridge` switch.
 export type WorkerEnv = {root: Str, home: Str, state_home: Str, data_home: Str, path: Str, enabled: Bool}
 
 type Worker = {label: Str, claude: Bool, prefix: Str, config: Str, owner: Str, registered: Str, script: Str}
@@ -1142,13 +1142,13 @@ proc worker_result(worker: Worker, outcome: Result[Unit, Error]) -> Result[Unit,
   }
 }
 
-## Run a `claude-worker.py` action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the helper prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Claude worker bridge: `.
+## Run a Claude bridge worker action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the worker prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Claude worker bridge: `.
 export proc claude_run(ctx: WorkerEnv, action: Str, core: Bool) -> Result[Unit, Error] {
   let worker = claude_worker()
   worker_result(worker, worker_run(ctx, worker, action, core))
 }
 
-## Run a `pi-worker.py` action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the helper prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Pi worker bridge: `.
+## Run a Pi bridge worker action (`plan`, `check`, `install` or `remove`; `core` skips the dependency link), printing the lines the worker prints except `check`'s `ok:` line, and failing with the text it writes to stderr after `sync: Pi worker bridge: `.
 export proc pi_run(ctx: WorkerEnv, action: Str, core: Bool) -> Result[Unit, Error] {
   let worker = pi_worker()
   worker_result(worker, worker_run(ctx, worker, action, core))
