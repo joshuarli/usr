@@ -71,25 +71,22 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
 | PY-6 | Hook path: `dotfiles/base/.config/devin/hooks/pi-bridge-guard.py`, `tools/standards`, `tools/mail`, `tools/hook-fastpath`, `tools/usr-hook` Python | L |
 | PY-7 | `tools/code-mode`, `tools/pi` | M |
 | PY-8 | `tools/sync` Python tests, after PY-T | L |
+| PY-10 | Extensionless Python executables in `dotfiles/*/.local/bin` (not tracked by the `.py` allowlist): agent tools, host tools, Pi/Codex launchers | L |
 | PY-9 | Closeout: empty allowlist, drop Python-only bootstrap and CI setup, final `make test` timing on both platforms | S |
 
 ### Status (2026-12-14)
 
-- **PY-T done** ([#107](https://github.com/joshuarli/usr/pull/107)): checks run concurrently, and `make test` fell from 1313 s to 287–380 s on macOS arm64. PY-9 re-measures it on both platforms.
-- **Landed:** PY-1 (#108), PY-2 (#114), PY-3 (#113), PY-4 `decide` (#109), PY-4 `experiment`, `bench`, `skills` and `session` (#110), PY-5 (#111), PY-6 partial (#112), PY-7 (#116), PY-8 fixture harness (#115), harness and bridges tests (#119), link and integration tests (#120). Alongside: #117 fixed the `decide` redirect flake and USR-212, and #118 cut the warm `xsh-run` launch from 65.5 to 30.6 ms on macOS and from 2.31 to 1.09 ms on Linux.
-- **Running:** PY-8b (`test_xsh_tools_node`, `_pi`, `_bundles`, `_release`) and PY-8e (`test_xsh_ownership`, `_fleet`, `_doctor`, `_uninstall`, `_host`).
-- **Next:**
-  - After PY-8b: `test_xsh_tools_archive`, `test_xsh_recovery`, `test_xsh_rollback` and `test_xsh_concurrency` together, because recovery subclasses the archive tests and those import the release tests.
-  - PY-8f: the remaining non-test `tools/sync` Python (`claude-worker`, `pi-worker` and their tests, `capabilities`, `harnesses`, `report`, `pi_release`, `ctrs_release`, `pi_offline`, `offline/sitecustomize`).
-  - PY-9: `checks.py`, `test_checks.py` and `test_integration.py` are XSH (`tools/checks/`); `xsh_prepared.py` stays, trimmed to the runtime lookup and hermetic environment that `test_xsh_acquire.py` and `tools/pi/test_sync_bridge_offline.py` import, until those two port; then closeout.
+- **PY-T done** ([#107](https://github.com/joshuarli/usr/pull/107)): checks run concurrently, and `make test` fell from 1313 s to 287–380 s on macOS arm64. With the XSH check driver (#126) it runs in about 180 s. PY-9 re-measures it on both platforms.
+- **Landed:** PY-1 (#108), PY-2 (#114), PY-3 (#113), PY-4 `decide` (#109), PY-4 `experiment`, `bench`, `skills` and `session` (#110), PY-5 (#111), PY-6 partial (#112), PY-7 (#116), PY-8 fixture harness (#115), harness and bridges tests (#119), link and integration tests (#120), PY-8b node, Pi, bundle and release tests (#122), PY-8e host, ownership, uninstall, fleet and doctor tests (#123), PY-8f the remaining non-test `tools/sync` Python (#124), PY-8g archive, recovery, rollback and concurrency tests (#125), PY-9a the XSH check driver in `tools/checks/` (#126). Alongside: #117 fixed the `decide` redirect flake and USR-212, and #118 cut the warm `xsh-run` launch from 65.5 to 30.6 ms on macOS and from 2.31 to 1.09 ms on Linux.
+- **Running:** PY-10a (`spkill`, `worktree-retire`, `worktree-prepare`, `sweep`, `cleanup-sessions`), PY-10b (`agent-disk-pressure`, `cpu-guard`, `session-supervisor`, `sbx`, `model-attest`, `macos-free-memory`, `cpu-slot`) and PY-10c (`codex-api`, `pi-codex-api`, `pi-codex-api-interactive`, `harness-enabled` with `tools/sync/harnesses.py`, `pi_offline.py`, `pi_release.py`, and `tools/pi`'s `release_cache.py` and its two tests).
+- **Next:** PY-9 closeout once PY-10 lands: extend `tools/python-allowlist` to Python shebangs as well as `.py` files, then drop Python-only bootstrap and CI setup and re-time `make test` on both platforms. Not yet sliced: `dotfiles/base/.config/devin/hooks/pi-bridge-guard.py` and `tools/mail`, which keep the PY-6 hook-path latency contract.
 - **Blocked on XSH runtime features** (stay Python until a pinned XSH has them):
   - `tools/mdtool`: Unicode normalization, regex lookaround and backreferences, Unicode `\w`, and a diff library ([xsh#225](https://github.com/laputa-systems/xsh/issues/225)).
   - `src/wol.py`: UDP ([xsh#229](https://github.com/laputa-systems/xsh/issues/229)).
   - `tools/hook-fastpath` replay and shell: a TCP listener and child rusage (xsh#229).
-  - `tools/sync/test_xsh_acquire.py`: a TCP/TLS loopback server (xsh#229) and spawning a child in a new session ([xsh#232](https://github.com/laputa-systems/xsh/issues/232)).
-- **Blocked on releases:**
+  - `tools/sync/test_xsh_acquire.py` and the trimmed `xsh_prepared.py` it imports: a TCP/TLS loopback server (xsh#229) and keeping a new-session child owned by its handle ([xsh#232](https://github.com/laputa-systems/xsh/issues/232), fix in xsh#234).- **Blocked on releases:**
   - `tools/usr-hook` release inputs need the next usr-hook release.
-  - USR-173 needs the next scheduled XSH release, which carries xsh#223. Then bump `bootstrap/xsh-runtime.lock` and finish branch `perf/ownership-stream-digest`.
+  - USR-173 needs an XSH release that carries xsh#223; releases are dispatched by hand (`release.yml`), not scheduled, and the latest (`release-439ecf3d`) predates #223. Then bump `bootstrap/xsh-runtime.lock` and finish branch `perf/ownership-stream-digest`.
   - USR-175 and USR-176 need a buildlib release containing BLIB-12 and BLIB-13 (buildlib #105, merged) published to the registry. That release is the owner's.
 - **Follow-ups:**
   - `bootstrap/xsh-library-run` hashes its lock and every module on each launch, about 30 ms on macOS. Cutting it needs a library stamp kept outside the library directory.
