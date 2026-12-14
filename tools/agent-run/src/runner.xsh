@@ -436,6 +436,8 @@ proc launch_remote(
     turns: turn,
     slot: null,
     turn_guard: null,
+    claim: null,
+    accept: null,
   )
   record.save(run_dir, rec)?
   Ok(rec)
@@ -555,6 +557,8 @@ proc refresh_remote(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRe
     turns: rec.turns,
     slot: rec.slot,
     turn_guard: rec.turn_guard,
+    claim: rec.claim,
+    accept: rec.accept,
   )
   record.save(run_dir, updated)?
   Ok(updated)
@@ -604,6 +608,8 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
     turns: rec.turns,
     slot: rec.slot,
     turn_guard: rec.turn_guard,
+    claim: rec.claim,
+    accept: rec.accept,
   )
   if transport_state == "running" { return Ok(updated) }
   record.save(run_dir, updated)?
@@ -660,6 +666,8 @@ proc save_running_local(
     turns: turns,
     slot: null,
     turn_guard: null,
+    claim: null,
+    accept: null,
   )
   fp"{run_dir}/launcher.pid".write(f"{process.current_pid()?}")?
   record.save(run_dir, rec)
@@ -754,6 +762,8 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
     turns: 1,
     slot: null,
     turn_guard: null,
+    claim: null,
+    accept: null,
   )
   record.save(run_dir, rec)?
   Ok(LaneResult(run_dir: run_dir, rec: rec))
@@ -879,6 +889,8 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[Lan
     turns: next_turn,
     slot: existing.slot,
     turn_guard: existing.turn_guard,
+    claim: existing.claim,
+    accept: existing.accept,
   )
   record.save(run_dir, updated)?
   Ok(LaneResult(run_dir: run_dir, rec: updated))

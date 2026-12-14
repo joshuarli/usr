@@ -18,6 +18,25 @@ export type Ids = {thread_id: Str?, conversation_id: Str?, session_id: Str?}
 ## A capacity slot request: the pool spec, and once reserved the slot id and the build lock the lane takes for its own work.
 export type Slot = {pool: Str, id: Str?, lock: Str?}
 
+## A fleet claim held for a run, released during accept when fleet is on PATH.
+export type Claim = {target: Str, name: Str}
+
+## One pull request check observed during accept.
+export type AcceptCheck = {name: Str, status: Str, conclusion: Str?, ignored: Bool}
+
+## The worktree retirement result recorded by accept.
+export type AcceptRetire = {status: Str, detail: Str?}
+
+## The closeout outcome recorded in run.json after a successful merge.
+export type AcceptRecord = {
+  pr: Str,
+  merge_sha: Str,
+  url: Str?,
+  checks: List[AcceptCheck],
+  retire: AcceptRetire,
+  claim: Str?,
+}
+
 ## End-of-turn guard settings: the auto-continue ceiling and how many continue turns have run.
 export type TurnGuard = {auto_continue_max: Int, continues: Int}
 
@@ -50,6 +69,8 @@ export type RunRecord = {
   turns: Int,
   slot: Slot?,
   turn_guard: TurnGuard?,
+  claim: Claim?,
+  accept: AcceptRecord?,
 }
 
 ## State of a lane's effort evidence: "resolved" when observed, "unverified" when only requested or never reported, "not-applicable" for agy.
@@ -68,6 +89,27 @@ proc json_int(value: Int?) -> Str {
 
 proc json_bool(value: Bool) -> Str {
   if value { "true" } else { "false" }
+}
+
+proc encode_claim(value: Claim?) -> Result[Str, Error] {
+  if let held = value {
+    return Ok("{\"target\":" + json.encode(held.target)? + ",\"name\":" + json.encode(held.name)? + "}")
+  }
+  Ok("null")
+}
+
+proc encode_accept(value: AcceptRecord?) -> Result[Str, Error] {
+  if let done = value {
+    let checks = json.encode(done.checks)?
+    return Ok("{\"pr\":" + json.encode(done.pr)? +
+      ",\"merge_sha\":" + json.encode(done.merge_sha)? +
+      ",\"url\":" + json_str(done.url)? +
+      ",\"checks\":" + checks +
+      ",\"retire\":{\"status\":" + json.encode(done.retire.status)? +
+      ",\"detail\":" + json_str(done.retire.detail)? + "}" +
+      ",\"claim\":" + json_str(done.claim)? + "}")
+  }
+  Ok("null")
 }
 
 ## Encode a RunRecord as formatted JSON in stable key order.
@@ -118,6 +160,8 @@ export proc encode_json(rec: RunRecord) -> Result[Str, Error] {
     ",\"turns\":" + f"{rec.turns}" +
     ",\"slot\":" + slot_json +
     ",\"turn_guard\":" + guard_json +
+    ",\"claim\":" + encode_claim(rec.claim)? +
+    ",\"accept\":" + encode_accept(rec.accept)? +
     "}"
   let tokens = sync_json_text.tokens(raw)?
   Ok(sync_json_text.render(tokens, false)? + "\n")
@@ -209,6 +253,27 @@ proc req_bool(table: Map[Any], key: Str) -> Result[Bool, Error] {
   }
 }
 
+proc load_checks(value: Any) -> Result[List[AcceptCheck], Error] {
+  let items = match value.require(List[Any]) {
+    Ok(found) => found
+    Err(_) => { return Err(RecordError.Invalid("run.json: accept.checks must be a list")) }
+  }
+  var out: List[AcceptCheck] = []
+  for item in items {
+    let table = match item.require(Map[Any]) {
+      Ok(found) => found
+      Err(_) => { return Err(RecordError.Invalid("run.json: accept.checks entries must be objects")) }
+    }
+    out = out.push(AcceptCheck(
+      name: req_str(table, "name")?,
+      status: req_str(table, "status")?,
+      conclusion: opt_str(table, "conclusion")?,
+      ignored: req_bool(table, "ignored")?,
+    ))
+  }
+  Ok(out)
+}
+
 ## Read and validate run.json from run_dir.
 export proc load(run_dir: Path) -> Result[RunRecord, Error] {
   let location = fp"{run_dir}/run.json"
@@ -245,6 +310,30 @@ export proc load(run_dir: Path) -> Result[RunRecord, Error] {
   let guard_raw = opt_map(decoded, "turn_guard")?
   let turn_guard = if let setting = guard_raw {
     TurnGuard(auto_continue_max: req_int(setting, "auto_continue_max")?, continues: req_int(setting, "continues")?)
+  } else {
+    null
+  }
+  let claim_raw = opt_map(decoded, "claim")?
+  let claim = if let held = claim_raw {
+    Claim(target: req_str(held, "target")?, name: req_str(held, "name")?)
+  } else {
+    null
+  }
+  let accept_raw = opt_map(decoded, "accept")?
+  let accept_rec = if let done = accept_raw {
+    let retire_raw = req_map(done, "retire")?
+    let checks_raw = match done.get("checks") {
+      Ok(value) => value
+      Err(_) => { return Err(RecordError.Invalid("run.json: accept.checks must be a list")) }
+    }
+    AcceptRecord(
+      pr: req_str(done, "pr")?,
+      merge_sha: req_str(done, "merge_sha")?,
+      url: opt_str(done, "url")?,
+      checks: load_checks(checks_raw)?,
+      retire: AcceptRetire(status: req_str(retire_raw, "status")?, detail: opt_str(retire_raw, "detail")?),
+      claim: opt_str(done, "claim")?,
+    )
   } else {
     null
   }
@@ -288,6 +377,8 @@ export proc load(run_dir: Path) -> Result[RunRecord, Error] {
     turns: req_int(decoded, "turns")?,
     slot: slot,
     turn_guard: turn_guard,
+    claim: claim,
+    accept: accept_rec,
   ))
 }
 

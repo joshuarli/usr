@@ -50,6 +50,19 @@ export type ListOptions = {
   as_json: Bool,
 }
 
+## Options for `agent-run accept`.
+export type AcceptOptions = {
+  run_dir: Str,
+  pr: Str,
+  ignore_checks: List[Str],
+  allow_no_checks: Bool,
+  as_json: Bool,
+  dry_run: Bool,
+}
+
+## A parsed GitHub pull request reference.
+export type PrSpec = {repo: Str, number: Int}
+
 ## Parsed subcommand and its typed options.
 export type CliCommand = {
   kind: Str,
@@ -58,6 +71,7 @@ export type CliCommand = {
   status: StatusOptions?,
   wait: WaitOptions?,
   list: ListOptions?,
+  accept: AcceptOptions?,
 }
 
 ## Top-level help text.
@@ -72,6 +86,7 @@ export const MAIN_HELP = """
     status <run-dir>        Inspect run state, IDs, model evidence, and completion
     wait <run-dir>          Wait for a run to reach a terminal state
     list [dir...]           List run records with their live process or remote state
+    accept <run-dir>        Verify a succeeded run, merge its PR, and retire its worktree
 
   Options:
     -h, --help        Show this help text
@@ -85,6 +100,7 @@ export const MAIN_HELP = """
     agent-run run claude --tier scout --host threadripper --slot-pool build --cwd /home/josh/repos/x --brief brief.md
     agent-run resume .work/tmp/lane-1 --continue
     agent-run list --active
+    agent-run accept .work/tmp/lane-1 --pr joshuarli/usr#140 --dry-run
 
   Maintained by Joshua Li: https://github.com/joshuarli/usr
   """
@@ -174,6 +190,36 @@ const LIST_HELP = """
     agent-run list .work/tmp/agent-run --active --json
   """
 
+const ACCEPT_HELP = """
+  usage: agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-no-checks] [--json] [--dry-run]
+
+  Verifies a succeeded run before merging its pull request, then retires the lane worktree and records
+  the outcome in run.json. All checks run before any mutation:
+    1. the run is terminal and succeeded, with no live tmux session or process and exit code 0;
+    2. the lane worktree is clean (ignored files are reported, not blocking);
+    3. the lane branch HEAD equals the PR head SHA and origin's branch ref, the worktree's origin
+       matches the PR's repository, and the PR is not cross-repository;
+    4. the PR base is fetched and git diff --check over base...head is clean;
+    5. the PR is open, not draft, mergeable (UNKNOWN is retryable), and its checks concluded
+       success, skipped or neutral; no checks is pending unless --allow-no-checks is given.
+
+  Options:
+    --pr OWNER/REPO#N     Pull request to merge (required)
+    --ignore-check NAME   Ignore one check by exact, case-sensitive name (repeatable)
+    --allow-no-checks     Allow a PR that reports no checks at all
+    --json                Print one result object
+    --dry-run             Run every check and print the plan without mutating anything
+    -h, --help            Show this help text
+
+  Exit status: 0 accepted (or dry run passed), 2 usage, 3 refused by a check, 5 retryable (pending
+  checks, mergeable UNKNOWN or no checks), 1 a command or post-merge step failed.
+
+  Examples:
+    agent-run accept .work/tmp/lane-1 --pr joshuarli/usr#140
+    agent-run accept .work/tmp/lane-1 --pr joshuarli/usr#140 --dry-run --json
+    agent-run accept .work/tmp/lane-1 --pr joshuarli/usr#140 --ignore-check macos-arm
+  """
+
 ## Parse a positive duration string (seconds, or s/m/h suffix) into seconds.
 export proc parse_duration_seconds(raw: Str) -> Result[Int, Error] {
   let trimmed = raw.trim()
@@ -215,6 +261,29 @@ export proc parse_auto_continue(raw: Str) -> Result[Int, Error] {
     return Err(ArgError.Usage(f"--auto-continue must be between 1 and 10: {raw}"))
   }
   Ok(count)
+}
+
+## Parse OWNER/REPO#N into a repository and positive pull request number.
+export proc parse_pr_spec(raw: Str) -> Result[PrSpec, Error] {
+  let trimmed = raw.trim()
+  let parts = trimmed.split("#")
+  if parts.len() != 2 {
+    return Err(ArgError.Usage(f"invalid --pr {raw}: expected OWNER/REPO#N"))
+  }
+  let repo = parts[0].trim()
+  let number_text = parts[1].trim()
+  let repo_parts = repo.split("/")
+  if repo_parts.len() != 2 or repo_parts[0].trim() == "" or repo_parts[1].trim() == "" or " " in repo {
+    return Err(ArgError.Usage(f"invalid --pr {raw}: expected OWNER/REPO#N"))
+  }
+  let number = match number_text.parse_int() {
+    Ok(value) => value
+    Err(_) => { return Err(ArgError.Usage(f"invalid --pr {raw}: number must be a positive integer")) }
+  }
+  if number <= 0 {
+    return Err(ArgError.Usage(f"invalid --pr {raw}: number must be a positive integer"))
+  }
+  Ok(PrSpec(repo: repo, number: number))
 }
 
 proc need_value(argv: List[Str], index: Int, flag: Str) -> Result[Str, Error] {
@@ -359,6 +428,7 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
     status: null,
     wait: null,
     list: null,
+    accept: null,
   ))
 }
 
@@ -407,6 +477,7 @@ proc parse_resume(argv: List[Str]) -> Result[CliCommand, Error] {
     status: null,
     wait: null,
     list: null,
+    accept: null,
   ))
 }
 
@@ -441,6 +512,7 @@ proc parse_status(argv: List[Str]) -> Result[CliCommand, Error] {
     status: StatusOptions(run_dir: chosen_dir, as_json: as_json),
     wait: null,
     list: null,
+    accept: null,
   ))
 }
 
@@ -483,6 +555,7 @@ proc parse_wait(argv: List[Str]) -> Result[CliCommand, Error] {
     status: null,
     wait: WaitOptions(run_dir: chosen_dir, timeout_seconds: timeout_seconds, auto_continue: auto_continue, as_json: as_json),
     list: null,
+    accept: null,
   ))
 }
 
@@ -510,6 +583,66 @@ proc parse_list(argv: List[Str]) -> Result[CliCommand, Error] {
     status: null,
     wait: null,
     list: ListOptions(dirs: dirs, active_only: active_only, as_json: as_json),
+    accept: null,
+  ))
+}
+
+proc parse_accept(argv: List[Str]) -> Result[CliCommand, Error] {
+  if argv.len() == 0 { return Err(ArgError.Help(ACCEPT_HELP)) }
+  var run_dir: Str? = null
+  var pr: Str? = null
+  var ignore_checks: List[Str] = []
+  var allow_no_checks = false
+  var as_json = false
+  var dry_run = false
+  var i = 0
+  while i < argv.len() {
+    let token = argv[i]
+    if token == "-h" or token == "--help" {
+      return Err(ArgError.Help(ACCEPT_HELP))
+    } else if token == "--pr" {
+      pr = need_value(argv, i, token)?
+      i += 2
+    } else if token == "--ignore-check" {
+      let name = need_value(argv, i, token)?
+      if name.trim() == "" {
+        return Err(ArgError.Usage("--ignore-check requires a nonempty check name"))
+      }
+      ignore_checks = ignore_checks.push(name)
+      i += 2
+    } else if token == "--allow-no-checks" {
+      allow_no_checks = true
+      i += 1
+    } else if token == "--json" {
+      as_json = true
+      i += 1
+    } else if token == "--dry-run" {
+      dry_run = true
+      i += 1
+    } else if token.starts_with("-") {
+      return Err(ArgError.Usage(f"unknown option for accept: {token}"))
+    } else if run_dir == null {
+      run_dir = token
+      i += 1
+    } else {
+      return Err(ArgError.Usage(f"unexpected positional argument: {token}"))
+    }
+  }
+  let chosen_dir = if let value = run_dir { value } else {
+    return Err(ArgError.Usage("accept requires <run-dir>"))
+  }
+  let chosen_pr = if let value = pr { value } else {
+    return Err(ArgError.Usage("accept requires --pr OWNER/REPO#N"))
+  }
+  let _ = parse_pr_spec(chosen_pr)?
+  Ok(CliCommand(
+    kind: "accept",
+    run: null,
+    resume: null,
+    status: null,
+    wait: null,
+    list: null,
+    accept: AcceptOptions(run_dir: chosen_dir, pr: chosen_pr, ignore_checks: ignore_checks, allow_no_checks: allow_no_checks, as_json: as_json, dry_run: dry_run),
   ))
 }
 
@@ -526,5 +659,6 @@ export proc parse(argv: List[Str]) -> Result[CliCommand, Error] {
   if first == "status" { return parse_status(rest) }
   if first == "wait" { return parse_wait(rest) }
   if first == "list" { return parse_list(rest) }
-  Err(ArgError.Usage(f"unknown command: {first} (expected run, resume, status, wait, or list)"))
+  if first == "accept" { return parse_accept(rest) }
+  Err(ArgError.Usage(f"unknown command: {first} (expected run, resume, status, wait, list, or accept)"))
 }

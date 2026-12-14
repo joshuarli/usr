@@ -1,3 +1,4 @@
+use accept
 use arguments
 use lanes
 use policy
@@ -97,6 +98,31 @@ proc run_cli(argv: List[Str]) -> Int {
       let _ = io.write_stdout(record.format_human(outcome.run_dir, outcome.rec))
     }
     return execution_exit_code(outcome.rec)
+  }
+  if command.kind == "accept" {
+    let opts = if let value = command.accept { value } else { return 2 }
+    let outcome = match accept.accept_run(opts) {
+      Ok(found) => found
+      Err(failure) => {
+        eprint f"agent-run: {failure.message}"
+        return 1
+      }
+    }
+    if opts.as_json {
+      match accept.encode_report(outcome.report) {
+        Ok(text) => { let _ = io.write_stdout(text) }
+        Err(failure) => {
+          eprint f"agent-run: {failure.message}"
+          return 1
+        }
+      }
+    } else if outcome.report.ok or outcome.report.merge_sha != null {
+      let _ = io.write_stdout(accept.format_report(outcome.report))
+    }
+    for line in outcome.report.errors {
+      eprint f"agent-run: accept: {line}"
+    }
+    return outcome.code
   }
   if command.kind == "list" {
     let opts = if let value = command.list { value } else { return 2 }
