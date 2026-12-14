@@ -504,4 +504,3 @@ proc run_cli(argv: List[Str]) -> Int {
 }
 
 exit run_cli(args)
-
