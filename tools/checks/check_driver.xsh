@@ -336,7 +336,7 @@ proc runtime_triple() -> Result[Str, Error] {
   Err(CheckError.Setup(f"no pinned XSH runtime for {host}"))
 }
 
-# Path.executable does not follow symlinks, and an override such as /bin/sh or ~/.local/bin/xsh is often one.
+# Path.executable does not follow symlinks (laputa-systems/xsh#236), and an override such as /bin/sh is often one.
 proc runnable(program: Path) -> Bool {
   match program.resolve() {
     Ok(target) => target.executable() ?? false
