@@ -22,7 +22,7 @@ WORK = ROOT / ".work" / "tmp"
 ALL = frozenset({"node", "npm", "dash", "shellcheck", "uvx", "busybox"})
 LINUX = Host("linux", ALL, lambda: None, lambda: False)
 DARWIN = Host("darwin", ALL, lambda: None, lambda: False)
-PER_PUSH_XSH = {"xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
+PER_PUSH_XSH = {"xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet", "xsh-uninstall", "xsh-recovery",
                 "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node", "xsh-tools-pi",
                 "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"}
 SLOW_XSH = {"xsh-bridges", "xsh-doctor", "xsh-tools-archive"}
@@ -119,7 +119,7 @@ class PlannerTests(unittest.TestCase):
             "dotfiles/base/.commandcode/agents/usr-scout.md": {"policy-generated", "orchestrate"},
             "dotfiles/base/.gemini/config/agents/usr-scout.md": {"policy-generated"},
             "tools/policy/policy.generated.json": {"orchestrate"},
-            "tools/pi-subagent-bridge/src/capabilities.ts": {"policy-generated", "policy-generator", "capability-inventory"},
+            "tools/pi-subagent-bridge/src/capabilities.ts": {"policy-generated", "policy-generator", "xsh-capabilities"},
             "docs/subagents.html": {"policy-visualization"},
             "tools/policy/subagent-visualization.ts": {"policy-visualization", "policy-visualization-test"},
         }

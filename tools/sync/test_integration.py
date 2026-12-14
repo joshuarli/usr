@@ -73,7 +73,7 @@ class HermeticEnvironmentTests(unittest.TestCase):
     def test_the_runtime_and_oracle_inputs_are_accepted(self):
         xsh_prepared.environment(self.root, SYNC_FD_XSH=XSH, SYNC_FD_XSH_ENTRY=str(Path(XSH_BUILDLIB) / "install.xsh"),
                                  XSH_MODULE_PATH=os.pathsep.join([XSH_BUILDLIB, str(SOURCE)]),
-                                 PYTHONPATH=xsh_prepared.python_path(SOURCE / "offline", self.root / "shim"))
+                                 PYTHONPATH=xsh_prepared.python_path(self.root / "shim"))
 
 
 class FixtureTreeTests(unittest.TestCase):
@@ -242,8 +242,7 @@ class XshToolsFixture(SyncFixture):
 
     def setUp(self):
         super().setUp()
-        for source in [*(SOURCE / name for name in ("capabilities.py", "claude-worker.py", "pi-worker.py")),
-                       *SOURCE.glob("*.xsh"), SOURCE / "usr-hook.pin.json"]:
+        for source in [*SOURCE.glob("*.xsh"), SOURCE / "usr-hook.pin.json"]:
             shutil.copy2(source, self.root / "tools/sync" / source.name)
         (self.root / "bin/uname").unlink()
         machine = {"arm64": "aarch64"}.get(os.uname().machine, os.uname().machine)

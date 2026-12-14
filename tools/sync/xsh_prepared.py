@@ -35,7 +35,6 @@ SYSTEM_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 FIXED = {"LC_ALL": "C.UTF-8"}
 REDIRECTS = ("HOME", "TMPDIR", "XSH_PREPARED_CACHE", "SYNC_HOST_ROOT", "SYNC_APPLICATIONS_DIR", "GHOSTTY_APPLICATIONS_DIR")
 SEARCH_PATHS = ("PATH", "PYTHONPATH", "XSH_MODULE_PATH")
-OFFLINE = SOURCE / "offline"
 FIXTURES = SOURCE / "fixtures"
 UPDATE = "SYNC_UPDATE_FIXTURES"
 ROOT_TOKEN = "$ROOT"
@@ -151,7 +150,7 @@ def _inputs(name: str) -> frozenset[str]:
     if name == "PATH":
         return frozenset(SYSTEM_PATH)
     if name == "PYTHONPATH":
-        return frozenset(filter(None, [str(OFFLINE), _buildlib_wheel()]))
+        return frozenset(filter(None, [_buildlib_wheel()]))
     if name == "XSH_MODULE_PATH":
         return frozenset(filter(None, [buildlib, str(SOURCE)]))
     return frozenset(filter(None, [xsh, buildlib, buildlib and os.path.join(buildlib, "install.xsh")]))
@@ -161,7 +160,7 @@ def verify(env: Mapping[str, str], root: Path) -> None:
     """Raise LeakedEnvironment unless every variable in REDIRECTS, whose absence would send sync to a host location, is
     set inside `root`, and every other absolute path in `env` lies inside `root` or is a read-only input: a system
     directory on `PATH`, the XSH runtime and its modules, the repository's sync sources on `XSH_MODULE_PATH`, and the
-    Python oracle's offline shim and buildlib on `PYTHONPATH`."""
+    buildlib on `PYTHONPATH`."""
     problems = []
     for name in REDIRECTS:
         value = env.get(name)

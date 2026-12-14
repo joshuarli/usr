@@ -597,7 +597,7 @@ proc capability_warnings_and_unreadable_inventories(c: xp.Case) -> Result[Unit, 
     xp.lacks(item[0], capable, "problem: ")?
   }
   let _ = put(c, "tools/policy/policy.generated.json", "{}")?
-  fp"{c.root}/tools/sync/capabilities.py".remove()?
+  fp"{c.root}/tools/policy/policy.generated.json".remove()?
   xp.lacks("no module", compare(c)?.out, "capabilit")
 }
 

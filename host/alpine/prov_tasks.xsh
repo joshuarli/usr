@@ -713,7 +713,7 @@ proc seat_apply(c: prov_sys.Context) -> Result[Unit, Error] {
 }
 
 proc bridge_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
-  let configured = prov_sys.user_ok(c, f"python3 -I '{c.usr}/tools/sync/claude-worker.py' check")?
+  let configured = prov_sys.user_ok(c, f"sh '{c.usr}/tools/sync/run-xsh.sh' bridge_worker claude check")?
   Ok(prov_sys.verdict(configured, if configured { "Claude MCP bridge configured" } else { "Claude MCP bridge is not configured" }))
 }
 
