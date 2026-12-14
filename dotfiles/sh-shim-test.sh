@@ -51,6 +51,20 @@ expect 'env -i through the shim prints only the command output' ok "$got"
 got=$(env -i "$shim" -c 'printf ok' 2>&1 >/dev/null)
 expect 'env -i stderr is empty' '' "$got"
 
+mkdir -p "$scratch/copya" "$scratch/copyb"
+cp "$shim" "$scratch/copya/sh"
+cp "$shim" "$scratch/copyb/sh"
+chmod +x "$scratch/copya/sh" "$scratch/copyb/sh"
+two_copy() {
+    env PATH="$scratch/copya:$scratch/copyb:/usr/bin:/bin" HOME="$home" XDG_CONFIG_HOME="$cfg" "$@"
+}
+if command -v timeout >/dev/null 2>&1; then
+    got=$(two_copy timeout 10 "$scratch/copya/sh" -c 'printf ok' 2>&1)
+else
+    got=$(two_copy "$scratch/copya/sh" -c 'printf ok' 2>&1)
+fi
+expect 'two shim copies on PATH with a foreign HOME reach the system shell' ok "$got"
+
 if got=$(env PATH="$shimbin:/usr/bin:/bin" HOME="$home" XDG_CONFIG_HOME="$cfg" \
     /bin/sh "$script_dir/dsh-launcher-test.sh" 2>&1); then
     expect 'dsh-launcher-test passes with the shim first on PATH' ok ok
