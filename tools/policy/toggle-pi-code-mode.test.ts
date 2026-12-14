@@ -80,7 +80,7 @@ test("unrelated staged work survives and unstaged policy edits are refused", () 
     toggle(f.root)
     assert.equal(git(f.root, "diff", "--cached", "--name-only"), "owner-staged.txt")
 
-    const dirty = current.replace('"medium"', '"high"')
+    const dirty = current.replace('"enabled": true', '"enabled": false')
     writeFileSync(join(f.root, CONFIG), dirty)
     assert.throws(() => toggle(f.root), /Stage or stash/)
     assert.equal(f.read(CONFIG), dirty)

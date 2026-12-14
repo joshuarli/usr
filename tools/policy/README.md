@@ -41,13 +41,14 @@ family and removes the default subagent override. Both modes bypass the shared
 is enabled globally. This switch changes no other harness or Pi provider.
 See [Devin modes](../../docs/agent-setup.md#devin-free-and-fusion-modes).
 
-[Pi Code Mode policy](../pi/codemode-policy.json) enables hybrid tools for the
-interactive OpenAI API profile's Sol 6.2 medium sessions.
-The profile checks the selected model and reasoning level at session start and
-before each prompt, including after resume. Its Luna scout and mechanic use
-direct tools, as do ordinary Pi, its OpenCode Go and Devin lanes, and batch
-`pi-codex-api`. The managed Pi agent-mail registration uses direct MCP
-exposure. Explicit Pi experiments can still opt in with `--tools +codemode`.
+[Pi Code Mode policy](../pi/codemode-policy.json) enables hybrid tools for
+every session in the interactive OpenAI API profile, whatever model and
+reasoning level is selected. The profile checks the selected model at session
+start and before each prompt, including after resume. Its read-only scout
+keeps direct read tools only, as do ordinary Pi, its OpenCode Go and Devin
+lanes, and batch `pi-codex-api`. The managed Pi agent-mail registration uses
+direct MCP exposure. Explicit Pi experiments can still opt in with
+`--tools +codemode`.
 
 `make toggle-pi-code-mode` flips and stages the `enabled` field in that policy.
 With the switch off, new interactive API sessions and their native children
