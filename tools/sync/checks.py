@@ -232,6 +232,7 @@ REGISTRY: tuple[Check, ...] = (
     Check("cpu-guard", (CPUGUARD,), xt("cpu-guard"), ("dotfiles/base/.local/bin/cpu-guard", "dotfiles/cpu-guard-test.xsh", *XSH_TEST), tmpdir=True),
     Check("cpu-slot", (CPUSLOT,), xt("cpu-slot"), ("dotfiles/linux/.local/bin/cpu-slot", "dotfiles/cpu-slot-test.xsh", *XSH_TEST, "docs/cpu-slot.md"), tmpdir=True, platform="linux"),
     Check("sync-sh-syntax", (DAG,), ("sh", "-n", "sync"), ("sync",)),
+    Check("xsh-run", (XSH,), ("sh", "bootstrap/xsh-run-test.sh"), ("bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"), tmpdir=True),
     xsh_check("xsh-lock", "test_xsh_lock.xsh", run=xs),
     Check("sync-launcher", (DAG,), xs("tools/sync/test_launcher.xsh"),
           ("sync", *BOOTSTRAP, *XSH_RUNTIME, "tools/sync/test_launcher.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"), tmpdir=True, xsh=True),

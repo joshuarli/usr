@@ -1,14 +1,29 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d "$root/.work/tmp/xsh-run-test.XXXXXXXX")
+scratch=${TMPDIR:-$root/.work/tmp}
+mkdir -p "$scratch"
+work=$(mktemp -d "$scratch/xsh-run-test.XXXXXXXX")
 trap 'rm -rf "$work"' 0
 shell=${TEST_SHELL:-sh}
 mkdir "$work/bin" "$work/cache"
-if [ "${TEST_BUSYBOX_TOOLS:-0}" = 1 ]; then
-    ln -s "$(command -v busybox)" "$work/bin/ls"
-    ln -s "$(command -v busybox)" "$work/bin/find"
-fi
+# Each tool the launcher could start logs its name to SPAWN_LOG, then runs the real one.
+orig_path=$PATH
+spawn_shim() {
+    if [ "${TEST_BUSYBOX_TOOLS:-0}" = 1 ] && { [ "$1" = ls ] || [ "$1" = find ]; }; then
+        tool="busybox $1"
+    else
+        tool=$(PATH=$orig_path; command -v "$1") || return 0
+    fi
+    printf '%s\n' '#!/bin/sh' "printf '%s\\n' $1 >> \"\$SPAWN_LOG\"" "exec $tool \"\$@\"" > "$work/bin/$1"
+    chmod 700 "$work/bin/$1"
+}
+for tool in ls find cmp id mkdir wc stat mktemp; do spawn_shim "$tool"; done
+spawn_shim ls
+real_ls=$tool
+SPAWN_LOG=$work/spawns
+export SPAWN_LOG
+: > "$SPAWN_LOG"
 printf '#!/bin/sh\nexit 0\n' > "$work/asset"
 chmod 700 "$work/asset"
 size=$(wc -c < "$work/asset")
@@ -24,19 +39,27 @@ export HASH_LOG SYNC_XSH_CACHE SYNC_XSH_ASSET
 PATH=$work/bin:$PATH; export PATH
 product=$work/cache/$digest
 stamp=$product.stamp
+target=x86_64-unknown-linux-musl
 run() {
     case "$shell" in
         'busybox sh') set -- busybox sh ;;
         'bash --posix') set -- bash --posix ;;
         *) set -- "$shell" ;;
     esac
-    "$@" "$root/bootstrap/xsh-run" x86_64-unknown-linux-musl "$work/lock" ignored
+    "$@" "$root/bootstrap/xsh-run" "$target" "$work/lock" ignored
 }
 count() { value=$(wc -c < "$HASH_LOG"); printf '%s\n' "$((value + 0))"; }
 run
 [ -f "$stamp" ] && [ "$(count)" = 2 ]
 run
 [ "$(count)" = 2 ]
+# A warm launch hashes nothing and starts one process: ls.
+warm_spawns() {
+    : > "$SPAWN_LOG"
+    run
+    { read -r first && ! read -r _; } < "$SPAWN_LOG" && [ "$first" = ls ]
+}
+warm_spawns
 touch -t 202001010000 "$stamp"
 touch "$product"
 run
@@ -67,6 +90,7 @@ touch -r "$stamp" "$product"
 if run 2>/dev/null; then exit 1; fi
 [ "$(count)" = 7 ]
 cp "$work/original" "$product"
+touch -t 202001010000 "$product"
 rm "$stamp"
 run
 printf malformed > "$stamp"
@@ -76,11 +100,17 @@ rm "$stamp"
 ln -s "$work/original" "$stamp"
 run
 [ ! -L "$stamp" ] && [ "$(count)" = 10 ]
+# The warm path takes the owner from test -O, not id, so hide the stamp from it (a symlink is never
+# trusted) to reach the full check, which asks id: a foreign uid must be refused there.
+mv "$stamp" "$stamp.keep"
+ln -s "$stamp.keep" "$stamp"
 printf '%s\n' '#!/bin/sh' 'printf "999999999\n"' > "$work/bin/id"
 chmod 700 "$work/bin/id"
 if run 2>/dev/null; then exit 1; fi
 [ "$(count)" = 10 ]
-rm "$work/bin/id"
+spawn_shim id
+rm "$stamp"
+mv "$stamp.keep" "$stamp"
 chmod 777 "$product"
 if run 2>/dev/null; then exit 1; fi
 chmod 700 "$product"
@@ -105,4 +135,104 @@ chmod 500 "$work/cache"
 run
 [ ! -e "$stamp" ]
 chmod 700 "$work/cache"
+# The warm path must still refuse or recheck each of these, one fresh runtime at a time.
+fresh() {
+    rm -f "$product" "$stamp"
+    : > "$HASH_LOG"
+    run
+    [ -f "$stamp" ] && [ "$(count)" = 2 ]
+    warm_spawns
+}
+write_lock() {
+    printf '%s\n' "$@" > "$work/lock"
+}
+row() { printf 'x86_64-unknown-linux-musl https://example.com/xsh %s %s 0000000000000000000000000000000000000000' "$1" "$2"; }
+other_digest=$(printf '%064d' 2)
+foreign_digest=$(printf '%064d' 3)
+good_lock=$(row "$size" "$digest")
+# A cache or runtime another user or group could write is refused, and a listing that puts the
+# cache, runtime and stamp under different owners is not trusted by the warm path (the full check
+# runs instead, so the launch succeeds but starts more than one process).
+fresh
+chmod 1777 "$work/cache"
+if run 2>/dev/null; then exit 1; fi
+chmod 700 "$work/cache"
+chmod 770 "$product"
+if run 2>/dev/null; then exit 1; fi
+chmod 700 "$product"
+warm_spawns
+for owned in dir stamp product; do
+    printf '%s\n' '#!/bin/sh' "printf 'ls\\n' >> \"\$SPAWN_LOG\"" 'case "$1" in -ilnd) ;; *) exec '"$real_ls"' "$@" ;; esac' \
+        "$real_ls"' "$@" | while read -r inode mode links owner rest; do' \
+        '    case "$mode" in d*) kind=dir ;; *) case "$rest" in *.stamp) kind=stamp ;; *) kind=product ;; esac ;; esac' \
+        "    [ \"\$kind\" != $owned ] || owner=999999999" \
+        '    printf "%s %s %s %s %s\n" "$inode" "$mode" "$links" "$owner" "$rest"' 'done' > "$work/bin/ls"
+    chmod 700 "$work/bin/ls"
+    : > "$SPAWN_LOG"
+    run
+    if { read -r first && ! read -r _; } < "$SPAWN_LOG"; then exit 1; fi
+    spawn_shim ls
+    fresh
+done
+# A lock that disagrees with the cached runtime's size, or names a digest that is not cached.
+fresh
+write_lock "$(row "$((size + 1))" "$digest")"
+if run 2>/dev/null; then exit 1; fi
+write_lock "$(row "$size" "$other_digest")"
+if run 2>/dev/null; then exit 1; fi
+[ ! -e "$work/cache/$other_digest" ]
+write_lock "$good_lock"
+warm_spawns
+# A runtime pinned for another target is not run in place of this one's.
+write_lock "$good_lock" "aarch64-unknown-linux-musl https://example.com/xsh $size $foreign_digest 0000000000000000000000000000000000000000"
+target=aarch64-unknown-linux-musl
+if run 2>/dev/null; then exit 1; fi
+target=riscv64-unknown-linux-musl
+if run 2>/dev/null; then exit 1; fi
+target=x86_64-unknown-linux-musl
+[ ! -e "$work/cache/$foreign_digest" ]
+warm_spawns
+write_lock "$good_lock"
+# A replaced file (new inode, same bytes, size and time) is hashed again and, being intact, run.
+fresh
+cp -p "$product" "$work/replacement"
+mv -f "$work/replacement" "$product"
+run
+[ "$(count)" = 3 ]
+warm_spawns
+# A replaced file with other bytes of the same size and the same time is hashed and refused.
+cp -p "$product" "$work/replacement"
+printf X | dd of="$work/replacement" bs=1 seek=10 conv=notrunc 2>/dev/null
+touch -t 200001010000 "$work/replacement"
+mv -f "$work/replacement" "$product"
+if run 2>/dev/null; then exit 1; fi
+[ "$(count)" = 4 ]
+# A runtime truncated or grown in place with its old time restored is refused.
+fresh
+dd if="$work/original" of="$product" bs=1 count=5 2>/dev/null
+touch -t 200001010000 "$product"
+if run 2>/dev/null; then exit 1; fi
+fresh
+printf x >> "$product"
+touch -t 200001010000 "$product"
+if run 2>/dev/null; then exit 1; fi
+# A stamp that is not exactly what the runtime's own check would have written is not trusted.
+tamper_stamp() {
+    printf '%s\n' "$1" > "$work/stamp.new"
+    mv -f "$work/stamp.new" "$stamp"
+    before=$(count)
+    run
+    [ "$(count)" = "$((before + 1))" ]
+    warm_spawns
+}
+fresh
+read -r stamped_digest stamped_size stamped_rest < "$stamp"
+tamper_stamp "$stamped_digest $stamped_size $stamped_rest
+extra"
+tamper_stamp "$other_digest $stamped_size $stamped_rest"
+tamper_stamp "$stamped_digest $((stamped_size + 1)) $stamped_rest"
+tamper_stamp "$stamped_digest $stamped_size 1$stamped_rest"
+tamper_stamp "$stamped_digest $stamped_size $stamped_rest/"
+tamper_stamp "$stamped_digest $stamped_size"
+tamper_stamp ''
 printf 'xsh-run stamp tests passed\n'
