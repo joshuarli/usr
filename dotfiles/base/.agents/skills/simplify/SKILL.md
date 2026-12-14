@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: "Use for explicit /simplify or when a consequential design or change introduces or exposes avoidable layers, state, configuration, or coordination. Choose the smallest sufficient design within the requested scope; preserve supported behavior and performance. Skip routine edits and unrelated cleanup."
+description: "Use for /simplify, consequential design choices, or demonstrated avoidable complexity in the current change. Choose the smallest sufficient design within scope and preserve supported behavior and performance. Skip routine edits and unrelated cleanup."
 metadata:
   opencode/slash: "true"
 ---
@@ -9,7 +9,7 @@ metadata:
 
 Reduce what a maintainer must understand, remember, or coordinate to change the system correctly. Preserve its supported behavior and required performance envelope. A smaller design may need a new type, boundary function, or focused test; each addition must remove a demonstrated burden elsewhere. A justified no-op is a successful outcome.
 
-For implicit use, apply the relevant judgment inside the current design, implementation, or review, before committing to the shape. Do not start a separate refactor, audit, delegation, report, or verification pass. For a new feature, simplify its design without expanding scope or dropping requested behavior; for design-only or review-only work, make no edits. Use the full workflow below for a requested simplification or when its steps resolve a concrete uncertainty. Reuse the task's existing checks and reporting.
+Unless simplification is the requested outcome, use only the relevant parts of the workflow below inside the current task, before settling its design or reporting its result. Do not add a separate refactor, audit, delegation, report, or verification pass. Simplify new features without expanding scope or dropping requested behavior; design-only and review-only work stays read-only. Reuse the task's existing checks and reporting. The full workflow and report below are for a requested simplification, not automatic invocation.
 
 ## Bound and understand
 
