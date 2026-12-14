@@ -14,27 +14,8 @@ const SYSTEM_TOOLS = ["sh", "dirname", "cat", "mkdir", "mv", "rm", "ls", "env", 
 
 type Step = {stdout: List[Str], stderr: List[Str], report: Map[Any], home: Map[List[Any]], commands: List[Str], tree: Map[Str]}
 type Plan = {act: Str, arg: Any, status: Int}
-type Rules = {rules: List[Regex], replacements: List[Str]}
-
 proc plan(act: Str, status: Int = 0, arg: Any = null) -> Plan {
   Plan(act: act, arg: arg, status: status)
-}
-
-proc rules() -> Result[Rules, Error] {
-  let patterns = ["(/releases/\\.)(?:(?:ssh|oxish|bctl|ffmpeg)\\.\\w+(?:\\.tmp)?|tmp\\w+)", "(/\\.local/bin/)\\.([\\w-]+)\\.\\w{6,}(?:\\.tmp)?",
-                  "(/Applications/\\.)(?:player\\.\\w+|tmp\\w+)", "(/releases/\\.)(?:player\\.\\w+|tmp\\w+)", "(\\.tar\\.xz: )tmp\\w+(: )", "-D \\S+"]
-  let replacements = ["$1<stage>", "$1.$2.<stage>", "$1<stage>", "$1<stage>", "$1<archive>$2", "-D <tmp>"]
-  Ok(Rules(rules: [regex.compile(each)? for each in patterns], replacements: replacements))
-}
-
-proc normalize(text: Str, found: Rules) -> Str {
-  var shown = text
-  for index in range(found.rules.len()) { shown = found.rules[index].replace(shown, with: found.replacements[index]) }
-  shown
-}
-
-proc normalized(rows: List[Str], found: Rules) -> List[Str] {
-  [normalize(row, found) for row in rows]
 }
 
 proc home(c: xp.Case, relative: Str) -> Path {
@@ -61,36 +42,10 @@ proc signing(c: xp.Case) -> Path {
   fp"{c.root}/signing-status"
 }
 
-proc snapshot(c: xp.Case, found_rules: Rules) -> Result[Map[List[Any]], Error] {
-  let root = fp"{c.root}/home"
-  var found: Map[List[Any]] = {}
-  for entry in fs.walk(root, hidden: true, gitignore: false)? {
-    continue when entry.path == root
-    let relative = normalize(entry.path.relative_to(root).display(), found_rules)
-    let mode = entry.mode.bit_and(0o777)
-    if entry.kind == "symlink" {
-      found = found.set(relative, kit.link_of(entry.path.readlink()?.display()))
-    } else if entry.kind == "dir" {
-      found = found.set(relative, kit.dir_of(entry.mode.bit_and(0o7777)))
-    } else if entry.name == "dl-owned.lock" {
-      found = found.set(relative, lock_row())
-    } else if entry.path.parent() == fp"{root}/.local/state/dl" {
-      found = found.set(relative, record_row(entry.path.read_text()?))
-    } else if entry.name == "dl-owned" {
-      found = found.set(relative, record_rows(mode, kit.lines_of(entry.path.read_text()?)))
-    } else if entry.name.ends_with(".verified.json") {
-      found = found.set(relative, record_json(mode, json.decode(entry.path.read_text()?)?))
-    } else {
-      found = found.set(relative, kit.file_of(mode, b.digest(entry.path.read_bytes()?)))
-    }
-  }
-  Ok(found)
-}
-
-proc tree_of(c: xp.Case, found_rules: Rules) -> Result[Map[Str], Error] {
+proc tree_of(c: xp.Case, found_rules: rig.Rules) -> Result[Map[Str], Error] {
   var found: Map[Str] = {}
   let listed = xp.tree(fp"{c.root}/home", c.root, SEEDED)?
-  for name in listed.keys() { found = found.set(normalize(name, found_rules), listed.get(name)?) }
+  for name in listed.keys() { found = found.set(rig.normalize(name, found_rules), listed.get(name)?) }
   Ok(found)
 }
 
@@ -102,10 +57,10 @@ proc observe(c: xp.Case, ran: xp.Run) -> Result[Step, Error] {
     log.unlink()?
   }
   let rows = kit.lines_of(ran.out)
-  let known = rules()?
-  let report = json.decode(normalize(rows[rows.len() - 1], known))?.require(Map[Any])?
-  Ok(Step(stdout: normalized(rows[0..rows.len() - 1], known), stderr: normalized([each for each in kit.lines_of(ran.err) if !each.starts_with("sh: ")], known),
-          report: report, home: snapshot(c, known)?, commands: normalized(commands, known), tree: tree_of(c, known)?))
+  let known = rig.rules()?
+  let report = json.decode(rig.normalize(rows[rows.len() - 1], known))?.require(Map[Any])?
+  Ok(Step(stdout: rig.normalized(rows[0..rows.len() - 1], known), stderr: rig.normalized([each for each in kit.lines_of(ran.err) if !each.starts_with("sh: ")], known),
+          report: report, home: rig.snapshot(c, known)?, commands: rig.normalized(commands, known), tree: tree_of(c, known)?))
 }
 
 proc recorded(step: Step) -> Result[Map[Any], Error] {
@@ -174,31 +129,6 @@ proc stdout_lines(step: Step, prefix: Str) -> List[Str] {
   [each for each in step.stdout if each.starts_with(prefix)]
 }
 
-proc file_head(mode: Int) -> List[Any] {
-  let found: List[Any] = ["file", mode]
-  found
-}
-
-proc lock_row() -> List[Any] {
-  let found: List[Any] = ["lock"]
-  found
-}
-
-proc record_rows(mode: Int, lines: List[Str]) -> List[Any] {
-  let found: List[Any] = ["record", mode, lines]
-  found
-}
-
-proc record_json(mode: Int, document: Any) -> List[Any] {
-  let found: List[Any] = ["record", mode, document]
-  found
-}
-
-proc record_row(text: Str) -> List[Any] {
-  let found: List[Any] = ["record", text]
-  found
-}
-
 proc join_err(step: Step) -> Str {
   step.stderr.join(separator: "\n")
 }
@@ -241,7 +171,7 @@ proc ssh_installs_repeats_and_replaces(c: xp.Case) -> Result[Unit, Error] {
     xp.same_json("launcher", found.get(".local/bin/ssh")?, kit.link_of(f"{c.root}/home/{data}/ssh/current/ssh"))?
     xp.same_json("release dir", found.get(f"{data}/ssh/releases/release-{SHA}-{host}")?, kit.dir_of(kit.made(c, 0o700)?))?
     xp.same_json("release ssh", found.get(f"{data}/ssh/releases/release-{SHA}-{host}/ssh")?, kit.file_of(0o755, b.digest(b.program("ssh", "1.2.3"))))?
-    xp.same_json("record", found.get(".local/state/dl/ssh")?, record_row("\"one\"\n"))?
+    xp.same_json("record", found.get(".local/state/dl/ssh")?, rig.record_row("\"one\"\n"))?
     xp.has("installed", steps[0].stdout.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/ssh")?
     xp.has("download", steps[0].stdout.join(separator: "\n"), f"↓ Downloading ssh-1.2.3-{host}.tar.xz ...")?
     xp.same_json("repeat home", steps[1].home, found)?
@@ -249,7 +179,7 @@ proc ssh_installs_repeats_and_replaces(c: xp.Case) -> Result[Unit, Error] {
     xp.same_json("repeat output", [each for each in steps[1].stdout if each.starts_with("✓") or each.starts_with("↓")], [])?
     xp.same_json("newer current", steps[2].home.get(f"{data}/ssh/current")?, kit.link_of(f"{c.root}/home/{data}/ssh/releases/{second}-{host}"))?
     present(steps[2], f"{data}/ssh/releases/release-{SHA}-{host}")?
-    xp.same_json("retagged record", steps[3].home.get(".local/state/dl/ssh")?, record_row("\"three\"\n"))?
+    xp.same_json("retagged record", steps[3].home.get(".local/state/dl/ssh")?, rig.record_row("\"three\"\n"))?
     xp.same_json("repaired scp", steps[4].home.get(".local/bin/scp")?, steps[3].home.get(".local/bin/scp")?)?
   }
   Ok()
@@ -265,7 +195,7 @@ proc oxish_installs_and_reports_the_missing_launcher(c: xp.Case) -> Result[Unit,
     let root = f"{c.root}/home/.local/share/oxish"
     xp.same_json("server", found.get(".local/bin/oxish-server")?, kit.link_of(f"{root}/current/bin/oxish-server"))?
     xp.same_json("session", found.get(".local/bin/oxish-session")?, kit.link_of(f"{root}/current/bin/oxish-session"))?
-    xp.same_json("record", found.get(".local/state/dl/oxish-server")?, record_row("\"one\"\n"))?
+    xp.same_json("record", found.get(".local/state/dl/oxish-server")?, rig.record_row("\"one\"\n"))?
     xp.has("installed", steps[0].stdout.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/oxish-server")?
     xp.has("current", steps[1].stdout.join(separator: "\n"), f"· oxish is current (release-{SHA})")?
   }
@@ -319,12 +249,12 @@ proc pinned_build_release_is_installed_and_a_newer_release_is_ignored(c: xp.Case
       let record = ".local/state/dl/" + (if product == "ssh" { "ssh" } else { "oxish-server" })
       xp.same_json("held", entry_of(steps[0], f".local/share/{product}/current")?, kit.link_of(f"{base}/releases/{held}-{host}"))?
       absent(steps[0], f".local/share/{product}/releases/{newer}-{host}")?
-      xp.same_json("record", entry_of(steps[0], record)?, record_row("\"one\"\n"))?
+      xp.same_json("record", entry_of(steps[0], record)?, rig.record_row("\"one\"\n"))?
       xp.lacks("newer output", steps[0].stdout.join(separator: ""), "1.3.0")?
       xp.same_json("repeat home", steps[1].home, steps[0].home)?
       xp.has("current", steps[1].stdout.join(separator: "\n"), f"{product} is current ({held})")?
       xp.same_json("newer", entry_of(steps[2], f".local/share/{product}/current")?, kit.link_of(f"{base}/releases/{newer}-{host}"))?
-      xp.same_json("newer record", entry_of(steps[2], record)?, record_row("\"two\"\n"))?
+      xp.same_json("newer record", entry_of(steps[2], record)?, rig.record_row("\"two\"\n"))?
     }
   }
   Ok()
@@ -522,9 +452,9 @@ proc bctl_installs_repeats_replaces_and_prunes(c: xp.Case) -> Result[Unit, Error
     xp.same_json(f"{platform} states", states(steps[0])?, ["applied"])?
     xp.same_json("current", found.get(".local/share/bctl/current")?, kit.link_of(release_dir))?
     xp.same_json("launcher", found.get(".local/bin/bctl")?, kit.link_of(f"{data}/current/bin/bctl"))?
-    xp.same_json("record", found.get(".local/state/dl/bctl")?, record_row(f"release-{SHA}/{top}.tar.xz\n"))?
-    xp.same_json("bin", head_of(found.get(f".local/share/bctl/releases/release-{SHA}-{host}/bin/bctl")?, 2), file_head(0o755))?
-    xp.same_json("note", head_of(found.get(f".local/share/bctl/releases/release-{SHA}-{host}/share/note")?, 2), file_head(0o644))?
+    xp.same_json("record", found.get(".local/state/dl/bctl")?, rig.record_row(f"release-{SHA}/{top}.tar.xz\n"))?
+    xp.same_json("bin", head_of(found.get(f".local/share/bctl/releases/release-{SHA}-{host}/bin/bctl")?, 2), rig.file_head(0o755))?
+    xp.same_json("note", head_of(found.get(f".local/share/bctl/releases/release-{SHA}-{host}/share/note")?, 2), rig.file_head(0o644))?
     absent(steps[0], ".local/share/bctl/releases/.bctl.stale")?
     absent(steps[0], f".local/share/bctl/releases/release-{b.repeated("c", 40)}-{host}")?
     present(steps[0], ".local/share/bctl/releases/notes")?
@@ -665,7 +595,7 @@ proc ctrs_install_steps(c: xp.Case, platform: Str) -> Result[Unit, Error] {
     xp.expect([each for each in steps[0].commands if each.starts_with("codesign -d --entitlements :- ")].len() > 0, "no entitlement check")?
     absent(steps[0], ".local/bin/ctrs-init")?
   } else {
-    xp.same_json("init", head_of(first.get(".local/bin/ctrs-init")?, 2), file_head(0o755))?
+    xp.same_json("init", head_of(first.get(".local/bin/ctrs-init")?, 2), rig.file_head(0o755))?
     xp.same_json("commands", steps[0].commands, [])?
     absent(steps[0], ".local/share/ctrs")?
   }
