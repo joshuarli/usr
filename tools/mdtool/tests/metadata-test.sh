@@ -9,4 +9,5 @@ case "$(uname -sm)" in
     *) printf 'mdtool metadata test: unsupported XSH host\n' >&2; exit 2 ;;
 esac
 export XSH_MODULE_PATH="$root/tools/mdtool"
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/metadata-test.xsh"
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/metadata-test.xsh"
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/anchors-test.xsh"
