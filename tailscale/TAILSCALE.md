@@ -143,7 +143,9 @@ Date: 2026-10-25. This Mac uses Tailscale 1.104.1. `threadripper` uses 1.102.5. 
 
 - [x] Set `shields-up=false` on this Mac, reversing the 2026-10-25 decision above, so `threadripper` and `m1-max` can reach it inbound.
 - [x] Verified the Tailscale SSH server cannot run here: `tailscale set --ssh=true` fails with "The Tailscale SSH server does not run in sandboxed Tailscale GUI builds", and the Homebrew GUI build still reports `RunSSH=false`. Use OpenSSH over the tailnet to this Mac instead of `tailscale ssh`.
-- [ ] Enable macOS Remote Login on this Mac (`sudo systemsetup -setremotelogin on`). This needs an administrator password and was not run from an agent shell. Until then port 22 stays closed and SSH from `threadripper` or `m1-max` is refused. After enabling, verify from each peer with `ssh josh@work`.
+- [x] Enabled macOS Remote Login on this Mac (`sudo systemsetup -setremotelogin on`).
+- [x] Key login from `threadripper`: generated `~/.ssh/id_ed25519` there (no passphrase) and appended its public key to `~/.ssh/authorized_keys` on this Mac. Verified with `ssh -o BatchMode=yes josh@work` from `threadripper`.
+- [ ] Key login from `m1-max`: append its public key to `~/.ssh/authorized_keys` here, then verify with `ssh -o BatchMode=yes josh@work`.
 
 ## Finish the remaining decisions and admin work
 
