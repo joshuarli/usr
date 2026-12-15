@@ -25,3 +25,27 @@ ln -s child "$scratch/root/link-directory"
 ln -s ../outside.md "$scratch/root/outside.md"
 mkfifo "$scratch/root/pipe.md"
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/source-test.xsh" -- "$scratch/root"
+run_anchors() {
+    sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/anchors_cli.xsh" -- "$@"
+}
+mkdir -p "$scratch/checkout/.vitepress" "$scratch/checkout/target"
+: > "$scratch/checkout/.vitepress/config.ts"
+printf '# 4: Café\n' > "$scratch/checkout/a.md"
+printf '# new\n' > "$scratch/checkout/untracked.md"
+printf '# skip this\n' > "$scratch/checkout/target/skipped.md"
+git -C "$scratch/checkout" init -q
+git -C "$scratch/checkout" add -f .vitepress/config.ts a.md
+printf 'a.md:1\t1\t_4-cafe\t4: Café\n' > "$scratch/expected"
+run_anchors --root "$scratch/checkout" . > "$scratch/actual"
+cmp "$scratch/expected" "$scratch/actual"
+printf 'untracked.md:1\t1\tnew\tnew\n' > "$scratch/expected"
+run_anchors --root "$scratch/checkout" untracked.md > "$scratch/actual"
+cmp "$scratch/expected" "$scratch/actual"
+if run_anchors --root "$scratch/checkout" ../outside.md > "$scratch/actual" 2> "$scratch/error"; then
+    printf 'mdtool anchors accepted an out-of-root scope\n' >&2
+    exit 1
+else
+    test "$?" -eq 2
+fi
+test ! -s "$scratch/actual"
+printf 'mdtool anchors CLI passed\n'
