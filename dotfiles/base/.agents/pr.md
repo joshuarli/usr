@@ -8,7 +8,7 @@ Use a Conventional Commits subject: `type(scope): subject`, lowercase imperative
 
 ## Body
 
-Omit any section with nothing verified to say. Link long logs instead of pasting them.
+Omit any section with nothing verified to say. For upstream PRs, use a link-free, self-contained body: inline the minimal reproduction, exact commands, and decisive output. Use the `bug-report` skill's upstream rule; keep supplementary links in the fork's tracking note. For other PRs, link long logs rather than pasting them.
 
 ```markdown
 ## Summary

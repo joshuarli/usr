@@ -11,6 +11,16 @@ A report is short, exact and reproducible. Every sentence is a verified fact. On
 
 **The reproduction is self-contained.** A stranger on a clean machine with only Docker (or QEMU) and network access must get the same result by pasting it. It must not depend on anything local to us: no checkouts, worktrees, `.work/` or `.out/` paths, locally built binaries or images, caches, registries or mirrors only we can reach, environment variables, credentials, dotfiles, or files the report does not inline or fetch by pinned URL and checksum. If it needs a file, inline it (heredoc) or fetch it by full commit or checksum.
 
+**Upstream PR bodies are link-free.** Inline the full minimal Dockerfile,
+script, fixture, and commands the reviewer must copy. Paste the decisive
+error and success output; don't delegate it to a log, artifact, gist, or
+recipe link. Use plain repository names, full commits, and `path:line`
+references instead of hyperlinks. Network fetches inside the inline recipe
+are allowed only for inputs pinned by full commit, digest, or checksum;
+never fetch the reproducer itself. Keep optional evidence links outside the
+proposed PR body in the fork's tracking note. Before filing, check that the
+body remains runnable and understandable after removing every hyperlink.
+
 ## Shape
 
 - **Title**: a Conventional Commits subject for both issues and pull requests, even where the project's own titles use another style: `type(scope): subject`, lowercase imperative or defect statement, at most 72 characters, no trailing period. An issue uses `fix(scope): <defect>` (`fix(vz): warm forks of running linux guests cannot reach their network`); a fix pull request uses `fix(scope): <change>` (`fix(vz): give each linux guest its own vmnet network`). Take the scope from the affected component.
