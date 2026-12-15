@@ -1,4 +1,4 @@
-##! The todo CLI pilot for Code Mode: a record one call returns feeds the next call without retyping.
+##! Code Mode command capture and the todo CLI pilot.
 
 use rig
 use xsh_test
@@ -76,18 +76,51 @@ proc test_failures_exit_nonzero_without_writing(base: Path, source: Path) -> Res
   Ok()
 }
 
+type Captured = {exit_code: Int, stdout: Str?, stderr: Str?, stdout_bytes: Int, stderr_bytes: Int}
+
+proc test_capture(base: Path, root: Str) -> Result[Unit, Error] {
+  let tool = f"{root}/tools/code-mode/capture"
+  let help = xsh_test.exec([tool, "--help"], base)?
+  xsh_test.expect(help.code == 0 and "stderr" in help.out, "missing capture help")?
+  let missing = xsh_test.exec([tool], base)?
+  xsh_test.same_int("missing command", missing.code, 2)?
+  let unavailable = xsh_test.exec([tool, "./no-such-command"], base)?
+  xsh_test.expect(unavailable.code == 1 and unavailable.out == "" and unavailable.err != "", "missing executable")?
+  let script = r"""printf 'hint: wait for review\n' >&2
+printf '{"number":195}\n'
+exit "$1" """
+  for code in [0, 7] {
+    let result = xsh_test.exec([tool, "sh", "-c", script, "fixture", f"{code}"], base)?
+    xsh_test.same_int(result.err, result.code, code)?
+    let record = json.decode(result.out)?.require(Captured)?
+    xsh_test.expect(record.stderr == "hint: wait for review\n", "diagnostic lost")?
+    xsh_test.expect(record.stdout == "{\"number\":195}\n", "payload changed")?
+    xsh_test.same_int("status", record.exit_code, code)?
+  }
+  let large = xsh_test.exec([tool, "sh", "-c", "printf '%10000s' x; printf ok >&2"], base)?
+  let record = json.decode(large.out)?.require(Captured)?
+  xsh_test.expect(large.out.byte_len() < 256 and record.stdout == null, "oversize stdout must be omitted")?
+  xsh_test.same_int("original bytes", record.stdout_bytes, 10000)?
+  xsh_test.expect(record.stderr == "ok", "other stream lost")?
+  let literal = xsh_test.exec([tool, "printf", "%s", "a b * $(false)"], base)?
+  let exact = json.decode(literal.out)?.require(Captured)?
+  xsh_test.expect(exact.stdout == "a b * $(false)" and exact.stderr == "", "literal argv and empty stderr")?
+  Ok()
+}
+
 proc run_case(name: Str, root: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let base = scratch.host_path()?
   match name {
+    "capture" => test_capture(base, root)
     "ids-flow-from-one-call-into-the-next" => test_ids_flow_from_one_call_into_the_next(base, Path(root))
     "failures-exit-nonzero-without-writing" => test_failures_exit_nonzero_without_writing(base, Path(root))
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
-const CASES = ["ids-flow-from-one-call-into-the-next", "failures-exit-nonzero-without-writing"]
+const CASES = ["capture", "ids-flow-from-one-call-into-the-next", "failures-exit-nonzero-without-writing"]
 
 let root = args[0]
 let selected = if args.len() > 1 { args[1..] } else { CASES }

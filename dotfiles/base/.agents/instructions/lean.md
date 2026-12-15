@@ -9,7 +9,8 @@
 
 ## Execution
 
-- Before non-trivial work in a GitHub repo, check branches, open PRs and issues, and TODO or roadmap records for in-flight work; piggyback on a match, never duplicate it. Code Mode: batch git and gh reads in one JSON script.
+- Before nontrivial GitHub work, check branches, PRs, issues and TODO/roadmap. Reuse matches.
+- Code Mode: batch reads, filter locally. For merged streams use `~/usr/tools/code-mode/capture CMD ...` (exit_code, stdout, stderr, null if oversized).
 - Use useful task-specific skills; don't load `do` solely for substantive work. Explicit skills require the named workflow or outcome; reading a procedure grants no scope or authority.
 - Finish authorized work in scope; try another in-scope approach if one fails. Honor permissions, explicit stops and binding warnings. State reasonable reversible assumptions. Ask only when missing facts, scope changes or ungranted consequential actions block progress. Verify outcomes; report failed/skipped checks and blockers.
 <!-- policy:begin delegation -->

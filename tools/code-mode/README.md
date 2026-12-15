@@ -2,6 +2,25 @@
 
 [Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. The [campaign closeout](../../docs/roadmap.md#campaign-code-mode-qualification) records the Claude Opus pilot and the qualified Pi hybrid profiles.
 
+## Short queries across harnesses
+
+When the harness merges stderr into stdout, run a short UTF-8 query through
+`~/usr/tools/code-mode/capture gh pr view 195 --json number,state`. The launcher
+uses the pinned XSH runtime. It passes arguments literally and runs the command
+once in the current directory. Use the same permissions as for the direct call.
+
+Parse the returned JSON record inside Code Mode. Check `exit_code` first, then
+parse `stdout` only for a successful JSON command. Keep `stderr` for diagnostics.
+Return just the decision and relevant evidence to the model. A child failure
+preserves its exit status (128 plus the signal number for a signal). Without a
+record, check the launcher diagnostic. Usage exits 2 and capture errors such as
+a missing executable, invalid UTF-8 or a 30-second timeout exit 1.
+
+Each stream over 4096 JSON-encoded bytes becomes `null`. The original sizes
+remain in `stdout_bytes` and `stderr_bytes`. Empty streams are empty strings.
+Capture buffers output before applying this limit. Select fields and limit rows
+at the source. Narrow oversized reads and never blindly repeat a write.
+
 ## Toggle
 
 ```sh
