@@ -13,7 +13,7 @@ import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { GO_TIER_MODELS, DEVIN_TIER_MODELS, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
 import { devinPreflight } from "./devin-provider.ts"
 import { workerEnvironment } from "./worker-env.ts"
-import { processStartTime } from "./command.ts"
+import { processStartTime } from "./process-run.ts"
 
 type Result = {
   state: "succeeded" | "failed" | "cancelled" | "timed_out" | "unknown_or_interrupted"

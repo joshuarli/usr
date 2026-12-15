@@ -9,7 +9,6 @@ type Provider = {name: Str, title: Str, binary: Str}
 type Window = {label: Str, used: Any, reset: Any, scale: Float}
 type Captured = {code: Int, out: Str, err: Str, timed_out: Bool}
 type Response = {code: Int, body: Str}
-type Credentials = {key: Str, base_url: Str}
 type Account = {email: Any, org: Any, token: Str}
 
 error Failure = Failed
@@ -17,7 +16,6 @@ error Failure = Failed
 pure providers() -> List[Provider] {
   [
     Provider(name: "claude", title: "Claude Code", binary: "claude"),
-    Provider(name: "cmd", title: "Command Code", binary: "cmd"),
     Provider(name: "codex", title: "Codex", binary: "codex"),
     Provider(name: "muse", title: "Muse Code", binary: "muse"),
     Provider(name: "dsh", title: "DeepSeek API", binary: "dsh"),
@@ -31,7 +29,7 @@ pure provider_names() -> List[Str] { [item.name for item in providers()] }
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|cmd|codex|muse|dsh|agy|opencode]\n\nRead subscription quota usage from Claude Code, Command Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance. The DeepSeek balance is not\na subscription quota. With no provider, query every supported CLI installed\nhere. These reads do not submit a model prompt. Claude Code uses its\nundocumented OAuth usage endpoint and does not refresh credentials. OpenCode\nGo queries its hosted usage endpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance. The DeepSeek balance is not\na subscription quota. With no provider, query every supported CLI installed\nhere. These reads do not submit a model prompt. Claude Code uses its\nundocumented OAuth usage endpoint and does not refresh credentials. OpenCode\nGo queries its hosted usage endpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -541,7 +539,6 @@ proc query_rpc(name: Str, arguments: List[Str], method: Str, experimental: Bool)
 
 type ClaudeReport = {plan: Any, usage: Any}
 type OpenCodeReport = {email: Any, org: Any, usage: Any}
-type CommandReport = {whoami: Any, credits: Any, subscription: Any, summary: Any}
 type AgyReport = {report: Any, groups: Any}
 
 proc operating_system() -> Str {
@@ -834,31 +831,6 @@ proc query_agy() -> Result[AgyReport, Error] {
 }
 
 type OcWindow = {label: Str, percent: Float, reset: Any, status: Str}
-type Plan = {id: Str, name: Str, total: Float}
-
-pure plans() -> List[Plan] {
-  [
-    Plan(id: "individual-provider", name: "Provider", total: 15.0),
-    Plan(id: "individual-pro-v1", name: "Pro", total: 80.0),
-    Plan(id: "individual-go-v1", name: "Go", total: 10.0),
-    Plan(id: "individual-ultra", name: "Ultra", total: 300.0),
-    Plan(id: "individual-goat", name: "GOAT", total: 70.0),
-    Plan(id: "individual-pro", name: "Pro", total: 30.0),
-    Plan(id: "individual-max", name: "Max", total: 150.0),
-    Plan(id: "individual-go", name: "Go", total: 10.0),
-    Plan(id: "teams-pro", name: "Teams Pro", total: 40.0),
-  ]
-}
-
-pure known_plan(plan_id: Any) -> Plan? {
-  guard let text = text_of(plan_id) else { return null }
-  let normalized = text.lower().replace("_", with: "-")
-  for plan in plans() {
-    if normalized.starts_with(plan.id) { return plan }
-  }
-  null
-}
-
 proc read_opencode_account() -> Result[Any, Error] {
   let result = match run_captured("opencode", ["auth", "export"], "", 15) {
     Ok(captured) => captured
@@ -912,62 +884,6 @@ proc query_opencode() -> Result[OpenCodeReport, Error] {
   let email = member(metadata, "email")
   let org = member(metadata, "orgName")
   Ok(OpenCodeReport(email: if is_text(email) { email } else { null }, org: if is_text(org) { org } else { null }, usage: member(result, "usage")))
-}
-
-proc read_cmd_credentials() -> Result[Credentials, Error] {
-  var base_url = env.get("COMMANDCODE_API_URL") ?? "https://api.commandcode.ai"
-  let key = env.get("COMMAND_CODE_API_KEY") ?? ""
-  if key != "" { return Ok(Credentials(key: key, base_url: base_url)) }
-  let api_env = env.get("COMMANDCODE_API_ENV") ?? "prod"
-  var auth_name = "auth.json"
-  if api_env == "staging" { auth_name = "auth.staging.json" }
-  if api_env == "local" { auth_name = "auth.local.json" }
-  if api_env == "local" { base_url = env.get("COMMANDCODE_API_URL") ?? "http://localhost:9090" }
-  if api_env == "staging" { base_url = env.get("COMMANDCODE_API_URL") ?? "https://staging-api.commandcode.ai" }
-  let auth_path = fp"{env.get("HOME") ?? ""}/.commandcode/{auth_name}"
-  if !auth_path.exists()? { return Err(Failure.Failed("Command Code login not found; run `cmd login`")) }
-  let text = match auth_path.read_text() {
-    Ok(content) => content
-    Err(problem) => { return Err(Failure.Failed(f"cannot read Command Code credentials: {problem.message}")) }
-  }
-  let credentials = match json.decode(text) {
-    Ok(value) => value
-    Err(_) => { return Err(Failure.Failed("Command Code credential store contains invalid JSON")) }
-  }
-  guard let api_key = text_of(member(credentials, "apiKey")) else { return Err(Failure.Failed("Command Code credential store has no API key")) }
-  Ok(Credentials(key: api_key, base_url: base_url))
-}
-
-proc request_cmd(base_url: Str, token: Str, endpoint: Str) -> Result[Any, Error] {
-  var root = base_url
-  while root.ends_with("/") { root = root[0..root.byte_len() - 1] }
-  let response = http_get("Command Code", "Command Code API key", "Command Code usage request", token, [], root + endpoint)?
-  if response.code == 401 or response.code == 403 { return Err(Failure.Failed("Command Code rejected the stored credential; run `cmd login` to refresh the login")) }
-  if response.code == 429 { return Err(Failure.Failed("Command Code rate-limited the usage request; try again later")) }
-  if response.code < 200 or response.code >= 300 { return Err(Failure.Failed(f"Command Code usage endpoint returned HTTP {response.code}")) }
-  let decoded = match json.decode(response.body) {
-    Ok(value) => value
-    Err(_) => { return Err(Failure.Failed("Command Code returned invalid usage JSON")) }
-  }
-  json_object(decoded, "Command Code returned an invalid usage response")
-}
-
-proc query_cmd() -> Result[CommandReport, Error] {
-  let credentials = read_cmd_credentials()?
-  var org_id = ""
-  var whoami: Any = null
-  match request_cmd(credentials.base_url, credentials.key, "/alpha/whoami?limits=1") {
-    Ok(value) => {
-      whoami = value
-      org_id = text_of(member(member(value, "org"), "id")) ?? ""
-    }
-    Err(_) => {}
-  }
-  let suffix = if org_id != "" { "?orgId=" + org_id } else { "" }
-  let credits = request_cmd(credentials.base_url, credentials.key, "/alpha/billing/credits" + suffix)?
-  let subscription = request_cmd(credentials.base_url, credentials.key, "/alpha/billing/subscriptions" + suffix)?
-  let summary = request_cmd(credentials.base_url, credentials.key, "/alpha/usage/summary" + suffix)?
-  Ok(CommandReport(whoami: whoami, credits: credits, subscription: subscription, summary: summary))
 }
 
 proc heading(title: Str) -> Str { color(title, "1;36") }
@@ -1133,67 +1049,6 @@ pure credit_float(value: Any) -> Float? {
   if number < 0.0 { 0.0 } else { number }
 }
 
-proc cmd_windows(report: CommandReport) -> List[Window] {
-  var rows: List[Window] = []
-  let windows = member(report.credits, "windowLimits")
-  for pair in [["fiveHour", "5h"], ["weekly", "7d"]] {
-    let window = member(windows, pair[0])
-    if !is_object(window) { continue }
-    guard let used = credit_float(member(window, "used")) else { continue }
-    guard let cap = credit_float(member(window, "cap")) else { continue }
-    if cap <= 0.0 { continue }
-    let percent = used / cap * 100.0
-    rows = rows.push(Window(label: pair[1], used: if percent > 100.0 { 100.0 } else { percent }, reset: member(window, "resetAt"), scale: 1000.0))
-  }
-  rows
-}
-
-proc render_cmd(report: CommandReport) -> List[Str] {
-  var lines = [heading("Command Code")]
-  let data = member(report.subscription, "data")
-  let plan_id = member(data, "planId")
-  let found = known_plan(plan_id)
-  let plan_name = found?.name ?? ""
-  let plan_total = found?.total ?? 0.0
-  let known = found != null
-  if known { lines = lines.push("  plan: " + plan_name) }
-  let balances = member(report.credits, "credits")
-  let monthly = credit_float(member(balances, "monthlyCredits")) ?? 0.0
-  let purchased = credit_float(member(balances, "purchasedCredits")) ?? 0.0
-  let free = credit_float(member(balances, "freeCredits")) ?? 0.0
-  var total_credits = monthly
-  if is_object(data) and member(data, "status") == "active" and known { total_credits = plan_total }
-  let remaining = monthly + purchased + free
-  let spent = credit_float(member(report.summary, "totalCost")) ?? 0.0
-  let pool = total_credits + purchased + free
-  let has_info = remaining > 0.0 or spent > 0.0
-  let used = if pool != 0.0 { (if pool - remaining > 0.0 { pool - remaining } else { 0.0 }) } else { 0.0 }
-  var percent: Float? = null
-  if pool > 0.0 and has_info { percent = if used / pool * 100.0 > 100.0 { 100.0 } else { used / pool * 100.0 } }
-  match percent {
-    null => {}
-    value => {
-      let detail = "$" + remaining.format(2) + " of $" + pool.format(2) + " credits left"
-      lines = lines.push(f"  credits: {usage_bar(value)} {percentage_text(value)} ({detail})")
-    }
-  }
-  lines = lines.push("  spent this period: $" + spent.format(2))
-  let period_end = text_of(member(data, "currentPeriodEnd")) ?? ""
-  if period_end != "" {
-    let delay = reset_delay(period_end, 1.0)
-    let stamp = iso_seconds(period_end)
-    let moment = if stamp != null { local_time(stamp ?? 0.0) } else { "unknown" }
-    lines = lines.push(f"  renews in {delay}" + (if moment != "unknown" { f" ({moment})" } else { "" }))
-  }
-  let rows = cmd_windows(report)
-  if rows.len() > 0 {
-    lines = lines + aligned_windows(rows)
-  } else if percent == null {
-    lines = lines.push(no_quota())
-  }
-  lines
-}
-
 type Outcome = {text: Str, failure: Str}
 type Running = {item: Provider, out: Path, err: Path}
 
@@ -1205,10 +1060,6 @@ proc execute(name: Str) -> Outcome {
   match name {
     "claude" => match query_claude() {
       Ok(report) => rendered(render_claude(report))
-      Err(problem) => failed(problem)
-    }
-    "cmd" => match query_cmd() {
-      Ok(report) => rendered(render_cmd(report))
       Err(problem) => failed(problem)
     }
     "codex" => match query_codex() {

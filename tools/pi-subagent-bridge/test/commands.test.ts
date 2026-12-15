@@ -48,6 +48,7 @@ test("malformed arguments are refused before any value reaches the bridge", () =
     ["start", { ...valid, cwd: " " }, /Invalid cwd/], ["start", { ...valid, tier: "god" }, /Unknown bridge tier/],
     ["start", { ...valid, title: "" }, /Invalid title/], ["start", { ...valid, brief: "x".repeat(32001) }, /Invalid brief/],
     ["start", { ...valid, scope: { ...valid.scope, extra: true } }, /Unknown scope field: extra/],
+    ["start", { ...valid, scope: { ...valid.scope, stop_on: ["scope"] } }, /stop_on must be one non-empty string of at most 2000 characters, such as "Stop on: ambiguity; new dependency; \.\.\."/],
     ["start", { ...valid, tier: "worker" }, /scouts are read-only|writers need/],
     ["model_check", { cwd: "/w" }, /Missing tool argument: tier/],
     ["status", { cwd: "/w", session_id: "x".repeat(65) }, /Invalid session_id/],
@@ -70,7 +71,7 @@ function startDescription(switches: typeof ALL_HARNESSES): string {
 }
 
 test("start routes are listed from the enabled switches and read as disabled when the bridge is off", () => {
-  assert.match(startDescription({ ...ALL_HARNESSES, "command-code": true }), /scout: command-code then pi then codex;/)
+  assert.match(startDescription(ALL_HARNESSES), /scout: codex, no fallback; mechanic: codex, no fallback; worker: codex, no fallback; expert: pi, no fallback\)/)
   assert.match(startDescription({ ...ALL_HARNESSES, "pi-subagent-bridge": false }),
     /\(scout: disabled; mechanic: disabled; worker: disabled; expert: disabled\)/)
 })
@@ -84,7 +85,7 @@ test("MCP input schemas are derived from the shared field list", () => {
   assert.equal(start.additionalProperties, false)
   assert.deepEqual(start.properties.scope, SCOPE_SCHEMA)
   assert.deepEqual(start.properties.tier, { type: "string", minLength: 1, maxLength: 8, enum: BRIDGE_TIERS })
-  assert.match(startDescription({ ...ALL_HARNESSES, "command-code": false }), /scout: pi then codex; mechanic: pi then codex; worker: pi then codex; expert: pi, no fallback\)/)
+  assert.match(startDescription(ALL_HARNESSES), /scout: codex, no fallback; mechanic: codex, no fallback; worker: codex, no fallback; expert: pi, no fallback\)/)
   assert.deepEqual(toolSchema("steer").required, ["cwd", "session_id", "note"])
   for (const name of COMMAND_NAMES) {
     const sample = { cwd: "/w", title: "t", tier: "scout", scope: { ...scope, writable_paths: [] }, brief: "b", session_id, feedback: "f", note: "n", question_id: "q", message: "answer" }

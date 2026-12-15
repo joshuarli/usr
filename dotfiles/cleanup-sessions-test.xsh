@@ -61,7 +61,6 @@ proc clean_old(home: Path) -> Result[Unit, Error] {
     touch(fp"{home}/.claude/projects/-repo/{uuid}.jsonl", old)?,
     touch(fp"{home}/.codex/sessions/2026/11/01/rollout-a.jsonl", old)?,
     touch(fp"{home}/.pi/agent/sessions/--repo--/a.jsonl", old)?,
-    touch(fp"{home}/.commandcode/projects/repo/a.jsonl", old)?,
     touch(fp"{home}/.gemini/antigravity-cli/conversations/a.db", old)?,
   ]
   let _ = touch(fp"{home}/.claude/projects/-repo/{uuid}/subagents/a.jsonl", old)?

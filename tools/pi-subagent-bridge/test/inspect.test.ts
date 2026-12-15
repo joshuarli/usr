@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { makeWorkerBridge } from "./harness-fixtures.ts"
-import { processStartTime } from "../src/command.ts"
+import { processStartTime } from "../src/process-run.ts"
 import { makeHybridBridge } from "./harness-fixtures.ts"
 import { fallbackNotice, inspectSession, inspectStored, type Snapshot } from "../src/inspect.ts"
 import { ROOT_PLANS, type PiSelection } from "../src/policy.ts"
@@ -13,14 +13,14 @@ import { usageRecord } from "../src/usage-record.ts"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
 import { activeWorktreeOwner, claimWorktree, ensureWorktree } from "../src/worktree-lease.ts"
 import {
-  PI_MODEL, PI_ID, Scratch, git, commandLane, commandResultLine, migrate, piSession, piSuccess, realDeps, runFor, sessionId, toolQueued,
+  CODEX_PIN, PI_MODEL, PI_ID, Scratch, git, codexLane, codexResultLines, migrate, piSession, piSuccess, realDeps, runFor, sessionId, toolQueued,
   treeOf, unusedApi, writeLog, writePiChild, writeSession, type Repo,
 } from "./worker-fixtures.ts"
 
 const scratch = new Scratch()
 after(() => scratch.close())
 
-const receipt = commandResultLine("success", { finalText: "proof\nACCEPTANCE: met" })
+const receipt = codexResultLines("success", { finalText: "proof\nACCEPTANCE: met" })
 
 async function inspectReadOnly(repo: Repo, id: string): Promise<Snapshot> {
   ensureWorktree(repo.directory, repo.cwd, id)
@@ -44,7 +44,7 @@ async function inspectReadOnly(repo: Repo, id: string): Promise<Snapshot> {
   return snapshots[0]!
 }
 
-test("a live Command Code process with a terminal receipt is running", async () => {
+test("a live Codex process with a terminal receipt is running", async () => {
   const repo = scratch.repo(), pid = scratch.alive()
   const run = runFor(repo, "lane-1", pid, { proc_start: processStartTime(pid) })
   writeLog(run.output, [toolQueued("Build"), receipt])
@@ -58,7 +58,7 @@ test("a live Command Code process with a terminal receipt is running", async () 
 
 test("inspection can omit live worktree scans and reads them after completion", async () => {
   const repo = scratch.repo(), pid = scratch.alive()
-  const id = commandLane(repo, 91, pid, [receipt])
+  const id = codexLane(repo, 91, pid, [receipt])
   const live = await inspectStored(repo.directory, id, realDeps(), { omitRunningWorktree: true })
   assert.equal(live.changed_paths, "unknown")
   assert.equal(live.head_on_lane, "unknown")
@@ -90,16 +90,16 @@ test("a reused PID with a different start identity is interrupted", async () => 
 
 test("a missing receipt after the executor exits is interrupted", async () => {
   const repo = scratch.repo()
-  const id = commandLane(repo, 4, await scratch.gone(), [toolQueued("Build")])
+  const id = codexLane(repo, 4, await scratch.gone(), [toolQueued("Build")])
   assert.equal((await inspectReadOnly(repo, id)).execution_state, "interrupted")
 })
 
 test("an interrupted Pi admission is blocked, never running or succeeded", async () => {
-  for (const backend of ["pi-transition", "pi-admitting"]) {
+  for (const admitting of [false, true]) {
     const repo = scratch.repo()
-    const id = writeSession(repo, 5, { backend, primary_model: PI_MODEL, pi_candidates: [] })
+    const id = writeSession(repo, 5, { execution: { kind: "transition", to: { executor: "pi", selection: PI_MODEL, ...(admitting ? { admitting: true } : {}) } } })
     const snapshot = await inspectReadOnly(repo, id)
-    assert.equal(snapshot.execution_state, "blocked_admission", backend)
+    assert.equal(snapshot.execution_state, "blocked_admission", String(admitting))
     assert.match(String(snapshot.error), /Pi admission interrupted or uncertain/)
   }
 })
@@ -123,6 +123,32 @@ test("a dead Pi host reports its receipt once it has exited", async () => {
   const snapshot = await inspectReadOnly(repo, id)
   assert.equal(snapshot.execution_state, "succeeded")
   assert.equal(snapshot.acceptance_claim, "met")
+})
+
+test("inspection reports why a run without an acceptance line is incomplete", async () => {
+  const repo = scratch.repo()
+  const id = codexLane(repo, 31, await scratch.gone(), [codexResultLines("success", { finalText: "Now running the test suite (this takes a while)." })])
+  const snapshot = await inspectStored(repo.directory, id, realDeps())
+  assert.equal(snapshot.acceptance_claim, "missing")
+  assert.match(snapshot.incomplete_reason ?? "", /^turn ended without an acceptance line; last assistant text: Now running the test suite/)
+})
+
+test("Pi run usage is populated from pi-subagents records with estimated cost provenance", async () => {
+  const repo = scratch.repo(), pid = await scratch.gone()
+  const raw = { input: 216204, output: 100210, cacheRead: 6041728, cacheWrite: 0, cost: 0.110681784, turns: 46 }
+  writePiChild(repo, pid, { ...piSuccess("proof\nACCEPTANCE: met"), usage: raw })
+  const id = piSession(repo, 30)
+  const snapshot = await inspectStored(repo.directory, id, realDeps(optionalPiAdapter()))
+  assert.equal(snapshot.execution_state, "succeeded")
+  assert.notEqual(snapshot.usage, "unknown")
+  const usage = snapshot.usage as Exclude<typeof snapshot.usage, "unknown">
+  assert.equal(usage.tokens?.input_tokens, 216204)
+  assert.equal(usage.tokens?.output_tokens, 100210)
+  assert.equal(usage.tokens?.cache_read_tokens, 6041728)
+  assert.equal(usage.tokens?.cache_write_tokens, 0)
+  assert.equal(usage.tokens?.total_tokens, null)
+  assert.deepEqual(usage.cost, { usd: 0.110681784, kind: "estimated" })
+  assert.equal(usage.provenance, "mixed")
 })
 
 test("a Pi host that is alive is running whatever its receipt says, and its receipt counts after exit", async () => {
@@ -153,7 +179,7 @@ test("inspecting a repository without a state directory creates nothing", async 
 
 test("worker_status advances and releases a terminal lease, which inspection alone never does", async () => {
   const repo = scratch.repo()
-  const id = commandLane(repo, 8, await scratch.gone(), [toolQueued("Build")])
+  const id = codexLane(repo, 8, await scratch.gone(), [toolQueued("Build")])
   claimWorktree(repo.directory, repo.cwd, id)
   const snapshot = await inspectStored(repo.directory, id, realDeps())
   assert.equal(snapshot.execution_state, "interrupted")
@@ -163,39 +189,36 @@ test("worker_status advances and releases a terminal lease, which inspection alo
   assert.equal(activeWorktreeOwner(repo.directory, repo.cwd), null)
 })
 
-test("a record saved in the current format inspects exactly like the v1 record it came from", async () => {
+test("a record saved in the current format inspects identically after a migrate rewrite", async () => {
   const strip = ({ observed_at: _at, id: _id, last_activity: _activity, usage, ...rest }: Snapshot) => ({
     ...rest, usage: usage === "unknown" ? usage : { ...usage, wall_ms: null },
   })
   const repo = scratch.repo(), pid = scratch.alive()
-  const run = runFor(repo, "lane-v2", pid, { proc_start: processStartTime(pid) })
-  writeLog(run.output, [toolQueued("Build"), receipt])
-  writePiChild(repo, pid, piSuccess())
-  const lanes: Array<[string, Record<string, unknown>]> = [
-    ["command", { command_run: run }],
-    ["codex", { backend: "codex", command_run: run }],
-    ["pi", { backend: "pi", pi_id: PI_ID, primary_model: PI_MODEL, pi_candidates: [] }],
-    ["pi-transition", { backend: "pi-transition", primary_model: PI_MODEL, pi_candidates: [] }],
-    ["command-transition", { backend: "command-transition" }],
+  const lanes: Array<[string, () => string]> = [
+    ["codex", () => codexLane(repo, 42, pid, [receipt])],
+    ["pi", () => piSession(repo, 43)],
+    ["pi-transition", () => writeSession(repo, 44, { execution: { kind: "transition", to: { executor: "pi", selection: PI_MODEL } } })],
+    ["codex-transition", () => writeSession(repo, 45, { execution: { kind: "transition", to: { executor: "codex", selection: CODEX_PIN } } })],
   ]
-  let n = 40
-  for (const [name, fields] of lanes) {
-    const before = writeSession(repo, n++, { title: "Same lane", ...fields })
-    const after = migrate(repo, writeSession(repo, n++, { title: "Same lane", ...fields }))
+  let n = 50
+  for (const [name, write] of lanes) {
+    const before = write()
+    const fields = JSON.parse(readFileSync(join(repo.directory, before + ".json"), "utf8")) as Record<string, unknown>
+    const after = writeSession(repo, n++, fields)
     const path = join(repo.directory, after + ".json")
-    assert.equal(JSON.parse(readFileSync(path, "utf8")).schema_version, 2, name)
+    assert.equal(JSON.parse(readFileSync(path, "utf8")).schema_version, 5, name)
+    migrate(repo, after)
     const old = await inspectStored(repo.directory, before, realDeps(optionalPiAdapter()))
     const current = await inspectStored(repo.directory, after, realDeps(optionalPiAdapter()))
     assert.deepEqual(strip(current), strip(old), name)
   }
 })
 
-
 test("inspection reports lane commits and retains legacy strictness", async () => {
   const repo = scratch.repo()
   const lane = git(repo.cwd, "branch", "--show-current")
-  const id = commandLane(repo, 40, await scratch.gone(), [receipt], { lane_branch: lane })
-  const legacy = commandLane(repo, 41, await scratch.gone(), [receipt])
+  const id = codexLane(repo, 40, await scratch.gone(), [receipt], { lane_branch: lane })
+  const legacy = codexLane(repo, 41, await scratch.gone(), [receipt])
   writeFileSync(join(repo.cwd, "README"), "changed\n")
   git(repo.cwd, "add", "README")
   git(repo.cwd, "commit", "-qm", "change")
@@ -210,8 +233,8 @@ test("inspection reports lane commits and retains legacy strictness", async () =
 test("snapshots expose a recorded admitting parent unchanged and report it unknown otherwise", async () => {
   const repo = scratch.repo()
   const parent = "claude:7f3c2a90-1b4d-4e8f-9a6b-0c1d2e3f4a5b"
-  const declared = commandLane(repo, 60, await scratch.gone(), [receipt], { admitting_parent: parent })
-  const legacy = commandLane(repo, 61, await scratch.gone(), [receipt])
+  const declared = codexLane(repo, 60, await scratch.gone(), [receipt], { admitting_parent: parent })
+  const legacy = codexLane(repo, 61, await scratch.gone(), [receipt])
   const unreadable = sessionId(62)
   writeFileSync(join(repo.directory, unreadable + ".json"), "{")
   assert.equal((await inspectStored(repo.directory, declared, realDeps())).admitting_parent, parent)

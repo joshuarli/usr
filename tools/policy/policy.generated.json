@@ -4,7 +4,6 @@
     "pi-subagent-bridge": true,
     "claude": true,
     "codex": true,
-    "command-code": false,
     "pi": true,
     "opencode": true,
     "opencode-go": true,
@@ -25,12 +24,6 @@
   "rootRoutes": {
     "scout": [
       {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "muse-spark-1.3-contributor",
-        "effort": "medium"
-      },
-      {
         "executor": "codex",
         "model": "gpt-6-luna",
         "effort": "medium"
@@ -38,24 +31,12 @@
     ],
     "mechanic": [
       {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "muse-spark-1.3-contributor",
-        "effort": "high"
-      },
-      {
         "executor": "codex",
         "model": "gpt-6-luna",
         "effort": "high"
       }
     ],
     "worker": [
-      {
-        "executor": "pi",
-        "providerID": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "high"
-      },
       {
         "executor": "codex",
         "model": "gpt-6.2-sol",
@@ -75,12 +56,12 @@
     "goModels": {
       "scout": {
         "providerID": "opencode-go",
-        "id": "muse-spark-1.3-contributor",
+        "id": "deepseek-v4.1-flash",
         "variant": "medium"
       },
       "mechanic": {
         "providerID": "opencode-go",
-        "id": "muse-spark-1.3-contributor",
+        "id": "deepseek-v4.1-flash",
         "variant": "high"
       },
       "worker": {
@@ -208,7 +189,6 @@
     "maxSubagentDepth": 2,
     "modelAllowlist": [
       "opencode-go/deepseek-v4.1-flash",
-      "opencode-go/muse-spark-1.3-contributor",
       "devin/swe-2.1"
     ]
   },
@@ -224,32 +204,6 @@
       "mechanic": "high",
       "worker": "high",
       "expert": "high"
-    }
-  },
-  "commandNative": {
-    "scout": {
-      "name": "usr-scout",
-      "model": "thinkingmachines/inkling-2-small:free"
-    },
-    "mechanic": {
-      "name": "usr-mechanic",
-      "model": "tencent/hy4-flash",
-      "effort": "high"
-    },
-    "worker": {
-      "name": "usr-worker",
-      "model": "deepseek/deepseek-v4.1-flash",
-      "effort": "high"
-    },
-    "expert": {
-      "name": "usr-expert",
-      "model": "tencent/hy4",
-      "effort": "high"
-    },
-    "pilot": {
-      "name": "usr-worker-hy4",
-      "model": "tencent/hy4",
-      "effort": "medium"
     }
   },
   "devinSession": {
@@ -420,7 +374,6 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "command-code": "manual",
         "pi": "manual",
         "opencode": "manual",
         "opencode-go": "unsupported",
@@ -443,7 +396,6 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "command-code": "unsupported",
         "pi": "verified",
         "opencode": "unsupported",
         "opencode-go": "unsupported",
@@ -467,7 +419,6 @@
       "status": {
         "claude": "manual",
         "codex": "manual",
-        "command-code": "unverified",
         "pi": "verified",
         "opencode": "manual",
         "opencode-go": "unsupported",
@@ -476,7 +427,7 @@
         "copilot": "manual",
         "fx": "unsupported",
         "muse": "unsupported",
-        "deepseek": "unsupported"
+        "deepseek": "unverified"
       },
       "evidence": {
         "pi": "tools/pi-subagent-bridge/test/native-delegation.test.ts"
@@ -489,7 +440,6 @@
       "status": {
         "claude": "manual",
         "codex": "manual",
-        "command-code": "manual",
         "pi": "manual",
         "opencode": "manual",
         "opencode-go": "unsupported",
@@ -509,7 +459,6 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "command-code": "unsupported",
         "pi": "verified",
         "opencode": "unsupported",
         "opencode-go": "unsupported",
@@ -533,7 +482,6 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "command-code": "unsupported",
         "pi": "verified",
         "opencode": "unsupported",
         "opencode-go": "unsupported",
@@ -557,7 +505,6 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "command-code": "unsupported",
         "pi": "verified",
         "opencode": "unsupported",
         "opencode-go": "unsupported",
@@ -581,7 +528,6 @@
       "status": {
         "claude": "verified",
         "codex": "verified",
-        "command-code": "manual",
         "pi": "verified",
         "opencode": "verified",
         "opencode-go": "unsupported",
@@ -608,7 +554,6 @@
       "status": {
         "claude": "verified",
         "codex": "manual",
-        "command-code": "manual",
         "pi": "manual",
         "opencode": "manual",
         "opencode-go": "unsupported",

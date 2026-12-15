@@ -56,8 +56,7 @@ use direct tools. Restart the interactive API process to load a change.
 
 Root admission plans and native exceptions are authored in
 [`policy.ts`](../pi-subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
-`RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: Codex,
-Command Code and an ordered Pi list), and `routesOf` derives the ordered route
+`RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list then Codex), and `routesOf` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
 the harness switches. `expert` has one configured SDK route and no provider
 fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
@@ -81,7 +80,7 @@ make subagent-visualization
 ```
 
 `generate` renders checked-in policy tables, bounded instruction blocks, native
-Pi profile fields, Pi subagent settings, OpenCode tier models, Command Code native agent model/effort pins, and
+Pi profile fields, Pi subagent settings, OpenCode tier models, and
 Antigravity native agent tier selectors, Copilot native pilot agent pins, plus synchronized global instructions.
 `policy.generated.json` is the same deterministic export for Python consumers.
 `policy` prints that JSON without reading credentials or probing providers.
@@ -201,12 +200,11 @@ The generator tests prove reproduction, ownership and propagation. They disable
 each switch independently, disable every harness together, and restore the
 original instructions byte-for-byte after reenabling; repeated generation in
 either state is a no-op. One
-hand-written list names every remaining policy dimension (Codex and
-Command Code pins per lower tier, the Pi fallback list, OpenCode, native
+hand-written list names every remaining policy dimension (Codex
+pins per lower tier, the Pi fallback list, OpenCode, native
 fallback, direct Antigravity models, banned families and each native Pi field);
 each entry must change a rendered projection other than the JSON export or be
-rejected. Command Code top-level parents use native `usr-*` agents; Command CLI
-rows in bridge `rootRoutes` remain leaf fallback executors for other parents. Add a line there when a dimension is added. The native-fallback
+rejected. Add a line there when a dimension is added. The native-fallback
 reasons, the OpenCode bridge and free-parent rules and the direct-model
 availability check have fixed meaning and are stated in the renderer prose, not
 exported. Independent

@@ -96,7 +96,7 @@ test("typed lattice is reflexive/monotone and excludes escalation or god", () =>
 test("pinned model / effective effort is a typed role identity, not a string lookup", () => {
   for (const tier of TIERS) {
     const model = GO_TIER_MODELS[tier]
-    assert.equal(tierForModel(model, tier === "scout"), tier)
+    assert.equal(tierForModel(model, tier === "scout"), tier === "mechanic" ? "worker" : tier)
     assert.throws(() => tierForModel({ ...model, variant: "xhigh" }, tier === "scout"), /Unapproved/)
   }
   assert.throws(() => tierForModel({ providerID: "muse-sdk", id: "muse-spark-1.3", variant: "max" }, false), /Unapproved/)

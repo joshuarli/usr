@@ -3,7 +3,7 @@
 use sha2::{Digest, Sha256};
 
 pub const AGENTS: [&str; 11] =
-    ["claude", "codex", "pi", "opencode", "devin", "cmd", "command-code", "agy", "dsh", "fx", "muse"];
+    ["claude", "codex", "pi", "opencode", "devin", "agy", "dsh", "fx", "muse"];
 
 /// One row of the reference's `ps` table.
 pub struct Process {

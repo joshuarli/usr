@@ -137,6 +137,16 @@ Date: 2026-10-25. This Mac uses Tailscale 1.104.1. `threadripper` uses 1.102.5. 
 - [x] Confirmed this Mac does not need inbound access from `threadripper`.
 - [x] Confirmed no other tailnet device needs inbound access to this Mac and set `shields-up=true`.
 
+## Update 2026-12-15: inbound SSH to sentry
+
+`sentry` (100.122.76.14) replaced the retired `work` node (100.107.2.101); the tailnet policy hosts map now lists `sentry`. Its node key was signed from `threadripper` after a Tailnet Lock lockout. Inbound SSH from `threadripper` and `m1-max` failed because this Mac had `shields-up=true` and no SSH server running, not because of policy. The live policy fetched with `make fetch` matches [policy.json](policy.json): the network ACL accepts `*` to `*:*`, and the Tailscale SSH rules accept `autogroup:member` to `autogroup:self` for non-root users, which already covers both peers.
+
+- [x] Set `shields-up=false` on this Mac, reversing the 2026-10-25 decision above, so `threadripper` and `m1-max` can reach it inbound.
+- [x] Verified the Tailscale SSH server cannot run here: `tailscale set --ssh=true` fails with "The Tailscale SSH server does not run in sandboxed Tailscale GUI builds", and the Homebrew GUI build still reports `RunSSH=false`. Use OpenSSH over the tailnet to this Mac instead of `tailscale ssh`.
+- [x] Enabled macOS Remote Login on this Mac (`sudo systemsetup -setremotelogin on`).
+- [x] Key login from `threadripper`: generated `~/.ssh/id_ed25519` there (no passphrase) and appended its public key to `~/.ssh/authorized_keys` on this Mac. Verified with `ssh -o BatchMode=yes josh@sentry` from `threadripper`.
+- [ ] Key login from `m1-max`: append its public key to `~/.ssh/authorized_keys` here, then verify with `ssh -o BatchMode=yes josh@sentry`.
+
 ## Finish the remaining decisions and admin work
 
 - [ ] Review the tailnet policy through the Tailscale API. The installed client CLI has no policy command. Use a read-only token with `policy_file:read` and its required device-read scopes. Review grants, ACLs, and SSH rules before proposing changes.

@@ -24,15 +24,13 @@ export type AllowedChild = { readonly [P in Tier]: ChildOf<P> }
 
 const PI_MODELS = {
   goDeepSeek: { providerID: "opencode-go", id: "deepseek-v4.1-flash" },
-  goSpark: { providerID: "opencode-go", id: "muse-spark-1.3-contributor" },
   devinSwe21: { providerID: "devin", id: "swe-2.1" },
 } as const
 export const PI_MODEL_ALLOWLIST = Object.values(PI_MODELS).map(({ providerID, id }) => `${providerID}/${id}`)
 
-/** OpenCode Go serves the subsidized Contributor-Spark models under the same subscription as DeepSeek. */
 export const GO_TIER_MODELS = {
-  scout: { ...PI_MODELS.goSpark, variant: "medium" },
-  mechanic: { ...PI_MODELS.goSpark, variant: "high" },
+  scout: { ...PI_MODELS.goDeepSeek, variant: "medium" },
+  mechanic: { ...PI_MODELS.goDeepSeek, variant: "high" },
   worker: { ...PI_MODELS.goDeepSeek, variant: "high" },
   expert: { ...PI_MODELS.goDeepSeek, variant: "max" },
 } as const satisfies { readonly [P in Tier]: {
@@ -114,7 +112,7 @@ export function tierForModel(model: GoModelRef, readOnly: boolean): Tier {
       readOnly === (candidate === "scout")
   })
   if (devinTier) return devinTier
-  const tier = TIERS.find((candidate) => {
+  const tier = [...TIERS].reverse().find((candidate) => {
     const expected = GO_TIER_MODELS[candidate]
     return expected.providerID === model.providerID &&
       expected.id === model.id && expected.variant === model.variant

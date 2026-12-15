@@ -66,11 +66,10 @@ proc signed_in_harnesses(c: xp.Case) -> Result[Unit, Error] {
   fake(c, "fx", "printf '{\"auth\": \" oauth \"}'\n")?
   for name in TOKEN_HARNESSES { fake(c, name, "exit 0\n")? }
   file_at(c, ".local/share/devin/credentials.toml", "x")?
-  file_at(c, ".commandcode/auth.json", "{\"apiKey\": \" k \"}")?
   file_at(c, ".pi/agent/auth.json", "{\"p\": 1}")?
   file_at(c, ".config/muse/auth.json", "{\"providers\": [\"meta\"]}")?
   let lines = compare(c, c.fixture, everything_on()?)?
-  xp.same_json("states", states(lines), repeated("current", 9))?
+  xp.same_json("states", states(lines), repeated("current", 8))?
   xp.expect(["auth:fx", "current", "signed in (oauth)"] in lines, "auth:fx is not reported as signed in (oauth)")
 }
 
@@ -81,11 +80,10 @@ proc signed_out_and_unknown_answers(c: xp.Case) -> Result[Unit, Error] {
   fake(c, "agy", "echo 'Please sign in'; exit 2\n")?
   fake(c, "fx", "printf '{\"auth\": \"missing\"}'\n")?
   for name in TOKEN_HARNESSES { fake(c, name, "exit 0\n")? }
-  file_at(c, ".commandcode/auth.json", "{\"apiKey\": \"  \"}")?
   file_at(c, ".pi/agent/auth.json", "[1]")?
-  xp.same_json("signed out", states(compare(c, c.fixture, everything_on()?)?), repeated("login", 9))?
+  xp.same_json("signed out", states(compare(c, c.fixture, everything_on()?)?), repeated("login", 8))?
   for name in ["codex", "claude", "opencode", "agy", "fx"] { fake(c, name, "echo garbage; exit 3\n")? }
-  xp.same_json("unknown answers", states(compare(c, c.fixture, everything_on()?)?), repeated("login", 9))
+  xp.same_json("unknown answers", states(compare(c, c.fixture, everything_on()?)?), repeated("login", 8))
 }
 
 proc disabled_and_missing_harnesses_are_skipped(c: xp.Case) -> Result[Unit, Error] {

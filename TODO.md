@@ -1,29 +1,38 @@
 Prefix: USR
-Next: 215
+Next: 217
+
+### USR-215 · P3 · agent-run accept follow-ups from the #138 re-review
+
+- **Area:** agent-run accept
+- **Where:** tools/agent-run/src/accept.xsh (GH_VIEW_FIELDS, PR repository read, merge failure re-read, origin_slug, exact ls-remote match); tools/agent-run/tests/test.xsh
+- **Problem:** `accept` reads `baseRepository` from `gh pr view`, but `GH_VIEW_FIELDS` does not request it (and `gh` has no such view field), so production always falls back to the `--pr` repository and the base-repository test only exercises the fake `gh`. After a failed merge, accept re-reads the PR but cannot tell auto-merge or a merge queue from other failures (exit 1 either way), and rerunning accept on a queued PR that has since merged exits 3 because the PR must be open. `origin_slug` compares owner and repository but not host. The exact `ls-remote` ref match has no test.
+- **Recommendation:** Drop the `baseRepository` read and test the real fallback; query `autoMergeRequest` and the merge queue state and give a pending merge its own exit code; let a rerun close out a PR that merged at the checked head; compare host in `origin_slug`; add a test where `ls-remote` returns a prefix-matching ref.
+- **Fix with:** worker
+- **Effort:** M
+
+### USR-216 · P3 · cpu-slot run stops interactive children
+
+- **Area:** cpu-slot
+- **Where:** tools/cpu-slot/main.xsh (child spawn near 405, process group handling near 330-365)
+- **Problem:** `cpu-slot run` starts its child in a new process group and never makes it the terminal's foreground group. On threadripper on 2026-12-14, `flock ... cpu-slot run --cpus 8 -- sh -c 'make asterinas-boot'` in a tmux pane left `make`, `viability.sh` and Firecracker stopped in `do_signal_stop` (`T`) as soon as Firecracker read `</dev/tty`. `taskset` in place of `cpu-slot` booted the guest and accepted input. (A separate cause in the same session, `ish -c` keeping the foreground group, is joshuarli/ish#87.)
+- **Recommendation:** When stdin is a terminal, hand the child's process group the terminal with `tcsetpgrp` and restore it on exit, or keep the child in the caller's group and signal it by pid. Acceptance: `cpu-slot run --cpus 2 -- bash -ic 'read x; echo $x'` in a real pty reads a line, and the group-kill cleanup tests still pass.
+- **Fix with:** mechanic
+- **Effort:** S
 
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
 - **Area:** pi-subagent-bridge · test isolation
-- **Where:** tools/pi-subagent-bridge/test/ (npm test); test/codex.test.ts:126-132; test/command.test.ts:195-269
+- **Where:** tools/pi-subagent-bridge/test/ (npm test); test/codex.test.ts:130-182; test/command.test.ts:181-274
 - **Problem:** On 2026-11-20 on this Mac, Codex bridge workers started after about 18:02 local exited mid-run with no turn.completed, turn.failed or error event and stderr only Reading additional input from stdin; the bridge reported interrupted with no fallback. Affected: usrw_de2f41eb, usrw_ae450e43, usrw_b0273670, usrw_593cd847 and usrw_47289e45 in another checkout, and usrw_ff4bc30e and usrw_32520f9d here. The first deaths overlapped a bridge test run (pid 25124), but usrw_47289e45 died at about 02:08:50Z after 21 completed items with no node --test process running, no jetsam or memorystatus log entries, 71% free memory and 686 of 8000 user processes. Workers started before 18:02 ran for an hour. The cause is unestablished: candidates include a test or tool signalling a process group it did not create, an external reaper, and Codex CLI itself exiting.
 - **Recommendation:** Reproduce with a long Codex worker while recording the exit status and signal of the codex process (for example by having the bridge launcher record wait status) and process accounting around the exit, then fix the killer or, if Codex exits on its own, classify a silent exit before edits as a provider failure eligible for fallback. Acceptance: a recorded death names its signal or exit status, and a regression check keeps an unrelated detached worker process group alive across the full bridge test suite.
 - **Fix with:** root-cause
-- **Effort:** M
-
-### USR-155 · P2 · aarch64 VM journey cannot log in on tty1 because QEMU sendkey input never arrives
-
-- **Area:** Alpine VM test
-- **Where:** host/alpine/tests/vm.sh (type_tty1, graphical session stage)
-- **Problem:** On an Apple Silicon host (hvf, -M virt, virtio-gpu-pci, qemu-xhci, usb-kbd), sh host/alpine/tests/vm.sh at 26ff3aeb passes install, rerun and home verify desktop (65 up to date) but fails the graphical session: tty1 shows login:, type_tty1 josh sends monitor sendkey events, and 90 s later tty1 still runs /sbin/getty with no /bin/login, so the Password: prompt never appears and dwl and ghostty-custom never start. Keyboard events from the QEMU monitor do not reach the aarch64 console. The x86_64 path (KVM, PS/2) has not been rerun since GHO-1 in joshuarli/ghostty was fixed.
-- **Recommendation:** Reproduce by booting the aarch64 VM, then sending monitor sendkey a and reading /dev/vcs1. Find why usb-kbd events are not delivered to tty1 (for example a missing usbhid or xhci module in the stable initramfs or kernel, or the console being on another device), make type_tty1 work on aarch64, and fail fast with the tty1 contents when the echoed username does not appear. Then rerun VM_ARCH=x86_64 sh host/alpine/tests/vm.sh on a KVM host to complete GHO-1's x86_64 acceptance.
-- **Fix with:** none
 - **Effort:** M
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
 - **Area:** Sync · tools and doctor
 - **Where:** tools/sync/sync_locked.xsh; tools/sync/sync_doctor.xsh; buildlib xsh/tool_install.xsh
-- **Problem:** Both executors treat an existing program directory in buildlib's cache as installed without rehashing it. After a byte flip or truncation of `~/.local/share/buildlib/cache/rg/<digest>/rg`, `sync tools rg` reports `rg … is current` with exit 0, offline and online, the launcher keeps resolving to the corrupt bytes, and nothing repairs them. The XS-5 journey (tools/sync/xsh-qualify, phase 5a) reproduces it for rg, fd, jaq and ctrs on macOS arm64, Alpine x86-64 and Alpine arm64, with identical Python and XSH outcomes. Rehashing every installed tree on every run is not an acceptable cost, so this is an accepted limit for the XSH campaign, not a cutover blocker.
+- **Problem:** The XSH executor treats an existing program directory in buildlib's cache as installed without rehashing it. After a byte flip or truncation of `~/.local/share/buildlib/cache/rg/<digest>/rg`, `sync tools rg` reports `rg … is current` with exit 0, offline and online, the launcher keeps resolving to the corrupt bytes, and nothing repairs them. The XS-5 journey (tools/sync/xsh-qualify, phase 5a) reproduces it for rg, fd, jaq and ctrs on macOS arm64, Alpine x86-64 and Alpine arm64; it produced the same outcome under the since-retired Python executor. Rehashing every installed tree on every run is not an acceptable cost, so this is an accepted limit for the XSH campaign, not a cutover blocker.
 - **Recommendation:** Once buildlib has a verify and repair mode for an installed cache entry (BLIB-12), have sync doctor report entries that fail it and repair them on request. Acceptance: the journey's phase 5a corruption is reported and repaired, and phase 5a passes.
 - **Fix with:** durable-state
 - **Effort:** M
@@ -31,8 +40,8 @@ Next: 215
 ### USR-176 · P2 · SIGKILL during `sync tools` leaks staging that no later run reclaims
 
 - **Area:** Sync · tools
-- **Where:** buildlib tools.install (`tempfile.mkdtemp(dir=cache)`) and xsh/tool_install.xsh (`fs.tempdir_in`); the ctrs archive installer's `~/.local/share/ctrs/.tmpXXXX` staging; launcher writes in `~/.local/bin/.NAME.XXXX.tmp`
-- **Problem:** Killing a `tools` run while it stages leaves `~/.local/share/buildlib/cache/<tool>/.tmpXXXX` (XSH) or `tmpXXXX` (Python) directories, holding partial archives and extracted trees. Depending on where the kill lands, it also leaves ctrs' staging with its 1 TiB sparse `data.img` and a launcher temporary. The rerun converges but never removes them. Reproduction: the XS-5 journey's phase 6, or in a scratch home run `sh sync tools rg fd jaq`, SIGKILL the run and its children once `find ~/.local -name '.tmp*'` prints, then rerun and list the cache. Reproduced on macOS arm64, Alpine x86-64 and Alpine arm64.
+- **Where:** buildlib xsh/tool_install.xsh (`fs.tempdir_in`); the ctrs archive installer's `~/.local/share/ctrs/.tmpXXXX` staging; launcher writes in `~/.local/bin/.NAME.XXXX.tmp`
+- **Problem:** Killing a `tools` run while it stages leaves `~/.local/share/buildlib/cache/<tool>/.tmpXXXX` directories, holding partial archives and extracted trees. Depending on where the kill lands, it also leaves ctrs' staging with its 1 TiB sparse `data.img` and a launcher temporary. The rerun converges but never removes them. Reproduction: the XS-5 journey's phase 6, or in a scratch home run `sh sync tools rg fd jaq`, SIGKILL the run and its children once `find ~/.local -name '.tmp*'` prints, then rerun and list the cache. Reproduced on macOS arm64, Alpine x86-64 and Alpine arm64.
 - **Recommendation:** Reclaim stale staging under the writer lease at the start of the next XSH run: buildlib's cache staging (BLIB-13) and sync's installer staging. The next install already removes stale stages for a launcher, current link or single-binary release tool, and ffmpeg prunes its .ffmpeg.* stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
 - **Fix with:** durable-state
 - **Effort:** M
@@ -94,9 +103,9 @@ Next: 215
 ### USR-120 · P3 · Installed runtime generations accumulate with no retention
 
 - **Area:** Sync · operability
-- **Where:** tools/sync XSH installers for zig, node-build, codex, agent-desktop, player and ghostty; tools/sync/sync_locked.xsh (retain); docs/sync.md
-- **Problem:** Only some versioned installers prune old releases. sync_locked.retain now keeps the selected tree plus one previous for the locked buildlib payloads (python3, git), Pi, ssh, oxish, pnpm and agent-browser, and Node keeps only the selected release; bctl and ffmpeg already pruned. zig, node-build, codex, agent-desktop, player and ghostty still accumulate every installed release, and trees from older syncs are reclaimed only on that tool's next install.
-- **Recommendation:** Apply sync_locked.retain in each remaining versioned installer. Acceptance: after two upgrades each remaining tool's releases directory holds at most two trees, with a test per installer.
+- **Where:** tools/sync XSH installers for zig, node-build, codex and agent-desktop; tools/sync/sync_locked.xsh (retain); docs/sync.md
+- **Problem:** Only some versioned installers prune old releases. sync_locked.retain now keeps the selected tree plus one previous for the locked buildlib payloads (python3, git), Pi, ssh, oxish, pnpm and agent-browser, and Node keeps only the selected release; player removes its other release trees (f1986190), ghostty replaces a single app, and bctl and ffmpeg already pruned. zig, node-build, codex and agent-desktop still accumulate every installed release, and trees from older syncs are reclaimed only on that tool's next install.
+- **Recommendation:** Apply sync_locked.retain in each remaining versioned installer. Acceptance: after two upgrades each remaining tool's release directory holds at most two trees, with a test per installer.
 - **Fix with:** single-source-of-truth
 - **Effort:** S
 
@@ -130,8 +139,8 @@ Next: 215
 ### USR-143 · P3 · Qualify external GitHub and download integrations
 
 - **Area:** Tests · external services
-- **Where:** tools/close-stale-prs/tests/test_close_stale_prs.py; tools/sync/test_installer.py
-- **Problem:** Local fixtures and mocks do not establish GitHub branch operations, remote action metadata or live installer download behavior.
+- **Where:** tools/close-stale-prs/src/close_stale_prs.xsh and dotfiles/close-stale-prs-test.xsh; tools/sync XSH installer suites
+- **Problem:** Local fixtures and mocks do not establish GitHub branch operations or live installer download behavior.
 - **Recommendation:** Run bounded checks against disposable GitHub resources and authorized download endpoints, preserving destructive-operation safeguards.
 - **Fix with:** none
 - **Effort:** M
@@ -139,7 +148,7 @@ Next: 215
 ### USR-144 · P3 · Qualify live provider and usage integrations
 
 - **Area:** Tests · providers
-- **Where:** tools/decide/tests/test.xsh; tools/usage/tests/test_usage.py; tools/pi-subagent-bridge/test/
+- **Where:** tools/decide/tests/test.xsh; dotfiles/usage-test.xsh; tools/pi-subagent-bridge/test/
 - **Problem:** Fixture coverage does not establish live provider requests, account usage responses or bridge provider behavior.
 - **Recommendation:** Exercise each supported integration with authorized accounts and bounded requests, distinguishing provider failures from fixture regressions.
 - **Fix with:** none
@@ -148,20 +157,11 @@ Next: 215
 ### USR-149 · P3 · standards hook is unverified against live Codex apply_patch events
 
 - **Area:** Agent setup
-- **Where:** tools/standards/standards.py edited_paths; dotfiles/base/.codex/config.toml PostToolUse standards hook
+- **Where:** tools/standards/standards.xsh (edited); tools/usr-hook/src/standards.rs (edited_paths); dotfiles/base/.codex/config.toml PostToolUse standards hook
 - **Problem:** The standards PostToolUse hook finds edited files from tool_input.file_path and from apply_patch "*** Add/Update File:" headers in any string field of tool_input. Tests feed a synthetic event with the patch in a command field; no live Codex PostToolUse event for apply_patch has been captured, so the field that carries the patch and the presence of session_id and cwd in Codex events are assumed from Claude Code's schema.
-- **Recommendation:** Capture one real Codex PostToolUse event for apply_patch (for example with a temporary hook that writes stdin to .work/tmp), add it as a fixture in tools/standards/test_standards.py, and adjust edited_paths if the shape differs. Acceptance: the fixture test passes and a fresh Codex session editing a shell script receives the shell standard announcement once.
+- **Recommendation:** Capture one real Codex PostToolUse event for apply_patch (for example with a temporary hook that writes stdin to .work/tmp), add it as a fixture in dotfiles/standards-native-test.xsh or the standards reference corpus, and adjust edited_paths if the shape differs. Acceptance: the fixture test passes and a fresh Codex session editing a shell script receives the shell standard announcement once.
 - **Fix with:** none
 - **Effort:** S
-
-### USR-153 · P3 · Sync installer and integration suites fail on Alpine main
-
-- **Area:** Tests
-- **Where:** tools/sync/test_installer.py; tools/sync/test_integration.py
-- **Problem:** On an Alpine x86-64 host, main fails test_cli_list_and_single_tool_claims and test_python3_fallback_installs_uv_when_it_is_missing, errors in test_opencode_archive_shim_and_current and test_opencode_upgrades_legacy_install_without_redownload, and test_integration fails test_fleet_doctor_matches_real_probe_exit_codes because its fake repository lacks host/setup-linux. New sync changes cannot show a green suite.
-- **Recommendation:** Root-cause each failure on the Alpine host and repair the fixtures or code; keep the assertions.
-- **Fix with:** root-cause
-- **Effort:** M
 
 ### USR-173 · P3 · The ownership fingerprint spools every header and file body to scratch before hashing
 
@@ -172,12 +172,12 @@ Next: 215
 - **Fix with:** none
 - **Effort:** S
 
-### USR-174 · P3 · A transient name-resolution failure fails a tool install in both executors
+### USR-174 · P3 · A transient name-resolution failure fails a tool install
 
 - **Area:** Sync · downloads
-- **Where:** buildlib `locks.fetch_input` and `tools._fetch` (Python, one attempt per URL); buildlib `xsh/install.xsh` `fetch_release` and tools/sync/sync_fetch.xsh `download` (XSH `net.download`, one attempt)
-- **Problem:** Neither executor retries a lookup or connect failure, so one EAI_AGAIN fails the tool (XSH: `buildlib install failed: failed to lookup address information: Try again`; Python: the `urlopen` error in the task detail). In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not either executor. After the engine's 21:15 UTC restart that day (an offline repair of a data disk with recorded ext4 errors), the same sampler in a fresh linux/arm64 alpine:edge container on the same resolver, running beside a full journey from 21:21 to 21:30 UTC, saw 0 failures in 90 samples for each of `nslookup`, `curl` and XSH, so the disk errors may account for the earlier windows.
-- **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give both executors the same small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch, with the same message; test it with a loopback fixture that fails the first attempt.
+- **Where:** buildlib `xsh/install.xsh` `fetch_release` and tools/sync/sync_fetch.xsh `download` (XSH `net.download`, one attempt)
+- **Problem:** The XSH executor does not retry a lookup or connect failure, so one EAI_AGAIN fails the tool (`buildlib install failed: failed to lookup address information: Try again`); the since-retired Python executor gave the same `urlopen` error in the task detail. In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not the sync executor. After the engine's 21:15 UTC restart that day (an offline repair of a data disk with recorded ext4 errors), the same sampler in a fresh linux/arm64 alpine:edge container on the same resolver, running beside a full journey from 21:21 to 21:30 UTC, saw 0 failures in 90 samples for each of `nslookup`, `curl` and XSH, so the disk errors may account for the earlier windows.
+- **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give sync's downloads a small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch; test it with a loopback fixture that fails the first attempt.
 - **Fix with:** none
 - **Effort:** S
 
@@ -185,8 +185,8 @@ Next: 215
 
 - **Area:** Skills · tooling
 - **Where:** dotfiles/base/.agents/skills/green/SKILL.md:49 (review-thread reply and resolve), bug-report (PR watch), status (repo status), vacation/SKILL.md:45 (archive branch)
-- **Problem:** The 2026-12-12 jstack audit found agents re-typing multi-step gh GraphQL and git plumbing from these skills, and getting IDs, quoting or ordering wrong. No XSH command ships in ~/.local/bin yet, so there is no launcher convention for a user-facing XSH tool.
-- **Recommendation:** First decide how a user-facing XSH command is launched from dotfiles/*/.local/bin (a POSIX sh entry over bootstrap/xsh-run, as tools/python-allowlist/check.sh does). Then add four commands: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
+- **Problem:** The 2026-12-12 jstack audit found agents re-typing multi-step gh GraphQL and git plumbing from these skills, and getting IDs, quoting or ordering wrong. Owned XSH commands now ship as POSIX sh launchers over bootstrap/xsh-run in dotfiles/*/.local/bin (for example standards and usage), but these four procedures have no command yet.
+- **Recommendation:** Add four commands following that launcher convention: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
 - **Fix with:** none
 - **Effort:** M
 
@@ -208,15 +208,6 @@ Next: 215
 - **Fix with:** isolate-effects
 - **Effort:** S
 
-### USR-200 · P3 · test_xsh_tools_node has no stray-home refusal case
-
-- **Area:** Tests · sync node
-- **Where:** tools/sync/test_xsh_tools_node.xsh (agent_browser_refusal_rows)
-- **Problem:** The Python test defined a nested case home_stray() that was missing from the cases tuple it belonged to, so it never ran; the XSH port keeps the cases that ran and has no stray-home row, so that coverage is still missing.
-- **Recommendation:** Add a row that makes the native home an empty directory and records its refusal, or confirm the behaviour is covered elsewhere. Acceptance: the case runs and passes, or a cited test covers the same behaviour.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-206 · P3 · node-build, uv and several app installers still follow the newest release
 
 - **Area:** Sync · installers and release trust
@@ -229,7 +220,7 @@ Next: 215
 ### USR-213 · P3 · agent-run's run-directory lock can be taken twice, never reclaimed, or abandoned while live
 
 - **Area:** agent-run · Claude lanes
-- **Where:** tools/agent-run/src/runner.xsh:67-90 (lock_run, unlock_run); tools/agent-run/src/claude.xsh:279-284,385-407; tools/agent-run/tests/test.xsh:1263
+- **Where:** tools/agent-run/src/runner.xsh:67-90 (lock_run, unlock_run); tools/agent-run/src/claude.xsh:279-284,385-407; tools/agent-run/tests/test.xsh:1266
 - **Problem:** The independent review of PR #137 (merge 3c421d1d) found four non-blocking gaps. (1) Two waiters that both find the holder dead each delete the lock and take it, so a crashed `resume` followed by two concurrent waiters can still auto-resume twice. (2) A crash between `mkdir` and writing the pid, or between the two removals in `unlock_run`, leaves a lock with no pid that is never reclaimed. (3) A remote `resume` can hold the lock for about 195 s (five 30 s ssh calls plus slot wait) while `wait`/`status` give up at 120 s and suggest deleting a live lock. (4) The real-tmux resume test asserts turn 2 retakes slot 1, which holds only under the fake `flock`: real util-linux `flock` passes the lock descriptor to the background `sleep`, so turn 2 takes slot 2, as docs/agent-run.md itself says.
 - **Recommendation:** Reclaim a stale lock by renaming it to a unique name and rechecking the pid after `mkdir`; treat a pid-less lock older than a short grace period as stale; make the wait bound exceed the longest hold. Run the real-tmux resume test with real `flock` on Linux and assert the documented slot. Acceptance: a test with two concurrent waiters over a dead holder resumes once, and the resume test passes with real `flock` on Threadripper.
 - **Fix with:** none
@@ -256,9 +247,9 @@ Next: 215
 ### USR-90 · P4 · Muse and Devin Pi routes have no FX-side replacement design
 
 - **Area:** Delegation
-- **Where:** tools/pi-subagent-bridge/src/tier-policy.ts (MUSE_TIER_MODELS, DEVIN_TIER_MODELS); docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 5 routes parked)
-- **Problem:** Muse speaks MSP and serves its own ACP, and Devin needs its own CLI auth, so neither is an FX provider configuration; retiring Pi or pi-build would drop these worker routes and the final fallback rung of every root plan.
-- **Recommendation:** Decide in an RFC whether to add native ACP executors for muse acp and Devin reusing the FX ACP supervisor, or keep Pi for these routes permanently; Pi stays until then.
+- **Where:** tools/pi-subagent-bridge/src/policy.ts (ROOT_PLANS, GO_TIER_MODELS); tools/pi-subagent-bridge/src/tier-policy.ts (DEVIN_TIER_MODELS, DEVIN_BRIDGE_DISABLED); docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 5 routes parked)
+- **Problem:** The Muse SDK worker lane was retired in c1b9c3d2, leaving Muse Spark as an OpenCode Go Pi provider model; Devin needs its own CLI auth and is not an FX provider configuration. The expert tier's only route is Pi on Devin SWE-2.1 (kept blocked by DEVIN_BRIDGE_DISABLED), so retiring Pi or pi-build would drop the Pi-only routes, including the expert tier's only route.
+- **Recommendation:** Decide in an RFC whether to add a native Devin (or Muse) ACP executor reusing the FX ACP supervisor, or keep Pi for these routes permanently; Pi stays until then.
 - **Fix with:** architect
 - **Effort:** L
 
@@ -270,11 +261,12 @@ Next: 215
 - **Recommendation:** If FX is promoted, choose production wall and step budgets, make the cap an admitted policy value rather than a constant, and qualify a long real task under it.
 - **Fix with:** none
 - **Effort:** S
+
 ### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 
 - **Area:** Sync
 - **Where:** tools/pi/runtime.pin.json; docs/roadmap.md (Campaign: Pi build); docs/pi.md
-- **Problem:** pi-build is the only pinned producer of the Pi 1.5.0 CLI, SDK and pi-subagents closure. USR-160 removed the agent-intercom companions from usr's consumption and schedules their removal from the pi-build release, so the remaining dependency is the runtime archive itself: dropping pi-build after an FX migration would leave the optional Pi route and its bridge dependency without a verified release source.
+- **Problem:** pi-build is the only pinned producer of the Pi 1.10.0 CLI, SDK and pi-subagents 0.90.0 closure. USR-160 removed the agent-intercom companions from usr's consumption and from the pi-build release, so the remaining dependency is the runtime archive itself: dropping pi-build after an FX migration would leave the optional Pi route and its bridge dependency without a verified release source.
 - **Recommendation:** Before any pi-build retirement, move runtime packaging, provenance and pinning to another pinned release source, and verify sh sync tools pi installs and the bridge links to that closure unchanged.
 - **Fix with:** none
 - **Effort:** M
@@ -360,12 +352,12 @@ Next: 215
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-202 · P4 · ty results depend on the host platform and on fontTools being importable
+### USR-202 · P4 · ty results depend on the host platform
 
 - **Area:** Types · configuration
-- **Where:** ty.toml; share/fonts/coverage.py, refine.py
-- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics, and share/fonts imports fontTools, which is not installed, giving 4 import-not-found diagnostics. host/macos/macos-test.py still uses ty: ignore for the LoaderProtocol gap that other tests handle with cast(Any, loader).
-- **Recommendation:** Pin python-platform (or check both), declare or vendor fontTools for share/fonts, and use one style for the LoaderProtocol gap. Acceptance: uvx ty check over first-party Python reports the same result on macOS and Linux with no fontTools diagnostics.
+- **Where:** ty.toml
+- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics. The share/fonts fontTools diagnostics and host/macos/macos-test.py LoaderProtocol suppression recorded here are gone with those files.
+- **Recommendation:** Pin python-platform (or check both). Acceptance: uvx ty check over first-party Python reports the same result on macOS and Linux.
 - **Fix with:** single-source-of-truth
 - **Effort:** S
 
@@ -390,7 +382,7 @@ Next: 215
 ### USR-207 · P4 · Doctor fingerprints every recorded tree on each run
 
 - **Area:** Sync · doctor cost
-- **Where:** tools/sync/sync_doctor.xsh (proofs_row); tools/sync/sync_uninstall.xsh:72; tools/sync/sync_ownership.xsh (fingerprint_input)
+- **Where:** tools/sync/sync_doctor.xsh (proofs_row); tools/sync/sync_uninstall.xsh (audit, judged); tools/sync/sync_ownership.xsh (fingerprint_input)
 - **Problem:** The uninstall-blocker row added for USR-100 fingerprints every recorded D tree on each doctor run, spooling file contents through TMPDIR and hashing drifted trees twice. Node, Python, Pi and app bundles can make doctor slow and use hundreds of MB of temporary disk; this was not measured.
 - **Recommendation:** Measure doctor on a populated home, then cache proofs by stat identity or hash once per tree. Acceptance: a recorded doctor timing on a full home, and no tree hashed twice per run.
 - **Fix with:** root-cause
@@ -399,26 +391,26 @@ Next: 215
 ### USR-208 · P4 · Coverage gaps in owned Python tools
 
 - **Area:** Tests · coverage
-- **Where:** dotfiles/darwin/.local/bin/export-cookies.py:99-135, 219-263; tools/close-stale-prs/src/close_stale_prs.py:61-190, 205-353, 395-436; src/wol.py:83-108, 138-177
-- **Problem:** The USR-146 measurement found these paths untested: the Chromium Keychain key derivation and decryption in export-cookies (21% covered), close-stale-prs GraphQL batching and gh wrappers (40%), and wol send and main (54%).
-- **Recommendation:** Add fixture tests with a stubbed security command, a fake gh and a loopback socket respectively. Acceptance: each file's branch coverage rises above 70% in the USR-146 measurement.
+- **Where:** src/wol.py:66-108,118-193; src/test_wol.py
+- **Problem:** The USR-146 measurement found src/wol.py's send and main untested (54% covered). export-cookies and close-stale-prs were ported to XSH with their own suites (539f66bf, fbc63ffa).
+- **Recommendation:** Add fixture tests with a loopback socket and stubbed argv. Acceptance: src/wol.py branch coverage rises above 70% in the USR-146 measurement.
 - **Fix with:** isolate-effects
 - **Effort:** M
 
 ### USR-209 · P4 · harness_b test has a vacuous assertion
 
 - **Area:** Tests · sync harness
-- **Where:** tools/sync/test_xsh_tools_harness_b.xsh (around line 790)
-- **Problem:** An assertion near line 539 holds whatever the installer does, so the case it belongs to cannot fail on the behaviour it names. Found during the USR-140 dead-code pass.
-- **Recommendation:** Assert the observable outcome the case names, and confirm the test fails against a broken installer. Acceptance: mutating the installer behaviour makes the case fail.
+- **Where:** tools/sync/test_xsh_tools_harness_b.xsh:791
+- **Problem:** The assertion at line 791 filters the home to names containing `fx` and `dl-owned` and then asserts that `.local/state/sync/dl-owned` (a name without `fx`) is absent from that list, so it holds whatever the installer does and the case cannot fail on the behaviour it names. Found during the USR-140 dead-code pass.
+- **Recommendation:** Assert the observable outcome the case names (that no dl-owned record was written), and confirm the test fails against a broken installer. Acceptance: mutating the installer behaviour makes the case fail.
 - **Fix with:** test-audit
 - **Effort:** S
 
-### USR-210 · P4 · Ownership proofs: pycache exclusion is global and dropped-tool intents can block uninstall
+### USR-210 · P4 · Ownership proofs: pycache exclusion is global and dropped-tool intents linger
 
 - **Area:** Sync · ownership
 - **Where:** tools/sync/sync_ownership.xsh (fingerprint_input); tools/sync/sync_locked.xsh (intend); tools/sync/sync_uninstall.xsh
-- **Problem:** Review of the USR-100/177/178 change left two P3s. The __pycache__ exclusion applies to every D proof, not only Python trees, so drift inside any __pycache__ is invisible. An intent recorded for a tool that is later dropped from the plan stays in the ledger and can keep uninstall reporting a blocker for a payload nothing installs any more.
+- **Problem:** Review of the USR-100/177/178 change left two P3s. The __pycache__ exclusion applies to every D proof, not only Python trees, so drift inside any __pycache__ is invisible. An intent recorded for a tool that is later dropped from the plan stays in the ledger; uninstall skips it, leaving the path in place, and doctor keeps warning that unproven intents remain.
 - **Recommendation:** Scope the exclusion to Python runtime trees, and have prove or doctor offer to clear intents for tools no longer planned. Acceptance: tests for drift under __pycache__ in a non-Python tree and for a stale intent after a tool is dropped.
 - **Fix with:** root-cause
 - **Effort:** S

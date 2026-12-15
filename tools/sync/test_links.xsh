@@ -836,24 +836,24 @@ proc t63(c: xp.Case) -> Result[Unit, Error] {
   let w = world(c)?
   let switches = every_switch(true)
   switch_file(w, switches)?
-  put(w, ".commandcode/settings.json")?
-  put(w, ".commandcode/agents/usr-worker.md")?
-  put(w, ".local/lib/harness-shims/cmd")?
+  put(w, ".gemini/config/settings.json")?
+  put(w, ".gemini/config/agents/usr-worker.md")?
+  put(w, ".local/lib/harness-shims/agy")?
   settle(w)?
-  let credentials = home_file(w, ".commandcode/auth.json")
+  let credentials = home_file(w, ".gemini/credentials.json")
   credentials.write("keep credentials")?
-  let session = home_file(w, ".commandcode/session.json")
+  let session = home_file(w, ".gemini/session.json")
   session.write("keep session")?
-  switch_file(w, switches.set("command-code", false))?
+  switch_file(w, switches.set("antigravity", false))?
   settle(w)?
-  xp.expect(!linked(home_file(w, ".commandcode/settings.json")), "settings stayed linked")?
-  xp.expect(!linked(home_file(w, ".commandcode/agents/usr-worker.md")), "the worker stayed linked")?
-  xp.expect(linked(home_file(w, ".local/lib/harness-shims/cmd")), "the shim was unlinked")?
+  xp.expect(!linked(home_file(w, ".gemini/config/settings.json")), "settings stayed linked")?
+  xp.expect(!linked(home_file(w, ".gemini/config/agents/usr-worker.md")), "the worker stayed linked")?
+  xp.expect(linked(home_file(w, ".local/lib/harness-shims/agy")), "the shim was unlinked")?
   xp.same("credentials", credentials.read_text()?, "keep credentials")?
   xp.same("session", session.read_text()?, "keep session")?
   switch_file(w, switches)?
   settle(w)?
-  xp.expect(linked(home_file(w, ".commandcode/agents/usr-worker.md")), "the worker was not restored")
+  xp.expect(linked(home_file(w, ".gemini/config/agents/usr-worker.md")), "the worker was not restored")
 }
 
 proc t64(c: xp.Case) -> Result[Unit, Error] {
@@ -890,7 +890,7 @@ proc t65(c: xp.Case) -> Result[Unit, Error] {
   put(w, ".claude/agents/custom.md")?
   put(w, ".agents/instructions/AGENTS.md")?
   settle(w)?
-  let replaced = home_file(w, ".commandcode/settings.json")
+  let replaced = home_file(w, prefixes[0] + "/settings.json")
   replaced.unlink()?
   replaced.symlink(to: fp"{w.root}/foreign")?
   switch_file(w, every_switch(false))?
@@ -910,13 +910,13 @@ proc t66(c: xp.Case) -> Result[Unit, Error] {
   let reader = fp"{w.root}/tools/sync/harnesses.xsh"
   reader.parent().mkdir(parents: true)?
   reader.touch(create: true)?
-  put(w, ".commandcode/settings.json")?
+  put(w, ".fx/settings.json")?
   plan_raises(w, w.home, "FileNotFoundError")?
-  for value in ["{", "{\"command-code\": false}"] {
+  for value in ["{", "{\"codex\": false}"] {
     fp"{w.root}/harnesses.json".write(value)?
     plan_raises(w, w.home, "ValueError")?
   }
-  xp.expect(!xp.has_entry(home_file(w, ".commandcode")), "a failed plan created .commandcode")
+  xp.expect(!xp.has_entry(home_file(w, ".fx")), "a failed plan created .fx")
 }
 
 proc t71(c: xp.Case) -> Result[Unit, Error] {

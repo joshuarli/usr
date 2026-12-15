@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { accessSync, constants, mkdirSync, rmSync } from "node:fs"
+import { accessSync, constants, mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { deadlineTimeout } from "./steer-deadline.ts"
 
@@ -12,21 +12,11 @@ export function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: deadlineTimeout(10000), env: readOnlyEnv(), stdio: "pipe" }).trim()
 }
 const SCOPE_SCAN_TIMEOUT_MS = 60_000
-const HARNESS_STATE_DIRECTORY = ".commandcode"
-/** Untracked files under a runner's own state directory are harness bookkeeping, never lane edits. */
-function laneEdits(untracked: string): string[] {
-  return untracked.split("\0").filter(path => path !== "" && !path.startsWith(HARNESS_STATE_DIRECTORY + "/"))
-}
-/** Remove the runner's state directory unless the repository tracks anything under it. */
-export function clearHarnessState(cwd: string): void {
-  if (git(cwd, "ls-files", "--", HARNESS_STATE_DIRECTORY) !== "") return
-  rmSync(join(cwd, HARNESS_STATE_DIRECTORY), { recursive: true, force: true })
-}
 export function changes(cwd: string, base: string): string[] {
   const options = { encoding: "utf8", env: readOnlyEnv(), stdio: "pipe" } as const
   const diff = execFileSync("git", ["-C", cwd, "diff", "--no-renames", "--name-only", "-z", base, "--"], { ...options, timeout: deadlineTimeout(SCOPE_SCAN_TIMEOUT_MS) })
   const newFiles = execFileSync("git", ["-C", cwd, "ls-files", "--others", "--exclude-standard", "-z"], { ...options, timeout: deadlineTimeout(SCOPE_SCAN_TIMEOUT_MS) })
-  return [...new Set([...diff.split("\0").filter(Boolean), ...laneEdits(newFiles)])].sort()
+  return [...new Set([...diff.split("\0").filter(Boolean), ...newFiles.split("\0").filter(Boolean)])].sort()
 }
 function available(program: string): boolean {
   return (process.env.PATH ?? "").split(":").some(path => {
@@ -45,7 +35,7 @@ export function inspectionGit(cwd: string, ...args: string[]): string {
 export function inspectionChanges(cwd: string, base: string): string[] {
   const diff = inspectionCommand(["-C", cwd, "diff", "--no-renames", "--name-only", "-z", base, "--"])
   const newFiles = inspectionCommand(["-C", cwd, "ls-files", "--others", "--exclude-standard", "-z"])
-  return [...new Set([...diff.split("\0").filter(Boolean), ...laneEdits(newFiles)])].sort()
+  return [...new Set([...diff.split("\0").filter(Boolean), ...newFiles.split("\0").filter(Boolean)])].sort()
 }
 /** A writable path owns itself and, as a directory, everything beneath it, with or without a trailing slash. */
 export function outside(paths: string[], owned: string[]): string[] {

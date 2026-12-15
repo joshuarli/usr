@@ -5,10 +5,9 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { checkedWorktree, type PiPort } from "../src/bridge.ts"
-import { GO_TIER_MODELS } from "../src/tier-policy.ts"
+import { checkedRepositoryPath, checkedWorktree, type PiPort } from "../src/bridge.ts"
 
-const MODEL = GO_TIER_MODELS.worker
+const MODEL = { providerID: "devin", id: "swe-2.1", variant: "max" }
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim()
@@ -41,7 +40,7 @@ function fake(cwd: string) {
     inbox: async () => queued,
     messages: async () => ({ text: "Done; ran tests", error: null }),
     interrupt: async (input) => { calls.push({ op: "interrupt", input }); return { interrupted: active } },
-    models: async () => [{ providerID: "opencode-go", id: "deepseek-v4.1-flash", variants: [{ id: "high" }], enabled: true, status: "active" }],
+    models: async () => [{ providerID: "devin", id: "swe-2.1", variants: [{ id: "max" }], enabled: true, status: "active" }],
   }
   return { api, calls, setActive: (value: boolean) => { active = value }, setQueued: (value: number) => { queued = value }, info }
 }
@@ -87,6 +86,42 @@ test("requires a clean linked worktree in .work/wt, not primary repo", () => {
   } finally { f.close() }
 })
 
+test("model-check accepts any directory inside a repository, including the primary checkout and subdirectories", async () => {
+  const f = fixture()
+  try {
+    const mock = fake(f.cwd)
+    const bridge = makeWorkerBridge(mock.api, MODEL)
+    mkdirSync(join(f.cwd, "subdir"))
+    assert.equal(checkedRepositoryPath(f.root), f.root)
+    assert.equal(checkedRepositoryPath(join(f.cwd, "subdir")), join(f.cwd, "subdir"))
+    assert.deepEqual(await bridge.modelCheck(f.root), { model: MODEL, available: true })
+    assert.deepEqual(await bridge.modelCheck(join(f.cwd, "subdir")), { model: MODEL, available: true })
+    await assert.rejects(bridge.modelCheck(join(f.root, "missing-directory")), /not a Git worktree/)
+  } finally { f.close() }
+})
+
+test("Pi cost provenance honors totalFromProvider when a usage record provides it", async () => {
+  const f = fixture()
+  try {
+    const mock = fake(f.cwd)
+    const info = mock.info as Record<string, unknown>
+    delete info.cost
+    info.tokens = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, cost: 0.2, totalFromProvider: true }
+    const bridge = makeWorkerBridge(mock.api, MODEL)
+    const reported = await bridge.status(f.cwd, "ses_fixture")
+    assert.equal(reported.cost_reported_usd, 0.2)
+    assert.equal(reported.cost_estimated_usd, null)
+    info.tokens = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, cost: 0.2, totalFromProvider: false }
+    const estimated = await bridge.status(f.cwd, "ses_fixture")
+    assert.equal(estimated.cost_reported_usd, null)
+    assert.equal(estimated.cost_estimated_usd, 0.2)
+    info.tokens = { input: 10, output: 5, cost: { total: 0.3, totalFromProvider: true } }
+    const nested = await bridge.status(f.cwd, "ses_fixture")
+    assert.equal(nested.cost_reported_usd, 0.3)
+    assert.equal(nested.cost_estimated_usd, null)
+  } finally { f.close() }
+})
+
 test("worker session is admitted, observable, resumable, interruptible; model and directory pinned", async () => {
   const f = fixture()
   try {
@@ -99,6 +134,8 @@ test("worker session is admitted, observable, resumable, interruptible; model an
     const admission = mock.calls.find((c) => c.op === "prompt")?.input as { text?: string }
     assert.match(String(admission?.text), /must push the reviewed lane branch before terminal handoff/)
     assert.doesNotMatch(String(admission?.text), /switch branches, push/)
+    assert.match(String(admission?.text), /Co-Authored-By: devin\/swe-2\.1/)
+    assert.doesNotMatch(String(admission?.text), /Co-Authored-By: DeepSeek/)
     assert.deepEqual((mock.calls.find((c) => c.op === "create")?.input as { model: unknown }).model, MODEL)
     const status = await bridge.status(f.cwd, "ses_fixture")
     assert.equal(status.state, "succeeded")

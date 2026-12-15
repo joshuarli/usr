@@ -4,7 +4,7 @@ import {
 } from "node:fs"
 import { createServer, type Server, type Socket } from "node:net"
 import { basename, dirname, join, resolve } from "node:path"
-import { processStartTime } from "./command.ts"
+import { processStartTime } from "./process-run.ts"
 import { git, readStateDir, stateDir } from "./git.ts"
 import { OwnerPrecheckError, hybridOwnerOps, type HybridOwnerOps } from "./hybrid.ts"
 import { inspectSession, toSnapshot, type Inspection, type InspectionDeps } from "./inspect.ts"
@@ -277,7 +277,7 @@ function mapHybridRefusal(error: unknown, method: "steer" | "interrupt" | "resum
   if (message.includes("Task attempt limit reached")) return "attempt-limit"
   if (message.includes("changed HEAD or out-of-scope")) return "scope-violation"
   if (message.includes("transition interrupted")) return "interrupted-transition"
-  if (message.includes("session identity is not recorded") || message.includes("No resumable Command Code session") ||
+  if (message.includes("session identity is not recorded") || message.includes("No resumable worker session") ||
     message.includes("No native subagent run identity")) {
     return "no-session-identity"
   }

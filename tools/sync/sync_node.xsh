@@ -14,7 +14,7 @@ const UNBOUNDED = 4294967296
 const SKILLS = ["core", "webmcp-gen", "modern-web-guidance"]
 
 ## The tools this module installs.
-export const TOOLS = ["agent-browser", "cf", "cmd", "dsh", "nodejs", "pnpm"]
+export const TOOLS = ["agent-browser", "cf", "dsh", "nodejs", "pnpm"]
 
 ## A command Python sync would have crashed on, or a command that failed where Python raises `InstallError`.
 export error NodeError = Failed | Crash
@@ -477,9 +477,7 @@ proc npm_tool(site: sync_locked.Site, tool: Str, root: Path, package: Str, bin_n
   sync_locked.link_symlink(launcher, binary_path.display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, tool, version)?)
-  if tool == "cmd" {
-    sync_locked.ok(site, f"Installed {site.dest}/cmd")
-  } else if tool == "cf" {
+  if tool == "cf" {
     sync_locked.ok(site, f"Installed {site.dest}/cf ({version})")
   } else {
     sync_locked.ok(site, f"Installed {site.dest}/{bin_name} ({version})")
@@ -1063,7 +1061,6 @@ export proc install(site: sync_locked.Site, root: Path, tool: Str) -> Result[syn
   match tool {
     "nodejs" => install_nodejs(site)
     "pnpm" => install_pnpm(site)
-    "cmd" => npm_tool(site, "cmd", fp"{site.data}/command-code", "command-code", "cmd", [], "Installing Command Code ...", "")
     "cf" => npm_tool(site, "cf", fp"{site.data}/cf", "cf", "cf", ["--ignore-scripts"], "Installing Cloudflare cf ...",
                      "could not resolve the latest cf version")
     "agent-browser" => install_agent_browser(site)

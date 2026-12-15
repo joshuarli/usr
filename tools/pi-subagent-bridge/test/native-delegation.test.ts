@@ -9,8 +9,9 @@ function job(id: string, variant: string, readOnly = false, providerID = "openco
 }
 
 test("native Pi roles fail closed on provider, model, thinking and write scope", () => {
-  assert.equal(role(job("muse-spark-1.3-contributor", "medium", true, "opencode-go")), "scout")
-  assert.equal(role(job("muse-spark-1.3-contributor", "high", false, "opencode-go")), "mechanic")
+  assert.equal(role(job("deepseek-v4.1-flash", "medium", true, "opencode-go")), "scout")
+  assert.throws(() => role(job("muse-spark-1.3-contributor", "medium", true, "opencode-go")), /Unapproved/)
+  assert.throws(() => role(job("muse-spark-1.3-contributor", "high", false, "opencode-go")), /Unapproved/)
   assert.equal(role(job("deepseek-v4.1-flash", "high")), "worker")
   assert.equal(role(job("swe-2.1", "low", true, "devin")), "scout")
   assert.equal(role(job("swe-2.1", "medium", false, "devin")), "mechanic")
@@ -59,6 +60,23 @@ test("native terminal receipts require one successful child and actual proof out
   assert.equal(terminal({ success: false, results: [{ success: false, error: "quota exhausted" }] }, "r", "/session").error, "quota exhausted")
   assert.equal(terminal({ state: "stopped", results: [{ stopped: true }] }, "r", "/session").state, "cancelled")
   assert.equal(terminal({ success: false, summary: "quota local assertion", results: [{ success: false }] }, "r", "/session").error, "Native subagent failed")
+})
+
+test("native terminal receipts carry pi-subagents usage for opencode-go runs", () => {
+  const usage = { input: 216204, output: 100210, cacheRead: 6041728, cacheWrite: 0, cost: 0.110681784, turns: 46 }
+  const result = terminal({ success: true, results: [{ success: true, output: "proof\nACCEPTANCE: met", usage }] }, "r", "/session")
+  assert.equal(result.state, "succeeded")
+  assert.deepEqual(result.usage, usage)
+  const failed = terminal({ success: false, results: [{ success: false, error: "boom", usage }] }, "r", "/session")
+  assert.equal(failed.state, "failed")
+  assert.deepEqual(failed.usage, usage)
+  const summary = terminal({
+    success: true, results: [{ success: true, output: "proof" }],
+    totalTokens: { input: 300, output: 150, total: 450 },
+    totalCost: { inputTokens: 300, outputTokens: 150, costUsd: 0.25 },
+  }, "r", "/session")
+  assert.equal(summary.state, "succeeded")
+  assert.deepEqual(summary.usage, { input: 300, output: 150, totalTokens: 450, cost: 0.25 })
 })
 
 test("a deadline-expired run is its own state with the partial output preserved", () => {

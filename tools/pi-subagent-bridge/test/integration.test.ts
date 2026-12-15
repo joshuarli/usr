@@ -1,6 +1,4 @@
 import { piAdapter } from "./harness-fixtures.ts"
-import { startCodex, codexResult, cancelCodex, codexSession } from "../src/codex.ts"
-const noCodex = { available: () => false, start: startCodex, status: codexResult, cancel: cancelCodex, session: codexSession }
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -56,8 +54,9 @@ function fake(cwd: string) {
   const command: NonNullable<Parameters<typeof makeHybridBridge>[1]> = {
     available: () => true,
     start: () => ({ pid: 123, output: "fake", errors: "fake", started_at: "2026-11-09" }),
-    status: () => ({ state: "succeeded" as const, result: { subtype: "success" as const, sessionId: "cmd", finalText: "proof\nACCEPTANCE: met" }, stderr: null }),
+    status: () => ({ state: "succeeded" as const, result: { subtype: "success" as const, sessionId: "codex", finalText: "proof\nACCEPTANCE: met" }, stderr: null }),
     cancel: () => true,
+    session: () => "codex",
   }
   return { api, command }
 }
@@ -65,10 +64,10 @@ function fake(cwd: string) {
 test("integration: HEAD-pinned scoped admission and status report unchanged head", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
     const started = await bridge.start(f.cwd, "smoke", "worker", f.scope, "Do scoped work")
     assert.match(started.session_id, /^usrw_/)
-    assert.equal(started.backend, "command-code")
+    assert.equal(started.backend, "codex")
     const status = await bridge.status(f.cwd, started.session_id)
     assert.equal(status.state, "succeeded")
     assert.equal(status.head_unchanged, true)
@@ -88,11 +87,11 @@ test("integration: active worktree lease blocks a second start, including higher
     let done = false
     const m = fake(f.cwd)
     m.command.status = () => done
-      ? { state: "succeeded" as const, result: { subtype: "success" as const, sessionId: "cmd", finalText: "proof\nACCEPTANCE: met" }, stderr: null }
+      ? { state: "succeeded" as const, result: { subtype: "success" as const, sessionId: "codex", finalText: "proof\nACCEPTANCE: met" }, stderr: null }
       : { state: "running" as const, result: null, stderr: null }
-    const bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command)
     const started = await bridge.start(f.cwd, "owner", "mechanic", f.scope, "Hold lease")
-    assert.equal(started.backend, "command-code")
+    assert.equal(started.backend, "codex")
     await assert.rejects(
       bridge.start(f.cwd, "escalate", "worker", f.scope, "Try higher lane"),
       /active worker|inspect/i,

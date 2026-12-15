@@ -65,7 +65,7 @@ The working contract bars posting in repositories outside the `joshuarli` and `l
 1. Fork it into `laputa-systems` with `gh repo fork OWNER/REPO --org laputa-systems --clone=false`, or reuse the existing fork. Enable its issues if they are off.
 2. Fix it there from a worktree, on a branch based on the exact upstream revision the consumer uses, with a regression test, and run the project's own checks. Keep one branch per upstream candidate so each can be offered separately.
 3. Switch the consumer to the fork at the fixed commit through its normal pin (a Cargo `git` + `rev` dependency, a vendored tree recorded with the fork URL and revision, a lockfile entry), and verify the consumer.
-4. File an issue in the fork titled `Upstream draft: …` with the label `upstream-draft`. It holds the text that would go upstream, written with the `bug-report` skill, plus the fix branch and commit and whether an upstream issue or pull request is suggested. Link any related upstream issues instead of commenting on them.
+4. File an issue in the fork titled `Upstream draft: …` with the label `upstream-draft`. It holds the text that would go upstream, written with the `bug-report` skill, plus the fix branch and commit and whether an upstream issue or pull request is suggested. The proposed upstream PR body must stand on its own with no links: inline the complete minimal reproducer, exact commands and decisive output. Keep optional branch, issue and CI links in the fork's tracking note outside the proposed body; do not comment upstream just to link them.
 5. Report the draft. Joshua decides whether and how it goes upstream.
 
 ## Releases

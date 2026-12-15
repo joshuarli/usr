@@ -29,7 +29,7 @@ const JSON_PATH = "tools/policy/policy.generated.json"
 const PROFILE = "dotfiles/base/.pi/agent"
 export const TEMPLATE_PATHS = ["tools/policy/templates/pi-settings.json"] as const
 const [PI_SETTINGS_SOURCE] = TEMPLATE_PATHS
-const LABELS = { codex: "Codex", "command-code": "Command Code", pi: "Pi" } as const
+const LABELS = { codex: "Codex", pi: "Pi" } as const
 
 function code(value: string): string {
   if (typeof value !== "string" || !/^[a-zA-Z0-9_./#:-]+$/.test(value)) throw new Error(`Invalid policy identifier: ${value}`)
@@ -58,7 +58,7 @@ export function routingTable(policy: Policy): string {
 }
 
 const NATIVE_DESCRIPTIONS: Record<typeof NATIVE_PARENTS[number], (policy: Policy) => string> = {
-  opencode: openCode, devin, "command-code": commandCode, antigravity, copilot, muse,
+  opencode: openCode, devin, antigravity, copilot, muse,
 }
 
 function enabled(policy: Policy, id: HarnessId): boolean {
@@ -137,19 +137,6 @@ function devinEntry(policy: Policy): string {
     "Do not apply the rest of this skill, call `decide`, or invoke `pi-subagent-bridge` for any purpose. Return to the task using Devin's native harness."
 }
 
-function commandCode(policy: Policy): string {
-  if (!enabled(policy, "command-code")) return ""
-  const rows = Object.entries(policy.commandNative).map(([tier, pin]) =>
-    `| ${tier === "pilot" ? "worker pilot (explicit only)" : tier} | ${code(pin.name)} | ${code(pin.model)} | ${"effort" in pin && pin.effort ? code(pin.effort) : "model default"} |`)
-  return "**Command Code exception:** A top-level Command Code session delegates through native `agent` subagents only; never invoke `pi-subagent-bridge` from that parent. " +
-    "Use the named agents below, never the unpinned built-in General/Explore for tiered work. The pilot requires an explicit comparison task; it is not the default worker.\n\n" +
-    ["| Tier | Native agent | Model | Effort |", "| --- | --- | --- | --- |", ...rows].join("\n") +
-    "\n\nNative agents have separate contexts and cannot spawn another agent. They do not provide bridge admission or Git worktree containment: the parent owns isolation, scope, review, tests and integration. " +
-    "Agent frontmatter pins are not hard enforcement: a per-call model override takes precedence, and unsupported effort silently reverts to model default. " +
-    "Check `cmd --list-models` and the `/model` effort picker on each host before trusting a lane; block it rather than silently substituting. " +
-    "Collect detached results with `agent_output`. The parent checks each writer's branch, changed paths and acceptance proof directly."
-}
-
 function copilot(policy: Policy): string {
   if (!enabled(policy, "copilot")) return ""
   const rows = Object.entries(policy.copilotNative).map(([tier, pin]) =>
@@ -194,7 +181,6 @@ function muse(policy: Policy): string {
 const NATIVE_RULES: Readonly<Record<typeof NATIVE_PARENTS[number], string>> = {
   opencode: "A top-level OpenCode session delegates only through OpenCode native subagents with fixed tier pins.",
   devin: "A top-level Devin session delegates only through Devin native subagents.",
-  "command-code": "A top-level Command Code session delegates only through native pinned `usr-*` subagents (HY4-medium worker is opt-in).",
   antigravity: "A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Carbon is never a fallback; a manual Carbon session requires the owner's explicit request.",
   copilot: "A top-level Copilot CLI session is a native-only pilot: use the named `usr-*` agents after live model/effort attestation; block otherwise, never use Auto or the bridge.",
   muse: "A top-level Muse session delegates only through native named `usr-*` agents; use the configured Ember effort for each tier. Verify effective model and effort; if unavailable, stop rather than substitute or use the bridge.",
@@ -257,7 +243,6 @@ const ROUTING_ADVICE = "- With already-verified, safe-to-share task evidence and
 export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
   codex: NORMAL_SOURCE,
   claude: "dotfiles/base/.agents/instructions/normal.claude.md",
-  "command-code": "dotfiles/base/.commandcode/AGENTS.md",
   pi: "dotfiles/base/.pi/agent/AGENTS.md",
   opencode: "dotfiles/base/.config/opencode/AGENTS.md",
   "opencode-go": null,
@@ -332,9 +317,8 @@ function coordinatorLanesReference(policy: Policy): string {
 function nesting(policy: Policy): string {
   if (!bridgeSwitchEnabled(policy.harnesses)) return "**Nesting:** Follow each native harness's configured depth and child-profile limits. A child may delegate only when its brief permits it; no shared bridge launch is allowed."
   const parts: string[] = []
-  if (enabled(policy, "command-code")) parts.push("Command Code native children cannot launch subagents.")
   if (enabled(policy, "pi")) parts.push("On the bridge path, grant one level of Pi fanout in the brief only when the slice needs it; the bridge's guard enforces the rest.")
-  const leaves = (["codex", "command-code"] as const).filter(id => enabled(policy, id)).map(id => HARNESS_LABELS[id])
+  const leaves = (["codex"] as const).filter(id => enabled(policy, id)).map(id => HARNESS_LABELS[id])
   if (leaves.length) parts.push(`${conjunction(leaves)} workers are leaves.`)
   return parts.length ? "**Nesting:** " + parts.join(" ") : ""
 }
@@ -465,14 +449,6 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   }
   code(policy.antigravityDirect.manualCarbon)
   for (const value of Object.values(policy.opencode.models)) validateModel(value)
-  if (new Set(Object.values(policy.commandNative).map(pin => pin.name)).size !== Object.keys(policy.commandNative).length)
-    throw new Error("Duplicate Command Code native agent name")
-  for (const tier of ["scout", "mechanic", "worker", "expert", "pilot"] as const) {
-    const pin = policy.commandNative[tier]
-    code(pin.name)
-    validateModel(pin.model)
-    if ("effort" in pin && pin.effort) code(pin.effort)
-  }
   for (const [tier, pin] of Object.entries(policy.devinNative)) {
     if (pin.name !== `usr-${tier}`) throw new Error(`Invalid Devin native agent name: ${pin.name}`)
     validateModel(pin.model)
@@ -677,10 +653,6 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
   for (const [tier, pin] of Object.entries(policy.copilotNative)) {
     const fields = [`model: ${pin.model}`, `reasoning-effort: ${pin.effort}`, "model-policy: required"]
     nativeAgent(`dotfiles/base/.copilot/agents/${pin.name}.agent.md`, fields, tier)
-  }
-  for (const [tier, pin] of Object.entries(policy.commandNative)) {
-    const fields = [`model: ${pin.model}`, ...("effort" in pin && pin.effort ? [`reasoningEffort: ${pin.effort}`] : [])]
-    nativeAgent(`dotfiles/base/.commandcode/agents/${pin.name}.md`, fields, tier)
   }
   for (const [tier, pin] of Object.entries(policy.devinNative)) {
     nativeAgent(`dotfiles/base/.config/devin/agents/${pin.name}.md`, [`model: ${pin.model}`], tier)
