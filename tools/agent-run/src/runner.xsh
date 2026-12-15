@@ -31,7 +31,7 @@ export type LaneResult = {
 export const CONTINUE_PROMPT = "Your previous turn ended while background work was still running, or while you said you were waiting. Do not end your turn until that work has finished: wait for it inline (poll its output with bounded sleeps), read its result, finish the original task, and report. If everything is already complete, reply with the final result."
 
 ## PATH prefix for scripts run on a lane host, since a login shell may ignore an exported PATH.
-export const REMOTE_PATH = r"$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin"
+export const REMOTE_PATH = r"$PATH:/usr/local/sbin:/usr/local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin:$HOME/.antigravity/bin:$HOME/.npm-global/bin"
 
 ## Single-quote text as one POSIX shell word.
 export pure sh_quote(text: Str) -> Str {
