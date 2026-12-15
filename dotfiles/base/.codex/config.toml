@@ -289,6 +289,9 @@ trust_level = "trusted"
 [projects."/home/josh/repos/laputa-systems/manganese"]
 trust_level = "trusted"
 
+[projects."/Users/josh/repos/iac"]
+trust_level = "trusted"
+
 [[hooks.SessionStart]]
 
 [[hooks.SessionStart.hooks]]
