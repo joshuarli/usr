@@ -37,9 +37,11 @@ export proc locate(name: Str) -> Result[Path, Error] {
 
 proc workspace_root() -> Result[Path, Error] {
   let home = env.get("HOME")?
-  let configured = env.get_or("REPOMOD_ROOT", home + "/repos")?
+  let root = env.get_or("TODO_REPOS_ROOT", "")?
+  let source = if root == "" { "REPOMOD_ROOT" } else { "TODO_REPOS_ROOT" }
+  let configured = if root == "" { env.get_or("REPOMOD_ROOT", home + "/repos")? } else { root }
   let name = if configured == "~" or configured.starts_with("~/") { home + configured.byte_slice(1) } else { configured }
-  return Err(backlog.TodoError.Invalid("REPOMOD_ROOT must be an absolute directory")) when !name.starts_with("/")
+  return Err(backlog.TodoError.Invalid(f"{source} must be an absolute directory")) when !name.starts_with("/")
   Ok(Path(name))
 }
 

@@ -13,7 +13,7 @@ One repository, worked through its `TODO-DESLOP.md`. The pass makes types truthf
 ## Rules
 
 - **One agent, one repository.** Take the lowest-numbered open ticket whose area does not start with `Needs owner ·`. After DSLP-5, run Bench as its own ticket, then open P1 and P2 findings, then fill in `## Report` in the header. P3 and P4 stay open.
-- **Never edit another repository**, the canonical checkout, or shared fleet files (stuff's `repomod/` and `fleet/`, usr's skills and tools). Report a gap under `## Report`.
+- **Never edit another repository**, the canonical checkout, or shared policy or tooling files. Report a gap under `## Report`.
 - **Work in a fresh clone** under `.work/wt/` on a branch `deslop/<step>`. One PR per step or finding, labeled `deslop` (`gh label create deslop --color 5319e7 --force` first). Merge it pinned to its head (`--match-head-commit`) when required CI is green and the step's acceptance passed. A docs-only PR may merge when every failing check also fails on the default branch; record that red in DSLP-1.
 - **Tickets go through `todo --file TODO-DESLOP.md`.** Owner items take an area starting `Needs owner ·`, never a heading; the Report stays in the header, because `todo` moves trailing text.
 - **Preserve behavior.** A behavior-preserving cut lands. Removing live behavior or a public contract (flag, API, format, compatibility path) is a walk-back: file it as a `Needs owner ·` ticket and leave the code. A runtime change a truthful type or test needs ships in its own commit.

@@ -2,7 +2,7 @@
 
 `todo` manages the nearest `TODO.md` in the current directory or an ancestor. `--file NAME`, given before the subcommand, selects another backlog file name, such as `todo --file TODO-DESLOP.md list --json`; it is a file name, not a path, and each backlog keeps its own prefix and `Next`. Create a backlog with `Prefix: ABC` and `Next: 1` on separate lines before filing its first ticket. The prefix is three or four uppercase letters. IDs never reuse a number. `todo -h`, or `todo` with no arguments, prints the full reference: every command with its options and an example.
 
-`todo show CHB-10` also works outside the owning repository. It checks the nearest `TODO.md` first, then searches repository-root `TODO*.md` backlogs under `~/repos` and this tool's checkout. Set `REPOMOD_ROOT` to another absolute workspace directory. Discovery skips hidden directories, including `.work` worktrees, and follows repository symlinks once. Multiple matching global records fail with the candidate paths. Explicit `--file NAME` selects only the nearest named backlog. Show validates the requested record, so malformed unrelated tickets do not prevent reading it. Other commands operate on the selected local backlog.
+`todo show CHB-10` also works outside the owning repository. It checks the nearest `TODO.md` first, then searches repository-root `TODO*.md` backlogs under `~/repos` and this tool's checkout. Set `TODO_REPOS_ROOT` to another absolute workspace directory. The older `REPOMOD_ROOT` remains a fallback. Discovery skips hidden directories, including `.work` worktrees, and follows repository symlinks once. Multiple matching global records fail with the candidate paths. Explicit `--file NAME` selects only the nearest named backlog. Show validates the requested record, so malformed unrelated tickets do not prevent reading it. Other commands operate on the selected local backlog.
 
 ```sh
 todo list --json
@@ -38,7 +38,7 @@ A ticket may end its field block with `- **Blocked by:** ABC-1, laputa-systems/x
 
 The field is optional. A backlog without it lists, shows, checks, formats and changes exactly as before. Show prints the field as a `blocked_by` list. `todo block ID BLOCKER` appends a blocker and `todo unblock ID BLOCKER` removes one; both print the record, and unblock drops the field with its last blocker. Block refuses a blocker that would form a cycle, a ticket that is closed or never existed, and an ID with another backlog's prefix; a blocker already listed changes nothing. Unblock fails when the ticket does not list the blocker.
 
-An `OWNER/REPO:ID` blocker resolves through a checkout at `~/repos/OWNER/REPO`, or at `~/repos/REPO` for personal repositories, whose `origin` remote names OWNER/REPO; `REPOMOD_ROOT` replaces `~/repos`. The ticket is read from that checkout's root `TODO*.md` backlog with the ID's prefix, as it stands on disk. Without such a checkout the blocker is unresolved. Issues are always unresolved, because the tool does not use the network. Each blocker has one status:
+An `OWNER/REPO:ID` blocker resolves through a checkout at `~/repos/OWNER/REPO`, or at `~/repos/REPO` for personal repositories, whose `origin` remote names OWNER/REPO; `TODO_REPOS_ROOT` (or the legacy fallback `REPOMOD_ROOT`) replaces `~/repos`. The ticket is read from that checkout's root `TODO*.md` backlog with the ID's prefix, as it stands on disk. Without such a checkout the blocker is unresolved. Issues are always unresolved, because the tool does not use the network. Each blocker has one status:
 
 | Status | Meaning |
 | --- | --- |

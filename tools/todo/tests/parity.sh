@@ -56,4 +56,30 @@ for argv in (["--version"], ["version"]):
     assert terminal.count("Maintained by Joshua Li") == 1, argv
 print("todo version: terminal and captured forms agree")
 PTYTEST
+# A standalone project uses its own workspace root, with the older setting as a fallback.
+workspace=$(mktemp -d "$TMPDIR/todo-workspace.XXXXXXXX")
+trap 'rm -rf -- "$workspace"' EXIT
+mkdir -p "$workspace/home/repos/example/standalone" "$workspace/empty"
+project=$workspace/home/repos/example/standalone
+git -c init.templateDir= init -q "$project"
+git -C "$project" remote add origin https://example.invalid/example/standalone.git
+printf 'Prefix: TST\nNext: 1\n' > "$project/TODO.md"
+(cd "$project" && "$launcher" add --json - >/dev/null <<'JSON'
+{"priority":"P2","title":"Standalone fixture","area":"Workspace","where":"README","problem":"Fixture","recommendation":"Test the declared root","fix_with":"none","effort":"S"}
+JSON
+)
+(
+  cd "$workspace/empty"
+  export HOME="$workspace/home"
+  unset TODO_REPOS_ROOT REPOMOD_ROOT
+  "$launcher" show TST-1 > "$workspace/default"
+  TODO_REPOS_ROOT="$HOME/repos" REPOMOD_ROOT=relative "$launcher" show TST-1 > "$workspace/explicit"
+  REPOMOD_ROOT="$HOME/repos" "$launcher" show TST-1 > "$workspace/legacy"
+  cmp "$workspace/default" "$workspace/explicit"
+  cmp "$workspace/default" "$workspace/legacy"
+  if TODO_REPOS_ROOT=relative "$launcher" show TST-1 > "$workspace/out" 2> "$workspace/error"; then exit 1; fi
+  grep -Fx 'todo: TODO_REPOS_ROOT must be an absolute directory' "$workspace/error"
+)
+rm -rf -- "$workspace"
+trap - EXIT
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/parity.xsh" "$root" "$root/dotfiles/base/.local/bin/todo"

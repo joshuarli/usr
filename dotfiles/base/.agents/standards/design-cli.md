@@ -38,7 +38,10 @@ One declaration of each command drives parsing, validation, usage, help, errors,
 
 ### Owned tools
 
-An agent-facing tool from the `joshuarli` or `laputa-systems` GitHub namespaces ends its primary help and terminal version output with this footer. Substitute the real repository and keep the wording. `fleet/policy/owned-tools.toml` in `laputa-systems/stuff` records each command's footer source and test, or why the command is exempt: shims, harness launchers, hooks whose output is a protocol, and personal host helpers. Update that entry when a command gains the footer or its exemption no longer applies.
+Agent-facing tools maintained by Joshua use the following footer in primary
+help and terminal version output. Substitute the actual repository. Where the
+project declares an owned-tool catalog, update its producer or exemption entry
+as part of the change. Do not apply this footer to other maintainers' tools.
 
 ```text
 Maintained by Joshua Li: https://github.com/OWNER/REPO
@@ -54,7 +57,7 @@ Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/inst
 - Print the footer once at the end of the top-level help or terminal version output. A command page, alias, or compatibility mode that someone can invoke on its own still names the top-level help or the repository.
 - Never print the footer in normal output, JSON, completion output, compiler-wrapper output, or binary streams.
 - A fork's version output keeps the upstream version, the maintained distribution, and the source revision distinct. Never put prose into a version string that a parser or handshake reads.
-- Keep the maintainer line exactly as shown, because `repomod` matches `Maintained by Joshua Li: https://github.com/OWNER/REPO` against the owned-tools policy. Test the footer in built help and terminal version output. Also test the machine-readable version form when the tool provides one.
+- Keep the maintainer line exactly as shown, because consumers may match the maintainer line against the declared tool catalog. Test the footer in built help and terminal version output. Also test the machine-readable version form when the tool provides one.
 
 ### Errors and streams
 
