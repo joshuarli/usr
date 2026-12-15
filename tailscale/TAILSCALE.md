@@ -137,6 +137,14 @@ Date: 2026-10-25. This Mac uses Tailscale 1.104.1. `threadripper` uses 1.102.5. 
 - [x] Confirmed this Mac does not need inbound access from `threadripper`.
 - [x] Confirmed no other tailnet device needs inbound access to this Mac and set `shields-up=true`.
 
+## Update 2026-12-14: inbound SSH to work (sentry)
+
+`work` is the tailnet name for the Mac whose hostname is `sentry` (100.107.2.101). Inbound SSH from `threadripper` and `m1-max` failed because this Mac had `shields-up=true` and no SSH server running, not because of policy. The live policy fetched with `make fetch` matches [policy.json](policy.json): the network ACL accepts `*` to `*:*`, and the Tailscale SSH rules accept `autogroup:member` to `autogroup:self` for non-root users, which already covers both peers.
+
+- [x] Set `shields-up=false` on this Mac, reversing the 2026-10-25 decision above, so `threadripper` and `m1-max` can reach it inbound.
+- [x] Verified the Tailscale SSH server cannot run here: `tailscale set --ssh=true` fails with "The Tailscale SSH server does not run in sandboxed Tailscale GUI builds", and the Homebrew GUI build still reports `RunSSH=false`. Use OpenSSH over the tailnet to this Mac instead of `tailscale ssh`.
+- [ ] Enable macOS Remote Login on this Mac (`sudo systemsetup -setremotelogin on`). This needs an administrator password and was not run from an agent shell. Until then port 22 stays closed and SSH from `threadripper` or `m1-max` is refused. After enabling, verify from each peer with `ssh josh@work`.
+
 ## Finish the remaining decisions and admin work
 
 - [ ] Review the tailnet policy through the Tailscale API. The installed client CLI has no policy command. Use a read-only token with `policy_file:read` and its required device-read scopes. Review grants, ACLs, and SSH rules before proposing changes.
