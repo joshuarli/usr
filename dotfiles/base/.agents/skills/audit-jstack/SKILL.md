@@ -1,6 +1,6 @@
 ---
 name: audit-jstack
-description: "Use for /audit-jstack: improve the agent system's reliability and cost from evidence. Audit instructions for contradictions, duplicate owners, and bloat; measure from sessions whether skills fire and help; find mistakes agents repeat and guard them, architecture first and instructions last; consolidate; prove each fix. `past 2h` limits it to recent sessions; a repo path targets that repo's repeated failures."
+description: "Use for /audit-jstack to reduce tokens and friction per verified task. Audit Code Mode orchestration, agent-first CLIs, harness overhead, skills, instructions and recurring failures from session evidence. Accepts a time window or repo."
 disable-model-invocation: true
 metadata:
   opencode/slash: "true"
@@ -9,12 +9,14 @@ metadata:
 
 # Audit Jstack
 
-The one entry point for improving how agents work here. Instructions drift, skills fire wrongly or add steps without helping, and agents repeat the same mistakes, which get fixed by hand. Each finding ends in the strongest fix available: a mechanism that makes the mistake impossible, a merged or deleted skill, or one owner for a rule. A new instruction is the last resort, for a judgment call nothing can enforce. A good run often leaves fewer instructions than it found.
+Maximize verified work per token. Let agents write code to orchestrate their tools. Keep data, loops and intermediate decisions in Code Mode where possible. Bring the model back in for judgment, exceptions and compact evidence of the result. Count the cost of writing the orchestration too.
+
+Start every audit by tracing a real task from intent to verified outcome. Where did the harness force the agent to read, repeat, wait or ask? Which scaffolding still earns its context on today's models? Prefer deleting a step or fixing the [agent-first CLI](../agent-first-cli/SKILL.md) that forced it. Preserve permissions, correctness and recovery. Add instructions last.
 
 ## Invocation
 
 - `/audit-jstack`: the whole loop over the agent system in `~/usr`.
-- `/audit-jstack past 2h` (any window): stages 2 and 3 over sessions in that window only, across hosts, harnesses and repos, including delegation, qualification, and custom-tool adoption and friction.
+- `/audit-jstack past 2h` (any window) runs stages 2 and 3 across hosts, harnesses and repos. Start with [Code Mode and CLI evidence](references/sessions.md#code-mode-and-cli-evidence).
 - `/audit-jstack <repo>`: stages 3, 4 and 6 for that repository, from its history, reviews and sessions, plus its `AGENTS.md` chain and repo-local skills. A window may be combined with it.
 
 Sessions live on every fleet host, not only this one. Stages 2 and 3 cover each host in the `hosts` map of `~/usr/tailscale/policy.json`, reached read-only over `ssh`; [sessions](references/sessions.md#fleet-hosts) says how. Name any host that was unreachable or had no sessions in the window.
@@ -30,7 +32,7 @@ Start cheap and deepen only where evidence warrants. The first pass is an invent
 ## Stages
 
 1. **Instruction audit.** Contradictions, rules without one owner, restated enforcement, procedures that belong in tooling, bloat, misplacement, unclear wording, and imprecise descriptions. Read [instructions](references/instructions.md).
-2. **Empirical evaluation.** From existing sessions: does each skill load when it should and stay silent when it should not, and was the work better or cheaper for it. Delegation, qualification, and custom tools named in the contract are judged the same way, from what sessions did. Read [sessions](references/sessions.md).
+2. **Empirical evaluation.** Trace Code Mode opportunities, token costs and friction using [sessions](references/sessions.md). Judge skills, delegation, qualification and custom tools by what they contributed to the outcome.
 3. **Recurring failures.** Group the mistakes agents repeat, from user corrections in sessions, fix and revert commits, review comments, and workaround comments. A class counts once it has happened twice. Read [failures](references/failures.md).
 4. **Enforcement.** Fix each class at the highest level that works: architecture, then types, then a lint or check, then a behavior test, then documentation. Read [failures](references/failures.md).
 5. **Consolidation.** Merge skills that always load together or share an owner, demote or delete skills sessions never needed, retire rules a new guard made redundant, and delete the old way an agent would copy.
@@ -38,7 +40,7 @@ Start cheap and deepen only where evidence warrants. The first pass is an invent
 
 ## Findings
 
-Check every claim against the files or logs before reporting; lanes misread, and a contradiction or friction may already be resolved. Rank one list by impact, then recurrence, then load cost: contradictions and costly repeated failures first. Each finding gives its evidence (`file:line` with the quoted text, or counts with a dated one-line paraphrase), the proposed fix and its level, and why a stronger level does not work.
+Verify each finding against current files and logs. Rank by outcome risk, recurring token and round-trip cost, then load cost. Give counts with a dated paraphrase or a file and line, the strongest feasible fix, and the check that would prove it. Lead with the highest-cost avoidable work and a successful composition worth keeping when observed.
 
 Keep transcripts private: counts, dates and one-line paraphrases, never prompts or code pasted from a session into a skill, doc, or ticket.
 
