@@ -195,6 +195,15 @@ proc unmet(check: reg.Check, host: Host, known: Known) -> Result[Verdict, Error]
   Ok(Verdict(skip: null, known: current))
 }
 
+## Whether a changed file is a POSIX sh script for the generic shellcheck: a .sh-shaped path or a #!/bin/sh head, except bash, zsh and ksh scripts, which carry their own dialect checks.
+export proc sh_dialect_file(location: Str, first_line: FirstLine) -> Bool {
+  let head = first_line(location)
+  let other_dialect = head.starts_with("#!/usr/bin/env bash") or head.starts_with("#!/bin/bash")
+    or head.starts_with("#!/usr/bin/env zsh") or head.starts_with("#!/bin/zsh")
+    or head.starts_with("#!/usr/bin/env ksh") or head.starts_with("#!/bin/ksh")
+  !other_dialect and (location.ends_with(".sh") or head.starts_with("#!/bin/sh"))
+}
+
 proc first_hits(changes: List[Change], check: reg.Check, globs: Globs, first_line: FirstLine) -> List[Hit] {
   var hits: List[Hit] = []
   for change in changes {
@@ -203,7 +212,7 @@ proc first_hits(changes: List[Change], check: reg.Check, globs: Globs, first_lin
     }
   }
   if !check.per_file { return hits }
-  [hit for hit in hits if !hit.change.deleted and (!check.sh_shebang or hit.change.path.ends_with(".sh") or first_line(hit.change.path).starts_with("#!/bin/sh"))]
+  [hit for hit in hits if !hit.change.deleted and (!check.sh_shebang or sh_dialect_file(hit.change.path, first_line))]
 }
 
 ## Selects the checks that cover the changes: each with the command to run, the changed paths and patterns that selected it, and the reason it cannot run on host. A per-file check expands to one command for each changed file. Paths no check covers, apart from the linters, are unmapped.

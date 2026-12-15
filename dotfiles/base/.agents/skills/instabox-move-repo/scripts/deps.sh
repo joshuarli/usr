@@ -175,7 +175,8 @@ ensure_ruby() {
   have ruby && have bundle && return 0
   have ruby || runtime ruby "$(apt_install ruby-full build-essential)"
   have bundle || runtime bundler 'gem install --user-install bundler' &&
-    export PATH="$(ruby -e 'print Gem.user_dir' 2>/dev/null)/bin:$PATH"
+    gemdir=$(ruby -e 'print Gem.user_dir' 2>/dev/null) &&
+    export PATH="$gemdir/bin:$PATH"
   persist 'command -v ruby >/dev/null && export PATH="$(ruby -e "print Gem.user_dir")/bin:$PATH"'
 }
 
@@ -200,7 +201,7 @@ has_script() {
 }
 
 node_project() { # label
-  local L=$1 pm= want=
+  local L=$1 pm='' want=''
   [ -f package.json ] || return 0
   pm=$(sed -n 's/.*"packageManager"[[:space:]]*:[[:space:]]*"\([a-z]*\)@.*/\1/p' package.json | head -n 1)
   if [ -z "$pm" ]; then
@@ -235,7 +236,7 @@ node_project() { # label
 }
 
 python_project() {
-  local L=$1 reqs= f
+  local L=$1 reqs='' f=''
   if [ -f uv.lock ]; then
     ensure_uv
     step "$L uv sync" 'uv sync --frozen'

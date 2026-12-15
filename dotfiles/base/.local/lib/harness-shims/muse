@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-export USR_NATIVE_PARENT=muse
+: "${USR_NATIVE_PARENT:=muse}"
+export USR_NATIVE_PARENT
 launch() {
 	client=$HOME/.local/bin/muse
 	if [ ! -x "$client" ]; then
