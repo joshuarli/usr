@@ -50,11 +50,11 @@ export const ANTIGRAVITY_DIRECT = {
   manualCarbon: "gemini-4-carbon-high",
 } as const
 
-const codexModels = { small: "gpt-6-luna", coding: "gpt-6.2-sol" } as const
+const codexModels = { small: "gpt-6-luna", coding: "gpt-6.1-terra" } as const
 export const CODEX_TIER_MODELS = {
   scout: { model: codexModels.small, effort: "medium" },
   mechanic: { model: codexModels.small, effort: "high" },
-  worker: { model: codexModels.coding, effort: "medium" },
+  worker: { model: codexModels.coding, effort: "high" },
 } as const satisfies Record<LadderTier, CliPin>
 
 export const CODEX_NATIVE = {
@@ -147,7 +147,7 @@ export const CLAUDE_NATIVE = {
 } as const
 /** Family prefixes are prohibited, including all effort-suffixed variants. */
 export const BANNED_MODELS = [
-  "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "gpt-6.1-terra", "claude-fable", "fable",
+  "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable",
 ] as const
 export function isBannedModel(model: string, families: readonly string[] = BANNED_MODELS): boolean {
   const id = model.slice(model.lastIndexOf("/") + 1)

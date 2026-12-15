@@ -54,8 +54,8 @@ test("bridge fallback covers only the lower tiers and native expert lanes are se
   assert.equal(GO_TIER_MODELS.expert.providerID, "opencode-go")
   assert.deepEqual(NATIVE_FALLBACK.tiers, ["scout", "mechanic", "worker"])
   assert.deepEqual(NATIVE_FALLBACK.claudeModels, { scout: "haiku", mechanic: "sonnet", worker: "sonnet" })
-  assert.deepEqual(NATIVE_FALLBACK.codexModels, { scout: "gpt-6-luna", mechanic: "gpt-6-luna", worker: "gpt-6.2-sol" })
-  assert.deepEqual(NATIVE_FALLBACK.codexEfforts, { scout: "medium", mechanic: "high", worker: "medium" })
+  assert.deepEqual(NATIVE_FALLBACK.codexModels, { scout: "gpt-6-luna", mechanic: "gpt-6-luna", worker: "gpt-6.1-terra" })
+  assert.deepEqual(NATIVE_FALLBACK.codexEfforts, { scout: "medium", mechanic: "high", worker: "high" })
   assert.equal("claudeEffort" in NATIVE_FALLBACK, false)
   assert.deepEqual(CLAUDE_NATIVE, {
     scout: { model: "haiku" }, mechanic: { model: "sonnet" }, worker: { model: "sonnet" },
@@ -72,7 +72,7 @@ test("Codex native expert and god pins do not widen bridge admission or other ha
   assert.deepEqual(CODEX_NATIVE, {
     scout: { model: "gpt-6-luna", effort: "medium" },
     mechanic: { model: "gpt-6-luna", effort: "high" },
-    worker: { model: "gpt-6.2-sol", effort: "medium" },
+    worker: { model: "gpt-6.1-terra", effort: "high" },
     expert: { model: "gpt-6.3-astra", effort: "medium" },
     god: { model: "gpt-6.3-astra", effort: "high" },
   })
@@ -93,7 +93,7 @@ test("Codex native expert and god pins do not widen bridge admission or other ha
 
 test("the plans are the pins the bridge admits, and the exported routes derive from them", () => {
   assert.equal(ROOT_PLANS.worker.kind, "codex-last")
-  assert.deepEqual(ROOT_PLANS.worker.codex, { model: "gpt-6.2-sol", effort: "medium" })
+  assert.deepEqual(ROOT_PLANS.worker.codex, { model: "gpt-6.1-terra", effort: "high" })
   for (const bridge of [true, false]) {
     const switches = { ...HARNESS_SWITCHES, "pi-subagent-bridge": bridge }
     const policy = policyForHarnesses(switches)
@@ -106,7 +106,6 @@ test("prohibited model families include every effort variant but not unrelated n
     "gemini-4-carbon", "gemini-4-carbon-low", "gemini-4-carbon-xhigh", "google/gemini-4-carbon-high",
     "gpt-6-astra", "gpt-6.1-astra-high", "openai/gpt-6.1-astra-xhigh",
     "gpt-6.2-astra", "gpt-6.2-astra-low", "openai/gpt-6.2-astra-xhigh",
-    "gpt-6.1-terra", "gpt-6.1-terra-high", "openai/gpt-6.1-terra-xhigh",
     "claude-fable-5-2", "anthropic/claude-fable-5-1", "fable", "fable-5-2",
   ]) {
     assert.equal(isBannedModel(model), true, model)
@@ -114,7 +113,7 @@ test("prohibited model families include every effort variant but not unrelated n
   assert.equal(isBannedModel("gemini-4-carbonite"), false)
   assert.equal(isBannedModel("claude-opus-5-5"), false)
   assert.equal(isBannedModel("fableist"), false)
-  assert.equal(isBannedModel("openai/gpt-6.2-sol-xhigh"), false)
+  assert.equal(isBannedModel("openai/gpt-6.1-terra-high"), false)
   assert.equal(isBannedModel("gpt-6.2-astra-preview"), true)
   assert.equal(isBannedModel("gpt-6.2-terra"), false)
   assert.equal(isBannedModel("gpt-6.3-astra"), false)
@@ -124,7 +123,7 @@ test("prohibited model families include every effort variant but not unrelated n
       assert.equal(isBannedModel(route.model), false, tier + " " + route.model)
   }
   assert.deepEqual(BANNED_MODELS, [
-    "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "gpt-6.1-terra", "claude-fable", "fable",
+    "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable",
   ])
 })
 

@@ -38,7 +38,7 @@ test("a root route pin change propagates to the README table and JSON export, le
     const changed = outputs.filter(output => output.content !== output.previous)
     assert.deepEqual(changed.map(output => output.path), ["tools/pi-subagent-bridge/README.md", JSON_PATH])
     const table = changed.find(output => output.path === "tools/pi-subagent-bridge/README.md")!
-    assert.ok(table.content.includes("| worker | Codex `fixture-worker-model` (`medium`) |"))
+    assert.ok(table.content.includes("| worker | Codex `fixture-worker-model` (`high`) |"))
     const exported = JSON.parse(changed.find(output => output.path === JSON_PATH)!.content)
     assert.equal(exported.rootRoutes.worker[0].model, "fixture-worker-model")
     assert.deepEqual(exported.nativePi, ENABLED_POLICY.nativePi)
@@ -277,7 +277,7 @@ test("Codex native pins render in both bridge states and disappear when Codex is
       assert.match(skill, /`god` tier is Codex-native only and never a bridge tier/)
       const disabled = renderOutputs(f.root, policyForHarnesses({ ...policy.harnesses, codex: false }))
       const disabledPins = disabled.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
-      assert.doesNotMatch(disabledPins, /Codex native subagents|gpt-6\.2-(astra|sol)/)
+      assert.doesNotMatch(disabledPins, /Codex native subagents|gpt-6\.2-(astra|sol)|gpt-6\.1-terra/)
     }
   } finally { f.close() }
 })
@@ -360,7 +360,7 @@ const dimensions: Dimension[] = [
   ]),
   { name: "Codex native banned model", mutate: p => { p.codexNative.god.model = "gpt-6.1-astra-high" }, rejects: /Prohibited model in active policy/ },
   { name: "Codex native banned retired Astra 6.2", mutate: p => { p.codexNative.god.model = "gpt-6.2-astra-high" }, rejects: /Prohibited model in active policy/ },
-  { name: "Codex native banned Terra 6.1", mutate: p => { p.codexNative.worker.model = "gpt-6.1-terra-high" }, rejects: /Prohibited model in active policy/ },
+  { name: "Codex native banned Astra 6", mutate: p => { p.codexNative.worker.model = "gpt-6-astra-high" }, rejects: /Prohibited model in active policy/ },
 
   ...(["scout", "mechanic", "worker", "expert"] as const).flatMap(tier => [
     { name: "Copilot " + tier + " model", mutate: (p: MutablePolicy) => { p.copilotNative[tier].model = FIXTURE_MODEL } },

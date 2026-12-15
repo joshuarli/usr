@@ -38,7 +38,7 @@
 - Use task-specific skills when useful. Do not load `do` solely because work is substantive, and never to answer a question you can answer directly; keep straightforward edits and one-step information requests on the short path.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-- A top-level Devin session uses native subagents directly, without bridge probes, fallback or lane registration. Free mode permits only SWE-2.1 Max for the coordinator and every native subagent. Use the built-in native profiles or the pinned usr profiles; if the model is unavailable, stop rather than substitute another model. Do not load `orchestrate` or call `decide` for delegation. `pi-subagent-bridge` is always banned in Devin, even when its global switch is enabled. Review changes and verify the result. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `gpt-6.1-terra` or `claude-fable` or `fable`.
+- A top-level Devin session uses native subagents directly, without bridge probes, fallback or lane registration. Free mode permits only SWE-2.1 Max for the coordinator and every native subagent. Use the built-in native profiles or the pinned usr profiles; if the model is unavailable, stop rather than substitute another model. Do not load `orchestrate` or call `decide` for delegation. `pi-subagent-bridge` is always banned in Devin, even when its global switch is enabled. Review changes and verify the result. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`.
 <!-- policy:end delegation -->
 <!-- policy:begin routing-advice -->
 <!-- policy:end routing-advice -->

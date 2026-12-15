@@ -163,6 +163,7 @@ function codexNative(policy: Policy): string {
   const mappings = Object.entries(policy.codexNative).map(([tier, pin]) =>
     `${tier}: ${code(pin.model)} (${code(pin.effort)})`).join("; ")
   const pins = `The native model and reasoning-effort pins are: ${mappings}. ` +
+    "Use scouts for read-only checks, mechanics for localized edits and workers for component implementation. Judge worker results by the acceptance checks, review findings and corrections needed. Escalate implementation only when a concrete reasoning gap remains after correcting the brief or environment. " +
     "Pass both on every spawn; never rely on the unspecified-child defaults in `.codex/config.toml`. If the spawn tool requires a fresh context for model and reasoning-effort overrides, use `fork_turns=\"none\"` with a self-contained brief. If a configured pin is unavailable, report that lane unavailable instead of silently substituting another model. " +
     `If OpenAI's cybersecurity content filter stops a lane (\`flagged for possible cybersecurity risk\`), rerun it from its preserved work in a fresh session on ${code(policy.codexNative.expert.model)} at the same effort; this is the one sanctioned substitution. ` +
     (enabled(policy, "antigravity") ? "For coordinator-launched headless Codex lanes, move filter-stopped work to Antigravity CLI (`gemini-4-neon-medium`) instead. " : "")

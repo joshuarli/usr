@@ -39,8 +39,8 @@
     "worker": [
       {
         "executor": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium"
+        "model": "gpt-6.1-terra",
+        "effort": "high"
       }
     ],
     "expert": [
@@ -265,8 +265,8 @@
       "effort": "high"
     },
     "worker": {
-      "model": "gpt-6.2-sol",
-      "effort": "medium"
+      "model": "gpt-6.1-terra",
+      "effort": "high"
     },
     "expert": {
       "model": "gpt-6.3-astra",
@@ -291,12 +291,12 @@
     "codexModels": {
       "scout": "gpt-6-luna",
       "mechanic": "gpt-6-luna",
-      "worker": "gpt-6.2-sol"
+      "worker": "gpt-6.1-terra"
     },
     "codexEfforts": {
       "scout": "medium",
       "mechanic": "high",
-      "worker": "medium"
+      "worker": "high"
     }
   },
   "claudeNative": {
@@ -362,7 +362,6 @@
     "gpt-6-astra",
     "gpt-6.1-astra",
     "gpt-6.2-astra",
-    "gpt-6.1-terra",
     "claude-fable",
     "fable"
   ],

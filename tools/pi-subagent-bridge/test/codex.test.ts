@@ -10,9 +10,9 @@ import type { LaunchRequest } from "../src/launch.ts"
 const delay = () => new Promise((resolve) => setTimeout(resolve, 10))
 const WRITE = { kind: "write" } as const
 const luna = { model: "gpt-6-luna", effort: "high" } as const
-const sol = { model: "gpt-6.2-sol", effort: "medium" } as const
+const workerPin = { model: "gpt-6.1-terra", effort: "high" } as const
 function request(root: string, overrides: Partial<LaunchRequest> = {}): LaunchRequest {
-  return { directory: root, logDirectory: root, prompt: "do work", selection: sol, access: WRITE, ...overrides }
+  return { directory: root, logDirectory: root, prompt: "do work", selection: workerPin, access: WRITE, ...overrides }
 }
 
 test("Codex captures the thread and completed turn and resumes with the same model", async () => {
@@ -45,7 +45,7 @@ test("Codex captures the thread and completed turn and resumes with the same mod
 })
 
 test("Codex refuses a forbidden family and a read-only run is unsandboxed but has no execution tools", async () => {
-  for (const model of ["gemini-4-carbon-xhigh", "google/gemini-4-carbon-high", "openai/gpt-6.1-astra-xhigh", "gpt-6.2-astra-high", "openai/gpt-6.1-terra-high"]) {
+  for (const model of ["gemini-4-carbon-xhigh", "google/gemini-4-carbon-high", "openai/gpt-6.1-astra-xhigh", "gpt-6.2-astra-high"]) {
     assert.throws(() => startCodex(request("/absent", { selection: { model, effort: "high" } })), /Prohibited Codex model/)
   }
   const root = mkdtempSync(join(tmpdir(), "codex-readonly-")), bin = join(root, "bin"), args = join(root, "args")

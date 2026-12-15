@@ -198,7 +198,7 @@ test("model check reports Codex primary with its tier pins", async () => {
     const expected = [
       ["scout", "gpt-6-luna", "medium"],
       ["mechanic", "gpt-6-luna", "high"],
-      ["worker", "gpt-6.2-sol", "medium"],
+      ["worker", "gpt-6.1-terra", "high"],
     ] as const
     for (const [tier, model, effort] of expected) {
       const status = await bridge.modelCheck(f.cwd, tier)
@@ -423,7 +423,7 @@ test("a credit failure is recorded account-wide and skips every Codex model at t
     const routes = (stored as { routes: Record<string, { reason: string; until: number }> }).routes
     assert.match(routes["codex:*"]?.reason ?? "", /Insufficient credits/)
     assert.ok(routes["codex:*"].until > Date.now() + 23 * 3_600_000)
-    assert.equal(routes["codex:gpt-6.2-sol"], undefined)
+    assert.equal(routes["codex:gpt-6.1-terra"], undefined)
 
     await assert.rejects(bridge.start(second, "next", "mechanic", f.scope, "Do scoped work"), /exhausted/)
     assert.equal(commandCalls(m.calls).length, 1)
@@ -1387,7 +1387,7 @@ test("Codex correction resumes the same thread and pinned model", async () => {
     await bridge.resume(f.cwd, started.session_id, "Correct the same file")
     assert.equal(starts.length, 2)
     assert.equal(starts[1].resume, "codex-thread")
-    assert.deepEqual(starts[1].selection, { model: "gpt-6.2-sol", effort: "medium" })
+    assert.deepEqual(starts[1].selection, { model: "gpt-6.1-terra", effort: "high" })
   } finally { f.close() }
 })
 
@@ -1568,7 +1568,7 @@ test("worker prompts name the admitted provider/model id for Co-Authored-By attr
     const m = fake(f.cwd)
     const bridge = makeHybridBridge(piAdapter(m.api), m.command)
     await bridge.start(f.cwd, "edit", "worker", f.scope, "Edit README")
-    assert.match(commandCalls(m.calls)[0].prompt, /Co-Authored-By: openai\/gpt-6\.2-sol/)
+    assert.match(commandCalls(m.calls)[0].prompt, /Co-Authored-By: openai\/gpt-6\.1-terra/)
   } finally { f.close() }
 })
 

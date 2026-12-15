@@ -19,7 +19,7 @@ const cwd = "/tmp/usr-session-fixture"
 const id = "usrw_01234567-89ab-cdef-0123-456789abcdef"
 const run = { pid: 12345, output: "/tmp/worker.ndjson", errors: "/tmp/worker.stderr", started_at: "2026-11-14T03:13:57Z", proc_start: "fixture-start" }
 const scope: Session["scope"] = { base_revision: "a".repeat(40), writable_paths: ["README"], acceptance_proof: "Check the output", attempt_limit: 2, stop_on: "Scope expansion" }
-const CODEX = { model: "gpt-6.2-sol", effort: "medium" } as const
+const CODEX = { model: "gpt-6.1-terra", effort: "high" } as const
 const COMMAND = { model: "deepseek/deepseek-v4.1-flash", effort: "high" } as const
 const DEVIN_WORKER = { providerID: "devin", id: "swe-2.1", variant: "high" } as const
 const GO = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" } as const
@@ -187,11 +187,11 @@ function current(overrides: Record<string, unknown> = {}): Record<string, unknow
 test("v5 records are checked against their admitted plan", () => {
   const plan = { kind: "codex-last", codex: CODEX, pi: [DEVIN_WORKER, GO] }
   assert.equal(decode(current()).plan.kind, "codex-last")
-  for (const pin of [{ model: "gpt-6.2-sol", effort: "xhigh" }, { model: "gpt-6.3-astra", effort: "high" }]) {
+  for (const pin of [{ model: "gpt-6.1-terra", effort: "xhigh" }, { model: "gpt-6.3-astra", effort: "high" }]) {
     const admitted = decode(current({ plan: { ...plan, codex: pin }, execution: { kind: "process", executor: "codex", selection: pin, run } })).plan
     assert.deepEqual(admitted, { ...plan, codex: pin })
   }
-  for (const banned of ["openai/gpt-6.1-astra-xhigh", "gpt-6.2-astra", "openai/gpt-6.1-terra-high"]) {
+  for (const banned of ["openai/gpt-6.1-astra-xhigh", "gpt-6.2-astra"]) {
     assert.throws(
       () => decode(current({ plan: { ...plan, codex: { ...CODEX, model: banned } } })),
       /Prohibited persisted model; manual reconciliation required/,
@@ -260,7 +260,7 @@ test("a real in-flight codex record is observed, resumed and cancelled normally"
   const snapshot = await inspectStored(repo.directory, ended, realDeps())
   assert.equal(snapshot.execution_state, "succeeded")
   assert.equal(snapshot.backend, "codex")
-  assert.deepEqual(snapshot.model, "gpt-6.2-sol")
+  assert.deepEqual(snapshot.model, "gpt-6.1-terra")
   assert.equal(snapshot.reason, null)
 
   const starts: string[] = []
