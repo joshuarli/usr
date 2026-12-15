@@ -406,13 +406,41 @@ test("model-check lists selectable routes per tier and keeps scout/mechanic off 
     const worker = await bridge.modelCheck(f.cwd, "worker")
     assert.equal(worker.primary.backend, "pi")
     assert.equal(worker.command_code, null)
-    const ember = worker.selectable.find((route: { id: string }) => route.id === "ember")
+    const ember = worker.selectable.find((route: { id: string }) => route.id === "ember") as { model?: string; effort?: string; optIn?: boolean; default?: boolean; available?: boolean; issue?: string } | undefined
     assert.equal(ember?.model, "meta/muse-ember")
     assert.equal(ember?.effort, "max")
     assert.equal(ember?.optIn, true)
-    assert.equal(ember?.available, false)
-    assert.match(ember?.issue ?? "", /Opt-in route/)
+    assert.equal(ember?.default, false)
+    assert.equal(ember?.available, true)
+    assert.equal(ember?.issue, undefined)
   } finally { f.close() }
+})
+
+test("model-check reports opt-in Ember availability from the CLI probe and exhaustion records", async () => {
+  const unavailable = fixture()
+  try {
+    const m = fake(unavailable.cwd)
+    m.noCommand()
+    const switches = { ...ALL_HARNESSES, "command-code": false }
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, noCodex, undefined, undefined, switches)
+    const ember = (await bridge.modelCheck(unavailable.cwd, "worker")).selectable.find((route: { id: string }) => route.id === "ember") as { available?: boolean; issue?: string } | undefined
+    assert.equal(ember?.available, false)
+    assert.match(ember?.issue ?? "", /Command Code CLI is unavailable/)
+  } finally { unavailable.close() }
+  const exhausted = fixture()
+  try {
+    const m = fake(exhausted.cwd)
+    const switches = { ...ALL_HARNESSES, "command-code": false }
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, noCodex, undefined, undefined, switches)
+    mkdirSync(stateDir(exhausted.cwd), { recursive: true })
+    writeFileSync(join(stateDir(exhausted.cwd), "exhaustion.json"), JSON.stringify({
+      schema_version: 1,
+      routes: { "command-code:*": { until: Date.now() + 3_600_000, reason: "Error: Insufficient credits", recorded_at: new Date().toISOString() } },
+    }))
+    const ember = (await bridge.modelCheck(exhausted.cwd, "worker")).selectable.find((route: { id: string }) => route.id === "ember") as { available?: boolean; issue?: string } | undefined
+    assert.equal(ember?.available, false)
+    assert.match(ember?.issue ?? "", /Exhausted.*Insufficient credits/)
+  } finally { exhausted.close() }
 })
 
 test("worker route selection admits Ember at max while top-level Command Code stays disabled", async () => {
@@ -424,6 +452,7 @@ test("worker route selection admits Ember at max while top-level Command Code st
     const started = await bridge.start(f.cwd, "ember lane", "worker", f.scope, "Edit README", "ember")
     assert.equal(started.backend, "command-code")
     assert.equal(started.route_id, "ember")
+    assert.equal(started.selected_route_id, "ember")
     const launches = commandCalls(m.calls)
     assert.equal(launches.length, 1)
     assert.equal(launches[0].model, "meta/muse-ember")
@@ -445,20 +474,27 @@ test("worker route selection admits Ember at max while top-level Command Code st
   } finally { f.close() }
 })
 
-test("an explicit Ember selection follows the tier's pre-edit fallback and rejects unknown routes", async () => {
+test("an explicit Ember selection that is unavailable or exhausted fails admission and unknown routes are rejected", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd)
     m.noCommand()
     const switches = { ...ALL_HARNESSES, "command-code": false }
     const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, recordingCodex(m), undefined, undefined, switches)
-    const started = await bridge.start(f.cwd, "ember lane", "worker", f.scope, "Edit README", "ember")
-    assert.equal(started.backend, "pi")
-    assert.equal(started.route_id, "pi")
-    assert.match(started.fallback_reason ?? "", /Command Code CLI is unavailable; continued on an approved Pi provider/)
-    assert.ok(started.fallback_notice)
+    await assert.rejects(bridge.start(f.cwd, "ember lane", "worker", f.scope, "Edit README", "ember"),
+      /Selected route ember \(meta\/muse-ember \(max\)\) is unavailable: Command Code CLI is unavailable; admission failed without fallback\./)
     assert.equal(commandCalls(m.calls).length, 0)
-    assert.equal(piCreates(m.calls).length, 1)
+    assert.equal(piCreates(m.calls).length, 0)
+    assert.equal(codexCalls(m.calls).length, 0)
+    mkdirSync(stateDir(f.cwd), { recursive: true })
+    writeFileSync(join(stateDir(f.cwd), "exhaustion.json"), JSON.stringify({
+      schema_version: 1,
+      routes: { "command-code:*": { until: Date.now() + 3_600_000, reason: "Error: Insufficient credits", recorded_at: new Date().toISOString() } },
+    }))
+    await assert.rejects(bridge.start(f.cwd, "ember lane", "worker", f.scope, "Edit README", "ember"),
+      /Selected route ember \(meta\/muse-ember \(max\)\) is exhausted: .*Insufficient credits.*; admission failed without fallback\./)
+    assert.equal(commandCalls(m.calls).length, 0)
+    assert.equal(piCreates(m.calls).length, 0)
     await assert.rejects(bridge.start(f.cwd, "bad route", "worker", f.scope, "Edit README", "gpt-6.3-astra"),
       /not admitted for this tier plan; selectable routes: pi, codex, ember/)
     await assert.rejects(bridge.start(f.cwd, "bad route", "worker", f.scope, "Edit README", "deepseek"),
@@ -468,7 +504,37 @@ test("an explicit Ember selection follows the tier's pre-edit fallback and rejec
   } finally { f.close() }
 })
 
-test("an explicit Ember failure before edits continues on Pi and records the fallback", async () => {
+test("explicit Pi route selection settles finished leases and checks exhaustion records", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    const switches = { ...ALL_HARNESSES, "command-code": false }
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, recordingCodex(m), undefined, undefined, switches)
+    const first = await bridge.start(f.cwd, "first", "worker", f.scope, "Edit README")
+    assert.equal(first.backend, "pi")
+    const second = await bridge.start(f.cwd, "second", "worker", f.scope, "Edit README", "pi")
+    assert.equal(second.backend, "pi")
+    assert.equal(second.route_id, "pi")
+    assert.equal(second.selected_route_id, "pi")
+    assert.equal(piCreates(m.calls).length, 2)
+  } finally { f.close() }
+  const exhausted = fixture()
+  try {
+    const m = fake(exhausted.cwd)
+    const switches = { ...ALL_HARNESSES, "command-code": false }
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, recordingCodex(m), undefined, undefined, switches)
+    mkdirSync(stateDir(exhausted.cwd), { recursive: true })
+    writeFileSync(join(stateDir(exhausted.cwd), "exhaustion.json"), JSON.stringify({
+      schema_version: 1,
+      routes: { "pi:opencode-go/deepseek-v4.1-flash": { until: Date.now() + 3_600_000, reason: "quota exceeded", recorded_at: new Date().toISOString() } },
+    }))
+    await assert.rejects(bridge.start(exhausted.cwd, "pi exhausted", "worker", exhausted.scope, "Edit README", "pi"),
+      /Selected route pi \(opencode-go\/deepseek-v4\.1-flash \(high\)\) is exhausted: .*quota exceeded.*; admission failed without fallback\./)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { exhausted.close() }
+})
+
+test("an explicit Ember failure before edits continues on Pi and emits a distinct replacement notice", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd)
@@ -476,11 +542,16 @@ test("an explicit Ember failure before edits continues on Pi and records the fal
     const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, noCodex, undefined, undefined, switches)
     const started = await bridge.start(f.cwd, "ember lane", "worker", f.scope, "Edit README", "ember")
     assert.equal(started.backend, "command-code")
-    m.failCommand("quota exceeded")
+    m.failCommand("Error: Insufficient credits for Command Code.\nBuy extra usage (pay-as-you-go at API cost, zero markup) or upgrade: https://commandcode.ai/billing")
     const status = await bridge.status(f.cwd, started.session_id)
     assert.equal(status.backend, "pi")
     assert.equal(status.route_id, "pi")
+    assert.equal(status.selected_route_id, "ember")
     assert.match(status.fallback_reason ?? "", /Primary Command Code provider\/model unavailable; continued on an approved Pi provider before edits/)
+    assert.match(status.fallback_notice ?? "", /ember/)
+    assert.match(status.fallback_notice ?? "", /replaced/i)
+    assert.match(status.fallback_notice ?? "", /credit\/billing/)
+    assert.doesNotMatch(status.fallback_notice ?? "", /needs no parent action/)
     assert.equal(commandCalls(m.calls).length, 1)
     assert.equal(piCreates(m.calls).length, 1)
   } finally { f.close() }

@@ -21,7 +21,6 @@ export type CommandResult = {
 
 const children = new Map<number, ChildProcess>()
 const MAX_TURNS = 100_000
-/** Marker read by the managed cmd shim so a bridge-admitted leaf runs while the top-level harness is off. */
 export const BRIDGE_LEAF_ENV = "USR_BRIDGE_LEAF"
 export const BRIDGE_LEAF_COMMAND_CODE = "command-code"
 export function commandEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {

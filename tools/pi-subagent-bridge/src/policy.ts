@@ -17,15 +17,8 @@ export type Route =
   | (CliPin & { readonly executor: Exclude<CliExecutor, "fx"> })
   | (CliPin & { readonly executor: "pi"; readonly providerID: string })
 
-/** A named Command Code route selectable by an explicit lane. */
 export type CommandRoute = CliPin & { readonly id: string }
 
-/**
- * Command Code first, then the Pi ladder, then Codex as the final route.
- * `optInRoutes` lists named Command Code routes admitted only when a lane
- * explicitly selects them through the bridge; `bridgeCommand` marks a persisted
- * plan admitted for one such opt-in selection and never appears in ROOT_PLANS.
- */
 export type RootPlan = {
   readonly kind: "codex-last"
   readonly command: CliPin
@@ -138,7 +131,6 @@ export const ROOT_PLANS = {
 function piRoute(pin: PiSelection) {
   return { executor: "pi", providerID: pin.providerID, model: pin.id, effort: pin.variant } as const
 }
-/** Whether this plan's Command Code route is admitted by the current switches. */
 export function commandRouteAdmitted(plan: AdmissionPlan | RootPlan, switches: HarnessSwitches = HARNESS_SWITCHES): boolean {
   if (!bridgeEnabled(switches) || plan.kind !== "codex-last") return false
   return plan.bridgeCommand === true || harnessEnabled("command-code", switches)
@@ -160,11 +152,6 @@ function sameRoute(a: Route, b: Route): boolean {
   return a.executor === b.executor && a.model === b.model && a.effort === b.effort &&
     (a.executor !== "pi" || (b.executor === "pi" && a.providerID === b.providerID))
 }
-/**
- * Ordered selectable route ids for a tier: the enabled default routes in
- * routesOf() order, then the opt-in Command Code routes. An opt-in route is
- * admitted only when a lane explicitly selects it.
- */
 export function selectableRoutes(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES): readonly SelectableRoute[] {
   if (!bridgeEnabled(switches)) return []
   const entries: { id: string; route: Route; optIn?: true }[] = []

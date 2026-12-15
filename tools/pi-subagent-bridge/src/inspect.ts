@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { questionNotice, questionsForSession, type PendingQuestion } from "./pi-supervisor.ts"
 import { usageRecord, type UsageRecord } from "./usage-record.ts"
 import { type ModelRef } from "./bridge.ts"
+import { creditExhaustion } from "./exhaustion.ts"
 import type { CommandResult, CommandRun } from "./command.ts"
 import { inspectionChanges, inspectionGit, laneHead, outside, stateDir } from "./git.ts"
 import { ownerRecordStatus } from "./owner-record.ts"
@@ -233,7 +234,25 @@ function continuedOn(s: Session): string {
   return { codex: "Codex", "command-code": "Command Code", fx: "FX" }[target.executor]
 }
 
+function explicitReplacementReason(s: Session): string {
+  const detail = (s.fallback_detail ?? "").trim()
+  const cause = detail === "" ? "provider failure"
+    : creditExhaustion(detail) ? "credit/billing exhaustion"
+    : quota(detail) ? "quota/usage limit"
+    : providerUnavailable(detail) ? "provider/model unavailable"
+    : detail.split("\n", 1)[0].slice(0, 160)
+  const first = detail.split("\n", 1)[0].trim().slice(0, 160)
+  const causeText = first && !cause.includes(first) ? `${cause} (${first})` : cause
+  return `The explicitly selected route ${s.selected_route_id} was replaced before edits because of ${causeText}.`
+}
 export function fallbackNotice(s: Session): string {
+  if (s.selected_route_id) return [
+    s.fallback_reason,
+    explicitReplacementReason(s),
+    "The worktree was verified untouched before switching, so no work was lost or replayed.",
+    "The task continues on " + continuedOn(s) + " with the same scope and approved tier pins; verify it normally with worker_status.",
+    "Do not retry and do not start a duplicate worker.",
+  ].join(" ")
   return [
     s.fallback_reason,
     "Automatic fallback is expected and needs no parent action.",
@@ -396,7 +415,8 @@ function inheritedNotice(s: Session, state: string): string | null {
   }
   if (target.executor === "pi" && ["failed", "interrupted", "cancelled", "canceled"].includes(state)) {
     const provider = "the pinned " + providerLabel(target.selection.providerID) + " fallback"
-    return "The task was admitted to " + provider + " after earlier approved lanes failed or were unavailable, but that Pi run ended in " + state +
+    const replacement = s.selected_route_id ? explicitReplacementReason(s) + " " : ""
+    return replacement + "The task was admitted to " + provider + " after earlier approved lanes failed or were unavailable, but that Pi run ended in " + state +
       " (see error; it may have left partial edits). The worktree is retained and the lease is released. No automatic retry will occur: a fresh dispatch" +
       " re-admits with the best available lane, and a provider usage-limit error (for example 429) means every pinned lane is exhausted —" +
       " per the orchestrate quota-fallback rule, delegate to the harness's native subagents instead of restarting the bridge."

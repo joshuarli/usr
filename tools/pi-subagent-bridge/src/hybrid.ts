@@ -143,8 +143,7 @@ async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Ses
 function cmdAvailable(switches?: HarnessSwitches, bridgeAdmitted = false): boolean {
   if (!bridgeDelegationEnabled(switches)) return false
   try {
-    // A PATH shim can exist before its underlying executable is installed. The leaf marker lets the
-    // managed shim run a bridge-admitted Command Code route while the top-level harness stays off.
+    // A PATH shim can exist before its underlying executable is installed.
     execFileSync("cmd", ["--version"], { timeout: 5000, stdio: "ignore", env: bridgeAdmitted ? commandEnvironment() : workerEnvironment() })
     return true
   } catch { return false }
@@ -601,6 +600,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     return {
       session_id: s.id, backend: backendOf(s), tier: s.tier, model: i.route.model, effort: i.route.effort,
       route_id: s.route_id ?? null,
+      selected_route_id: s.selected_route_id ?? null,
       state, last_assistant_text, error: i.observation.error, usage: i.observation.usage,
       ...runBudget(s),
       children_active: s.execution.kind === "process" && s.execution.executor === "fx" ? fxChildren(s.execution.run).active : [],
@@ -632,6 +632,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
     return {
       session_id: s.id, backend: backendOf(s), status: "admitted", watch: watchCommand(s),
       route_id: s.route_id ?? null,
+      selected_route_id: s.selected_route_id ?? null,
       ...runBudget(s),
       fallback_reason: s.fallback_reason ?? null,
       fallback_notice: s.fallback_reason ? fallbackNotice(s) : null,
@@ -671,9 +672,27 @@ export function makeHybridBridge(api: PiAdapter, command = {
         issue: model.providerID === "devin" ? DEVIN_BRIDGE_DISABLED : goIssue }))
       const piLane = piLanes[0] ?? null
       const devin = devinModel ? { backend: "pi", model: devinModel, available: false, issue: DEVIN_BRIDGE_DISABLED } : null
+      const selectableEntries = plan.kind === "codex-last" || plan.kind === "pi-only" ? selectableRoutes(plan, switches) : []
+      const optInAvailability = new Map<string, { available: boolean; issue?: string }>()
+      if (plan.kind === "codex-last") {
+        const store = new ExhaustionStore(readStateDir(dir))
+        for (const route of selectableEntries) {
+          if (route.executor !== "command-code" || route.optIn !== true) continue
+          const exhausted = store.activeRoute({ executor: "command-code", model: route.model })
+          if (exhausted) {
+            optInAvailability.set(route.id, { available: false,
+              issue: "Exhausted: " + exhaustionLabel({ executor: "command-code", selection: { model: route.model, effort: route.effort } }, exhausted) })
+            continue
+          }
+          try {
+            optInAvailability.set(route.id, command.available(switches, true)
+              ? { available: true } : { available: false, issue: "Command Code CLI is unavailable" })
+          } catch (error) { optInAvailability.set(route.id, { available: false, issue: String(error) }) }
+        }
+      }
       const selectableFor = (commandAvailable: boolean, commandIssue: string | null,
         codexAvailable: boolean, codexIssue: string | null) =>
-        (plan.kind === "codex-last" || plan.kind === "pi-only" ? selectableRoutes(plan, switches) : []).map(route => {
+        selectableEntries.map(route => {
           const common = { id: route.id, default: route.default, ...(route.optIn ? { optIn: true } : {}), backend: route.executor, effort: route.effort }
           if (route.executor === "pi") {
             const model = { providerID: route.providerID, id: route.model, variant: route.effort }
@@ -682,8 +701,10 @@ export function makeHybridBridge(api: PiAdapter, command = {
             return { ...common, model, available: devinRoute ? false : goAvailable, ...(issue ? { issue } : {}) }
           }
           if (route.executor === "command-code") {
-            if (route.optIn === true)
-              return { ...common, model: route.model, available: false, issue: "Opt-in route: admitted only when explicitly selected" }
+            if (route.optIn === true) {
+              const status = optInAvailability.get(route.id) ?? { available: false, issue: "Command Code CLI is unavailable" }
+              return { ...common, model: route.model, ...status }
+            }
             return { ...common, model: route.model, available: commandAvailable,
               ...(commandAvailable ? {} : commandIssue ? { issue: commandIssue } : {}) }
           }
@@ -732,18 +753,26 @@ export function makeHybridBridge(api: PiAdapter, command = {
       const requestedRoute = routeInput === undefined ? undefined : required(routeInput, "route", 64)
       const selected = requestedRoute === undefined ? undefined : findChoice(basePlan, requestedRoute)
       if (selected === undefined && !planEnabled(basePlan)) throw new Error("No enabled routes for this tier in harnesses.json")
-      if (selected && selected.target.executor !== "command-code") {
-        const availability = await choiceAvailability(selected, basePlan, dir)
+      const plan: ExecutionPlan = selected && basePlan.kind === "codex-last" && selected.target.executor === "command-code"
+        ? { ...basePlan, command: { model: selected.target.selection.model, effort: selected.target.selection.effort },
+            commandId: selected.id, ...(selected.optIn ? { bridgeCommand: true as const } : {}) }
+        : basePlan
+      if (selected) {
+        const store = new ExhaustionStore(readStateDir(dir))
+        const ref = selected.target.executor === "fx" ? null : routeRef(selected.target)
+        const exhausted = ref === null ? null : store.activeRoute(ref)
+        if (exhausted)
+          throw new Error(`Selected route ${selected.id} (${describeChoice(selected)}) is exhausted: ${exhaustionLabel(selected.target, exhausted)}; admission failed without fallback.`)
+        const availability = await choiceAvailability(selected, plan, dir)
         if (!availability.available)
           throw new Error(`Selected route ${selected.id} (${describeChoice(selected)}) is unavailable` +
             (availability.issue ? ": " + availability.issue : "") + "; admission failed without fallback.")
         assertBridgeEnabled(switches)
         const leaseDir = stateDir(dir)
-        if (activeWorktreeOwner(leaseDir, dir)) throw new Error("Worktree already has an active worker")
         const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
           title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
-          task, lane_branch: currentBranch(dir), plan: basePlan, execution: { kind: "transition", to: selected.target }, attempts: 0,
-          route_id: selected.id, ...(admitting_parent === undefined ? {} : { admitting_parent }) }
+          task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: selected.target }, attempts: 0,
+          route_id: selected.id, selected_route_id: selected.id, ...(admitting_parent === undefined ? {} : { admitting_parent }) }
         await claimAdmission(s, leaseDir)
         if (selected.target.executor === "pi") {
           try {
@@ -766,10 +795,6 @@ export function makeHybridBridge(api: PiAdapter, command = {
         }
         return admission(s)
       }
-      const plan: ExecutionPlan = selected && basePlan.kind === "codex-last" && selected.target.executor === "command-code"
-        ? { ...basePlan, command: { model: selected.target.selection.model, effort: selected.target.selection.effort },
-            commandId: selected.id, ...(selected.optIn ? { bridgeCommand: true as const } : {}) }
-        : basePlan
       if (plan.kind === "leaf") {
         if (activeWorktreeOwner(stateDir(dir), dir)) throw new Error("Worktree already has an active worker")
         const target: ProcessTarget = plan.target

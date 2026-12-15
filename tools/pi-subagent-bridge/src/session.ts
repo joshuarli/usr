@@ -93,6 +93,7 @@ export type Session = {
   id: string; cwd: string; title: string; tier: BridgeTier; scope: Scope; task: string
   plan: AdmittedPlan; execution: Execution; attempts: number
   route_id?: string
+  selected_route_id?: string
   owner?: SessionOwner
   admitting_parent?: string
   lane_branch?: string | null
@@ -421,6 +422,7 @@ export function decodeSession(value: unknown, cwd: string, id: string): Session 
     scope: parseScope(withoutRetiredScopeFields(value.scope), value.tier), plan, execution, attempts: counter(value.attempts, "attempts"),
   }
   if (value.route_id !== undefined) s.route_id = requiredText(value.route_id, "persisted route id", 64)
+  if (value.selected_route_id !== undefined) s.selected_route_id = requiredText(value.selected_route_id, "persisted selected route id", 64)
   if (value.lane_branch !== undefined) {
     s.lane_branch = value.lane_branch === null ? null : requiredText(value.lane_branch, "persisted lane branch", 1024)
   }
