@@ -1,23 +1,5 @@
 Prefix: USR
-Next: 217
-
-### USR-215 · P3 · agent-run accept follow-ups from the #138 re-review
-
-- **Area:** agent-run accept
-- **Where:** tools/agent-run/src/accept.xsh (GH_VIEW_FIELDS, PR repository read, merge failure re-read, origin_slug, exact ls-remote match); tools/agent-run/tests/test.xsh
-- **Problem:** `accept` reads `baseRepository` from `gh pr view`, but `GH_VIEW_FIELDS` does not request it (and `gh` has no such view field), so production always falls back to the `--pr` repository and the base-repository test only exercises the fake `gh`. After a failed merge, accept re-reads the PR but cannot tell auto-merge or a merge queue from other failures (exit 1 either way), and rerunning accept on a queued PR that has since merged exits 3 because the PR must be open. `origin_slug` compares owner and repository but not host. The exact `ls-remote` ref match has no test.
-- **Recommendation:** Drop the `baseRepository` read and test the real fallback; query `autoMergeRequest` and the merge queue state and give a pending merge its own exit code; let a rerun close out a PR that merged at the checked head; compare host in `origin_slug`; add a test where `ls-remote` returns a prefix-matching ref.
-- **Fix with:** worker
-- **Effort:** M
-
-### USR-216 · P3 · cpu-slot run stops interactive children
-
-- **Area:** cpu-slot
-- **Where:** tools/cpu-slot/main.xsh (child spawn near 405, process group handling near 330-365)
-- **Problem:** `cpu-slot run` starts its child in a new process group and never makes it the terminal's foreground group. On threadripper on 2026-12-14, `flock ... cpu-slot run --cpus 8 -- sh -c 'make asterinas-boot'` in a tmux pane left `make`, `viability.sh` and Firecracker stopped in `do_signal_stop` (`T`) as soon as Firecracker read `</dev/tty`. `taskset` in place of `cpu-slot` booted the guest and accepted input. (A separate cause in the same session, `ish -c` keeping the foreground group, is joshuarli/ish#87.)
-- **Recommendation:** When stdin is a terminal, hand the child's process group the terminal with `tcsetpgrp` and restore it on exit, or keep the child in the caller's group and signal it by pid. Acceptance: `cpu-slot run --cpus 2 -- bash -ic 'read x; echo $x'` in a real pty reads a line, and the group-kill cleanup tests still pass.
-- **Fix with:** mechanic
-- **Effort:** S
+Next: 218
 
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
@@ -224,6 +206,33 @@ Next: 217
 - **Problem:** The independent review of PR #137 (merge 3c421d1d) found four non-blocking gaps. (1) Two waiters that both find the holder dead each delete the lock and take it, so a crashed `resume` followed by two concurrent waiters can still auto-resume twice. (2) A crash between `mkdir` and writing the pid, or between the two removals in `unlock_run`, leaves a lock with no pid that is never reclaimed. (3) A remote `resume` can hold the lock for about 195 s (five 30 s ssh calls plus slot wait) while `wait`/`status` give up at 120 s and suggest deleting a live lock. (4) The real-tmux resume test asserts turn 2 retakes slot 1, which holds only under the fake `flock`: real util-linux `flock` passes the lock descriptor to the background `sleep`, so turn 2 takes slot 2, as docs/agent-run.md itself says.
 - **Recommendation:** Reclaim a stale lock by renaming it to a unique name and rechecking the pid after `mkdir`; treat a pid-less lock older than a short grace period as stale; make the wait bound exceed the longest hold. Run the real-tmux resume test with real `flock` on Linux and assert the documented slot. Acceptance: a test with two concurrent waiters over a dead holder resumes once, and the resume test passes with real `flock` on Threadripper.
 - **Fix with:** none
+- **Effort:** S
+
+### USR-215 · P3 · agent-run accept follow-ups from the #138 re-review
+
+- **Area:** agent-run accept
+- **Where:** tools/agent-run/src/accept.xsh (GH_VIEW_FIELDS, PR repository read, merge failure re-read, origin_slug, exact ls-remote match); tools/agent-run/tests/test.xsh
+- **Problem:** `accept` reads `baseRepository` from `gh pr view`, but `GH_VIEW_FIELDS` does not request it (and `gh` has no such view field), so production always falls back to the `--pr` repository and the base-repository test only exercises the fake `gh`. After a failed merge, accept re-reads the PR but cannot tell auto-merge or a merge queue from other failures (exit 1 either way), and rerunning accept on a queued PR that has since merged exits 3 because the PR must be open. `origin_slug` compares owner and repository but not host. The exact `ls-remote` ref match has no test.
+- **Recommendation:** Drop the `baseRepository` read and test the real fallback; query `autoMergeRequest` and the merge queue state and give a pending merge its own exit code; let a rerun close out a PR that merged at the checked head; compare host in `origin_slug`; add a test where `ls-remote` returns a prefix-matching ref.
+- **Fix with:** worker
+- **Effort:** M
+
+### USR-216 · P3 · cpu-slot run stops interactive children
+
+- **Area:** cpu-slot
+- **Where:** tools/cpu-slot/main.xsh (child spawn near 405, process group handling near 330-365)
+- **Problem:** `cpu-slot run` starts its child in a new process group and never makes it the terminal's foreground group. On threadripper on 2026-12-14, `flock ... cpu-slot run --cpus 8 -- sh -c 'make asterinas-boot'` in a tmux pane left `make`, `viability.sh` and Firecracker stopped in `do_signal_stop` (`T`) as soon as Firecracker read `</dev/tty`. `taskset` in place of `cpu-slot` booted the guest and accepted input. (A separate cause in the same session, `ish -c` keeping the foreground group, is joshuarli/ish#87.)
+- **Recommendation:** When stdin is a terminal, hand the child's process group the terminal with `tcsetpgrp` and restore it on exit, or keep the child in the caller's group and signal it by pid. Acceptance: `cpu-slot run --cpus 2 -- bash -ic 'read x; echo $x'` in a real pty reads a line, and the group-kill cleanup tests still pass.
+- **Fix with:** mechanic
+- **Effort:** S
+
+### USR-217 · P3 · standards gate treats a changed gitlink as a blob
+
+- **Area:** standards
+- **Where:** tools/standards/standards.xsh:401
+- **Problem:** On macOS with ~/.local/bin/standards linked to usr 02688e3b, run standards gate --base HEAD~1 after bumping a mode 160000 submodule pointer. git cat-file blob HEAD:path fails with bad file and may try fetching a foreign commit. This blocked preparing a combined review for the SmolVM port and required separate manual pin verification.
+- **Recommendation:** Recognize gitlinks before reading blobs. Keep the pointer diff and include adjacent source changes in the brief. Test with a changed gitlink whose target is absent from the parent object store and require successful offline gate preparation.
+- **Fix with:** The next standards gate change.
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
