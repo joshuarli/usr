@@ -10,4 +10,5 @@ case "$(uname -sm)" in
 esac
 export XSH_MODULE_PATH="$root/tools/mdtool"
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/metadata-test.xsh"
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/anchors-test.xsh"
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/anchors-test.xsh"
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/rst-test.xsh"
