@@ -27,7 +27,7 @@ The parent keeps task framing, orchestration, integration, and independent verif
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 On the bridge path, call `worker_model_check` for the tier you are about to assign: it returns the exact pins, efforts, fallback order and availability. The full table is in `tools/pi-subagent-bridge/README.md`.
 
-**Never launch a child above yourself:** no stronger model and no higher reasoning effort than this session's own. Run a tier pinned higher on your own model and effort, or do the work yourself.
+**Compare models first.** Never launch a stronger model. A weaker model may use higher reasoning effort. On the same model, cap reasoning effort at the parent's level. If the pinned tier exceeds these limits, use your own model and effort or do the work yourself.
 <!-- policy:end pin-check -->
 
 <!-- policy:begin go-boundary -->

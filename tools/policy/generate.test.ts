@@ -65,7 +65,7 @@ test("writer lane publication renders in native and bridge worker contracts", ()
   } finally { f.close() }
 })
 
-test("the orchestrate skill forbids a child above its parent in both bridge states", () => {
+test("both bridge states allow higher effort only on a weaker child model", () => {
   const f = fixture(ENABLED_POLICY)
   try {
     for (const bridge of [false, true]) {
@@ -73,6 +73,10 @@ test("the orchestrate skill forbids a child above its parent in both bridge stat
         .find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
       const block = skill.split("<!-- policy:begin pin-check -->")[1]!.split("<!-- policy:end pin-check -->")[0]!
       assert.ok(block.includes(CHILD_CEILING), `bridge ${bridge}`)
+      assert.match(block, /Never launch a stronger model/)
+      assert.match(block, /A weaker model may use higher reasoning effort/)
+      assert.match(block, /On the same model, cap reasoning effort at the parent's level/)
+      assert.doesNotMatch(block, /no higher reasoning effort than this session/)
     }
   } finally { f.close() }
 })
