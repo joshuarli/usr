@@ -3,7 +3,6 @@
     "**/dotfiles/base/.claude/CLAUDE.md",
     "**/dotfiles/base/.agents/instructions/AGENTS.md",
     "**/dotfiles/base/.codex/AGENTS*.md",
-    "**/dotfiles/base/.commandcode/AGENTS.md",
     "**/dotfiles/base/.config/*/AGENTS.md",
     "**/dotfiles/base/.dsh/AGENTS.md",
     "**/dotfiles/base/.fx/AGENTS.md",

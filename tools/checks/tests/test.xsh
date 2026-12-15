@@ -213,14 +213,13 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
     Pin(path: "tools/checks/tests/test.xsh", ids: ["sync-checks"]),
     Pin(path: "dotfiles/base/.copilot/settings.json", ids: ["orchestrate"]),
     Pin(path: "dotfiles/base/.copilot/agents/usr-scout.agent.md", ids: ["policy-generated", "orchestrate"]),
-    Pin(path: "dotfiles/base/.commandcode/agents/usr-scout.md", ids: ["policy-generated", "orchestrate"]),
     Pin(path: "dotfiles/base/.gemini/config/agents/usr-scout.md", ids: ["policy-generated"]),
     Pin(path: "tools/policy/policy.generated.json", ids: ["orchestrate"]),
     Pin(path: "tools/pi-subagent-bridge/src/capabilities.ts", ids: ["policy-generated", "policy-generator", "xsh-capabilities"]),
     Pin(path: "docs/subagents.html", ids: ["policy-visualization"]),
     Pin(path: "tools/policy/subagent-visualization.ts", ids: ["policy-visualization", "policy-visualization-test"]),
   ]
-  for location in ["dotfiles/base/.commandcode/AGENTS.md", "dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
+  for location in ["dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
                    "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md",
                    "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
     pins = pins.push(Pin(path: location, ids: ["decide", "skills-campaign", "policy-generated", "orchestrate", "instructions"]))

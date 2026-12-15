@@ -743,7 +743,7 @@ proc bridge_report(c: xp.Case) -> Result[Unit, Error] {
 
 proc bridge_applies_mail_registration(c: xp.Case) -> Result[Unit, Error] {
   let rig = home_rig(c)?
-  switch(rig, {pi: false, codex: false, "command-code": false, claude: true})?
+  switch(rig, {pi: false, codex: false, claude: true})?
   let tasks = observe(c, rig, ["bridge", "--json"])?
   xp.same_json("states", states_of(tasks)?, ["current", "current", "applied"])?
   xp.expect(xp.has_file(fp"{rig.home}/.claude.json"), "the Claude registration was not written")

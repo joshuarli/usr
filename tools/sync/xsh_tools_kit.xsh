@@ -478,7 +478,6 @@ install)
     printf '#!/bin/sh\necho %s\n' "$spec" > "$dir/bin/run"
     chmod 755 "$dir/bin/run"
     case "$name" in
-      command-code) bin=cmd ;;
       cf) bin=cf ;;
       @deepseek-ai/dsh) bin=dsh ;;
       @deepseek-harness-tui/dsh-tui) bin=dsh-tui; [ ! -f "$fixtures/cordis.patch.yml" ] || cp "$fixtures/cordis.patch.yml" "$dir/cordis.patch.yml" ;;
@@ -564,7 +563,7 @@ export proc node_setup(c: xp.Case) -> Result[Unit, Error] {
 ## Text as the recordings hold it: the test root as <root>, the offline status text as a real one, and the random suffix of a staging name as <stage>.
 export proc normalize(c: xp.Case, text: Str) -> Result[Str, Error] {
   let plain = text.replace(c.root.display(), with: "<root>").replace(": fixture status", with: ": Not Found").replace("(fixture status)", with: "(Not Found)")
-  let staged = regex.compile(r"\b(nodejs|pnpm|agent-browser|command-code|cf)\.[0-9a-z_]{8}\b")?.replace(plain, with: r"${1}.<stage>")
+  let staged = regex.compile(r"\b(nodejs|pnpm|agent-browser|cf)\.[0-9a-z_]{8}\b")?.replace(plain, with: r"${1}.<stage>")
   Ok(regex.compile(r"\.(download|stage|receipt)-[0-9a-z_]{6,}")?.replace(staged, with: r".${1}-<stage>"))
 }
 

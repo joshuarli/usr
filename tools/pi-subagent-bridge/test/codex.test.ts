@@ -129,7 +129,7 @@ test("scout exposes only read-only file tools and bounds file reads", async () =
 
 test("cancel signals a CLI-started codex worker after identity check (USR-79)", async () => {
   const { cancelCodex } = await import("../src/codex.ts")
-  const { processStartTime } = await import("../src/command.ts")
+  const { processStartTime } = await import("../src/process-run.ts")
   const { spawn } = await import("node:child_process")
   const root = realpathSync(mkdtempSync(join(tmpdir(), "codex-cli-cancel-"))), bin = join(root, "bin"), ready = join(root, "ready")
   mkdirSync(bin)

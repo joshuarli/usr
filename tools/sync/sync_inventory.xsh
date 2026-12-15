@@ -1,9 +1,9 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
-const NODE_RUNTIME_TOOLS = ["cmd", "cf", "pi", "dsh"]
-const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "cmd", "pi"]
+const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
+const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "pi"]
 const CLI_HARNESSES = [
-  ["claude", "claude"], ["codex", "codex"], ["cmd", "command-code"], ["pi", "pi"], ["opencode", "opencode"],
+  ["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
   ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
   ["fx", "fx"], ["muse", "muse"], ["dsh", "deepseek"],
 ]
@@ -80,7 +80,7 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
   tools += "codex claude devin opencode pi agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
-  if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "cmd", "syncthing", "shuck", "img", "gluon", "lz", "ctrs", "zig"] }
+  if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "img", "gluon", "lz", "ctrs", "zig"] }
   if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools = tools.push("zzz") }
   if host.platform == "darwin" {
     tools += ["mactop", "view", "ghostty-custom"]

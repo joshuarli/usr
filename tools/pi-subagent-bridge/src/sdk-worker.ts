@@ -1,4 +1,4 @@
-import { assertBridgeEnabled, bridgeEnabled, piProviderEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeEnabled, bridgePiProviderEnabled } from "./harnesses.ts"
 import { randomUUID } from "node:crypto"
 import { appendFileSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -100,7 +100,7 @@ function drainSteering(controlPath: string, receiptPath: string, offset: number,
 
 async function run(job: Job, started: (admission: Admission) => void, dispatching: () => void): Promise<Result> {
   assertBridgeEnabled()
-  if (!piProviderEnabled(job.model.providerID)) throw new Error(`Pi provider ${job.model.providerID} is disabled in harnesses.json`)
+  if (!bridgePiProviderEnabled(job.model.providerID)) throw new Error(`Pi provider ${job.model.providerID} is disabled in harnesses.json`)
   process.env.USR_SCOPED_WORKER = "1"
   // Children inherit a no-package-network environment even when the worktree
   // contains an npm/git Pi package declaration.

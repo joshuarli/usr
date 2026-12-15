@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { campaign } from "../src/campaign.ts"
 import { decodeSession, encodeSession } from "../src/session.ts"
 import {
-  Scratch, collect, commandLane, commandResultLine, git, realDeps,
+  Scratch, collect, codexLane, codexResultLines, git, realDeps,
 } from "./worker-fixtures.ts"
 
 const OWNER_ID = "12345678-1234-1234-1234-1234567890ab"
@@ -37,13 +37,13 @@ test("campaign list and wait report a session whose worktree was removed", async
   const gone = await scratch.gone()
   const survivor = join(repo.root, ".work", "wt", "b")
   git(repo.root, "worktree", "add", "-qb", "lane-repo-missing-wt-b", survivor)
-  const healthy = commandLane(repo, 1, gone, [commandResultLine("success", { finalText: "done\nACCEPTANCE: met" })],
+  const healthy = codexLane(repo, 1, gone, [codexResultLines("success", { finalText: "done\nACCEPTANCE: met" })],
     { title: "Healthy lane", cwd: survivor })
   {
     const path = join(repo.directory, healthy + ".json")
     writeFileSync(path, JSON.stringify(encodeSession(decodeSession(JSON.parse(readFileSync(path, "utf8")), survivor, healthy))))
   }
-  const stale = commandLane(repo, 2, gone, [commandResultLine("success", { finalText: "stale proof\nACCEPTANCE: met" })],
+  const stale = codexLane(repo, 2, gone, [codexResultLines("success", { finalText: "stale proof\nACCEPTANCE: met" })],
     { title: "Stale lane", owner: { owner_id: OWNER_ID, owner_generation: 1 } })
   const staleId = (() => {
     const path = join(repo.directory, stale + ".json")

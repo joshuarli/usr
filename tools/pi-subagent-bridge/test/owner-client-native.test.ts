@@ -29,7 +29,7 @@ test("owner client enforces native restrictions before discovery or connection",
       await assert.rejects(rawOwnerRpc(socket, line), /USR_DELEGATION=native/)
     await assert.rejects(runOwnerCli(["steer", "--note-file", "/nonexistent"]), /USR_DELEGATION=native/)
     await assert.rejects(runOwnerCli(["resume", "--feedback-file", "/nonexistent"]), /USR_DELEGATION=native/)
-    process.env.USR_NATIVE_PARENT = "command-code"
+    process.env.USR_NATIVE_PARENT = "antigravity"
     process.env.USR_SCOPED_WORKER = "1"
     for (const method of ["hello", "jobs", "status", "command", "interrupt", "resume", "steer", "unknown"]) {
       await assert.rejects(callOwnerSocket(socket, method), /native/)

@@ -89,10 +89,10 @@ async function printHelp(selected?: string): Promise<void> {
 }
 
 async function inspectionDeps(): Promise<InspectionDeps> {
-  const [{ optionalPiAdapter }, { commandResult }, { codexResult }] = await Promise.all([
-    import("./optional-pi.ts"), import("./command.ts"), import("./codex.ts"),
+  const [{ optionalPiAdapter }, { codexResult }] = await Promise.all([
+    import("./optional-pi.ts"), import("./codex.ts"),
   ])
-  return { api: optionalPiAdapter(), command: { status: commandResult }, codex: { status: codexResult } }
+  return { api: optionalPiAdapter(), codex: { status: codexResult } }
 }
 
 async function inspect(rest: string[]): Promise<void> {

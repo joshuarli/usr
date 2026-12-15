@@ -11,11 +11,6 @@
    "signed in"
   ],
   [
-   "auth:cmd",
-   "current",
-   "signed in"
-  ],
-  [
    "auth:codex",
    "current",
    "signed in"

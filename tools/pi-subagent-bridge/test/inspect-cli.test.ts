@@ -7,7 +7,7 @@ import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 import { ALL_HARNESSES } from "./harness-fixtures.ts"
 import { writeAdmission } from "../src/pi-supervisor.ts"
-import { Scratch, commandLane, commandResultLine, git, piSession, piSuccess, toolQueued, writePiChild, type Repo } from "./worker-fixtures.ts"
+import { Scratch, codexLane, codexResultLines, git, piSession, piSuccess, toolQueued, writePiChild, type Repo } from "./worker-fixtures.ts"
 
 const enabled = bridgeFixture(ALL_HARNESSES)
 const disabled = bridgeFixture({ ...ALL_HARNESSES, "pi-subagent-bridge": false })
@@ -16,9 +16,9 @@ let repo: Repo, finished: string, crashed: string, running: string
 before(async () => {
   repo = scratch.repo()
   const gone = await scratch.gone(), alive = scratch.alive()
-  finished = commandLane(repo, 1, gone, [commandResultLine("success", { finalText: "report written" })], { title: "Done lane" })
-  crashed = commandLane(repo, 2, gone, [toolQueued("Download kernel")], { title: "Crashed lane" })
-  running = commandLane(repo, 3, alive, [toolQueued("Waiting")], { title: "Running lane" })
+  finished = codexLane(repo, 1, gone, [codexResultLines("success", { finalText: "report written" })], { title: "Done lane" })
+  crashed = codexLane(repo, 2, gone, [toolQueued("Download kernel")], { title: "Crashed lane" })
+  running = codexLane(repo, 3, alive, [toolQueued("Waiting")], { title: "Running lane" })
 })
 after(async () => { await scratch.close(); enabled.close(); disabled.close() })
 
@@ -103,8 +103,8 @@ test("inspect works from another lane worktree and refuses another repository", 
 
 test("inspect and watch from the primary checkout still report final state after the lane worktree is removed", async () => {
   const removedRepo = scratch.repo("removed-worktree")
-  const id = commandLane(removedRepo, 40, await scratch.gone(),
-    [commandResultLine("success", { finalText: "complete\nACCEPTANCE: met" })])
+  const id = codexLane(removedRepo, 40, await scratch.gone(),
+    [codexResultLines("success", { finalText: "complete\nACCEPTANCE: met" })])
   rmSync(removedRepo.cwd, { recursive: true, force: true })
   const inspected = run("inspect", removedRepo.root, id)
   assert.equal(inspected.status, 0, inspected.stderr)
@@ -139,7 +139,7 @@ test("watch rejects malformed arguments", () => {
 test("inspect and watch settle a terminal lease but keep a running one", async () => {
   const gone = await scratch.gone(), alive = scratch.alive()
   const doneRepo = scratch.repo("settle-inspect-done")
-  const done = commandLane(doneRepo, 20, gone, [commandResultLine("success", { finalText: "settled" })])
+  const done = codexLane(doneRepo, 20, gone, [codexResultLines("success", { finalText: "settled" })])
   claimWorktree(doneRepo.directory, doneRepo.cwd, done)
   assert.equal(activeWorktreeOwner(doneRepo.directory, doneRepo.cwd), done)
   const inspected = run("inspect", doneRepo.root, done)
@@ -147,21 +147,21 @@ test("inspect and watch settle a terminal lease but keep a running one", async (
   assert.equal(JSON.parse(inspected.stdout).execution_state, "succeeded")
   assert.equal(activeWorktreeOwner(doneRepo.directory, doneRepo.cwd), null)
   const liveRepo = scratch.repo("settle-inspect-live")
-  const live = commandLane(liveRepo, 21, alive, [toolQueued("Waiting")])
+  const live = codexLane(liveRepo, 21, alive, [toolQueued("Waiting")])
   claimWorktree(liveRepo.directory, liveRepo.cwd, live)
   const liveInspected = run("inspect", liveRepo.root, live)
   assert.equal(liveInspected.status, 0, liveInspected.stderr)
   assert.equal(JSON.parse(liveInspected.stdout).execution_state, "running")
   assert.equal(activeWorktreeOwner(liveRepo.directory, liveRepo.cwd), live)
   const watchRepo = scratch.repo("settle-watch-done")
-  const watched = commandLane(watchRepo, 22, gone, [commandResultLine("success", { finalText: "watched" })])
+  const watched = codexLane(watchRepo, 22, gone, [codexResultLines("success", { finalText: "watched" })])
   claimWorktree(watchRepo.directory, watchRepo.cwd, watched)
   const watchResult = run("watch", watchRepo.root, watched)
   assert.equal(watchResult.status, 0, watchResult.stderr)
   assert.equal(activeWorktreeOwner(watchRepo.directory, watchRepo.cwd), null)
   const shared = scratch.repo("settle-other")
-  const holder = commandLane(shared, 23, gone, [commandResultLine("success", { finalText: "holder" })])
-  const other = commandLane(shared, 24, gone, [commandResultLine("success", { finalText: "other" })])
+  const holder = codexLane(shared, 23, gone, [codexResultLines("success", { finalText: "holder" })])
+  const other = codexLane(shared, 24, gone, [codexResultLines("success", { finalText: "other" })])
   claimWorktree(shared.directory, shared.cwd, holder)
   const otherInspected = run("inspect", shared.root, other)
   assert.equal(otherInspected.status, 0, otherInspected.stderr)

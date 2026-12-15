@@ -284,7 +284,6 @@ export pure alias_map() -> List[Pair] {
     Pair(name: ".config/opencode/AGENTS.md", value: "../../.agents/instructions/AGENTS.md"),
     Pair(name: ".config/muse/AGENTS.md", value: "../../.agents/instructions/AGENTS.md"),
     Pair(name: ".gemini/config/AGENTS.md", value: "../../.agents/instructions/AGENTS.md"),
-    Pair(name: ".commandcode/AGENTS.md", value: "../.agents/instructions/AGENTS.md"),
     Pair(name: ".dsh/AGENTS.md", value: "../.agents/instructions/AGENTS.md")
   ]
 }

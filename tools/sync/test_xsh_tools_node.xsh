@@ -7,7 +7,7 @@ use xsh_tools_kit as kit
 const MODULE = "test_xsh_tools_node"
 const INSTALL_CASE = "XshNodeToolsTests.test_nodejs_install_repeat_heal_and_upgrade_match_python"
 const NODE = ["nodejs"]
-const NPM_TOOLS = [["cmd", "command-code", "command-code@latest", "no npm release found"], ["cf", "cf", "cf@latest", "could not resolve the latest cf version"]]
+const NPM_TOOLS = [["cf", "cf", "cf@latest", "could not resolve the latest cf version"]]
 
 proc nodejs_url() -> Result[Str, Error] {
   Ok(f"{kit.MIRROR}/{kit.mirror_asset()?}")

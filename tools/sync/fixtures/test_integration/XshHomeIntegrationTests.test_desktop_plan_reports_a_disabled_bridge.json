@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 50,
+     "apply": 49,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -268,11 +268,6 @@
      {
       "detail": "missing cf",
       "name": "tool:cf",
-      "state": "apply"
-     },
-     {
-      "detail": "missing cmd",
-      "name": "tool:cmd",
       "state": "apply"
      },
      {

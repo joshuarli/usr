@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { processStartTime } from "./command.ts"
+import { processStartTime } from "./process-run.ts"
 import { isRecord } from "./scope.ts"
 
 export type OwnerRecordStatus = { generation: number | null; alive: boolean }

@@ -70,24 +70,19 @@ test("native lane map labels Copilot candidates and preserves unspecified effort
   const f = fixture()
   try {
     assert.equal(main([], f.root), 0)
-    const html = renderHtml(policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "command-code": true }))
+    const html = renderHtml(policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true }))
     const graph = html.match(/<svg[\s\S]*?<\/svg>/)![0]
     assert.match(graph, /Native tier assignment\?[\s\S]*?Copilot/)
     assert.match(graph, /Codex expert\/god/)
     const headers = [...html.matchAll(/<thead><tr>(.*?)<\/tr><\/thead>/g)][0]![1]
     const names = [...headers.matchAll(/<th>(.*?)<\/th>/g)].map(match => match[1])
     const copilot = names.indexOf("Copilot (unqualified pilot)") - 1
-    const command = names.indexOf("Command Code") - 1
     assert.ok(copilot >= 0)
     for (const [tier, pin] of Object.entries(POLICY.copilotNative)) {
       const row = html.match(new RegExp(`<tr><th>${tier}</th>(.*?)</tr>`))![1]
       const cells = [...row.matchAll(/<td>(.*?)<\/td>/g)].map(match => match[1]!)
       for (const value of [pin.name, pin.model, pin.effort, "candidate; attest first"]) {
         assert.ok(cells[copilot]!.includes(value), `${tier} missing ${value}`)
-      }
-      if (tier === "scout") {
-        assert.match(cells[command]!, /model default/)
-        assert.doesNotMatch(cells[command]!, /class="effort"/)
       }
     }
     const quota = html.match(/<tr><th>quota exhaustion<\/th>(.*?)<\/tr>/)![1]
@@ -122,9 +117,9 @@ test("Codex expert and god stay native in either bridge state without adding ano
 
 test("visualization removes disabled native lanes and renders an entirely blocked configuration", () => {
   assert.doesNotMatch(renderHtml(), /Command Code|thinkingmachines\/inkling|usr-worker-hy4/)
-  for (const [id, label] of [["claude", "Claude Code"], ["codex", "Codex"], ["command-code", "Command Code"],
+  for (const [id, label] of [["claude", "Claude Code"], ["codex", "Codex"],
     ["opencode", "OpenCode"], ["devin", "Devin"], ["antigravity", "Antigravity"], ["copilot", "Copilot"]] as const) {
-    const config = { ...HARNESS_SWITCHES, "command-code": true, [id]: false }
+    const config = { ...HARNESS_SWITCHES, [id]: false }
     assert.ok(!renderHtml(policyForHarnesses(config)).includes(label), id)
   }
   const disabled = parseHarnessSwitches(Object.fromEntries(SWITCH_IDS.map(id => [id, false])))

@@ -1,15 +1,15 @@
 ##! Read the repository's harness switchboard and check Pi and Devin launches without probing clients.
 
 ## The harnesses harnesses.json switches, without the bridge and the Devin free tier.
-export const HARNESS_IDS = ["antigravity", "claude", "codex", "command-code", "copilot", "deepseek", "devin", "fx", "muse", "opencode",
+export const HARNESS_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "fx", "muse", "opencode",
                             "opencode-go", "pi"]
 ## The shared Pi subagent bridge switch; it does not disable any native harness.
 export const BRIDGE_ID = "pi-subagent-bridge"
 ## Every switch harnesses.json must name, and nothing else.
-export const SWITCH_IDS = ["antigravity", "claude", "codex", "command-code", "copilot", "deepseek", "devin", "devin-free", "fx", "muse",
+export const SWITCH_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "devin-free", "fx", "muse",
                            "opencode", "opencode-go", "pi", "pi-subagent-bridge"]
 ## The command names harness-enabled accepts beside the switch IDs, each with the switch it means.
-export const CLI_HARNESSES = [["claude", "claude"], ["codex", "codex"], ["cmd", "command-code"], ["pi", "pi"], ["opencode", "opencode"],
+export const CLI_HARNESSES = [["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
                               ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
                               ["fx", "fx"], ["muse", "muse"], ["dsh", "deepseek"]]
 

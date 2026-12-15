@@ -934,7 +934,7 @@ proc same_file(root: Path, left: Str, right: Str) -> Result[Bool, Error] {
 }
 
 proc test_all_coding_harnesses_share_one_routing_policy(root: Path) -> Result[Unit, Error] {
-  let aliases = ["dotfiles/base/.commandcode/AGENTS.md", "dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
+  let aliases = ["dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
   for alias in aliases {
     let projection = read_text(root, alias)?
     if alias == "dotfiles/base/.config/devin/AGENTS.md" {

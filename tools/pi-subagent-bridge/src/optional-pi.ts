@@ -1,4 +1,4 @@
-import { assertBridgeEnabled, assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertHarnessEnabled, harnessEnabled, bridgePiProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { piAdapter } from "./pi-adapter.ts"
 import { existsSync } from "node:fs"
 import type { ModelRef, PiPort } from "./bridge.ts"
@@ -19,7 +19,8 @@ export function optionalPiPort(switches?: HarnessSwitches): PiPort {
   }
   return {
     create: async input => {
-      if (!piProviderEnabled(input.model.providerID, switches)) throw new Error(`Pi provider ${input.model.providerID} is disabled in harnesses.json`)
+      assertBridgeEnabled(switches)
+      if (!bridgePiProviderEnabled(input.model.providerID, switches)) throw new Error(`Pi provider ${input.model.providerID} is disabled in harnesses.json`)
       return (await load("sdk")).create(input)
     },
     prompt: async input => (await load("sdk")).prompt(input),
@@ -29,14 +30,14 @@ export function optionalPiPort(switches?: HarnessSwitches): PiPort {
     inbox: async input => (await load()).inbox(input),
     messages: async input => (await load()).messages(input),
     interrupt: async input => (await load()).interrupt(input),
-    models: async input => !piProviderEnabled("opencode-go", switches) && !piProviderEnabled("devin", switches)
+    models: async input => !bridgePiProviderEnabled("opencode-go", switches) && !bridgePiProviderEnabled("devin", switches)
       ? [] : (await load("sdk")).models(input),
   }
 }
 
 export async function diagnoseGoModel(model: ModelRef, switches?: HarnessSwitches): Promise<string | null> {
   assertBridgeEnabled(switches)
-  if (!piProviderEnabled(model.providerID, switches)) return `Pi provider ${model.providerID} is disabled in harnesses.json`
+  if (!bridgePiProviderEnabled(model.providerID, switches)) return `Pi provider ${model.providerID} is disabled in harnesses.json`
   if (!piInstalled(switches)) return "Optional Pi adapter is not installed; install the pinned Pi runtime"
   const modulePath: string = "./pi-port.ts"
   const adapter: { diagnoseGoModel(model: ModelRef, switches?: HarnessSwitches): Promise<string | null> } = await import(modulePath)

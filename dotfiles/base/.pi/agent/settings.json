@@ -22,11 +22,11 @@
     "defaultExtensions": [],
     "agentOverrides": {
       "scout": {
-        "model": "opencode-go/muse-spark-1.3-contributor",
+        "model": "opencode-go/deepseek-v4.1-flash",
         "thinking": "medium"
       },
       "mechanic": {
-        "model": "opencode-go/muse-spark-1.3-contributor",
+        "model": "opencode-go/deepseek-v4.1-flash",
         "thinking": "high"
       },
       "worker": {
@@ -58,12 +58,12 @@
       "agents": {
         "scout": {
           "allow": [
-            "opencode-go/muse-spark-1.3-contributor"
+            "opencode-go/deepseek-v4.1-flash"
           ]
         },
         "mechanic": {
           "allow": [
-            "opencode-go/muse-spark-1.3-contributor"
+            "opencode-go/deepseek-v4.1-flash"
           ]
         },
         "worker": {
@@ -101,7 +101,6 @@
       "strict": true,
       "allow": [
         "opencode-go/deepseek-v4.1-flash",
-        "opencode-go/muse-spark-1.3-contributor",
         "devin/swe-2.1"
       ]
     }

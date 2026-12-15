@@ -1,4 +1,4 @@
-import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, bridgePiProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { execFileSync } from "node:child_process"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
@@ -88,7 +88,7 @@ function modelAvailable(models: readonly PiModelEntry[], model: ModelRef): boole
 export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: HarnessSwitches) {
   function assertEnabled() {
     assertBridgeEnabled(switches)
-    if (!piProviderEnabled(model.providerID, switches)) throw new Error(`Pi provider ${model.providerID} is disabled in harnesses.json`)
+    if (!bridgePiProviderEnabled(model.providerID, switches)) throw new Error(`Pi provider ${model.providerID} is disabled in harnesses.json`)
   }
   async function ownedSession(sessionID: unknown, cwd: unknown): Promise<{ id: string; directory: string; info: PiSessionInfo }> {
     assertBridgeParent()
@@ -115,7 +115,7 @@ export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: Harnes
   return {
     preflightResume,
     async modelCheck(cwd: unknown) {
-      if (!bridgeDelegationEnabled(switches) || !piProviderEnabled(model.providerID, switches)) return { model, available: false }
+      if (!bridgeDelegationEnabled(switches) || !bridgePiProviderEnabled(model.providerID, switches)) return { model, available: false }
       const directory = checkedRepositoryPath(cwd)
       return { model, available: modelAvailable(await api.models({ cwd: directory }), model) }
     },

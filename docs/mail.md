@@ -132,7 +132,7 @@ and fails when `harnesses.json` enables a harness the table does not declare.
 
 The same distinction applies to identity. The session name is derived from the
 nearest ancestor agent process, including Claude, Codex, Pi, OpenCode, Devin,
-Command Code, Antigravity, DeepSeek, fx and Muse. A harness boundary that starts
+Antigravity, DeepSeek, fx and Muse. A harness boundary that starts
 an agent under a different executable (a `node` launcher around Pi, for
 instance) must set `AGENT_MAIL_SESSION` explicitly, and the MCP server and the
 wakeup path must see the same value, so the mailbox stays stable and they agree.

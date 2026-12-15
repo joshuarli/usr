@@ -37,7 +37,7 @@ test("sticky native parents reject bridge entrypoints even in scoped worker proc
   for (const enabled of [false, true]) {
     const fixture = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": enabled })
     try {
-      for (const parent of ["opencode", "devin", "command-code", "antigravity", "copilot", "unknown-parent"]) {
+      for (const parent of ["opencode", "devin", "antigravity", "copilot", "unknown-parent"]) {
         const env = { ...process.env, USR_NATIVE_PARENT: parent, USR_SCOPED_WORKER: "1" }
         for (const args of [["--help"], ["inspect"], ["cancel"], ["mcp"], ["--bridge-schemas"], ["--bridge-dispatch", "not json"]]) {
           const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })

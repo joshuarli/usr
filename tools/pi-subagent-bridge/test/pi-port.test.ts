@@ -9,7 +9,7 @@ import { ALL_HARNESSES } from "./harness-fixtures.ts"
 function piPort(hooks: PiPortTestHooks = {}) {
   return runtimePiPort({ ...hooks, switches: hooks.switches ?? ALL_HARNESSES })
 }
-import { processStartTime } from "../src/command.ts"
+import { processStartTime } from "../src/process-run.ts"
 import { PI_MODEL, Scratch, type Repo } from "./worker-fixtures.ts"
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

@@ -547,7 +547,7 @@ proc codex_bridge_needs_its_launcher(c: xp.Case) -> Result[Unit, Error] {
 
 proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  switch(c, {pi: false, codex: false, "command-code": false, claude: true})?
+  switch(c, {pi: false, codex: false, claude: true})?
   says("unregistered", compare(c)?, "problem: agent-mail is unregistered or the old Intercom installation remains")?
   let _ = sync_run(c, ["bridge"])?
   says("registered", compare(c)?, "ok: agent-mail is registered and Intercom is retired")?

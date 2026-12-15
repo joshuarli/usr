@@ -1,6 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { processIdentity, type CommandRun } from "./command.ts"
+import { processIdentity, type CommandRun } from "./process-run.ts"
 import type { FxOptions, FxSelection } from "./fx.ts"
 import { isRecord } from "./scope.ts"
 import type { BridgeTier } from "./tier-policy.ts"

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, relative } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { PiPort } from "../src/bridge.ts"
-import type { CommandRun } from "../src/command.ts"
+import type { CommandRun } from "../src/process-run.ts"
 import { readStateDir, stateDir } from "../src/git.ts"
 import { ALL_HARNESSES, makeHybridBridge } from "./harness-fixtures.ts"
 import { OwnerAbortedError, OwnerManager, RepoOwnerEndpoint, deriveRunId, ownerDirectoryFor } from "../src/owner.ts"
@@ -94,7 +94,7 @@ type FakeCmdBehavior = {
 function makeFakeCommand(initial?: Partial<FakeCmdBehavior>) {
   const behavior: FakeCmdBehavior = {
     state: "running",
-    sessionId: "cmd_ses_1",
+    sessionId: "codex_ses_1",
     cancelReturns: true,
     ...initial,
   }
@@ -108,14 +108,14 @@ function makeFakeCommand(initial?: Partial<FakeCmdBehavior>) {
       runSeq++
       behavior.onStart?.()
       mkdirSync(input.logDirectory, { recursive: true })
-      const output = join(input.logDirectory, `cmd-out-${runSeq}.jsonl`)
-      const errors = join(input.logDirectory, `cmd-err-${runSeq}.log`)
-      const sid = behavior.sessionId ?? `cmd_ses_${runSeq}`
+      const output = join(input.logDirectory, `codex-out-${runSeq}.jsonl`)
+      const errors = join(input.logDirectory, `codex-err-${runSeq}.log`)
+      const sid = behavior.sessionId ?? `codex_ses_${runSeq}`
       writeFileSync(
         output,
-        JSON.stringify({ type: "system", subtype: "init", session_id: sid }) + "\n",
+        JSON.stringify({ type: "thread.started", thread_id: sid }) + "\n",
       )
-      writeFileSync(errors, `session: ${sid}\n`)
+      writeFileSync(errors, "")
       return {
         pid: 40000 + runSeq,
         output,
@@ -183,6 +183,7 @@ function makeFakeCommand(initial?: Partial<FakeCmdBehavior>) {
       }
       return behavior.cancelReturns !== false
     },
+    session: (_run: CommandRun) => behavior.sessionId ?? `codex_ses_${runSeq}`,
   }
   return {
     behavior,
@@ -260,7 +261,7 @@ function makeFakePiPort(initialState: "running" | "completed" = "running") {
   }
 }
 
-const noCodex: NonNullable<Parameters<typeof makeHybridBridge>[2]> = {
+const noCodex: NonNullable<Parameters<typeof makeHybridBridge>[1]> = {
   available: () => false,
   start: () => { throw new Error("codex disabled") },
   status: () => ({ state: "failed", result: null, stderr: "codex disabled" }),
@@ -268,7 +269,6 @@ const noCodex: NonNullable<Parameters<typeof makeHybridBridge>[2]> = {
   session: () => null,
 }
 
-const piOnlyPolicy = (): RootPlan => ROOT_PLANS.worker
 
 function writeArbitrarySession(dir: string, overrides: Partial<Session> & { id: string }): Session {
   const sDir = stateDir(dir)
@@ -289,8 +289,8 @@ function writeArbitrarySession(dir: string, overrides: Partial<Session> & { id: 
     plan: workerPlan,
     execution: {
       kind: "process",
-      executor: "command-code",
-      selection: workerPlan.command,
+      executor: "codex",
+      selection: workerPlan.codex,
       run: { pid: 99999, output: "o", errors: "e", started_at: "2026-11-15T00:00:00Z" },
     },
     attempts: 1,
@@ -304,7 +304,7 @@ test("a: fresh client lists only this owner's jobs with generation and private s
   const scratch = makeScratch(t)
   const repo = makeRepo(scratch)
   const cmd = makeFakeCommand()
-  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner, noCodex)
+  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner)
   const manager = new OwnerManager(bridge)
   t.after(async () => manager.close())
 
@@ -345,58 +345,13 @@ test("a: fresh client lists only this owner's jobs with generation and private s
 test("b: steer twice with one command_id delivers exactly one steer and returns identical receipts", async (t) => {
   const scratch = makeScratch(t)
 
-  // 1) Pi in-process steer: keeps run_id unchanged and delivers once
-  const piRepo = makeRepo(scratch)
-  const pi = makeFakePiPort("running")
-  const noCmd = makeFakeCommand()
-  noCmd.runner.available = () => false
-  const piBridge = makeHybridBridge(piAdapter(pi.port), noCmd.runner, noCodex, piOnlyPolicy)
-  const piManager = new OwnerManager(piBridge)
-  t.after(async () => piManager.close())
-
-  await piBridge.start(piRepo, "pi-job", "worker", scopeFor(piRepo), "pi steer task")
-  const [piJobBefore] = await ownerJobs(piRepo, piManager.ownerId)
-  const target = {
-    job_id: piJobBefore.job_id,
-    run_id: piJobBefore.run_id,
-    owner_generation: piJobBefore.owner_generation,
-  }
-  const cmdIdPi = "cmd-steer-pi-1"
-  const [r1, r2] = await Promise.all([
-    ownerSteer(piRepo, piManager.ownerId, { target, command_id: cmdIdPi, note: "focus here" }),
-    ownerSteer(piRepo, piManager.ownerId, { target, command_id: cmdIdPi, note: "focus here" }),
-  ])
-  const r3 = await ownerSteer(piRepo, piManager.ownerId, { target, command_id: cmdIdPi, note: "focus here" })
-  assert.deepEqual(r1, { receipt: "accepted", command_id: cmdIdPi })
-  assert.deepEqual(r2, r1)
-  assert.deepEqual(r3, r1)
-  assert.equal(pi.counts().steerCalls, 1)
-  const [piJobAfter] = await ownerJobs(piRepo, piManager.ownerId)
-  assert.equal(piJobAfter.run_id, piJobBefore.run_id)
-  assert.deepEqual(await ownerCommand(piRepo, piManager.ownerId, cmdIdPi), r1)
-
-  // Same command_id with different note rejects conflict without re-executing
-  const conflict = await ownerSteer(piRepo, piManager.ownerId, { target, command_id: cmdIdPi, note: "different note" })
-  assert.deepEqual(conflict, { receipt: "rejected", reason: "command-id-conflict" })
-  assert.equal(pi.counts().steerCalls, 1)
-
-  // Pi pending delivery receipt is preserved and replayed without extra delivery
-  pi.setSteerReceipt({ accepted: false, delivery_status: "pending" })
-  const cmdIdPending = "cmd-steer-pi-pending"
-  const pPending1 = await ownerSteer(piRepo, piManager.ownerId, { target, command_id: cmdIdPending, note: "second note" })
-  const pPending2 = await ownerCommand(piRepo, piManager.ownerId, cmdIdPending)
-  assert.deepEqual(pPending1, { receipt: "pending", command_id: cmdIdPending })
-  assert.deepEqual(pPending2, pPending1)
-  assert.equal(pi.counts().steerCalls, 2)
-
-  // 2) Command Code process steer: restarts run -> new run_id, replay with original target still returns recorded receipt
   const cmdRepo = makeRepo(scratch)
   const cmd = makeFakeCommand({
     onStart: () => {
       cmd.behavior.state = "running"
     },
   })
-  const cmdBridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner, noCodex)
+  const cmdBridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner)
   const cmdManager = new OwnerManager(cmdBridge)
   t.after(async () => cmdManager.close())
 
@@ -422,7 +377,7 @@ test("c: owner loss mid-command reports uncertain via command and new owner does
   const scratch = makeScratch(t)
   const repo = makeRepo(scratch)
   const cmd1 = makeFakeCommand()
-  const bridge1 = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd1.runner, noCodex)
+  const bridge1 = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd1.runner)
   const endpoint1 = await RepoOwnerEndpoint.start(repo, bridge1, {
     testHooks: {
       afterAdmitted: async () => {
@@ -456,7 +411,7 @@ test("c: owner loss mid-command reports uncertain via command and new owner does
 
   // New owner instance starts at generation 2
   const cmd2 = makeFakeCommand()
-  const bridge2 = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd2.runner, noCodex)
+  const bridge2 = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd2.runner)
   const manager2 = new OwnerManager(bridge2)
   t.after(async () => manager2.close())
   await manager2.ensureRepo(repo)
@@ -479,10 +434,8 @@ test("d: after owner restart old target is stale-target and old commands reconci
   const scratch = makeScratch(t)
   const repo = makeRepo(scratch)
 
-  const pi1 = makeFakePiPort("running")
-  const noCmd = makeFakeCommand()
-  noCmd.runner.available = () => false
-  const bridge1 = makeHybridBridge(piAdapter(pi1.port), noCmd.runner, noCodex, piOnlyPolicy)
+  const cmd1 = makeFakeCommand()
+  const bridge1 = makeHybridBridge(piAdapter(makeFakePiPort("running").port), cmd1.runner)
   let abortNext = false
   let mgr1Ref: RepoOwnerEndpoint | undefined
   const manager1 = new OwnerManager(bridge1, {
@@ -507,9 +460,12 @@ test("d: after owner restart old target is stale-target and old commands reconci
   assert.deepEqual(okReceipt, { receipt: "accepted", command_id: cmdOk })
 
   const cmdLost = "cmd-d-lost"
+  cmd1.behavior.state = "running"
   abortNext = true
+  const [jobAfterSteer] = await ownerJobs(repo, owner1Id)
+  const lostTarget = { job_id: jobAfterSteer.job_id, run_id: jobAfterSteer.run_id, owner_generation: 1 }
   await assert.rejects(
-    ownerSteer(repo, owner1Id, { target: oldTarget, command_id: cmdLost, note: "lost" }),
+    ownerSteer(repo, owner1Id, { target: lostTarget, command_id: cmdLost, note: "lost" }),
     (err) => err instanceof Error,
   )
   await manager1.close()
@@ -517,8 +473,8 @@ test("d: after owner restart old target is stale-target and old commands reconci
   assert.equal(existsSync(join(ownerDirectoryFor(readStateDir(repo)), `${owner1Id}.sock`)), false)
 
   // Restarted owner (generation 2)
-  const pi2 = makeFakePiPort("running")
-  const bridge2 = makeHybridBridge(piAdapter(pi2.port), noCmd.runner, noCodex, piOnlyPolicy)
+  const cmd2 = makeFakeCommand()
+  const bridge2 = makeHybridBridge(piAdapter(makeFakePiPort("running").port), cmd2.runner)
   const manager2 = new OwnerManager(bridge2)
   t.after(async () => manager2.close())
   await manager2.ensureRepo(repo)
@@ -548,9 +504,8 @@ test("d: after owner restart old target is stale-target and old commands reconci
 
   assert.deepEqual(await ownerCommand(repo, manager2.ownerId, cmdOk), { receipt: "accepted", command_id: cmdOk })
   assert.deepEqual(await ownerCommand(repo, manager2.ownerId, cmdLost), { receipt: "uncertain", command_id: cmdLost })
-  assert.equal(pi2.counts().steerCalls, 0)
-  assert.equal(pi2.counts().cancelCalls, 0)
-  assert.equal(pi2.counts().resumeCalls, 0)
+  assert.equal(cmd2.counts().starts, 0)
+  assert.equal(cmd2.counts().cancels, 0)
   assert.ok(started.session_id)
 })
 
@@ -558,7 +513,7 @@ test("e: status, jobs, and hello leave leases, counts, and session records byte-
   const scratch = makeScratch(t)
   const repo = makeRepo(scratch)
   const cmd = makeFakeCommand()
-  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner, noCodex)
+  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner)
   const manager = new OwnerManager(bridge)
   t.after(async () => manager.close())
 
@@ -596,7 +551,7 @@ test("e2: owner status reports the declared admitting parent, unknown when none 
   const undeclaredRepo = makeRepo(scratch)
   const malformedRepo = makeRepo(scratch)
   const cmd = makeFakeCommand()
-  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner, noCodex)
+  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner)
   const manager = new OwnerManager(bridge)
   t.after(async () => manager.close())
   const previous = process.env[ADMITTING_PARENT_ENV]
@@ -629,7 +584,7 @@ test("f: unknown method, unknown param field, bad protocol use, and unowned job 
   const scratch = makeScratch(t)
   const repo = makeRepo(scratch)
   const cmd = makeFakeCommand()
-  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner, noCodex)
+  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner)
   const manager = new OwnerManager(bridge)
   t.after(async () => manager.close())
   await manager.ensureRepo(repo)
@@ -701,7 +656,7 @@ test("g: steer on finished run -> not-running; resume while running -> rejected;
   const scratch = makeScratch(t)
   const repo = makeRepo(scratch)
   const cmd = makeFakeCommand()
-  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner, noCodex)
+  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner)
   const manager = new OwnerManager(bridge)
   t.after(async () => manager.close())
 
@@ -766,7 +721,7 @@ test("h: interrupt on blocked_partial_work returns rejected: not-running and pre
   const scratch = makeScratch(t)
   const repo = makeRepo(scratch)
   const cmd = makeFakeCommand()
-  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner, noCodex)
+  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner)
   const manager = new OwnerManager(bridge)
   t.after(async () => manager.close())
 
@@ -799,8 +754,7 @@ test("h: interrupt on blocked_partial_work returns rejected: not-running and pre
 
 test("CLI start never becomes an owner and MCP server + owner CLI work end-to-end with clean shutdown", async (t) => {
   const scratch = makeScratch(t)
-  // This lifecycle fixture explicitly enables its Command Code executable in an
-  // isolated checkout; production connect() and child CLI processes read that file.
+
   const checkout = join(scratch, "usr"), ROOT = join(checkout, "tools/pi-subagent-bridge")
   const CLI_PATH = join(ROOT, "src/cli.ts")
   cpSync(new URL("../src", import.meta.url), join(ROOT, "src"), { recursive: true })
@@ -808,9 +762,9 @@ test("CLI start never becomes an owner and MCP server + owner CLI work end-to-en
   const fixtureServer: typeof import("../src/server.ts") = await import(pathToFileURL(join(ROOT, "src/server.ts")).href)
   const fakeBin = join(scratch, "bin")
   mkdirSync(fakeBin, { recursive: true })
-  const fakeCmd = join(fakeBin, "cmd")
-  writeFileSync(fakeCmd, "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'cmd 1.0'; exit 0; fi\nexec /bin/sleep 30\n", { mode: 0o755 })
-  chmodSync(fakeCmd, 0o755)
+  const fakeCodex = join(fakeBin, "codex")
+  writeFileSync(fakeCodex, "#!/bin/sh\nif [ \"$1\" = \"login\" ]; then echo 'Logged in using ChatGPT'; exit 0; fi\nexec /bin/sleep 30\n", { mode: 0o755 })
+  chmodSync(fakeCodex, 0o755)
   const env = {
     ...process.env,
     HOME: scratch,

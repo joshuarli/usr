@@ -7,10 +7,10 @@ type Alias = {name: Str, canonical: Str}
 let source = p".".resolve()?
 let python = process.which("python3")?
 let shim_source = fp"{source}/dotfiles/base/.local/lib/harness-shims"
-let names = ["codex", "claude", "cmd", "copilot", "pi", "opencode", "devin", "agy", "fx", "muse", "dsh"]
-let switch_ids = ["claude", "codex", "command-code", "pi", "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "muse", "deepseek",
+let names = ["codex", "claude", "copilot", "pi", "opencode", "devin", "agy", "fx", "muse", "dsh"]
+let switch_ids = ["claude", "codex", "pi", "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "muse", "deepseek",
                   "pi-subagent-bridge", "devin-free"]
-let policy_env = ["CLAUDE_CODE_ENABLE_CFC", "CMD_DISABLE_NOTICES", "COMMANDCODE_SKIP_UPDATES", "DO_NOT_TRACK"]
+let policy_env = ["CLAUDE_CODE_ENABLE_CFC", "DO_NOT_TRACK"]
 let fake = r"""
 import json, os, sys
 from pathlib import Path
@@ -145,7 +145,7 @@ proc helper_run(rig: Rig, scene: Map[Str], args: List[Str]) -> Result[xsh_test.R
 
 proc native_parent_markers_are_sticky_and_do_not_block_scoped_workers(rig: Rig) -> Result[Unit, Error] {
   var scene = with_keys(rig.scene, ["HARNESS_TEST_KEEP", "USR_NATIVE_PARENT", "USR_SCOPED_WORKER"])?
-  let markers = [Alias(name: "opencode", canonical: "opencode"), Alias(name: "devin", canonical: "devin"), Alias(name: "cmd", canonical: "command-code"),
+  let markers = [Alias(name: "opencode", canonical: "opencode"), Alias(name: "devin", canonical: "devin"),
                  Alias(name: "agy", canonical: "antigravity"), Alias(name: "copilot", canonical: "copilot")]
   for entry in markers {
     for inherited in ["<unset>", ""] + [item.canonical for item in markers] + ["unknown-parent"] {
@@ -156,9 +156,9 @@ proc native_parent_markers_are_sticky_and_do_not_block_scoped_workers(rig: Rig) 
     }
   }
   scene = with_env(scene, xsh_test.single("USR_SCOPED_WORKER", "1"))
-  let record = invoke(rig, scene, "cmd", ["-p", "worker prompt"])?
+  let record = invoke(rig, scene, "agy", ["-p", "worker prompt"])?
   same_args("worker argv", record.argv, ["-p", "worker prompt"])?
-  xsh_test.same("native parent", record.env.get("USR_NATIVE_PARENT")?, "command-code")?
+  xsh_test.same("native parent", record.env.get("USR_NATIVE_PARENT")?, "antigravity")?
   xsh_test.same("scoped worker", record.env.get("USR_SCOPED_WORKER")?, "1")
 }
 
@@ -233,19 +233,6 @@ proc claude_environment_only_leaves_all_arguments_intact(rig: Rig) -> Result[Uni
     xsh_test.same("CLAUDE_CODE_ENABLE_CFC", record.env.get("CLAUDE_CODE_ENABLE_CFC")?, "0")?
     for key in policy_env[1..policy_env.len()] {
       xsh_test.same(key, record.env.get(key)?, "inherited")?
-    }
-  }
-  Ok()
-}
-
-proc cmd_environment_only_leaves_all_arguments_intact(rig: Rig) -> Result[Unit, Error] {
-  let scene = with_keys(rig.scene, policy_env + ["HARNESS_TEST_KEEP"])?
-  for args in [[], ["--help"], ["login"], ["mcp", "list"], ["-p", "prompt"]] {
-    let record = invoke(rig, scene, "cmd", args)?
-    same_args(json.encode(args)?, record.argv, args)?
-    xsh_test.same("CLAUDE_CODE_ENABLE_CFC", record.env.get("CLAUDE_CODE_ENABLE_CFC")?, "inherited")?
-    for key in policy_env[1..policy_env.len()] {
-      xsh_test.same(key, record.env.get(key)?, "1")?
     }
   }
   Ok()
@@ -379,7 +366,7 @@ proc missing_upstream_fails_under_bash_as_well_as_dash(rig: Rig) -> Result[Unit,
 }
 
 proc each_disabled_harness_stops_before_the_client_and_can_be_restored(rig: Rig) -> Result[Unit, Error] {
-  let aliases: Map[Str] = {cmd: "command-code", agy: "antigravity", dsh: "deepseek"}
+  let aliases: Map[Str] = {agy: "antigravity", dsh: "deepseek"}
   var switches = current(rig)?
   for name in names {
     let key = if name in aliases { aliases.get(name)? } else { name }
@@ -396,13 +383,13 @@ proc each_disabled_harness_stops_before_the_client_and_can_be_restored(rig: Rig)
 
 proc missing_or_malformed_switchboard_fails_closed(rig: Rig) -> Result[Unit, Error] {
   let loose = switches_text(current(rig)?).replace("\"pi\": true", with: "\"pi\": \"true\"")
-  for data in ["<missing>", "{", "{\"cmd\": true}", loose] {
+  for data in ["<missing>", "{", "{\"agy\": true}", loose] {
     if data == "<missing>" {
       if rig.config.exists()? { rig.config.remove()? }
     } else {
       rig.config.write(data)?
     }
-    let _ = refused(rig, rig.scene, "cmd", ["prompt"], status: 2)?
+    let _ = refused(rig, rig.scene, "agy", ["prompt"], status: 2)?
   }
   Ok()
 }
@@ -472,7 +459,7 @@ proc pi_reads_current_settings_without_an_environment_enable_override(rig: Rig) 
 proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig: Rig) -> Result[Unit, Error] {
   rig.config.remove()?
   var outputs: List[Str] = []
-  for args in [[], ["-h"], ["--help"], ["cmd", "-h"], ["pi", "--help"], ["--auth-export", "-h"]] {
+  for args in [[], ["-h"], ["--help"], ["agy", "-h"], ["pi", "--help"], ["--auth-export", "-h"]] {
     let result = helper_run(rig, rig.scene, args)?
     xsh_test.same_int(f"{json.encode(args)?} {result.err}", result.code, 0)?
     xsh_test.same(json.encode(args)?, result.err, "")?
@@ -481,7 +468,7 @@ proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig:
   for output in outputs {
     xsh_test.expect(output == outputs[0], "the help texts differ")?
   }
-  for detail in ["--auth-export", "--launch", "--version", "cmd = command-code", "agy = antigravity", "dsh = deepseek", "Exit status:", "Examples:",
+  for detail in ["--auth-export", "--launch", "--version", "agy = antigravity", "dsh = deepseek", "Exit status:", "Examples:",
                  "HOME", "PI_CODING_AGENT_DIR", "harnesses.json", ".pi/settings.json"] {
     xsh_test.has("help", outputs[0], detail)?
   }
@@ -492,7 +479,7 @@ proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig:
 }
 
 proc switch_helper_parser_rejects_usage_errors_and_preserves_launch_help(rig: Rig) -> Result[Unit, Error] {
-  for args in [["missing"], ["--auth-export"], ["cmd", "--launch"], ["pi", "--auth-export"], ["opencode", "--auth-export", "extra"],
+  for args in [["missing"], ["--auth-export"], ["agy", "--launch"], ["pi", "--auth-export"], ["opencode", "--auth-export", "extra"],
                ["pi", "--la"], ["pi", "--bad", "--launch", "--"], ["-é"], ["pi", "-é"]] {
     let result = helper_run(rig, rig.scene, args)?
     xsh_test.same_int(json.encode(args)?, result.code, 2)?
@@ -512,7 +499,7 @@ proc switch_helper_parser_rejects_usage_errors_and_preserves_launch_help(rig: Ri
 
 proc switch_helper_aliases_keep_guard_and_configuration_exit_statuses(rig: Rig) -> Result[Unit, Error] {
   var switches = current(rig)?
-  for entry in [Alias(name: "cmd", canonical: "command-code"), Alias(name: "agy", canonical: "antigravity"), Alias(name: "dsh", canonical: "deepseek")] {
+  for entry in [Alias(name: "agy", canonical: "antigravity"), Alias(name: "dsh", canonical: "deepseek")] {
     switches[entry.canonical] = false
     save(rig, switches)?
     for name in [entry.name, entry.canonical] {
@@ -548,7 +535,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "codex-explicit-remote-is-preserved" => codex_explicit_remote_is_preserved(rig)
     "codex-option-boundary-and-similar-text-are-not-options" => codex_option_boundary_and_similar_text_are_not_options(rig)
     "claude-environment-only-leaves-all-arguments-intact" => claude_environment_only_leaves_all_arguments_intact(rig)
-    "cmd-environment-only-leaves-all-arguments-intact" => cmd_environment_only_leaves_all_arguments_intact(rig)
     "devin-free-forces-the-native-model-and-clears-inherited-fallbacks" => devin_free_forces_the_native_model_and_clears_inherited_fallbacks(rig)
     "devin-marks-both-modes-even-when-another-agent-set-ai-agent" => devin_marks_both_modes_even_when_another_agent_set_ai_agent(rig)
     "devin-free-rejects-paid-and-unpinned-launches-before-the-client" => devin_free_rejects_paid_and_unpinned_launches_before_the_client(rig)
@@ -576,7 +562,7 @@ let cases = if args.len() > 0 { args } else {[
   "arguments-and-stdio-survive-symlinked-launch", "shared-shell-selects-shims-before-managed-binaries",
   "codex-local-modes-get-one-no-daemon-flag", "codex-explicit-no-daemon-is-not-duplicated", "codex-explicit-remote-is-preserved",
   "codex-option-boundary-and-similar-text-are-not-options", "claude-environment-only-leaves-all-arguments-intact",
-  "cmd-environment-only-leaves-all-arguments-intact", "devin-free-forces-the-native-model-and-clears-inherited-fallbacks",
+  "devin-free-forces-the-native-model-and-clears-inherited-fallbacks",
   "devin-marks-both-modes-even-when-another-agent-set-ai-agent", "devin-free-rejects-paid-and-unpinned-launches-before-the-client",
   "devin-launch-parser-preserves-prompt-values-and-option-boundaries", "devin-free-preserves-help-and-maintenance",
   "devin-fusion-defaults-to-native-family-and-preserves-explicit-choices", "devin-launch-helper-prints-only-the-selected-model",

@@ -233,7 +233,7 @@ proc global_instruction_adapters_resolve_to_their_selected_entry_points() -> Res
   let base = fp"{root}/dotfiles/base"
   let canonical = fp"{base}/.agents/instructions/AGENTS.md"
   let adapters = [fp"{base}/.config/devin/AGENTS.md", fp"{base}/.config/muse/AGENTS.md", fp"{base}/.dsh/AGENTS.md",
-                  fp"{base}/.commandcode/AGENTS.md", fp"{base}/.copilot/copilot-instructions.md", fp"{base}/.config/opencode/AGENTS.md",
+                  fp"{base}/.copilot/copilot-instructions.md", fp"{base}/.config/opencode/AGENTS.md",
                   fp"{base}/.pi/agent/AGENTS.md", fp"{base}/.gemini/config/AGENTS.md"]
   for adapter in adapters {
     xsh_test.expect(!adapter.is_symlink()?, f"adapter {adapter} is a symlink")?

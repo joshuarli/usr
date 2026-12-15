@@ -11,11 +11,6 @@
    "not signed in — claude auth login"
   ],
   [
-   "auth:cmd",
-   "login",
-   "not signed in — cmd login"
-  ],
-  [
    "auth:codex",
    "login",
    "not signed in — codex login"
@@ -56,11 +51,6 @@
    "auth:claude",
    "login",
    "could not check — claude auth status"
-  ],
-  [
-   "auth:cmd",
-   "login",
-   "not signed in — cmd login"
   ],
   [
    "auth:codex",

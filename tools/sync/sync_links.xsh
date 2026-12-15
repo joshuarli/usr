@@ -25,11 +25,11 @@ type Journal = {path: Str, target: Str, stage: Str, text: Str, device: Int, inod
 type Ledger = {path: Path, entries: Set[Str], proofs: Map[sync_ownership.Claim]}
 
 ## The harness and bridge switches `harnesses.json` must name exactly.
-export const SWITCH_IDS = ["antigravity", "claude", "codex", "command-code", "copilot", "deepseek", "devin", "devin-free",
+export const SWITCH_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "devin-free",
                     "fx", "muse", "opencode", "opencode-go", "pi", "pi-subagent-bridge"]
 ## Each home context prefix beside the harness switch that owns it.
 export const CONTEXT_HARNESSES = [
-  [".claude", "claude"], [".codex", "codex"], [".commandcode", "command-code"], [".pi", "pi"],
+  [".claude", "claude"], [".codex", "codex"], [".pi", "pi"],
   [".config/opencode", "opencode"], [".config/devin", "devin"], [".gemini", "antigravity"],
   [".copilot", "copilot"], [".fx", "fx"], [".config/muse", "muse"], [".config/dsh", "deepseek"], [".dsh", "deepseek"],
 ]
@@ -37,7 +37,6 @@ const CODE_DECLARED_LINKS = [[".claude/skills", ".agents/skills"]]
 const LEGACY_UNRECORDED_LINKS = [
   [".claude/AGENTS.md", "../.codex/AGENTS.md"],
   [".claude/CLAUDE.md", "../.codex/AGENTS.md"],
-  [".commandcode/AGENTS.md", "../.codex/AGENTS.md"],
   [".copilot/copilot-instructions.md", "../.codex/AGENTS.md"],
   [".config/devin/AGENTS.md", "../../.codex/AGENTS.md"],
   [".config/muse/AGENTS.md", "../../.codex/AGENTS.md"],

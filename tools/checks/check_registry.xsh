@@ -139,14 +139,14 @@ const MARKDOWN = Area(label: "Markdown", note: "see below for `mdtool refs`, `ro
 const XSH = Area(label: "XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment",
   note: "a check is skipped when the pinned XSH runtime cannot be obtained, and `--changed` names a slow one instead of running it: run those before merging an executor change")
 const SKILL_PATHS = ["dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md"]
-const CONTRACT_PROJECTIONS = ["dotfiles/base/.commandcode/AGENTS.md", "dotfiles/base/.copilot/copilot-instructions.md",
+const CONTRACT_PROJECTIONS = ["dotfiles/base/.copilot/copilot-instructions.md",
   "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md",
   "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
 const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
   @CONTRACT_PROJECTIONS]
 const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
   "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md",
-  "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/", "dotfiles/base/.commandcode/agents/",
+  "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md",
   "docs/agent-setup.md"]
@@ -375,7 +375,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/policy/subagent-visualization.test.ts",
       "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts"], needs: ["node"]),
     chk("orchestrate", [ORCHESTRATE], xt("orchestrate", []), ["dotfiles/base/.agents/skills/orchestrate/", "dotfiles/orchestrate-test.xsh", @XSH_TEST,
-      @CONTRACTS, "tools/policy/policy.generated.json", "dotfiles/base/.copilot/", "dotfiles/base/.commandcode/agents/",
+      @CONTRACTS, "tools/policy/policy.generated.json", "dotfiles/base/.copilot/",
       "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json",
       "dotfiles/base/.config/devin/"], tmpdir: true),
     chk("instructions", [INSTRUCTIONS], xt("instructions", []), [@CONTRACTS, "tools/agent-instructions/", "dotfiles/base/.local/bin/agent-instructions",
