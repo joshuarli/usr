@@ -95,7 +95,7 @@ const SESSION_SUPERVISOR = Area(label: "`session-supervisor`")
 const DRIVE_ARTIFACTS = Area(label: "`drive-artifacts` Drive-staged artifact registry")
 const SWEEP = Area(label: "`sweep`")
 const SKILLS = Area(label: "a skill or agent definition",
-  note: "`node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration")
+  note: "`sh tools/skills/skills.sh generate` refreshes invocation adapters; use the focused check for other agent configuration")
 const POLICY = Area(label: "model routes, native Pi policy, or generated policy blocks", note: "use `make generate` to refresh projections")
 const ORCHESTRATE = Area(label: "`orchestrate` skill")
 const INSTRUCTIONS = Area(label: "instruction profiles and their harness adapters")
@@ -353,9 +353,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/drive-artifacts-test.sh"]),
     chk("drive-artifacts-shellcheck", [DRIVE_ARTIFACTS], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/drive-artifacts",
       "dotfiles/drive-artifacts-test.sh"], ["dotfiles/base/.local/bin/drive-artifacts", "dotfiles/drive-artifacts-test.sh"], needs: ["shellcheck"]),
-    chk("skills", [SKILLS], ["node", "tools/skills/skills.ts", "check"], SKILL_PATHS, needs: ["node"]),
-    chk("project-skills", [SKILLS], ["node", "tools/skills/skills.ts", "check", "--root", ".agents/skills"], SKILL_PATHS, needs: ["node"]),
-    chk("skills-tool", [SKILLS], ["node", "--test", "tools/skills/skills.test.ts"], ["tools/skills/"], needs: ["node"]),
+    chk("skills", [SKILLS], ["sh", "tools/skills/skills.sh", "check"], SKILL_PATHS),
+    chk("project-skills", [SKILLS], ["sh", "tools/skills/skills.sh", "check", "--root", ".agents/skills"], SKILL_PATHS),
+    chk("skills-tool", [SKILLS], xt("skills-tool", []), ["tools/skills/", "dotfiles/skills-tool-test.xsh"]),
     chk("skills-campaign", [SKILLS], xt("skills-campaign", []), [@SKILL_PATHS, @CONTRACTS, "dotfiles/skills-campaign-test.xsh",
       "dotfiles/skill_fixtures.xsh", "dotfiles/skill-evals/", "dotfiles/scratch-check.sh", @XSH_TEST], tmpdir: true),
     chk("standards", [STANDARDS], ["dotfiles/base/.local/bin/standards", "check"], STANDARDS_INPUTS, tmpdir: true),

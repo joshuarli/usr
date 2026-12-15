@@ -48,11 +48,11 @@ subagent-visualization: ## Render docs/subagents.html from the typed policy
 	@$(NODE) tools/policy/subagent-visualization.ts
 
 skills-check: ## Check skill metadata and generated adapters
-	@$(NODE) tools/skills/skills.ts check
-	@$(NODE) tools/skills/skills.ts check --root .agents/skills
+	@sh tools/skills/skills.sh check
+	@sh tools/skills/skills.sh check --root .agents/skills
 
 skills-generate: ## Refresh skill invocation adapters
-	@$(NODE) tools/skills/skills.ts generate
+	@sh tools/skills/skills.sh generate
 
 test: ## Run the repository and policy test suites
 	@sh sync check

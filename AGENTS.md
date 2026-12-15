@@ -79,7 +79,7 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/` (changed-only); full suite requires its documented development install.
 - Session inspector readers and handoff: `tools/session/tests/test.sh` (suite).
 - Pi release and runtime formats: `tools/sync/test_pi_release_install.xsh`, `tools/pi/tests/test_offline.xsh`, `tools/pi/tests/test_runtime_profiles.xsh` (suite).
-- Policy generation and projections: `tools/policy/generate.test.ts` (suite); skills metadata: `tools/skills/skills.test.ts` (changed-only).
+- Policy generation and projections: `tools/policy/generate.test.ts` (suite); skills metadata: `dotfiles/skills-tool-test.xsh` (changed-only).
 - Alpine provisioner CLI and configuration: `sh host/alpine/provision.sh --test` (`host/alpine/provision-test.xsh`), `host/alpine/tuning-test.xsh` (changed-only); VM journey is separate.
 - macOS setup sequence: `host/macos/sync-test.xsh` through `host/macos/test.sh` (suite); macOS utilities: `host/macos/macos-test.xsh`, `lean-test.xsh` through `host/macos/test.sh` (changed-only).
 - `src/wol.py` CLI: `src/test_wol.py` (suite); `src/su-exec.c`: none.
