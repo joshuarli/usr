@@ -18,7 +18,7 @@ const REFERENCE = rx"!?\[([^\]]*)\](?:\[[^\]]*\])?"
 const EMPHASIS = rx"[`*~]"
 const COMMON_EMPHASIS = rx"[`*_~]"
 const LINK_TARGET = r"""$1"""
-const WORD_TRIM = rx"(?u)[^\w _-]"
+const SLUG_SCALAR = rx"(?u)[\w _-]"
 const SPACES = rx"(?u)\s+"
 const ASCII_STRIP = rx"[^\x00-\x7f]"
 const MKDOCS_FILTER = rx"[^\w\s-]"
@@ -32,6 +32,17 @@ const DIGIT_START = rx"(?u)^(\d)"
 
 pure insert_unique(items: List[Str], item: Str) -> List[Str] {
   if item in items { items } else { items + [item] }
+}
+
+# Lower each retained original scalar independently; whole-string Unicode lowercasing
+# changes final sigma, and filtering after lowercasing strips marks produced by İ.
+pure lower_slug_scalars(text: Str) -> Str {
+  let lowered = collect {
+    for scalar in SLUG_SCALAR.find(text) {
+      yield scalar.text.lower()
+    }
+  }
+  lowered.join("")
 }
 
 ## Match VitePress's narrow combining-mark removal rather than removing every Unicode mark.
@@ -81,7 +92,7 @@ export proc scan(text: Str, mdx: Bool, style: Str) -> Anchors {
     if mdx and COMPONENT_NAME.matches(title) {
       let named = COMPONENT_NAME.replace(title, with: LINK_TARGET)
       let stripped = EMPHASIS.replace(TAG.replace(named, with: ""), with: "")
-      let words = WORD_TRIM.replace(stripped.trim().lower(), with: "")
+      let words = lower_slug_scalars(stripped).trim()
       extra = insert_unique(extra, SPACES.replace(words, with: "-"))
     }
     var visible = TAG.replace(title, with: "")
@@ -95,7 +106,7 @@ export proc scan(text: Str, mdx: Bool, style: Str) -> Anchors {
       let plain = MKDOCS_FILTER.replace(ascii, with: "").trim().lower()
       MKDOCS_SEPARATOR.replace(plain, with: "-")
     } else {
-      WORD_TRIM.replace(visible.trim().lower(), with: "").replace(" ", with: "-")
+      lower_slug_scalars(visible.trim()).replace(" ", with: "-")
     }
     if custom.len() >= 2 {
       headings = headings + [Heading(line: i + 1, level: level, slug: custom[1], title: visible.trim())]

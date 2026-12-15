@@ -49,3 +49,10 @@ else
 fi
 test ! -s "$scratch/actual"
 printf 'mdtool anchors CLI passed\n'
+
+mkdir -p "$scratch/plain"
+printf '# İstanbul\n# ΟΣ\n# Café\n' > "$scratch/plain/unicode.md"
+printf 'unicode.md:1\t1\ti\314\207stanbul\tİstanbul\nunicode.md:2\t1\tοσ\tΟΣ\nunicode.md:3\t1\tcafé\tCafé\n' > "$scratch/expected"
+run_anchors --root "$scratch/plain" unicode.md > "$scratch/actual"
+cmp "$scratch/expected" "$scratch/actual"
+printf 'mdtool ordinary Unicode slug parity passed\n'
